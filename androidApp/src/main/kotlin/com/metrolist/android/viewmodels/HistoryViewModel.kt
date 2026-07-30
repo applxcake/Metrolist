@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.filterAndSortHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,70 +27,6 @@ data class HistoryUiState(
     val canDeleteRemote: Boolean = false,
     val error: String? = null,
 )
-
-enum class HistorySortMode {
-    NEWEST,
-    OLDEST,
-    TITLE,
-    ARTIST,
-    PLAY_TIME,
-}
-
-internal fun presentHistory(
-    entries: List<HistoryEntry>,
-    query: String,
-    sortMode: HistorySortMode,
-    checkCancelled: () -> Unit = {},
-): List<HistoryEntry> {
-    val normalized = query.trim()
-    val filtered =
-        if (normalized.isEmpty()) {
-            entries
-        } else {
-            entries.filter { entry ->
-                checkCancelled()
-                entry.title.contains(normalized, ignoreCase = true) ||
-                    entry.artists.contains(normalized, ignoreCase = true) ||
-                    entry.album?.contains(normalized, ignoreCase = true) == true
-            }
-        }
-    return when (sortMode) {
-        HistorySortMode.NEWEST -> {
-            filtered.sortedByDescending {
-                checkCancelled()
-                it.playedAt
-            }
-        }
-
-        HistorySortMode.OLDEST -> {
-            filtered.sortedBy {
-                checkCancelled()
-                it.playedAt
-            }
-        }
-
-        HistorySortMode.TITLE -> {
-            filtered.sortedBy {
-                checkCancelled()
-                it.title.lowercase()
-            }
-        }
-
-        HistorySortMode.ARTIST -> {
-            filtered.sortedBy {
-                checkCancelled()
-                it.artists.lowercase()
-            }
-        }
-
-        HistorySortMode.PLAY_TIME -> {
-            filtered.sortedByDescending {
-                checkCancelled()
-                it.playTimeMs
-            }
-        }
-    }
-}
 
 class HistoryViewModel(
     private val repository: PlayHistoryRepository,
@@ -213,7 +151,16 @@ class HistoryViewModel(
                 val displayed =
                     withContext(Dispatchers.Default) {
                         val job = kotlinx.coroutines.currentCoroutineContext()[Job]
-                        presentHistory(state.entries, state.query, state.sortMode) { job?.ensureActive() }
+                        state.entries.filterAndSortHistory(
+                            query = state.query,
+                            sortMode = state.sortMode,
+                            extractTitle = { it.title },
+                            extractArtists = { it.artists },
+                            extractAlbum = { it.album },
+                            extractPlayedAt = { it.playedAt },
+                            extractPlayTimeMs = { it.playTimeMs },
+                            checkCancelled = { job?.ensureActive() },
+                        )
                     }
                 val current = _uiState.value
                 if (current.entries === state.entries && current.query == state.query && current.sortMode == state.sortMode) {

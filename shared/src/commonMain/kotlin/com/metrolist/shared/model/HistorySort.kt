@@ -1,0 +1,50 @@
+package com.metrolist.shared.model
+
+enum class HistorySortMode {
+    NEWEST,
+    OLDEST,
+    TITLE,
+    ARTIST,
+    PLAY_TIME,
+}
+
+fun <T> List<T>.filterAndSortHistory(
+    query: String,
+    sortMode: HistorySortMode,
+    extractTitle: (T) -> String,
+    extractArtists: (T) -> String,
+    extractAlbum: (T) -> String?,
+    extractPlayedAt: (T) -> Long,
+    extractPlayTimeMs: (T) -> Long?,
+    checkCancelled: () -> Unit = {},
+): List<T> {
+    val normalized = query.trim()
+    val filtered =
+        if (normalized.isEmpty()) {
+            this
+        } else {
+            filter { entry ->
+                checkCancelled()
+                extractTitle(entry).contains(normalized, ignoreCase = true) ||
+                    extractArtists(entry).contains(normalized, ignoreCase = true) ||
+                    extractAlbum(entry)?.contains(normalized, ignoreCase = true) == true
+            }
+        }
+    return when (sortMode) {
+        HistorySortMode.NEWEST -> filtered.sortedByDescending {
+            checkCancelled(); extractPlayedAt(it)
+        }
+        HistorySortMode.OLDEST -> filtered.sortedBy {
+            checkCancelled(); extractPlayedAt(it)
+        }
+        HistorySortMode.TITLE -> filtered.sortedBy {
+            checkCancelled(); extractTitle(it).lowercase()
+        }
+        HistorySortMode.ARTIST -> filtered.sortedBy {
+            checkCancelled(); extractArtists(it).lowercase()
+        }
+        HistorySortMode.PLAY_TIME -> filtered.sortedByDescending {
+            checkCancelled(); extractPlayTimeMs(it) ?: 0L
+        }
+    }
+}

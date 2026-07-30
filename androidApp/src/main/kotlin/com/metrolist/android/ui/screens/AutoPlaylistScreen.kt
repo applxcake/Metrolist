@@ -101,6 +101,11 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.presentCollection
+import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
@@ -111,66 +116,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
-internal enum class StoredCollectionSort(
-    val labelRes: Int,
-) {
-    NEWEST(R.string.collection_sort_newest),
-    OLDEST(R.string.collection_sort_oldest),
-    TITLE(R.string.collection_sort_title),
-    ARTIST(R.string.sort_by_artist),
-    SIZE(R.string.file_size),
-    LAST_USED(R.string.stored_sort_last_used),
-}
 
-internal fun presentStoredSongs(
-    songs: List<SongItem>,
-    entries: Map<String, CachedAudioEntity>,
-    query: String,
-    sort: StoredCollectionSort,
-): List<SongItem> {
-    val normalized = query.trim()
-    val filtered =
-        if (normalized.isEmpty()) {
-            songs
-        } else {
-            songs.filter { song ->
-                song.title.contains(normalized, ignoreCase = true) ||
-                    song.artists.any { it.name.contains(normalized, ignoreCase = true) } ||
-                    song.album?.name?.contains(normalized, ignoreCase = true) == true
-            }
-        }
-    return when (sort) {
-        StoredCollectionSort.NEWEST -> {
-            filtered.sortedByDescending { entries[it.id]?.cachedAt ?: 0L }
-        }
-
-        StoredCollectionSort.OLDEST -> {
-            filtered.sortedBy { entries[it.id]?.cachedAt ?: Long.MAX_VALUE }
-        }
-
-        StoredCollectionSort.TITLE -> {
-            filtered.sortedBy { it.title.lowercase() }
-        }
-
-        StoredCollectionSort.ARTIST -> {
-            filtered.sortedBy {
-                it.artists
-                    .firstOrNull()
-                    ?.name
-                    ?.lowercase()
-                    .orEmpty()
-            }
-        }
-
-        StoredCollectionSort.SIZE -> {
-            filtered.sortedByDescending { entries[it.id]?.fileSize ?: 0L }
-        }
-
-        StoredCollectionSort.LAST_USED -> {
-            filtered.sortedByDescending { entries[it.id]?.lastAccessedAt ?: 0L }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -235,7 +181,7 @@ fun AutoPlaylistScreen(
     var showCollectionMenu by remember { mutableStateOf(false) }
     var collectionEntries by remember { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember { mutableStateOf("") }
-    var collectionSort by remember { mutableStateOf(StoredCollectionSort.NEWEST) }
+    var collectionSort by remember { mutableStateOf(CollectionSort.NEWEST) }
     var selectedSongIds by remember { mutableStateOf(emptySet<String>()) }
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
@@ -244,7 +190,19 @@ fun AutoPlaylistScreen(
     val isStoredCollection = currentType == "downloaded" || currentType == "cached"
     val displayedSongs =
         remember(songs, collectionEntryMap, collectionQuery, collectionSort, isStoredCollection) {
-            if (isStoredCollection) presentStoredSongs(songs, collectionEntryMap, collectionQuery, collectionSort) else songs
+            if (isStoredCollection) {
+                songs.presentCollection(collectionQuery, collectionSort) { song ->
+                    collectionEntryMap[song.id]?.let { entry ->
+                        CollectionMeta(
+                            timestamp = entry.cachedAt,
+                            fileSize = entry.fileSize,
+                            lastAccessed = entry.lastAccessedAt,
+                        )
+                    }
+                }
+            } else {
+                songs
+            }
         }
     val displayedSongIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
 
@@ -548,12 +506,33 @@ fun AutoPlaylistScreen(
 
                         if (isStoredCollection) {
                             item(key = "stored_collection_controls") {
-                                StoredCollectionControls(
+                                val removeSelectedLabel = stringResource(R.string.remove_selected_count)
+                                CollectionFilterBar(
+                                    text = CollectionFilterBarText(
+                                        searchLabel = stringResource(R.string.stored_search_songs),
+                                        sortLabels = CollectionSort.entries.associateWith {
+                                            stringResource(
+                                                when (it) {
+                                                    CollectionSort.NEWEST -> R.string.collection_sort_newest
+                                                    CollectionSort.OLDEST -> R.string.collection_sort_oldest
+                                                    CollectionSort.TITLE -> R.string.collection_sort_title
+                                                    CollectionSort.ARTIST -> R.string.sort_by_artist
+                                                    CollectionSort.SIZE -> R.string.file_size
+                                                    CollectionSort.LAST_USED -> R.string.stored_sort_last_used
+                                                },
+                                            )
+                                        },
+                                        sortOptions = stringResource(R.string.sort_options),
+                                        selectAll = stringResource(R.string.select_all),
+                                        deselectAll = stringResource(R.string.deselect_all),
+                                        removeSelected = { count -> removeSelectedLabel.format(count) },
+                                    ),
                                     query = collectionQuery,
                                     onQueryChange = { collectionQuery = it },
                                     sort = collectionSort,
                                     onSortChange = { collectionSort = it },
                                     selectedCount = selectedSongIds.size,
+                                    selectAllEnabled = displayedSongIds.isNotEmpty(),
                                     allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
                                     onSelectAll = {
                                         selectedSongIds =
@@ -760,59 +739,6 @@ fun AutoPlaylistScreen(
 }
 
 private const val MAX_LIKED_PLAYLIST_PAGES = 50
-
-@Composable
-private fun StoredCollectionControls(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sort: StoredCollectionSort,
-    onSortChange: (StoredCollectionSort) -> Unit,
-    selectedCount: Int,
-    allDisplayedSelected: Boolean,
-    onSelectAll: () -> Unit,
-    onRemoveSelected: () -> Unit,
-) {
-    var sortExpanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            label = { Text(stringResource(R.string.stored_search_songs)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                TextButton(onClick = { sortExpanded = true }) {
-                    Text(stringResource(R.string.sort_value, stringResource(sort.labelRes)))
-                }
-                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                    StoredCollectionSort.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(mode.labelRes)) },
-                            onClick = {
-                                onSortChange(mode)
-                                sortExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            TextButton(onClick = onSelectAll) {
-                Text(stringResource(if (allDisplayedSelected) R.string.deselect_all else R.string.select_all))
-            }
-            if (selectedCount > 0) {
-                TextButton(onClick = onRemoveSelected) {
-                    Text(stringResource(R.string.remove_selected_count, selectedCount), color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun AutoPlaylistHeader(

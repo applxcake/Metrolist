@@ -22,8 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -58,12 +56,13 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.viewmodels.HistorySortMode
 import com.metrolist.android.viewmodels.HistoryViewModel
-import com.metrolist.android.viewmodels.presentHistory
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryFilterBar
+import com.metrolist.shared.ui.components.HistoryFilterBarText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
@@ -84,7 +83,6 @@ fun HistoryScreen(
     var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var showBulkDelete by remember { mutableStateOf(false) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val isTv = LocalIsTv.current
     val pullToRefreshState = rememberPullToRefreshState()
@@ -95,6 +93,7 @@ fun HistoryScreen(
 
     val displayedEntries = uiState.displayedEntries
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
+    var isSelectMode by remember { mutableStateOf(false) }
     val todayLabel = stringResource(R.string.today)
     val yesterdayLabel = stringResource(R.string.yesterday)
     val thisWeekLabel = stringResource(R.string.this_week)
@@ -191,69 +190,46 @@ fun HistoryScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + miniPlayerInset),
                     ) {
                         item(key = "history_controls") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = uiState.query,
-                                    onValueChange = viewModel::setQuery,
-                                    label = { Text(stringResource(R.string.search_history)) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Box {
-                                        TextButton(onClick = { sortMenuExpanded = true }) {
-                                            Text(stringResource(R.string.sort_value, stringResource(uiState.sortMode.labelRes)))
-                                        }
-                                        DropdownMenu(
-                                            expanded = sortMenuExpanded,
-                                            onDismissRequest = { sortMenuExpanded = false },
-                                        ) {
-                                            HistorySortMode.entries.forEach { mode ->
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(mode.labelRes)) },
-                                                    onClick = {
-                                                        viewModel.setSortMode(mode)
-                                                        sortMenuExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(
-                                        onClick = { viewModel.selectAll(displayedIds) },
-                                        enabled = displayedIds.isNotEmpty(),
-                                    ) {
-                                        Text(
-                                            stringResource(
-                                                if (displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains)) {
-                                                    R.string.deselect_all
-                                                } else {
-                                                    R.string.select_all
-                                                },
-                                            ),
+                            val deleteSelected = stringResource(R.string.delete_selected_count)
+                            HistoryFilterBar(
+                                text = HistoryFilterBarText(
+                                    searchLabel = stringResource(R.string.search_history),
+                                    sortLabels = HistorySortMode.entries.associateWith {
+                                        stringResource(
+                                            when (it) {
+                                                HistorySortMode.NEWEST -> R.string.collection_sort_newest
+                                                HistorySortMode.OLDEST -> R.string.collection_sort_oldest
+                                                HistorySortMode.TITLE -> R.string.collection_sort_title
+                                                HistorySortMode.ARTIST -> R.string.sort_by_artist
+                                                HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
+                                            },
                                         )
-                                    }
-                                    if (uiState.selectedIds.isNotEmpty()) {
-                                        TextButton(onClick = { showBulkDelete = true }) {
-                                            Text(
-                                                stringResource(R.string.delete_selected_count, uiState.selectedIds.size),
-                                                color = MaterialTheme.colorScheme.error,
-                                            )
-                                        }
-                                    }
-                                }
-                                if (displayedEntries.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.history_no_search_results),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(8.dp),
-                                    )
-                                }
+                                    },
+                                    sortOptions = stringResource(R.string.sort_options),
+                                    select = stringResource(R.string.select),
+                                    unselect = stringResource(R.string.unselect),
+                                    selectAll = stringResource(R.string.select_all),
+                                    deselectAll = stringResource(R.string.deselect_all),
+                                    delete = { count -> deleteSelected.format(count) },
+                                ),
+                                query = uiState.query,
+                                onQueryChange = viewModel::setQuery,
+                                sort = uiState.sortMode,
+                                onSortChange = viewModel::setSortMode,
+                                isSelectMode = isSelectMode,
+                                onSelectModeChange = { isSelectMode = it },
+                                selectedCount = uiState.selectedIds.size,
+                                selectAllEnabled = displayedIds.isNotEmpty(),
+                                allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains),
+                                onSelectAll = { viewModel.selectAll(displayedIds) },
+                                onDeleteSelected = { showBulkDelete = true },
+                            )
+                            if (displayedEntries.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.history_no_search_results),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(8.dp),
+                                )
                             }
                         }
                         grouped.forEach { (header, sectionEntries) ->
@@ -574,16 +550,6 @@ private fun EditHistoryDialog(
         },
     )
 }
-
-private val HistorySortMode.labelRes: Int
-    get() =
-        when (this) {
-            HistorySortMode.NEWEST -> R.string.collection_sort_newest
-            HistorySortMode.OLDEST -> R.string.collection_sort_oldest
-            HistorySortMode.TITLE -> R.string.collection_sort_title
-            HistorySortMode.ARTIST -> R.string.sort_by_artist
-            HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
-        }
 
 private fun groupHistoryByDate(
     entries: List<HistoryEntry>,

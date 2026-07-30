@@ -527,17 +527,6 @@ class PlaylistViewModel(
         }
     }
 
-    fun sortSongs(sortType: PlaylistSongSortType) {
-        val sorted =
-            when (sortType) {
-                PlaylistSongSortType.DATE_ADDED -> _songs.value
-                PlaylistSongSortType.DATE_ADDED_REVERSED -> _songs.value.asReversed()
-                PlaylistSongSortType.NAME -> _songs.value.sortedBy { it.title.lowercase() }
-                PlaylistSongSortType.NAME_REVERSED -> _songs.value.sortedByDescending { it.title.lowercase() }
-            }
-        _songs.value = sorted
-    }
-
     private fun loadDownloadedSongIds() {
         viewModelScope.launch {
             database.dao().cachedAudioByKind(com.metrolist.shared.db.entities.KIND_DOWNLOAD).collect { cached ->
@@ -668,13 +657,6 @@ data class PlaylistOperationState(
     val inProgressSongIds: Set<String> = emptySet(),
     val message: String? = null,
 )
-
-enum class PlaylistSongSortType {
-    DATE_ADDED,
-    DATE_ADDED_REVERSED,
-    NAME,
-    NAME_REVERSED,
-}
 
 private data class PendingRemoteMove(
     val playlistId: String,

@@ -44,6 +44,11 @@ import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.presentCollection
+import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -55,67 +60,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
-
-internal data class LocalCollectionMetadata(
-    val addedAt: Long,
-    val fileSize: Long,
-)
-
-internal enum class LocalCollectionSort(
-    val label: String,
-) {
-    NEWEST("Newest"),
-    OLDEST("Oldest"),
-    TITLE("Title"),
-    ARTIST("Artist"),
-    SIZE("File size"),
-}
-
-internal fun presentLocalCollection(
-    songs: List<SongItem>,
-    metadata: Map<String, LocalCollectionMetadata>,
-    query: String,
-    sort: LocalCollectionSort,
-): List<SongItem> {
-    val normalized = query.trim()
-    val filtered =
-        if (normalized.isEmpty()) {
-            songs
-        } else {
-            songs.filter { song ->
-                song.title.contains(normalized, ignoreCase = true) ||
-                    song.artists.any { it.name.contains(normalized, ignoreCase = true) } ||
-                    song.album?.name?.contains(normalized, ignoreCase = true) == true
-            }
-        }
-    return when (sort) {
-        LocalCollectionSort.NEWEST -> {
-            filtered.sortedByDescending { metadata[it.id]?.addedAt ?: 0L }
-        }
-
-        LocalCollectionSort.OLDEST -> {
-            filtered.sortedBy { metadata[it.id]?.addedAt ?: Long.MAX_VALUE }
-        }
-
-        LocalCollectionSort.TITLE -> {
-            filtered.sortedBy { it.title.lowercase() }
-        }
-
-        LocalCollectionSort.ARTIST -> {
-            filtered.sortedBy {
-                it.artists
-                    .firstOrNull()
-                    ?.name
-                    ?.lowercase()
-                    .orEmpty()
-            }
-        }
-
-        LocalCollectionSort.SIZE -> {
-            filtered.sortedByDescending { metadata[it.id]?.fileSize ?: 0L }
-        }
-    }
-}
 
 @Composable
 fun LocalPlaylistScreen(
@@ -234,8 +178,8 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
     val metadata =
         downloadedFiles.associate { file ->
             file.songId to
-                LocalCollectionMetadata(
-                    addedAt = file.downloadDate,
+                CollectionMeta(
+                    timestamp = file.downloadDate,
                     fileSize = File(file.audioFilePath).length() + (file.thumbnailFilePath?.let { File(it).length() } ?: 0L),
                 )
         }
@@ -271,7 +215,7 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     val songs = cachedEntries.map { it.toSafeSongItem() }
     val metadata =
         cachedEntries.associate { entry ->
-            entry.songId to LocalCollectionMetadata(entry.cachedAt, entry.fileSize)
+            entry.songId to CollectionMeta(entry.cachedAt, entry.fileSize)
         }
     val sizeById = cachedEntries.associate { it.songId to it.fileSize }
 
@@ -383,19 +327,23 @@ private fun LocalPlaylistLayout(
     headerActionIcon: ImageVector? = null,
     isHeaderActionLoading: Boolean = false,
     onHeaderAction: (() -> Unit)? = null,
-    collectionMetadata: Map<String, LocalCollectionMetadata>? = null,
+    collectionMetadata: Map<String, CollectionMeta>? = null,
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
 ) {
     val listState = HomeState.rememberListState("local_${title.lowercase().replace(" ", "_")}")
     var query by remember(title) { mutableStateOf("") }
-    var sort by remember(title) { mutableStateOf(LocalCollectionSort.NEWEST) }
+    var sort by remember(title) { mutableStateOf(CollectionSort.NEWEST) }
     var selectedIds by remember(title) { mutableStateOf(emptySet<String>()) }
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val displayedSongs =
         remember(songs, collectionMetadata, query, sort) {
-            if (collectionMetadata == null) songs else presentLocalCollection(songs, collectionMetadata, query, sort)
+            if (collectionMetadata == null) songs else {
+                songs.presentCollection(query, sort) { song ->
+                    collectionMetadata[song.id]
+                }
+            }
         }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
     val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
@@ -485,8 +433,8 @@ private fun LocalPlaylistDesktopLayout(
     selectionEnabled: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
-    sort: LocalCollectionSort,
-    onSortChange: (LocalCollectionSort) -> Unit,
+    sort: CollectionSort,
+    onSortChange: (CollectionSort) -> Unit,
     selectedIds: Set<String>,
     displayedIds: Set<String>,
     onToggleSelection: (String) -> Unit,
@@ -659,13 +607,42 @@ private fun LocalPlaylistDesktopLayout(
 
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (selectionEnabled) {
-                            LocalCollectionControls(query, onQueryChange, sort, onSortChange, selectedIds, displayedIds, onToggleSelection = {
-                                if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                    displayedIds.forEach(onToggleSelection)
-                                } else {
-                                    (displayedIds - selectedIds).forEach(onToggleSelection)
-                                }
-                            }, onRemoveSelected, onClear)
+                            CollectionFilterBar(
+                                text = CollectionFilterBarText(
+                                    searchLabel = "Search stored songs",
+                                    sortLabels = CollectionSort.entries.associateWith {
+                                        when (it) {
+                                            CollectionSort.NEWEST -> "Newest"
+                                            CollectionSort.OLDEST -> "Oldest"
+                                            CollectionSort.TITLE -> "Title"
+                                            CollectionSort.ARTIST -> "Artist"
+                                            CollectionSort.SIZE -> "File size"
+                                            CollectionSort.LAST_USED -> "Last used"
+                                        }
+                                    },
+                                    sortOptions = "Sort options",
+                                    selectAll = "Select all",
+                                    deselectAll = "Deselect all",
+                                    removeSelected = { count -> "Remove ($count)" },
+                                    clear = "Clear",
+                                ),
+                                query = query,
+                                onQueryChange = onQueryChange,
+                                sort = sort,
+                                onSortChange = onSortChange,
+                                selectedCount = selectedIds.size,
+                                selectAllEnabled = displayedIds.isNotEmpty(),
+                                allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                                onSelectAll = {
+                                    if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                        displayedIds.forEach(onToggleSelection)
+                                    } else {
+                                        (displayedIds - selectedIds).forEach(onToggleSelection)
+                                    }
+                                },
+                                onRemoveSelected = onRemoveSelected,
+                                onClear = onClear,
+                            )
                         }
                         if (songs.isEmpty()) {
                             EmptyState(icon, emptyMessage, emptyHint, colorScheme, Modifier.weight(1f))
@@ -733,8 +710,8 @@ private fun LocalPlaylistCompactLayout(
     selectionEnabled: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
-    sort: LocalCollectionSort,
-    onSortChange: (LocalCollectionSort) -> Unit,
+    sort: CollectionSort,
+    onSortChange: (CollectionSort) -> Unit,
     selectedIds: Set<String>,
     displayedIds: Set<String>,
     onToggleSelection: (String) -> Unit,
@@ -839,13 +816,42 @@ private fun LocalPlaylistCompactLayout(
             }
             if (selectionEnabled) {
                 item(key = "collection_controls") {
-                    LocalCollectionControls(query, onQueryChange, sort, onSortChange, selectedIds, displayedIds, onToggleSelection = {
-                        if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                            displayedIds.forEach(onToggleSelection)
-                        } else {
-                            (displayedIds - selectedIds).forEach(onToggleSelection)
-                        }
-                    }, onRemoveSelected, onClear)
+                    CollectionFilterBar(
+                        text = CollectionFilterBarText(
+                            searchLabel = "Search stored songs",
+                            sortLabels = CollectionSort.entries.associateWith {
+                                when (it) {
+                                    CollectionSort.NEWEST -> "Newest"
+                                    CollectionSort.OLDEST -> "Oldest"
+                                    CollectionSort.TITLE -> "Title"
+                                    CollectionSort.ARTIST -> "Artist"
+                                    CollectionSort.SIZE -> "File size"
+                                    CollectionSort.LAST_USED -> "Last used"
+                                }
+                            },
+                            sortOptions = "Sort options",
+                            selectAll = "Select all",
+                            deselectAll = "Deselect all",
+                            removeSelected = { count -> "Remove ($count)" },
+                            clear = "Clear",
+                        ),
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        sort = sort,
+                        onSortChange = onSortChange,
+                        selectedCount = selectedIds.size,
+                        selectAllEnabled = displayedIds.isNotEmpty(),
+                        allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                        onSelectAll = {
+                            if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                displayedIds.forEach(onToggleSelection)
+                            } else {
+                                (displayedIds - selectedIds).forEach(onToggleSelection)
+                            }
+                        },
+                        onRemoveSelected = onRemoveSelected,
+                        onClear = onClear,
+                    )
                 }
             }
             if (songs.isEmpty()) {
@@ -882,57 +888,6 @@ private fun LocalPlaylistCompactLayout(
             offset = collectionMenu.offset,
             onDismiss = collectionMenu::dismiss,
         )
-    }
-}
-
-@Composable
-private fun LocalCollectionControls(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sort: LocalCollectionSort,
-    onSortChange: (LocalCollectionSort) -> Unit,
-    selectedIds: Set<String>,
-    displayedIds: Set<String>,
-    onToggleSelection: () -> Unit,
-    onRemoveSelected: () -> Unit,
-    onClear: () -> Unit,
-) {
-    var sortExpanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            label = { Text("Search stored songs") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                TextButton(onClick = { sortExpanded = true }) { Text("Sort: ${sort.label}") }
-                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                    LocalCollectionSort.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = { Text(mode.label) },
-                            onClick = {
-                                onSortChange(mode)
-                                sortExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            TextButton(onClick = onToggleSelection, enabled = displayedIds.isNotEmpty()) {
-                Text(if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) "Deselect all" else "Select all")
-            }
-            if (selectedIds.isNotEmpty()) {
-                TextButton(onClick = onRemoveSelected) { Text("Remove (${selectedIds.size})", color = MaterialTheme.colorScheme.error) }
-            }
-            TextButton(onClick = onClear) { Text("Clear", color = MaterialTheme.colorScheme.error) }
-        }
     }
 }
 

@@ -1,0 +1,149 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
+data class HistoryFilterBarText(
+    val searchLabel: String,
+    val sortLabels: Map<HistorySortMode, String>,
+    val sortOptions: String,
+    val select: String,
+    val unselect: String,
+    val selectAll: String,
+    val deselectAll: String,
+    val delete: (Int) -> String,
+)
+
+@Composable
+fun HistoryFilterBar(
+    text: HistoryFilterBarText,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: HistorySortMode,
+    onSortChange: (HistorySortMode) -> Unit,
+    isSelectMode: Boolean,
+    onSelectModeChange: (Boolean) -> Unit,
+    selectedCount: Int,
+    selectAllEnabled: Boolean,
+    allDisplayedSelected: Boolean,
+    onSelectAll: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sortExpanded by remember { mutableStateOf(false) }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = { Text(text.searchLabel) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                SplitButtonLayout(
+                    leadingButton = {
+                        SplitButtonDefaults.TonalLeadingButton(
+                            onClick = { onSortChange(sort.next()) },
+                        ) {
+                            Text(text.sortLabels.getValue(sort))
+                        }
+                    },
+                    trailingButton = {
+                        SplitButtonDefaults.TonalTrailingButton(
+                            checked = sortExpanded,
+                            onCheckedChange = { sortExpanded = it },
+                        ) {
+                            val rotation by animateFloatAsState(
+                                targetValue = if (sortExpanded) 180f else 0f,
+                                label = "History sort arrow",
+                            )
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                contentDescription = text.sortOptions,
+                                modifier =
+                                    Modifier
+                                        .size(SplitButtonDefaults.TrailingIconSize)
+                                        .graphicsLayer { rotationZ = rotation },
+                            )
+                        }
+                    },
+                )
+                DropdownMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false },
+                ) {
+                    HistorySortMode.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(text.sortLabels.getValue(option)) },
+                            onClick = {
+                                onSortChange(option)
+                                sortExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = { onSelectModeChange(!isSelectMode) },
+                enabled = selectAllEnabled,
+            ) {
+                Text(if (isSelectMode) text.unselect else text.select)
+            }
+            if (isSelectMode && selectAllEnabled) {
+                TextButton(onClick = onSelectAll) {
+                    Text(
+                        if (allDisplayedSelected) text.deselectAll else text.selectAll,
+                    )
+                }
+            }
+            if (isSelectMode && selectedCount > 0) {
+                TextButton(onClick = onDeleteSelected) {
+                    Text(text.delete(selectedCount), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+private fun HistorySortMode.next(): HistorySortMode {
+    val values = HistorySortMode.entries
+    return values[(values.indexOf(this) + 1) % values.size]
+}

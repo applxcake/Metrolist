@@ -8,8 +8,7 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,8 +54,12 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
+import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryFilterBar
+import com.metrolist.shared.ui.components.HistoryFilterBarText
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -68,40 +71,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-internal enum class DesktopHistorySortMode(
-    val label: String,
-) {
-    NEWEST("Newest"),
-    OLDEST("Oldest"),
-    TITLE("Title"),
-    ARTIST("Artist"),
-}
-
-internal fun presentDesktopHistory(
-    entries: List<HistoryEntry>,
-    query: String,
-    sortMode: DesktopHistorySortMode,
-): List<HistoryEntry> {
-    val normalized = query.trim()
-    val filtered =
-        if (normalized.isEmpty()) {
-            entries
-        } else {
-            entries.filter { entry ->
-                entry.title.contains(normalized, ignoreCase = true) ||
-                    entry.artists.contains(normalized, ignoreCase = true) ||
-                    entry.album?.contains(normalized, ignoreCase = true) == true
-            }
-        }
-    return when (sortMode) {
-        DesktopHistorySortMode.NEWEST -> filtered.sortedByDescending(HistoryEntry::playedAt)
-        DesktopHistorySortMode.OLDEST -> filtered.sortedBy(HistoryEntry::playedAt)
-        DesktopHistorySortMode.TITLE -> filtered.sortedBy { it.title.lowercase() }
-        DesktopHistorySortMode.ARTIST -> filtered.sortedBy { it.artists.lowercase() }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryScreen(colorScheme: ColorScheme) {
     var entries by remember { mutableStateOf(PlayerState.historyEntries) }
@@ -112,8 +81,7 @@ fun HistoryScreen(colorScheme: ColorScheme) {
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var isDeleting by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf(DesktopHistorySortMode.NEWEST) }
-    var sortExpanded by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(HistorySortMode.NEWEST) }
     var isSelectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var showBulkDelete by remember { mutableStateOf(false) }
@@ -130,11 +98,21 @@ fun HistoryScreen(colorScheme: ColorScheme) {
         isLoading = false
     }
 
-    val displayedEntries = remember(entries, query, sortMode) { presentDesktopHistory(entries, query, sortMode) }
+    val displayedEntries = remember(entries, query, sortMode) {
+        entries.filterAndSortHistory(
+            query = query,
+            sortMode = sortMode,
+            extractTitle = { it.title },
+            extractArtists = { it.artists },
+            extractAlbum = { it.album },
+            extractPlayedAt = { it.playedAt },
+            extractPlayTimeMs = { null },
+        )
+    }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val grouped =
         remember(displayedEntries, sortMode) {
-            if (sortMode == DesktopHistorySortMode.NEWEST || sortMode == DesktopHistorySortMode.OLDEST) {
+            if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
                 groupHistoryByDate(displayedEntries)
             } else {
                 linkedMapOf("" to displayedEntries)
@@ -191,73 +169,49 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                 Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                label = { Text("Search history") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box {
-                                    TextButton(onClick = { sortExpanded = true }) { Text("Sort: ${sortMode.label}") }
-                                    DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                                        DesktopHistorySortMode.entries.forEach { mode ->
-                                            DropdownMenuItem(
-                                                text = { Text(mode.label) },
-                                                onClick = {
-                                                    sortMode = mode
-                                                    sortExpanded = false
-                                                },
-                                            )
-                                        }
+                        HistoryFilterBar(
+                            text = HistoryFilterBarText(
+                                searchLabel = "Search history",
+                                sortLabels = HistorySortMode.entries.associateWith {
+                                    when (it) {
+                                        HistorySortMode.NEWEST -> "Newest"
+                                        HistorySortMode.OLDEST -> "Oldest"
+                                        HistorySortMode.TITLE -> "Title"
+                                        HistorySortMode.ARTIST -> "Artist"
+                                        HistorySortMode.PLAY_TIME -> "Play time"
                                     }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        isSelectMode = !isSelectMode
-                                        if (!isSelectMode) selectedIds = emptySet()
-                                    },
-                                    enabled = displayedIds.isNotEmpty(),
-                                ) {
-                                    Text(if (isSelectMode) "Unselect" else "Select")
-                                }
-                                if (isSelectMode) {
-                                    TextButton(
-                                        onClick = {
-                                            selectedIds =
-                                                if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                                    selectedIds - displayedIds
-                                                } else {
-                                                    selectedIds + displayedIds
-                                                }
-                                        },
-                                    ) {
-                                        Text(
-                                            if (displayedIds.isNotEmpty() &&
-                                                displayedIds.all(selectedIds::contains)
-                                            ) {
-                                                "Deselect all"
-                                            } else {
-                                                "Select all"
-                                            },
-                                        )
+                                },
+                                sortOptions = "Sort options",
+                                select = "Select",
+                                unselect = "Unselect",
+                                selectAll = "Select all",
+                                deselectAll = "Deselect all",
+                                delete = { count -> "Delete ($count)" },
+                            ),
+                            query = query,
+                            onQueryChange = { query = it },
+                            sort = sortMode,
+                            onSortChange = { sortMode = it },
+                            isSelectMode = isSelectMode,
+                            onSelectModeChange = {
+                                isSelectMode = it
+                                if (!it) selectedIds = emptySet()
+                            },
+                            selectedCount = selectedIds.size,
+                            selectAllEnabled = displayedIds.isNotEmpty(),
+                            allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                            onSelectAll = {
+                                selectedIds =
+                                    if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                        selectedIds - displayedIds
+                                    } else {
+                                        selectedIds + displayedIds
                                     }
-                                    if (selectedIds.isNotEmpty()) {
-                                        TextButton(onClick = { showBulkDelete = true }) {
-                                            Text("Delete (${selectedIds.size})", color = colorScheme.error)
-                                        }
-                                    }
-                                }
-                            }
-                            if (displayedEntries.isEmpty()) {
-                                Text("No history matches your search", color = colorScheme.onSurfaceVariant)
-                            }
+                            },
+                            onDeleteSelected = { showBulkDelete = true },
+                        )
+                        if (displayedEntries.isEmpty() && query.isNotBlank()) {
+                            Text("No history matches your search", color = colorScheme.onSurfaceVariant)
                         }
                     }
                     grouped.forEach { (header, sectionEntries) ->

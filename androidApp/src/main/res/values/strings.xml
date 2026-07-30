@@ -1212,6 +1212,8 @@
     <string name="search_songs_artists_podcasts">Search songs, artists, podcasts</string>
     <string name="see_all">See all</string>
     <string name="select_all">Select all</string>
+    <string name="select">Select</string>
+    <string name="unselect">Unselect</string>
     <string name="queue_selected">Selected</string>
     <string name="select_track_by_artist">Select %1$s by %2$s</string>
     <string name="deselect_track_by_artist">Deselect %1$s by %2$s</string>
