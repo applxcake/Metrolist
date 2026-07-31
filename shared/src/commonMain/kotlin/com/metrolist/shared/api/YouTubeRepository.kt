@@ -978,50 +978,23 @@ class YouTubeRepository(
 
         if (shelf != null) {
             val title =
-                shelf["title"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?: shelf["title"]
-                        ?.jsonObject
-                        ?.get("simpleText")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                shelf["title"]?.jsonObject.runText()
                     ?: shelf["header"]
                         ?.jsonObject
                         ?.get(
                             "musicCarouselShelfBasicHeaderRenderer",
                         )?.jsonObject
-                        ?.get(
-                            "title",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
+                        ?.get("title")
                         ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                        .runText()
                     ?: shelf["header"]
                         ?.jsonObject
                         ?.get(
                             "gridHeaderRenderer",
                         )?.jsonObject
-                        ?.get(
-                            "title",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
+                        ?.get("title")
                         ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                        .runText()
                     ?: "Tracks"
 
             val subtitle =
@@ -1033,13 +1006,7 @@ class YouTubeRepository(
                     ?.get(
                         "strapline",
                     )?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+                    .runText()
 
             val endpoint = shelf.shelfNavigationEndpoint()
 
@@ -1069,6 +1036,12 @@ class YouTubeRepository(
                         sectionParams,
                         isListStyle,
                         isCategoryComponent = shelfObj.containsKey("musicCategoryListRenderer"),
+                        isMultiRow =
+                            shelf["numItemsPerColumn"]
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                                ?.toIntOrNull()
+                                ?.let { it > 1 } == true,
                     ),
                 )
             }

@@ -20,7 +20,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
 import java.util.Collections
 
 private const val LOADED_URLS_CAP = 512
@@ -45,7 +48,17 @@ actual fun AsyncImage(
     shape: Shape?,
     error: Painter?,
 ) {
-    val painter = rememberAsyncImagePainter(model = url)
+    val context = LocalPlatformContext.current
+    val sizeResolver = rememberConstraintsSizeResolver()
+    val request =
+        remember(url, context, sizeResolver) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(sizeResolver)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
     val state by painter.state.collectAsState()
     val previouslyLoaded = remember(url) { url != null && loadedUrls.contains(url) }
     val success = state is AsyncImagePainter.State.Success
@@ -71,8 +84,8 @@ actual fun AsyncImage(
         }
     }
 
-    Box(modifier = if (shape != null) modifier.clip(shape) else modifier) {
-        if (!loaded && !skipFade && cachedSuccessPainter == null) {
+    Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
+        if (!loaded && cachedSuccessPainter == null) {
             ImageLoadingPlaceholder(Modifier.fillMaxSize())
         }
         val previousPainter = cachedSuccessPainter

@@ -76,6 +76,7 @@ private fun SongItem.withLocalLibraryMetadata(local: SongItem?): SongItem =
         this
     } else {
         copy(
+            thumbnail = thumbnail ?: local.thumbnail,
             isExplicit = isExplicit || local.isExplicit,
             libraryAddToken = libraryAddToken ?: local.libraryAddToken,
             libraryRemoveToken = libraryRemoveToken ?: local.libraryRemoveToken,
@@ -503,6 +504,13 @@ class HomeViewModel(
                 emptyList()
             }
 
+        val localPlaylists =
+            try {
+                database.dao().allPlaylists().first()
+            } catch (_: Exception) {
+                emptyList()
+            }
+
         // Prefer YouTube's Liked Music item ONLY when authenticated with YTM, otherwise use local Liked Songs.
         val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
         val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
@@ -517,13 +525,24 @@ class HomeViewModel(
                 ),
         )
 
-        // Fetch local playlists from database
-        try {
-            val localPlaylists = database.dao().allPlaylists().first()
-            playlists.addAll(
-                localPlaylists
-                    .filter { it.id != "LM" && !it.name.equals("Liked Music", ignoreCase = true) }
-                    .map { playlist ->
+        // Keep YouTube Music's complete server order ahead of local-only playlists.
+        ytPlaylists.forEach { ytPlaylist ->
+            if (playlists.none { it.id.canonicalPlaylistId() == ytPlaylist.id.canonicalPlaylistId() } &&
+                !ytPlaylist.isLikedMusicPlaylist()
+            ) {
+                playlists.add(ytPlaylist.toUserPlaylist(isAutoPlaylist = false))
+            }
+        }
+
+        localPlaylists
+            .filter {
+                it.id != "LM" &&
+                    it.browseId?.canonicalPlaylistId() != "LM" &&
+                    !it.name.equals("Liked Music", ignoreCase = true)
+            }.forEach { playlist ->
+                val remoteId = playlist.browseId ?: playlist.id
+                if (playlists.none { it.id.canonicalPlaylistId() == remoteId.canonicalPlaylistId() }) {
+                    playlists.add(
                         UserPlaylist(
                             id = playlist.id,
                             name = playlist.name,
@@ -531,22 +550,15 @@ class HomeViewModel(
                             songCount = playlist.remoteSongCount,
                             author = null,
                             isAutoPlaylist = playlist.remoteSongCount == null,
-                        )
-                    },
-            )
-        } catch (e: Exception) {
-            // Timber.e(e, "Failed to fetch local playlists!")
-        }
-
-        // Add YouTube playlists that aren't already in the list and aren't Liked Music duplicates
-        ytPlaylists.forEach { ytPlaylist ->
-            if (playlists.none { it.id == ytPlaylist.id } && !ytPlaylist.isLikedMusicPlaylist()) {
-                playlists.add(ytPlaylist.toUserPlaylist(isAutoPlaylist = false))
+                        ),
+                    )
+                }
             }
-        }
 
         return playlists
     }
+
+    private fun String.canonicalPlaylistId(): String = removePrefix("VL")
 
     private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
         id.equals("LM", ignoreCase = true) ||

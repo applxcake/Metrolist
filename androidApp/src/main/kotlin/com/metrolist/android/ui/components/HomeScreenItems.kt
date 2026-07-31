@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,6 +103,7 @@ import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -114,7 +117,7 @@ private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
         )
 }
 
-val ListItemHeight = 48.dp
+val ListItemHeight = 52.dp
 val ThumbnailCornerRadius = 4.dp
 val LargeItemCornerRadius = 12.dp
 private val TwoRowItemSize = 135.dp
@@ -388,10 +391,11 @@ fun SpeedDialGrid(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val selectedPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
             repeat(pagerState.pageCount) { iteration ->
-                val isActive = pagerState.currentPage == iteration
+                val selection = (1f - abs(selectedPage - iteration)).coerceIn(0f, 1f)
                 val color =
-                    if (isActive) {
+                    if (selection > 0f) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -403,7 +407,7 @@ fun SpeedDialGrid(
                             .clip(RoundedCornerShape(4.dp))
                             .background(color)
                             .size(
-                                width = if (isActive) 18.dp else 6.dp,
+                                width = 6.dp + 12.dp * selection,
                                 height = 6.dp,
                             ),
                 )
@@ -777,16 +781,21 @@ fun QuickPickSongItem(
                 ).padding(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (song.thumbnail != null) {
-            AsyncImage(
-                url = song.thumbnail,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(ThumbnailCornerRadius)),
-                contentScale = ContentScale.Crop,
-            )
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            if (song.thumbnail != null) {
+                AsyncImage(
+                    url = song.thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -801,6 +810,19 @@ fun QuickPickSongItem(
             )
 
             SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
+        }
+
+        if (onShowMenu != null) {
+            IconButton(
+                onClick = { onShowMenu(song) },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -850,7 +872,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         imageVector = SongStatusIcons.Explicit,
         contentDescription = stringResource(R.string.explicit),
         tint = Color.Unspecified,
-        modifier = modifier.size(10.dp),
+        modifier = modifier.offset(y = 1.dp).size(10.dp),
     )
 }
 
@@ -861,21 +883,55 @@ fun SongMetadataRow(
     textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
     isDownloaded: Boolean = false,
 ) {
+    MetadataRow(
+        text =
+            buildString {
+                append(song.artists.joinToString { it.name })
+                song.duration?.let { duration ->
+                    if (isNotEmpty()) append(" · ")
+                    append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
+                }
+            },
+        modifier = modifier,
+        textStyle = textStyle,
+        statusBadges = { SongStatusBadges(song, isDownloaded) },
+    )
+}
+
+@Composable
+private fun ItemMetadataRow(
+    item: YTItem,
+    text: String,
+    modifier: Modifier = Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+) {
+    if (item is SongItem) {
+        SongMetadataRow(item, modifier = modifier, textStyle = textStyle)
+    } else {
+        MetadataRow(
+            text = text,
+            modifier = modifier,
+            textStyle = textStyle,
+            statusBadges = { ItemStatusBadges(item) },
+        )
+    }
+}
+
+@Composable
+private fun MetadataRow(
+    text: String,
+    modifier: Modifier = Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle,
+    statusBadges: @Composable () -> Unit = {},
+) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SongStatusBadges(song, isDownloaded)
+        statusBadges()
         Text(
-            text =
-                buildString {
-                    append(song.artists.joinToString { it.name })
-                    song.duration?.let { duration ->
-                        if (isNotEmpty()) append(" · ")
-                        append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
-                    }
-                },
+            text = text,
             style = textStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -885,20 +941,32 @@ fun SongMetadataRow(
 }
 
 @Composable
+private fun ItemStatusBadges(item: YTItem) {
+    when (item) {
+        is SongItem -> SongStatusBadges(item)
+        is AlbumItem -> if (item.isExplicit) ExplicitBadge()
+        else -> Unit
+    }
+}
+
+@Composable
 private fun SongStatusBadges(
     song: SongItem,
     isDownloaded: Boolean = false,
 ) {
+    val isLiked = SongLikeState.isLiked(song.id)
+    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit) return
+
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (SongLikeState.isLiked(song.id)) {
+        if (isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
                 contentDescription = stringResource(R.string.song_liked),
                 tint = Color.Unspecified,
-                modifier = Modifier.size(11.dp, 10.dp),
+                modifier = Modifier.offset(y = 1.dp).size(11.dp, 10.dp),
             )
         }
         if (song.libraryRemoveToken != null) {
@@ -906,7 +974,7 @@ private fun SongStatusBadges(
                 imageVector = SongStatusIcons.Saved,
                 contentDescription = stringResource(R.string.saved_to_library),
                 tint = Color.Unspecified,
-                modifier = Modifier.size(10.dp),
+                modifier = Modifier.offset(y = 1.dp).size(10.dp),
             )
         }
         if (isDownloaded) {
@@ -914,7 +982,7 @@ private fun SongStatusBadges(
                 imageVector = SongStatusIcons.Downloaded,
                 contentDescription = stringResource(R.string.filter_downloaded),
                 tint = Color.Unspecified,
-                modifier = Modifier.size(11.dp),
+                modifier = Modifier.offset(y = 1.dp).size(11.dp),
             )
         }
         if (song.isExplicit) {
@@ -1017,15 +1085,11 @@ fun YtGridItem(
                     is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
                 }
 
-        if (item is SongItem) {
-            SongMetadataRow(item, modifier = Modifier.fillMaxWidth())
-        } else if (subtitle.isNotEmpty()) {
-            Text(
+        if (subtitle.isNotEmpty()) {
+            ItemMetadataRow(
+                item = item,
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -1036,7 +1100,7 @@ fun KeepListeningGrid(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((YTItem) -> Unit)? = null,
-    height: Dp = 346.dp,
+    height: Dp = 358.dp,
     firstItemFocusRequester: FocusRequester? = null,
 ) {
     KeepListeningStyleGrid(
@@ -1067,7 +1131,7 @@ fun KeepListeningStyleGrid(
     song: (Int) -> SongItem? = { null },
     isExplicit: (Int) -> Boolean = { false },
     modifier: Modifier = Modifier,
-    height: Dp = 346.dp,
+    height: Dp = 358.dp,
     firstItemFocusRequester: FocusRequester? = null,
     imageShape: @Composable (Int) -> Shape = { RoundedCornerShape(LargeItemCornerRadius) },
     onItemClick: (Int) -> Unit = {},
@@ -1154,19 +1218,11 @@ private fun KeepListeningStyleGridItem(
         if (song != null) {
             SongMetadataRow(song, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.labelSmall)
         } else if (subtitle.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isExplicit) ExplicitBadge()
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            MetadataRow(
+                text = subtitle,
+                textStyle = MaterialTheme.typography.labelSmall,
+                statusBadges = { if (isExplicit) ExplicitBadge() },
+            )
         }
     }
 }
@@ -1206,10 +1262,7 @@ fun SquareImageCarousel(
         title = { index -> items[index].title },
         subtitle = { index -> squareImageSubtitle(items[index]) },
         thumbnailUrl = { index -> items[index].thumbnail },
-        isExplicit = { index ->
-            val item = items[index]
-            (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-        },
+        statusBadges = { index -> ItemStatusBadges(items[index]) },
         onItemClick = { index -> onItemClick(items[index]) },
         onItemLongClick = onShowMenu?.let { showMenu -> { index -> showMenu(items[index]) } },
     )
@@ -1224,7 +1277,7 @@ fun SquareImageStyleCarousel(
     thumbnailUrl: (Int) -> String?,
     modifier: Modifier = Modifier,
     imageShape: @Composable (Int) -> Shape = { RoundedCornerShape(LargeItemCornerRadius) },
-    isExplicit: (Int) -> Boolean = { false },
+    statusBadges: @Composable (Int) -> Unit = {},
     useMultiBrowseCarousel: Boolean = true,
     onItemClick: (Int) -> Unit = {},
     onItemLongClick: ((Int) -> Unit)? = null,
@@ -1242,7 +1295,7 @@ fun SquareImageStyleCarousel(
                     subtitle = subtitle(index),
                     thumbnailUrl = thumbnailUrl(index),
                     imageShape = imageShape(index),
-                    isExplicit = isExplicit(index),
+                    statusBadges = { statusBadges(index) },
                     modifier = Modifier.width(TwoRowItemSize),
                     onClick = { onItemClick(index) },
                     onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
@@ -1265,7 +1318,7 @@ fun SquareImageStyleCarousel(
             subtitle = subtitle(index),
             thumbnailUrl = thumbnailUrl(index),
             imageShape = imageShape(index),
-            isExplicit = isExplicit(index),
+            statusBadges = { statusBadges(index) },
             modifier =
                 Modifier
                     .graphicsLayer {
@@ -1284,7 +1337,7 @@ private fun SquareImageStyleItem(
     subtitle: String,
     thumbnailUrl: String?,
     imageShape: Shape,
-    isExplicit: Boolean,
+    statusBadges: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
@@ -1311,33 +1364,20 @@ private fun SquareImageStyleItem(
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(4.dp))
-        Row(
+        Text(
+            text = title,
             modifier = Modifier.padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isExplicit) {
-                Text(
-                    text = "✱ ",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (subtitle.isNotEmpty()) {
-            Text(
+            MetadataRow(
                 text = subtitle,
                 modifier = Modifier.padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textStyle = MaterialTheme.typography.bodySmall,
+                statusBadges = statusBadges,
             )
         }
     }
@@ -1401,35 +1441,21 @@ fun TrackItemCarousel(
                 }
                 Column {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(
+                    Text(
+                        text = item.title,
                         modifier = Modifier.padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-                        if (isExplicit) {
-                            Text(
-                                text = "✱ ",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     val subtitle = squareImageSubtitle(item)
                     if (subtitle.isNotEmpty()) {
-                        Text(
+                        ItemMetadataRow(
+                            item = item,
                             text = subtitle,
                             modifier = Modifier.padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            textStyle = MaterialTheme.typography.labelSmall,
                         )
                     }
                 }
@@ -1523,22 +1549,7 @@ fun QuickPickVerticalItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Text(
-                text =
-                    buildString {
-                        append(song.artists.joinToString { it.name })
-                        song.duration?.let { duration ->
-                            append(" · ")
-                            val minutes = duration / 60
-                            val secs = duration % 60
-                            append("$minutes:${secs.toString().padStart(2, '0')}")
-                        }
-                    },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1599,40 +1610,13 @@ fun TrackItemCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-
-            // Metadata icons
-            when (item) {
-                is SongItem -> {
-                    SongStatusBadges(item)
-                }
-
-                is AlbumItem -> {
-                    if (item.isExplicit) {
-                        Icon(
-                            SongStatusIcons.Explicit,
-                            contentDescription = stringResource(R.string.explicit),
-                            modifier = Modifier.size(10.dp),
-                            tint = Color.Unspecified,
-                        )
-                    }
-                }
-
-                else -> {}
-            }
-        }
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
 
         val subtitle =
             when (item) {
@@ -1646,12 +1630,10 @@ fun TrackItemCard(
             }
 
         if (subtitle.isNotEmpty()) {
-            Text(
+            ItemMetadataRow(
+                item = item,
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
             )
         }
     }
@@ -1751,56 +1733,66 @@ fun SimilarToSection(
 }
 
 /**
- * Mood And Genres horizontal scrolling carousel with expressive shapes.
- * Shows 2-column label chips with varying corner radius.
+ * Moods and genres horizontal scrolling grid with expressive shapes.
  */
 @Composable
 fun MoodAndGenresCarousel(
     genres: List<HomeViewModel.Genre>,
     onGenreClick: (HomeViewModel.Genre) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val outerRadius = 12.dp
+    val innerRadius = 5.dp
+    val leftShape =
+        RoundedCornerShape(
+            topStart = outerRadius,
+            topEnd = innerRadius,
+            bottomEnd = innerRadius,
+            bottomStart = outerRadius,
+        )
+    val rightShape =
+        RoundedCornerShape(
+            topStart = innerRadius,
+            topEnd = outerRadius,
+            bottomEnd = outerRadius,
+            bottomStart = innerRadius,
+        )
 
-    val rows = genres.chunked(2)
-    val cornerRadius = listOf(12.dp, 5.dp, 8.dp, 16.dp, 4.dp, 14.dp)
-
-    LazyRow(
-        state = listState,
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(4),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(120.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .height(223.dp)
+                .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        itemsIndexed(rows) { rowIndex, rowGenres ->
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        items(
+            count = genres.size,
+            key = { index -> genres[index].id + genres[index].params.orEmpty() },
+        ) { index ->
+            val genre = genres[index]
+            Surface(
+                onClick = { onGenreClick(genre) },
+                modifier =
+                    Modifier
+                        .width(185.dp)
+                        .fillMaxHeight(),
+                shape = if ((index / 4) % 2 == 0) leftShape else rightShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
-                rowGenres.forEachIndexed { colIndex, genre ->
-                    val radiusIndex = (rowIndex * 2 + colIndex) % cornerRadius.size
-                    val cornerRadius = cornerRadius[radiusIndex]
-
-                    Surface(
-                        onClick = { onGenreClick(genre) },
-                        modifier =
-                            Modifier
-                                .width(160.dp)
-                                .height(56.dp),
-                        shape = RoundedCornerShape(cornerRadius),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = genre.name,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = genre.name,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -1830,8 +1822,8 @@ fun NewReleaseItem(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                        .aspectRatio(330f / 183f)
+                        .clip(RoundedCornerShape(LargeItemCornerRadius)),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -1850,15 +1842,15 @@ fun NewReleaseItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                ItemMetadataRow(
+                    item = album,
                     text =
                         stringResource(
                             R.string.artist_and_media_type,
                             album.artists.joinToString { it.name },
                             stringResource(R.string.media_type_album),
                         ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textStyle = MaterialTheme.typography.bodySmall,
                 )
             }
 

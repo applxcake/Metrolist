@@ -67,15 +67,14 @@ import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.android.ui.components.KeepListeningGrid
+import com.metrolist.android.ui.components.LastFmSection
 import com.metrolist.android.ui.components.MoodAndGenresCarousel
 import com.metrolist.android.ui.components.NewReleaseItem
 import com.metrolist.android.ui.components.QuickPicksHorizontalGrid
-import com.metrolist.android.ui.components.LastFmSection
 import com.metrolist.android.ui.components.SectionTitle
 import com.metrolist.android.ui.components.SimilarToSection
 import com.metrolist.android.ui.components.SpeedDialGrid
 import com.metrolist.android.ui.components.SquareImageCarousel
-import com.metrolist.android.ui.components.TiledTrackGrid
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -538,11 +537,7 @@ private fun LazyListScope.renderHomeContent(
         }
     }
 
-    val keepListeningItems =
-        uiState.keepListening
-            .take(6)
-            .takeIf { it.size == 6 }
-            .orEmpty()
+    val keepListeningItems = uiState.keepListening
     val tiledSectionIndex = if (isLandscape) uiState.sections.indexOfFirst { it.items.isNotEmpty() }.takeIf { it >= 0 } else null
     val tiledSection = tiledSectionIndex?.let { uiState.sections[it] }
 
@@ -613,6 +608,7 @@ private fun LazyListScope.renderHomeContent(
                     } else if (tiledSection != null) {
                         HomeTrackSection(
                             title = tiledSection.title,
+                            label = tiledSection.subtitle,
                             items = tiledSection.items,
                             onTitleClick = {
                                 openHomeSection(
@@ -625,7 +621,8 @@ private fun LazyListScope.renderHomeContent(
                             onItemClick = ::onHomeItemClick,
                             onShowMenu = onShowMenu,
                             firstItemFocusRequester = tiledSectionFocusRequester,
-                            useGrid = true,
+                            isMultiRow = tiledSection.isMultiRow,
+                            multiRowHeight = 386.dp,
                         )
                     }
                 }
@@ -996,11 +993,12 @@ private fun LazyListScope.renderHomeContent(
                     obsession = uiState.lastFmObsession,
                     onArtistClick = { artistName ->
                         scope.launch {
-                            val ytmId = runCatching {
-                                val results = GlobalYouTubeRepository.instance.searchFiltered(artistName, SearchFilter.ARTIST)
-                                val ytmItem = results.items.firstOrNull() as? ArtistItem
-                                ytmItem?.takeIf { it.title.equals(artistName, ignoreCase = true) }?.id
-                            }.getOrNull()
+                            val ytmId =
+                                runCatching {
+                                    val results = GlobalYouTubeRepository.instance.searchFiltered(artistName, SearchFilter.ARTIST)
+                                    val ytmItem = results.items.firstOrNull() as? ArtistItem
+                                    ytmItem?.takeIf { it.title.equals(artistName, ignoreCase = true) }?.id
+                                }.getOrNull()
                             if (ytmId != null) {
                                 onNavigateToArtist(ytmId)
                             } else {
@@ -1020,10 +1018,12 @@ private fun LazyListScope.renderHomeContent(
                 Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                     HomeTrackSection(
                         title = section.title,
+                        label = section.subtitle,
                         items = section.items,
                         onTitleClick = { openHomeSection(section, index, onNavigateToBrowse, onNavigateToHomeSection) },
                         onItemClick = ::onHomeItemClick,
                         onShowMenu = onShowMenu,
+                        isMultiRow = section.isMultiRow,
                     )
                 }
             }
@@ -1091,22 +1091,26 @@ private fun openHomeSection(
 @Composable
 private fun HomeTrackSection(
     title: String,
+    label: String? = null,
     items: List<YTItem>,
     onTitleClick: () -> Unit,
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((YTItem) -> Unit)? = null,
     firstItemFocusRequester: FocusRequester? = null,
-    useGrid: Boolean = false,
+    isMultiRow: Boolean = false,
+    multiRowHeight: androidx.compose.ui.unit.Dp = 358.dp,
 ) {
     SectionTitle(
         title = title,
+        label = label,
         onClick = onTitleClick,
     )
-    if (useGrid) {
-        TiledTrackGrid(
+    if (isMultiRow) {
+        KeepListeningGrid(
             items = items,
             onItemClick = onItemClick,
             onShowMenu = onShowMenu,
+            height = multiRowHeight,
             firstItemFocusRequester = firstItemFocusRequester,
         )
     } else {

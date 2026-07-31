@@ -56,10 +56,22 @@ class HomePageParsingTest {
             val (sections, continuation) = repository.getHomeSectionsContinuation("page-1")
 
             assertEquals("page-2", continuation)
-            assertEquals(listOf("Quick picks"), sections.map { it.title })
-            assertEquals(listOf("song-1"), sections.single().items.map { it.id })
-            assertIs<SongItem>(sections.single().items.single())
+            assertEquals(listOf("Quick picks", "One row"), sections.map { it.title })
+            assertEquals(listOf("song-1"), sections.first().items.map { it.id })
+            assertEquals(true, sections.first().isMultiRow)
+            assertEquals(false, sections.last().isMultiRow)
+            assertIs<SongItem>(sections.first().items.single())
             Unit
+        }
+
+    @Test
+    fun userPlaylistsIncludesEveryPlaylistInLibraryGrid() =
+        runBlocking {
+            val repository = repository(PLAYLIST_LIBRARY_RESPONSE)
+
+            val playlists = repository.getUserPlaylists()
+
+            assertEquals(listOf("VLLM", "VLRDPN", "VLPL_user", "VLSE"), playlists.map { it.id })
         }
 
     private fun repository(response: String): YouTubeRepository {
@@ -118,16 +130,56 @@ class HomePageParsingTest {
             {
               "continuationContents": {"sectionListContinuation": {
                 "contents": [{"musicCarouselShelfRenderer": {
-                  "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Quick picks"}]}}},
+                  "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [
+                    {"text": "Quick "}, {"text": "picks"}
+                  ]}}},
+                  "numItemsPerColumn": "4",
                   "contents": [{"musicResponsiveListItemRenderer": {
                     "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
                       "text": {"runs": [{"text": "Song one"}]}
                     }}],
                     "playlistItemData": {"videoId": "song-1"}
                   }}]
+                }}, {"musicCarouselShelfRenderer": {
+                  "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [
+                    {"text": "One row"}
+                  ]}}},
+                  "numItemsPerColumn": "1",
+                  "contents": [{"musicResponsiveListItemRenderer": {
+                    "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                      "text": {"runs": [{"text": "Song two"}]}
+                    }}],
+                    "playlistItemData": {"videoId": "song-2"}
+                  }}]
                 }}],
                 "continuations": [{"nextContinuationData": {"continuation": "page-2"}}]
               }}
+            }
+            """
+
+        const val PLAYLIST_LIBRARY_RESPONSE =
+            """
+            {
+              "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
+                "sectionListRenderer": {"contents": [{"gridRenderer": {"items": [
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Liked Music"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLLM"}}
+                  }},
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "New Episodes"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLRDPN"}}
+                  }},
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "My playlist"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPL_user"}}
+                  }},
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Episodes for Later"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLSE"}}
+                  }}
+                ]}}]}
+              }}}]}}
             }
             """
     }

@@ -116,7 +116,7 @@ internal fun MediaMenuHeader(
         Spacer(Modifier.width(18.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit) {
+                if (isExplicit && subtitle.isNullOrBlank()) {
                     Icon(
                         imageVector = SongStatusIcons.Explicit,
                         contentDescription = stringResource(R.string.explicit),
@@ -135,14 +135,25 @@ internal fun MediaMenuHeader(
                 )
             }
             subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isExplicit) {
+                        Icon(
+                            imageVector = SongStatusIcons.Explicit,
+                            contentDescription = stringResource(R.string.explicit),
+                            tint = androidx.compose.ui.graphics.Color.Unspecified,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).basicMarquee(),
+                    )
+                }
             }
         }
 
@@ -246,7 +257,7 @@ internal fun ExpressiveMediaMenuHeader(
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit) {
+                if (isExplicit && subtitle.isNullOrBlank()) {
                     Icon(
                         imageVector = SongStatusIcons.Explicit,
                         contentDescription = stringResource(R.string.explicit),
@@ -265,14 +276,28 @@ internal fun ExpressiveMediaMenuHeader(
                 )
             }
             subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isExplicit) {
+                        Icon(
+                            imageVector = SongStatusIcons.Explicit,
+                            contentDescription = stringResource(R.string.explicit),
+                            tint = androidx.compose.ui.graphics.Color.Unspecified,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                    )
+                }
             }
         }
 

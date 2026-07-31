@@ -25,12 +25,12 @@
     <!-- Home -->
     <!-- Translators: Home-screen destination that opens listening history. -->
     <string name="history">History</string>
-    <string name="mood_and_genres">Mood and Genres</string>
+    <string name="mood_and_genres">Moods and genres</string>
     <string name="account">Account</string>
     <string name="quick_picks">Quick picks</string>
     <string name="forgotten_favorites">Forgotten favorites</string>
     <string name="keep_listening">Keep listening</string>
-    <string name="your_youtube_library">Your YouTube library</string>
+    <string name="your_youtube_library">Your YouTube Music library</string>
     <string name="similar_to">Similar to</string>
     <string name="new_releases">New releases</string>
     <string name="podcasts_for_you">Podcasts for you</string>

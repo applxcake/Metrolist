@@ -139,6 +139,7 @@ data class HomeSection(
     val params: String? = null,
     val isListStyle: Boolean = false,
     val isCategoryComponent: Boolean = false,
+    val isMultiRow: Boolean = false,
 )
 
 @Serializable

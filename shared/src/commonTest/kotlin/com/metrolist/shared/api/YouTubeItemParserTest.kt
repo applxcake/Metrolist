@@ -119,5 +119,28 @@ class YouTubeItemParserTest {
         assertEquals("album-id", song.album?.id)
     }
 
+    @Test
+    fun parsesQuickPickArtwork() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                    {"url": "https://example.com/art=w60-h60-l90-rj"},
+                    {"url": "https://example.com/art=w120-h120-l90-rj"}
+                  ]}}},
+                  "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {"runs": [{"text": "Track"}]}
+                  }}],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("https://example.com/art=s0", song.thumbnail)
+    }
+
     private fun renderer(json: String) = Json.parseToJsonElement(json.trimIndent()).jsonObject
 }
