@@ -2354,10 +2354,17 @@ private fun FullscreenThumbnailBackground(
                 }
             }
 
+            PlayerBackgroundStyle.LIQUID -> {
+                LiquidBackground(
+                    artworkUrl = thumbnailUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    reduceVisualEffects = reduceVisualEffects,
+                )
+            }
+
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             PlayerBackgroundStyle.SOLID,
             PlayerBackgroundStyle.BLURRED_ARTWORK,
-            PlayerBackgroundStyle.LIQUID,
             -> {}
         }
 
@@ -2424,7 +2431,8 @@ private fun FullscreenThumbnailBackground(
 
                 if (
                     playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                    playerBackground == PlayerBackgroundStyle.GRADIENT
+                    playerBackground == PlayerBackgroundStyle.GRADIENT ||
+                    playerBackground == PlayerBackgroundStyle.LIQUID
                 ) {
                     FullscreenMirroredBlurCanvas(
                         artwork = artworkBitmap,
@@ -2487,6 +2495,12 @@ private fun LandscapeFullscreenThumbnailBackground(
                     .fillMaxSize()
                     .background(Brush.horizontalGradient(colorStops = gradientColorStops)),
             )
+        } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
+            LiquidBackground(
+                artworkUrl = thumbnailUrl,
+                modifier = Modifier.fillMaxSize(),
+                reduceVisualEffects = reduceVisualEffects,
+            )
         }
 
         Crossfade(
@@ -2500,6 +2514,12 @@ private fun LandscapeFullscreenThumbnailBackground(
                     FullscreenBlurredBackdropCanvas(
                         artwork = artworkBitmap,
                         scrimAlpha = BlurredArtworkFullScrimAlpha,
+                        reduceVisualEffects = reduceVisualEffects,
+                    )
+                } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
+                    FullscreenBlurredBackdropCanvas(
+                        artwork = artworkBitmap,
+                        scrimAlpha = BlurredArtworkScrimAlpha,
                         reduceVisualEffects = reduceVisualEffects,
                     )
                 } else {
