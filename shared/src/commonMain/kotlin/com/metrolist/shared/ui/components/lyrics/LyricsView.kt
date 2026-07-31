@@ -112,10 +112,17 @@ fun LyricsView(
     var lastSamplePosition by remember { mutableStateOf(currentPosition) }
     var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
 
-    LaunchedEffect(currentPosition) {
+    LaunchedEffect(songId) {
         lastSamplePosition = currentPosition
         lastSampleTimeMs = MetrolistClock.nowMs()
-        if (!isPlaying) {
+        smoothPosition = currentPosition
+    }
+
+    LaunchedEffect(currentPosition) {
+        val prevSample = lastSamplePosition
+        lastSamplePosition = currentPosition
+        lastSampleTimeMs = MetrolistClock.nowMs()
+        if (!isPlaying || abs(currentPosition - prevSample) > 1000L) {
             smoothPosition = currentPosition
         }
     }
@@ -133,8 +140,12 @@ fun LyricsView(
             smoothPosition = lastSamplePosition
             return@LaunchedEffect
         }
+        lastSamplePosition = currentPosition
+        lastSampleTimeMs = MetrolistClock.nowMs()
+        smoothPosition = currentPosition
+
         var lastFrameTime = -1L
-        var estimate = lastSamplePosition.toDouble()
+        var estimate = currentPosition.toDouble()
         while (true) {
             withFrameMillis { frameTime ->
                 if (lastFrameTime == -1L) lastFrameTime = frameTime
@@ -144,7 +155,7 @@ fun LyricsView(
                 estimate += dtMs
 
                 val now = MetrolistClock.nowMs()
-                val elapsedSinceSample = (now - lastSampleTimeMs).coerceAtLeast(0L)
+                val elapsedSinceSample = (now - lastSampleTimeMs).coerceIn(0L, 2000L)
                 val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
                 val extrapolatedReal = (lastSamplePosition + (elapsedSinceSample * speed)).toDouble()
 
