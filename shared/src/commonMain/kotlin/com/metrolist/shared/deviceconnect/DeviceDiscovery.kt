@@ -4,12 +4,15 @@
  *
  * LAN service discovery (mDNS/NSD). The platform actual uses Android NsdManager /
  * desktop JmDNS. The [context] is the platform application context (Android: Context).
+ * [onError] is invoked for asynchronous registration/discovery failures so the caller
+ * (the manager) can surface them in the in-app debug log.
  */
 
 package com.metrolist.shared.deviceconnect
 
 expect class DeviceDiscoveryController(
     context: Any,
+    onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
     /** Advertise this device's local server on the LAN. */
     fun registerService(

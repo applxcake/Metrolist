@@ -12,18 +12,22 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
-import android.util.Log
 import androidx.annotation.RequiresApi
+import com.metrolist.shared.utils.Logger
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
+    onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
     private val ctx = context as Context
     private val nsd = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val localDeviceId = Settings_shared.deviceConnectDeviceId
     private val byName = mutableMapOf<String, DiscoveredDevice>()
+
+    // NsdManager callbacks arrive on the main thread; the manager's log is thread-safe.
+    private val reportError = onError
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
@@ -39,7 +43,7 @@ actual class DeviceDiscoveryController actual constructor(
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
                 setAttribute("deviceId", localDeviceId)
-                setAttribute("deviceName", Settings_shared.deviceConnectDeviceName.ifBlank { "My Device" })
+                setAttribute("deviceName", Settings_shared.deviceConnectDeviceName.ifBlank { DEFAULT_DEVICE_NAME })
             }
         val listener =
             object : NsdManager.RegistrationListener {
@@ -47,17 +51,23 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
                 ) {
-                    Log.w(TAG, "register failed: $errorCode")
+                    reportError("mDNS register failed: ${nsdErrorName(errorCode)}", null)
                 }
 
                 override fun onUnregistrationFailed(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
-                ) {}
+                ) {
+                    reportError("mDNS unregister failed: ${nsdErrorName(errorCode)}", null)
+                }
 
-                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {}
+                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                    Logger.i(TAG, "mDNS service registered: ${serviceInfo.serviceName}")
+                }
 
-                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo?) {}
+                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo?) {
+                    Logger.i(TAG, "mDNS service unregistered.")
+                }
             }
         registrationListener = listener
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -77,16 +87,24 @@ actual class DeviceDiscoveryController actual constructor(
                 override fun onStartDiscoveryFailed(
                     serviceType: String?,
                     errorCode: Int,
-                ) {}
+                ) {
+                    reportError("mDNS discovery start failed: ${nsdErrorName(errorCode)}", null)
+                }
 
                 override fun onStopDiscoveryFailed(
                     serviceType: String?,
                     errorCode: Int,
-                ) {}
+                ) {
+                    reportError("mDNS discovery stop failed: ${nsdErrorName(errorCode)}", null)
+                }
 
-                override fun onDiscoveryStarted(serviceType: String?) {}
+                override fun onDiscoveryStarted(serviceType: String?) {
+                    Logger.d(TAG, "mDNS discovery started.")
+                }
 
-                override fun onDiscoveryStopped(serviceType: String?) {}
+                override fun onDiscoveryStopped(serviceType: String?) {
+                    Logger.d(TAG, "mDNS discovery stopped.")
+                }
 
                 override fun onServiceFound(service: NsdServiceInfo) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -118,7 +136,9 @@ actual class DeviceDiscoveryController actual constructor(
                 override fun onResolveFailed(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
-                ) {}
+                ) {
+                    reportError("mDNS resolve failed: ${nsdErrorName(errorCode)}", null)
+                }
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     handleResolvedService(serviceInfo, onFound)
@@ -137,6 +157,7 @@ actual class DeviceDiscoveryController actual constructor(
         val callback =
             object : NsdManager.ServiceInfoCallback {
                 override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                    reportError("mDNS service info callback registration failed: ${nsdErrorName(errorCode)}", null)
                     serviceInfoCallbacks.remove(serviceName, this)
                 }
 
@@ -205,6 +226,16 @@ actual class DeviceDiscoveryController actual constructor(
 
     companion object {
         private const val TAG = "DeviceConnect"
+
+        // NsdManager failure codes (FAILURE_ALREADY_REGISTERED/INTERNAL_ERROR/MAX_LIMIT);
+        // one of them is @hide in the SDK, so match the stable values directly.
+        private fun nsdErrorName(errorCode: Int): String =
+            when (errorCode) {
+                0 -> "ALREADY_REGISTERED"
+                1 -> "INTERNAL_ERROR"
+                2 -> "MAX_LIMIT"
+                else -> "UNKNOWN($errorCode)"
+            }
     }
 }
 

@@ -11,6 +11,7 @@
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.ClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -35,8 +36,24 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+
+/** Log severity for [LogEntry]; DEBUG is wire-level frame/ping tracing. */
+enum class LogLevel { DEBUG, INFO, WARN, ERROR }
+
+/** Timestamped, leveled log entry surfaced in the Device Connect debug sheet. */
+data class LogEntry(
+    val level: LogLevel,
+    val timestamp: String,
+    val message: String,
+) {
+    val formatted: String
+        get() = "$timestamp • $message"
+}
 
 class DeviceConnectManager {
     enum class PeerState {
@@ -69,7 +86,7 @@ class DeviceConnectManager {
         val requiresPermission: Boolean = false,
         val anonymous: Boolean = false,
         val peers: List<PeerDevice> = emptyList(),
-        val log: List<String> = emptyList(),
+        val log: List<LogEntry> = emptyList(),
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -93,6 +110,9 @@ class DeviceConnectManager {
 
     private var secret: String? = null
     private var fingerprint: String = ""
+    // Written from the UI thread (updateDeviceName) and read from scope coroutines
+    // (Dispatchers.Default), so visibility must be guaranteed.
+    @Volatile
     private var localInfo: DeviceInfoPayload? = null
 
     suspend fun enable(context: Any?) {
@@ -102,9 +122,9 @@ class DeviceConnectManager {
         this.fingerprint = AccountIdentity.accountFingerprint(secret)
         val anonymous = AccountIdentity.isAnonymous(secret)
         if (anonymous) {
-            log("Open mode: not signed in — any nearby device can pair on this LAN.")
+            logInfo("Open mode: not signed in — any nearby device can pair on this LAN.")
         } else {
-            log("Account mode: only devices on the same YouTube Music account can pair.")
+            logInfo("Account mode: only devices on the same YouTube Music account can pair.")
         }
         val local = buildLocalDeviceInfo(isActive = true)
         this.localInfo = local
@@ -112,7 +132,7 @@ class DeviceConnectManager {
         // socket from a previous session that may still be in TIME_WAIT.
         val actualPort = startServer(0)
         if (actualPort <= 0) {
-            log("Failed to start local server.")
+            logError("Failed to start local server.")
             return
         }
 
@@ -133,12 +153,12 @@ class DeviceConnectManager {
                     )
             }
         }
-        log("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
+        logInfo("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
     }
 
     fun disable() {
         scope.launch { dispose() }
-        log("DeviceConnect disabled.")
+        logInfo("DeviceConnect disabled.")
     }
 
     /** Synchronous teardown; safe to call from [release] via runBlocking. */
@@ -175,11 +195,11 @@ class DeviceConnectManager {
     /** Loopback self-test: connect to our own local server over localhost. */
     fun loopbackTest() {
         if (!_state.value.serverRunning) {
-            log("Start DeviceConnect before running the loopback test.")
+            logWarn("Start DeviceConnect before running the loopback test.")
             return
         }
         scope.launch {
-            log("Loopback test: connecting to self over 127.0.0.1:${_state.value.serverPort} ...")
+            logInfo("Loopback test: connecting to self over 127.0.0.1:${_state.value.serverPort} ...")
             connectTo("127.0.0.1", _state.value.serverPort, "loopback-self", "Loopback")
         }
     }
@@ -205,11 +225,11 @@ class DeviceConnectManager {
         val port = _state.value.serverPort
         val info = localInfo
         if (!running || port <= 0 || info == null) {
-            log("Start DeviceConnect before rescanning.")
+            logWarn("Start DeviceConnect before rescanning.")
             return
         }
         scope.launch {
-            log("Rescanning for devices…")
+            logInfo("Rescanning for devices…")
             discovery?.stopDiscovery()
             discovery?.unregisterService()
             discovery = null
@@ -230,7 +250,7 @@ class DeviceConnectManager {
             try {
                 srv.start(port) { channel -> handleIncomingChannel(channel) }
             } catch (e: Exception) {
-                log("Server error: ${e.message}")
+                logError("Server error: ${e.message}", e)
                 return -1
             }
         server = srv
@@ -242,11 +262,13 @@ class DeviceConnectManager {
         port: Int,
     ) {
         if (context == null) {
-            log("No context available for discovery.")
+            logWarn("No context available for discovery.")
             return
         }
         try {
-            val controller = DeviceDiscoveryController(context!!)
+            val controller = DeviceDiscoveryController(context!!) { message, throwable ->
+                logWarn(message, throwable)
+            }
             controller.registerService("Metrolist-$instanceName", port)
             controller.startDiscovery(
                 onFound = { device ->
@@ -257,9 +279,9 @@ class DeviceConnectManager {
                 },
             )
             discovery = controller
-            log("Service discovery started.")
+            logInfo("Service discovery started.")
         } catch (e: Exception) {
-            log("Discovery error: ${e.message}")
+            logError("Discovery error: ${e.message}", e)
         }
     }
 
@@ -278,7 +300,7 @@ class DeviceConnectManager {
                 )
             rebuildPeers()
         }
-        log("Discovered ${device.deviceName} @ ${device.host}:${device.port}")
+        logInfo("Discovered ${device.deviceName} @ ${device.host}:${device.port}")
     }
 
     private suspend fun onDeviceLost(device: DiscoveredDevice) {
@@ -295,7 +317,7 @@ class DeviceConnectManager {
             }
             rebuildPeers()
         }
-        log("Lost ${device.deviceName}")
+        logInfo("Lost ${device.deviceName}")
     }
 
     private suspend fun handleIncomingChannel(channel: DeviceChannel) {
@@ -303,11 +325,11 @@ class DeviceConnectManager {
         val remote = channel.remoteHost
         // Cap concurrent links to bound resource usage from a hostile LAN peer.
         if (connections.size >= MAX_CONNECTIONS) {
-            log("[$connId] rejecting incoming WebSocket from ${remote ?: "unknown"}: limit ($MAX_CONNECTIONS) reached.")
+            logWarn("[$connId] rejecting incoming WebSocket from ${remote ?: "unknown"}: limit ($MAX_CONNECTIONS) reached.")
             channel.close()
             return
         }
-        log("[$connId] incoming WebSocket from ${remote ?: "unknown address"} (connection accepted).")
+        logInfo("[$connId] incoming WebSocket from ${remote ?: "unknown address"} (connection accepted).")
         val placeholder =
             PeerDevice(
                 id = connId,
@@ -334,7 +356,7 @@ class DeviceConnectManager {
         val connId = "out-${++connectionCounter}"
         setStateFor(deviceId, PeerState.CONNECTING, host, port, deviceName)
         try {
-            log("Connecting to $deviceName ($host:$port)…")
+            logInfo("Connecting to $deviceName ($host:$port)…")
             val sessionWs: ClientWebSocketSession = client.webSocketSession { url(deviceConnectWebSocketUrl(host, port)) }
             val channel = ClientDeviceChannel(sessionWs, host)
             val peer =
@@ -354,9 +376,9 @@ class DeviceConnectManager {
                 )
             connections[connId] = link
             link.start()
-            log("Outgoing connection to $deviceName ($host:$port) opened.")
+            logInfo("Outgoing connection to $deviceName ($host:$port) opened.")
         } catch (e: Exception) {
-            log("Connect to $deviceName failed: ${e.message}")
+            logError("Connect to $deviceName failed: ${e.message}", e)
             setStateFor(deviceId, PeerState.ERROR, host, port, deviceName)
         }
     }
@@ -400,18 +422,24 @@ class DeviceConnectManager {
         private var outSeq = 0L
         private var lastInSeq = -1L
 
+        /** Session log prefix; carries the peer name once the handshake reveals it. */
+        private val logTag: String
+            get() = "[$connectionId|${device.name.ifBlank { device.id }}]"
+
         /** Suspends until this link is fully closed. Used by the server webSocket block
          *  to keep the session alive for the whole connection lifetime. */
         suspend fun awaitClosed() = done.await()
 
         fun start() {
-            log("[$connectionId] ${if (isIncoming) "incoming" else "outgoing"} session started; sending HELLO.")
+            logInfo("$logTag ${if (isIncoming) "incoming" else "outgoing"} session started; sending HELLO.")
             collectJob =
                 scope.launch {
                     try {
                         channel.incoming.collect { handleText(it) }
                     } catch (e: Exception) {
-                        log("[$connectionId] channel closed: ${e.message}")
+                        // The collect loop always ends with an exception (clean close included);
+                        // onClosed() below logs the actual teardown.
+                        logInfo("$logTag channel closed: ${e.message}")
                     } finally {
                         onClosed()
                     }
@@ -423,7 +451,7 @@ class DeviceConnectManager {
                 scope.launch {
                     delay(HANDSHAKE_TIMEOUT.milliseconds)
                     if (device.state != PeerState.CONNECTED) {
-                        log("[$connectionId] handshake timed out.")
+                        logWarn("$logTag handshake timed out.")
                         close()
                     }
                 }
@@ -432,6 +460,7 @@ class DeviceConnectManager {
         private suspend fun sendHello() {
             val wire = DcWire(DcMessageTypes.HELLO, keypair.publicKeyUncompressed.toBase64(), encrypted = false)
             channel.send(DcJson.encodeToString(wire))
+            logDebug("$logTag → hello (cleartext)")
         }
 
         private suspend fun handleText(text: String) {
@@ -439,18 +468,18 @@ class DeviceConnectManager {
                 try {
                     DcJson.decodeFromString<DcWire>(text)
                 } catch (_: Exception) {
-                    log("[$connectionId] received malformed frame (ignored).")
+                    logWarn("$logTag received malformed frame (ignored).")
                     return
                 }
             // Encrypted frames must arrive with a strictly increasing sequence number.
             if (wire.encrypted) {
                 if (wire.seq <= lastInSeq) {
-                    log("[$connectionId] dropped replayed/old frame (seq=${wire.seq}, last=$lastInSeq).")
+                    logWarn("$logTag dropped replayed/old frame (seq=${wire.seq}, last=$lastInSeq).")
                     return
                 }
                 lastInSeq = wire.seq
             }
-            log("[$connectionId] ← ${wire.type}${if (wire.encrypted) " (enc)" else ""}")
+            logDebug("$logTag ← ${wire.type}${if (wire.encrypted) " (enc)" else ""}")
             when (wire.type) {
                 DcMessageTypes.HELLO -> {
                     onHello(wire)
@@ -473,7 +502,7 @@ class DeviceConnectManager {
                 }
 
                 DcMessageTypes.BYE -> {
-                    log("[$connectionId] peer said bye.")
+                    logInfo("$logTag peer said bye.")
                     close()
                 }
 
@@ -485,7 +514,7 @@ class DeviceConnectManager {
             // Ignore a re-key attempt once the session is established; a mid-session HELLO
             // would silently reset the session key and break an active link.
             if (device.state == PeerState.CONNECTED) {
-                log("[$connectionId] HELLO received after connect — ignoring (possible re-key/replay).")
+                logWarn("$logTag HELLO received after connect — ignoring (possible re-key/replay).")
                 return
             }
             val pub = wire.payload.fromBase64()
@@ -493,7 +522,7 @@ class DeviceConnectManager {
             peerPub = pub
             val shared = DeviceCrypto.deriveSharedSecret(keypair.privateKeyPkcs8, pub)
             sessionKey = DeviceCrypto.hkdfSha256(shared, null, HKDF_INFO.encodeToByteArray())
-            log("[$connectionId] HELLO received; ECDH session key derived.")
+            logInfo("$logTag HELLO received; ECDH session key derived.")
             sendAuthProof()
         }
 
@@ -513,14 +542,14 @@ class DeviceConnectManager {
         private suspend fun onAuthProof(wire: DcWire) {
             val key = sessionKey
             if (key == null) {
-                log("[$connectionId] auth proof before hello — ignoring.")
+                logWarn("$logTag auth proof before hello — ignoring.")
                 return
             }
             val json =
                 try {
                     DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString()
                 } catch (_: Exception) {
-                    log("[$connectionId] failed to decrypt auth proof.")
+                    logError("$logTag failed to decrypt auth proof.")
                     rejectAndClose("decrypt failed")
                     return
                 }
@@ -529,8 +558,8 @@ class DeviceConnectManager {
                 payload.fingerprint == fingerprint &&
                     AccountIdentity.verifyAccountProof(key, secret.orEmpty(), payload.challenge)
             if (!sameAccount) {
-                log(
-                    "[$connectionId] account mismatch — devices must be signed into the SAME YouTube Music account (or both signed out).",
+                logWarn(
+                    "$logTag account mismatch — devices must be signed into the SAME YouTube Music account (or both signed out).",
                 )
                 sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, "account mismatch"))
                 notifyPeerState(payload.deviceId, payload.deviceName, PeerState.ACCOUNT_MISMATCH)
@@ -541,8 +570,8 @@ class DeviceConnectManager {
             sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(true))
             notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED)
             // Announce ourselves.
-            sendEncrypted(DcMessageTypes.DEVICE_INFO, localInfo ?: return)
-            log("[$connectionId] connected to ${payload.deviceName} (same account).")
+            sendDeviceInfo()
+            logInfo("$logTag connected to ${payload.deviceName} (same account).")
         }
 
         private suspend fun onAuthResult(wire: DcWire) {
@@ -556,10 +585,10 @@ class DeviceConnectManager {
             val payload = decodePayload(DcMessageTypes.AUTH_RESULT, json) as? AuthResultPayload ?: return
             if (payload.accepted) {
                 notifyPeerState(device.id, device.name, PeerState.CONNECTED)
-                log("[$connectionId] handshake accepted.")
+                logInfo("$logTag handshake accepted.")
             } else {
                 notifyPeerState(device.id, device.name, PeerState.ACCOUNT_MISMATCH)
-                log("[$connectionId] handshake rejected: ${payload.reason}")
+                logWarn("$logTag handshake rejected: ${payload.reason}")
                 close()
             }
         }
@@ -595,6 +624,12 @@ class DeviceConnectManager {
             }
         }
 
+        /** Re-announce our device info (name/model) to the peer, e.g. after a rename. */
+        suspend fun sendDeviceInfo() {
+            val info = localInfo ?: return
+            sendEncrypted(DcMessageTypes.DEVICE_INFO, info)
+        }
+
         private suspend inline fun <reified T> sendEncrypted(
             type: String,
             payload: T,
@@ -606,6 +641,7 @@ class DeviceConnectManager {
                 val wire = DcWire(type, ct.toBase64(), encrypted = true, seq = ++outSeq)
                 channel.send(DcJson.encodeToString(wire))
             }
+            logDebug("$logTag → $type (enc, seq=$outSeq)")
         }
 
         private suspend fun rejectAndClose(reason: String) {
@@ -626,6 +662,7 @@ class DeviceConnectManager {
 
         private suspend fun onClosed() {
             if (!closed.compareAndSet(false, true)) return
+            logInfo("$logTag session closed.")
             if (!done.isCompleted) done.complete(Unit)
             val id = device.id
             val host = device.host
@@ -698,12 +735,76 @@ class DeviceConnectManager {
         _state.value = _state.value.copy(peers = peerById.values.toList())
     }
 
-    private fun log(msg: String) {
+    private fun logDebug(msg: String) = log(LogLevel.DEBUG, msg, null)
+    private fun logInfo(msg: String) = log(LogLevel.INFO, msg, null)
+
+    private fun logWarn(
+        msg: String,
+        throwable: Throwable? = null,
+    ) = log(LogLevel.WARN, msg, throwable)
+
+    private fun logError(
+        msg: String,
+        throwable: Throwable? = null,
+    ) = log(LogLevel.ERROR, msg, throwable)
+
+    /**
+     * Writes every level to the in-app connection log (debug sheet) and the platform
+     * logger (Timber/logcat on Android, stdout on desktop), so the sheet is a complete
+     * debugging view on its own. Entries are timestamped; DEBUG (frame/ping traces) is
+     * included too.
+     */
+    private fun log(
+        level: LogLevel,
+        msg: String,
+        throwable: Throwable?,
+    ) {
+        when (level) {
+            LogLevel.DEBUG -> Logger.d(loggerTag, msg)
+            LogLevel.INFO -> Logger.i(loggerTag, msg)
+            LogLevel.WARN -> Logger.w(loggerTag, msg, throwable)
+            LogLevel.ERROR -> Logger.e(loggerTag, msg, throwable)
+        }
+        val entry = LogEntry(level, SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()), msg)
         scope.launch {
             stateMutex.withLock {
-                val next = listOf("• $msg") + _state.value.log
-                _state.value = _state.value.copy(log = next.take(60))
+                val next = listOf(entry) + _state.value.log
+                _state.value = _state.value.copy(log = next.take(MAX_LOG_ENTRIES))
             }
+        }
+    }
+
+    /** Logcat tag carries the local device name so debug/release installs are distinguishable. */
+    private val loggerTag: String
+        get() {
+            val name =
+                localInfo?.deviceName
+                    ?: Settings_shared.deviceConnectDeviceName.ifBlank { DEFAULT_DEVICE_NAME }
+            return "DeviceConnect[$name]"
+        }
+
+    /**
+     * Change the local device name: persists it, re-advertises mDNS so peers see the
+     * new instance name while running, and re-announces DEVICE_INFO to connected peers.
+     */
+    fun updateDeviceName(name: String) {
+        Settings_shared.deviceConnectDeviceName = name
+        localInfo = buildLocalDeviceInfo(isActive = true)
+        val info = localInfo ?: return
+        scope.launch {
+            stateMutex.withLock {
+                _state.value = _state.value.copy(localDeviceName = info.deviceName)
+            }
+            val running = _state.value.serverRunning
+            val port = _state.value.serverPort
+            if (running && port > 0) {
+                discovery?.unregisterService()
+                discovery?.stopDiscovery()
+                discovery = null
+                startDiscovery(info.deviceName, port)
+            }
+            connections.values.forEach { session -> session.sendDeviceInfo() }
+            logInfo("Local device name set to \"${info.deviceName}\".")
         }
     }
 
@@ -720,6 +821,7 @@ class DeviceConnectManager {
         private const val PING_INTERVAL = 5_000L
         private const val HANDSHAKE_TIMEOUT = 10_000L
         private const val MAX_CONNECTIONS = 8
+        private const val MAX_LOG_ENTRIES = 200
     }
 }
 

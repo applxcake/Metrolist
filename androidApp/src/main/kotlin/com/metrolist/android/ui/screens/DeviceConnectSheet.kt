@@ -26,12 +26,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,16 +48,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.deviceconnect.LogLevel
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.launch
+
+/** Log view filters for the Device Connect debug sheet. */
+private enum class LogFilter { EVENTS, FRAMES, ALL }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +75,25 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
     val scope = rememberCoroutineScope()
+
+    var logFilter by remember { mutableStateOf(LogFilter.ALL) }
+
+    val visibleLog =
+        when (logFilter) {
+            LogFilter.EVENTS -> state.log.filter { it.level != LogLevel.DEBUG }
+            LogFilter.FRAMES -> state.log.filter { it.level == LogLevel.DEBUG }
+            LogFilter.ALL -> state.log
+        }
+
+    var deviceName by remember { mutableStateOf(Settings.shared.deviceConnectDeviceName) }
+    val focusManager = LocalFocusManager.current
+    val commitDeviceName = {
+        focusManager.clearFocus()
+        val trimmed = deviceName.trim()
+        if (trimmed != Settings.shared.deviceConnectDeviceName) {
+            manager.updateDeviceName(trimmed)
+        }
+    }
 
     var permissionGranted by remember { mutableStateOf(true) }
     val launcher =
@@ -129,6 +160,25 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
             Spacer(Modifier.height(8.dp))
 
+            OutlinedTextField(
+                value = deviceName,
+                onValueChange = { deviceName = it },
+                label = { Text(stringResource(R.string.device_connect_name_label)) },
+                placeholder = { Text(stringResource(R.string.device_connect_name_placeholder)) },
+                supportingText = { Text(stringResource(R.string.device_connect_name_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commitDeviceName() }),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focusState ->
+                            if (!focusState.isFocused) commitDeviceName()
+                        },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
             if (state.anonymous) {
                 Text(
                     stringResource(R.string.device_connect_open_mode),
@@ -139,6 +189,15 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 Text(
                     stringResource(R.string.device_connect_running, state.serverPort, state.localAddress.ifBlank { "?" }),
                     style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            if (state.enabled && state.localDeviceName.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.device_connect_this_device, state.localDeviceName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -186,7 +245,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     Text(stringResource(R.string.device_connect_rescan))
                 }
                 OutlinedButton(onClick = {
-                    val logText = state.log.joinToString("\n")
+                    val logText = visibleLog.joinToString("\n") { it.formatted }
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.device_connect_logs_clip_label), logText))
                     Toast.makeText(context, R.string.device_connect_logs_copied, Toast.LENGTH_SHORT).show()
@@ -203,8 +262,27 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            state.log.forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = logFilter == LogFilter.EVENTS,
+                    onClick = { logFilter = LogFilter.EVENTS },
+                    label = { Text(stringResource(R.string.device_connect_log_events)) },
+                )
+                FilterChip(
+                    selected = logFilter == LogFilter.FRAMES,
+                    onClick = { logFilter = LogFilter.FRAMES },
+                    label = { Text(stringResource(R.string.device_connect_log_frames)) },
+                )
+                FilterChip(
+                    selected = logFilter == LogFilter.ALL,
+                    onClick = { logFilter = LogFilter.ALL },
+                    label = { Text(stringResource(R.string.device_connect_log_all)) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            visibleLog.forEach { entry ->
+                Text(entry.formatted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

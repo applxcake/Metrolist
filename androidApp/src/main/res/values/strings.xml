@@ -765,6 +765,10 @@
     <string name="copy_logs">Copy logs</string>
     <string name="device_connect_logs_copied">Logs copied to clipboard</string>
     <string name="device_connect_running">Running · port %1$d · %2$s</string>
+    <string name="device_connect_this_device">This device: %1$s</string>
+    <string name="device_connect_name_label">Device name</string>
+    <string name="device_connect_name_placeholder">My Device</string>
+    <string name="device_connect_name_hint">How this device appears to others on your network</string>
     <string name="device_connect_no_devices">No devices found on the network yet.</string>
     <!-- Translators: Imperative action that connects to a discovered local device. -->
     <string name="device_connect_connect">Connect</string>
@@ -775,6 +779,9 @@
     <string name="device_connect_permission_needed">Nearby devices permission is required for LAN discovery.</string>
     <string name="device_connect_grant_permission">Grant permission</string>
     <string name="device_connect_log">Connection log</string>
+    <string name="device_connect_log_events">Events</string>
+    <string name="device_connect_log_frames">Frames</string>
+    <string name="device_connect_log_all">All</string>
 
     <!-- Crash report -->
     <string name="crash_uploading">Uploading crash log…</string>

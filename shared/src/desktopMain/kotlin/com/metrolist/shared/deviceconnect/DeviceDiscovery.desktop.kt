@@ -9,6 +9,7 @@ package com.metrolist.shared.deviceconnect
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
+    onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
     actual fun registerService(
         instanceName: String,

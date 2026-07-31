@@ -10,6 +10,9 @@ import com.metrolist.shared.settings.Settings
 /** Platform device model string (manufacturer + model on Android, "Desktop" on JVM). */
 expect fun getDeviceModelString(): String
 
+/** Device name shown to peers until the user picks their own. */
+const val DEFAULT_DEVICE_NAME = "My Device"
+
 /**
  * Build the local device's [DeviceInfoPayload], generating + persisting a stable
  * per-install device id if needed.
@@ -26,7 +29,7 @@ fun buildLocalDeviceInfo(isActive: Boolean): DeviceInfoPayload {
             Settings.shared.deviceConnectDeviceId = generated
             generated
         }
-    val name = Settings.shared.deviceConnectDeviceName.ifBlank { "My Device" }
+    val name = Settings.shared.deviceConnectDeviceName.ifBlank { DEFAULT_DEVICE_NAME }
     return DeviceInfoPayload(
         deviceId = id,
         deviceName = name,
