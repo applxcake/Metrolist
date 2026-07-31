@@ -863,7 +863,16 @@ private fun LazyListScope.renderHomeContent(
     if (uiState.moodsAndGenres.isNotEmpty()) {
         item(key = "moods_and_genres") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(title = stringResource(R.string.mood_and_genres))
+                SectionTitle(
+                    title = stringResource(R.string.mood_and_genres),
+                    onClick = {
+                        openBrowseSectionOrCached(
+                            "moods_and_genres",
+                            resources.getString(R.string.mood_and_genres),
+                            "FEmusic_moods_and_genres",
+                        )
+                    },
+                )
 
                 MoodAndGenresCarousel(
                     genres = uiState.moodsAndGenres,
