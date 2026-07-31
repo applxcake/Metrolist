@@ -196,7 +196,6 @@ internal fun InlineLyricsLine(
             mainStyle.copy(
                 fontSize = (lyricsTextSize * 0.7f).sp,
                 lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
-                fontStyle = FontStyle.Italic,
             )
         }
 
@@ -205,7 +204,6 @@ internal fun InlineLyricsLine(
             bgStyle.copy(
                 fontSize = (lyricsTextSize * 0.7f * 0.7f).sp,
                 lineHeight = (lyricsTextSize * 0.7f * 0.7f * lyricsLineSpacing).sp,
-                fontStyle = FontStyle.Italic,
             )
         }
 
@@ -398,7 +396,7 @@ internal fun InlineLyricsLine(
                                 isActiveLine = true,
                                 currentPosition = currentPosition,
                                 adjustedEndTimeMs = adjustedEndTimeMs,
-                                lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                                lyricStyle = bgStyle,
                                 lineColor = lineColor,
                                 expressiveAccent = textColor,
                                 isBackground = false,
@@ -411,11 +409,7 @@ internal fun InlineLyricsLine(
                         } else {
                             Text(
                                 text = entry.text,
-                                style =
-                                    bgStyle.copy(
-                                        color = lineColor,
-                                        fontStyle = FontStyle.Normal,
-                                    ),
+                                style = bgStyle.copy(color = lineColor),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -434,7 +428,7 @@ internal fun InlineLyricsLine(
                                 isActiveLine = true,
                                 currentPosition = currentPosition,
                                 adjustedEndTimeMs = adjustedEndTimeMs,
-                                lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                                lyricStyle = bgStyle,
                                 lineColor = lineColor,
                                 expressiveAccent = textColor,
                                 isBackground = false,
@@ -447,11 +441,7 @@ internal fun InlineLyricsLine(
                         } else {
                             Text(
                                 text = romanMainText,
-                                style =
-                                    bgStyle.copy(
-                                        color = lineColor,
-                                        fontStyle = FontStyle.Normal,
-                                    ),
+                                style = bgStyle.copy(color = lineColor),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -526,11 +516,7 @@ internal fun InlineLyricsLine(
             if (translated != null) {
                 Text(
                     text = translated,
-                    style =
-                        bgStyle.copy(
-                            color = lineColor,
-                            fontStyle = FontStyle.Normal,
-                        ),
+                    style = bgStyle.copy(color = lineColor),
                     textAlign = alignment,
                     modifier =
                         Modifier
