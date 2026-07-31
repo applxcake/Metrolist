@@ -71,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,14 +86,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.shared.discord.DiscordActivity
-import com.metrolist.shared.discord.DiscordActivityBuilder
-import com.metrolist.shared.discord.DiscordAuthSession
-import com.metrolist.shared.discord.DiscordDefaults
-import com.metrolist.shared.discord.DiscordRpcManager
-import com.metrolist.shared.discord.DiscordTemplateRenderer
-import com.metrolist.shared.discord.openDiscordUrl
-import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection.PlaybackState
 import com.metrolist.android.ui.component.Material3SettingsGroup
@@ -102,8 +95,16 @@ import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.utils.makeTimeString
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.discord.DiscordActivity
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordAuthSession
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.DiscordTemplateRenderer
+import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -141,6 +142,7 @@ object DiscordLoginFlow {
 fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var discordUsername by remember { mutableStateOf(Settings.shared.discordUsername) }
@@ -283,7 +285,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
         if (code == null || receivedState == null) {
             Timber.tag(TAG).w("discord login: missing code/state")
-            DiscordRpcManager.setError("discord_error_token_exchange_failed", context.getString(R.string.discord_error_missing_code))
+            DiscordRpcManager.setError("discord_error_token_exchange_failed", resources.getString(R.string.discord_error_missing_code))
             isBusy = false
             return@LaunchedEffect
         }
@@ -322,7 +324,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
             DiscordLoginFlow.pendingSession = null
             DiscordLoginFlow.callbackIntent.value = null
             isBusy = false
-            DiscordRpcManager.setError("discord_error_timeout", context.getString(R.string.discord_error_timeout))
+            DiscordRpcManager.setError("discord_error_timeout", resources.getString(R.string.discord_error_timeout))
         }
     }
 

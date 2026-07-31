@@ -17,13 +17,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +30,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -904,29 +903,29 @@ private fun AddSongSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
-    val textFieldState = rememberTextFieldState(initialText = query)
-    val latestQuery by rememberUpdatedState(query)
-    val scopeForSearch = rememberCoroutineScope()
+            val textFieldState = rememberTextFieldState(initialText = query)
+            val latestQuery by rememberUpdatedState(query)
+            val scopeForSearch = rememberCoroutineScope()
 
-    LaunchedEffect(query) {
-        if (textFieldState.text.toString() != query) {
-            textFieldState.setTextAndPlaceCursorAtEnd(query)
-        }
-    }
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }
-            .collect { text ->
-                if (text != latestQuery) {
-                    query = text
+            LaunchedEffect(query) {
+                if (textFieldState.text.toString() != query) {
+                    textFieldState.setTextAndPlaceCursorAtEnd(query)
                 }
             }
-    }
 
-    val searchBarColors =
-        SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
+            LaunchedEffect(textFieldState) {
+                snapshotFlow { textFieldState.text.toString() }
+                    .collect { text ->
+                        if (text != latestQuery) {
+                            query = text
+                        }
+                    }
+            }
+
+            val searchBarColors =
+                SearchBarDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SearchBar(

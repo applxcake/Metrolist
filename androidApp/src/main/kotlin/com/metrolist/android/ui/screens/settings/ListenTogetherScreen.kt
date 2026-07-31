@@ -1288,14 +1288,15 @@ private fun ListenTogetherUnavailable(onNavigateBack: () -> Unit) {
 @Composable
 private fun ListenTogetherEvents(manager: ListenTogetherManager) {
     val context = LocalContext.current
-    LaunchedEffect(manager) {
+    val resources = LocalResources.current
+    LaunchedEffect(manager, resources) {
         manager.events.collect { event ->
             when (event) {
                 is ListenTogetherEvent.Notice -> {
                     val message =
                         if (event.key == ListenTogetherText.ROOM_CREATED) {
                             manager.roomState.value?.roomCode?.let {
-                                context.getString(R.string.listen_together_room_created, it)
+                                resources.getString(R.string.listen_together_room_created, it)
                             } ?: context.listenTogetherText(event.key)
                         } else {
                             context.listenTogetherText(event.key)
@@ -1306,8 +1307,8 @@ private fun ListenTogetherEvents(manager: ListenTogetherManager) {
                 is ListenTogetherEvent.Failure -> {
                     val message =
                         when (event.reason) {
-                            RejectionReasons.BLOCKED_BY_HOST -> context.getString(R.string.listen_together_blocked_by_host)
-                            RejectionReasons.USER_IS_BLOCKED -> context.getString(R.string.listen_together_you_are_blocked)
+                            RejectionReasons.BLOCKED_BY_HOST -> resources.getString(R.string.listen_together_blocked_by_host)
+                            RejectionReasons.USER_IS_BLOCKED -> resources.getString(R.string.listen_together_you_are_blocked)
                             else -> context.listenTogetherText(event.key)
                         }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()

@@ -9,6 +9,12 @@ appimagetool="$tools_dir/appimagetool.AppImage"
 appimagetool_version="1.9.1"
 appimagetool_sha256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
 
+rm -f "$app_image"
+
+if [[ -f "$appimagetool" ]] && ! printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool" | sha256sum --check --status; then
+    rm -f "$appimagetool"
+fi
+
 # Download appimagetool if missing
 if [[ ! -f "$appimagetool" ]]; then
     echo "Downloading appimagetool..."
@@ -22,7 +28,7 @@ fi
 
 printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool" | sha256sum --check --status
 
-./gradlew clean :desktopApp:createAppImageLocal --no-daemon --no-build-cache --no-configuration-cache "$@"
+./gradlew :desktopApp:clean :desktopApp:createAppImageLocal --no-daemon --no-build-cache --no-configuration-cache "$@"
 
 if [[ -f "$app_image" ]]; then
   chmod +x "$app_image"

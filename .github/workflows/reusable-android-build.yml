@@ -1,0 +1,191 @@
+name: Reusable Android Build
+
+on:
+  workflow_call:
+    inputs:
+      variant:
+        description: Android build variant
+        required: false
+        default: debug
+        type: string
+      upload-artifact:
+        description: Upload the APK as a workflow artifact
+        required: false
+        default: false
+        type: boolean
+      artifact-name:
+        description: Workflow artifact name
+        required: false
+        default: android-build
+        type: string
+      cache-read-only:
+        description: Keep the Gradle cache read-only
+        required: false
+        default: false
+        type: boolean
+      require-signing:
+        description: Fail unless the release APK is signed
+        required: false
+        default: false
+        type: boolean
+      upload-sentry:
+        description: Require Sentry credentials and upload release mappings
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        required: false
+      KEYSTORE_PATH:
+        required: false
+      KEYSTORE_PASSWORD:
+        required: false
+      KEY_ALIAS:
+        required: false
+      KEY_PASSWORD:
+        required: false
+      LASTFM_API_KEY:
+        required: false
+      LASTFM_SECRET:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Android ${{ inputs.variant }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Validate build configuration
+        id: config
+        shell: bash
+        env:
+          BUILD_VARIANT: ${{ inputs.variant }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          UPLOAD_SENTRY: ${{ inputs.upload-sentry }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_VARIANT" != "debug" && "$BUILD_VARIANT" != "release" ]]; then
+            echo "Unsupported Android variant: $BUILD_VARIANT" >&2
+            exit 1
+          fi
+
+          version=""
+          while IFS='=' read -r key value; do
+            if [[ "$key" == "appVersion" ]]; then
+              version="$value"
+              break
+            fi
+          done < gradle.properties
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-a[0-9]+)?$ ]] || {
+            echo "Invalid appVersion: $version" >&2
+            exit 1
+          }
+
+          if [[ "$BUILD_VARIANT" == "release" ]]; then
+            test -n "$LASTFM_API_KEY" || { echo "LASTFM_API_KEY is required for release builds" >&2; exit 1; }
+            test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for release builds" >&2; exit 1; }
+          fi
+          if [[ "$UPLOAD_SENTRY" == "true" ]]; then
+            test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required when Sentry upload is enabled" >&2; exit 1; }
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-read-only: ${{ inputs.cache-read-only }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
+
+      - name: Prepare Android signing
+        if: inputs.variant == 'release'
+        id: signing
+        uses: ./.github/actions/prepare-android-signing
+        env:
+          KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Require Android signing
+        if: inputs.variant == 'release' && inputs.require-signing && steps.signing.outputs.signing_available != 'true'
+        shell: bash
+        run: |
+          echo "Android release signing credentials are required" >&2
+          exit 1
+
+      - name: Build APK
+        shell: bash
+        env:
+          BUILD_VARIANT: ${{ inputs.variant }}
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_VARIANT" == "release" ]]; then
+            task=":androidApp:assembleRelease"
+          else
+            task=":androidApp:assembleDebug"
+          fi
+          ./gradlew "$task" --no-daemon
+
+      - name: Collect APK
+        id: apk
+        shell: bash
+        env:
+          BUILD_VARIANT: ${{ inputs.variant }}
+          APP_VERSION: ${{ steps.config.outputs.version }}
+        run: |
+          set -euo pipefail
+          files=(androidApp/build/outputs/apk/"$BUILD_VARIANT"/*.apk)
+          test -f "${files[0]}" || { echo "Android APK was not produced" >&2; exit 1; }
+          test "${#files[@]}" -eq 1 || { echo "Expected one Android APK, found ${#files[@]}" >&2; exit 1; }
+          mkdir -p dist
+          if [[ "$BUILD_VARIANT" == "release" ]]; then
+            output="dist/metrolist-android-${APP_VERSION}.apk"
+          else
+            output="dist/metrolist-android-${APP_VERSION}-debug.apk"
+          fi
+          cp "${files[0]}" "$output"
+          echo "path=$output" >> "$GITHUB_OUTPUT"
+
+      - name: Verify APK signature
+        if: inputs.variant == 'release' && inputs.require-signing
+        shell: bash
+        env:
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: |
+          set -euo pipefail
+          apksigners=("$ANDROID_HOME"/build-tools/*/apksigner)
+          test -x "${apksigners[-1]}" || { echo "apksigner was not found" >&2; exit 1; }
+          "${apksigners[-1]}" verify --verbose --print-certs "$APK_PATH"
+
+      - name: Upload Android artifact
+        if: inputs.upload-artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14

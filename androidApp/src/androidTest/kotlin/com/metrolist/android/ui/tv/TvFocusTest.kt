@@ -167,6 +167,7 @@ class TvFocusTest {
                         onExpand = { expandCount++ },
                         onDpadExpand = { expandCount++ },
                         onTogglePlayPause = { playCount++ },
+                        onSkipNext = {},
                         onLike = { likeCount++ },
                         focusRequester = null,
                     )
@@ -256,6 +257,7 @@ class TvFocusTest {
                                 onExpand = { expandCount++ },
                                 onDpadExpand = { expandCount++ },
                                 onTogglePlayPause = {},
+                                onSkipNext = {},
                                 onLike = {},
                                 focusRequester = miniPlayerFocusRequester,
                             )

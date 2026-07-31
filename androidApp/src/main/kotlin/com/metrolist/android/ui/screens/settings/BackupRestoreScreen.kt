@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val applicationScope: CoroutineScope = koinInject()
     val scope = rememberCoroutineScope()
@@ -326,7 +328,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     Toast
                                         .makeText(
                                             context,
-                                            context.getString(R.string.playlist_import_success, songs.size),
+                                            resources.getString(R.string.playlist_import_success, songs.size),
                                             Toast.LENGTH_LONG,
                                         ).show()
                                 }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }

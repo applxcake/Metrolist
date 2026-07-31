@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/reusable-desktop-build.yml'
       - '.github/actions/**'
       - 'build.gradle.kts'
       - 'gradle.properties'
@@ -22,6 +23,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/reusable-desktop-build.yml'
       - '.github/actions/**'
       - 'build.gradle.kts'
       - 'gradle.properties'
@@ -43,21 +45,11 @@ concurrency:
 jobs:
   build:
     name: Compile and test Desktop (Linux ARM)
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
-    timeout-minutes: 30
+    uses: ./.github/workflows/reusable-desktop-build.yml
     permissions:
       contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Prepare CI Gradle
-        uses: ./.github/actions/prepare-ci-gradle
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Build desktop app
-        run: ./gradlew :desktopApp:build
+    with:
+      target: verify
+      cache-read-only: ${{ github.event_name == 'pull_request' }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}

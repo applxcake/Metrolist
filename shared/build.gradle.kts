@@ -226,7 +226,6 @@ kotlin {
 dependencies {
     add("kspAndroid", libs.room.compiler)
     add("kspDesktop", libs.room.compiler)
-    add("kspCommonMainMetadata", libs.room.compiler)
 }
 
 ksp {
