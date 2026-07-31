@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import coil3.BitmapImage
@@ -55,8 +54,7 @@ fun LiquidBackground(
     reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
 ) {
-    val configuration = LocalConfiguration.current
-    val isHighDpi = configuration.densityDpi >= 420
+    val isHighDpi = LocalDensity.current.density >= 2.625f
     val scaleFactor = if (reduceVisualEffects) {
         if (isHighDpi) 72f else 48f
     } else {

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   prepare:
     name: Validate stable release
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -120,7 +120,7 @@ jobs:
     needs:
       - prepare
       - windows
-    runs-on: windows-latest
+    runs-on: blacksmith-2vcpu-windows-2025
     timeout-minutes: 20
     permissions:
       contents: read
@@ -218,7 +218,7 @@ jobs:
       - windows-manager
       - linux
       - macos
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: write

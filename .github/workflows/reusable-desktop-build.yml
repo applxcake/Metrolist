@@ -66,7 +66,7 @@ jobs:
   windows:
     if: inputs.target == 'windows'
     name: Package Desktop (Windows)
-    runs-on: windows-latest
+    runs-on: blacksmith-2vcpu-windows-2025
     timeout-minutes: 35
     steps:
       - name: Check out repository
@@ -158,7 +158,7 @@ jobs:
   linux:
     if: inputs.target == 'linux'
     name: Package Desktop (Linux x64)
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 35
     steps:
       - name: Check out repository
