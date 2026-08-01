@@ -160,7 +160,7 @@ private fun ExpressiveSettingsItemRow(
                         item.icon,
                         contentDescription = null,
                         tint =
-                            if (!item.enabled) {
+                            item.iconTint ?: if (!item.enabled) {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
