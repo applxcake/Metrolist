@@ -50,8 +50,8 @@ runs:
           echo "Pixeldrain upload failed" >&2
           exit 1
         fi
-        FILE_ID="$(jq -er 'select(.success == true) | .id | strings | select(length > 0)' <<< "$response")" || {
-          echo "Pixeldrain returned an invalid success response" >&2
+        FILE_ID="$(jq -er '.id | strings | select(length > 0)' <<< "$response")" || {
+          echo "Pixeldrain returned an invalid upload response" >&2
           exit 1
         }
         [[ "$FILE_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Pixeldrain returned an invalid file ID" >&2; exit 1; }
@@ -62,7 +62,7 @@ runs:
           --arg name "$filename" \
           --arg hash "$local_hash" \
           --argjson size "$local_size" \
-          '.success == true and .name == $name and .hash_sha256 == $hash and .size == $size' \
+          '.name == $name and .hash_sha256 == $hash and .size == $size' \
           <<< "$response" > /dev/null || {
             echo "Pixeldrain file metadata does not match the uploaded file" >&2
             exit 1
