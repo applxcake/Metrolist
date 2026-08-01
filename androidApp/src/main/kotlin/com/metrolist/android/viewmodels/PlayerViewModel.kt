@@ -162,6 +162,11 @@ class PlayerViewModel(
             }.launchIn(viewModelScope)
 
         // Collect playback state
+        playerConnection.currentPosition
+            .onEach { position ->
+                updateCurrentLyricLine(position)
+            }.launchIn(viewModelScope)
+
         playerConnection.isPlaying
             .onEach { isPlaying ->
                 _uiState.value = _uiState.value.copy(isPlaying = isPlaying)

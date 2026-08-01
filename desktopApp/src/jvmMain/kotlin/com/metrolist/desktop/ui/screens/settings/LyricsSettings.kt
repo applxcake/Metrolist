@@ -300,6 +300,13 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
         colorScheme = colorScheme,
     )
     SettingsToggle(
+        title = "Show lyrics on player",
+        subtitle = "Show the active lyric line below the album art.",
+        checked = Settings.shared.showLyricsOnPlayer,
+        onCheckedChange = { Settings.shared.showLyricsOnPlayer = it },
+        colorScheme = colorScheme,
+    )
+    SettingsToggle(
         title = "Glow effect",
         subtitle = "Add glowing animation and bounce effect to active lyrics",
         checked = Settings.shared.lyricsGlowEffect,

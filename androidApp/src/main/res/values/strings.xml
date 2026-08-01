@@ -512,6 +512,8 @@
     <string name="lyrics_change_on_tap_desc">When on, tapping a line seeks to the start of that line. When off, taps do nothing.</string>
     <string name="lyrics_auto_scroll">Auto-scroll lyrics</string>
     <string name="lyrics_auto_scroll_desc">Scroll synced lyrics automatically with playback.</string>
+    <string name="lyrics_show_on_player">Show lyrics on player</string>
+    <string name="lyrics_show_on_player_desc">Show the active lyric line below the album art.</string>
     <!-- Translators: Heading for general lyric-display options. -->
     <string name="lyrics_display">Display</string>
 

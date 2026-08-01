@@ -23,6 +23,7 @@ val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame"
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisible")
+val ShowLyricsOnPlayerKey = booleanPreferencesKey("showLyricsOnPlayer")
 
 val SliderTrackThicknessDpKey = floatPreferencesKey("sliderTrackThicknessDp")
 val PlaybackSpeedKey = floatPreferencesKey("playbackSpeed")

@@ -169,6 +169,12 @@ fun LyricsSettingsScreen(
                         onCheckedChange = { Settings.shared.lyricsAutoScroll = it },
                     ),
                     SwitchSettingsItem(
+                        title = stringResource(R.string.lyrics_show_on_player),
+                        description = stringResource(R.string.lyrics_show_on_player_desc),
+                        checked = Settings.shared.showLyricsOnPlayer,
+                        onCheckedChange = { Settings.shared.showLyricsOnPlayer = it },
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.lyrics_hide_status_bar_fullscreen),
                         description = stringResource(R.string.lyrics_hide_status_bar_fullscreen_desc),
                         checked = Settings.shared.lyricsHideStatusBarInFullscreen,

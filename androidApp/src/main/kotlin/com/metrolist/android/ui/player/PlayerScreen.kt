@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -64,6 +65,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -120,6 +122,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -133,7 +136,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -177,6 +186,9 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
+import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -215,6 +227,9 @@ fun PlayerScreen(
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
+    val currentPosition by viewModel.currentPosition.collectAsState()
+    val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, currentSong?.id)
+
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val sleepTimerState by playerConnection?.sleepTimerState?.collectAsState()
@@ -356,8 +371,8 @@ fun PlayerScreen(
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
-        if (uiState.isLyricsVisible && currentSong != null) {
+    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible, Settings.shared.showLyricsOnPlayer) {
+        if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer) && currentSong != null) {
             if (lastFetchedSongId != currentSong.id) {
                 lastFetchedSongId = currentSong.id
                 viewModel.loadLyrics(
@@ -760,56 +775,69 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.height(16.dp))
                                     }
 
-                                    Box(
-                                        modifier = Modifier.weight(1f),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
-                                            with(sharedTransitionScope) {
-                                                AsyncImage(
-                                                    url = currentSong.displayThumbnail,
-                                                    contentDescription = stringResource(R.string.album_art),
-                                                    modifier =
-                                                        Modifier
-                                                            .sharedElement(
-                                                                sharedContentState =
-                                                                    rememberSharedContentState(
-                                                                        AlbumArtSharedKey,
-                                                                    ),
-                                                                animatedVisibilityScope = this@AnimatedContent,
-                                                                boundsTransform = albumArtBoundsTransform,
-                                                                clipInOverlayDuringTransition = OverlayClip(albumArtShape),
-                                                            ).fillMaxWidth()
-                                                            .widthIn(max = 364.dp)
-                                                            .aspectRatio(1f)
-                                                            .clip(albumArtShape)
-                                                            .graphicsLayer {
-                                                                val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                scaleX = scale
-                                                                scaleY = scale
-                                                            },
-                                                    contentScale = ContentScale.Crop,
-                                                )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
+                                                    with(sharedTransitionScope) {
+                                                        AsyncImage(
+                                                            url = currentSong.displayThumbnail,
+                                                            contentDescription = stringResource(R.string.album_art),
+                                                            modifier =
+                                                                Modifier
+                                                                    .sharedElement(
+                                                                        sharedContentState =
+                                                                            rememberSharedContentState(
+                                                                                AlbumArtSharedKey,
+                                                                            ),
+                                                                        animatedVisibilityScope = this@AnimatedContent,
+                                                                        boundsTransform = albumArtBoundsTransform,
+                                                                        clipInOverlayDuringTransition = OverlayClip(albumArtShape),
+                                                                    ).fillMaxWidth()
+                                                                    .widthIn(max = 364.dp)
+                                                                    .aspectRatio(1f)
+                                                                    .clip(albumArtShape)
+                                                                    .graphicsLayer {
+                                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                        scaleX = scale
+                                                                        scaleY = scale
+                                                                    },
+                                                            contentScale = ContentScale.Crop,
+                                                        )
+                                                    }
+
+                                                    if (!uiState.isLyricsVisible) {
+                                                        AnimatedCoverBackground(
+                                                            coverUrl = currentSong.displayAnimatedCover,
+                                                            modifier =
+                                                                Modifier
+                                                                    .fillMaxWidth()
+                                                                    .widthIn(max = 364.dp)
+                                                                    .aspectRatio(1f)
+                                                                    .clip(albumArtShape)
+                                                                    .graphicsLayer {
+                                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                        scaleX = scale
+                                                                        scaleY = scale
+                                                                    },
+                                                        )
+                                                    }
+                                                }
                                             }
 
-                                            if (!uiState.isLyricsVisible) {
-                                                AnimatedCoverBackground(
-                                                    coverUrl = currentSong.displayAnimatedCover,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .widthIn(max = 364.dp)
-                                                            .aspectRatio(1f)
-                                                            .clip(albumArtShape)
-                                                            .graphicsLayer {
-                                                                val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                scaleX = scale
-                                                                scaleY = scale
-                                                            },
-                                                )
-                                            }
+                                            ActiveLyricsLine(
+                                                lyrics = uiState.lyrics,
+                                                currentLineIndex = uiState.currentLyricLine,
+                                                currentPosition = smoothPosition,
+                                                timingOffsetMs = uiState.lyricsOffsetMs,
+                                                isPlaying = isPlaying,
+                                                textColor = textBackgroundColor,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
                                         }
-                                    }
                                 }
                             }
                         }
@@ -1920,6 +1948,132 @@ private fun LyricsViewWithPosition(
         textColor = textColor,
         songId = uiState.currentSong?.id,
     )
+}
+
+@Composable
+private fun ActiveLyricsLine(
+    lyrics: List<com.metrolist.shared.model.LyricsEntry>,
+    currentLineIndex: Int,
+    currentPosition: Long,
+    timingOffsetMs: Int,
+    isPlaying: Boolean,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val showLyrics = Settings.shared.showLyricsOnPlayer
+    val lyricsPosition = currentPosition - timingOffsetMs
+
+    // Logic to determine visibility based on gaps (matching LyricsView indicator behavior)
+    val currentLine = if (showLyrics) lyrics.getOrNull(currentLineIndex) else null
+    val nextLine = if (showLyrics) lyrics.getOrNull(currentLineIndex + 1) else null
+
+    val lineEndTime = currentLine?.let {
+        com.metrolist.shared.api.lyrics.LyricsUtils.getLineEndTime(it, nextLine)
+    } ?: 0L
+
+    val inSignificantGap =
+        currentLine != null && nextLine != null &&
+            lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
+
+    val afterLastLine =
+        currentLine != null && nextLine == null &&
+            lyricsPosition > lineEndTime + 2000L
+
+    val isBeforeFirstLine =
+        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
+
+    val isVisible = showLyrics && currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = currentLine,
+                transitionSpec = {
+                    (
+                        fadeIn(animationSpec = tween(400, delayMillis = 90)) +
+                            slideInVertically(
+                                initialOffsetY = { it / 2 },
+                                animationSpec = tween(400, delayMillis = 90),
+                            )
+                    ).togetherWith(fadeOut(animationSpec = tween(400)))
+                },
+                label = "activeLyricLineSwitch",
+            ) { line ->
+                if (line != null) {
+                    val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
+                    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
+
+                    val textToShow =
+                        when {
+                            romanizeAsMain -> line.romanizedText!!
+                            !line.translatedText.isNullOrBlank() -> line.translatedText!!
+                            else -> line.text
+                        }
+
+                    val words = (if (romanizeAsMain) line.romanizedWords else line.words)?.filter { !it.isBackground }
+                    val animStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
+                    val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
+
+                    val textMeasurer = rememberTextMeasurer()
+
+                    val style =
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            textAlign = TextAlign.Center,
+                        )
+
+                    val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isWordAnimEnabled) {
+                            WordLevelLyrics(
+                                mainText = textToShow,
+                                words = words,
+                                isActiveLine = isActiveLineForHighlight,
+                                currentPosition = lyricsPosition,
+                                adjustedEndTimeMs = null,
+                                lyricStyle = style,
+                                lineColor = textColor,
+                                expressiveAccent = textColor,
+                                isBackground = false,
+                                focusedAlpha = 0.35f,
+                                alignment = TextAlign.Center,
+                                textMeasurer = textMeasurer,
+                                isPlaying = isPlaying,
+                                animationStyle = animStyle,
+                            )
+                        } else {
+                            val color by animateColorAsState(
+                                if (isActiveLineForHighlight) textColor else textColor.copy(alpha = 0.35f),
+                                label = "lineSyncColor",
+                            )
+                            Text(
+                                text = textToShow,
+                                style = style,
+                                color = color,
+                                softWrap = true,
+                                overflow = TextOverflow.Visible,
+                                modifier = Modifier.fillMaxWidth(),
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
