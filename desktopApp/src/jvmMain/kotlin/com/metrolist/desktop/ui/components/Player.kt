@@ -124,6 +124,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -942,6 +943,11 @@ private fun formatTime(ms: Long): String {
 fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () -> Unit) {
     val playerPosition by PlayerState.player.currentPosition.collectAsState()
     val playerDuration by PlayerState.player.duration.collectAsState()
+    val isPlaying = PlayerState.isPlaying
+    val currentSongId = PlayerState.currentTrack?.id
+
+    val smoothPosition = rememberSmoothLyricsPosition(playerPosition, isPlaying, currentSongId)
+    val progress = if (playerDuration > 0L) smoothPosition.toFloat() / playerDuration.toFloat() else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -951,8 +957,6 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
     var showSleepDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
 
-    val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
-
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
             kotlinx.coroutines.delay(1200)
@@ -960,16 +964,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
         }
     }
 
-    LaunchedEffect(progress, playerPosition) {
+    LaunchedEffect(playerPosition) {
         if (isDragging) return@LaunchedEffect
         val targetMs = pendingSeekTargetMs
         if (targetMs != null) {
             if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
                 pendingSeekTargetMs = null
-                sliderValue = progress
             }
-        } else {
-            sliderValue = progress
         }
     }
 
@@ -993,8 +994,9 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Current position time
+                val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * playerDuration).toLong() else smoothPosition
                 Text(
-                    formatTime(if (isDragging || pendingSeekTargetMs != null) (sliderValue * playerDuration).toLong() else playerPosition),
+                    formatTime(displayPosition),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(42.dp),
@@ -1002,7 +1004,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
 
                 // Slider in the middle
                 PlayerSlider(
-                    value = sliderValue,
+                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
                     onValueChange = {
                         if (!isDragging) {
                             isDragging = true
@@ -1302,9 +1304,17 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                                 iconSize = 18.dp,
                             )
 
-                            if (!isCentered) {
-                                // Fill remaining space in left section
-                                Spacer(Modifier.weight(1f))
+                            if (!isCentered && width >= 1000.dp) {
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    ActiveLyricsLine(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        textColor = colorScheme.onSurface,
+                                        compact = true,
+                                    )
+                                }
                             }
                         }
                     }

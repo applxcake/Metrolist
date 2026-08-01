@@ -56,6 +56,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 
@@ -136,6 +137,10 @@ fun PlayerCoreContent(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
+            )
+
+            ActiveLyricsLine(
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(24.dp))
@@ -250,7 +255,11 @@ fun PlayerCoreContent(
 fun PlayerProgressSection() {
     val position by PlayerState.player.currentPosition.collectAsState()
     val duration by PlayerState.player.duration.collectAsState()
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val isPlaying = PlayerState.isPlaying
+    val currentSongId = PlayerState.currentTrack?.id
+
+    val smoothPosition = rememberSmoothLyricsPosition(position, isPlaying, currentSongId)
+    val progress = if (duration > 0) smoothPosition.toFloat() / duration.toFloat() else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -265,16 +274,13 @@ fun PlayerProgressSection() {
         }
     }
 
-    LaunchedEffect(progress, position) {
+    LaunchedEffect(position) {
         if (isDragging) return@LaunchedEffect
         val targetMs = pendingSeekTargetMs
         if (targetMs != null) {
             if (position != dragStartPosMs && kotlin.math.abs(position - targetMs) < 2000L) {
                 pendingSeekTargetMs = null
-                sliderValue = progress
             }
-        } else {
-            sliderValue = progress
         }
     }
 
@@ -283,7 +289,7 @@ fun PlayerProgressSection() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PlayerSlider(
-            value = sliderValue,
+            value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
             onValueChange = {
                 if (!isDragging) {
                     isDragging = true
@@ -299,7 +305,7 @@ fun PlayerProgressSection() {
                 pendingSeekTargetMs = targetMs
             },
             style = Settings.shared.sliderStyle,
-            isPlaying = PlayerState.isPlaying,
+            isPlaying = isPlaying,
             color = MaterialTheme.colorScheme.primary,
             modifier =
                 Modifier
@@ -322,8 +328,9 @@ fun PlayerProgressSection() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else smoothPosition
             Text(
-                formatDuration(if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else position),
+                formatDuration(displayPosition),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f),
             )

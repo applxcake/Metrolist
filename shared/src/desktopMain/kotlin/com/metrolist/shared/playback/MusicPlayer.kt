@@ -59,7 +59,7 @@ actual class MusicPlayer actual constructor() {
                 _isPlaying.value = audioPlayer.isPlaying()
                 _currentPosition.value = audioPlayer.getCurrentPosition()
                 _duration.value = audioPlayer.getDuration()
-                delay(100)
+                delay(50)
             }
         }
     }
