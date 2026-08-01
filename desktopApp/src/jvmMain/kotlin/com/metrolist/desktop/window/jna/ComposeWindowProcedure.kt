@@ -1,6 +1,7 @@
 package com.metrolist.desktop.window.jna
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -137,8 +138,14 @@ internal class ComposeWindowProcedure(
         enableBorderAndShadow()
     }
 
+    var isFullscreen: Boolean = false
+
     override fun callback(hWnd: HWND, uMsg: Int, wParam: WPARAM, lParam: LPARAM): LRESULT {
-        if (PlayerState.isExpanded) {
+        if (isFullscreen) {
+            if (uMsg == WM_NCCALCSIZE) {
+                onWindowInsetUpdate(WindowInsets(0, 0, 0, 0))
+                return LRESULT(0)
+            }
             return User32Extend.instance?.CallWindowProc(defaultWindowProcedure, hWnd, uMsg, wParam, lParam)
                 ?: LRESULT(0)
         }

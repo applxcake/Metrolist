@@ -70,6 +70,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.materialkolor.ktx.isLight
+import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
@@ -742,7 +743,7 @@ fun main() {
                                     logoSize,
                                     colorFilter = ColorFilter
                                         .tint(
-                                            color = if (animatedPrimary.isLight())
+                                            color = if (ColorUtils.calculateLuminance(animatedPrimary.toArgb()) > 0.4)
                                                 Color(
                                                     red = (animatedPrimary.red / 255) * (32 / 255),
                                                     green = (animatedPrimary.green / 255) * (32 / 255),

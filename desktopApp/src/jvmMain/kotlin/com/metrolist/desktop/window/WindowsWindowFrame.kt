@@ -1,11 +1,8 @@
 package com.metrolist.desktop.window
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -14,6 +11,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -40,6 +38,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
@@ -347,6 +346,9 @@ fun FrameWindowScope.WindowsWindowFrame(
     val captionBarRect = remember { mutableStateOf(Rect.Zero) }
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
+
+    val isFullscreen = remember { derivedStateOf { PlayerState.isExpanded } }
+
     val procedure = remember(window) {
         ComposeWindowProcedure(
             window = window,
@@ -366,12 +368,12 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     val oldStyle = remember { mutableIntStateOf(0) }
     val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
-    val nativeFullscreen = remember { mutableStateOf(false) }
 
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
-        if (!nativeFullscreen.value) {
-            if (PlayerState.currentTrack == null) return
+        if (!PlayerState.isExpanded) {
+            PlayerState.enterFullscreen()
+            procedure.isFullscreen = true
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
 
@@ -389,44 +391,44 @@ fun FrameWindowScope.WindowsWindowFrame(
                 rc.right - rc.left, rc.bottom - rc.top,
                 WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
             )
-            nativeFullscreen.value = true
-            PlayerState.enterFullscreen()
         } else {
-            user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
-            user32.SetWindowPos(
-                procedure.windowHandle, null, 0, 0, 0, 0,
-                WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
-            )
-            user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
-            nativeFullscreen.value = false
             PlayerState.exitFullscreen()
-        }
-    }
+            procedure.isFullscreen = false
 
-    LaunchedEffect(PlayerState.isExpanded) {
-        if (PlayerState.isExpanded != nativeFullscreen.value) windowsToggleFullscreen()
+            user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
+            user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
+
+            if (oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED) {
+                user32.ShowWindow(
+                    procedure.windowHandle,
+                    WinUser.SW_RESTORE
+                )
+                user32.ShowWindow(
+                    procedure.windowHandle,
+                    WinUser.SW_MAXIMIZE
+                )
+            }
+
+            state.placement = if (oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED)
+                WindowPlacement.Maximized
+            else
+                WindowPlacement.Floating
+        }
     }
 
     Box(
         //Weird ass padding bug
-        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized || PlayerState.isExpanded) paddingInset else WindowInsets())
+        modifier = Modifier
+            .windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets())
     ) {
         val hoveringFullscreen = remember { mutableStateOf(false) }
         content(
             WindowInsets(top = captionBarHeight),
             contentPaddingInset,
-            {
-                if (state.placement == WindowPlacement.Maximized) {
-                    User32.INSTANCE.ShowWindow(procedure.windowHandle, WinUser.SW_RESTORE)
-                    state.placement = WindowPlacement.Floating
-                } else {
-                    User32.INSTANCE.ShowWindow(procedure.windowHandle, WinUser.SW_MAXIMIZE)
-                    state.placement = WindowPlacement.Maximized
-                }
-            },
+            {},
             ::windowsToggleFullscreen
         )
-        if (PlayerState.isExpanded) {
+        if (PlayerState.player.currentSong.value != null && UiState.isPlayerFullscreen) {
             CaptionButton(
                 onClick = {
                     windowsToggleFullscreen()
