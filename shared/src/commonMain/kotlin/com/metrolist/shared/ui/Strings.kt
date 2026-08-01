@@ -1,7 +1,7 @@
 package com.metrolist.shared.ui
 
 object Strings {
-    const val token_login_title = "Token login"
+    const val token_login_title = "Advanced sign-in"
     const val token_login_error_parsed_missing_auth = "Parsed cookie is missing SAPISID/APISID. Check your token."
     const val token_login_error_empty_cookie = "Cookie cannot be empty"
     const val token_login_error_missing_auth_cookie = "Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie."

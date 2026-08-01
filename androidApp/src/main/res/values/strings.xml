@@ -1491,7 +1491,7 @@
     <string name="skip_silence_instant">Instantly skip silence</string>
     <string name="skip_silence_instant_desc">Jump ahead during silent moments instead of speeding up playback</string>
 
-    <string name="token_login_title">Token login</string>
+    <string name="token_login_title">Advanced sign-in</string>
     <string name="token_login_show_token">Show token</string>
     <string name="token_login_hide_token">Hide token</string>
     <string name="token_login_sensitive_warning_title">Sensitive data</string>
