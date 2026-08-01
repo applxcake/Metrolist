@@ -409,7 +409,7 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     Box(
         //Weird ass padding bug
-        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets())
+        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized || PlayerState.isExpanded) paddingInset else WindowInsets())
     ) {
         val hoveringFullscreen = remember { mutableStateOf(false) }
         content(WindowInsets(top = captionBarHeight), contentPaddingInset, {}, ::windowsToggleFullscreen)
