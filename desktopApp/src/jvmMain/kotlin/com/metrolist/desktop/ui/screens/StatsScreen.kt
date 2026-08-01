@@ -135,6 +135,7 @@ fun StatsScreen() {
             ),
         onPeriodSelected = { period = it },
         onRefresh = { refreshKey++ },
+        showHeader = false,
         onItemClick = { item ->
             when {
                 item.id.startsWith("track:") -> {

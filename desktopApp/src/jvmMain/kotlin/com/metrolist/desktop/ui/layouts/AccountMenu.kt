@@ -193,13 +193,16 @@ fun AccountMenu(
                             Column(modifier = Modifier.weight(1f)) {
                                 if (AuthState.isSignedIn) {
                                     Text(
-                                        text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
+                                        text = GlobalYouTubeRepository.instance.lastAccountInfo?.name 
+                                            ?: Settings.shared.accountName.takeIf { it.isNotBlank() } 
+                                            ?: "User",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
+                                    val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email 
+                                        ?: Settings.shared.accountEmail.takeIf { it.isNotBlank() }
                                     if (email != null) {
                                         Text(
                                             text = email,

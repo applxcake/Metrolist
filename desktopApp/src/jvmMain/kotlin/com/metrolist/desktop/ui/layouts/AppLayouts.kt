@@ -131,6 +131,11 @@ private fun refreshActionFor(pageKey: String): (() -> Unit)? =
             { HomeState.fetchLibraryData(force = true) }
         }
 
+        LayoutConstants.NavIds.HISTORY,
+        LayoutConstants.NavIds.STATS -> {
+            LayoutUtils::refreshCurrentPage
+        }
+
         else -> {
             null
         }

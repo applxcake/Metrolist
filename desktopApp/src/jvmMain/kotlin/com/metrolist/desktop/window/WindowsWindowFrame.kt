@@ -412,7 +412,20 @@ fun FrameWindowScope.WindowsWindowFrame(
         modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized || PlayerState.isExpanded) paddingInset else WindowInsets())
     ) {
         val hoveringFullscreen = remember { mutableStateOf(false) }
-        content(WindowInsets(top = captionBarHeight), contentPaddingInset, {}, ::windowsToggleFullscreen)
+        content(
+            WindowInsets(top = captionBarHeight),
+            contentPaddingInset,
+            {
+                if (state.placement == WindowPlacement.Maximized) {
+                    User32.INSTANCE.ShowWindow(procedure.windowHandle, WinUser.SW_RESTORE)
+                    state.placement = WindowPlacement.Floating
+                } else {
+                    User32.INSTANCE.ShowWindow(procedure.windowHandle, WinUser.SW_MAXIMIZE)
+                    state.placement = WindowPlacement.Maximized
+                }
+            },
+            ::windowsToggleFullscreen
+        )
         if (PlayerState.isExpanded) {
             CaptionButton(
                 onClick = {

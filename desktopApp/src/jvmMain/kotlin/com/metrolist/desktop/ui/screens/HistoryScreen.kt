@@ -30,11 +30,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,9 +49,9 @@ import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
-import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -108,214 +105,188 @@ fun HistoryScreen() {
             }
         }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("History", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            when {
-                state.isLoading -> {
-                    LoadingScreen()
-                }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        when {
+            state.isLoading -> {
+                LoadingScreen()
+            }
 
-                state.entries.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            MetrolistIcons.Outlined.History,
-                            null,
-                            modifier = Modifier.size(MdSpacing.xl),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                        )
-                        Spacer(Modifier.height(MdSpacing.sm))
-                        Text(
-                            "No play history yet",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(MdSpacing.xs))
-                        FilledTonalIconButton(onClick = { state.refreshKey++ }) {
-                            Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
-                        }
+            state.entries.isEmpty() -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.History,
+                        null,
+                        modifier = Modifier.size(MdSpacing.xl),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                    )
+                    Spacer(Modifier.height(MdSpacing.sm))
+                    Text(
+                        "No play history yet",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(MdSpacing.xs))
+                    FilledTonalIconButton(onClick = { state.refreshKey++ }) {
+                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
                     }
                 }
+            }
 
-                else -> {
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.TopCenter,
+            else -> {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    val isWide = maxWidth >= 600.dp
+                    val contentWidth =
+                        if (isWide) {
+                            Modifier.widthIn(max = 840.dp)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
+
+                    LazyColumn(
+                        modifier = contentWidth,
+                        contentPadding = PaddingValues(
+                            start = if (isWide) 0.dp else MdSpacing.sm,
+                            end = if (isWide) 0.dp else MdSpacing.sm,
+                            top = MdSpacing.xs,
+                            bottom = MdSpacing.sm,
+                        ),
                     ) {
-                        val isWide = maxWidth >= 600.dp
-                        val contentWidth =
-                            if (isWide) {
-                                Modifier.widthIn(max = 840.dp)
-                            } else {
-                                Modifier.fillMaxWidth()
-                            }
-
-                        LazyColumn(
-                            modifier = contentWidth,
-                            contentPadding = PaddingValues(
-                                start = if (isWide) 0.dp else MdSpacing.sm,
-                                end = if (isWide) 0.dp else MdSpacing.sm,
-                                top = MdSpacing.xs,
-                                bottom = MdSpacing.sm,
-                            ),
-                        ) {
-                            item(key = "history_controls") {
-                                HistoryFilterBar(
-                                    text = HistoryFilterBarText(
-                                        searchLabel = "Search history",
-                                        sortLabels = HistorySortMode.entries.associateWith {
-                                            when (it) {
-                                                HistorySortMode.NEWEST -> "Newest"
-                                                HistorySortMode.OLDEST -> "Oldest"
-                                                HistorySortMode.TITLE -> "Title"
-                                                HistorySortMode.ARTIST -> "Artist"
-                                                HistorySortMode.PLAY_TIME -> "Play time"
-                                            }
-                                        },
-                                        sortOptions = "Sort options",
-                                        select = "Select",
-                                        unselect = "Unselect",
-                                        selectAll = "Select all",
-                                        deselectAll = "Deselect all",
-                                        delete = { count -> "Delete ($count)" },
-                                    ),
-                                    query = state.query,
-                                    onQueryChange = { state.query = it },
-                                    sort = state.sortMode,
-                                    onSortChange = { state.sortMode = it },
-                                    isSelectMode = state.isSelectMode,
-                                    onSelectModeChange = {
-                                        state.isSelectMode = it
-                                        if (!it) state.selectedIds = emptySet()
+                        item(key = "history_controls") {
+                            HistoryFilterBar(
+                                text = HistoryFilterBarText(
+                                    searchLabel = "Search history",
+                                    sortLabels = HistorySortMode.entries.associateWith {
+                                        when (it) {
+                                            HistorySortMode.NEWEST -> "Newest"
+                                            HistorySortMode.OLDEST -> "Oldest"
+                                            HistorySortMode.TITLE -> "Title"
+                                            HistorySortMode.ARTIST -> "Artist"
+                                            HistorySortMode.PLAY_TIME -> "Play time"
+                                        }
                                     },
-                                    selectedCount = state.selectedIds.size,
-                                    selectAllEnabled = displayedIds.isNotEmpty(),
-                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(state.selectedIds::contains),
-                                    onSelectAll = {
-                                        state.selectedIds =
-                                            if (displayedIds.isNotEmpty() && displayedIds.all(state.selectedIds::contains)) {
-                                                state.selectedIds - displayedIds
-                                            } else {
-                                                state.selectedIds + displayedIds
-                                            }
-                                    },
-                                    onDeleteSelected = { state.showBulkDelete = true },
-                                )
-                                if (displayedEntries.isEmpty() && state.debouncedQuery.isNotBlank()) {
-                                    Text(
-                                        "No history matches your search",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(MdSpacing.xs),
-                                    )
-                                }
-                            }
-                            grouped.forEach { (header, sectionEntries) ->
-                                if (header.isNotEmpty()) {
-                                    item(key = header) {
-                                        Text(
-                                            header,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(
-                                                start = if (isWide) 0.dp else MdSpacing.xxs,
-                                                end = if (isWide) 0.dp else MdSpacing.xxs,
-                                                top = MdSpacing.sm,
-                                                bottom = MdSpacing.xxs,
-                                            ),
-                                        )
+                                    sortOptions = "Sort options",
+                                    select = "Select",
+                                    unselect = "Unselect",
+                                    selectAll = "Select all",
+                                    deselectAll = "Deselect all",
+                                    delete = { "Delete ($it)" },
+                                ),
+                                query = state.query,
+                                onQueryChange = { state.query = it },
+                                sort = state.sortMode,
+                                onSortChange = { state.sortMode = it },
+                                isSelectMode = state.isSelectMode,
+                                onSelectModeChange = {
+                                    state.isSelectMode = it
+                                    if (!it) state.selectedIds = emptySet()
+                                },
+                                selectedCount = state.selectedIds.size,
+                                selectAllEnabled = displayedEntries.isNotEmpty(),
+                                allDisplayedSelected = state.selectedIds.size == displayedEntries.size && displayedEntries.isNotEmpty(),
+                                onSelectAll = { 
+                                    if (state.selectedIds.size == displayedEntries.size) {
+                                        state.selectedIds = emptySet()
+                                    } else {
+                                        state.selectedIds = displayedIds
                                     }
-                                }
-                                itemsIndexed(
-                                    sectionEntries,
-                                    key = { _, e -> "${e.id}_${e.playedAt}" },
-                                ) { _, entry ->
-                                    HistoryEntryRow(
-                                        title = entry.title,
-                                        artists = entry.artists,
-                                        album = entry.album,
-                                        thumbnailUrl = entry.thumbnailUrl,
-                                        relativeTimeText = historyRelativeTime(entry.playedAt, state.nowMs),
-                                        isSelected = entry.id in state.selectedIds,
-                                        isSelectMode = state.isSelectMode,
-                                        onPlay = { PlayerState.playFromId(entry.songId) },
-                                        onToggleSelection = {
-                                            state.selectedIds = if (entry.id in state.selectedIds) state.selectedIds - entry.id else state.selectedIds + entry.id
-                                        },
-                                        onEdit = { state.editingEntry = entry },
-                                        onDelete = { state.deletingEntry = entry },
-                                        editText = "Edit",
-                                        deleteText = "Delete",
+                                },
+                                onDeleteSelected = { state.showBulkDelete = true },
+                            )
+                        }
+
+                        grouped.forEach { (date, entries) ->
+                            if (date.isNotEmpty()) {
+                                item(key = "header_$date") {
+                                    Text(
+                                        text = date,
+                                        modifier = Modifier.fillMaxWidth().padding(MdSpacing.sm),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
                                     )
                                 }
+                            }
+
+                            itemsIndexed(entries, key = { _, it -> it.id }) { _, entry ->
+                                HistoryEntryRow(
+                                    title = entry.title,
+                                    artists = entry.artists,
+                                    album = entry.album,
+                                    thumbnailUrl = entry.thumbnailUrl,
+                                    relativeTimeText = historyRelativeTime(entry.playedAt, state.nowMs),
+                                    isSelected = entry.id in state.selectedIds,
+                                    isSelectMode = state.isSelectMode,
+                                    onPlay = { PlayerState.playFromId(entry.songId) },
+                                    onToggleSelection = {
+                                        val current = state.selectedIds.toMutableSet()
+                                        if (entry.id in current) current.remove(entry.id) else current.add(entry.id)
+                                        state.selectedIds = current
+                                    },
+                                    onEdit = { state.editingEntry = entry },
+                                    onDelete = { state.deletingEntry = entry },
+                                )
                             }
                         }
                     }
                 }
             }
+        }
 
-            state.editingEntry?.let { entry ->
-                EditHistoryDialog(
-                    entry = entry,
-                    onDismiss = { state.editingEntry = null },
-                    onSave = { title, artists, album ->
-                        state.updateEntry(entry, title, artists, album, scope)
-                    },
-                )
-            }
+        state.editingEntry?.let { entry ->
+            EditHistoryDialog(
+                entry = entry,
+                onDismiss = { state.editingEntry = null },
+                onSave = { title, artists, album ->
+                    state.updateEntry(entry, title, artists, album, scope)
+                },
+            )
+        }
 
-            state.deletingEntry?.let { entry ->
-                DeleteHistoryDialog(
-                    entry = entry,
-                    canDeleteRemote = state.canDeleteEntryRemote(entry),
-                    onDismiss = { state.deletingEntry = null },
-                    onDelete = { alsoRemote ->
-                        state.deleteEntry(entry, alsoRemote, scope)
-                    },
-                )
-            }
+        state.deletingEntry?.let { entry ->
+            DeleteHistoryDialog(
+                entry = entry,
+                canDeleteRemote = state.canDeleteEntryRemote(entry),
+                onDismiss = { state.deletingEntry = null },
+                onDelete = { alsoRemote ->
+                    state.deleteEntry(entry, alsoRemote, scope)
+                },
+            )
+        }
 
-            if (state.showBulkDelete) {
-                BulkDeleteHistoryDialog(
-                    count = state.selectedIds.size,
-                    canDeleteRemote = state.bulkCanDeleteRemote(state.entries, state.selectedIds),
-                    onDismiss = { state.showBulkDelete = false },
-                    onDelete = { alsoRemote ->
-                        val ids = state.selectedIds
-                        state.deleteEntries(ids, alsoRemote, scope)
-                    },
-                )
-            }
+        if (state.showBulkDelete) {
+            BulkDeleteHistoryDialog(
+                count = state.selectedIds.size,
+                canDeleteRemote = state.bulkCanDeleteRemote(state.entries, state.selectedIds),
+                onDismiss = { state.showBulkDelete = false },
+                onDelete = { alsoRemote ->
+                    val ids = state.selectedIds
+                    state.deleteEntries(ids, alsoRemote, scope)
+                },
+            )
+        }
 
-            if (state.isDeleting) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    title = { Text("Deleting history item") },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(MdSpacing.lg))
-                            Spacer(Modifier.width(MdSpacing.sm))
-                            Text("Please wait while the history entry is removed.")
-                        }
-                    },
-                    confirmButton = {},
-                )
-            }
+        if (state.isDeleting) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Deleting history item") },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ContainedLoadingIndicator(modifier = Modifier.size(MdSpacing.lg))
+                        Spacer(Modifier.width(MdSpacing.sm))
+                        Text("Please wait while the history entry is removed.")
+                    }
+                },
+                confirmButton = {},
+            )
         }
     }
 }

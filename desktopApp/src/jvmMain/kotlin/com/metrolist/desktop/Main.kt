@@ -670,7 +670,6 @@ fun main() {
                 else -> WindowPlacement.Maximized
             }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
-        val preMaximizeBounds = remember { mutableStateOf<Rectangle?>(null) }
 
         val windowState =
             rememberWindowState(
@@ -834,35 +833,12 @@ fun main() {
                     }
                 window.addWindowListener(listener)
 
-                fun updateMaximizedState() {
-                    try {
-                        if (windowState.placement == WindowPlacement.Fullscreen || PlayerState.isExpanded) return
-                        val config = window.graphicsConfiguration ?: return
-                        val bounds = config.bounds
-                        val maxW = bounds.width - 20
-                        val maxH = bounds.height - 50
-                        val isMax = window.width >= maxW && window.height >= maxH
-                        if (isMax) {
-                            UiState.isMaximized = true
-                            if (windowState.placement == WindowPlacement.Floating) {
-                                windowState.placement = WindowPlacement.Maximized
-                            }
-                        } else if (windowState.placement == WindowPlacement.Floating) {
-                            UiState.isMaximized = false
-                            preMaximizeBounds.value = Rectangle(window.x, window.y, window.width, window.height)
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentResized(e: java.awt.event.ComponentEvent?) {
-                            updateMaximizedState()
                         }
 
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                            updateMaximizedState()
                             if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
                                 !UiState.isMaximized
                             ) {

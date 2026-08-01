@@ -643,8 +643,8 @@ class YouTubeRepository(
     suspend fun getAccountInfo(): AccountInfo? =
         try {
             val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
-            if (httpResponse.status.value == 401) {
-                if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
+            if (httpResponse.status.value == 401 || httpResponse.status.value == 403) {
+                if (!innerTube.cookie.isNullOrBlank()) {
                     invalidateExpiredSession()
                 }
                 return null
@@ -793,6 +793,7 @@ class YouTubeRepository(
         }
 
     private fun invalidateExpiredSession(expectedSession: InnerTube.SessionSnapshot? = null) {
+        YtLogger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
         val invalidated =
             if (expectedSession == null) {
                 invalidateYouTubeSession(innerTube)
@@ -801,7 +802,7 @@ class YouTubeRepository(
                 invalidateYouTubeSessionIfCurrent(innerTube, expectedSession)
             }
         if (!invalidated) return
-        YtLogger.w(TAG, "YouTube returned 401/403; invalidating expired session")
+        YtLogger.w(TAG, "YouTube session successfully invalidated; prompting user for re-login")
         lastAccountInfo = null
         YouTubeSessionState.notifyExpiredSession()
     }

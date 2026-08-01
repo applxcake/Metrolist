@@ -78,13 +78,21 @@ namespace MetroWv2Helper
         {
             try
             {
-                // Get all cookies via the native manager (includes HttpOnly)
                 var cookieManager = _webView.CoreWebView2.CookieManager;
-                var cookies = await cookieManager.GetCookiesAsync("https://music.youtube.com");
 
-                string cookieString = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
+                // Collect cookies from multiple domains to ensure we get SAPISID and others
+                var musicCookies = await cookieManager.GetCookiesAsync("https://music.youtube.com");
+                var youtubeCookies = await cookieManager.GetCookiesAsync("https://www.youtube.com");
+                var googleCookies = await cookieManager.GetCookiesAsync("https://accounts.google.com");
 
-                if (!cookieString.Contains("SAPISID") && !cookieString.Contains("__Secure-3PAPISID"))
+                var allCookies = new Dictionary<string, string>();
+                foreach (var c in googleCookies) allCookies[c.Name] = c.Value;
+                foreach (var c in youtubeCookies) allCookies[c.Name] = c.Value;
+                foreach (var c in musicCookies) allCookies[c.Name] = c.Value;
+
+                string cookieString = string.Join("; ", allCookies.Select(kv => $"{kv.Key}={kv.Value}"));
+
+                if (!allCookies.ContainsKey("SAPISID") && !allCookies.ContainsKey("__Secure-3PAPISID"))
                 {
                     return; // Not logged in yet
                 }

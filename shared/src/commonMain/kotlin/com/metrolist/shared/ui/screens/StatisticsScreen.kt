@@ -137,27 +137,30 @@ fun StatisticsScreen(
     onItemClick: (StatisticsItem) -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onNavigateBack != null) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = text.back)
+        if (showHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onNavigateBack != null) {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = text.back)
+                    }
                 }
-            }
-            Text(
-                text.title,
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            IconButton(onClick = onRefresh, enabled = !state.isLoading) {
-                Icon(MetrolistIcons.Outlined.Refresh, contentDescription = text.refresh)
+                Text(
+                    text.title,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                IconButton(onClick = onRefresh, enabled = !state.isLoading) {
+                    Icon(MetrolistIcons.Outlined.Refresh, contentDescription = text.refresh)
+                }
             }
         }
 

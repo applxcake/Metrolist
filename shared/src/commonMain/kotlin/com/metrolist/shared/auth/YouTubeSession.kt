@@ -47,6 +47,7 @@ internal fun invalidateYouTubeSessionIfCurrent(
 }
 
 private fun clearStoredYouTubeSession() {
+    com.metrolist.shared.youtube.logging.YtLogger.w("YouTubeSession", "Clearing stored YouTube session data from Settings")
     Settings.shared.innerTubeCookie = ""
     Settings.shared.visitorData = ""
     Settings.shared.dataSyncId = ""
