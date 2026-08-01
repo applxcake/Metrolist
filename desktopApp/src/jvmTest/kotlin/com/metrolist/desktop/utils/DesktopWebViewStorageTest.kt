@@ -36,7 +36,7 @@ class DesktopWebViewStorageTest {
 
     @Test
     fun honorsAbsoluteXdgDataHome() {
-        val xdgDataHome = File(File.separator, "xdg-data")
+        val xdgDataHome = File("xdg-data").absoluteFile
         assertEquals(
             File(xdgDataHome, "Metrolist/WebView"),
             desktopWebViewDataDirectory("Linux", null, File("user", "home").path, xdgDataHome.path),
