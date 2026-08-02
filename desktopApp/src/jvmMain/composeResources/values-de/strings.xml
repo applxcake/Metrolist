@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_content_artist_display">Anzeige der Künstlerseite</string>
+    <string name="settings_content_show_subscriber_count">Abonnentenzahl anzeigen</string>
+    <string name="settings_content_show_subscriber_count_description">Zeigt die Abonnentenzahl auf Künstlerseiten an</string>
+    <string name="settings_content_show_monthly_listeners">Monatliche Hörer anzeigen</string>
+    <string name="settings_content_show_monthly_listeners_description">Zeigt die monatliche Hörerzahl auf Künstlerseiten an</string>
+    <string name="app_language">App-Sprache</string>
+    <string name="app_language_group">Sprache</string>
+    <string name="app_language_system">Systemstandard</string>
+    <string name="app_language_fallback">%1$s ist nicht enthalten; Englisch wird verwendet.</string>
+    <string name="cancel">Abbrechen</string>
+</resources>

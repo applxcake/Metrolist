@@ -72,14 +72,24 @@ object PlayerState {
     private var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
     private var automaticCacheJob: Job? = null
+    private const val PERSISTENCE_INTERVAL_MS = 5000L
+    private val persistenceJson =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+    private var restoringPersistedPlayback = false
+    private var lastPersistedPlaybackState: String? = null
 
     suspend fun release() {
+        persistPlaybackState(force = true)
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
     private fun beginPlaybackTransition(): Long {
+        restoringPersistedPlayback = false
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
         cancelCrossfadeForManualAction()
@@ -285,6 +295,7 @@ object PlayerState {
                     }
                 }
                 DiscordRpcState.updateDiscordRpc()
+                persistPlaybackState()
             }
         }
 
@@ -428,6 +439,7 @@ object PlayerState {
                     DiscordRpcState.cachedArtistIcon = null
                 }
                 DiscordRpcState.updateDiscordRpc()
+                persistPlaybackState()
             }
         }
         scope.launch {
@@ -520,6 +532,13 @@ object PlayerState {
                 if (!isPlaying || currentTrack == null) DiscordRpcState.updateDiscordRpc()
             }
         }
+        scope.launch {
+            while (true) {
+                delay(PERSISTENCE_INTERVAL_MS)
+                persistPlaybackState()
+            }
+        }
+        restorePersistedPlayback()
     }
 
 // Hope this doesn't break :(
@@ -539,6 +558,86 @@ object PlayerState {
                 .filter { it.isNotBlank() }
                 .toList(),
         )
+    }
+
+    private fun persistPlaybackState(force: Boolean = false) {
+        if (restoringPersistedPlayback && !force) return
+        if (!Settings.shared.persistentQueue) {
+            if (Settings.shared.persistentPlaybackState.isNotEmpty()) Settings.shared.persistentPlaybackState = ""
+            lastPersistedPlaybackState = null
+            return
+        }
+        val snapshot = queue.snapshot()
+        if (snapshot.displayedItems.isEmpty() || snapshot.currentIndex !in snapshot.displayedItems.indices) {
+            if (Settings.shared.persistentPlaybackState.isNotEmpty()) Settings.shared.persistentPlaybackState = ""
+            lastPersistedPlaybackState = null
+            return
+        }
+        val encoded =
+            runCatching {
+                persistenceJson.encodeToString(
+                    PersistedPlaybackState.serializer(),
+                    PersistedPlaybackState(snapshot, player.currentPosition.value, repeatMode),
+                )
+            }.getOrNull() ?: return
+        if (force || encoded != lastPersistedPlaybackState) {
+            Settings.shared.persistentPlaybackState = encoded
+            lastPersistedPlaybackState = encoded
+        }
+    }
+
+    private fun restorePersistedPlayback() {
+        if (!Settings.shared.persistentQueue) {
+            Settings.shared.persistentPlaybackState = ""
+            return
+        }
+        val raw =
+            Settings.shared.persistentPlaybackState.takeIf(String::isNotBlank) ?: run {
+                Settings.shared.persistentPlaybackState = ""
+                return
+            }
+        val state =
+            runCatching { persistenceJson.decodeFromString(PersistedPlaybackState.serializer(), raw) }
+                .getOrElse {
+                    Settings.shared.persistentPlaybackState = ""
+                    return
+                }
+        if (state.queue.displayedItems.isEmpty() || state.queue.currentIndex !in state.queue.displayedItems.indices) {
+            Settings.shared.persistentPlaybackState = ""
+            return
+        }
+
+        val generation = playbackTransitionGeneration
+        restoringPersistedPlayback = true
+        val restoreQueue = state.queue.forRestore(Settings.shared.rememberShuffleAndRepeat)
+        queue.restore(restoreQueue)
+        shuffleEnabled = restoreQueue.isShuffled
+        repeatMode = if (Settings.shared.rememberShuffleAndRepeat) state.repeatMode else RepeatMode.OFF
+        rebuildQueuedSongIds()
+        currentTrack = queue.currentItem()
+
+        scope.launch {
+            try {
+                val track = queue.currentItem() ?: return@launch
+                val resource = fetchPlaybackResource(track)
+                if (resource == null || !isCurrentPlaybackTransition(generation) || !restoringPersistedPlayback) return@launch
+                if (player.playPaused(track, resource)) {
+                    player.seekTo(state.positionMs.coerceAtLeast(0L))
+                }
+            } finally {
+                if (isCurrentPlaybackTransition(generation)) restoringPersistedPlayback = false
+            }
+        }
+    }
+
+    private fun queueChanged() {
+        invalidatePersistedRestore()
+        rebuildQueuedSongIds()
+        persistPlaybackState()
+    }
+
+    private fun invalidatePersistedRestore() {
+        restoringPersistedPlayback = false
     }
 
     private fun isSongQueued(songId: String): Boolean {
@@ -576,9 +675,11 @@ object PlayerState {
         if (resetRecommendations) {
             resetRecommendationTracking()
         }
+        val retainShuffle = Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled
         queue.setQueue(filteredSongs, adjustedStartIndex)
-        if (shuffleEnabled) queue.toggleShuffle()
-        rebuildQueuedSongIds(filteredSongs)
+        shuffleEnabled = retainShuffle
+        if (retainShuffle) queue.toggleShuffle()
+        queueChanged()
     }
 
     private fun loadLikedSongs(): List<SongItem> {
@@ -626,8 +727,7 @@ object PlayerState {
             saveLikedSongs()
             relatedSongs = relatedSongs.filterNot { it.id == song.id }
             queue.removeSongs(setOf(song.id), keepCurrent = true)
-            queuedSongIds.remove(song.id)
-            rebuildQueuedSongIds()
+            queueChanged()
             if (currentTrack?.id == song.id) {
                 autoSkipBlockedSong(song.id)
             }
@@ -663,17 +763,21 @@ object PlayerState {
     var miniplayerFocusMode by Settings.shared::miniplayerFocusMode
 
     fun toggleShuffle() {
+        invalidatePersistedRestore()
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
+        persistPlaybackState()
     }
 
     fun cycleRepeatMode() {
+        invalidatePersistedRestore()
         repeatMode =
             when (repeatMode) {
                 RepeatMode.OFF -> RepeatMode.ALL
                 RepeatMode.ALL -> RepeatMode.ONE
                 RepeatMode.ONE -> RepeatMode.OFF
             }
+        persistPlaybackState()
     }
 
     fun setVolumeLevel(level: Float) {
@@ -688,12 +792,12 @@ object PlayerState {
         if (currentIndex !in currentQueue.indices) return
         val updated = currentQueue.take(currentIndex + 1) + songs
         queue.setQueue(updated, currentIndex)
-        rebuildQueuedSongIds(updated)
+        queueChanged()
     }
 
     internal fun addToQueueFromListenTogether(song: SongItem) {
         queue.addToQueue(song, Settings.shared.preventDuplicateTracksInQueue)
-        rebuildQueuedSongIds()
+        queueChanged()
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -1181,6 +1285,7 @@ object PlayerState {
                 recommendationPool = candidates
                 recommendationCursor = 0
 
+                var queueMutated = false
                 for (song in candidates) {
                     if (isSongQueued(song.id)) continue
 
@@ -1188,12 +1293,17 @@ object PlayerState {
                     if (resource != null) {
                         queue.addToQueue(song)
                         queuedSongIds.add(song.id)
+                        queueMutated = true
                     }
                 }
 
-                if (!playImmediately) return
+                if (!playImmediately) {
+                    if (queueMutated) queueChanged()
+                    return
+                }
 
                 val firstRecommended = queue.getNext()
+                if (queueMutated || firstRecommended != null) queueChanged()
                 if (firstRecommended != null) {
                     val resource = fetchPlaybackResource(firstRecommended)
                     if (resource != null) {
@@ -1244,7 +1354,7 @@ object PlayerState {
         if (filteredSongs.isEmpty()) return
 
         queue.addToQueue(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
-        rebuildQueuedSongIds()
+        queueChanged()
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
@@ -1259,7 +1369,7 @@ object PlayerState {
                 .mapTo(mutableSetOf()) { it.id },
             keepCurrent = true,
         )
-        rebuildQueuedSongIds()
+        queueChanged()
         currentTrack?.takeIf { song -> song.artists.any { it.id == artistId } }?.let { song ->
             autoSkipBlockedSong(song.id)
         }
@@ -1342,20 +1452,20 @@ object PlayerState {
         if (filteredSongs.isEmpty()) return
 
         queue.playNext(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
-        rebuildQueuedSongIds()
+        queueChanged()
     }
 
     fun playNext(song: SongItem) = playNext(listOf(song))
 
     fun removeQueueItems(indices: Set<Int>): QueueRemoval? {
         if (isListenTogetherGuest()) return null
-        return queue.removeAt(indices).also { rebuildQueuedSongIds() }
+        return queue.removeAt(indices).also { if (it != null) queueChanged() }
     }
 
     fun restoreQueueItems(removal: QueueRemoval) {
         if (isListenTogetherGuest()) return
         queue.restore(removal)
-        rebuildQueuedSongIds()
+        queueChanged()
     }
 
     fun toggleLike(song: SongItem) {
@@ -1469,11 +1579,15 @@ object PlayerState {
         // Guests in Listen Together cannot control playback
         if (isListenTogetherGuest()) return
 
+        invalidatePersistedRestore()
         if (isPlaying) player.pause() else player.resume()
+        persistPlaybackState()
     }
 
     internal fun togglePlayInternal() {
+        invalidatePersistedRestore()
         if (isPlaying) player.pause() else player.resume()
+        persistPlaybackState()
     }
 
     private fun cancelCrossfadeForManualAction() {
@@ -1487,19 +1601,23 @@ object PlayerState {
         if (isListenTogetherGuest()) return
 
         cancelCrossfadeForManualAction()
+        invalidatePersistedRestore()
         val newPos =
             (player.currentPosition.value + deltaMs)
                 .coerceIn(0, player.duration.value)
         player.seekTo(newPos)
+        persistPlaybackState()
     }
 
     fun seekToPosition(positionMs: Long) {
         if (isListenTogetherGuest()) return
         cancelCrossfadeForManualAction()
+        invalidatePersistedRestore()
         val dur = player.duration.value
         val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
         ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
         player.seekTo(targetMs)
+        persistPlaybackState()
     }
 
     fun seekTo(fraction: Float) {
@@ -1507,6 +1625,7 @@ object PlayerState {
         if (isListenTogetherGuest()) return
 
         cancelCrossfadeForManualAction()
+        invalidatePersistedRestore()
         val dur = player.duration.value
         if (dur > 0) {
             val positionMs = (fraction * dur).toLong()
@@ -1514,6 +1633,7 @@ object PlayerState {
             ListenTogetherState.listenTogetherManager.sendSeek(positionMs)
         }
         seekToInternal(fraction)
+        persistPlaybackState()
     }
 
     /**
@@ -1524,6 +1644,7 @@ object PlayerState {
         val dur = player.duration.value
         if (dur > 0) {
             player.seekTo((fraction * dur).toLong())
+            persistPlaybackState()
         }
     }
 
@@ -1617,7 +1738,7 @@ object PlayerState {
 
         scope.launch {
             queue.removeSongs(setOf(songId), keepCurrent = false)
-            rebuildQueuedSongIds()
+            queueChanged()
             skipNext(fromEOF = true)
         }
     }

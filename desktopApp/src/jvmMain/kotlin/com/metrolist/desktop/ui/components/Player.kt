@@ -98,6 +98,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -863,14 +864,22 @@ fun PlayerSlider(
         Settings.shared.sliderTrackThicknessDp
             .coerceIn(2f, 10f)
             .dp
+    val presentationStyle =
+        when (style) {
+            SliderStyle.LINEAR -> SliderStyle.SLIM
+            SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
+            else -> style
+        }
     val sliderColors =
         SliderDefaults.colors(
             activeTrackColor = color,
             thumbColor = color,
             inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
         )
-    when (style) {
-        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
+    when (presentationStyle) {
+        SliderStyle.WAVY,
+        SliderStyle.LINEAR_WAVY,
+        -> {
             WavySlider(
                 value = value,
                 onValueChange = onValueChange,
@@ -894,7 +903,9 @@ fun PlayerSlider(
             )
         }
 
-        SliderStyle.SLIM, SliderStyle.LINEAR -> {
+        SliderStyle.SLIM,
+        SliderStyle.LINEAR,
+        -> {
             Slider(
                 value = value,
                 onValueChange = onValueChange,
@@ -921,6 +932,13 @@ fun PlayerSlider(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 colors = sliderColors,
+                track = { sliderState ->
+                    PlayerSliderTrack(
+                        sliderState = sliderState,
+                        colors = sliderColors,
+                        trackHeight = trackThickness,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -940,7 +958,10 @@ private fun formatTime(ms: Long): String {
 }
 
 @Composable
-fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () -> Unit) {
+fun StandardBottomPlayer(
+    colorScheme: ColorScheme,
+    toggleWindowFullscreen: () -> Unit,
+) {
     val playerPosition by PlayerState.player.currentPosition.collectAsState()
     val playerDuration by PlayerState.player.duration.collectAsState()
     val isPlaying = PlayerState.isPlaying
@@ -994,7 +1015,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Current position time
-                val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * playerDuration).toLong() else smoothPosition
+                val displayPosition =
+                    if (isDragging ||
+                        pendingSeekTargetMs != null
+                    ) {
+                        (sliderValue * playerDuration).toLong()
+                    } else {
+                        smoothPosition
+                    }
                 Text(
                     formatTime(displayPosition),
                     style = MaterialTheme.typography.labelMedium,
@@ -1066,6 +1094,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                             url = PlayerState.currentTrack?.thumbnail ?: "",
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                             extractColor = true,
+                            contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                         )
                         Spacer(Modifier.width(8.dp))
 
@@ -1234,6 +1263,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                                 url = PlayerState.currentTrack?.thumbnail ?: "",
                                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                                 extractColor = true,
+                                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                             )
                             Spacer(Modifier.width(8.dp))
 
@@ -1307,7 +1337,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                             if (!isCentered && width >= 1000.dp) {
                                 Box(
                                     modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart
+                                    contentAlignment = Alignment.CenterStart,
                                 ) {
                                     ActiveLyricsLine(
                                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -1335,6 +1365,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                                 modifier = Modifier.widthIn(max = 280.dp),
                                 buttonHeight = controlsButtonHeight,
                                 showLabels = showTimeLabels,
+                                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                             )
                         }
                     }

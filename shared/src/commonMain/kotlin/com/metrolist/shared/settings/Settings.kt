@@ -7,6 +7,7 @@ package com.metrolist.shared.settings
 
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
+import com.metrolist.shared.constants.AndroidActiveFontIdKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
@@ -75,6 +76,7 @@ class Settings(
     var useLoginForBrowse by preference(false)
 
     // --- Localization & Content ---
+    var appLanguage by preference("SYSTEM")
     var contentLanguage by preference("en")
     var contentCountry by preference("US")
     var hideExplicit by preference(false)
@@ -88,9 +90,9 @@ class Settings(
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey.name, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey.name, "")
     var hasNewUploads by preference(HasNewUploadsKey.name, false)
-    var randomizeHomeOrder by preference(false)
 
     // --- Appearance & Theme ---
+    var materialYouEnabled by preference(true)
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
     var selectedThemeColor by preference(0L)
@@ -100,6 +102,7 @@ class Settings(
     var appFont by preference(FontOption.SYSTEM)
     var androidCustomFontFile by preference(AndroidCustomFontFileKey.name, "")
     var androidCustomFontName by preference(AndroidCustomFontNameKey.name, "")
+    var androidActiveFontId by preference(AndroidActiveFontIdKey.name, "")
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
@@ -108,7 +111,6 @@ class Settings(
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
-    var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
 
@@ -122,7 +124,6 @@ class Settings(
     var playerType by preference(PlayerType.MODERN)
     var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
-    var hidePlayerThumbnail by preference(false)
     var cropAlbumArt by preference(false)
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
@@ -156,7 +157,6 @@ class Settings(
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
     var seekDurationSeconds by preference(SeekDurationSecondsKey.name, 10)
-    var pauseOnMute by preference(false)
     var resumeOnBluetoothConnect by preference(false)
     var stopMusicOnTaskClear by preference(false)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, true)
@@ -166,9 +166,7 @@ class Settings(
     )
 
     // --- Lyrics ---
-    var showLyrics by preference(true)
     var lyricsAnimationStyle by preference("Apple")
-    var lyricsGlowEffect by preference(false)
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsClickToSeek by preference(true)
@@ -192,7 +190,6 @@ class Settings(
     var lyricsDeepLApiKey by preference("")
     var lyricsDeepLFormality by preference("default")
     var lyricsRomanizationEnabled by preference(false)
-    var lyricsRomanizationProvider by preference("Local")
     var lyricsRomanizeAsMain by preference(false)
     var lyricsRomanizeCyrillicByLine by preference(false)
     var lyricsRomanizeLanguages by preference(
@@ -219,14 +216,11 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey.name, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey.name, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey.name, true)
-    var defaultLibraryChip by preference("LIBRARY")
     var topListLength by preference(50f)
-    var quickPicksMode by preference("QUICK_PICKS")
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey.name, false)
 
     // --- Visibility Toggles ---
     var showArtistPhotos by preference(true)
-    var showArtistDescription by preference(true)
     var showArtistSubscriberCount by preference(true)
     var showMonthlyListeners by preference(true)
     var showLikedPlaylist by preference(true)
@@ -347,7 +341,6 @@ class Settings(
     var swipeToRemoveSong by preference(SwipeToRemoveSongKey.name, false)
     var autoLoadMore by preference(true)
     var disableLoadMoreWhenRepeatAll by preference(false)
-    var similarContent by preference(true)
     var shufflePlaylistFirst by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
@@ -387,12 +380,10 @@ class Settings(
     var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---
-    var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
     var lastHomePageJson by preference("")
 
     // Desktop-specific settings
-    var macosWindowButtons by preference(false)
     var enableSystemWindowFrame by preference(false)
     var waylandDefaultFrameApplied by preference(false)
     var macDefaultFrameApplied by preference(false)
@@ -414,12 +405,6 @@ class Settings(
             NavItem("together", "Together"),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
-
-    fun getHomeSectionOrderList(): List<Int> = homeSectionOrder.split(",").filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: 0 }
-
-    fun setHomeSectionOrderList(value: List<Int>) {
-        homeSectionOrder = value.joinToString(",")
-    }
 
     fun exportPortableSettings(): PortableSettings =
         PortableSettings(
@@ -470,8 +455,63 @@ class Settings(
         PortableSettings(
             entries =
                 values
+                    .toMutableMap()
+                    .also { legacy ->
+                        if (!legacy.containsKey("sliderStyle")) {
+                            legacy["squigglySlider"]?.let(::legacyBoolean)?.let { enabled ->
+                                legacy["sliderStyle"] = if (enabled) SliderStyle.SQUIGGLY.name else SliderStyle.DEFAULT.name
+                            }
+                        }
+                        if (!legacy.containsKey("playerType")) {
+                            legacy["useNewPlayerDesign"]?.let(::legacyBoolean)?.let { enabled ->
+                                legacy["playerType"] = if (enabled) PlayerType.MODERN.name else PlayerType.VINTAGE.name
+                            }
+                        }
+                        if (!legacy.containsKey("miniPlayerType")) {
+                            legacy["useNewMiniPlayerDesign"]?.let(::legacyBoolean)?.let { enabled ->
+                                legacy["miniPlayerType"] = if (enabled) MiniPlayerType.MODERN.name else MiniPlayerType.VINTAGE.name
+                            }
+                        }
+                        val similar = legacy.remove("similarContent")?.let { legacyBoolean(it) }
+                        if (similar != null) {
+                            val autoLoadMore = legacy["autoLoadMore"]?.let(::legacyBoolean) ?: true
+                            legacy["autoLoadMore"] = autoLoadMore && similar
+                        }
+                        val providerFlags =
+                            linkedMapOf(
+                                "enableBetterLyrics" to "BETTERLYRICS",
+                                "enableLrclib" to "LRCLIB",
+                                "enableKugou" to "KUGOU",
+                                "enablePaxsenix" to "PAXSENIX",
+                                "enableLyricsPlus" to "LYRICSPLUS",
+                            )
+                        if (!legacy.containsKey("lyricsEnabledProviders")) {
+                            val presentFlags = providerFlags.keys.filter(legacy::containsKey)
+                            val flags =
+                                presentFlags
+                                    .mapNotNull { key ->
+                                        legacy[key]?.let {
+                                            legacyBoolean(it)?.let { enabled ->
+                                                key to
+                                                    enabled
+                                            }
+                                        }
+                                    }.toMap()
+                            if (flags.isNotEmpty()) {
+                                legacy["lyricsEnabledProviders"] =
+                                    buildList {
+                                        providerFlags.forEach { (key, provider) ->
+                                            if (flags[key] != false) add(provider)
+                                        }
+                                        add("UNISON")
+                                    }.joinToString(",")
+                            }
+                        }
+                    }.toList()
+                    .sortedWith(compareBy({ legacyAliases[it.first] != null }, { it.first }))
                     .mapNotNull { (sourceKey, rawValue) ->
-                        val key = legacySettingAliases[sourceKey] ?: sourceKey
+                        val key = legacyAliases[sourceKey] ?: sourceKey
+                        if (key in removedPortableLegacyKeys) return@mapNotNull null
                         val type = settingTypes[key] ?: return@mapNotNull null
                         val value = legacyValue(key, type, rawValue) ?: return@mapNotNull null
                         PortableSetting(key, type, value)
@@ -594,26 +634,7 @@ private fun PortableSetting.isValidValue(): Boolean =
         SettingType.FLOAT -> value.toFloatOrNull()?.isFinite() == true
     }
 
-private val legacySettingAliases =
-    mapOf(
-        "lastfmSession" to "lastFmSession",
-        "lastfmUsername" to "lastFmUsername",
-        "openRouterApiKey" to "lyricsAiApiKey",
-        "deeplApiKey" to "lyricsDeepLApiKey",
-        "useNewPlayerDesign" to "newPlayerDesign",
-        "shuffleMode" to "shuffleEnabled",
-        "enableSongCache" to "songCacheEnabled",
-        "disableScreenshot" to "blockScreenshots",
-        "crossfadeDurationFloat" to "crossfadeDuration",
-        "lyricsClick" to "lyricsClickToSeek",
-        "lyricsScrollKey" to "lyricsAutoScroll",
-        "hideStatusBarOnFullscreen" to "lyricsHideStatusBarInFullscreen",
-        "scrobbleDelayPercent" to "lastFmDelayPercent",
-        "scrobbleMinSongDuration" to "lastFmMinDuration",
-        "scrobbleDelaySeconds" to "lastFmMaxDelay",
-        "lastfmScrobblingEnable" to "lastFmEnabled",
-        "lastfmUseNowPlaying" to "lastFmUseNowPlaying",
-    )
+internal val removedPortableLegacyKeys = removedLegacyKeys
 
 private fun legacyValue(
     key: String,
@@ -622,58 +643,27 @@ private fun legacyValue(
 ): String? =
     when (type) {
         SettingType.STRING -> {
-            value as? String
+            convertLegacyValue(key, value)?.toString()
         }
 
         SettingType.BOOLEAN -> {
-            (value as? Boolean)?.toString()
+            (value as? Boolean)?.toString() ?: (value as? String)?.toBooleanStrictOrNull()?.toString()
         }
 
         SettingType.INT -> {
-            when (value) {
-                is Int -> value.toString()
-                is String -> legacyEnumOrdinal(key, value)?.toString()
-                else -> null
-            }
+            convertLegacyValue(key, value)?.toString()
         }
 
         SettingType.LONG -> {
-            (value as? Long)?.toString()
+            convertLegacyValue(key, value)?.toString()
         }
 
         SettingType.FLOAT -> {
-            (value as? Float)?.takeIf(Float::isFinite)?.toString()
+            convertLegacyValue(key, value)?.toString()
         }
     }
 
-private fun legacyEnumOrdinal(
-    key: String,
-    value: String,
-): Int? =
-    when (key) {
-        "themeMode" -> {
-            ThemeMode.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        }
-
-        "sliderStyle" -> {
-            SliderStyle.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        }
-
-        "playerBackgroundStyle" -> {
-            PlayerBackgroundStyle.entries
-                .indexOfFirst {
-                    it.name == value || (value == "BLUR" && it == PlayerBackgroundStyle.BLURRED_ARTWORK)
-                }.takeIf { it >= 0 }
-        }
-
-        "libraryViewType", "editPlaylistViewType" -> {
-            LibraryViewType.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        }
-
-        else -> {
-            null
-        }
-    }
+private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
 
 private class PreferenceTypeRecordingSettings : KmpSettings {
     val types = mutableMapOf<String, SettingType>()

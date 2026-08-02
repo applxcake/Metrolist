@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LanguageCodeToName
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
@@ -88,7 +89,7 @@ fun SettingsToggleWithIcon(
                     value = checked,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
-                    enabled = enabled
+                    enabled = enabled,
                 ).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -233,6 +234,7 @@ fun SettingsToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     colorScheme: ColorScheme,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier =
@@ -240,6 +242,7 @@ fun SettingsToggle(
                 .fillMaxWidth()
                 .toggleable(
                     value = checked,
+                    enabled = enabled,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
                 ).padding(16.dp),
@@ -251,7 +254,7 @@ fun SettingsToggle(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurface,
+                color = colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
                 fontWeight = FontWeight.Medium,
             )
 
@@ -259,13 +262,14 @@ fun SettingsToggle(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
                 )
             }
         }
 
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = null,
             thumbContent = {
                 Icon(
@@ -283,13 +287,14 @@ fun SettingsActionRow(
     title: String,
     subtitle: String,
     colorScheme: ColorScheme,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { onClick() }
+                .clickable(enabled = enabled) { onClick() }
                 .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -317,6 +322,7 @@ fun SettingsExpandableActionRow(
     colorScheme: ColorScheme,
     expanded: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -326,7 +332,7 @@ fun SettingsExpandableActionRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clickable { onToggle() }
+                    .clickable(enabled = enabled) { onToggle() }
                     .padding(16.dp)
                     .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically,
@@ -336,13 +342,13 @@ fun SettingsExpandableActionRow(
                     title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurface,
+                    color = colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
                 )
                 subtitle?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
                     )
                 }
             }
@@ -351,11 +357,11 @@ fun SettingsExpandableActionRow(
                 imageVector = MetrolistIcons.Default.ChevronRight,
                 contentDescription = if (expanded) "Collapse" else "Expand",
                 modifier = Modifier.graphicsLayer { rotationZ = rotation },
-                tint = colorScheme.onSurfaceVariant,
+                tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
             )
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = expanded && enabled) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 content()
             }
@@ -478,69 +484,6 @@ fun LanguageDialog(
     )
 }
 
-@Composable
-fun TopListLengthDialog(
-    onDismiss: () -> Unit,
-    onSelect: (Float) -> Unit,
-    current: Float,
-    colorScheme: ColorScheme,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
-            }
-        },
-        title = {
-            Text("Top List Length")
-        },
-        text = {
-            Column {
-                Text(
-                    "Number of items to show in Top playlist sections",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-
-                var sliderValue by remember { mutableStateOf(current) }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("1", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = sliderValue,
-                        onValueChange = { sliderValue = it },
-                        onValueChangeFinished = { onSelect(sliderValue) },
-                        valueRange = 1f..100f,
-                        steps = 98,
-                        modifier = Modifier.weight(1f),
-                        colors =
-                            SliderDefaults.colors(
-                                thumbColor = colorScheme.primary,
-                                activeTrackColor = colorScheme.primary,
-                                inactiveTrackColor = colorScheme.outline,
-                            ),
-                    )
-                    Text("100", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    "${sliderValue.toInt()} items",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-                )
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 400.dp),
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SliderStyleOption(
@@ -558,6 +501,10 @@ fun SliderStyleOption(
             activeTrackColor = colorScheme.primary,
             inactiveTrackColor = colorScheme.outline.copy(alpha = 0.4f),
         )
+    val trackThickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -586,6 +533,13 @@ fun SliderStyleOption(
                         onValueChange = { previewValue = it },
                         colors = sliderColors,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
+                        track = { sliderState ->
+                            PlayerSliderTrack(
+                                sliderState = sliderState,
+                                colors = sliderColors,
+                                trackHeight = trackThickness,
+                            )
+                        },
                     )
                 }
 
@@ -599,7 +553,7 @@ fun SliderStyleOption(
                         colors = sliderColors,
                         modifier = Modifier.fillMaxWidth().height(36.dp),
                         isPlaying = true,
-                        strokeWidth = 3.dp,
+                        strokeWidth = trackThickness,
                         thumbRadius = 6.dp,
                     )
                 }
@@ -616,7 +570,7 @@ fun SliderStyleOption(
                             PlayerSliderTrack(
                                 sliderState = sliderState,
                                 colors = sliderColors,
-                                trackHeight = 6.dp,
+                                trackHeight = trackThickness,
                             )
                         },
                         modifier = Modifier.height(32.dp),
@@ -631,6 +585,7 @@ fun SliderStyleOption(
                         colors = sliderColors,
                         modifier = Modifier.fillMaxWidth().height(40.dp),
                         isPlaying = true,
+                        strokeWidth = trackThickness,
                     )
                 }
             }

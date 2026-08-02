@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_content_artist_display">Visualización de la página del artista</string>
+    <string name="settings_content_show_subscriber_count">Mostrar suscriptores</string>
+    <string name="settings_content_show_subscriber_count_description">Muestra el número de suscriptores en las páginas de artistas</string>
+    <string name="settings_content_show_monthly_listeners">Mostrar oyentes mensuales</string>
+    <string name="settings_content_show_monthly_listeners_description">Muestra el número de oyentes mensuales en las páginas de artistas</string>
+    <string name="app_language">Idioma de la aplicación</string>
+    <string name="app_language_group">Idioma</string>
+    <string name="app_language_system">Predeterminado del sistema</string>
+    <string name="app_language_fallback">%1$s no está incluido; se usará el inglés.</string>
+    <string name="cancel">Cancelar</string>
+</resources>

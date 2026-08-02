@@ -14,7 +14,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +29,7 @@ import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadePreview
 import com.metrolist.shared.ui.components.SeekDurationSelector
+import kotlin.math.roundToInt
 
 @Composable
 fun PlayerSettingsScreen(colorScheme: ColorScheme) {
@@ -74,7 +74,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                         },
                         title = "Audio Quality",
                         current = Settings.shared.audioQuality,
-                        values = listOf("AUTO", "HIGH", "LOW"),
+                        values = listOf("LOW", "AUTO", "HIGH"),
                         valueText = { quality ->
                             when (quality) {
                                 "HIGH" -> "High quality"
@@ -194,14 +194,6 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 searchKeywords = listOf("interface", "player", "visualizer", "waveform", "progress"),
             ) {
                 SettingsToggle(
-                    title = "New player design",
-                    subtitle = "Enhanced player interface with improved layout",
-                    checked = Settings.shared.newPlayerDesign,
-                    onCheckedChange = { Settings.shared.newPlayerDesign = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
                     title = "Rounded rectangle play button",
                     subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
                     checked = Settings.shared.useRoundedRectPlayButton,
@@ -222,14 +214,6 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 SeekDurationSelector(
                     value = Settings.shared.seekDurationSeconds,
                     onValueChange = { Settings.shared.seekDurationSeconds = it },
-                )
-
-                SettingsToggle(
-                    title = "Pause on mute",
-                    subtitle = "Automatically pauses playback when volume is muted",
-                    checked = Settings.shared.pauseOnMute,
-                    onCheckedChange = { Settings.shared.pauseOnMute = it },
-                    colorScheme = colorScheme,
                 )
             }
         }

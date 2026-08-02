@@ -18,32 +18,14 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadePreview
-
-enum class AudioQuality {
-    AUTO,
-    HIGH,
-    LOW,
-    ;
-
-    companion object {
-        fun fromPreference(value: String): AudioQuality =
-            when (value) {
-                LOW.name -> LOW
-                HIGH.name -> HIGH
-                else -> AUTO
-            }
-    }
-}
+import com.metrolist.shared.youtube.playback.AudioQuality
 
 /**
  * Player Settings screen with proper preferences integration.
  * Matches the design with Player & Audio sections.
  */
 @Composable
-fun PlayerSettingsScreen(
-    onNavigateBack: () -> Unit,
-    onNavigateToPlayerStyle: () -> Unit = {},
-) {
+fun PlayerSettingsScreen(onNavigateBack: () -> Unit) {
     val playerConnection = LocalPlayerConnection.current
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     SettingsSubScreen(
@@ -57,8 +39,8 @@ fun PlayerSettingsScreen(
                 listOfNotNull(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.audio_quality),
-                        options = AudioQuality.entries,
-                        selectedOption = AudioQuality.fromPreference(Settings.shared.audioQuality),
+                        options = listOf(AudioQuality.LOW, AudioQuality.AUTO, AudioQuality.HIGH),
+                        selectedOption = runCatching { AudioQuality.valueOf(Settings.shared.audioQuality) }.getOrDefault(AudioQuality.AUTO),
                         optionToString = {
                             when (it) {
                                 AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
@@ -100,25 +82,6 @@ fun PlayerSettingsScreen(
                         isPercentage = false,
                         onValueChange = { Settings.shared.seekDurationSeconds = it },
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.github_n_transform),
-                        description = stringResource(R.string.github_n_transform_desc),
-                        checked = Settings.shared.githubNTransformEnabled,
-                        onCheckedChange = { Settings.shared.githubNTransformEnabled = it },
-                    ),
-                    if (Settings.shared.githubNTransformEnabled) {
-                        TextInputSettingsItem(
-                            title = stringResource(R.string.github_n_transform_config_url),
-                            dialogTitle = stringResource(R.string.github_n_transform_config_url),
-                            dialogDescription = stringResource(R.string.github_n_transform_config_url_dialog_desc),
-                            label = stringResource(R.string.github_n_transform_config_url),
-                            currentValue = Settings.shared.githubNTransformConfigUrl,
-                            placeholder = Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL,
-                            onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
-                        )
-                    } else {
-                        null
-                    },
                 ),
         )
 
@@ -212,12 +175,6 @@ fun PlayerSettingsScreen(
                         description = stringResource(R.string.disable_load_more_when_repeat_all_desc),
                         checked = Settings.shared.disableLoadMoreWhenRepeatAll,
                         onCheckedChange = { Settings.shared.disableLoadMoreWhenRepeatAll = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.enable_similar_content),
-                        description = stringResource(R.string.similar_content_desc),
-                        checked = Settings.shared.similarContent,
-                        onCheckedChange = { Settings.shared.similarContent = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.remember_shuffle_and_repeat),

@@ -22,6 +22,8 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.pureBlack
@@ -36,6 +38,7 @@ fun MetrolistTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val paletteStyle = Settings.shared.themePaletteStyle.toMaterialKolorStyle()
 
     // Determine if system dynamic colors should be used (Android S+ and dynamicColor enabled)
     val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -51,7 +54,7 @@ fun MetrolistTheme(
                 seedColor = themeColor,
                 isDark = darkTheme,
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                style = PaletteStyle.TonalSpot,
+                style = paletteStyle,
             )
         }
 
@@ -74,6 +77,17 @@ fun MetrolistTheme(
         content = content,
     )
 }
+
+private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =
+    when (this) {
+        ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+        ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+        ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+        ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+        ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+        ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+        ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+    }
 
 fun Bitmap.extractThemeColor(): Color {
     val swatches =

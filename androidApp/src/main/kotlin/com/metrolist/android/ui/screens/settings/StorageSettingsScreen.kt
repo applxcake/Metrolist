@@ -63,7 +63,6 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
-import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +97,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var cacheLocationDialog by remember { mutableStateOf(false) }
     var downloadLocationDialog by remember { mutableStateOf(false) }
-    var animatedCoverResolutionDialog by remember { mutableStateOf(false) }
     var showCacheWarningDialog by remember { mutableStateOf(false) }
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
@@ -428,27 +426,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-
-    if (animatedCoverResolutionDialog) {
-        ListChooserDialog(
-            title = stringResource(R.string.animated_cover_resolution),
-            options = AnimatedCoverResolution.entries,
-            selectedOption = Settings.shared.animatedCoverResolution,
-            optionToString = { res ->
-                when (res) {
-                    AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
-                    AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
-                    AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
-                    AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
-                }
-            },
-            onDismiss = { animatedCoverResolutionDialog = false },
-            onOptionSelected = { res ->
-                Settings.shared.animatedCoverResolution = res
-                animatedCoverResolutionDialog = false
-            },
         )
     }
 
@@ -875,23 +852,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                         steps = animatedCoverCacheValues.size - 1,
                         isFirst = true,
-                        isLast = false,
-                    )
-
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(R.string.animated_cover_resolution),
-                                description =
-                                    when (Settings.shared.animatedCoverResolution) {
-                                        AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
-                                        AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
-                                        AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
-                                        AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
-                                    },
-                                onClick = { animatedCoverResolutionDialog = true },
-                            ),
-                        isFirst = false,
                         isLast = false,
                     )
 

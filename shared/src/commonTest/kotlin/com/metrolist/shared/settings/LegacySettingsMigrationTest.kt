@@ -1,0 +1,229 @@
+package com.metrolist.shared.settings
+
+import com.russhwolf.settings.MapSettings
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class LegacySettingsMigrationTest {
+    @Test
+    fun convertsEnumsAndLegacyNumericTypesBeforeDelegatesRead() {
+        val backing = MapSettings("themeMode" to "DARK", "selectedThemeColor" to 42, "topListLength" to "75")
+
+        val settings = Settings(backing)
+
+        assertEquals(ThemeMode.DARK, settings.themeMode)
+        assertEquals(42L, settings.selectedThemeColor)
+        assertEquals(75f, settings.topListLength)
+    }
+
+    @Test
+    fun migratesExactLegacyPreferenceKeyFamilies() {
+        val backing =
+            MapSettings(
+                "darkMode" to "ON",
+                "appLanguage" to "SYSTEM_DEFAULT",
+                "SwipeToSong" to true,
+                "SwipeToRemoveSong" to false,
+                "show_liked_playlist" to false,
+                "show_downloaded_playlist" to true,
+                "show_top_playlist" to false,
+                "show_cached_playlist" to true,
+                "show_uploaded_playlist" to false,
+                "discordRPCEnable" to true,
+                "discordButton1Label" to "Open",
+                "discordButton2Label" to "Visit",
+                "listenTogetherAutoApproval" to true,
+                "listenTogetherAutoApproveSuggestions" to false,
+                "listenTogetherSyncVolume" to false,
+                "lastUpdateCheckTime" to 123L,
+                "aiProvider" to "OpenAI",
+                "openRouterBaseUrl" to "https://example.test",
+                "openRouterModel" to "model-x",
+                "translateMode" to "Fluent",
+                "translateLanguage" to "fr",
+                "deeplFormality" to "more",
+                "aiSystemPrompt" to "prompt",
+                "lyricsRomanizeList" to "Japanese:true,Russian:false",
+                "topSize" to "80",
+                "swipeSensitivity" to 0.73f,
+                "playerBackgroundStyle" to "DEFAULT",
+                "miniPlayerBackgroundStyle" to "PURE_BLACK",
+                "squigglySlider" to false,
+                "useNewPlayerDesign" to false,
+                "useNewMiniPlayerDesign" to true,
+                "hideYoutubeShorts" to true,
+                "playerVolume" to 0.42f,
+                "enableBetterLyrics" to false,
+                "enableLrclib" to true,
+                "enableKugou" to false,
+                "enablePaxsenix" to true,
+                "enableLyricsPlus" to false,
+            )
+
+        val settings = Settings(backing)
+
+        assertEquals(ThemeMode.DARK, settings.themeMode)
+        assertEquals("SYSTEM", settings.appLanguage)
+        assertTrue(settings.swipeToSong)
+        assertFalse(settings.swipeToRemoveSong)
+        assertFalse(settings.showLikedPlaylist)
+        assertTrue(settings.showDownloadedPlaylist)
+        assertFalse(settings.showTopPlaylist)
+        assertTrue(settings.showCachedPlaylist)
+        assertFalse(settings.showUploadedPlaylist)
+        assertTrue(settings.enableDiscordIntegration)
+        assertEquals("Open", settings.discordButton1Text)
+        assertEquals("Visit", settings.discordButton2Text)
+        assertTrue(settings.listenTogetherAutoApproveJoinRequests)
+        assertFalse(settings.listenTogetherAutoApproveSongSuggestions)
+        assertFalse(settings.listenTogetherSyncHostVolume)
+        assertEquals(123L, settings.lastUpdateCheckTimestamp)
+        assertEquals("OpenAI", settings.lyricsAiProvider)
+        assertEquals("https://example.test", settings.lyricsAiBaseUrl)
+        assertEquals("model-x", settings.lyricsAiModel)
+        assertEquals("Fluent", settings.lyricsAiTranslationMode)
+        assertEquals("fr", settings.lyricsAiTargetLanguage)
+        assertEquals("more", settings.lyricsDeepLFormality)
+        assertEquals("prompt", settings.lyricsAiSystemPrompt)
+        assertEquals("Japanese:true,Russian:false", settings.lyricsRomanizeLanguages)
+        assertEquals(80f, settings.topListLength)
+        assertEquals(73f, settings.swipeSensitivity)
+        assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
+        assertEquals("SOLID_BLACK", settings.miniPlayerBackgroundStyle)
+        assertEquals(SliderStyle.DEFAULT, settings.sliderStyle)
+        assertEquals(PlayerType.VINTAGE, settings.playerType)
+        assertEquals(MiniPlayerType.MODERN, settings.miniPlayerType)
+        assertTrue(settings.hideShortSongs)
+        assertEquals(0.42f, settings.volume)
+        assertEquals("LRCLIB,PAXSENIX,UNISON", settings.lyricsEnabledProviders)
+    }
+
+    @Test
+    fun preservesCurrentSensitivityAndDoesNotRetireFailedConversion() {
+        val backing = MapSettings("swipeSensitivity" to 73f, "topSize" to "not-a-number")
+        val settings = Settings(backing)
+
+        assertEquals(73f, settings.swipeSensitivity)
+        assertTrue(backing.hasKey("topSize"))
+    }
+
+    @Test
+    fun currentDestinationWinsAndMalformedValuesDoNotAbortMigration() {
+        val backing =
+            MapSettings(
+                "lastfmUsername" to "legacy",
+                "lastFmUsername" to "current",
+                "themeMode" to "not-an-enum",
+                "lyricsAiApiKey" to "secret",
+                "crossfadeDurationFloat" to "bad",
+            )
+
+        val settings = Settings(backing)
+
+        assertEquals("current", settings.lastFmUsername)
+        assertEquals("secret", settings.lyricsAiApiKey)
+        assertEquals(ThemeMode.AUTO, settings.themeMode)
+        assertEquals(10f, settings.crossfadeDuration)
+    }
+
+    @Test
+    fun combinesAndRetiresSimilarContentIdempotently() {
+        val backing = MapSettings("autoLoadMore" to true, "similarContent" to false)
+        val settings = Settings(backing)
+
+        assertFalse(settings.autoLoadMore)
+        assertFalse(backing.hasKey("similarContent"))
+        assertTrue(backing.hasKey("settingsMigrationVersion"))
+
+        backing.putBoolean("autoLoadMore", true)
+        Settings(backing)
+        assertTrue(backing.getBoolean("autoLoadMore", false))
+    }
+
+    @Test
+    fun portableLegacyConversionUsesCanonicalDestinationAndSkipsRemovedSettings() {
+        val portable =
+            Settings(MapSettings()).portableSettingsFromLegacy(
+                mapOf(
+                    "contentCountry" to "DE",
+                    "lastFmUsername" to "canonical",
+                    "lastfmUsername" to "alias",
+                    "selectedThemeColor" to 7,
+                    "similarContent" to false,
+                    "autoLoadMore" to true,
+                    "topListLength" to "80",
+                    "enableBetterLyrics" to false,
+                    "enableLrclib" to true,
+                    "squigglySlider" to true,
+                    "useNewPlayerDesign" to false,
+                    "useNewMiniPlayerDesign" to false,
+                ),
+            )
+
+        assertEquals("canonical", portable.entries.single { it.key == "lastFmUsername" }.value)
+        assertEquals("7", portable.entries.single { it.key == "selectedThemeColor" }.value)
+        assertEquals("80.0", portable.entries.single { it.key == "topListLength" }.value)
+        assertEquals("false", portable.entries.single { it.key == "autoLoadMore" }.value)
+        assertEquals("LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,UNISON", portable.entries.single { it.key == "lyricsEnabledProviders" }.value)
+        assertEquals(SliderStyle.SQUIGGLY.ordinal.toString(), portable.entries.single { it.key == "sliderStyle" }.value)
+        assertEquals(PlayerType.VINTAGE.ordinal.toString(), portable.entries.single { it.key == "playerType" }.value)
+        assertEquals(MiniPlayerType.VINTAGE.ordinal.toString(), portable.entries.single { it.key == "miniPlayerType" }.value)
+        assertFalse(portable.entries.any { it.key == "similarContent" })
+    }
+
+    @Test
+    fun absentLegacyProviderFlagsRetainTheirEnabledDefaults() {
+        val settings = Settings(MapSettings("enableBetterLyrics" to false))
+
+        assertEquals("LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,UNISON", settings.lyricsEnabledProviders)
+    }
+
+    @Test
+    fun explicitlyEmptyCurrentProviderListWinsOverLegacyFlags() {
+        val backing =
+            MapSettings(
+                "lyricsEnabledProviders" to "",
+                "enableBetterLyrics" to true,
+                "enableLrclib" to true,
+            )
+
+        val settings = Settings(backing)
+
+        assertEquals("", settings.lyricsEnabledProviders)
+        assertFalse(backing.hasKey("enableBetterLyrics"))
+        assertFalse(backing.hasKey("enableLrclib"))
+    }
+
+    @Test
+    fun portableConversionPreservesExplicitlyEmptyProviderList() {
+        val portable =
+            Settings(MapSettings()).portableSettingsFromLegacy(
+                mapOf(
+                    "lyricsEnabledProviders" to "",
+                    "enableBetterLyrics" to true,
+                ),
+            )
+
+        assertEquals("", portable.entries.single { it.key == "lyricsEnabledProviders" }.value)
+    }
+
+    @Test
+    fun retiredProxyValuesAreRemovedInsteadOfMigrated() {
+        val backing =
+            MapSettings(
+                "proxyEnabled" to true,
+                "proxyUrl" to "localhost:8080",
+                "proxyUsername" to "user",
+                "proxyPassword" to "secret",
+            )
+
+        Settings(backing)
+
+        assertFalse(backing.hasKey("proxyEnabled"))
+        assertFalse(backing.hasKey("proxyUrl"))
+        assertFalse(backing.hasKey("proxyUsername"))
+        assertFalse(backing.hasKey("proxyPassword"))
+    }
+}

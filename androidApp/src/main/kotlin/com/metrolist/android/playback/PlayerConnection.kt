@@ -253,7 +253,7 @@ class PlayerConnection(
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
-        finite: Boolean = false,
+        finite: Boolean? = null,
         transientMix: Boolean = false,
     ) {
         if (isGuestPlaybackLocked()) return
@@ -296,6 +296,7 @@ class PlayerConnection(
                                 mixSongs,
                                 seedIndex,
                                 context.getString(R.string.song_mix_title, song.title),
+                                finite = false,
                                 transientMix = true,
                             )
                         }

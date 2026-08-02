@@ -20,6 +20,10 @@ private typealias Setter<T> = (key: String, newValue: T) -> Unit
 abstract class BasePreferenceManager(
     protected val settings: Settings,
 ) {
+    init {
+        migrateLegacySettings(settings)
+    }
+
     protected fun preference(
         key: String?,
         defaultValue: String,

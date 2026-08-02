@@ -202,12 +202,6 @@ fun LyricsSettingsScreen(
                         },
                         onOptionSelected = { Settings.shared.lyricsAnimationStyle = it },
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.lyrics_glow_effect),
-                        description = stringResource(R.string.lyrics_glow_effect_desc),
-                        checked = Settings.shared.lyricsGlowEffect,
-                        onCheckedChange = { Settings.shared.lyricsGlowEffect = it },
-                    ),
                     IntegerChooserSettingsItem(
                         title = stringResource(R.string.lyrics_text_size),
                         value = Settings.shared.lyricsTextSize.roundToInt(),

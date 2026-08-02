@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.utils.AppFontManager
-import com.metrolist.android.utils.GoogleSansManager
+import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 
@@ -23,9 +23,10 @@ fun getAppTypography(): Typography {
     val context = LocalContext.current
     val appFont = Settings.shared.appFont
     val customFontFile = Settings.shared.androidCustomFontFile
+    val activeFontId = Settings.shared.androidActiveFontId
     val font =
-        remember(appFont, customFontFile) {
-            resolveFontFamily(context, appFont, customFontFile)
+        remember(appFont, customFontFile, activeFontId) {
+            resolveFontFamily(context, appFont, customFontFile, activeFontId)
         }
 
     return Typography(
@@ -156,12 +157,28 @@ private fun resolveFontFamily(
     context: android.content.Context,
     appFont: FontOption,
     customFontFile: String,
+    activeFontId: String,
 ): FontFamily {
-    if (appFont == FontOption.GOOGLE_SANS) {
-        if (GoogleSansManager.isDownloaded(context)) {
-            return GoogleSansManager.loadFontFamily(context)
+    when (activeFontId) {
+        "SYSTEM" -> {
+            return FontFamily.Default
         }
-        // Not downloaded yet — fall through to system default until download completes
+
+        "CUSTOM" -> {
+            return AppFontManager.loadFontFamily(context, customFontFile)
+        }
+
+        else -> {
+            if (QuickFontManager.isSupportedId(activeFontId)) {
+                return QuickFontManager.loadFontFamily(context, activeFontId)
+            }
+        }
+    }
+
+    if (activeFontId.isNotEmpty()) return FontFamily.Default
+
+    if (appFont == FontOption.GOOGLE_SANS) {
+        return QuickFontManager.loadFontFamily(context, QuickFontManager.GOOGLE_SANS_ID)
     }
 
     if (customFontFile.isNotBlank()) {

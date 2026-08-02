@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -158,6 +159,7 @@ private fun StandardMiniplayer(
                 url = PlayerState.currentTrack?.thumbnail ?: "",
                 modifier = Modifier.fillMaxSize().blur(250.dp),
                 shape = RoundedCornerShape(0.dp),
+                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
             )
 
             // Tint/Opacity layer - Increased alpha for lower transparency
@@ -190,6 +192,7 @@ private fun StandardMiniplayer(
                     url = PlayerState.currentTrack?.thumbnail ?: "",
                     modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
+                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
 
                 Spacer(Modifier.width(16.dp))
@@ -366,6 +369,7 @@ private fun FocusModeMiniplayer(
                         if (showControls) Modifier.blur(150.dp) else Modifier,
                     ),
                 shape = RoundedCornerShape(0.dp),
+                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
             )
 
             // Overlay only when hovered

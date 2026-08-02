@@ -84,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -2225,7 +2226,7 @@ class MusicService :
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
-        finite: Boolean = false,
+        finite: Boolean? = null,
         transientMix: Boolean = false,
     ) {
         val startSongId = songs.getOrNull(startIndex)?.id
@@ -2252,10 +2253,16 @@ class MusicService :
         Timber.tag(TAG).d("playQueue start size=%d playable=%d startIndex=%d", songs.size, playableSongs.size, startIndex)
         Settings.shared.androidMiniPlayerVisible = true
         resetShuffleForNewQueue()
+        val expandable =
+            shouldExpandQueue(
+                finite = finite,
+                transientMix = transientMix,
+                hasRecommendationSource = playableSongs.any { it.queueSourceTitle.isRecommendationGeneratedQueueSource() },
+            )
         val sessionId =
             resetQueueSession(
                 queueTitle = queueTitle,
-                finite = finite,
+                finite = !expandable,
                 recommendationSource = if (transientMix) QUEUE_SOURCE_AUTO_MIX else QUEUE_SOURCE_RECOMMENDED,
             )
         val showPendingPlayback = player.currentSong.value == null || player.currentPlaybackResource == null
@@ -2301,7 +2308,7 @@ class MusicService :
                 queuePopulationJob?.cancel()
                 queuePopulationJob = null
 
-                if (!finite) {
+                if (expandable) {
                     bootstrapRecommendationsForSession(
                         sessionId = sessionId,
                         seedSongId = seed.song.id,
@@ -3033,10 +3040,6 @@ class MusicService :
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob =
             serviceScope.launch {
-                if (!isSimilarContentEnabled()) {
-                    Timber.tag(TAG).d("recommendation bootstrap skipped: similar content disabled")
-                    return@launch
-                }
                 val playbackReady =
                     withTimeoutOrNull(15_000.milliseconds) {
                         while (
@@ -3147,7 +3150,7 @@ class MusicService :
     private fun recoverEndedQueue() {
         if (isFiniteQueue || endOfQueueRecoveryJob?.isActive == true) return
         val exoPlayer = player.exoPlayerInstance ?: return
-        if (!shouldAutoLoadMore(exoPlayer) || !isSimilarContentEnabled()) return
+        if (!shouldAutoLoadMore(exoPlayer)) return
         val sessionId = queueSessionId
 
         endOfQueueRecoveryJob =
@@ -3159,15 +3162,42 @@ class MusicService :
                     exoPlayer.mediaItemCount,
                     recommendationBootstrapJob?.isActive == true,
                 )
-                withTimeoutOrNull(15_000L.milliseconds) {
-                    recommendationBootstrapJob?.join()
-                }
-                if (sessionId != queueSessionId || exoPlayer.playbackState != Player.STATE_ENDED) return@launch
+                val bootstrapJob = recommendationBootstrapJob
+                val bootstrapFinished =
+                    withTimeoutOrNull(15_000L.milliseconds) {
+                        bootstrapJob?.join()
+                        true
+                    } == true
+                if (!bootstrapFinished && bootstrapJob?.isActive == true) bootstrapJob.cancelAndJoin()
+                if (!isCurrentQueueSession(sessionId, queueSessionId) || exoPlayer.playbackState != Player.STATE_ENDED) return@launch
 
-                maybeRequestQueuePrefetch(sessionId, reason = "state-ended")
-                if (sessionId != queueSessionId) return@launch
+                var candidates = takeRecommendationCandidates(limit = 1)
+                if (candidates.isEmpty()) {
+                    if (!reloadRecommendations(sessionId)) return@launch
+                    candidates = takeRecommendationCandidates(limit = 1)
+                }
+                if (candidates.isEmpty() || !isCurrentQueueSession(sessionId, queueSessionId)) return@launch
+                val recommendationAppended = appendRecommendedSongs(sessionId, candidates, reason = "state-ended")
                 val nextIndex = exoPlayer.nextMediaItemIndex
-                if (nextIndex >= 0 && ensureQueueItemResolved(nextIndex, showError = false)) {
+                if (!shouldResumeEndedQueue(
+                        isCurrentQueueSession(sessionId, queueSessionId),
+                        recommendationAppended,
+                        nextIndex,
+                    )
+                ) {
+                    return@launch
+                }
+                val resolved = ensureQueueItemResolved(nextIndex, showError = false)
+                if (!canCommitEndedQueueRecovery(
+                        sessionIsCurrent = isCurrentQueueSession(sessionId, queueSessionId),
+                        playerIsCurrent = player.exoPlayerInstance === exoPlayer,
+                        nextIndex = nextIndex,
+                        mediaItemCount = exoPlayer.mediaItemCount,
+                    )
+                ) {
+                    return@launch
+                }
+                if (resolved) {
                     Timber.tag(TAG).d("resuming ended queue at index=%d", nextIndex)
                     player.skipToQueueItem(nextIndex)
                     player.resume()
@@ -3194,7 +3224,6 @@ class MusicService :
     private suspend fun reloadRecommendations(sessionId: Long): Boolean {
         if (sessionId != queueSessionId) return false
         if (isFiniteQueue) return false
-        if (!isSimilarContentEnabled()) return false
 
         val seedSongId = player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
 
@@ -3224,10 +3253,10 @@ class MusicService :
         sessionId: Long,
         candidates: List<SongItem>,
         reason: String,
-    ) {
-        if (sessionId != queueSessionId || candidates.isEmpty()) return
+    ): Boolean {
+        if (sessionId != queueSessionId || candidates.isEmpty()) return false
 
-        withQueueLoading {
+        return withQueueLoading {
             val additions =
                 candidates
                     .asSequence()
@@ -3240,7 +3269,7 @@ class MusicService :
                     }.filterNot { queuedSongIds.contains(it.id) || isSongBlocked(it) }
                     .distinctBy { it.id }
                     .toList()
-            if (sessionId != queueSessionId || additions.isEmpty()) return@withQueueLoading
+            if (sessionId != queueSessionId || additions.isEmpty()) return@withQueueLoading false
 
             player.addToQueue(
                 items = additions.map(::buildQueuePlaceholderMediaItem),
@@ -3252,9 +3281,8 @@ class MusicService :
                 exoPlayer.nextMediaItemIndex.takeIf { it >= 0 }?.let { nextIndex ->
                     ensureQueueItemResolved(nextIndex, showError = false)
                 }
-            } else if (exoPlayer?.playbackState == Player.STATE_ENDED) {
-                recoverEndedQueue()
             }
+            true
         }
     }
 
@@ -3265,8 +3293,6 @@ class MusicService :
         val disableWhenRepeatAll = Settings.shared.disableLoadMoreWhenRepeatAll
         return !(disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL)
     }
-
-    private fun isSimilarContentEnabled(): Boolean = Settings.shared.similarContent
 
     private fun isSongBlocked(songId: String?): Boolean {
         if (songId.isNullOrBlank()) return false

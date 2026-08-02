@@ -3,8 +3,19 @@ package com.metrolist.shared.playback
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -48,11 +59,12 @@ actual class MusicPlayer actual constructor() {
     private var lastPlaybackSpeed = 1f
 
     init {
-        audioPlayer = AudioPlayer {
-            scope.launch {
-                _onEOF.emit(Unit)
+        audioPlayer =
+            AudioPlayer {
+                scope.launch {
+                    _onEOF.emit(Unit)
+                }
             }
-        }
 
         scope.launch {
             while (isActive) {
@@ -64,22 +76,52 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
-    actual fun play(song: SongItem, url: String) {
+    actual fun play(
+        song: SongItem,
+        url: String,
+    ) {
         cancelNext()
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = null
-        _currentSong.value = song
-        audioPlayer.loadFile(url)
+        if (audioPlayer.loadFile(url)) {
+            _currentSong.value = song
+        } else {
+            reportPrepareFailure()
+        }
     }
 
-    actual fun play(song: SongItem, resource: PlaybackResource) {
+    actual fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
         cancelNext()
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = resource
-        _currentSong.value = song
-        audioPlayer.loadFile(resource.url, resource.headers)
+        if (audioPlayer.loadFile(resource.url, resource.headers)) {
+            _currentSong.value = song
+        } else {
+            reportPrepareFailure()
+        }
+    }
+
+    /** Loads a track without starting decoder or renderer worker threads. */
+    fun playPaused(
+        song: SongItem,
+        resource: PlaybackResource,
+    ): Boolean {
+        cancelNext()
+        _loadError.value = null
+        _loadFailure.value = null
+        currentPlaybackResource = resource
+        return if (audioPlayer.prepareFile(resource.url, resource.headers, startPaused = true)) {
+            _currentSong.value = song
+            true
+        } else {
+            reportPrepareFailure()
+            false
+        }
     }
 
     actual fun pause() {
@@ -112,7 +154,10 @@ actual class MusicPlayer actual constructor() {
         lastPlaybackSpeed = speed
     }
 
-    actual fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
+    actual fun setQueue(
+        songs: List<SongItem>,
+        startPlaying: Boolean,
+    ) {
     }
 
     actual fun release() {
@@ -124,11 +169,15 @@ actual class MusicPlayer actual constructor() {
     fun prepareNextTrack(resource: PlaybackResource): Boolean {
         cancelNext()
         return try {
-            val player = AudioPlayer {
-                // Secondary player EOF is ignored during crossfade.
-                // It will become the primary after swapToNext().
+            val player =
+                AudioPlayer {
+                    // Secondary player EOF is ignored during crossfade.
+                    // It will become the primary after swapToNext().
+                }
+            if (!player.loadFile(resource.url, resource.headers)) {
+                player.close()
+                return false
             }
-            player.loadFile(resource.url, resource.headers)
             player.setVolume(0f)
             nextPlayer = player
             true
@@ -161,10 +210,24 @@ actual class MusicPlayer actual constructor() {
         nextPlayer = null
     }
 
-    fun setCurrentSong(song: SongItem, resource: PlaybackResource? = null) {
+    fun setCurrentSong(
+        song: SongItem,
+        resource: PlaybackResource? = null,
+    ) {
         _currentSong.value = song
         if (resource != null) {
             currentPlaybackResource = resource
         }
+    }
+
+    private fun reportPrepareFailure() {
+        currentPlaybackResource = null
+        _currentSong.value = null
+        _loadError.value = "Unable to prepare audio"
+        _loadFailure.value =
+            DesktopPlaybackFailure(
+                stage = "audio_prepare",
+                message = "Unable to prepare audio",
+            )
     }
 }

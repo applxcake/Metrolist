@@ -231,7 +231,7 @@ fun AboutArtistScreen(
                     // Stats row (listeners + subscribers side by side)
                     val subscribers = info?.subscribers
                     val hasListeners = Settings.shared.showMonthlyListeners && !expandedListeners.isNullOrBlank()
-                    val hasSubscribers = !subscribers.isNullOrBlank()
+                    val hasSubscribers = Settings.shared.showArtistSubscriberCount && !subscribers.isNullOrBlank()
                     if (hasListeners || hasSubscribers) {
                         item(key = "stats") {
                             Row(

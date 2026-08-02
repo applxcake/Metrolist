@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.android.R
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
@@ -52,7 +53,7 @@ import kotlin.math.roundToInt
 private enum class MiniPlayerBg(
     @StringRes val labelRes: Int,
 ) {
-    DEFAULT(R.string.default_value),
+    DEFAULT(R.string.themed),
     BLURRED_ARTWORK(R.string.blurred_artwork),
     GRADIENT(R.string.gradient),
     SOLID_BLACK(R.string.solid_black),
@@ -81,6 +82,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
+            title = stringResource(R.string.layout),
             items =
                 listOf(
                     ListChooserSettingsItem(
@@ -99,6 +101,31 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         },
                     ),
                     ListChooserSettingsItem(
+                        title = stringResource(R.string.player_type),
+                        options = PlayerType.entries,
+                        selectedOption = Settings.shared.playerType,
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { Settings.shared.playerType = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.immersive_player),
+                        description = stringResource(R.string.immersive_player_description),
+                        checked = Settings.shared.immersivePlayer,
+                        onCheckedChange = { Settings.shared.immersivePlayer = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.use_rounded_rect_play_button),
+                        checked = Settings.shared.useRoundedRectPlayButton,
+                        onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
+                    ),
+                ),
+        )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.background),
+            items =
+                listOf(
+                    ListChooserSettingsItem(
                         title = stringResource(R.string.player_background_style),
                         options = playerBackgroundOptions,
                         selectedOption =
@@ -113,26 +140,67 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         optionToString = { stringResource(it.labelRes()) },
                         onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
                     ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.appearance_mini_player),
-                        options = MiniPlayerBg.entries,
-                        selectedOption =
-                            try {
-                                MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle)
-                            } catch (e: Exception) {
-                                MiniPlayerBg.DEFAULT
-                            },
-                        optionToString = { stringResource(it.labelRes) },
-                        onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
-                    ),
-                    SliderStyleSettingsItem(),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.player_type),
-                        options = PlayerType.entries,
-                        selectedOption = Settings.shared.playerType,
-                        optionToString = { stringResource(it.labelRes()) },
-                        onOptionSelected = { Settings.shared.playerType = it },
-                    ),
+                ),
+        )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.progress_bar),
+            items = listOf(SliderStyleSettingsItem()),
+        )
+    }
+}
+
+@Composable
+fun PlayerArtworkSettingsScreen(onNavigateBack: () -> Unit) {
+    SettingsSubScreen(
+        title = stringResource(R.string.artwork),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.artwork_sources),
+            items =
+                buildList {
+                    add(
+                        SwitchSettingsItem(
+                            title = stringResource(R.string.apple_music_artwork_title),
+                            description = stringResource(R.string.apple_music_artwork_description),
+                            checked = Settings.shared.enableAppleMusicArtwork,
+                            onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
+                        ),
+                    )
+                    add(
+                        SwitchSettingsItem(
+                            title = stringResource(R.string.enable_animated_covers),
+                            description = stringResource(R.string.enable_animated_covers_desc),
+                            checked = Settings.shared.enableAnimatedCovers,
+                            onCheckedChange = { Settings.shared.enableAnimatedCovers = it },
+                        ),
+                    )
+                    add(
+                        ListChooserSettingsItem(
+                            title = stringResource(R.string.animated_cover_resolution),
+                            options = AnimatedCoverResolution.entries,
+                            selectedOption = Settings.shared.animatedCoverResolution,
+                            optionToString = { stringResource(it.labelRes()) },
+                            enabled = Settings.shared.enableAnimatedCovers,
+                            onOptionSelected = { Settings.shared.animatedCoverResolution = it },
+                        ),
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+fun MiniPlayerStyleSettingsScreen(onNavigateBack: () -> Unit) {
+    SettingsSubScreen(
+        title = stringResource(R.string.appearance_mini_player),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.appearance_style),
+            items =
+                listOf(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player_type),
                         options = MiniPlayerType.entries,
@@ -140,29 +208,14 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         optionToString = { stringResource(it.labelRes()) },
                         onOptionSelected = { Settings.shared.miniPlayerType = it },
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.use_rounded_rect_play_button),
-                        checked = Settings.shared.useRoundedRectPlayButton,
-                        onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.artwork),
-            items =
-                listOf(
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.apple_music_artwork_title),
-                        description = stringResource(R.string.apple_music_artwork_description),
-                        checked = Settings.shared.enableAppleMusicArtwork,
-                        onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.enable_animated_covers),
-                        description = stringResource(R.string.enable_animated_covers_desc),
-                        checked = Settings.shared.enableAnimatedCovers,
-                        onCheckedChange = { Settings.shared.enableAnimatedCovers = it },
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.player_background_style),
+                        options = MiniPlayerBg.entries,
+                        selectedOption =
+                            runCatching { MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle) }
+                                .getOrDefault(MiniPlayerBg.DEFAULT),
+                        optionToString = { stringResource(it.labelRes) },
+                        onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
                     ),
                 ),
         )
@@ -425,7 +478,7 @@ private fun PlayerThumbnailStyle.labelRes(): Int =
 @StringRes
 private fun SliderStyle.labelRes(): Int =
     when (this) {
-        SliderStyle.DEFAULT -> R.string.default_value
+        SliderStyle.DEFAULT -> R.string.slider
         SliderStyle.WAVY -> R.string.wavy
         SliderStyle.SLIM -> R.string.slim
         SliderStyle.SQUIGGLY -> R.string.squiggly
@@ -452,4 +505,13 @@ private fun MiniPlayerType.labelRes(): Int =
     when (this) {
         MiniPlayerType.MODERN -> R.string.player_type_modern
         MiniPlayerType.VINTAGE -> R.string.player_type_vintage
+    }
+
+@StringRes
+private fun AnimatedCoverResolution.labelRes(): Int =
+    when (this) {
+        AnimatedCoverResolution.LOW_360 -> R.string.animated_cover_resolution_low
+        AnimatedCoverResolution.MEDIUM_720 -> R.string.animated_cover_resolution_medium
+        AnimatedCoverResolution.HIGH_1080 -> R.string.animated_cover_resolution_high
+        AnimatedCoverResolution.ORIGINAL -> R.string.animated_cover_resolution_original
     }

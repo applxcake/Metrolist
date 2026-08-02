@@ -685,6 +685,13 @@ private fun ArtistHeaderInfo(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            if (Settings.shared.showArtistSubscriberCount && !info?.subscribers.isNullOrBlank()) {
+                Text(
+                    text = info.subscribers.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))

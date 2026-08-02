@@ -29,18 +29,34 @@ class AudioPlayer(
     fun loadFile(
         path: String,
         headers: Map<String, String> = emptyMap(),
-    ) {
+    ): Boolean = prepareFile(path, headers, startPaused = false).also { prepared -> if (prepared) play() }
+
+    /**
+     * Initializes the decoder and renderer without starting worker threads when paused.
+     * This is used for restoring a paused session without producing any audio first.
+     */
+    fun prepareFile(
+        path: String,
+        headers: Map<String, String> = emptyMap(),
+        startPaused: Boolean = true,
+    ): Boolean {
         close()
-        try {
-            val d = AudioDecoder(path, headers)
-            val r = AudioRenderer(d.audioFormat)
+        var candidateDecoder: AudioDecoder? = null
+        var candidateRenderer: AudioRenderer? = null
+        return try {
+            val d = AudioDecoder(path, headers).also { candidateDecoder = it }
+            val r = AudioRenderer(d.audioFormat).also { candidateRenderer = it }
             r.setVolume(currentVolume)
             decoder = d
             renderer = r
-            play()
-        } catch (e: Exception) {
-            e.printStackTrace()
+            isPaused = startPaused
             isRunning = false
+            true
+        } catch (_: Exception) {
+            runCatching { candidateRenderer?.close() }
+            runCatching { candidateDecoder?.close() }
+            isRunning = false
+            false
         }
     }
 
@@ -146,8 +162,12 @@ class AudioPlayer(
     }
 
     fun resume() {
-        renderer?.resume()
-        isPaused = false
+        if (decodeThread?.isAlive != true && renderThread?.isAlive != true) {
+            play()
+        } else {
+            renderer?.resume()
+            isPaused = false
+        }
     }
 
     fun seekTo(position: Long) {
@@ -183,6 +203,12 @@ class AudioPlayer(
     }
 
     fun isPlaying(): Boolean = isRunning && !isPaused && (renderer?.isPlaying() ?: false)
+
+    internal val isPrepared: Boolean
+        get() = decoder != null && renderer != null
+
+    internal val workersActive: Boolean
+        get() = decodeThread?.isAlive == true || renderThread?.isAlive == true
 
     fun close() {
         isRunning = false

@@ -59,6 +59,8 @@ class PortableSettingsTest {
     fun exportIncludesCredentialsAndPrivateIntegrationData() {
         val settings = Settings(FakeSettings())
         settings.dynamicTheme = false
+        settings.materialYouEnabled = false
+        settings.androidActiveFontId = "lato"
         settings.innerTubeCookie = "youtube-secret"
         settings.lastFmSession = "lastfm-secret"
         settings.listenBrainzToken = "listenbrainz-secret"
@@ -71,6 +73,8 @@ class PortableSettingsTest {
         val backup = settings.exportPortableSettings()
 
         assertTrue(backup.entries.any { it.key == "dynamicTheme" && it.value == "false" })
+        assertTrue(backup.entries.any { it.key == "materialYouEnabled" && it.value == "false" })
+        assertTrue(backup.entries.any { it.key == "androidActiveFontId" && it.value == "lato" })
         assertTrue(backup.entries.any { it.key == "innerTubeCookie" && it.value == "youtube-secret" })
         assertTrue(backup.entries.any { it.key == "lastFmSession" && it.value == "lastfm-secret" })
         assertTrue(backup.entries.any { it.key == "listenBrainzToken" && it.value == "listenbrainz-secret" })
@@ -192,14 +196,13 @@ class PortableSettingsTest {
         val portable =
             settings.portableSettingsFromLegacy(
                 mapOf(
-                    "useNewPlayerDesign" to false,
                     "crossfadeDurationFloat" to 3.5f,
                     "innerTubeCookie" to "secret-cookie",
                     "listenTogetherUsername" to "private-user",
                 ),
             )
 
-        assertTrue(portable.entries.any { it.key == "newPlayerDesign" && it.value == "false" })
+        assertFalse(portable.entries.any { it.key == "newPlayerDesign" })
         assertTrue(portable.entries.any { it.key == "crossfadeDuration" && it.value == "3.5" })
         assertTrue(portable.entries.any { it.key == "innerTubeCookie" && it.value == "secret-cookie" })
         assertTrue(portable.entries.any { it.key == "listenTogetherUsername" && it.value == "private-user" })

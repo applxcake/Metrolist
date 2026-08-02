@@ -80,8 +80,10 @@ fun SettingsScreen(
     onNavigateToDiscord: () -> Unit,
     onNavigateToLastFm: () -> Unit,
     onNavigateToListenTogether: () -> Unit,
-    onNavigateToStyle: () -> Unit,
+    onNavigateToFonts: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit,
+    onNavigateToPlayerArtwork: () -> Unit,
+    onNavigateToMiniPlayerStyle: () -> Unit,
     onNavigateToHiddenPlaylists: () -> Unit,
     onNavigateToBlockedSongs: () -> Unit,
     onNavigateToBlockedArtists: () -> Unit,
@@ -139,8 +141,10 @@ fun SettingsScreen(
         SettingsSearchHighlightState.highlight(entry)
         when (entry.destination) {
             SettingsSearchDestination.Appearance -> onNavigateToAppearance()
-            SettingsSearchDestination.Style -> onNavigateToStyle()
+            SettingsSearchDestination.Fonts -> onNavigateToFonts()
             SettingsSearchDestination.PlayerStyle -> onNavigateToPlayerStyle()
+            SettingsSearchDestination.PlayerArtwork -> onNavigateToPlayerArtwork()
+            SettingsSearchDestination.MiniPlayerStyle -> onNavigateToMiniPlayerStyle()
             SettingsSearchDestination.AndroidAuto -> onNavigateToAndroidAuto()
             SettingsSearchDestination.PlayerAudio -> onNavigateToPlayerAudio()
             SettingsSearchDestination.ContentFilters -> onNavigateToContentFilters()

@@ -18,6 +18,7 @@ import kotlin.time.Clock
 val AppIconKey = stringPreferencesKey("appIcon")
 val AndroidCustomFontFileKey = stringPreferencesKey("androidCustomFontFile")
 val AndroidCustomFontNameKey = stringPreferencesKey("androidCustomFontName")
+val AndroidActiveFontIdKey = stringPreferencesKey("androidActiveFontId")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")

@@ -245,10 +245,16 @@ sealed class Screen(
     data object About : Screen()
 
     @Serializable
-    data object Style : Screen()
+    data object Fonts : Screen()
 
     @Serializable
     data object PlayerStyle : Screen()
+
+    @Serializable
+    data object PlayerArtwork : Screen()
+
+    @Serializable
+    data object MiniPlayerStyle : Screen()
 
     @Serializable
     data class AutoPlaylist(

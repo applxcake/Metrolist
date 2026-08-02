@@ -139,6 +139,7 @@ import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
+import com.metrolist.android.ui.screens.settings.FontsSettingsScreen
 import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenBrainzSettingsScreen
@@ -151,6 +152,8 @@ import com.metrolist.android.ui.screens.settings.LyricsAiTranslationSettingsScre
 import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSourcePreferencesScreen
+import com.metrolist.android.ui.screens.settings.MiniPlayerStyleSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlayerArtworkSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
 import com.metrolist.android.ui.screens.settings.PrivacySettingsScreen
@@ -158,9 +161,9 @@ import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
 import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
-import com.metrolist.android.ui.screens.settings.StyleScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.ui.theme.resolveThemeColorPolicy
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
@@ -189,12 +192,13 @@ import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
-import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -215,7 +219,13 @@ fun MetrolistApp(
 
     val themeMode = Settings.shared.themeMode
     val pureBlack = Settings.shared.pureBlack || themeMode == ThemeMode.PURE_BLACK
-    val dynamicThemeEnabled = Settings.shared.dynamicTheme
+    val materialYouEnabled = Settings.shared.materialYouEnabled
+    val themeColorPolicy =
+        resolveThemeColorPolicy(
+            materialYouEnabled = materialYouEnabled,
+            songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+            supportsSystemDynamicColors = hasDynamicColorSdk,
+        )
 
     val darkTheme =
         when (themeMode) {
@@ -249,9 +259,14 @@ fun MetrolistApp(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START ->
+                    Lifecycle.Event.ON_START -> {
                         friendsViewModel.startPolling(FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS)
-                    Lifecycle.Event.ON_STOP -> friendsViewModel.stopPolling()
+                    }
+
+                    Lifecycle.Event.ON_STOP -> {
+                        friendsViewModel.stopPolling()
+                    }
+
                     else -> {}
                 }
             }
@@ -260,18 +275,14 @@ fun MetrolistApp(
     }
     val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
 
-    // dynamicTheme ON → use purple default, shift with album art
-    // dynamicTheme OFF → use Android Material You system dynamic colors
-    val useSystemDynamicColor = hasDynamicColorSdk && !dynamicThemeEnabled
-
     if (Settings.shared.blockScreenshots) {
         BlockScreenshots()
     }
 
     MetrolistTheme(
         darkTheme = darkTheme,
-        dynamicColor = useSystemDynamicColor,
-        themeColor = extractedSeedColor,
+        dynamicColor = themeColorPolicy.useSystemDynamicColors,
+        themeColor = if (themeColorPolicy.useSongArtworkColors) extractedSeedColor else DefaultThemeColor,
         pureBlack = pureBlack,
     ) {
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
@@ -516,7 +527,7 @@ fun MetrolistApp(
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
             LocalIsTv provides isAndroidTv,
-            LocalShowIconContainer provides !dynamicThemeEnabled,
+            LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val maxHeight = this.maxHeight
@@ -720,14 +731,16 @@ fun MetrolistApp(
                                             val isPinned = item.id in pinnedIds
                                             AnimatedVisibility(
                                                 visible = isPinned,
-                                                enter = expandHorizontally(
-                                                    expandFrom = Alignment.End,
-                                                    animationSpec = spring(stiffness = 200f),
-                                                ) + fadeIn(spring(stiffness = 200f)),
-                                                exit = shrinkHorizontally(
-                                                    shrinkTowards = Alignment.End,
-                                                    animationSpec = spring(stiffness = 200f),
-                                                ) + fadeOut(spring(stiffness = 200f)),
+                                                enter =
+                                                    expandHorizontally(
+                                                        expandFrom = Alignment.End,
+                                                        animationSpec = spring(stiffness = 200f),
+                                                    ) + fadeIn(spring(stiffness = 200f)),
+                                                exit =
+                                                    shrinkHorizontally(
+                                                        shrinkTowards = Alignment.End,
+                                                        animationSpec = spring(stiffness = 200f),
+                                                    ) + fadeOut(spring(stiffness = 200f)),
                                             ) {
                                                 IconButton(onClick = {
                                                     when (item) {
@@ -1861,12 +1874,20 @@ fun getEntryProvider(
             BackupRestoreScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        entry<Screen.Style>(metadata = navTabMetadata) {
-            StyleScreen(onNavigateBack = { navigator.goBack() })
+        entry<Screen.Fonts>(metadata = navTabMetadata) {
+            FontsSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.PlayerStyle>(metadata = navTabMetadata) {
             PlayerStyleScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.PlayerArtwork>(metadata = navTabMetadata) {
+            PlayerArtworkSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.MiniPlayerStyle>(metadata = navTabMetadata) {
+            MiniPlayerStyleSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
@@ -1896,8 +1917,10 @@ fun getEntryProvider(
                 onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
                 onNavigateToLastFm = { navigator.navigate(Screen.LastFm) },
                 onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
-                onNavigateToStyle = { navigator.navigate(Screen.Style) },
+                onNavigateToFonts = { navigator.navigate(Screen.Fonts) },
                 onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
+                onNavigateToPlayerArtwork = { navigator.navigate(Screen.PlayerArtwork) },
+                onNavigateToMiniPlayerStyle = { navigator.navigate(Screen.MiniPlayerStyle) },
                 onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
                 onNavigateToBlockedSongs = { navigator.navigate(Screen.BlockedSongs) },
                 onNavigateToBlockedArtists = { navigator.navigate(Screen.BlockedArtists) },
@@ -1966,8 +1989,10 @@ fun getEntryProvider(
         entry<Screen.Appearance>(metadata = navTabMetadata) {
             AppearanceSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToStyle = { navigator.navigate(Screen.Style) },
+                onNavigateToFonts = { navigator.navigate(Screen.Fonts) },
                 onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
+                onNavigateToPlayerArtwork = { navigator.navigate(Screen.PlayerArtwork) },
+                onNavigateToMiniPlayerStyle = { navigator.navigate(Screen.MiniPlayerStyle) },
             )
         }
 

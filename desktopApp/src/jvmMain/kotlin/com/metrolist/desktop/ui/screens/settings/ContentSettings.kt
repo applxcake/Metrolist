@@ -5,9 +5,6 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,32 +41,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.app_language
+import com.metrolist.desktop.generated.resources.app_language_fallback
+import com.metrolist.desktop.generated.resources.app_language_group
+import com.metrolist.desktop.generated.resources.app_language_system
+import com.metrolist.desktop.generated.resources.cancel
+import com.metrolist.desktop.generated.resources.settings_content_artist_display
+import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners
+import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners_description
+import com.metrolist.desktop.generated.resources.settings_content_show_subscriber_count
+import com.metrolist.desktop.generated.resources.settings_content_show_subscriber_count_description
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.CountryCodeToName
+import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LanguageCodeToName
+import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.settings.catalog.CatalogTextResolver
+import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
 import kotlinx.coroutines.launch
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -295,35 +295,26 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
-                title = "Artist Page Display",
+            val catalogText =
+                mapOf(
+                    "settings.content.showSubscriberCount" to stringResource(Res.string.settings_content_show_subscriber_count),
+                    "settings.content.showSubscriberCount.description" to
+                        stringResource(Res.string.settings_content_show_subscriber_count_description),
+                    "settings.content.showMonthlyListeners" to stringResource(Res.string.settings_content_show_monthly_listeners),
+                    "settings.content.showMonthlyListeners.description" to
+                        stringResource(Res.string.settings_content_show_monthly_listeners_description),
+                )
+            CatalogSettingsGroup(
+                title = stringResource(Res.string.settings_content_artist_display),
+                settings =
+                    MetrolistSettingsCatalog.content.pages
+                        .single()
+                        .groups
+                        .single()
+                        .settings,
+                resolver = CatalogTextResolver { key -> catalogText[key] ?: key },
                 colorScheme = colorScheme,
-                searchKeywords = listOf("artist", "page", "display", "sort", "layout"),
-            ) {
-                SettingsToggle(
-                    title = "Show artist description",
-                    subtitle = "Displays artist biography and description on artist pages",
-                    checked = Settings.shared.showArtistDescription,
-                    onCheckedChange = { Settings.shared.showArtistDescription = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Show subscriber count",
-                    subtitle = "Displays subscriber count with 'subscribers' text on artist pages",
-                    checked = Settings.shared.showArtistSubscriberCount,
-                    onCheckedChange = { Settings.shared.showArtistSubscriberCount = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Show monthly listeners",
-                    subtitle = "Displays monthly listener count on artist pages",
-                    checked = Settings.shared.showMonthlyListeners,
-                    onCheckedChange = { Settings.shared.showMonthlyListeners = it },
-                    colorScheme = colorScheme,
-                )
-            }
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
@@ -387,7 +378,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
                     SettingsToggle(
                         title = "Auto-cycle Last.fm photos",
-                        subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds (this does NOT work since we haven't implemented room yet)",
+                        subtitle =
+                            "Automatically cycles through Last.fm artist photos every " +
+                                "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
                         checked = ArtistState.lastFmPhotoAutoCycle,
                         onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
                         colorScheme = colorScheme,
@@ -452,27 +445,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         item { Spacer(Modifier.height(16.dp)) }
 
-        item {
-            SettingsGroup(
-                title = "Language & Proxy",
-                colorScheme = colorScheme,
-                searchKeywords = listOf("language", "proxy", "vpn", "region"),
-            ) {
-                SettingsActionRow(
-                    title = "App language",
-                    subtitle = "Coming Soon - UI language settings",
-                    colorScheme = colorScheme,
-                    onClick = { },
-                )
-
-                SettingsActionRow(
-                    title = "Proxy settings",
-                    subtitle = "Coming Soon - Network proxy configuration",
-                    colorScheme = colorScheme,
-                    onClick = { },
-                )
-            }
-        }
+        item { DesktopLanguageSetting(colorScheme) }
 
         item { Spacer(Modifier.height(16.dp)) }
 
@@ -480,66 +453,8 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Home Page",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("home", "page", "sections", "quick", "picks"),
+                searchKeywords = listOf("home", "page", "sections"),
             ) {
-                SettingsToggle(
-                    title = "Randomize home order",
-                    subtitle = "Randomizes the order of content sections on the home screen",
-                    checked = Settings.shared.randomizeHomeOrder,
-                    onCheckedChange = { Settings.shared.randomizeHomeOrder = it },
-                    colorScheme = colorScheme,
-                )
-
-                if (!Settings.shared.randomizeHomeOrder && HomeState.homePageData.sections.isNotEmpty()) {
-                    SettingsToggle(
-                        title = "Customize section order",
-                        subtitle = "Drag to reorder home page sections",
-                        checked = Settings.shared.getHomeSectionOrderList().isNotEmpty(),
-                        onCheckedChange = { enabled ->
-                            if (enabled) {
-                                Settings.shared.setHomeSectionOrderList(
-                                    HomeState.homePageData.sections.indices
-                                        .toList(),
-                                )
-                            } else {
-                                Settings.shared.setHomeSectionOrderList(emptyList())
-                            }
-                        },
-                        colorScheme = colorScheme,
-                    )
-
-                    if (Settings.shared.getHomeSectionOrderList().isNotEmpty()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                "Drag to reorder sections",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                            HomeSectionOrderList(colorScheme)
-                        }
-                    }
-                }
-
-                var showTopListDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Top list length",
-                    subtitle = "${Settings.shared.topListLength.toInt()} items",
-                    colorScheme = colorScheme,
-                    onClick = { showTopListDialog = true },
-                )
-                if (showTopListDialog) {
-                    TopListLengthDialog(
-                        onDismiss = { showTopListDialog = false },
-                        onSelect = {
-                            Settings.shared.topListLength = it
-                            showTopListDialog = false
-                        },
-                        current = Settings.shared.topListLength,
-                        colorScheme = colorScheme,
-                    )
-                }
-
                 var showSectionVisibilityDialog by remember { mutableStateOf(false) }
                 SettingsActionRow(
                     title = "Section visibility",
@@ -553,186 +468,68 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                         colorScheme = colorScheme,
                     )
                 }
-
-                var quickPicksExpanded by remember { mutableStateOf(false) }
-                SettingsExpandableActionRow(
-                    title = "Quick picks",
-                    subtitle =
-                        Settings.shared.quickPicksMode
-                            .replace("_", " ")
-                            .lowercase()
-                            .replaceFirstChar { it.uppercase() },
-                    colorScheme = colorScheme,
-                    expanded = quickPicksExpanded,
-                    onToggle = { quickPicksExpanded = !quickPicksExpanded },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).semantics { selectableGroup() },
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val options =
-                            listOf(
-                                "QUICK_PICKS" to "Quick Picks",
-                                "LAST_LISTEN" to "Last Listen",
-                            )
-                        options.forEach { (code, name) ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .selectable(
-                                            selected = Settings.shared.quickPicksMode == code,
-                                            role = Role.RadioButton,
-                                            onClick = {
-                                                Settings.shared.quickPicksMode = code
-                                                quickPicksExpanded = false
-                                            },
-                                        ).padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = Settings.shared.quickPicksMode == code,
-                                    onClick = null,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-fun HomeSectionOrderList(colorScheme: ColorScheme) {
-    val sections = HomeState.homePageData.sections
-    val currentOrder = Settings.shared.getHomeSectionOrderList()
-
-    if (sections.isEmpty() || currentOrder.isEmpty()) return
-
-    val listState = rememberLazyListState()
-    val reorderableState =
-        rememberReorderableLazyListState(listState) { from, to ->
-            Settings.shared.setHomeSectionOrderList(currentOrder.toMutableList().apply { add(to.index, removeAt(from.index)) })
+private fun DesktopLanguageSetting(colorScheme: ColorScheme) {
+    var showDialog by remember { mutableStateOf(false) }
+    val current = DesktopLocaleManager.normalize(Settings.shared.appLanguage)
+    val selectedTag = DesktopLocaleManager.selectionTag(current)
+    val currentDisplayName =
+        if (current == DesktopLocaleManager.SYSTEM) {
+            stringResource(Res.string.app_language_system)
+        } else {
+            DesktopLocaleManager.displayName(current)
         }
-
-    LazyColumn(
-        state = listState,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 336.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(currentOrder, key = { it }) { sectionIndex ->
-            val section = sections.getOrNull(sectionIndex)
-            if (section != null) {
-                val orderIndex = currentOrder.indexOf(sectionIndex)
-
-                fun moveSection(toIndex: Int) {
-                    Settings.shared.setHomeSectionOrderList(
-                        currentOrder.toMutableList().apply { add(toIndex, removeAt(orderIndex)) },
-                    )
-                }
-                ReorderableItem(reorderableState, key = sectionIndex) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        shadowElevation = elevation,
-                        color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
-                    ) {
+    SettingsGroup(stringResource(Res.string.app_language_group), colorScheme, listOf("language", "locale", "translation")) {
+        SettingsActionRow(
+            title = stringResource(Res.string.app_language),
+            subtitle = currentDisplayName,
+            colorScheme = colorScheme,
+            onClick = { showDialog = true },
+        )
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(Res.string.app_language)) },
+            text = {
+                Column {
+                    DesktopLocaleManager.languages().forEach { language ->
                         Row(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .semantics {
-                                        customActions =
-                                            buildList {
-                                                if (orderIndex >
-                                                    0
-                                                ) {
-                                                    add(
-                                                        CustomAccessibilityAction("Move up") {
-                                                            moveSection(orderIndex - 1)
-                                                            true
-                                                        },
-                                                    )
-                                                }
-                                                if (orderIndex <
-                                                    currentOrder.lastIndex
-                                                ) {
-                                                    add(
-                                                        CustomAccessibilityAction("Move down") {
-                                                            moveSection(orderIndex + 1)
-                                                            ; true
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                    }.onPreviewKeyEvent { event ->
-                                        if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
-                                        when {
-                                            event.key == Key.DirectionUp && orderIndex > 0 -> {
-                                                moveSection(orderIndex - 1)
-                                                true
-                                            }
-
-                                            event.key == Key.DirectionDown && orderIndex < currentOrder.lastIndex -> {
-                                                moveSection(orderIndex + 1)
-                                                true
-                                            }
-
-                                            else -> {
-                                                false
-                                            }
+                                    .selectable(selected = language.tag == selectedTag, role = Role.RadioButton) {
+                                        if (language.tag == selectedTag) {
+                                            showDialog = false
+                                            return@selectable
                                         }
-                                    }.focusable()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        Settings.shared.appLanguage = language.tag
+                                        showDialog = false
+                                        UiState.restartRequested = true
+                                    }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                MetrolistIcons.Default.DragIndicator,
-                                contentDescription = "Drag to reorder",
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(20.dp).draggableHandle(),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    section.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                section.subtitle?.let { subtitle ->
-                                    if (subtitle.isNotBlank()) {
-                                        Text(
-                                            subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                Text(
-                                    "${section.items.size} items",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            RadioButton(selected = language.tag == selectedTag, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (language.isSystem) stringResource(Res.string.app_language_system) else language.displayName)
                         }
                     }
+                    if (current != DesktopLocaleManager.SYSTEM && !DesktopLocaleManager.isBundled(current)) {
+                        Text(
+                            stringResource(Res.string.app_language_fallback, current),
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                 }
-            }
-        }
+            },
+            confirmButton = { TextButton(onClick = { showDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
     }
 }
 

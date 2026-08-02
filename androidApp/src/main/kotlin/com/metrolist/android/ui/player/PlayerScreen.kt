@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.player
 
 import android.content.res.Configuration
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -38,6 +39,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -121,6 +123,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -152,6 +155,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -202,6 +206,32 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+
+private fun Modifier.artworkSwipe(
+    enabled: Boolean,
+    sensitivity: Float,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+): Modifier =
+    if (!enabled) {
+        this
+    } else {
+        pointerInput(sensitivity) {
+            var totalDrag = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                onDragEnd = {
+                    val threshold = artworkSwipeThresholdPx(size.width.toFloat(), sensitivity)
+                    when {
+                        totalDrag >= threshold -> onPrevious()
+                        totalDrag <= -threshold -> onNext()
+                    }
+                    totalDrag = 0f
+                },
+                onDragCancel = { totalDrag = 0f },
+            )
+        }
+    }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -264,6 +294,16 @@ fun PlayerScreen(
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
+    val touchExplorationEnabled =
+        remember(context) {
+            (context.getSystemService(AccessibilityManager::class.java))?.isTouchExplorationEnabled == true
+        }
+    val artworkSwipeEnabled =
+        shouldEnableArtworkSwipe(
+            enabled = Settings.shared.swipeThumbnail,
+            isTv = LocalIsTv.current,
+            touchExplorationEnabled = touchExplorationEnabled,
+        )
     val isImmersive = Settings.shared.immersivePlayer
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
@@ -400,7 +440,11 @@ fun PlayerScreen(
 
     val (textButtonColor, iconButtonColor) =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.LIQUID -> {
+            PlayerBackgroundStyle.BLURRED_ARTWORK,
+            PlayerBackgroundStyle.GRADIENT,
+            PlayerBackgroundStyle.ANIMATED_GRADIENT,
+            PlayerBackgroundStyle.LIQUID,
+            -> {
                 Pair(
                     Color.White,
                     Color.Black,
@@ -706,6 +750,8 @@ fun PlayerScreen(
                         onShareSong = viewModel::shareSong,
                         onToggleLike = viewModel::toggleLike,
                         isListenTogetherGuest = isListenTogetherGuest,
+                        artworkSwipeEnabled = artworkSwipeEnabled,
+                        artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
                         playerType = playerType,
                         playPauseFocusRequester = playPauseFocusRequester,
                     )
@@ -775,69 +821,78 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.height(16.dp))
                                     }
 
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center,
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier =
+                                                Modifier.artworkSwipe(
+                                                    enabled = artworkSwipeEnabled,
+                                                    sensitivity = Settings.shared.swipeSensitivity,
+                                                    onPrevious = viewModel::previous,
+                                                    onNext = viewModel::next,
+                                                ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
-                                                    with(sharedTransitionScope) {
-                                                        AsyncImage(
-                                                            url = currentSong.displayThumbnail,
-                                                            contentDescription = stringResource(R.string.album_art),
-                                                            modifier =
-                                                                Modifier
-                                                                    .sharedElement(
-                                                                        sharedContentState =
-                                                                            rememberSharedContentState(
-                                                                                AlbumArtSharedKey,
-                                                                            ),
-                                                                        animatedVisibilityScope = this@AnimatedContent,
-                                                                        boundsTransform = albumArtBoundsTransform,
-                                                                        clipInOverlayDuringTransition = OverlayClip(albumArtShape),
-                                                                    ).fillMaxWidth()
-                                                                    .widthIn(max = 364.dp)
-                                                                    .aspectRatio(1f)
-                                                                    .clip(albumArtShape)
-                                                                    .graphicsLayer {
-                                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                        scaleX = scale
-                                                                        scaleY = scale
-                                                                    },
-                                                            contentScale = ContentScale.Crop,
-                                                        )
-                                                    }
+                                            if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
+                                                with(sharedTransitionScope) {
+                                                    AsyncImage(
+                                                        url = currentSong.displayThumbnail,
+                                                        contentDescription = stringResource(R.string.album_art),
+                                                        modifier =
+                                                            Modifier
+                                                                .sharedElement(
+                                                                    sharedContentState =
+                                                                        rememberSharedContentState(
+                                                                            AlbumArtSharedKey,
+                                                                        ),
+                                                                    animatedVisibilityScope = this@AnimatedContent,
+                                                                    boundsTransform = albumArtBoundsTransform,
+                                                                    clipInOverlayDuringTransition = OverlayClip(albumArtShape),
+                                                                ).fillMaxWidth()
+                                                                .widthIn(max = 364.dp)
+                                                                .aspectRatio(1f)
+                                                                .clip(albumArtShape)
+                                                                .graphicsLayer {
+                                                                    val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                    scaleX = scale
+                                                                    scaleY = scale
+                                                                },
+                                                        contentScale = ContentScale.Crop,
+                                                    )
+                                                }
 
-                                                    if (!uiState.isLyricsVisible) {
-                                                        AnimatedCoverBackground(
-                                                            coverUrl = currentSong.displayAnimatedCover,
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .widthIn(max = 364.dp)
-                                                                    .aspectRatio(1f)
-                                                                    .clip(albumArtShape)
-                                                                    .graphicsLayer {
-                                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                        scaleX = scale
-                                                                        scaleY = scale
-                                                                    },
-                                                        )
-                                                    }
+                                                if (!uiState.isLyricsVisible) {
+                                                    AnimatedCoverBackground(
+                                                        coverUrl = currentSong.displayAnimatedCover,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .widthIn(max = 364.dp)
+                                                                .aspectRatio(1f)
+                                                                .clip(albumArtShape)
+                                                                .graphicsLayer {
+                                                                    val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                    scaleX = scale
+                                                                    scaleY = scale
+                                                                },
+                                                    )
                                                 }
                                             }
-
-                                            ActiveLyricsLine(
-                                                lyrics = uiState.lyrics,
-                                                currentLineIndex = uiState.currentLyricLine,
-                                                currentPosition = smoothPosition,
-                                                timingOffsetMs = uiState.lyricsOffsetMs,
-                                                isPlaying = isPlaying,
-                                                textColor = textBackgroundColor,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
                                         }
+
+                                        ActiveLyricsLine(
+                                            lyrics = uiState.lyrics,
+                                            currentLineIndex = uiState.currentLyricLine,
+                                            currentPosition = smoothPosition,
+                                            timingOffsetMs = uiState.lyricsOffsetMs,
+                                            isPlaying = isPlaying,
+                                            textColor = textBackgroundColor,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1291,6 +1346,8 @@ private fun LandscapePlayerContent(
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
     isListenTogetherGuest: Boolean,
+    artworkSwipeEnabled: Boolean,
+    artworkSwipeSensitivity: Float,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
@@ -1350,7 +1407,13 @@ private fun LandscapePlayerContent(
                             modifier =
                                 Modifier
                                     .requiredSize(artworkSize)
-                                    .clip(RoundedCornerShape(28.dp)),
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .artworkSwipe(
+                                        enabled = artworkSwipeEnabled,
+                                        sensitivity = artworkSwipeSensitivity,
+                                        onPrevious = viewModel::previous,
+                                        onNext = viewModel::next,
+                                    ),
                             contentScale = ContentScale.Crop,
                         )
                     }
@@ -1967,9 +2030,11 @@ private fun ActiveLyricsLine(
     val currentLine = if (showLyrics) lyrics.getOrNull(currentLineIndex) else null
     val nextLine = if (showLyrics) lyrics.getOrNull(currentLineIndex + 1) else null
 
-    val lineEndTime = currentLine?.let {
-        com.metrolist.shared.api.lyrics.LyricsUtils.getLineEndTime(it, nextLine)
-    } ?: 0L
+    val lineEndTime =
+        currentLine?.let {
+            com.metrolist.shared.api.lyrics.LyricsUtils
+                .getLineEndTime(it, nextLine)
+        } ?: 0L
 
     val inSignificantGap =
         currentLine != null && nextLine != null &&
@@ -2009,7 +2074,8 @@ private fun ActiveLyricsLine(
             ) { line ->
                 if (line != null) {
                     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
+                    val romanizeAsMain =
+                        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
 
                     val textToShow =
                         when {

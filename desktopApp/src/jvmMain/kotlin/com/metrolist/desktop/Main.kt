@@ -75,6 +75,7 @@ import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -134,18 +135,23 @@ fun WindowScope.App(
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(
-        seedColor = if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
-            val value = Advapi32Util.registryGetIntValue(
-                WinReg.HKEY_CURRENT_USER,
-                "SOFTWARE\\Microsoft\\Windows\\DWM",
-                "AccentColor",
-            ).toLong()
-            val alpha = (value and 0xFF000000)
-            val green = (value and 0xFF).shl(16)
-            val blue = (value and 0xFF00)
-            val red = (value and 0xFF0000).shr(16)
-            Color((alpha or green or blue or red).toInt())
-        } else UiState.seedColor
+        seedColor =
+            if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
+                val value =
+                    Advapi32Util
+                        .registryGetIntValue(
+                            WinReg.HKEY_CURRENT_USER,
+                            "SOFTWARE\\Microsoft\\Windows\\DWM",
+                            "AccentColor",
+                        ).toLong()
+                val alpha = (value and 0xFF000000)
+                val green = (value and 0xFF).shl(16)
+                val blue = (value and 0xFF00)
+                val red = (value and 0xFF0000).shr(16)
+                Color((alpha or green or blue or red).toInt())
+            } else {
+                UiState.seedColor
+            },
     ) {
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
@@ -508,6 +514,8 @@ fun main() {
         settings.sentryEnabled = consent.toBooleanStrict()
         settings.desktopPendingOnboardingSentryConsent = ""
     }
+    // Locale must be selected before Compose resources are initialized.
+    DesktopLocaleManager.apply(settings.appLanguage)
     val isLinux = OsUtil.isLinux
 
     // Apply Wayland scale detection for Linux
@@ -542,7 +550,8 @@ fun main() {
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
 
-    com.metrolist.shared.discord.DiscordRpcManager.init(com.metrolist.shared.state.GlobalYouTube.client)
+    com.metrolist.shared.discord.DiscordRpcManager
+        .init(com.metrolist.shared.state.GlobalYouTube.client)
 
     org.koin.core.context.startKoin {
         modules(
@@ -691,19 +700,24 @@ fun main() {
         @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
         val animatedPrimary by animateColorAsState(
-            targetValue = if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
-                val value = Advapi32Util.registryGetIntValue(
-                    WinReg.HKEY_CURRENT_USER,
-                    "SOFTWARE\\Microsoft\\Windows\\DWM",
-                    "AccentColor",
-                ).toLong()
-                val alpha = (value and 0xFF000000)
-                val green = (value and 0xFF).shl(16)
-                val blue = (value and 0xFF00)
-                val red = (value and 0xFF0000).shr(16)
-                Color((alpha or green or blue or red).toInt())
-            } else UiState.seedColor,
-            animationSpec = tween(1000)
+            targetValue =
+                if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
+                    val value =
+                        Advapi32Util
+                            .registryGetIntValue(
+                                WinReg.HKEY_CURRENT_USER,
+                                "SOFTWARE\\Microsoft\\Windows\\DWM",
+                                "AccentColor",
+                            ).toLong()
+                    val alpha = (value and 0xFF000000)
+                    val green = (value and 0xFF).shl(16)
+                    val blue = (value and 0xFF00)
+                    val red = (value and 0xFF0000).shr(16)
+                    Color((alpha or green or blue or red).toInt())
+                } else {
+                    UiState.seedColor
+                },
+            animationSpec = tween(1000),
         )
 
         val dynamicIcon =
@@ -741,23 +755,26 @@ fun main() {
                             translate(offset.x, offset.y) {
                                 draw(
                                     logoSize,
-                                    colorFilter = ColorFilter
-                                        .tint(
-                                            color = if (ColorUtils.calculateLuminance(animatedPrimary.toArgb()) > 0.4)
-                                                Color(
-                                                    red = (animatedPrimary.red / 255) * (32 / 255),
-                                                    green = (animatedPrimary.green / 255) * (32 / 255),
-                                                    blue = (animatedPrimary.blue / 255) * (32 / 255))
-                                            else Color.White
-                                        )
+                                    colorFilter =
+                                        ColorFilter
+                                            .tint(
+                                                color =
+                                                    if (ColorUtils.calculateLuminance(animatedPrimary.toArgb()) > 0.4) {
+                                                        Color(
+                                                            red = (animatedPrimary.red / 255) * (32 / 255),
+                                                            green = (animatedPrimary.green / 255) * (32 / 255),
+                                                            blue = (animatedPrimary.blue / 255) * (32 / 255),
+                                                        )
+                                                    } else {
+                                                        Color.White
+                                                    },
+                                            ),
                                 )
                             }
                         }
                     }
                 }
             }
-
-
 
         Window(
             onCloseRequest = {
@@ -804,7 +821,8 @@ fun main() {
             }
 
             LaunchedEffect(windowState.placement) {
-                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
+                UiState.isMaximized =
+                    windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
             }
 
             DisposableEffect(window) {
@@ -885,7 +903,11 @@ fun main() {
             LaunchedEffect(UiState.restartRequested) {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
-                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                    shutdownApp(windowState, lastNormalPlacement.value) {
+                        com.metrolist.desktop.backup.DesktopBackupRestoreManager
+                            .restart()
+                            .getOrElse { exitProcess(1) }
+                    }
                 }
             }
 

@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_content_artist_display">Artist page display</string>
+    <string name="settings_content_show_subscriber_count">Show subscriber count</string>
+    <string name="settings_content_show_subscriber_count_description">Displays subscriber count with subscribers text on artist pages</string>
+    <string name="settings_content_show_monthly_listeners">Show monthly listeners</string>
+    <string name="settings_content_show_monthly_listeners_description">Displays monthly listener count on artist pages</string>
+    <string name="app_language">App language</string>
+    <string name="app_language_group">Language</string>
+    <string name="app_language_system">System default</string>
+    <string name="app_language_fallback">%1$s is not bundled; English fallback is used.</string>
+    <string name="cancel">Cancel</string>
+</resources>

@@ -227,15 +227,11 @@
     <string name="persistent_queue">Persistent queue</string>
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
     <string name="auto_load_more">Auto load more songs</string>
-    <string name="auto_load_more_desc">Automatically add more songs when the end of the queue is reached, if possible</string>
+    <string name="auto_load_more_desc">Automatically add similar songs to radio and mix queues when they near the end</string>
     <string name="skip_silence">Skip silence</string>
     <string name="audio_normalization">Audio normalization</string>
     <string name="auto_skip_next_on_error">Auto skip to next song when error occurs</string>
     <string name="auto_skip_next_on_error_desc">Ensure your continuous playback experience</string>
-    <string name="github_n_transform">Use Faraday player configs</string>
-    <string name="github_n_transform_desc">Fetch the validated Faraday cipher config table before falling back to the built-in solver.</string>
-    <string name="github_n_transform_config_url">Faraday config URL</string>
-    <string name="github_n_transform_config_url_dialog_desc">Enter the URL of a zemer-style player_configs.json file.</string>
     <string name="stop_music_on_task_clear">Stop music on task clear</string>
 
     <!-- Translators: Settings-home destination for cache and download storage. -->
@@ -264,7 +260,7 @@
     <string name="animated_cover_cache">Animated Cover Cache</string>
     <string name="max_animated_cover_cache_size">Max animated cover cache size</string>
     <string name="clear_animated_cover_cache">Clear animated cover cache</string>
-    <string name="animated_cover_resolution">Animated cover resolution</string>
+    <string name="animated_cover_resolution">Animated cover quality</string>
     <string name="animated_cover_resolution_low">Low (360p)</string>
     <string name="animated_cover_resolution_medium">Medium (720p)</string>
     <string name="animated_cover_resolution_high">High (1080p)</string>
@@ -410,11 +406,22 @@
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">Theme</string>
     <string name="appearance_style">Style</string>
-    <string name="appearance_style_description">App theme, colors</string>
     <string name="appearance_app_icon">App icon</string>
     <!-- Translators: App-icon settings summary. %1$s is the icon name; %2$s is the icon style/status. Keep the separator. -->
     <string name="appearance_app_icon_description">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k on Discord)</string>
+    <string name="material_you">Material You</string>
+    <string name="material_you_description">Use a generated Material color scheme</string>
+    <string name="song_artwork_colors">Colors from song artwork</string>
+    <string name="song_artwork_colors_description">Override app colors with the current song artwork when available</string>
+    <string name="theme_palette_style">Palette style</string>
+    <string name="theme_palette_style_system_description">Controlled by Android while system colors are active</string>
+    <string name="theme_palette_tonal_spot">Tonal spot</string>
+    <string name="theme_palette_vibrant">Vibrant</string>
+    <string name="theme_palette_rainbow">Rainbow</string>
+    <string name="theme_palette_fruit_salad">Fruit salad</string>
+    <string name="theme_palette_monochrome">Monochrome</string>
+    <string name="theme_palette_neutral">Neutral</string>
     <!-- Translators: Name of the app's original icon in the icon picker. -->
     <string name="app_icon_original">Original</string>
     <string name="app_icon_arctic_haze">Arctic Haze</string>
@@ -432,18 +439,19 @@
     <string name="app_font_applied">Using %1$s</string>
     <string name="app_font_invalid">Could not use that font. Choose a valid TTF or OTF file smaller than 20 MB.</string>
     <string name="app_font_downloads">Quick font downloads</string>
-    <string name="app_font_open_google_fonts">Open Google Fonts, download the family, then choose its TTF or OTF file above</string>
-    <string name="app_font_google_sans_flex">Google Sans Flex</string>
+    <string name="app_font_checking">Checking installed font…</string>
+    <string name="app_font_reset">Reset font</string>
+    <string name="app_font_reset_description">Use the system font and remove the imported font</string>
+    <!-- Translators: %1$s is the font family name. -->
+    <string name="app_font_downloading">Downloading %1$s…</string>
+    <string name="app_font_active">Active</string>
+    <string name="app_font_installed">Installed · Tap to use</string>
+    <string name="app_font_download_and_use">Tap to download and use</string>
+    <!-- Translators: %1$s is the font family name. -->
+    <string name="app_font_download_error">Could not download %1$s. Check your connection and try again.</string>
     <!-- Translators: Supporting text for the system-font option in Appearance settings. -->
-    <string name="app_font_system_desc">System default</string>
     <string name="app_font_google_sans" translatable="false">Google Sans</string>
-    <string name="app_font_google_sans_downloading">Downloading Google Sans…</string>
-    <string name="app_font_google_sans_active">Active</string>
-    <string name="app_font_google_sans_tap">Tap to download and use</string>
-    <string name="app_font_google_sans_error">Could not download Google Sans. Check your connection and try again.</string>
     <string name="app_font_import_custom">Import a TTF or OTF file</string>
-    <string name="app_font_clear">Clear imported font</string>
-    <string name="app_font_clear_desc">Remove the imported font and restore the device default</string>
     <string name="app_font_lato" translatable="false">Lato</string>
     <string name="app_font_roboto" translatable="false">Roboto</string>
     <string name="app_font_comic_neue" translatable="false">Comic Neue</string>
@@ -452,11 +460,18 @@
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Player style</string>
     <string name="appearance_player_style_description">Player, cover, backgrounds, slider, button colors</string>
-    <string name="appearance_hide_player_thumbnail">Hide player thumbnail</string>
-        <string name="appearance_enable_swipe_to_change_track">Enable swipe to change track</string>
-        <string name="appearance_mini_player_swipe_sensitivity">Mini player swipe sensitivity</string>
-        <string name="appearance_anchor_mini_player_to_navbar">Anchor miniplayer to navbar</string>
-        <string name="appearance_anchor_mini_player_to_navbar_description">Keep miniplayer above navigation bar when visible</string>
+    <string name="player_artwork_description">High-resolution and animated artwork</string>
+    <string name="miniplayer_style_description">Type and background</string>
+    <string name="layout">Layout</string>
+    <string name="background">Background</string>
+    <string name="progress_bar">Progress bar</string>
+    <string name="artwork_sources">Artwork sources</string>
+    <string name="immersive_player">Immersive player</string>
+    <string name="immersive_player_description">Hide system bars while the player is expanded</string>
+    <string name="navigation">Navigation</string>
+    <string name="song_gestures">Song gestures</string>
+        <string name="appearance_enable_swipe_to_change_track">Swipe artwork to change tracks</string>
+        <string name="appearance_mini_player_swipe_sensitivity">Swipe sensitivity</string>
         <string name="appearance_misc">Misc</string>
     <string name="appearance_default_open_tab">Default open tab</string>
     <string name="appearance_navigation_tabs">Navigation tabs</string>
@@ -465,14 +480,13 @@
     <string name="appearance_show_library_tab">Show Library tab</string>
     <string name="mysterious_fourth_tab">The mysterious fourth tab</string>
     <string name="mysterious_fourth_tab_description">The other tabs are hiding. Open the account menu to reach Settings and invite them back.</string>
-    <string name="appearance_change_default_library_chip">Change default library chip</string>
     <string name="appearance_slim_bottom_nav">Slim bottom navigation bar</string>
     <string name="appearance_slim_bottom_nav_description">Remove labels from the navigation bar</string>
     <string name="appearance_swipe_song_gesture">Swipe song gesture</string>
     <string name="appearance_swipe_song_gesture_description">Swipe on a song to the left to add it to the queue, or to the right to play it next</string>
     <string name="appearance_swipe_song_gesture_playlists">Swipe song gesture in playlists</string>
     <string name="appearance_swipe_song_gesture_playlists_description">Swipe on a song to remove it from a playlist</string>
-    <string name="appearance_enable_haptic_feedback">Enable haptic feedback</string>
+    <string name="appearance_enable_haptic_feedback">Haptic feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Vibrate on button presses and interactions</string>
     <string name="appearance_auto_playlists">Auto playlists</string>
     <string name="appearance_show_liked_playlist">Show "Liked" playlist</string>
@@ -692,13 +706,13 @@
     <string name="player_type">Player type</string>
     <string name="player_type_modern">Modern</string>
     <string name="player_type_vintage">Vintage</string>
-    <string name="player_thumbnail_style">Player thumbnail style</string>
-    <string name="player_background_style">Player background style</string>
+    <string name="player_thumbnail_style">Thumbnail</string>
+    <string name="player_background_style">Background</string>
+    <string name="themed">Themed</string>
     <string name="slider_style">Slider style</string>
     <string name="wavy">Wavy</string>
     <string name="slim">Slim</string>
     <string name="slider_track_thickness">Slider thickness</string>
-    <string name="slider_live_preview">Live slider preview</string>
     <string name="playback_speed">Playback speed</string>
     <string name="playback_speed_action">Tempo &amp; pitch</string>
     <string name="playback_speed_description">Change the song\'s tempo and pitch</string>
@@ -820,9 +834,7 @@
     <string name="again">Again</string>
     <string name="api_key">API key</string>
     <string name="ai_default_json_array_prompt">Default precise JSON-array prompt</string>
-    <string name="ai_detector_model">Detector model</string>
     <string name="ai_detector_model_automatic_only">Used only in automatic mode</string>
-    <string name="ai_detector_model_label">Cheap language detector model</string>
     <string name="ai_prompt">Prompt</string>
     <string name="ai_prompt_line_count_description">Optional. Use {lineCount} when you need the exact input line count in your prompt.</string>
     <string name="ai_provider_default">Provider default</string>
@@ -844,22 +856,17 @@
     <string name="brand_lrclib" translatable="false">LrcLib</string>
     <string name="brand_kugou" translatable="false">KuGou</string>
     <string name="brand_paxsenix" translatable="false">Paxsenix</string>
-    <string name="ai_recommended_model">Recommended model</string>
     <string name="ai_runtime">Runtime</string>
     <string name="ai_same_provider_default">Same provider default</string>
     <string name="ai_api_key_label">AI API key</string>
     <string name="ai_system_prompt_label">System prompt</string>
-    <string name="ai_translation_automatic_mode_description">Automatic mode still uses cached translations first</string>
     <string name="ai_translation_enable">Enable AI translation</string>
     <string name="ai_translation_enable_description">Uses cached translations first and coalesces duplicate background requests.</string>
     <string name="ai_translation_for_track">AI translation for this track</string>
-    <string name="ai_translation_manual_mode_description">Manual mode: translate or hide this track</string>
     <string name="ai_translation_new_title">New AI lyrics translation</string>
     <string name="ai_translation_new_desc">Create a new translation</string>
     <string name="ai_translation_mode_literal">Translation</string>
-    <string name="ai_translation_mode_romanized">Romanized</string>
     <string name="ai_translation_mode_transcribed">Transcription</string>
-    <string name="ai_translation_mode_literal_romanized">Translation &amp; Romanization</string>
     <string name="device_language">Device language</string>
     <string name="ai_translation_trigger">Trigger</string>
     <string name="ai_translation_trigger_automatic_description">Detect language, then translate only when needed</string>
@@ -930,7 +937,6 @@
     <string name="decrease">Decrease</string>
     <string name="deepl_api_key">DeepL API key</string>
     <!-- Translators: Generic option that restores or uses the default value. -->
-    <string name="default_value">Default</string>
     <string name="delete_all_recent_from_searches_question">Delete all songs from recent from searches?</string>
     <string name="delete_all_recent_searches_question">Delete all recent searches?</string>
     <string name="delete_downloaded_audio">Delete downloaded audio</string>
@@ -961,8 +967,6 @@
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="duplicate_song">Duplicate song</string>
     <string name="duration">Duration</string>
-    <string name="dynamic_theme_description">Use Material You colors on Android 12 or higher</string>
-    <string name="dynamic_theme_unavailable_description">Dynamic theme is only available on Android 12 or higher :(</string>
     <string name="edit_song_description">Edit the song title and artist</string>
     <string name="endpoint_url">Endpoint URL</string>
     <!-- Translators: Generic singular podcast-episode label. -->
@@ -1104,9 +1108,6 @@
     <string name="lyrics_romanization_enable">Romanize lyrics</string>
     <string name="lyrics_romanization_enable_description">Adds local romanization below matching lyric lines without network calls.</string>
     <string name="lyrics_romanization_languages_description">Chinese kanji-only lines need AI romanization mode for accurate pinyin.</string>
-    <string name="lyrics_settings">Lyrics settings</string>
-    <string name="lyrics_settings_description">Providers, translation, and romanization</string>
-    <string name="lyrics_sources">Sources</string>
     <string name="manual">Manual</string>
     <string name="matching">Matching</string>
     <!-- Translators: Fallback media-type subtitle for album results. -->
@@ -1218,7 +1219,6 @@
     <string name="rename_playlist_description">Change playlist name</string>
     <string name="replace">Replace</string>
     <string name="required">Required</string>
-    <string name="lyrics_respect_agent_positioning_description">Follow agent positioning hints in lyrics</string>
     <string name="lyrics_offset_invalid_format">Enter an offset in milliseconds</string>
     <string name="lyrics_offset_out_of_range">Offset must be between -3000 and 3000 milliseconds</string>
     <string name="saved">Saved</string>
@@ -1451,7 +1451,6 @@
         <item quantity="other">Remove %1$d songs from this device?</item>
     </plurals>
 
-    <string name="enable_dynamic_theme">Enable dynamic theme</string>
     <string name="fonts">Fonts</string>
     <!-- Translators: Name of the automatic playlist containing liked songs. -->
     <string name="liked">Liked</string>
@@ -1484,13 +1483,9 @@
         <item quantity="other">%d times</item>
     </plurals>
 
-    <string name="seek_seconds_addup">Progressive seek</string>
-    <string name="seek_seconds_addup_description">If enabled,  Adds up 5 extra seconds incrementally on each seek skip</string>
     <string name="seek_duration">Seek duration</string>
     <string name="seek_duration_description">Seconds to skip with arrow keys</string>
     <string name="gradient">Gradient</string>
-    <string name="lyrics_glow_effect">Enable glowing lyrics effect</string>
-    <string name="lyrics_glow_effect_desc">Add glowing animation and bounce effect to active lyrics</string>
     <string name="shuffle_playlist_first">Shuffle playlist/album first</string>
     <string name="shuffle_playlist_first_desc">When shuffling, play all songs from the original playlist/album first, then similar content</string>
     <string name="prevent_duplicate_tracks_in_queue">Prevent duplicate tracks in queue</string>
@@ -1516,8 +1511,6 @@
     <string name="save_changes">Save changes</string>
 
     <string name="general">General</string>
-    <string name="enable_similar_content">Enable similar content</string>
-    <string name="similar_content_desc">Automatically add more similar songs when the end of the queue is reached</string>
     <string name="persistent_shuffle_title">Persistent shuffle</string>
     <string name="persistent_shuffle_desc">Keep shuffle enabled when starting new songs or playlists</string>
     <string name="remember_shuffle_and_repeat">Remember shuffle and repeat</string>
@@ -1567,7 +1560,6 @@
 
     <!-- Romanization Settings -->
     <string name="lyrics_romanize_title">Romanization</string>
-    <string name="romanize_current_track">Romanize current track</string>
 
     <!-- Lyrics Offset Settings -->
     <string name="lyrics_offset">Lyrics Offset</string>
@@ -1673,6 +1665,8 @@
     <string name="ai_base_url">Base URL</string>
     <string name="ai_api_key">API Key</string>
     <string name="ai_model">Model</string>
+    <string name="ai_translation_model">Translation model</string>
+    <string name="ai_judge_detector_model">Judge/detector model</string>
     <string name="ai_translation_mode">Translation Mode</string>
     <string name="ai_target_language">Target Language</string>
     <string name="ai_deepl_formality">Formality</string>

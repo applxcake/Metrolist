@@ -3,6 +3,7 @@ package com.metrolist.shared.playback
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
 class MusicQueue {
     private val _items = MutableStateFlow<List<SongItem>>(emptyList())
@@ -14,6 +15,28 @@ class MusicQueue {
     private var originalItems = emptyList<SongItem>()
     var isShuffled = false
         private set
+
+    fun snapshot(): MusicQueueSnapshot =
+        MusicQueueSnapshot(
+            displayedItems = _items.value,
+            originalItems = originalItems,
+            currentIndex = _currentIndex.value,
+            isShuffled = isShuffled,
+        )
+
+    fun restore(snapshot: MusicQueueSnapshot) {
+        val displayed = snapshot.displayedItems
+        val canonical = snapshot.originalItems.takeIf { it.hasSameOccurrencesAs(displayed) } ?: displayed
+        _items.value = displayed
+        originalItems = canonical
+        _currentIndex.value =
+            if (displayed.isEmpty()) {
+                -1
+            } else {
+                snapshot.currentIndex.coerceIn(-1, displayed.lastIndex)
+            }
+        isShuffled = snapshot.isShuffled && displayed.isNotEmpty()
+    }
 
     fun setQueue(
         songs: List<SongItem>,
@@ -64,7 +87,7 @@ class MusicQueue {
         val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
         if (newSongs.isNotEmpty()) {
             _items.value += newSongs
-            if (originalItems.isNotEmpty()) originalItems = originalItems + newSongs
+            originalItems += newSongs
         }
     }
 
@@ -85,6 +108,11 @@ class MusicQueue {
         if (newSongs.isNotEmpty()) {
             current.addAll(insertAt, newSongs)
             _items.value = current
+            if (isShuffled) {
+                originalItems += newSongs
+            } else {
+                originalItems = originalItems.toMutableList().apply { addAll(insertAt.coerceIn(0, size), newSongs) }
+            }
         }
     }
 
@@ -152,17 +180,31 @@ class MusicQueue {
     ) {
         if (songIds.isEmpty()) return
 
+        val previousItems = _items.value
         val currentIndex = _currentIndex.value
         val current = currentItem()
-        val updated =
-            _items.value.filterIndexed { index, song ->
+        val retainedIndices =
+            previousItems.indices.filter { index ->
+                val song = previousItems[index]
                 song.id !in songIds || (keepCurrent && index == currentIndex)
             }
-        if (updated.size == _items.value.size) return
+        if (retainedIndices.size == previousItems.size) return
 
-        _items.value = updated
-        _currentIndex.value = current?.let { updated.indexOfFirst { song -> song.id == it.id } } ?: -1
-        originalItems = _items.value
+        val currentOriginalIndex =
+            current?.let { item ->
+                originalItems.indexOfFirst { it === item }.takeIf { it >= 0 }
+                    ?: originalItems.indexOfOccurrence(
+                        item,
+                        previousItems.take(currentIndex + 1).count { it == item },
+                    )
+            }
+
+        _items.value = retainedIndices.map(previousItems::get)
+        _currentIndex.value = retainedIndices.indexOf(currentIndex)
+        originalItems =
+            originalItems.filterIndexed { index, song ->
+                song.id !in songIds || (keepCurrent && index == currentOriginalIndex)
+            }
     }
 
     fun toggleShuffle() {
@@ -183,6 +225,29 @@ class MusicQueue {
         }
     }
 }
+
+private fun <T> List<T>.indexOfOccurrence(
+    value: T,
+    occurrence: Int,
+): Int {
+    if (occurrence <= 0) return -1
+    var seen = 0
+    forEachIndexed { index, item ->
+        if (item == value && ++seen == occurrence) return index
+    }
+    return -1
+}
+
+private fun <T> List<T>.hasSameOccurrencesAs(other: List<T>): Boolean =
+    size == other.size && groupingBy { it }.eachCount() == other.groupingBy { it }.eachCount()
+
+@Serializable
+data class MusicQueueSnapshot(
+    val displayedItems: List<SongItem> = emptyList(),
+    val originalItems: List<SongItem> = emptyList(),
+    val currentIndex: Int = -1,
+    val isShuffled: Boolean = false,
+)
 
 data class IndexedQueueItem(
     val index: Int,

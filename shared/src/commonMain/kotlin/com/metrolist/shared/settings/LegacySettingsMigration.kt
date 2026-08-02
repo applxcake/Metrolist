@@ -1,0 +1,498 @@
+package com.metrolist.shared.settings
+
+import com.russhwolf.settings.Settings as KmpSettings
+
+private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
+private const val LEGACY_MIGRATION_VERSION = 2
+
+internal val removedLegacyKeys =
+    setOf(
+        "hidePlayerThumbnail",
+        "defaultLibraryChip",
+        "newPlayerDesign",
+        "pauseOnMute",
+        "showArtistDescription",
+        "lyricsGlowEffect",
+        "randomizeHomeOrder",
+        "homeSectionOrder",
+        "quickPicksMode",
+        "showLyrics",
+        "macosWindowButtons",
+        "similarContent",
+        "lyricsRomanizationProvider",
+        "proxyEnabled",
+        "proxyUrl",
+        "proxyType",
+        "proxyUsername",
+        "proxyPassword",
+    )
+
+internal val legacyAliases =
+    linkedMapOf(
+        "darkMode" to "themeMode",
+        "hideYoutubeShorts" to "hideShortSongs",
+        "SwipeToSong" to "swipeToSong",
+        "SwipeToRemoveSong" to "swipeToRemoveSong",
+        "show_liked_playlist" to "showLikedPlaylist",
+        "show_downloaded_playlist" to "showDownloadedPlaylist",
+        "show_top_playlist" to "showTopPlaylist",
+        "show_cached_playlist" to "showCachedPlaylist",
+        "show_uploaded_playlist" to "showUploadedPlaylist",
+        "discordRPCEnable" to "enableDiscordIntegration",
+        "discordButton1Label" to "discordButton1Text",
+        "discordButton2Label" to "discordButton2Text",
+        "listenTogetherAutoApproval" to "listenTogetherAutoApproveJoinRequests",
+        "listenTogetherAutoApproveSuggestions" to "listenTogetherAutoApproveSongSuggestions",
+        "listenTogetherSyncVolume" to "listenTogetherSyncHostVolume",
+        "lastUpdateCheckTime" to "lastUpdateCheckTimestamp",
+        "aiProvider" to "lyricsAiProvider",
+        "openRouterBaseUrl" to "lyricsAiBaseUrl",
+        "openRouterModel" to "lyricsAiModel",
+        "translateMode" to "lyricsAiTranslationMode",
+        "translateLanguage" to "lyricsAiTargetLanguage",
+        "deeplFormality" to "lyricsDeepLFormality",
+        "aiSystemPrompt" to "lyricsAiSystemPrompt",
+        "lyricsRomanizeList" to "lyricsRomanizeLanguages",
+        "topSize" to "topListLength",
+        "playerVolume" to "volume",
+        "lastfmUsername" to "lastFmUsername",
+        "lastfmSession" to "lastFmSession",
+        "openRouterApiKey" to "lyricsAiApiKey",
+        "deeplApiKey" to "lyricsDeepLApiKey",
+        "shuffleMode" to "shuffleEnabled",
+        "enableSongCache" to "songCacheEnabled",
+        "disableScreenshot" to "blockScreenshots",
+        "crossfadeDurationFloat" to "crossfadeDuration",
+        "lyricsClick" to "lyricsClickToSeek",
+        "lyricsScrollKey" to "lyricsAutoScroll",
+        "hideStatusBarOnFullscreen" to "lyricsHideStatusBarInFullscreen",
+        "scrobbleDelayPercent" to "lastFmDelayPercent",
+        "scrobbleMinSongDuration" to "lastFmMinDuration",
+        "scrobbleDelaySeconds" to "lastFmMaxDelay",
+        "lastfmScrobblingEnable" to "lastFmEnabled",
+        "lastfmUseNowPlaying" to "lastFmUseNowPlaying",
+    )
+
+private val enumTypes =
+    mapOf(
+        "themeMode" to ThemeMode.entries.map { it.name },
+        "appLayout" to AppLayout.entries.map { it.name },
+        "sliderStyle" to SliderStyle.entries.map { it.name },
+        "playerThumbnailStyle" to PlayerThumbnailStyle.entries.map { it.name },
+        "playerBackgroundStyle" to PlayerBackgroundStyle.entries.map { it.name },
+        "themePaletteStyle" to ThemePaletteStyle.entries.map { it.name },
+        "libraryViewType" to LibraryViewType.entries.map { it.name },
+        "librarySortMode" to LibrarySortMode.entries.map { it.name },
+        "editPlaylistViewType" to LibraryViewType.entries.map { it.name },
+        "appFont" to FontOption.entries.map { it.name },
+        "playerType" to PlayerType.entries.map { it.name },
+        "miniPlayerType" to MiniPlayerType.entries.map { it.name },
+        "animatedCoverResolution" to AnimatedCoverResolution.entries.map { it.name },
+        "androidAutoPinnedPlaylistPlaybackMode" to AutomotivePinnedPlaylistPlaybackMode.entries.map { it.name },
+    )
+
+private val booleanKeys =
+    setOf(
+        "useLoginForBrowse",
+        "hideExplicit",
+        "explicitOnly",
+        "hideVideoSongs",
+        "hidePodcasts",
+        "hideShortSongs",
+        "blockAiSlopArtists",
+        "materialYouEnabled",
+        "dynamicTheme",
+        "pureBlack",
+        "animatedGradient",
+        "enableHapticFeedback",
+        "sideMenuWelcomeSeen",
+        "showMiniplayer",
+        "androidMiniPlayerVisible",
+        "miniplayerFocusMode",
+        "cropAlbumArt",
+        "swapPlayerControls",
+        "immersivePlayer",
+        "isExpanded",
+        "slimNavBar",
+        "floatingSearch",
+        "voiceSearchEnabled",
+        "audioNormalization",
+        "persistentQueue",
+        "promptContinuePlayback",
+        "pendingContinuePlayback",
+        "persistentShuffleAcrossQueues",
+        "rememberShuffleAndRepeat",
+        "shuffleEnabled",
+        "crossfadeEnabled",
+        "crossfadeGapless",
+        "skipSilence",
+        "skipSilenceInstant",
+        "autoSkipNextOnError",
+        "seekExtraSeconds",
+        "resumeOnBluetoothConnect",
+        "stopMusicOnTaskClear",
+        "githubNTransformEnabled",
+        "lyricsClickToSeek",
+        "lyricsAutoScroll",
+        "lyricsAiTranslationEnabled",
+        "lyricsRomanizationEnabled",
+        "lyricsRomanizeAsMain",
+        "lyricsRomanizeCyrillicByLine",
+        "respectAgentPositioning",
+        "lyricsHideStatusBarInFullscreen",
+        "pauseListenHistory",
+        "pauseSearchHistory",
+        "ytmSync",
+        "queueYouTubeHistoryWhenOffline",
+        "showBottomNavHome",
+        "showBottomNavSearch",
+        "showBottomNavLibrary",
+        "speedDialSurprisePinned",
+        "showArtistPhotos",
+        "showArtistSubscriberCount",
+        "showMonthlyListeners",
+        "showLikedPlaylist",
+        "showDownloadedPlaylist",
+        "showTopPlaylist",
+        "showUploadedPlaylist",
+        "showCachedPlaylist",
+        "songCacheEnabled",
+        "autoDownloadOnLike",
+        "checkForUpdates",
+        "updateNotifications",
+        "enableLogging",
+        "sentryEnabled",
+        "blockScreenshots",
+        "keepScreenOn",
+        "enableDiscordIntegration",
+        "discordRpcShowIdle",
+        "discordRpcUseDetails",
+        "discordRpcShowButtons",
+        "discordRpcShowArtistIcon",
+        "discordRpcButton1Visible",
+        "discordRpcButton2Visible",
+        "discordAdvancedMode",
+        "discordButton1Enabled",
+        "discordButton2Enabled",
+        "lastFmEnabled",
+        "lastFmUseNowPlaying",
+        "lastFmShowOnHome",
+        "lastFmShowFriends",
+        "lastFmPhotoAutoCycle",
+        "listenBrainzEnabled",
+        "listenBrainzUseNowPlaying",
+        "systemInDarkTheme",
+        "enableGoogleCast",
+        "listenTogetherAutoApproveJoinRequests",
+        "listenTogetherAutoApproveSongSuggestions",
+        "listenTogetherSyncHostVolume",
+        "listenTogetherAutoJoinPairedRoom",
+        "deviceConnectEnabled",
+        "deviceConnectRequireApproval",
+        "swipeThumbnail",
+        "swipeToSong",
+        "swipeToRemoveSong",
+        "autoLoadMore",
+        "disableLoadMoreWhenRepeatAll",
+        "shufflePlaylistFirst",
+        "preventDuplicateTracksInQueue",
+        "isQueueLocked",
+        "enableAppleMusicArtwork",
+        "enableAnimatedCovers",
+        "libraryGridView",
+    )
+
+private val intKeys =
+    setOf(
+        "minimumSongDurationSeconds",
+        "seekDurationSeconds",
+        "maxSongCacheSize",
+        "maxImageCacheSize",
+        "lastFmMinDuration",
+        "lastFmMaxDelay",
+        "windowX",
+        "windowY",
+        "savedWidth",
+        "savedHeight",
+        "launchesSinceUpdatePrompt",
+    )
+
+private val longKeys =
+    setOf(
+        "selectedThemeColor",
+        "aiSlopBlocklistUpdatedAt",
+        "lastUpdateCheckTimestamp",
+        "lastUpdateCheckAttemptTimestamp",
+        "playerConfigRemoteFetchedAt",
+        "discordExpiresAt",
+        "lastLibraryRefreshEpoch",
+    )
+
+private val floatKeys =
+    setOf(
+        "sliderTrackThicknessDp",
+        "playbackSpeed",
+        "volume",
+        "previousVolume",
+        "crossfadeDuration",
+        "historyDuration",
+        "topListLength",
+        "lastFmDelayPercent",
+        "lastFmPhotoCycleInterval",
+        "swipeSensitivity",
+    )
+
+/** Migrates values in-place before [Settings] delegates read them. */
+internal fun migrateLegacySettings(settings: KmpSettings) {
+    if ((settings.getIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0) >= LEGACY_MIGRATION_VERSION) return
+
+    enumTypes.forEach { (key, _) ->
+        val raw = settings.getStringOrNull(key) ?: return@forEach
+        convertLegacyValue(key, raw)?.let { writeValue(settings, key, it) }
+    }
+    normalizeStringSetting(settings, "appLanguage") { if (it == "SYSTEM_DEFAULT") "SYSTEM" else it }
+    normalizeStringSetting(settings, "miniPlayerBackgroundStyle", ::legacyMiniPlayerBackground)
+    if (settings.getStringOrNull("topListLength") != null) {
+        convertLegacyValue("topListLength", settings.getStringOrNull("topListLength")!!)?.let { writeValue(settings, "topListLength", it) }
+    }
+    if (settings.getIntOrNull("selectedThemeColor") != null && settings.getLongOrNull("selectedThemeColor") == null) {
+        settings.getIntOrNull("selectedThemeColor")?.toLong()?.let { settings.putLong("selectedThemeColor", it) }
+    }
+    settings.getFloatOrNull("swipeSensitivity")?.let { value ->
+        legacySwipeSensitivity(value)?.let { settings.putFloat("swipeSensitivity", it) }
+    }
+    migrateLegacyBooleanEnum(settings, "squigglySlider", "sliderStyle", SliderStyle.SQUIGGLY.ordinal, SliderStyle.DEFAULT.ordinal)
+    migrateLegacyBooleanEnum(settings, "useNewPlayerDesign", "playerType", PlayerType.MODERN.ordinal, PlayerType.VINTAGE.ordinal)
+    migrateLegacyBooleanEnum(
+        settings,
+        "useNewMiniPlayerDesign",
+        "miniPlayerType",
+        MiniPlayerType.MODERN.ordinal,
+        MiniPlayerType.VINTAGE.ordinal,
+    )
+
+    if (settings.hasKey("similarContent")) {
+        val similar = settings.getBooleanOrNull("similarContent")
+        if (similar != null) {
+            val autoLoadMore = settings.getBooleanOrNull("autoLoadMore") ?: true
+            settings.putBoolean("autoLoadMore", autoLoadMore && similar)
+        }
+    }
+
+    legacyAliases.forEach { (source, destination) ->
+        if (settings.hasKey(destination) && isValidCurrent(settings, destination)) {
+            settings.remove(source)
+            return@forEach
+        }
+        val raw = rawLegacyValue(settings, source) ?: return@forEach
+        val converted = convertLegacyValue(destination, raw)
+        if (converted != null) {
+            writeValue(settings, destination, converted)
+            settings.remove(source)
+        }
+    }
+
+    migrateLyricsProviderFlags(settings)
+
+    settings.remove("similarContent")
+    removedLegacyKeys.forEach(settings::remove)
+    settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
+}
+
+private fun rawLegacyValue(
+    settings: KmpSettings,
+    key: String,
+): Any? =
+    settings.getStringOrNull(key)
+        ?: settings.getBooleanOrNull(key)
+        ?: settings.getIntOrNull(key)
+        ?: settings.getLongOrNull(key)
+        ?: settings.getFloatOrNull(key)
+
+private fun isValidCurrent(
+    settings: KmpSettings,
+    key: String,
+): Boolean =
+    when {
+        key in enumTypes -> settings.getIntOrNull(key)?.let { it in enumTypes.getValue(key).indices } == true
+        key in booleanKeys -> settings.getBooleanOrNull(key) != null
+        key in intKeys -> settings.getIntOrNull(key) != null
+        key in longKeys -> settings.getLongOrNull(key) != null
+        key in floatKeys -> settings.getFloatOrNull(key)?.isFinite() == true
+        else -> settings.getStringOrNull(key) != null
+    }
+
+internal fun convertLegacyValue(
+    key: String,
+    value: Any,
+): Any? =
+    when {
+        key == "themeMode" && value is String && value == "ON" -> {
+            ThemeMode.DARK.ordinal
+        }
+
+        key == "themeMode" && value is String && value == "OFF" -> {
+            ThemeMode.LIGHT.ordinal
+        }
+
+        key == "themeMode" && value is String && value == "DEFAULT" -> {
+            ThemeMode.AUTO.ordinal
+        }
+
+        key == "appLanguage" && value == "SYSTEM_DEFAULT" -> {
+            "SYSTEM"
+        }
+
+        key == "selectedThemeColor" -> {
+            (value as? Number)?.toLong() ?: (value as? String)?.toLongOrNull()
+        }
+
+        key == "topListLength" -> {
+            (value as? Number)?.toFloat()?.takeIf(Float::isFinite)
+                ?: (value as? String)?.toFloatOrNull()?.takeIf(Float::isFinite)
+        }
+
+        key == "swipeSensitivity" -> {
+            legacySwipeSensitivity(value)
+        }
+
+        key == "miniPlayerBackgroundStyle" -> {
+            legacyMiniPlayerBackground(value.toString())
+        }
+
+        key == "playerBackgroundStyle" -> {
+            legacyPlayerBackground(value.toString())?.let { name ->
+                PlayerBackgroundStyle.entries.firstOrNull { it.name == name }?.ordinal
+            }
+        }
+
+        key in enumTypes -> {
+            when (value) {
+                is Number -> {
+                    value.toInt().takeIf { it in enumTypes.getValue(key).indices }
+                }
+
+                is String -> {
+                    if (key == "playerBackgroundStyle" && value == "BLUR") {
+                        PlayerBackgroundStyle.BLURRED_ARTWORK.ordinal
+                    } else {
+                        enumTypes.getValue(key).indexOf(value).takeIf { it >= 0 }
+                    }
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        key in booleanKeys -> {
+            value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
+        }
+
+        key in intKeys -> {
+            value.toString().toIntOrNull()
+        }
+
+        key in longKeys -> {
+            value.toString().toLongOrNull()
+        }
+
+        key in floatKeys -> {
+            value.toString().toFloatOrNull()?.takeIf(Float::isFinite)
+        }
+
+        else -> {
+            value as? String
+        }
+    }
+
+private fun writeValue(
+    settings: KmpSettings,
+    key: String,
+    value: Any,
+) {
+    when (value) {
+        is Boolean -> settings.putBoolean(key, value)
+        is Int -> settings.putInt(key, value)
+        is Long -> settings.putLong(key, value)
+        is Float -> settings.putFloat(key, value)
+        is String -> settings.putString(key, value)
+    }
+}
+
+private fun normalizeStringSetting(
+    settings: KmpSettings,
+    key: String,
+    transform: (String) -> String?,
+) {
+    settings.getStringOrNull(key)?.let { value -> transform(value)?.let { settings.putString(key, it) } }
+}
+
+private fun legacySwipeSensitivity(value: Any): Float? =
+    value
+        .toString()
+        .toFloatOrNull()
+        ?.takeIf(Float::isFinite)
+        ?.let { if (it in 0f..1f) it * 100f else it }
+
+private fun legacyPlayerBackground(value: String): String? =
+    when (value) {
+        "DEFAULT" -> PlayerBackgroundStyle.SOLID.name
+        "BLUR" -> PlayerBackgroundStyle.BLURRED_ARTWORK.name
+        else -> value.takeIf { it in PlayerBackgroundStyle.entries.map(PlayerBackgroundStyle::name) }
+    }
+
+private fun legacyMiniPlayerBackground(value: String): String? =
+    when (value) {
+        "BLUR" -> "BLURRED_ARTWORK"
+        "PURE_BLACK" -> "SOLID_BLACK"
+        "TRANSPARENT" -> "DEFAULT"
+        else -> value.takeIf { it in setOf("DEFAULT", "BLURRED_ARTWORK", "GRADIENT", "SOLID_BLACK") }
+    }
+
+private fun migrateLyricsProviderFlags(settings: KmpSettings) {
+    val providerFlags =
+        linkedMapOf(
+            "enableBetterLyrics" to "BETTERLYRICS",
+            "enableLrclib" to "LRCLIB",
+            "enableKugou" to "KUGOU",
+            "enablePaxsenix" to "PAXSENIX",
+            "enableLyricsPlus" to "LYRICSPLUS",
+        )
+    if (settings.getStringOrNull("lyricsEnabledProviders") != null) {
+        providerFlags.keys.forEach(settings::remove)
+        return
+    }
+    val present = providerFlags.keys.filter(settings::hasKey)
+    if (present.isNotEmpty()) {
+        val converted = present.mapNotNull { key -> settings.getBooleanOrNull(key)?.let { key to it } }.toMap()
+        val enabled =
+            buildList {
+                providerFlags.forEach { (key, provider) ->
+                    if (converted[key] != false) add(provider)
+                }
+                add("UNISON")
+            }
+        settings.putString("lyricsEnabledProviders", enabled.joinToString(","))
+        converted.keys.forEach(settings::remove)
+    }
+}
+
+private fun migrateLegacyBooleanEnum(
+    settings: KmpSettings,
+    source: String,
+    destination: String,
+    enabledValue: Int,
+    disabledValue: Int,
+) {
+    if (!settings.hasKey(source)) return
+    if (isValidCurrent(settings, destination)) {
+        settings.remove(source)
+        return
+    }
+    settings.getBooleanOrNull(source)?.let { enabled ->
+        settings.putInt(destination, if (enabled) enabledValue else disabledValue)
+        settings.remove(source)
+    }
+}

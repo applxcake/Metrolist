@@ -405,14 +405,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 SettingsToggle(
-                    title = "macOS window buttons",
-                    subtitle = "Show macOS-style traffic light buttons on the title bar",
-                    checked = Settings.shared.macosWindowButtons,
-                    onCheckedChange = { Settings.shared.macosWindowButtons = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
                     title = "System window frame",
                     subtitle = "Use the system window frame instead of custom decorations (requires restart)",
                     checked = Settings.shared.enableSystemWindowFrame,
@@ -433,14 +425,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("player", "panel", "card", "artist", "art", "slider thickness", "track thickness"),
             ) {
-                SettingsToggle(
-                    title = "Hide player thumbnail",
-                    subtitle = "Hide album artwork in the player interface",
-                    checked = Settings.shared.hidePlayerThumbnail,
-                    onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
-                    colorScheme = colorScheme,
-                )
-
                 SettingsToggle(
                     title = "Crop album art",
                     subtitle = "Crop album artwork to fit player interface",

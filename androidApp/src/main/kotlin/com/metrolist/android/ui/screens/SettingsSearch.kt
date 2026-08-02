@@ -6,14 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.rememberSettingsIconTones
+import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -52,8 +53,10 @@ import kotlin.math.abs
 
 internal enum class SettingsSearchDestination {
     Appearance,
-    Style,
+    Fonts,
     PlayerStyle,
+    PlayerArtwork,
+    MiniPlayerStyle,
     AndroidAuto,
     PlayerAudio,
     ContentFilters,
@@ -188,7 +191,7 @@ private val SettingsSearchPageEntryIds =
         "root-integrations",
         "root-updates",
         "root-about",
-        "appearance-style",
+        "appearance-fonts",
         "appearance-player-style",
         "lyrics-source",
         "lyrics-ai",
@@ -527,7 +530,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
     val storageSection = stringResource(R.string.settings_storage_data)
     val appSection = stringResource(R.string.settings_application_about)
     val appearance = stringResource(R.string.appearance_title)
-    val style = stringResource(R.string.appearance_style)
     val player = stringResource(R.string.player_settings_title)
     val playerAudio = stringResource(R.string.player_settings_title)
     val content = stringResource(R.string.settings_content_title)
@@ -566,6 +568,40 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
     )
 
     return buildList {
+        // Keep search metadata sourced from the same registration rendered by ContentFiltersScreen.
+        MetrolistSettingsCatalog.content.visible().forEach { result ->
+            add(
+                entry(
+                    id = "catalog-${result.setting.id}",
+                    title =
+                        stringResource(
+                            if (result.setting.id ==
+                                "showArtistSubscriberCount"
+                            ) {
+                                R.string.show_subscriber_count
+                            } else {
+                                R.string.show_monthly_listeners
+                            },
+                        ),
+                    destination = SettingsSearchDestination.ContentFilters,
+                    screen = content,
+                    section = stringResource(R.string.content_filters_artist_display),
+                    description =
+                        stringResource(
+                            if (result.setting.id ==
+                                "showArtistSubscriberCount"
+                            ) {
+                                R.string.show_subscriber_count_desc
+                            } else {
+                                R.string.show_monthly_listeners_desc
+                            },
+                        ),
+                    keywords = result.setting.keywords.joinToString(" "),
+                    icon = MetrolistIcons.Outlined.Language,
+                    toneName = "rose",
+                ),
+            )
+        }
         add(
             entry(
                 "root-appearance",
@@ -724,13 +760,13 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
 
         add(
             entry(
-                "appearance-style",
-                style,
-                SettingsSearchDestination.Style,
+                "appearance-fonts",
+                stringResource(R.string.fonts),
+                SettingsSearchDestination.Fonts,
                 appearance,
                 stringResource(R.string.appearance_theme),
-                stringResource(R.string.appearance_style_description),
-                keywords = "theme colors material you palette",
+                stringResource(R.string.app_font_picker_desc),
+                keywords = "font typography ttf otf google sans lato roboto comic neue",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
@@ -738,12 +774,37 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "appearance-dynamic-theme",
-                stringResource(R.string.enable_dynamic_theme),
+                stringResource(R.string.material_you),
                 SettingsSearchDestination.Appearance,
                 appearance,
                 stringResource(R.string.appearance_theme),
-                stringResource(R.string.dynamic_theme_description),
-                keywords = "dynamic color wallpaper monet material you",
+                stringResource(R.string.material_you_description),
+                keywords = "dynamic color wallpaper monet material you theme",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
+                "appearance-song-artwork-colors",
+                stringResource(R.string.song_artwork_colors),
+                SettingsSearchDestination.Appearance,
+                appearance,
+                stringResource(R.string.appearance_theme),
+                stringResource(R.string.song_artwork_colors_description),
+                keywords = "dynamic color album cover palette song",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
+                "appearance-palette-style",
+                stringResource(R.string.theme_palette_style),
+                SettingsSearchDestination.Appearance,
+                appearance,
+                stringResource(R.string.appearance_theme),
+                keywords = "tonal spot vibrant expressive rainbow fruit salad monochrome neutral",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
@@ -764,7 +825,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
             entry(
                 "appearance-app-font",
                 stringResource(R.string.app_font_choose),
-                SettingsSearchDestination.Appearance,
+                SettingsSearchDestination.Fonts,
                 appearance,
                 stringResource(R.string.fonts),
                 stringResource(R.string.app_font_picker_desc),
@@ -782,18 +843,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.appearance_player),
                 stringResource(R.string.appearance_player_style_description),
                 keywords = "cover background slider button",
-                icon = MetrolistIcons.Outlined.Palette,
-                toneName = "orange",
-            ),
-        )
-        add(
-            entry(
-                "appearance-hide-thumbnail",
-                stringResource(R.string.appearance_hide_player_thumbnail),
-                SettingsSearchDestination.Appearance,
-                appearance,
-                stringResource(R.string.appearance_player),
-                keywords = "player cover artwork thumbnail",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
@@ -828,20 +877,8 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.appearance_default_open_tab),
                 SettingsSearchDestination.Appearance,
                 appearance,
-                stringResource(R.string.appearance_misc),
+                stringResource(R.string.navigation),
                 keywords = "home songs artists albums playlists startup",
-                icon = MetrolistIcons.Outlined.Palette,
-                toneName = "orange",
-            ),
-        )
-        add(
-            entry(
-                "appearance-default-library-chip",
-                stringResource(R.string.appearance_change_default_library_chip),
-                SettingsSearchDestination.Appearance,
-                appearance,
-                stringResource(R.string.appearance_misc),
-                keywords = "library liked downloaded cached chip",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
@@ -852,7 +889,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.appearance_slim_bottom_nav),
                 SettingsSearchDestination.Appearance,
                 appearance,
-                stringResource(R.string.appearance_misc),
+                stringResource(R.string.navigation),
                 stringResource(R.string.appearance_slim_bottom_nav_description),
                 keywords = "navigation bar labels bottom",
                 icon = MetrolistIcons.Outlined.Palette,
@@ -865,7 +902,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.voice_search),
                 SettingsSearchDestination.Appearance,
                 appearance,
-                stringResource(R.string.appearance_misc),
+                stringResource(R.string.navigation),
                 stringResource(R.string.voice_search_setting_desc),
                 keywords = "voice microphone recognize recognition search long press",
                 icon = MetrolistIcons.Outlined.Palette,
@@ -878,7 +915,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.appearance_swipe_song_gesture),
                 SettingsSearchDestination.Appearance,
                 appearance,
-                stringResource(R.string.appearance_misc),
+                stringResource(R.string.song_gestures),
                 stringResource(R.string.appearance_swipe_song_gesture_description),
                 keywords = "queue play next gesture",
                 icon = MetrolistIcons.Outlined.Palette,
@@ -891,7 +928,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.appearance_swipe_song_gesture_playlists),
                 SettingsSearchDestination.Appearance,
                 appearance,
-                stringResource(R.string.appearance_misc),
+                stringResource(R.string.song_gestures),
                 stringResource(R.string.appearance_swipe_song_gesture_playlists_description),
                 keywords = "remove playlist gesture",
                 icon = MetrolistIcons.Outlined.Palette,
@@ -974,11 +1011,11 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
 
         add(
             entry(
-                "style-theme-mode",
+                "appearance-theme-mode",
                 stringResource(R.string.theme_mode),
-                SettingsSearchDestination.Style,
-                style,
-                stringResource(R.string.theme_mode),
+                SettingsSearchDestination.Appearance,
+                appearance,
+                stringResource(R.string.appearance_theme),
                 keywords = "auto light dark pure black theme",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
@@ -1013,8 +1050,8 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
             entry(
                 "player-style-mini-player",
                 stringResource(R.string.appearance_mini_player),
-                SettingsSearchDestination.PlayerStyle,
-                stringResource(R.string.appearance_player_style),
+                SettingsSearchDestination.MiniPlayerStyle,
+                stringResource(R.string.appearance_mini_player),
                 null,
                 keywords = "default blurred artwork solid black mini player",
                 icon = MetrolistIcons.Outlined.Palette,
@@ -1035,6 +1072,31 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         )
         add(
             entry(
+                "player-style-type",
+                stringResource(R.string.player_type),
+                SettingsSearchDestination.PlayerStyle,
+                stringResource(R.string.appearance_player_style),
+                stringResource(R.string.layout),
+                keywords = "modern vintage player layout",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
+                "player-style-immersive",
+                stringResource(R.string.immersive_player),
+                SettingsSearchDestination.PlayerStyle,
+                stringResource(R.string.appearance_player_style),
+                stringResource(R.string.layout),
+                stringResource(R.string.immersive_player_description),
+                keywords = "fullscreen status navigation system bars",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
                 "player-style-play-button",
                 stringResource(R.string.use_rounded_rect_play_button),
                 SettingsSearchDestination.PlayerStyle,
@@ -1049,11 +1111,36 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
             entry(
                 "player-style-apple-artwork",
                 stringResource(R.string.apple_music_artwork_title),
-                SettingsSearchDestination.PlayerStyle,
-                stringResource(R.string.appearance_player_style),
+                SettingsSearchDestination.PlayerArtwork,
+                stringResource(R.string.artwork),
                 stringResource(R.string.artwork),
                 stringResource(R.string.apple_music_artwork_description),
                 keywords = "high resolution artwork cover",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
+                "player-style-animated-artwork",
+                stringResource(R.string.enable_animated_covers),
+                SettingsSearchDestination.PlayerArtwork,
+                stringResource(R.string.artwork),
+                stringResource(R.string.artwork_sources),
+                stringResource(R.string.enable_animated_covers_desc),
+                keywords = "motion animated apple music cover video",
+                icon = MetrolistIcons.Outlined.Palette,
+                toneName = "orange",
+            ),
+        )
+        add(
+            entry(
+                "player-style-animated-artwork-quality",
+                stringResource(R.string.animated_cover_resolution),
+                SettingsSearchDestination.PlayerArtwork,
+                stringResource(R.string.artwork),
+                stringResource(R.string.artwork_sources),
+                keywords = "quality resolution 360 720 1080 original storage data",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
@@ -1158,32 +1245,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.player_settings_category),
                 stringResource(R.string.auto_skip_next_on_error_desc),
                 keywords = "error skip next playback",
-                icon = MetrolistIcons.Outlined.PlayArrow,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "player-faraday",
-                stringResource(R.string.github_n_transform),
-                SettingsSearchDestination.PlayerAudio,
-                player,
-                stringResource(R.string.player_settings_category),
-                stringResource(R.string.github_n_transform_desc),
-                keywords = "faraday player config github n transform cipher",
-                icon = MetrolistIcons.Outlined.PlayArrow,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "player-faraday-url",
-                stringResource(R.string.github_n_transform_config_url),
-                SettingsSearchDestination.PlayerAudio,
-                player,
-                stringResource(R.string.player_settings_category),
-                stringResource(R.string.github_n_transform_config_url_dialog_desc),
-                keywords = "faraday url template github raw release player hash tag",
                 icon = MetrolistIcons.Outlined.PlayArrow,
                 toneName = "rose",
             ),
@@ -1300,19 +1361,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.player_settings_queue_section),
                 stringResource(R.string.disable_load_more_when_repeat_all_desc),
                 keywords = "repeat all queue",
-                icon = MetrolistIcons.Outlined.PlayArrow,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "player-similar-content",
-                stringResource(R.string.enable_similar_content),
-                SettingsSearchDestination.PlayerAudio,
-                player,
-                stringResource(R.string.player_settings_queue_section),
-                stringResource(R.string.similar_content_desc),
-                keywords = "recommendations queue related songs",
                 icon = MetrolistIcons.Outlined.PlayArrow,
                 toneName = "rose",
             ),
@@ -1485,33 +1533,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         )
         add(
             entry(
-                "content-subscriber-count",
-                stringResource(R.string.show_subscriber_count),
-                SettingsSearchDestination.ContentFilters,
-                content,
-                stringResource(R.string.content_filters_artist_display),
-                stringResource(R.string.show_subscriber_count_desc),
-                keywords = "artist subscribers",
-                icon = MetrolistIcons.Outlined.Language,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "content-monthly-listeners",
-                stringResource(R.string.show_monthly_listeners),
-                SettingsSearchDestination.ContentFilters,
-                content,
-                stringResource(R.string.content_filters_artist_display),
-                stringResource(R.string.show_monthly_listeners_desc),
-                keywords = "artist monthly listeners",
-                icon = MetrolistIcons.Outlined.Language,
-                toneName = "rose",
-            ),
-        )
-
-        add(
-            entry(
                 "lyrics-position-left",
                 stringResource(R.string.lyrics_text_position_left),
                 SettingsSearchDestination.Lyrics,
@@ -1606,19 +1627,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 lyrics,
                 stringResource(R.string.lyrics_display),
                 keywords = "apple expressive simple none animation",
-                icon = MetrolistIcons.Outlined.Lyrics,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "lyrics-glow",
-                stringResource(R.string.lyrics_glow_effect),
-                SettingsSearchDestination.Lyrics,
-                lyrics,
-                stringResource(R.string.lyrics_display),
-                stringResource(R.string.lyrics_glow_effect_desc),
-                keywords = "glow effect",
                 icon = MetrolistIcons.Outlined.Lyrics,
                 toneName = "rose",
             ),

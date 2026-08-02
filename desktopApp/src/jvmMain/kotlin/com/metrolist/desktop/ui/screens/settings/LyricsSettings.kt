@@ -217,14 +217,6 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
 
 @Composable
 private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
-    SettingsToggle(
-        title = "Show lyrics",
-        subtitle = "Displays lyrics in the player when available",
-        checked = Settings.shared.showLyrics,
-        onCheckedChange = { Settings.shared.showLyrics = it },
-        colorScheme = colorScheme,
-    )
-
     var textPositionExpanded by remember { mutableStateOf(false) }
     SettingsExpandableActionRow(
         title = "Lyrics text position",
@@ -304,13 +296,6 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
         subtitle = "Show the active lyric line below the album art.",
         checked = Settings.shared.showLyricsOnPlayer,
         onCheckedChange = { Settings.shared.showLyricsOnPlayer = it },
-        colorScheme = colorScheme,
-    )
-    SettingsToggle(
-        title = "Glow effect",
-        subtitle = "Add glowing animation and bounce effect to active lyrics",
-        checked = Settings.shared.lyricsGlowEffect,
-        onCheckedChange = { Settings.shared.lyricsGlowEffect = it },
         colorScheme = colorScheme,
     )
     AnimationStyleSelector(colorScheme)

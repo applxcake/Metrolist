@@ -220,7 +220,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         }
 
                         Column(
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Spacer(Modifier.height(240.dp))
 
@@ -237,16 +237,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     fontSize = 44.sp,
                                     color = Color.White,
                                 )
-
-                                val subscribers = artistInfo?.subscribers
-                                if (subscribers != null) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "$subscribers subscribers",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.85f),
-                                    )
-                                }
 
                                 Spacer(Modifier.height(20.dp))
 
@@ -271,7 +261,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             modifier = Modifier.height(40.dp),
                                         ) {
                                             Icon(
-                                                if (isSubscribed) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
+                                                if (isSubscribed) {
+                                                    MetrolistIcons.Outlined.NotificationsNone
+                                                } else {
+                                                    MetrolistIcons.Outlined.AddAlert
+                                                },
                                                 null,
                                                 modifier = Modifier.size(17.dp),
                                                 tint = if (isSubscribed) colorScheme.onPrimaryContainer else Color.White,
@@ -280,6 +274,26 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             Text(
                                                 text = if (isSubscribed) "Subscribed" else "Subscribe",
                                                 color = if (isSubscribed) colorScheme.onPrimaryContainer else Color.White,
+                                            )
+                                        }
+                                    }
+
+                                    if (Settings.shared.showArtistSubscriberCount) {
+                                        artistInfo?.subscribers?.let { subscribers ->
+                                            Text(
+                                                text = "$subscribers subscribers",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.White.copy(alpha = 0.85f),
+                                            )
+                                        }
+                                    }
+
+                                    if (Settings.shared.showMonthlyListeners) {
+                                        artistInfo?.monthlyListeners?.let { listeners ->
+                                            Text(
+                                                text = "$listeners monthly listeners",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.White.copy(alpha = 0.85f),
                                             )
                                         }
                                     }
@@ -399,7 +413,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                             contentColor = colorScheme.primary,
                                                         ),
                                                 ) {
-                                                    Text("Show All", style = MaterialTheme.typography.labelMedium, color = colorScheme.primary)
+                                                    Text(
+                                                        "Show All",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = colorScheme.primary,
+                                                    )
                                                 }
                                             }
                                         }
@@ -462,18 +480,20 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                     )
                                                     val overlayAlpha by animateFloatAsState(
                                                         targetValue = if (showCheckmark) 0.45f else 0f,
-                                                        animationSpec = spring(
-                                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                                            stiffness = Spring.StiffnessHigh,
-                                                        ),
+                                                        animationSpec =
+                                                            spring(
+                                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                                stiffness = Spring.StiffnessHigh,
+                                                            ),
                                                         label = "PhotoOverlayAlpha",
                                                     )
                                                     val checkScale by animateFloatAsState(
                                                         targetValue = if (showCheckmark) 1f else 0.4f,
-                                                        animationSpec = spring(
-                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                            stiffness = Spring.StiffnessMedium,
-                                                        ),
+                                                        animationSpec =
+                                                            spring(
+                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                stiffness = Spring.StiffnessMedium,
+                                                            ),
                                                         label = "CheckmarkScale",
                                                     )
                                                     val checkAlpha by animateFloatAsState(
@@ -488,15 +508,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         Box(
-                                                            modifier = Modifier
-                                                                .size(36.dp)
-                                                                .graphicsLayer {
-                                                                    scaleX = checkScale
-                                                                    scaleY = checkScale
-                                                                    alpha = checkAlpha
-                                                                }
-                                                                .clip(CircleShape)
-                                                                .background(Color.White.copy(alpha = 0.92f)),
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(36.dp)
+                                                                    .graphicsLayer {
+                                                                        scaleX = checkScale
+                                                                        scaleY = checkScale
+                                                                        alpha = checkAlpha
+                                                                    }.clip(CircleShape)
+                                                                    .background(Color.White.copy(alpha = 0.92f)),
                                                             contentAlignment = Alignment.Center,
                                                         ) {
                                                             Icon(

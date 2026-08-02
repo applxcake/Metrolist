@@ -9,8 +9,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.android.ui.component.catalogSettingsItems
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.catalog.CatalogTextResolver
+import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
 import kotlinx.coroutines.launch
 
 @Composable
@@ -133,22 +136,24 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                 },
         )
 
+        val catalogText =
+            mapOf(
+                "settings.content.showSubscriberCount" to stringResource(R.string.show_subscriber_count),
+                "settings.content.showSubscriberCount.description" to stringResource(R.string.show_subscriber_count_desc),
+                "settings.content.showMonthlyListeners" to stringResource(R.string.show_monthly_listeners),
+                "settings.content.showMonthlyListeners.description" to stringResource(R.string.show_monthly_listeners_desc),
+            )
         SettingsSubScreenGroup(
             title = stringResource(R.string.content_filters_artist_display),
             items =
-                listOf(
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.show_subscriber_count),
-                        description = stringResource(R.string.show_subscriber_count_desc),
-                        checked = Settings.shared.showArtistSubscriberCount,
-                        onCheckedChange = { Settings.shared.showArtistSubscriberCount = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.show_monthly_listeners),
-                        description = stringResource(R.string.show_monthly_listeners_desc),
-                        checked = Settings.shared.showMonthlyListeners,
-                        onCheckedChange = { Settings.shared.showMonthlyListeners = it },
-                    ),
+                catalogSettingsItems(
+                    settings =
+                        MetrolistSettingsCatalog.content.pages
+                            .single()
+                            .groups
+                            .single()
+                            .settings,
+                    resolver = CatalogTextResolver { key -> catalogText[key] ?: key },
                 ),
         )
     }

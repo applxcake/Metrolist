@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -66,7 +67,7 @@ fun PlayerContentColumn(
     isPlaying: Boolean,
     artworkSize: Dp,
     modifier: Modifier = Modifier,
-    toggleWindowFullscreen: () -> Unit
+    toggleWindowFullscreen: () -> Unit,
 ) {
     Column(
         modifier = modifier,
@@ -77,7 +78,7 @@ fun PlayerContentColumn(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
             artworkSize = artworkSize,
-            toggleWindowFullscreen = toggleWindowFullscreen
+            toggleWindowFullscreen = toggleWindowFullscreen,
         )
     }
 }
@@ -87,7 +88,7 @@ fun PlayerCoreContent(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     artworkSize: Dp,
-    toggleWindowFullscreen: () -> Unit
+    toggleWindowFullscreen: () -> Unit,
 ) {
     val playerMenu = rememberCursorContextMenuState()
 
@@ -113,6 +114,7 @@ fun PlayerCoreContent(
                             .clip(RoundedCornerShape(28.dp))
                             .shadow(24.dp, RoundedCornerShape(28.dp)),
                     extractColor = true,
+                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
             }
 
@@ -158,6 +160,7 @@ fun PlayerCoreContent(
                     onTogglePlay = { PlayerState.togglePlay() },
                     onSkipNext = { PlayerState.skipNext() },
                     buttonHeight = 72.dp,
+                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                 )
             }
 

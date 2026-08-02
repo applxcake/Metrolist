@@ -175,24 +175,10 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                             Settings.shared.lyricsAiBaseUrl = it
                         },
                     ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.ai_recommended_model),
-                        description = model.ifBlank { stringResource(R.string.ai_provider_default) },
-                        options = modelOptionsFor(provider, model),
-                        selectedOption = model.takeIf { it in modelOptionsFor(provider, model) } ?: "Custom",
-                        optionToString = { if (it == "Custom") stringResource(R.string.sleep_timer_custom) else it },
-                        enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
-                        onOptionSelected = {
-                            if (it != "Custom") {
-                                model = it
-                                Settings.shared.lyricsAiModel = it
-                            }
-                        },
-                    ),
                     TextInputSettingsItem(
-                        title = stringResource(R.string.ai_model),
+                        title = stringResource(R.string.ai_translation_model),
                         description = model.ifBlank { stringResource(R.string.ai_provider_default) },
-                        label = stringResource(R.string.ai_model),
+                        label = stringResource(R.string.ai_translation_model),
                         currentValue = model,
                         enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         onValueChange = {
@@ -201,14 +187,14 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                     ),
                     TextInputSettingsItem(
-                        title = stringResource(R.string.ai_detector_model),
+                        title = stringResource(R.string.ai_judge_detector_model),
                         description =
                             if (activationMode == "Automatic") {
                                 detectorModel.ifBlank { stringResource(R.string.ai_same_provider_default) }
                             } else {
                                 stringResource(R.string.ai_detector_model_automatic_only)
                             },
-                        label = stringResource(R.string.ai_detector_model_label),
+                        label = stringResource(R.string.ai_judge_detector_model),
                         currentValue = detectorModel,
                         enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         placeholder = defaultDetectorModels[provider],
@@ -260,7 +246,6 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
 @Composable
 fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
-    var provider by remember { mutableStateOf(Settings.shared.lyricsRomanizationProvider) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
@@ -285,16 +270,6 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = {
                             enabled = it
                             Settings.shared.lyricsRomanizationEnabled = it
-                        },
-                    ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.ai_provider),
-                        options = listOf("Local", "Google Translate", "Gemini", "OpenAI", "OpenRouter"),
-                        selectedOption = provider,
-                        optionToString = { localizedAiProvider(it) },
-                        onOptionSelected = {
-                            provider = it
-                            Settings.shared.lyricsRomanizationProvider = it
                         },
                     ),
                     SwitchSettingsItem(
@@ -416,16 +391,6 @@ private val defaultDetectorModels =
         "Mistral" to "mistral-small-latest",
         "XAi" to "grok-4-1-fast",
     )
-
-private fun modelOptionsFor(
-    provider: String,
-    currentModel: String,
-): List<String> =
-    buildList {
-        addAll(defaultModels[provider].orEmpty())
-        if (currentModel.isNotBlank() && currentModel !in this) add(currentModel)
-        add("Custom")
-    }.distinct()
 
 private val targetLanguageCodes: List<String> =
     listOf(
