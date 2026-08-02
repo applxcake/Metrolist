@@ -345,6 +345,8 @@ fun LyricsView(
         val bottomPaddingDp = with(density) { (viewportHeightPx - anchorY).toDp() } + keepAliveZoneDp
         val anchorPx = anchorY.toInt()
 
+        val gapPx = with(density) { LYRICS_ITEM_GAP_DP.roundToPx() }
+
         LaunchedEffect(playbackListIndex, anchorPx, keepAliveZonePx, isAutoScrollEnabled, activeLineIndices) {
             if (!isAutoScrollEnabled || playbackListIndex < 0) return@LaunchedEffect
             if (!scrollInCode.value) {
@@ -357,14 +359,14 @@ fun LyricsView(
                 val targetCenter =
                     if (blockItems.isNotEmpty()) {
                         val top = blockItems.minOf { it.offset }
-                        val bottom = blockItems.maxOf { it.offset + it.size }
-                        (top + bottom) / 2
+                        val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
+                        (top + contentBottom) / 2
                     } else {
                         null
                     }
                 val targetItem = items.firstOrNull { it.index == playbackListIndex }
                 val scrollOffset =
-                    (targetCenter ?: targetItem?.let { it.offset + it.size / 2 })?.minus(
+                    (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
                         lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
                     )
                 try {
@@ -372,7 +374,8 @@ fun LyricsView(
                     if (scrollOffset != null) {
                         lazyListState.scrollBy(scrollOffset.toFloat())
                     } else {
-                        lazyListState.animateScrollToItem(playbackListIndex, 0)
+                        val estimatedHalfHeightPx = with(density) { 24.dp.roundToPx() }
+                        lazyListState.scrollToItem(playbackListIndex, -estimatedHalfHeightPx)
                     }
                 } catch (_: Exception) {
                 } finally {
