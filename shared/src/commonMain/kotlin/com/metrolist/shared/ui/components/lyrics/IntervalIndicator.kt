@@ -60,7 +60,7 @@ internal fun IntervalIndicator(
         modifier =
             modifier
                 .height(targetHeightDp * rowHeightPx.value)
-                .padding(top = 16.dp * rowHeightPx.value)
+                .padding(bottom = 16.dp * rowHeightPx.value)
                 .graphicsLayer {
                     this.alpha = animAlpha.value
                     this.clip = true

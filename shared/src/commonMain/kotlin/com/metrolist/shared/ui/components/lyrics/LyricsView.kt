@@ -459,7 +459,7 @@ fun LyricsView(
                                             }
                                         },
                                 contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
-                                verticalArrangement = Arrangement.spacedBy(LYRICS_ITEM_GAP_DP),
+                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
                                 itemsIndexed(
                                     items = processedItems,
@@ -518,7 +518,7 @@ fun LyricsView(
                                             is LyricsListItem.Indicator -> {
                                                 val visible =
                                                     isAutoScrollEnabled && lyricsPosition >= listItem.gapStartMs &&
-                                                        lyricsPosition <= listItem.gapEndMs - 650L
+                                                        lyricsPosition < listItem.gapEndMs
                                                 IntervalIndicator(
                                                     gapStartMs = listItem.gapStartMs,
                                                     gapEndMs = listItem.gapEndMs,
@@ -570,26 +570,31 @@ fun LyricsView(
                                                         }
                                                     }
 
-                                                InlineLyricsLine(
-                                                    entry = entry,
-                                                    isActive = isActive,
-                                                    signedDistance = signedDistance,
-                                                    distance = lineDistance,
-                                                    staggerDelayMs = staggerDelayMs,
-                                                    currentPosition = lineCurrentPosition,
-                                                    adjustedEndTimeMs = adjustedEndTimeMs,
-                                                    isAutoScrollEnabled = isAutoScrollEnabled,
-                                                    isLrcSynced = isLrcSynced,
-                                                    onSeek = seekLine,
-                                                    isInteractive = isInteractive,
-                                                    isSelected = selectedIndices.contains(idx),
-                                                    isSelectionMode = isSelectionMode,
-                                                    alignment = lineAlignments[idx] ?: TextAlign.Start,
-                                                    textSizeMultiplier = textSizeMultiplier,
-                                                    textColor = textColor,
-                                                    textMeasurer = textMeasurer,
-                                                    isPlaying = isPlaying,
-                                                )
+                                                Box(
+                                                    modifier = Modifier.fillMaxWidth().padding(bottom = LYRICS_ITEM_GAP_DP),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    InlineLyricsLine(
+                                                        entry = entry,
+                                                        isActive = isActive,
+                                                        signedDistance = signedDistance,
+                                                        distance = lineDistance,
+                                                        staggerDelayMs = staggerDelayMs,
+                                                        currentPosition = lineCurrentPosition,
+                                                        adjustedEndTimeMs = adjustedEndTimeMs,
+                                                        isAutoScrollEnabled = isAutoScrollEnabled,
+                                                        isLrcSynced = isLrcSynced,
+                                                        onSeek = seekLine,
+                                                        isInteractive = isInteractive,
+                                                        isSelected = selectedIndices.contains(idx),
+                                                        isSelectionMode = isSelectionMode,
+                                                        alignment = lineAlignments[idx] ?: TextAlign.Start,
+                                                        textSizeMultiplier = textSizeMultiplier,
+                                                        textColor = textColor,
+                                                        textMeasurer = textMeasurer,
+                                                        isPlaying = isPlaying,
+                                                    )
+                                                }
                                             }
 
                                             is LyricsListItem.Provider -> {
