@@ -29,7 +29,7 @@ class DefaultStreamResolverTest {
 
             val low = resolver.resolve("video", audioQuality = AudioQuality.LOW)
             val cachedLow = resolver.resolve("video", audioQuality = AudioQuality.LOW)
-            val high = resolver.resolve("video", audioQuality = AudioQuality.VERY_HIGH)
+            val high = resolver.resolve("video", audioQuality = AudioQuality.HIGH)
             assertEquals(low.url, cachedLow.url)
             assertEquals(
                 "FakeAgent/1.0",

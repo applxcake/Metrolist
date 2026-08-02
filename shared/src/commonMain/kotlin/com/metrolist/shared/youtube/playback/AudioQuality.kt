@@ -4,5 +4,4 @@ enum class AudioQuality {
     AUTO,
     LOW,
     HIGH,
-    VERY_HIGH,
 }

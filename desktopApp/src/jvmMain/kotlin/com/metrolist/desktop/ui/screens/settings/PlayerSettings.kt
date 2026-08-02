@@ -57,7 +57,6 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                     title = "Audio quality",
                     subtitle =
                         when (Settings.shared.audioQuality) {
-                            "VERY_HIGH" -> "Very high quality"
                             "HIGH" -> "High quality"
                             "LOW" -> "Low quality"
                             else -> "Auto"
@@ -75,10 +74,9 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                         },
                         title = "Audio Quality",
                         current = Settings.shared.audioQuality,
-                        values = listOf("AUTO", "HIGH", "LOW", "VERY_HIGH"),
+                        values = listOf("AUTO", "HIGH", "LOW"),
                         valueText = { quality ->
                             when (quality) {
-                                "VERY_HIGH" -> "Very high quality"
                                 "HIGH" -> "High quality"
                                 "LOW" -> "Low quality"
                                 else -> "Auto"

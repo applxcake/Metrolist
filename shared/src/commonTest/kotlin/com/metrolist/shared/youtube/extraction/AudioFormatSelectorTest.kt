@@ -17,7 +17,7 @@ class AudioFormatSelectorTest {
                 Format(itag = 140, mimeType = "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 128_000, url = "https://aac"),
                 Format(itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000, url = "https://opus"),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
 
         assertNotNull(result)
         assertEquals(251, result.itag)
@@ -37,13 +37,13 @@ class AudioFormatSelectorTest {
     }
 
     @Test
-    fun veryHighPrefersOpusOverBitrate() {
+    fun highPrefersOpusOverBitrate() {
         val formats =
             listOf(
                 Format(itag = 140, mimeType = "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 384_000, url = "https://aac-high"),
                 Format(itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 160_000, url = "https://opus"),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
 
         assertNotNull(result)
         assertEquals(251, result.itag)
@@ -62,7 +62,7 @@ class AudioFormatSelectorTest {
                     audioChannels = 2, url = "https://stereo",
                 ),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
 
         assertNotNull(result)
         assertEquals(250, result.itag)
@@ -82,7 +82,7 @@ class AudioFormatSelectorTest {
                     audioSampleRate = 48_000, url = "https://48k",
                 ),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
 
         assertNotNull(result)
         assertEquals(250, result.itag)
@@ -124,7 +124,7 @@ class AudioFormatSelectorTest {
                 Format(itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 160_000),
                 Format(itag = 140, mimeType = "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 128_000, url = "https://aac"),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
 
         assertNotNull(result)
         assertEquals(140, result.itag)
@@ -137,7 +137,7 @@ class AudioFormatSelectorTest {
                 Format(itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 160_000),
                 Format(itag = 140, mimeType = "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 128_000, url = "https://aac"),
             )
-        val result = selectBestAudioFormat(formats, AudioQuality.VERY_HIGH, requireUrl = false)
+        val result = selectBestAudioFormat(formats, AudioQuality.HIGH, requireUrl = false)
 
         assertNotNull(result)
         assertEquals(251, result.itag)

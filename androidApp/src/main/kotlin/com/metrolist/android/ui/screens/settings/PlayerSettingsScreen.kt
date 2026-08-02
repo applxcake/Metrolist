@@ -29,7 +29,7 @@ enum class AudioQuality {
         fun fromPreference(value: String): AudioQuality =
             when (value) {
                 LOW.name -> LOW
-                HIGH.name, "VERY_HIGH" -> HIGH
+                HIGH.name -> HIGH
                 else -> AUTO
             }
     }

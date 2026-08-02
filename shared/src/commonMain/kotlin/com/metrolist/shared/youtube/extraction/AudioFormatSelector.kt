@@ -19,14 +19,14 @@ fun selectBestAudioFormat(
                 ?: validFormats.minByOrNull { it.bitrate }
         }
 
-        AudioQuality.HIGH, AudioQuality.AUTO -> {
+        AudioQuality.AUTO -> {
             validFormats
                 .filter { it.mimeType.contains("audio/webm") }
                 .maxByOrNull(::audioFormatScore)
                 ?: validFormats.maxByOrNull(::audioFormatScore)
         }
 
-        AudioQuality.VERY_HIGH -> {
+        AudioQuality.HIGH -> {
             validFormats.maxByOrNull(::audioFormatScore)
         }
     }
