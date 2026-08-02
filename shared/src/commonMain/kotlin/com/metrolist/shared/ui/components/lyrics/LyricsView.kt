@@ -350,32 +350,41 @@ fun LyricsView(
         LaunchedEffect(playbackListIndex, anchorPx, keepAliveZonePx, isAutoScrollEnabled, activeLineIndices) {
             if (!isAutoScrollEnabled || playbackListIndex < 0) return@LaunchedEffect
             if (!scrollInCode.value) {
-                val items = lazyListState.layoutInfo.visibleItemsInfo
-                val blockListIndices =
-                    activeLineIndices
-                        .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                        .ifEmpty { listOf(playbackListIndex) }
-                val blockItems = items.filter { it.index in blockListIndices }
-                val targetCenter =
-                    if (blockItems.isNotEmpty()) {
-                        val top = blockItems.minOf { it.offset }
-                        val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
-                        (top + contentBottom) / 2
-                    } else {
-                        null
-                    }
-                val targetItem = items.firstOrNull { it.index == playbackListIndex }
-                val scrollOffset =
-                    (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
-                        lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
-                    )
                 try {
                     scrollInCode.value = true
-                    if (scrollOffset != null) {
-                        lazyListState.scrollBy(scrollOffset.toFloat())
-                    } else {
+
+                    val blockListIndices =
+                        activeLineIndices
+                            .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
+                            .ifEmpty { listOf(playbackListIndex) }
+
+                    var items = lazyListState.layoutInfo.visibleItemsInfo
+                    var blockItems = items.filter { it.index in blockListIndices }
+
+                    // If item is offscreen or unmeasured, scroll to it first so Compose measures it
+                    if (blockItems.isEmpty()) {
                         val estimatedHalfHeightPx = with(density) { 24.dp.roundToPx() }
                         lazyListState.scrollToItem(playbackListIndex, -estimatedHalfHeightPx)
+                        items = lazyListState.layoutInfo.visibleItemsInfo
+                        blockItems = items.filter { it.index in blockListIndices }
+                    }
+
+                    val targetCenter =
+                        if (blockItems.isNotEmpty()) {
+                            val top = blockItems.minOf { it.offset }
+                            val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
+                            (top + contentBottom) / 2
+                        } else {
+                            null
+                        }
+                    val targetItem = items.firstOrNull { it.index == playbackListIndex }
+                    val scrollOffset =
+                        (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
+                            lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
+                        )
+
+                    if (scrollOffset != null && abs(scrollOffset) > 1) {
+                        lazyListState.scrollBy(scrollOffset.toFloat())
                     }
                 } catch (_: Exception) {
                 } finally {
