@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package com.metrolist.shared.ui.components
 
@@ -8,23 +11,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,17 +73,71 @@ fun HistoryFilterBar(
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { text ->
+                if (text != latestQuery) {
+                    latestOnQueryChange(text)
+                }
+            }
+    }
+
+    val searchBarColors =
+        SearchBarDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
     ) {
         if (showSearch) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                label = { Text(text.searchLabel) },
-                singleLine = true,
+            SearchBar(
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        state = textFieldState,
+                        onSearch = {},
+                        expanded = true,
+                        onExpandedChange = {},
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(text.searchLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { onQueryChange("") }) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Default.Clear,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
+                        },
+                        colors = searchBarColors.inputFieldColors,
+                    )
+                },
+                expanded = false,
+                onExpandedChange = {},
                 modifier = Modifier.fillMaxWidth(),
+                colors = searchBarColors,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                windowInsets = WindowInsets(0),
+                content = {},
             )
         }
         Row(

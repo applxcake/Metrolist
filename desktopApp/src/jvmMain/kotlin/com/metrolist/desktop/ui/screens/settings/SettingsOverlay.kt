@@ -5,6 +5,7 @@
 
 @file:OptIn(
     ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class,
     ExperimentalFoundationApi::class,
 )
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,9 +46,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -169,49 +173,47 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
                                 Spacer(Modifier.height(12.dp))
 
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().height(40.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Outlined.Search,
-                                            contentDescription = "Search",
-                                            tint = colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Box(
-                                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (searchQuery.isEmpty()) {
-                                                Text(
-                                                    "Search settings...",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.fillMaxWidth()
+                                val searchBarColors =
+                                    SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+
+                                SearchBar(
+                                    inputField = {
+                                        SearchBarDefaults.InputField(
+                                            query = searchQuery,
+                                            onQueryChange = { searchQuery = it },
+                                            onSearch = {},
+                                            expanded = false,
+                                            onExpandedChange = {},
+                                            modifier = Modifier.fillMaxWidth(),
+                                            placeholder = { Text("Search settings...") },
+                                            leadingIcon = {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.Search,
+                                                    contentDescription = null,
                                                 )
-                                            }
-                                            androidx.compose.foundation.text.BasicTextField(
-                                                value = searchQuery,
-                                                onValueChange = { searchQuery = it },
-                                                textStyle =
-                                                    MaterialTheme.typography.bodyMedium.copy(
-                                                        color = colorScheme.onSurface,
-                                                    ),
-                                                modifier = Modifier.fillMaxWidth(),
-                                                singleLine = true,
-                                                cursorBrush = SolidColor(colorScheme.primary),
-                                                decorationBox = { innerTextField -> innerTextField() },
-                                            )
-                                        }
-                                    }
-                                }
+                                            },
+                                            trailingIcon = {
+                                                if (searchQuery.isNotEmpty()) {
+                                                    IconButton(onClick = { searchQuery = "" }) {
+                                                        Icon(
+                                                            MetrolistIcons.Default.Close,
+                                                            contentDescription = "Clear search",
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            colors = searchBarColors.inputFieldColors,
+                                        )
+                                    },
+                                    expanded = false,
+                                    onExpandedChange = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = searchBarColors,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
+                                    windowInsets = WindowInsets(0),
+                                    content = {},
+                                )
 
                                 Spacer(Modifier.height(16.dp))
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,10 +34,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -987,6 +992,7 @@ private fun PlaylistTrackRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddSongDialog(
     existingSongIds: Set<String>,
@@ -999,35 +1005,72 @@ private fun AddSongDialog(
     var duplicateSong by remember { mutableStateOf<SongItem?>(null) }
     val scope = rememberCoroutineScope()
 
+    val performSearch: () -> Unit = {
+        if (query.isNotBlank() && !isSearching) {
+            scope.launch {
+                isSearching = true
+                error = null
+                runCatching {
+                    GlobalYouTubeRepository.instance
+                        .searchFiltered(query.trim(), SearchFilter.SONG)
+                        .items
+                        .filterIsInstance<SongItem>()
+                }.onSuccess { results = it }
+                    .onFailure { error = it.message ?: "Search failed" }
+                isSearching = false
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add a song") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val searchBarColors =
+                    SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text("Search songs") },
-                        singleLine = true,
+                    SearchBar(
+                        inputField = {
+                            SearchBarDefaults.InputField(
+                                query = query,
+                                onQueryChange = { query = it },
+                                onSearch = { performSearch() },
+                                expanded = false,
+                                onExpandedChange = {},
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Search songs") },
+                                leadingIcon = {
+                                    Icon(
+                                        MetrolistIcons.Outlined.Search,
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) {
+                                        IconButton(onClick = { query = "" }) {
+                                            Icon(
+                                                MetrolistIcons.Default.Close,
+                                                contentDescription = "Clear search",
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = searchBarColors.inputFieldColors,
+                            )
+                        },
+                        expanded = false,
+                        onExpandedChange = {},
                         modifier = Modifier.weight(1f),
+                        colors = searchBarColors,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
+                        windowInsets = WindowInsets(0),
+                        content = {},
                     )
                     Button(
                         enabled = query.isNotBlank() && !isSearching,
-                        onClick = {
-                            scope.launch {
-                                isSearching = true
-                                error = null
-                                runCatching {
-                                    GlobalYouTubeRepository.instance
-                                        .searchFiltered(query.trim(), SearchFilter.SONG)
-                                        .items
-                                        .filterIsInstance<SongItem>()
-                                }.onSuccess { results = it }
-                                    .onFailure { error = it.message ?: "Search failed" }
-                                isSearching = false
-                            }
-                        },
+                        onClick = performSearch,
                     ) { Text(if (isSearching) "Searching..." else "Search") }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
