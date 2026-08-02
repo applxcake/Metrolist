@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -493,42 +494,44 @@ fun TokenLoginBody(
             }
         }
 
-        OutlinedTextField(
-            value = rawToken,
-            onValueChange = onRawTokenChange,
-            label = { Text(text.tokenLabel) },
-            placeholder = { Text(text.tokenPlaceholder) },
-            trailingIcon = {
-                IconButton(onClick = { onShowTokenChange(!showToken) }) {
-                    Icon(
-                        imageVector =
-                            if (showToken) {
-                                MetrolistIcons.Filled.VisibilityOff
-                            } else {
-                                MetrolistIcons.Filled.Visibility
-                            },
-                        contentDescription = if (showToken) text.hideToken else text.showToken,
-                    )
-                }
-            },
-            visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            isError = errorMessage != null,
-            supportingText =
-                errorMessage?.let { message ->
-                    { Text(message) }
+        key(showToken) {
+            OutlinedTextField(
+                value = rawToken,
+                onValueChange = onRawTokenChange,
+                label = { Text(text.tokenLabel) },
+                placeholder = { Text(text.tokenPlaceholder) },
+                trailingIcon = {
+                    IconButton(onClick = { onShowTokenChange(!showToken) }) {
+                        Icon(
+                            imageVector =
+                                if (showToken) {
+                                    MetrolistIcons.Filled.VisibilityOff
+                                } else {
+                                    MetrolistIcons.Filled.Visibility
+                                },
+                            contentDescription = if (showToken) text.hideToken else text.showToken,
+                        )
+                    }
                 },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .semantics { errorMessage?.let { error(it) } },
-            singleLine = !showToken,
-            minLines = if (showToken) 6 else 1,
-            maxLines = if (showToken) 10 else 1,
-            shape = RoundedCornerShape(16.dp),
-        )
+                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = errorMessage != null,
+                supportingText =
+                    errorMessage?.let { message ->
+                        { Text(message) }
+                    },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .semantics { errorMessage?.let { error(it) } },
+                singleLine = !showToken,
+                minLines = if (showToken) 6 else 1,
+                maxLines = if (showToken) 10 else 1,
+                shape = RoundedCornerShape(16.dp),
+            )
+        }
 
         Button(
             onClick = onSave,
