@@ -205,4 +205,47 @@ class FriendsViewModelTest {
 
         assertEquals(20, displayed.size)
     }
+
+    @Test
+    fun toDisplayEntries_includesSelfEntryAtFirstPosition() {
+        val self =
+            FriendEntry(
+                name = "me",
+                track = "My Song",
+                artist = "My Artist",
+                isNowPlaying = true,
+                isSelf = true,
+            )
+        val other =
+            friend("other")
+                .toFriendEntry(track("Other Song", "Other Artist", playedAtSeconds = nowSeconds - 60), nowSeconds)
+
+        val entries = listOf(self, other).toDisplayEntries(nowSeconds)
+
+        assertEquals(2, entries.size)
+        assertEquals("me", entries[0].name)
+        assertTrue(entries[0].isSelf)
+        assertEquals("other", entries[1].name)
+    }
+
+    @Test
+    fun toDisplayEntries_handlesEmptyList() {
+        val entries = emptyList<FriendEntry>().toDisplayEntries(nowSeconds)
+
+        assertTrue(entries.isEmpty())
+    }
+
+    @Test
+    fun toDisplayEntries_keepsNowPlayingEvenOutsideWindow() {
+        val ancient =
+            friend("ancient")
+                .toFriendEntry(track("A", "Artist", playedAtSeconds = nowSeconds - 400 * daySeconds), nowSeconds)
+        val live =
+            friend("live")
+                .toFriendEntry(track("B", "Artist", isNowPlaying = true), nowSeconds)
+
+        val entries = listOf(ancient, live).toDisplayEntries(nowSeconds)
+
+        assertEquals(listOf("live"), entries.map { it.name })
+    }
 }

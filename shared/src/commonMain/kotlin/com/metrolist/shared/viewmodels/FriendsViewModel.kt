@@ -64,10 +64,12 @@ data class FriendEntry(
     val albumCoverUrl: String? = null,
     val isNowPlaying: Boolean = false,
     val lastPlayedAtSeconds: Long? = null,
+    val isSelf: Boolean = false,
 )
 
 data class FriendsUiState(
     val friends: List<FriendEntry> = emptyList(),
+    val selfEntry: FriendEntry? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val isEnabled: Boolean = false,
@@ -84,6 +86,7 @@ class FriendsViewModel(
     private var activeIntervalMs = FRIENDS_REFRESH_INTERVAL_MS
     private var generation = 0L
     private var lastWrittenCache = ""
+    private var lastDataHash = 0
     private val friendFetchesSemaphore = Semaphore(MAX_CONCURRENT_FRIEND_FETCHES)
 
     init {
@@ -160,32 +163,79 @@ class FriendsViewModel(
             _uiState.update { it.copy(friends = emptyList(), error = null, isLoading = false) }
         }
         _uiState.update { it.copy(isEnabled = true, isLoading = true, error = null) }
-        LastFM.getFriends(httpClient, username, limit = MAX_FRIENDS_CHECKED)
-            .onSuccess { friends ->
-                val nowSeconds = getCurrentTimeMillis() / 1000
-                val entries = loadFriendEntries(friends, nowSeconds)
-                if (requestGeneration != this@FriendsViewModel.generation) return@onSuccess
-                _uiState.update {
-                    it.copy(friends = entries.toDisplayEntries(nowSeconds), isLoading = false, error = null)
+
+        val nowSeconds = getCurrentTimeMillis() / 1000
+        coroutineScope {
+            val selfEntry = async {
+                LastFM.getRecentTrack(httpClient, username).getOrNull()?.let { track ->
+                    FriendEntry(
+                        name = username,
+                        avatarUrl = null,
+                        profileUrl = "https://www.last.fm/user/$username",
+                        track = track.name?.takeIf { it.isNotBlank() },
+                        artist = track.artistName(),
+                        albumCoverUrl = track.image?.largestAvatar(),
+                        isNowPlaying = track.attr?.nowplaying == "true",
+                        lastPlayedAtSeconds = track.date?.uts?.toLongOrNull(),
+                        isSelf = true,
+                    )
                 }
-                persistCache(username, entries)
             }
-            .onFailure { error ->
-                if (requestGeneration != this@FriendsViewModel.generation) return@onFailure
-                // Keep showing the last successful list instead of blanking the section.
-                _uiState.update { it.copy(isLoading = false, error = error.message ?: "Unknown error") }
+
+            val friendsDeferred = async {
+                LastFM.getFriends(httpClient, username, limit = MAX_FRIENDS_CHECKED)
             }
+
+            val friendsResult = friendsDeferred.await()
+            friendsResult
+                .onSuccess { friends ->
+                    val entries = loadFriendEntries(friends, nowSeconds)
+                    val self = selfEntry.await()
+                    val allEntries = if (self != null) {
+                        listOf(self) + entries.filter { it.name != username }
+                    } else {
+                        entries
+                    }
+                    if (requestGeneration != this@FriendsViewModel.generation) return@onSuccess
+                    _uiState.update {
+                        it.copy(
+                            friends = allEntries.toDisplayEntries(nowSeconds),
+                            selfEntry = self,
+                            isLoading = false,
+                            error = null,
+                        )
+                    }
+                    persistCache(username, allEntries)
+                }
+                .onFailure { error ->
+                    if (requestGeneration != this@FriendsViewModel.generation) return@onFailure
+                    val self = selfEntry.await()
+                    val entries = if (self != null) listOf(self) else emptyList()
+                    _uiState.update {
+                        it.copy(
+                            friends = entries.toDisplayEntries(nowSeconds),
+                            selfEntry = self,
+                            isLoading = false,
+                            error = error.message ?: "Unknown error",
+                        )
+                    }
+                }
+        }
     }
 
     private fun persistCache(
         username: String,
         entries: List<FriendEntry>,
     ) {
+        val key = entries.map { "${it.name}:${it.track}:${it.artist}:${it.isNowPlaying}:${it.lastPlayedAtSeconds}" }
+        val dataHash = key.hashCode()
+        if (dataHash == lastDataHash) return
         val encoded = encodeFriendsCache(entries)
         if (encoded == lastWrittenCache) return
         Settings.shared.lastFmFriendsCacheUser = username
         Settings.shared.lastFmFriendsCacheJson = encoded
         lastWrittenCache = encoded
+        lastDataHash = dataHash
     }
 
     private suspend fun loadFriendEntries(
@@ -224,17 +274,21 @@ internal fun List<FriendEntry>.toDisplayEntries(
     nowSeconds: Long,
     windowDays: Int = FRIENDS_ACTIVITY_WINDOW_DAYS,
 ): List<FriendEntry> {
+    val self = firstOrNull { it.isSelf }
+    val others = filter { !it.isSelf }
+
     val windowStartSeconds = nowSeconds - windowDays * 24L * 60L * 60L
-    return filter { entry ->
+    val filteredOthers = others.filter { entry ->
         entry.isNowPlaying || (entry.lastPlayedAtSeconds ?: 0L) >= windowStartSeconds
     }.sortedWith(
         compareByDescending<FriendEntry> { it.isNowPlaying }
             .thenByDescending { it.lastPlayedAtSeconds },
-    )
-        // The API can return a friend twice; keep the highest-ranked copy and never feed duplicate
-        // keys to a LazyRow (which would throw).
-        .distinctBy { it.name }
-        .take(MAX_FRIENDS_DISPLAYED)
+    ).distinctBy { it.name }
+
+    val result = mutableListOf<FriendEntry>()
+    if (self != null) result.add(self)
+    result.addAll(filteredOthers)
+    return result.take(MAX_FRIENDS_DISPLAYED)
 }
 
 fun relativeTimeText(elapsedSeconds: Long): String {

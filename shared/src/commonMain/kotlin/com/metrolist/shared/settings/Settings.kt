@@ -300,6 +300,7 @@ class Settings(
     var lastFmUseNowPlaying by preference(true)
     var lastFmShowOnHome by preference(true)
     var lastFmShowFriends by preference(true)
+    var lastFmActivityEnabled by preference(true)
     var lastFmFriendsCacheUser by preference("")
     var lastFmFriendsCacheJson by preference("")
     var lastFmDelayPercent by preference(0.5f)

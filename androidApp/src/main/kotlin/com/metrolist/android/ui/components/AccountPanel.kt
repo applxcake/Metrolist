@@ -76,6 +76,7 @@ fun AccountPanel(
     val tonicColors = Pair(palette.onPrimaryContainer, palette.primaryContainer)
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
+    var showListeningActivity by remember { mutableStateOf(false) }
     val firstActionFocusRequester = remember { FocusRequester() }
 
     RequestTvFocus(firstActionFocusRequester, showLogoutDialog)
@@ -273,28 +274,55 @@ fun AccountPanel(
                 Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
                     items =
-                        listOf(
-                            Material3SettingsItem(
-                                icon = MetrolistIcons.Outlined.Extension,
-                                iconContainerColor = tonicColors.second,
-                                iconTint = tonicColors.first,
-                                title = { Text(stringResource(R.string.integrations)) },
-                                onClick = {
-                                    onDismiss()
-                                    onNavigateToIntegrations()
-                                },
-                            ),
-                            Material3SettingsItem(
-                                icon = MetrolistIcons.Outlined.Settings,
-                                iconContainerColor = tonicColors.second,
-                                iconTint = tonicColors.first,
-                                title = { Text(stringResource(R.string.settings)) },
-                                onClick = {
-                                    onDismiss()
-                                    onNavigateToSettings()
-                                },
-                            ),
-                        ),
+                        buildList {
+                            add(
+                                Material3SettingsItem(
+                                    icon = MetrolistIcons.Outlined.Extension,
+                                    iconContainerColor = tonicColors.second,
+                                    iconTint = tonicColors.first,
+                                    title = { Text(stringResource(R.string.integrations)) },
+                                    onClick = {
+                                        onDismiss()
+                                        onNavigateToIntegrations()
+                                    },
+                                ),
+                            )
+                            val lastFmUsername = Settings.shared.lastFmUsername
+                            if (lastFmUsername.isNotBlank()) {
+                                add(
+                                    Material3SettingsItem(
+                                        icon = MetrolistIconsBrand.LastFm,
+                                        iconContainerColor = tonicColors.second,
+                                        iconTint = tonicColors.first,
+                                        title = { Text(stringResource(R.string.lastfm_profile)) },
+                                        description = {
+                                            Text(
+                                                if (Settings.shared.lastFmActivityEnabled) {
+                                                    stringResource(R.string.lastfm_activity_on)
+                                                } else {
+                                                    stringResource(R.string.lastfm_activity_off)
+                                                },
+                                            )
+                                        },
+                                        onClick = {
+                                            showListeningActivity = true
+                                        },
+                                    ),
+                                )
+                            }
+                            add(
+                                Material3SettingsItem(
+                                    icon = MetrolistIcons.Outlined.Settings,
+                                    iconContainerColor = tonicColors.second,
+                                    iconTint = tonicColors.first,
+                                    title = { Text(stringResource(R.string.settings)) },
+                                    onClick = {
+                                        onDismiss()
+                                        onNavigateToSettings()
+                                    },
+                                ),
+                            )
+                        },
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -321,6 +349,12 @@ fun AccountPanel(
                         Text(stringResource(R.string.cancel))
                     }
                 },
+            )
+        }
+
+        if (showListeningActivity) {
+            ListeningActivitySheet(
+                onDismissRequest = { showListeningActivity = false },
             )
         }
     }

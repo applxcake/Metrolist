@@ -1765,4 +1765,25 @@
 
     <!-- Discord Rich Presence (Gateway) -->
     <string name="discord_logout">Logout</string>
+
+    <!-- Last.fm Activity -->
+    <string name="lastfm_profile">Last.fm Profile</string>
+    <string name="lastfm_activity_on">Activity On</string>
+    <string name="lastfm_activity_off">Activity Off</string>
+    <string name="lastfm_activity_title">Listening activity</string>
+    <string name="lastfm_activity_enable_scrobbling">Enable scrobbling</string>
+    <string name="lastfm_activity_enable_scrobbling_desc">Submit your listening activity to Last.fm</string>
+    <string name="lastfm_activity_hide_from_others">Hide from others</string>
+    <string name="lastfm_activity_hide_from_others_desc">Hide your recent listening information on Last.fm</string>
+    <string name="lastfm_activity_manage_on_lastfm">Manage</string>
+    <string name="lastfm_activity_discord_integration">Discord integration</string>
+    <string name="lastfm_activity_discord_integration_desc">Show your activity on Discord</string>
+    <string name="lastfm_friend_activity_title">%1$s\'s activity</string>
+    <string name="lastfm_friend_go_to_profile">Go to profile</string>
+    <string name="lastfm_friend_you_follow">You follow %1$s</string>
+    <string name="lastfm_friend_listening_now">Now playing</string>
+    <string name="lastfm_friend_last_listened">%1$s ago</string>
+    <string name="lastfm_friend_play_on_ytm">Play on YouTube Music</string>
+    <string name="lastfm_friend_resolving">Resolving on YouTube Music…</string>
+    <string name="lastfm_friend_not_found">Could not find this track on YouTube Music</string>
 </resources>

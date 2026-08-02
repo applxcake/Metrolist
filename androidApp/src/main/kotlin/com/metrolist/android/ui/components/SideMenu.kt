@@ -1,7 +1,5 @@
 package com.metrolist.android.ui.components
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -68,9 +67,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.R
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
@@ -80,9 +79,10 @@ import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import com.metrolist.shared.viewmodels.FRIENDS_REFRESH_INTERVAL_MS
+import com.metrolist.shared.viewmodels.FriendEntry
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SideMenu(
     progress: Float,
@@ -105,6 +105,7 @@ fun SideMenu(
     val accountImageUrl = authManager.accountThumbnail
     val isLoggedIn = authManager.isLoggedIn
     val palette = MaterialTheme.colorScheme
+    val playerConnection = LocalPlayerConnection.current
 
     val friendsViewModel: FriendsViewModel = koinViewModel()
     val friendsState by friendsViewModel.uiState.collectAsState()
@@ -129,6 +130,8 @@ fun SideMenu(
     val scrimColor = if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainerLow
     val showWelcome = remember { !Settings.shared.sideMenuWelcomeSeen }
     val initialFocusRequester = remember { FocusRequester() }
+    var selectedFriend by remember { mutableStateOf<FriendEntry?>(null) }
+    var showListeningActivitySheet by remember { mutableStateOf(false) }
 
     RequestTvFocus(initialFocusRequester, isOpen, isLoggedIn)
 
@@ -253,7 +256,7 @@ fun SideMenu(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(MdSpacing.sm))
             if (isLoggedIn) {
                 Text(
                     text = accountName.ifBlank { stringResource(R.string.account) },
@@ -266,7 +269,7 @@ fun SideMenu(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (accountHandle.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(MdSpacing.xxs))
                     Text(
                         text = accountHandle,
                         style = MaterialTheme.typography.bodyMedium,
@@ -284,20 +287,20 @@ fun SideMenu(
                     fontWeight = FontWeight.Bold,
                     color = palette.onSurface,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(MdSpacing.xxs))
                 Text(
                     text = stringResource(R.string.side_menu_sign_in_prompt),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(MdSpacing.sm))
                 FilledTonalButton(
                     onClick = {
                         onClose()
                         onNavigateToLogin()
                     },
                     modifier = Modifier.fillMaxWidth().focusRequester(initialFocusRequester).tvFocusHighlight(RoundedCornerShape(14.dp)),
-                    contentPadding = PaddingValues(vertical = 12.dp),
+                    contentPadding = PaddingValues(vertical = MdSpacing.xs),
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     Icon(
@@ -305,21 +308,21 @@ fun SideMenu(
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(MdSpacing.xs))
                     Text(
                         text = stringResource(R.string.login),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(MdSpacing.xs))
                 TextButton(
                     onClick = {
                         onClose()
                         onNavigateToTokenLogin()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    contentPadding = PaddingValues(vertical = MdSpacing.xs),
                 ) {
                     Text(
                         text = stringResource(R.string.token_login_title),
@@ -331,7 +334,7 @@ fun SideMenu(
         }
 
         if (isLoggedIn) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MdSpacing.xs))
             SectionLabel(stringResource(R.string.account))
             SideMenuItem(
                 icon = MetrolistIconsBrand.Token,
@@ -342,19 +345,19 @@ fun SideMenu(
                     onNavigateToTokenLogin()
                 },
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MdSpacing.xs))
             HorizontalDivider(
                 color = palette.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = MdSpacing.md),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MdSpacing.xs))
         } else {
             Spacer(Modifier.height(MdSpacing.sm))
             HorizontalDivider(
                 color = palette.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = MdSpacing.md),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MdSpacing.xs))
         }
         SectionLabel(stringResource(R.string.side_menu_section_app))
         SideMenuItem(
@@ -397,12 +400,12 @@ fun SideMenu(
                 onNavigateToSettings()
             },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(MdSpacing.xs))
         HorizontalDivider(
             color = palette.outlineVariant.copy(alpha = 0.5f),
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = MdSpacing.md),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(MdSpacing.xs))
         if (Settings.shared.lastFmShowFriends) {
             FriendActivitySection(
                 friends = friendsState.friends,
@@ -411,9 +414,10 @@ fun SideMenu(
                 error = friendsState.error,
                 isVisible = isOpen,
                 onFriendClick = { friend ->
-                    onClose()
-                    friend.profileUrl?.let { url ->
-                        context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    if (friend.isSelf) {
+                        showListeningActivitySheet = true
+                    } else {
+                        selectedFriend = friend
                     }
                 },
             )
@@ -442,6 +446,25 @@ fun SideMenu(
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+
+    selectedFriend?.let { friend ->
+        FriendActivitySheet(
+            friend = friend,
+            onDismissRequest = { selectedFriend = null },
+            onPlaySong = { song ->
+                selectedFriend = null
+                onClose()
+                playerConnection?.playSong(song, "")
+            },
+        )
+    }
+
+    if (showListeningActivitySheet) {
+        ListeningActivitySheet(
+            selfEntry = friendsState.selfEntry,
+            onDismissRequest = { showListeningActivitySheet = false },
         )
     }
 }

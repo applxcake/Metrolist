@@ -117,7 +117,10 @@ private fun FriendList(
         contentPadding = PaddingValues(horizontal = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(friends, key = { it.name }) { friend ->
+        items(
+            items = friends,
+            key = { friend -> "${friend.name}_${friend.profileUrl ?: ""}" },
+        ) { friend ->
             FriendCard(
                 friend = friend,
                 isVisible = isVisible,
@@ -163,7 +166,7 @@ private fun FriendCard(
                             Modifier.border(
                                 width = NowPlayingBorderWidth,
                                 color =
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = pulseAlpha),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = pulseAlpha),
                                 shape = CircleShape,
                             )
                         } else {
