@@ -625,6 +625,8 @@
     <string name="lastfm_play_count">%1$s plays</string>
     <string name="lastfm_show_on_home">Show on Home</string>
     <string name="lastfm_show_on_home_description">Display your top artists and obsession on the Home screen</string>
+    <string name="lastfm_friends_title">Friend activity</string>
+    <string name="lastfm_friends_description">Show what your friends are listening to in the side menu</string>
     <string name="listenbrainz_connect_token">Connect with a ListenBrainz user token</string>
     <string name="listenbrainz_enable_description">Submit played tracks to ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Show the currently playing track on ListenBrainz</string>
@@ -801,6 +803,10 @@
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Friend Activity</string>
     <string name="side_menu_friend_activity_live">Now</string>
+    <string name="lastfm_friends_connect_hint">Connect your Last.fm account to see what your friends are listening to</string>
+    <string name="lastfm_friends_loading">Loading friend activity…</string>
+    <string name="lastfm_friends_empty">No friend activity right now. Follow each other on Last.fm to become friends.</string>
+    <string name="lastfm_friends_error">Couldn\'t load friend activity</string>
     <string name="side_menu_pin_to_app_bar">Pin to Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">Unpin from Top Bar</string>
 

@@ -138,6 +138,13 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = { Settings.shared.lastFmShowOnHome = it },
                         enabled = isLoggedIn,
                     ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lastfm_friends_title),
+                        description = stringResource(R.string.lastfm_friends_description),
+                        checked = Settings.shared.lastFmShowFriends,
+                        onCheckedChange = { Settings.shared.lastFmShowFriends = it },
+                        enabled = isLoggedIn,
+                    ),
                 ),
         )
 

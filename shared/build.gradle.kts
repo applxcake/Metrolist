@@ -180,7 +180,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_API_KEY").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse("")
+                .orElse("c622b39f337c5fc30de6f7220898701b")
                 .get()
                 .trim()
         val lastFmSecret =
@@ -189,7 +189,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_SECRET").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse("")
+                .orElse("9286206354c7b54f8635e5404a277c93")
                 .get()
                 .trim()
         inputs.property("lastFmKey", lastFmKey)

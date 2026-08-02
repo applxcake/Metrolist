@@ -50,6 +50,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,6 +86,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -164,6 +168,7 @@ import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
@@ -184,6 +189,7 @@ import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -235,6 +241,23 @@ fun MetrolistApp(
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
     val libraryViewModel: LibraryViewModel = koinViewModel()
+    val friendsViewModel: FriendsViewModel = koinViewModel()
+
+    // Keep the friends feed warm while the app is visible, stop polling in the background.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START ->
+                        friendsViewModel.startPolling(FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS)
+                    Lifecycle.Event.ON_STOP -> friendsViewModel.stopPolling()
+                    else -> {}
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
 
     // dynamicTheme ON → use purple default, shift with album art
@@ -1058,7 +1081,6 @@ fun MetrolistApp(
                             onNavigateToHistory = { navigator.navigate(Screen.History) },
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                            onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
                             onLogout = {
                                 coroutineScope.launch {
                                     authManager.clearAllCredentials()

@@ -1,5 +1,7 @@
 package com.metrolist.android.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,17 +64,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.theme.MdSpacing
+import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
+import com.metrolist.shared.viewmodels.FRIENDS_REFRESH_INTERVAL_MS
+import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -86,7 +95,6 @@ fun SideMenu(
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToListenTogether: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -97,6 +105,21 @@ fun SideMenu(
     val accountImageUrl = authManager.accountThumbnail
     val isLoggedIn = authManager.isLoggedIn
     val palette = MaterialTheme.colorScheme
+
+    val friendsViewModel: FriendsViewModel = koinViewModel()
+    val friendsState by friendsViewModel.uiState.collectAsState()
+    // Re-assert the interval on every open/close AND foreground transition, so a
+    // background/foreground cycle with the menu open keeps the fast refresh rate.
+    LifecycleStartEffect(isOpen) {
+        val interval =
+            if (isOpen) {
+                FRIENDS_REFRESH_INTERVAL_MS
+            } else {
+                FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
+            }
+        friendsViewModel.startPolling(interval)
+        onStopOrDispose { }
+    }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var horizontalSwipe by remember(isOpen) { mutableFloatStateOf(0f) }
@@ -380,12 +403,21 @@ fun SideMenu(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         Spacer(Modifier.height(12.dp))
-        FriendActivitySection(
-            onFriendClick = {
-                onClose()
-                onNavigateToListenTogether()
-            },
-        )
+        if (Settings.shared.lastFmShowFriends) {
+            FriendActivitySection(
+                friends = friendsState.friends,
+                isEnabled = friendsState.isEnabled,
+                isLoading = friendsState.isLoading,
+                error = friendsState.error,
+                isVisible = isOpen,
+                onFriendClick = { friend ->
+                    onClose()
+                    friend.profileUrl?.let { url ->
+                        context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                },
+            )
+        }
         Spacer(Modifier.height(12.dp))
     }
 

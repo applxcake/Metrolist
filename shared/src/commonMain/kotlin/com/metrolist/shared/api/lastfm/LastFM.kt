@@ -14,7 +14,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
@@ -91,6 +94,50 @@ data class LastFmObsession(
     val track: String = "",
     val imageUrl: String? = null,
 )
+
+@Serializable
+data class LastFmFriend(
+    val name: String = "",
+    val realname: String = "",
+    val url: String = "",
+    val image: List<LastFmUserImage> = emptyList(),
+)
+
+@Serializable
+data class LastFmRecentTrack(
+    val name: String = "",
+    val url: String = "",
+    val artist: JsonElement? = null,
+    val image: List<LastFmUserImage> = emptyList(),
+    val album: JsonElement? = null,
+    val date: LastFmTrackDate? = null,
+    @SerialName("@attr")
+    val attr: LastFmNowPlayingAttr? = null,
+)
+
+@Serializable
+data class LastFmTrackDate(
+    val uts: String = "",
+)
+
+@Serializable
+data class LastFmNowPlayingAttr(
+    val nowplaying: String = "",
+)
+
+fun LastFmRecentTrack.artistName(): String? =
+    when (val artistJson = artist) {
+        is JsonObject -> artistJson["#text"]?.jsonPrimitive?.contentOrNull
+        is JsonPrimitive -> artistJson.contentOrNull
+        else -> null
+    }
+
+// Largest user avatar (300x300) without upscaling to the full-resolution ar0 variant,
+// which is heavy to download and unnecessary for small UI avatars.
+fun List<LastFmUserImage>.largestAvatar(): String? =
+    lastOrNull { !it.url.contains(LASTFM_PLACEHOLDER_HASH) }
+        ?.url
+        ?.takeIf { it.isNotBlank() }
 
 fun List<LastFmUserImage>.largest(): String? =
     lastOrNull { !it.url.contains(LASTFM_PLACEHOLDER_HASH) }
@@ -377,6 +424,70 @@ object LastFM {
             val body = response.bodyAsText()
             json.parseToJsonElement(body).jsonObject["recenttracks"]?.jsonObject
                 ?: throw Exception("No recent tracks found")
+        }
+
+    // Returns the friend's currently scrobbling track (nowplaying=true) or their most
+    // recent scrobble (date.uts), or null when the friend has no scrobbles.
+    suspend fun getRecentTrack(
+        httpClient: HttpClient,
+        user: String,
+    ): Result<LastFmRecentTrack?> =
+        catchingApi {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getRecentTracks")
+                    parameter("user", user)
+                    parameter("api_key", apiKey)
+                    parameter("limit", 1)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            val trackJson =
+                (payload.jsonObject["recenttracks"] as? JsonObject)?.get("track")
+                    ?: return@catchingApi null
+            val element =
+                when (trackJson) {
+                    is JsonArray -> trackJson.firstOrNull()
+                    is JsonObject -> trackJson
+                    else -> null
+                } ?: return@catchingApi null
+            json.decodeFromJsonElement<LastFmRecentTrack>(element)
+        }
+
+    suspend fun getFriends(
+        httpClient: HttpClient,
+        user: String,
+        limit: Int = 50,
+    ): Result<List<LastFmFriend>> =
+        catchingApi {
+            if (apiKey.isBlank()) {
+                throw ScrobbleApiException(
+                    "Last.fm API key is missing. Please configure LASTFM_API_KEY.",
+                    ScrobbleFailureDisposition.PERMANENT,
+                )
+            }
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getFriends")
+                    parameter("user", user)
+                    parameter("api_key", apiKey)
+                    parameter("limit", limit)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            val friendsJson =
+                payload.jsonObject["friends"]?.jsonObject
+                    ?: throw ScrobbleApiException("Last.fm returned no friends data", retryable = false)
+            val usersJson = friendsJson["user"] ?: return@catchingApi emptyList()
+            val userElements =
+                when (usersJson) {
+                    is JsonArray -> usersJson.toList()
+                    is JsonObject -> listOf(usersJson)
+                    else -> emptyList()
+                }
+            userElements.mapNotNull { userJson ->
+                runCatching { json.decodeFromJsonElement<LastFmFriend>(userJson) }.getOrNull()
+            }
         }
 
     suspend fun getArtistInfo(
