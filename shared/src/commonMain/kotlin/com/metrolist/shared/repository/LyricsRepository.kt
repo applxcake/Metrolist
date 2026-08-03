@@ -14,7 +14,11 @@ import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -118,18 +122,17 @@ class LyricsRepository(
         return finalResult
     }
 
-    suspend fun getProviderResults(
+    fun getProviderResultsFlow(
         videoId: String,
         title: String,
         artist: String,
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
-    ): List<LyricsProviderResult> {
+    ): Flow<LyricsProviderResult> = channelFlow {
         val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-        return buildList {
-            for (provider in providers) {
-                currentCoroutineContext().ensureActive()
+        for (provider in providers) {
+            launch {
                 val result =
                     runCatching {
                         lyricsClient.getLyrics(
@@ -140,12 +143,12 @@ class LyricsRepository(
                             videoId = videoId,
                             provider = provider,
                         )
-                    }.getOrNull()
-                currentCoroutineContext().ensureActive()
-                result ?: continue
+                    }.getOrNull() ?: return@launch
+
                 val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) continue
-                add(
+                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) return@launch
+
+                send(
                     LyricsProviderResult(
                         provider = provider,
                         providerName = result.provider,
@@ -156,6 +159,23 @@ class LyricsRepository(
             }
         }
     }
+
+    suspend fun getProviderResults(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
+    ): List<LyricsProviderResult> =
+        getProviderResultsFlow(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            duration = duration,
+            album = album,
+            preferredProviders = preferredProviders,
+        ).toList()
 
     suspend fun selectProviderResult(
         videoId: String,

@@ -771,6 +771,7 @@ class PlayerViewModel(
             viewModelScope.launch {
                 _uiState.value =
                     _uiState.value.copy(
+                        lyricsProviderResults = emptyList(),
                         isLyricsProviderResultsLoading = true,
                         lyricsProviderResultsError = null,
                     )
@@ -779,22 +780,34 @@ class PlayerViewModel(
                         LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
                         LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
                     )
-                val results =
-                    lyricsRepository.getProviderResults(
-                        videoId = songId,
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        preferredProviders = preferredProviders,
-                    )
-                if (_uiState.value.currentSong?.id != songId) return@launch
-                _uiState.value =
-                    _uiState.value.copy(
-                        lyricsProviderResults = results,
-                        isLyricsProviderResultsLoading = false,
-                        lyricsProviderResultsError = null,
-                    )
+                lyricsRepository.getProviderResultsFlow(
+                    videoId = songId,
+                    title = title,
+                    artist = artist,
+                    duration = duration,
+                    album = album,
+                    preferredProviders = preferredProviders,
+                ).collect { result ->
+                    if (_uiState.value.currentSong?.id != songId) return@collect
+                    _uiState.value =
+                        _uiState.value.copy(
+                            lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
+                            isLyricsProviderResultsLoading = true,
+                            lyricsProviderResultsError = null,
+                        )
+                }
+                if (_uiState.value.currentSong?.id == songId) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isLyricsProviderResultsLoading = false,
+                            lyricsProviderResultsError =
+                                if (_uiState.value.lyricsProviderResults.isEmpty()) {
+                                    "No provider results found"
+                                } else {
+                                    null
+                                },
+                        )
+                }
             }
     }
 

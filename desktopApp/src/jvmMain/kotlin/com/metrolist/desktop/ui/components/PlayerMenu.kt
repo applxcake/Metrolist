@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -190,8 +192,15 @@ fun LyricsActionsMenuCard(
             title = { Text("Choose lyrics") },
             text = {
                 when {
-                    LyricsState.isProviderResultsLoading -> {
-                        Text("Loading provider results...")
+                    LyricsState.isProviderResultsLoading && LyricsState.providerResults.isEmpty() -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Loading provider results...", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
 
                     LyricsState.providerResults.isEmpty() -> {
@@ -201,7 +210,22 @@ fun LyricsActionsMenuCard(
                     else -> {
                         Column(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            if (LyricsState.isProviderResultsLoading) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = "Loading provider results...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                             LyricsState.providerResults.forEach { result ->
                                 Surface(
                                     onClick = {
@@ -211,9 +235,10 @@ fun LyricsActionsMenuCard(
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     color = colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(12.dp),
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(result.providerName)
+                                        Text(result.providerName, fontWeight = FontWeight.Bold)
                                         Text(
                                             result.timingKind.name
                                                 .lowercase()

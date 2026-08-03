@@ -128,6 +128,7 @@ object LyricsState {
         providerResultsJob?.cancel()
         providerResultsJob =
             AppState.scope.launch {
+                providerResults = emptyList()
                 isProviderResultsLoading = true
                 providerResultsError = null
                 val preferred =
@@ -135,19 +136,21 @@ object LyricsState {
                         lyricsProviderOrder,
                         lyricsEnabledProviders,
                     )
-                val results =
-                    lyricsRepository.getProviderResults(
-                        videoId = song.id,
-                        title = song.title,
-                        artist = song.artists.joinToString { it.name },
-                        duration = (song.duration ?: 0) * 1000,
-                        album = song.album?.name,
-                        preferredProviders = preferred,
-                    )
-                if (PlayerState.currentTrack?.id != song.id) return@launch
-                providerResults = results
-                isProviderResultsLoading = false
-                providerResultsError = if (results.isEmpty()) "No provider results found" else null
+                lyricsRepository.getProviderResultsFlow(
+                    videoId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString { it.name },
+                    duration = (song.duration ?: 0) * 1000,
+                    album = song.album?.name,
+                    preferredProviders = preferred,
+                ).collect { result ->
+                    if (PlayerState.currentTrack?.id != song.id) return@collect
+                    providerResults = providerResults + result
+                }
+                if (PlayerState.currentTrack?.id == song.id) {
+                    isProviderResultsLoading = false
+                    providerResultsError = if (providerResults.isEmpty()) "No provider results found" else null
+                }
             }
     }
 
