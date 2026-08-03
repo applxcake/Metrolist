@@ -192,7 +192,27 @@ class LyricsRepository(
         if (nonEmpty.isEmpty()) return entries
 
         var enriched = entries
-        val sourceLines = nonEmpty.map { it.second.text }
+        val sourceLines =
+            nonEmpty.map { (_, entry) ->
+                val words = entry.words
+                if (words.isNullOrEmpty()) {
+                    entry.text
+                } else {
+                    val mainText = words.filter { !it.isBackground }
+                        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+                    val bgText = words.filter { it.isBackground }
+                        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+                    val mainFirstStart = words.firstOrNull { !it.isBackground }?.startTime
+                    val bgFirstStart = words.firstOrNull { it.isBackground }?.startTime
+                    val bgBeforeMain = bgFirstStart != null && mainFirstStart != null && bgFirstStart < mainFirstStart
+                    when {
+                        bgText.isBlank() -> mainText.ifBlank { entry.text }
+                        mainText.isBlank() -> bgText
+                        bgBeforeMain -> "$bgText $mainText"
+                        else -> "$mainText $bgText"
+                    }
+                }
+            }
         val targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage)
         val translationStyle = Settings.shared.lyricsAiTranslationMode
         val sourceHash = sourceLines.joinToString("\n").hashCode().toString()

@@ -417,28 +417,24 @@ object LyricsRomanizer {
             val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
             val isCyrillic = enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' }
 
-            val isolatedGuides =
-                words.map { word ->
-                    when {
-                        isJapanese -> romanizeKana(word.text)
-                        isChinese -> romanizeMandarin(word.text)
-                        isKorean -> romanizeHangul(word.text)
-                        isHindi -> transliterate(word.text, devanagari)
-                        isPunjabi -> transliterate(word.text, gurmukhi)
-                        isCyrillic -> transliterate(word.text, cyrillic)
-                        else -> word.text
-                    }.ifBlank { word.text }
-                }
+            fun romanizeWord(text: String): String =
+                when {
+                    isJapanese -> romanizeKana(text)
+                    isChinese -> romanizeMandarin(text)
+                    isKorean -> romanizeHangul(text)
+                    isHindi -> transliterate(text, devanagari)
+                    isPunjabi -> transliterate(text, gurmukhi)
+                    isCyrillic -> transliterate(text, cyrillic)
+                    else -> text
+                }.ifBlank { text }
 
+            val isolatedGuides = words.map { romanizeWord(it.text) }
             val aligned = alignRomanizationAnchors(lineRoman, isolatedGuides, words)
-            val romanWords =
-                words.mapIndexed { index, word ->
-                    val text = aligned.getOrNull(index)?.takeIf { it.isNotBlank() } ?: isolatedGuides[index]
-                    word.copy(text = text)
-                }
+            val romanWords = words.mapIndexed { i, word ->
+                word.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: isolatedGuides[i])
+            }
 
-            val mainRomanWords = romanWords.filter { !it.isBackground }
-            val wordJoinedText = mainRomanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+            val wordJoinedText = romanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
             val finalRomanText = if (wordJoinedText.isNotBlank()) wordJoinedText else lineRoman
 
             Pair(finalRomanText, romanWords)
