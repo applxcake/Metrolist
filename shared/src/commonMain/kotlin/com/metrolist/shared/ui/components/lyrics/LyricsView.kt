@@ -270,7 +270,7 @@ fun LyricsView(
         }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
-    var lastActiveLineIndex by remember(lyrics) { mutableIntStateOf(0) }
+    var lastActiveLineIndex by remember(songId, lyrics) { mutableIntStateOf(0) }
 
     val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
     val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
@@ -312,13 +312,8 @@ fun LyricsView(
     val lazyListState = rememberLazyListState()
 
     LaunchedEffect(currentSongKey) {
-        if (currentSongKey != null) {
-            if (lastHandledSongKey != null && lastHandledSongKey != currentSongKey) {
-                if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
-                if (lyrics.isNotEmpty()) {
-                    lazyListState.scrollToItem(0, 0)
-                }
-            }
+        if (currentSongKey != null && lastHandledSongKey != currentSongKey) {
+            if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
             lastHandledSongKey = currentSongKey
         }
     }
@@ -347,8 +342,17 @@ fun LyricsView(
 
         val gapPx = with(density) { LYRICS_ITEM_GAP_DP.roundToPx() }
 
-        LaunchedEffect(playbackListIndex, anchorPx, keepAliveZonePx, isAutoScrollEnabled, activeLineIndices) {
-            if (!isAutoScrollEnabled || playbackListIndex < 0) return@LaunchedEffect
+        LaunchedEffect(
+            songId,
+            lyrics,
+            playbackListIndex,
+            anchorPx,
+            keepAliveZonePx,
+            isAutoScrollEnabled,
+            activeLineIndices,
+            lazyListState.firstVisibleItemIndex,
+        ) {
+            if (!isAutoScrollEnabled || playbackListIndex < 0 || lyrics.isEmpty()) return@LaunchedEffect
             if (!scrollInCode.value) {
                 try {
                     scrollInCode.value = true
@@ -363,8 +367,7 @@ fun LyricsView(
 
                     // If item is offscreen or unmeasured, scroll to it first so Compose measures it
                     if (blockItems.isEmpty()) {
-                        val estimatedHalfHeightPx = with(density) { 24.dp.roundToPx() }
-                        lazyListState.scrollToItem(playbackListIndex, -estimatedHalfHeightPx)
+                        lazyListState.scrollToItem(playbackListIndex, 0)
                         items = lazyListState.layoutInfo.visibleItemsInfo
                         blockItems = items.filter { it.index in blockListIndices }
                     }
@@ -419,11 +422,9 @@ fun LyricsView(
                     if (!isLrcSynced) {
                         val plainScrollState = rememberScrollState()
                         var lastHandledUnsyncedKey by rememberSaveable { mutableStateOf<String?>(null) }
-                        LaunchedEffect(currentSongKey) {
-                            if (currentSongKey != null) {
-                                if (lastHandledUnsyncedKey != null && lastHandledUnsyncedKey != currentSongKey) {
-                                    plainScrollState.scrollTo(0)
-                                }
+                        LaunchedEffect(currentSongKey, lyrics) {
+                            if (currentSongKey != null && (lastHandledUnsyncedKey == null || lastHandledUnsyncedKey != currentSongKey)) {
+                                plainScrollState.scrollTo(0)
                                 lastHandledUnsyncedKey = currentSongKey
                             }
                         }
