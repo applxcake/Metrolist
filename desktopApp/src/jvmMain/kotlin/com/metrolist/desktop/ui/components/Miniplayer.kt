@@ -446,12 +446,20 @@ private fun FocusModeMiniplayer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
-                            IconButton(onClick = { PlayerState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
+                            IconButton(
+                                onClick = { PlayerState.skipPrevious() },
+                                modifier = Modifier.size(40.dp),
+                                colors =
+                                    IconButtonDefaults.iconButtonColors(
+                                        containerColor = colorScheme.secondaryContainer,
+                                        contentColor = colorScheme.onSecondaryContainer,
+                                    ),
+                            ) {
                                 Icon(
                                     MetrolistIcons.Rounded.SkipPrevious,
                                     "Previous",
                                     modifier = Modifier.size(28.dp),
-                                    tint = Color.White,
+                                    tint = colorScheme.onSecondaryContainer,
                                 )
                             }
 
@@ -471,8 +479,21 @@ private fun FocusModeMiniplayer(
                                 }
                             }
 
-                            IconButton(onClick = { PlayerState.skipNext() }, modifier = Modifier.size(40.dp)) {
-                                Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(28.dp), tint = Color.White)
+                            IconButton(
+                                onClick = { PlayerState.skipNext() },
+                                modifier = Modifier.size(40.dp),
+                                colors =
+                                    IconButtonDefaults.iconButtonColors(
+                                        containerColor = colorScheme.secondaryContainer,
+                                        contentColor = colorScheme.onSecondaryContainer,
+                                    ),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Rounded.SkipNext,
+                                    "Next",
+                                    modifier = Modifier.size(28.dp),
+                                    tint = colorScheme.onSecondaryContainer,
+                                )
                             }
                         }
                     }

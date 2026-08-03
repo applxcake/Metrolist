@@ -45,6 +45,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -807,12 +808,17 @@ private fun VintageMiniPlayerContent(
             IconButton(
                 onClick = onSkipNext,
                 modifier = Modifier.testTag("mini_player_skip_next"),
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.next),
                     modifier = Modifier.size(28.dp),
-                    tint = contentColor,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
         }

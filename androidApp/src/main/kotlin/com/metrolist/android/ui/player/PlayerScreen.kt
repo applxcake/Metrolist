@@ -459,7 +459,10 @@ fun PlayerScreen(
     val (sideButtonContainerColor, sideButtonContentColor) =
         when (playerBackground) {
             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.LIQUID -> {
-                Pair(Color.White.copy(alpha = 0.2f), Color.White)
+                Pair(
+                    MaterialTheme.colorScheme.secondaryContainer,
+                    MaterialTheme.colorScheme.onSecondaryContainer,
+                )
             }
 
             PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> {

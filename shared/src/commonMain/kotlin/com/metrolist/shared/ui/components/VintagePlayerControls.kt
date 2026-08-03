@@ -154,12 +154,16 @@ fun VintagePlayerControls(
             IconButton(
                 onClick = { onSkipPrevious() },
                 enabled = enabled,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
                     modifier = Modifier.size(32.dp),
-                    tint = sideButtonColor,
                 )
             }
 
@@ -193,12 +197,16 @@ fun VintagePlayerControls(
             IconButton(
                 onClick = { onSkipNext() },
                 enabled = enabled,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = text.next,
                     modifier = Modifier.size(32.dp),
-                    tint = sideButtonColor,
                 )
             }
 
