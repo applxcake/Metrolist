@@ -416,7 +416,7 @@ class ExoMusicPlayer {
                     _currentPosition.value = player.currentPosition.coerceAtLeast(0L)
                     updateCrossfade(player)
                 }
-                delay(100.milliseconds)
+                delay(50.milliseconds)
             }
         }
     }

@@ -107,7 +107,7 @@ fun LyricsView(
     val textMeasurer = rememberTextMeasurer()
 
     var smoothPosition by remember { mutableStateOf(currentPosition) }
-    val lyricsPosition = lyricsPositionForOffset(smoothPosition + 100L, timingOffsetMs)
+    val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 
     var lastSamplePosition by remember { mutableStateOf(currentPosition) }
     var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
