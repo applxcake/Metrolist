@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,6 +13,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -228,11 +231,18 @@ internal fun InlineLyricsLine(
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin.Center
-                }.background(
-                    color = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
-                    shape = RoundedCornerShape(12.dp),
-                ).clip(RoundedCornerShape(12.dp))
-                .then(
+                }.then(
+                    if (isSelected) {
+                        Modifier
+                            .background(
+                                color = colorScheme.primary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            .clip(RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    },
+                ).then(
                     if (isInteractive) {
                         Modifier
                             .heightIn(min = 48.dp)
@@ -259,6 +269,8 @@ internal fun InlineLyricsLine(
                     val bgStart = bgWords?.firstOrNull()?.startTime
                     mainStart != null && bgStart != null && bgStart < mainStart
                 }
+            val expandFromPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
+            val shrinkTowardsPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
 
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
@@ -291,18 +303,32 @@ internal fun InlineLyricsLine(
             val bgContent: @Composable () -> Unit = {
                 //  Background/harmony vocal
                 if (hasBg && bgText.isNotBlank()) {
-                    val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
+                    val targetBgAlpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                    val animDuration = 360
+                    val fadeDuration = animDuration / 2
                     AnimatedVisibility(
                         visible = isActive || isSelectionMode,
                         enter =
-                            fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                            fadeIn(tween(fadeDuration, easing = FastOutSlowInEasing)) +
                                 expandVertically(
-                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    expandFrom = expandFromPos,
+                                    clip = false,
+                                ) +
+                                slideInVertically(
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
                                 ),
                         exit =
-                            fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                            fadeOut(tween(fadeDuration, easing = FastOutSlowInEasing)) +
                                 shrinkVertically(
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    shrinkTowards = shrinkTowardsPos,
+                                    clip = false,
+                                ) +
+                                slideOutVertically(
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
                                 ),
                     ) {
                         Box(
@@ -311,7 +337,10 @@ internal fun InlineLyricsLine(
                                     .padding(
                                         top = if (bgBeforeMain) 0.dp else bgMargin,
                                         bottom = if (bgBeforeMain) bgMargin else 0.dp,
-                                    ).graphicsLayer { alpha = targetBgAlpha },
+                                    ).graphicsLayer {
+                                        alpha = targetBgAlpha
+                                        clip = false
+                                    },
                         ) {
                             if (isWordAnimEnabled && distance <= 2 && bgWords.isNotEmpty()) {
                                 WordLevelLyrics(
@@ -451,18 +480,32 @@ internal fun InlineLyricsLine(
 
             val romanBgContent: @Composable () -> Unit = {
                 if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
-                    val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
+                    val targetBgAlpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                    val animDuration = 360
+                    val fadeDuration = animDuration / 2
                     AnimatedVisibility(
                         visible = isActive || isSelectionMode,
                         enter =
-                            fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                            fadeIn(tween(fadeDuration, easing = FastOutSlowInEasing)) +
                                 expandVertically(
-                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    expandFrom = expandFromPos,
+                                    clip = false,
+                                ) +
+                                slideInVertically(
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
                                 ),
                         exit =
-                            fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                            fadeOut(tween(fadeDuration, easing = FastOutSlowInEasing)) +
                                 shrinkVertically(
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    shrinkTowards = shrinkTowardsPos,
+                                    clip = false,
+                                ) +
+                                slideOutVertically(
+                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
                                 ),
                     ) {
                         Box(
@@ -470,7 +513,10 @@ internal fun InlineLyricsLine(
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
-                                    .graphicsLayer { alpha = targetBgAlpha },
+                                    .graphicsLayer {
+                                        alpha = targetBgAlpha
+                                        clip = false
+                                    },
                         ) {
                             if (distance <= 2 && isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
