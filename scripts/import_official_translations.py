@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Import compatible Android translations from the official Metrolist app."""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import subprocess
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET_DEFAULT = ROOT / "androidApp/src/main/res/values/strings.xml"
+TARGET_RESOURCES = TARGET_DEFAULT.parent.parent
+ATTRIBUTION = ROOT / "TRANSLATION_ATTRIBUTION.md"
+GENERATED_MARKER = "Imported from the official Metrolist Android translations."
+
+# These resources kept their meaning while their English wording changed slightly.
+COMPATIBLE_CHANGED_RESOURCES = {
+    "mood_and_genres": (
+        "Mood and Genres",
+        "Moods and genres",
+    ),
+}
+
+# These KMP resources replaced official-app keys without changing their English text.
+RENAMED_RESOURCES = {
+    "music_player": "widget_music_player",
+    "appearance": "appearance_title",
+    "theme": "appearance_theme",
+    "player": "appearance_player",
+    "left": "lyrics_text_position_left",
+    "center": "lyrics_text_position_center",
+    "right": "lyrics_text_position_right",
+    "default_": "ai_deepl_formality_default",
+    "misc": "appearance_misc",
+    "default_open_tab": "appearance_default_open_tab",
+    "content": "settings_content_title",
+    "login_failed": "scrobble_login_failed",
+    "system_default": "app_font_system",
+    "player_and_audio": "player_settings_title",
+    "privacy": "privacy_settings_title",
+    "backup_restore": "backup_restore_title",
+}
+
+
+def resource_map(path: Path) -> tuple[ElementTree.Element, dict[str, ElementTree.Element]]:
+    root = ElementTree.parse(path).getroot()
+    resources: dict[str, ElementTree.Element] = {}
+    for element in root:
+        name = element.attrib.get("name")
+        if not name:
+            continue
+        if name in resources:
+            raise ValueError(f"Duplicate resource {name!r} in {path}")
+        resources[name] = element
+    return root, resources
+
+
+def signature(element: ElementTree.Element) -> tuple[object, ...]:
+    attributes = tuple(
+        sorted(
+            (name, value)
+            for name, value in element.attrib.items()
+            if name not in {"name", "translatable"}
+        )
+    )
+    children = tuple((child.tail or "", signature(child)) for child in element)
+    return element.tag, attributes, element.text or "", children
+
+
+def text(element: ElementTree.Element) -> str:
+    return "".join(element.itertext()).strip()
+
+
+def source_revision(source_root: Path) -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=source_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return "unknown revision"
+
+
+def compatible_direct_resources(
+    source: dict[str, ElementTree.Element],
+    target: dict[str, ElementTree.Element],
+) -> set[str]:
+    compatible = {
+        name
+        for name in source.keys() & target.keys()
+        if signature(source[name]) == signature(target[name])
+        and target[name].attrib.get("translatable") != "false"
+    }
+    for name, (expected_source, expected_target) in COMPATIBLE_CHANGED_RESOURCES.items():
+        if text(source[name]) != expected_source or text(target[name]) != expected_target:
+            raise ValueError(f"Review changed resource {name!r} before importing it")
+        compatible.add(name)
+    return compatible
+
+
+def validate_renames(
+    source: dict[str, ElementTree.Element],
+    target: dict[str, ElementTree.Element],
+) -> None:
+    for source_name, target_name in RENAMED_RESOURCES.items():
+        if signature(source[source_name]) != signature(target[target_name]):
+            raise ValueError(
+                f"Resource rename {source_name!r} -> {target_name!r} no longer has matching content"
+            )
+        if target[target_name].attrib.get("translatable") == "false":
+            raise ValueError(f"Renamed target {target_name!r} is not translatable")
+
+
+def render_locale(
+    locale_resources: dict[str, ElementTree.Element],
+    target_root: ElementTree.Element,
+    compatible_direct: set[str],
+    revision: str,
+) -> tuple[str, int]:
+    translated_by_target: dict[str, ElementTree.Element] = {}
+    for name in compatible_direct:
+        if name in locale_resources:
+            translated_by_target[name] = locale_resources[name]
+    for source_name, target_name in RENAMED_RESOURCES.items():
+        if source_name in locale_resources and target_name not in translated_by_target:
+            translated_by_target[target_name] = locale_resources[source_name]
+
+    output_root = ElementTree.Element("resources")
+    for target_element in target_root:
+        name = target_element.attrib.get("name")
+        if name not in translated_by_target:
+            continue
+        translated = copy.deepcopy(translated_by_target[name])
+        translated.attrib["name"] = name
+        output_root.append(translated)
+
+    ElementTree.indent(output_root, space="    ")
+    body = ElementTree.tostring(
+        output_root,
+        encoding="unicode",
+        short_empty_elements=False,
+    )
+    header = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        f"<!-- {GENERATED_MARKER} -->\n"
+        f"<!-- Source revision: {revision} -->\n"
+        "<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->\n"
+    )
+    return header + body + "\n", len(output_root)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=ROOT.parent / "Metrolist",
+        help="path to the official Metrolist repository",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify that committed locale files match the import",
+    )
+    args = parser.parse_args()
+
+    source_root = args.source.resolve()
+    source_default = source_root / "app/src/main/res/values/strings.xml"
+    source_resources_root = source_default.parent.parent
+    if not source_default.is_file():
+        parser.error(f"official app resources not found at {source_default}")
+
+    target_root, target_resources = resource_map(TARGET_DEFAULT)
+    _, source_resources = resource_map(source_default)
+    compatible_direct = compatible_direct_resources(source_resources, target_resources)
+    validate_renames(source_resources, target_resources)
+    revision = source_revision(source_root)
+    if revision not in ATTRIBUTION.read_text(encoding="utf-8"):
+        parser.error(
+            f"source revision {revision} is not recorded in {ATTRIBUTION.name}; "
+            "update the attribution before importing"
+        )
+
+    expected_paths: set[Path] = set()
+    imported_resources = 0
+    for source_path in sorted(source_resources_root.glob("values-*/strings.xml")):
+        _, locale_resources = resource_map(source_path)
+        rendered, count = render_locale(
+            locale_resources,
+            target_root,
+            compatible_direct,
+            revision,
+        )
+        if count == 0:
+            continue
+        target_path = TARGET_RESOURCES / source_path.parent.name / "strings.xml"
+        expected_paths.add(target_path)
+        imported_resources += count
+        if args.check:
+            if not target_path.is_file() or target_path.read_text(encoding="utf-8") != rendered:
+                print(f"Out of date: {target_path.relative_to(ROOT)}")
+                return 1
+        else:
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_text(rendered, encoding="utf-8")
+
+    for target_path in TARGET_RESOURCES.glob("values-*/strings.xml"):
+        if target_path in expected_paths:
+            continue
+        existing = target_path.read_text(encoding="utf-8")
+        if GENERATED_MARKER not in existing:
+            continue
+        if args.check:
+            print(f"Stale generated locale: {target_path.relative_to(ROOT)}")
+            return 1
+        target_path.unlink()
+        if not any(target_path.parent.iterdir()):
+            target_path.parent.rmdir()
+
+    action = "Verified" if args.check else "Imported"
+    print(
+        f"{action} {imported_resources} translated resources across "
+        f"{len(expected_paths)} locales from {revision}."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -43,7 +43,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.AboutCommunityLinkKind
 import com.metrolist.shared.ui.screens.AboutContent
 import com.metrolist.shared.ui.screens.AboutContributor
-import com.metrolist.shared.ui.screens.AboutContributors
 import com.metrolist.shared.ui.screens.AboutScreenText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -133,10 +132,8 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
             lyricsUiServicesRole = stringResource(R.string.credits_lyrics_ui_services),
             androidDesignerRole = stringResource(R.string.credits_android_designer),
             wearOsDesignerRole = stringResource(R.string.credits_wearos_designer),
-            openWebsite = stringResource(R.string.open_website),
             openGithubProfile = stringResource(R.string.open_github_profile),
             sponsorDeveloper = stringResource(R.string.sponsor_developer),
-            supportDevelopment = stringResource(R.string.sponsor_android_development),
             discord = stringResource(R.string.brand_discord),
             telegram = stringResource(R.string.brand_telegram),
             viewRepository = stringResource(R.string.credits_view_repo),
@@ -201,7 +198,6 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     .firstOrNull()
                     ?.uppercase() ?: stringResource(R.string.unknown),
             logo = painterResource(R.drawable.ic_launcher_monochrome),
-            leadDeveloper = AboutContributors.androidLead,
             onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
             modifier = Modifier.padding(paddingValues),
             contentPadding = PaddingValues(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 24.dp + miniPlayerInset),

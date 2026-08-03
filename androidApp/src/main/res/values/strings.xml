@@ -239,7 +239,7 @@
     <string name="image_cache">Image Cache</string>
     <string name="song_cache">Song Cache</string>
     <string name="unlimited">Unlimited</string>
-    <string name="clear_all_downloads">Clear all download</string>
+    <string name="clear_all_downloads">Clear all downloads</string>
     <string name="clear_all_downloads_dialog">Are you sure you want to remove all downloaded audio files?</string>
     <string name="max_image_cache_size">Max image cache size</string>
     <string name="clear_image_cache">Clear image cache</string>

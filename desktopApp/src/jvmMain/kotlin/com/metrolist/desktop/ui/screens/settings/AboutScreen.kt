@@ -14,7 +14,6 @@ import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.generated.resources.logo
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.ui.screens.AboutContent
-import com.metrolist.shared.ui.screens.AboutContributors
 import com.metrolist.shared.ui.screens.AboutScreenText
 import org.jetbrains.compose.resources.painterResource
 
@@ -34,10 +33,8 @@ private val aboutScreenText =
         lyricsUiServicesRole = "Lyrics UI and services",
         androidDesignerRole = "Android designer",
         wearOsDesignerRole = "Wear OS designer",
-        openWebsite = "Open website",
         openGithubProfile = "Open GitHub profile",
         sponsorDeveloper = "Sponsor developer",
-        supportDevelopment = "Support the development",
         discord = "Discord",
         telegram = "Telegram",
         viewRepository = "View Repository",
@@ -55,7 +52,6 @@ fun AboutScreen(colorScheme: ColorScheme) {
         version = BuildConfig.APP_VERSION,
         platformLabel = "DESKTOP",
         logo = painterResource(Res.drawable.logo),
-        leadDeveloper = AboutContributors.desktopLead,
         onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
         colorScheme = colorScheme,
         contentPadding = PaddingValues(32.dp),

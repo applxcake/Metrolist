@@ -228,6 +228,8 @@ Rebranded distributions that closely mirror Metrolist’s codebase are discourag
 
 <h3>Thank you very much. Every translation makes Metrolist a little more accessible to someone, somewhere in the world!</h3>
 
+Bundled translation sources, contributor records, and licensing are documented in [Translation Attribution](TRANSLATION_ATTRIBUTION.md).
+
 </div>
 
 ---

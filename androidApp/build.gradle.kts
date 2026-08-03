@@ -45,8 +45,6 @@ android {
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
         versionName = appVersion
 
-        androidResources.localeFilters += listOf("en")
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 

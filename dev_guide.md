@@ -375,6 +375,9 @@ androidApp/src/main/res/values/strings.xml
 
 **Do not** modify other language files (translations are managed separately).
 
+Imported Android locale files are generated with `python3 scripts/import_official_translations.py`.
+Update `TRANSLATION_ATTRIBUTION.md` to the source revision before refreshing them.
+
 ### Adding Desktop-Specific Code
 
 Place desktop-specific code in:

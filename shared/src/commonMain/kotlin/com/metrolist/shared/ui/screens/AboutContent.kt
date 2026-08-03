@@ -17,24 +17,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
@@ -43,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -127,6 +118,7 @@ object AboutContributors {
                 websiteUrl = "https://lamp.delivery",
                 sponsorUrl = "https://github.com/sponsors/l6t9",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+                favoriteSongVideoId = "sXFdPQdk8Xw",
             ),
             AboutContributor(
                 name = "Adriel O'Connel",
@@ -136,17 +128,18 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
                 favoriteSongVideoId = "m2zUrruKjDQ",
             ),
-            AboutContributor(
-                name = "Omar",
-                role = AboutContributorRole.ANDROID_DEVELOPMENT,
-                githubHandle = "omardotdev",
-                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
-            ),
+            //AboutContributor(
+            //    name = "Omar",
+            //    role = AboutContributorRole.ANDROID_DEVELOPMENT,
+            //    githubHandle = "omardotdev",
+            //    avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+            //),
             AboutContributor(
                 name = "İsot",
                 role = AboutContributorRole.DESKTOP_DEVELOPMENT,
                 githubHandle = "isotjs",
                 avatarShape = AboutAvatarShape.GEM,
+                favoriteSongVideoId = "z55_aDeDykk",
             ),
             AboutContributor(
                 name = "Tryfle",
@@ -165,12 +158,15 @@ object AboutContributors {
                 name = "AlexxBytes",
                 role = AboutContributorRole.WINDOWS_DEVELOPMENT,
                 githubHandle = "alexxbytes",
+                sponsorUrl = "https://github.com/sponsors/alexxbytes",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
+                favoriteSongVideoId = "kmioyMNkgx4",
             ),
             AboutContributor(
                 name = "Ibra Al Tabian",
                 role = AboutContributorRole.LYRICS_UI_SERVICES,
                 githubHandle = "ibratabian17",
+                sponsorUrl = "https://ko-fi.com/ibratabian17",
                 avatarShape = AboutAvatarShape.SUNNY,
             ),
             AboutContributor(
@@ -178,6 +174,7 @@ object AboutContributors {
                 role = AboutContributorRole.ANDROID_DESIGNER,
                 githubHandle = "showtc",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                favoriteSongVideoId = "3m6NBnqLc-g",
             ),
             AboutContributor(
                 name = "YouGames",
@@ -187,9 +184,6 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.BURST,
             ),
         )
-
-    val androidLead: AboutContributor = all.first { it.role == AboutContributorRole.ANDROID_LEAD }
-    val desktopLead: AboutContributor = all.first { it.role == AboutContributorRole.DESKTOP_LEAD }
 }
 
 enum class AboutCommunityLinkKind {
@@ -227,10 +221,8 @@ data class AboutScreenText(
     val lyricsUiServicesRole: String,
     val androidDesignerRole: String,
     val wearOsDesignerRole: String,
-    val openWebsite: String,
     val openGithubProfile: String,
     val sponsorDeveloper: String,
-    val supportDevelopment: String,
     val discord: String,
     val telegram: String,
     val viewRepository: String,
@@ -261,7 +253,6 @@ data class AboutScreenText(
         }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutContent(
     text: AboutScreenText,
@@ -269,7 +260,6 @@ fun AboutContent(
     version: String,
     platformLabel: String,
     logo: Painter,
-    leadDeveloper: AboutContributor,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
@@ -303,21 +293,10 @@ fun AboutContent(
             colorScheme = colorScheme,
         )
 
-        Spacer(Modifier.height(24.dp))
-
-        LeadDeveloperCard(
-            contributor = leadDeveloper,
-            text = text,
-            colorScheme = colorScheme,
-            onOpenUrl = onOpenUrl,
-            avatarError = avatarError,
-            onAvatarClick = onContributorAvatarClick?.let { callback -> { callback(leadDeveloper) } },
-        )
-
         Spacer(Modifier.height(32.dp))
 
         ContributorsSection(
-            contributors = AboutContributors.all.filterNot { it == leadDeveloper },
+            contributors = AboutContributors.all,
             text = text,
             colorScheme = colorScheme,
             onOpenUrl = onOpenUrl,
@@ -402,143 +381,6 @@ private fun InfoBadge(
             fontWeight = FontWeight.Bold,
             color = contentColor,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun LeadDeveloperCard(
-    contributor: AboutContributor,
-    text: AboutScreenText,
-    colorScheme: ColorScheme,
-    onOpenUrl: (String) -> Unit,
-    avatarError: Painter?,
-    onAvatarClick: (() -> Unit)?,
-) {
-    ElevatedCard(
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainerHigh),
-    ) {
-        Column(Modifier.padding(24.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ContributorAvatar(
-                    contributor = contributor,
-                    sizeDp = 110,
-                    error = avatarError,
-                    onClick = onAvatarClick,
-                )
-                Column(verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = contributor.name,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Black,
-                        color = colorScheme.onSurface,
-                        lineHeight = 38.sp,
-                        letterSpacing = (-0.5).sp,
-                    )
-                    Text(
-                        text = text.roleLabel(contributor.role),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            DeveloperSocials(contributor, text, onOpenUrl)
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = { contributor.sponsorUrl?.let(onOpenUrl) },
-                enabled = contributor.sponsorUrl != null,
-                modifier = Modifier.fillMaxWidth(),
-                shape = CircleShape,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary,
-                    ),
-            ) {
-                Icon(MetrolistIcons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(text.supportDevelopment, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DeveloperSocials(
-    contributor: AboutContributor,
-    text: AboutScreenText,
-    onOpenUrl: (String) -> Unit,
-) {
-    ButtonGroup(
-        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-    ) {
-        customItem(
-            buttonGroupContent = {
-                FilledTonalButton(
-                    onClick = { contributor.websiteUrl?.let(onOpenUrl) },
-                    enabled = contributor.websiteUrl != null,
-                    shapes =
-                        ButtonDefaults.shapes(
-                            shape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                            pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
-                        ),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(MetrolistIcons.Outlined.Language, contentDescription = text.openWebsite)
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    leadingIcon = { Icon(MetrolistIcons.Outlined.Language, contentDescription = null) },
-                    text = { Text(text.openWebsite) },
-                    enabled = contributor.websiteUrl != null,
-                    onClick = {
-                        contributor.websiteUrl?.let(onOpenUrl)
-                        menuState.dismiss()
-                    },
-                )
-            },
-        )
-        customItem(
-            buttonGroupContent = {
-                FilledTonalButton(
-                    onClick = { contributor.githubUrl?.let(onOpenUrl) },
-                    enabled = contributor.githubUrl != null,
-                    shapes =
-                        ButtonDefaults.shapes(
-                            shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                            pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
-                        ),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(MetrolistIconsBrand.Github, contentDescription = text.openGithubProfile)
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    leadingIcon = { Icon(MetrolistIconsBrand.Github, contentDescription = null) },
-                    text = { Text(text.openGithubProfile) },
-                    enabled = contributor.githubUrl != null,
-                    onClick = {
-                        contributor.githubUrl?.let(onOpenUrl)
-                        menuState.dismiss()
-                    },
-                )
-            },
         )
     }
 }
