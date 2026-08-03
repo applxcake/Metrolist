@@ -502,6 +502,7 @@
     <!-- Translators: Title of the Lyrics settings screen. -->
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics sources</string>
+    <string name="sources">Sources</string>
     <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
     <string name="lyrics_provider_better_lyrics_description">Word-synced TTML with singer roles, background vocals, and transliterations when available.</string>
     <string name="lyrics_provider_unison_description">Crowdsourced source matching by YouTube ID or metadata that can return word-synced, line-synced, or plain lyrics.</string>

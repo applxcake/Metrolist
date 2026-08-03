@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -29,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -68,6 +72,7 @@ import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.utils.ShowOffsetDialog
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -89,8 +94,13 @@ fun LyricsMenu(
     volume: Float = 1f,
     lyricsOffsetMs: Int = 0,
     manualAiTranslationEnabled: Boolean = false,
+    providerResults: List<LyricsProviderResult> = emptyList(),
+    isProviderResultsLoading: Boolean = false,
+    providerResultsError: String? = null,
     onDismiss: () -> Unit,
-    onRefetchLyrics: (() -> Unit)? = null,
+    onRefetchLyrics: ((title: String?, artist: String?) -> Unit)? = null,
+    onLoadProviderResults: ((title: String?, artist: String?) -> Unit)? = null,
+    onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
     onLyricsOffsetChange: ((Int) -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
@@ -109,6 +119,7 @@ fun LyricsMenu(
     var showOffsetDialog by rememberSaveable { mutableStateOf(false) }
     var pendingOffsetMs by remember(lyricsOffsetMs) { mutableStateOf(lyricsOffsetMs) }
     var pendingOffsetValid by rememberSaveable { mutableStateOf(true) }
+    var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
     // Toggle states
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
@@ -168,6 +179,76 @@ fun LyricsMenu(
         )
     }
 
+    // --- Choose Lyrics / Sources Dialog ---
+    if (showProviderDialog) {
+        AlertDialog(
+            onDismissRequest = { showProviderDialog = false },
+            title = { Text(stringResource(R.string.choose_lyrics)) },
+            text = {
+                when {
+                    isProviderResultsLoading -> {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    providerResults.isEmpty() -> {
+                        Text(
+                            text = providerResultsError ?: stringResource(R.string.no_lyrics_provider_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    else -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            providerResults.forEach { result ->
+                                Card(
+                                    onClick = {
+                                        onSelectProviderResult?.invoke(result)
+                                        showProviderDialog = false
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors =
+                                        CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        ),
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = result.providerName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text =
+                                                result.timingKind.name
+                                                    .lowercase()
+                                                    .replace('_', ' '),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
     // --- Main Bottom Sheet ---
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -210,7 +291,7 @@ fun LyricsMenu(
                 )
             }
 
-            // Action row: Edit, Refetch, Search
+            // Action row: Edit, Refetch, Sources
             item {
                 PlayerMenuPrimaryActions(
                     actions =
@@ -230,17 +311,25 @@ fun LyricsMenu(
                                     icon = MetrolistIcons.Outlined.Cached,
                                     title = stringResource(R.string.refetch),
                                     onClick = {
-                                        refetch()
+                                        refetch(null, null)
                                     },
                                 )
                             },
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Search,
-                                title = stringResource(R.string.search),
-                                onClick = {
-                                    // Search is now inline at the bottom
-                                },
-                            ),
+                            onLoadProviderResults?.let { loadProviders ->
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Search,
+                                    title = stringResource(R.string.sources),
+                                    onClick = {
+                                        val customTitle = titleFieldState.text.toString().trim()
+                                        val customArtist = artistFieldState.text.toString().trim()
+                                        loadProviders(
+                                            customTitle.ifEmpty { null },
+                                            customArtist.ifEmpty { null },
+                                        )
+                                        showProviderDialog = true
+                                    },
+                                )
+                            },
                         ),
                 )
             }
@@ -517,7 +606,12 @@ fun LyricsMenu(
                             Button(
                                 onClick = {
                                     // Trigger refetch with custom terms
-                                    onRefetchLyrics?.invoke()
+                                    val customTitle = titleFieldState.text.toString().trim()
+                                    val customArtist = artistFieldState.text.toString().trim()
+                                    onRefetchLyrics?.invoke(
+                                        customTitle.ifEmpty { null },
+                                        customArtist.ifEmpty { null },
+                                    )
                                     onDismiss()
                                 },
                                 modifier = Modifier.weight(1f),

@@ -1248,6 +1248,9 @@ fun PlayerScreen(
                     lyricsOffsetMs = uiState.lyricsOffsetMs,
                     manualAiTranslationEnabled =
                         uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
+                    providerResults = uiState.lyricsProviderResults,
+                    isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
+                    providerResultsError = uiState.lyricsProviderResultsError,
                     onDismiss = { showLyricsMenu = false },
                     onManualAiTranslationChange = { enabled ->
                         currentSong?.let { song ->
@@ -1263,12 +1266,12 @@ fun PlayerScreen(
                             )
                         }
                     },
-                    onRefetchLyrics = {
+                    onRefetchLyrics = { customTitle, customArtist ->
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
                                 songId = song.id,
-                                title = song.title,
-                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
+                                artist = customArtist?.takeIf { it.isNotBlank() } ?: (song.artists.firstOrNull()?.name ?: "Unknown"),
                                 duration = song.duration,
                                 album = song.album,
                                 providerOrder = Settings.shared.lyricsProviderOrder,
@@ -1276,6 +1279,24 @@ fun PlayerScreen(
                                 skipCache = true,
                                 forceAiTranslation = uiState.manualAiTranslationEnabled,
                             )
+                        }
+                    },
+                    onLoadProviderResults = { customTitle, customArtist ->
+                        currentSong?.let { song ->
+                            viewModel.loadLyricsProviderResults(
+                                songId = song.id,
+                                title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
+                                artist = customArtist?.takeIf { it.isNotBlank() } ?: (song.artists.firstOrNull()?.name ?: "Unknown"),
+                                duration = song.duration,
+                                album = song.album,
+                                providerOrder = Settings.shared.lyricsProviderOrder,
+                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                            )
+                        }
+                    },
+                    onSelectProviderResult = { result ->
+                        currentSong?.let { song ->
+                            viewModel.selectLyricsProviderResult(song.id, result)
                         }
                     },
                     onLyricsOffsetChange = { offsetMs ->
