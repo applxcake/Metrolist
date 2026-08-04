@@ -32,4 +32,32 @@ class LyricsRomanizerTest {
 
             assertEquals("nǐ hǎo，shì jiè！", result)
         }
+
+    @Test
+    fun romanizesJapaneseKanjiAndKanaWithKuromoji() =
+        runBlocking {
+            val result =
+                LyricsRomanizer.romanize(
+                    fullText = "君のことが好き",
+                    line = "君のことが好き",
+                    enabledLanguages = setOf("Japanese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("kimi no koto ga suki", result)
+        }
+
+    @Test
+    fun romanizesJapaneseKanaOnlyWithKuromoji() =
+        runBlocking {
+            val result =
+                LyricsRomanizer.romanize(
+                    fullText = "こんにちは",
+                    line = "こんにちは",
+                    enabledLanguages = setOf("Japanese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("konnichiwa", result)
+        }
 }

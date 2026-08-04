@@ -99,6 +99,42 @@ object LyricsRomanizer {
             "りゃ" to "rya",
             "りゅ" to "ryu",
             "りょ" to "ryo",
+            "ぎゃ" to "gya",
+            "ぎゅ" to "gyu",
+            "ぎょ" to "gyo",
+            "じゃ" to "ja",
+            "じゅ" to "ju",
+            "じょ" to "jo",
+            "ぢゃ" to "ja",
+            "ぢゅ" to "ju",
+            "ぢょ" to "jo",
+            "びゃ" to "bya",
+            "びゅ" to "byu",
+            "びょ" to "byo",
+            "ぴゃ" to "pya",
+            "ぴゅ" to "pyu",
+            "ぴょ" to "pyo",
+            "ふぁ" to "fa",
+            "ふぃ" to "fi",
+            "ふぇ" to "fe",
+            "ふぉ" to "fo",
+            "てぃ" to "ti",
+            "でぃ" to "di",
+            "とぅ" to "tu",
+            "どぅ" to "du",
+            "うぃ" to "wi",
+            "うぇ" to "we",
+            "うぉ" to "wo",
+            "ゔぁ" to "va",
+            "ゔぃ" to "vi",
+            "ゔ" to "v",
+            "ゔぇ" to "ve",
+            "ゔぉ" to "vo",
+            "ぁ" to "a",
+            "ぃ" to "i",
+            "ぅ" to "u",
+            "ぇ" to "e",
+            "ぉ" to "o",
         )
 
     private val cyrillic =
@@ -345,7 +381,7 @@ object LyricsRomanizer {
     fun romanizeIsolatedWord(text: String): String {
         if (text.isBlank()) return text
         val raw = when {
-            text.any { it in '\u3040'..'\u30ff' } -> romanizeKana(text)
+            text.any { it in '\u3040'..'\u30ff' } -> romanizeJapanese(text)
             text.any { it in '\u3400'..'\u9fff' } -> romanizeMandarin(text)
             text.any { it in '\uac00'..'\ud7a3' } -> romanizeHangul(text)
             text.any { it in '\u0900'..'\u097f' } -> transliterate(text, devanagari)
@@ -364,12 +400,17 @@ object LyricsRomanizer {
     ): String? =
         withContext(Dispatchers.Default) {
             val detectionText = if (cyrillicByLine) line else fullText
+            val hasKana = line.any { it in '\u3040'..'\u30ff' }
+            val hasCjk = line.any { it in '\u3400'..'\u9fff' }
+            val isJapanese = "Japanese" in enabledLanguages && (hasKana || (hasCjk && "Chinese" !in enabledLanguages))
+            val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
+
             when {
-                "Japanese" in enabledLanguages && line.any { it in '\u3040'..'\u30ff' } -> {
-                    romanizeKana(line)
+                isJapanese -> {
+                    romanizeJapanese(line)
                 }
 
-                "Chinese" in enabledLanguages && line.any { it in '\u3400'..'\u9fff' } -> {
+                isChinese -> {
                     romanizeMandarin(line)
                 }
 
@@ -410,8 +451,10 @@ object LyricsRomanizer {
             val detectionText = if (cyrillicByLine) line else fullText
             val lineRoman = romanize(fullText, line, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
-            val isJapanese = "Japanese" in enabledLanguages && line.any { it in '\u3040'..'\u30ff' }
-            val isChinese = !isJapanese && "Chinese" in enabledLanguages && line.any { it in '\u3400'..'\u9fff' }
+            val hasKana = line.any { it in '\u3040'..'\u30ff' }
+            val hasCjk = line.any { it in '\u3400'..'\u9fff' }
+            val isJapanese = "Japanese" in enabledLanguages && (hasKana || (hasCjk && "Chinese" !in enabledLanguages))
+            val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
             val isKorean = "Korean" in enabledLanguages && line.any { it in '\uac00'..'\ud7a3' }
             val isHindi = "Hindi" in enabledLanguages && line.any { it in '\u0900'..'\u097f' }
             val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
@@ -419,7 +462,7 @@ object LyricsRomanizer {
 
             fun romanizeWord(text: String): String =
                 when {
-                    isJapanese -> romanizeKana(text)
+                    isJapanese -> romanizeJapanese(text)
                     isChinese -> romanizeMandarin(text)
                     isKorean -> romanizeHangul(text)
                     isHindi -> transliterate(text, devanagari)
@@ -599,7 +642,7 @@ object LyricsRomanizer {
             for (char in text) append(map[char] ?: char)
         }.replace(Regex("\\s+([,.!?;:])"), "$1")
 
-    private fun romanizeKana(text: String): String {
+    internal fun romanizeKana(text: String): String {
         val normalized =
             text
                 .map { char ->
@@ -608,6 +651,12 @@ object LyricsRomanizer {
         return buildString(normalized.length * 2) {
             var index = 0
             while (index < normalized.length) {
+                if (normalized[index] == 'ー') {
+                    val lastVowel = lastOrNull()?.lowercaseChar()?.takeIf { it in "aeiou" }
+                    if (lastVowel != null) append(lastVowel)
+                    index++
+                    continue
+                }
                 if (normalized[index] == 'っ') {
                     val next =
                         normalized

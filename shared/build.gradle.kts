@@ -72,6 +72,8 @@ kotlin {
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
 
+                implementation(libs.kuromoji.ipadic)
+
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
