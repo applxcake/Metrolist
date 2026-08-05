@@ -79,6 +79,7 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -265,13 +266,19 @@ private fun ExpressiveSidebarSearchFAB(
 
     LaunchedEffect(isMenuOpen) {
         if (isMenuOpen) {
+            UiState.isTextInputFocused = true
             delay(50)
             focusRequester.requestFocus()
         } else {
+            UiState.isTextInputFocused = false
             queryText = ""
             selectedIndex = -1
             SearchState.onQueryChange("")
         }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { UiState.isTextInputFocused = false }
     }
 
     LaunchedEffect(selectedIndex) {
