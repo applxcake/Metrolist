@@ -295,7 +295,7 @@ class HomeViewModel(
                 // API home cards omit some local status fields; preserve them when the song is cached.
                 val homeSections = BlockedContent.filterSections(homePageData.sections)
                 val sections =
-                    (homeSections + exploreMoodSections.filter { moodSection -> homeSections.none(HomeSection::isMoodAndGenresSection) })
+                    (homeSections + exploreMoodSections)
                         .map { section ->
                             section.copy(
                                 items =
@@ -931,7 +931,7 @@ class HomeViewModel(
             section.items.filterIsInstance<BrowseItem>().map { item ->
                 Genre(item.title, item.id, item.thumbnail, item.params)
             }
-        }
+        }.distinctBy { it.id to it.params }
     }
 
     private fun findSimilarRecommendations(sections: List<HomeSection>): List<SimilarRecommendation> =

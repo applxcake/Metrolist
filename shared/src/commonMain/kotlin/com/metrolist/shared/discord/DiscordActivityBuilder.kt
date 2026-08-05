@@ -116,7 +116,7 @@ object DiscordActivityBuilder {
                 albumId,
             )
         } else {
-            activityName?.takeIf { it.isNotEmpty() } ?: artistName
+            activityName?.takeIf { it.isNotEmpty() } ?: songTitle
         }
 
         return DiscordActivity(

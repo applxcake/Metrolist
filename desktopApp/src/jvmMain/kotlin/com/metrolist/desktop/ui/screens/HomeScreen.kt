@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,6 +104,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 private enum class HomeShelfStyle {
     CAROUSEL,
     SONG_GRID,
+    MOOD_AND_GENRES,
 }
 
 private data class HomeShelf(
@@ -177,6 +179,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                     when (shelf.style) {
                         HomeShelfStyle.CAROUSEL -> CarouselSection(shelf, colorScheme, index)
                         HomeShelfStyle.SONG_GRID -> SongsGridSection(shelf, colorScheme, index)
+                        HomeShelfStyle.MOOD_AND_GENRES -> MoodAndGenresSection(shelf, colorScheme, index)
                     }
                 }
 
@@ -253,7 +256,7 @@ private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewMode
             "moods",
             "Mood and genres",
             state.moodsAndGenres.map { BrowseItem(it.id, it.name, it.thumbnail, it.params) },
-            HomeShelfStyle.CAROUSEL,
+            HomeShelfStyle.MOOD_AND_GENRES,
             browse("FEmusic_moods_and_genres"),
         )
         state.similarRecommendations.forEachIndexed { index, recommendation ->
@@ -635,6 +638,84 @@ private fun SongsGridSection(
         items(shelf.items, key = { "${shelf.key}_${it.id}" }) { item ->
             Box(Modifier.width(280.dp)) {
                 YTListItem(item, colorScheme) { openHomeItem(item, songs) }
+            }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun MoodAndGenresSection(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
+    val browseItems = remember(shelf.items) { shelf.items.filterIsInstance<BrowseItem>() }
+    val state = HomeState.rememberGridState("mood_${shelf.key}_$index")
+
+    NavigationTitle(
+        title = shelf.title,
+        onClick =
+            shelf.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
+            },
+    )
+
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(4),
+        state = state,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(223.dp)
+            .horizontalWheelScroll(state),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        contentPadding = PaddingValues(horizontal = 32.dp),
+    ) {
+        items(
+            count = browseItems.size,
+            key = { index -> "${shelf.key}_${browseItems[index].id}_${browseItems[index].params.orEmpty()}" },
+        ) { index ->
+            val genre = browseItems[index]
+            val outerRadius = 12.dp
+            val innerRadius = 5.dp
+            val isEvenRow = (index / 4) % 2 == 0
+            val shape = if (isEvenRow) {
+                RoundedCornerShape(
+                    topStart = outerRadius,
+                    topEnd = innerRadius,
+                    bottomEnd = innerRadius,
+                    bottomStart = outerRadius,
+                )
+            } else {
+                RoundedCornerShape(
+                    topStart = innerRadius,
+                    topEnd = outerRadius,
+                    bottomEnd = outerRadius,
+                    bottomStart = innerRadius,
+                )
+            }
+            Surface(
+                onClick = { openHomeItem(genre, emptyList()) },
+                modifier = Modifier
+                    .width(185.dp)
+                    .fillMaxHeight(),
+                shape = shape,
+                color = colorScheme.secondaryContainer,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = genre.title,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
