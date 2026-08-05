@@ -130,13 +130,20 @@ class DiscordGateway(
     }
 
     fun identify(token: String) {
+        val osName = System.getProperty("os.name").lowercase()
+        val (os, browser, device) = when {
+            osName.contains("win") -> Triple("Windows", "Discord Windows", "Metrolist Desktop")
+            osName.contains("mac") -> Triple("Mac OS X", "Discord Mac", "Metrolist Desktop")
+            osName.contains("linux") -> Triple("Linux", "Discord Linux", "Metrolist Desktop")
+            else -> Triple("Android", "Discord Android", appId)
+        }
         val d = buildJsonObject {
             put("token", token)
             put("intents", 0)
             put("properties", buildJsonObject {
-                put("os", "android")
-                put("browser", "Discord Android")
-                put("device", appId)
+                put("os", os)
+                put("browser", browser)
+                put("device", device)
             })
             put("compress", false)
         }
