@@ -49,6 +49,7 @@ fun rememberSmoothLyricsPosition(
 
         var lastFrameTime = -1L
         var estimate = lastSamplePosition.toDouble()
+        var lastCorrectedSampleTimeMs = lastSampleTimeMs
         while (true) {
             withFrameMillis { frameTime ->
                 if (lastFrameTime == -1L) lastFrameTime = frameTime
@@ -58,19 +59,17 @@ fun rememberSmoothLyricsPosition(
                 val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
                 estimate += dtMs * speed
 
-                val now = MetrolistClock.nowMs()
-                val staleGraceMs = 150L
-                val elapsedForExtrapolation = (now - lastSampleTimeMs).coerceIn(0L, staleGraceMs)
-                val extrapolatedReal = (lastSamplePosition + (elapsedForExtrapolation * speed)).toDouble()
-
-                val error = extrapolatedReal - estimate
-                val absError = abs(error)
-                estimate +=
-                    when {
-                        absError > 500.0 -> error
-                        absError > 100.0 -> error * 0.6
-                        else -> error * 0.5
-                    }
+                if (lastSampleTimeMs != lastCorrectedSampleTimeMs) {
+                    lastCorrectedSampleTimeMs = lastSampleTimeMs
+                    val error = lastSamplePosition.toDouble() - estimate
+                    val absError = abs(error)
+                    estimate +=
+                        when {
+                            absError > 500.0 -> error
+                            absError > 100.0 -> error * 0.6
+                            else -> error * 0.5
+                        }
+                }
 
                 smoothPosition = estimate.toLong()
             }
