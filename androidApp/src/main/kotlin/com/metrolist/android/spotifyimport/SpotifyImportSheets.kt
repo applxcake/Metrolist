@@ -59,7 +59,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import dev.nyx.spotlib.PlaylistMeta
+import meow.nyx.spotlib.PlaylistMeta
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

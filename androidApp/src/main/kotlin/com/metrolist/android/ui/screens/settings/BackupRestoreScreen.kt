@@ -54,7 +54,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import dev.nyx.spotlib.PlaylistMeta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -65,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds

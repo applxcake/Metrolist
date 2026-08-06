@@ -41,8 +41,7 @@ private val friendsCacheJson =
         explicitNulls = false
     }
 
-internal fun encodeFriendsCache(entries: List<FriendEntry>): String =
-    friendsCacheJson.encodeToString(entries)
+internal fun encodeFriendsCache(entries: List<FriendEntry>): String = friendsCacheJson.encodeToString(entries)
 
 internal fun decodeFriendsCache(raw: String): List<FriendEntry> =
     try {
@@ -166,36 +165,39 @@ class FriendsViewModel(
 
         val nowSeconds = getCurrentTimeMillis() / 1000
         coroutineScope {
-            val selfEntry = async {
-                LastFM.getRecentTrack(httpClient, username).getOrNull()?.let { track ->
-                    FriendEntry(
-                        name = username,
-                        avatarUrl = null,
-                        profileUrl = "https://www.last.fm/user/$username",
-                        track = track.name?.takeIf { it.isNotBlank() },
-                        artist = track.artistName(),
-                        albumCoverUrl = track.image?.largestAvatar(),
-                        isNowPlaying = track.attr?.nowplaying == "true",
-                        lastPlayedAtSeconds = track.date?.uts?.toLongOrNull(),
-                        isSelf = true,
-                    )
+            val selfEntry =
+                async {
+                    LastFM.getRecentTrack(httpClient, username).getOrNull()?.let { track ->
+                        FriendEntry(
+                            name = username,
+                            avatarUrl = null,
+                            profileUrl = "https://www.last.fm/user/$username",
+                            track = track.name?.takeIf { it.isNotBlank() },
+                            artist = track.artistName(),
+                            albumCoverUrl = track.image?.largestAvatar(),
+                            isNowPlaying = track.attr?.nowplaying == "true",
+                            lastPlayedAtSeconds = track.date?.uts?.toLongOrNull(),
+                            isSelf = true,
+                        )
+                    }
                 }
-            }
 
-            val friendsDeferred = async {
-                LastFM.getFriends(httpClient, username, limit = MAX_FRIENDS_CHECKED)
-            }
+            val friendsDeferred =
+                async {
+                    LastFM.getFriends(httpClient, username, limit = MAX_FRIENDS_CHECKED)
+                }
 
             val friendsResult = friendsDeferred.await()
             friendsResult
                 .onSuccess { friends ->
                     val entries = loadFriendEntries(friends, nowSeconds)
                     val self = selfEntry.await()
-                    val allEntries = if (self != null) {
-                        listOf(self) + entries.filter { it.name != username }
-                    } else {
-                        entries
-                    }
+                    val allEntries =
+                        if (self != null) {
+                            listOf(self) + entries.filter { it.name != username }
+                        } else {
+                            entries
+                        }
                     if (requestGeneration != this@FriendsViewModel.generation) return@onSuccess
                     _uiState.update {
                         it.copy(
@@ -206,8 +208,7 @@ class FriendsViewModel(
                         )
                     }
                     persistCache(username, allEntries)
-                }
-                .onFailure { error ->
+                }.onFailure { error ->
                     if (requestGeneration != this@FriendsViewModel.generation) return@onFailure
                     val self = selfEntry.await()
                     val entries = if (self != null) listOf(self) else emptyList()
@@ -243,14 +244,16 @@ class FriendsViewModel(
         nowSeconds: Long,
     ): List<FriendEntry> =
         coroutineScope {
-            friends.take(MAX_FRIENDS_CHECKED).map { friend ->
-                async {
-                    friendFetchesSemaphore.withPermit {
-                        val recentTrack = LastFM.getRecentTrack(httpClient, friend.name).getOrNull()
-                        friend.toFriendEntry(recentTrack, nowSeconds)
+            friends
+                .take(MAX_FRIENDS_CHECKED)
+                .map { friend ->
+                    async {
+                        friendFetchesSemaphore.withPermit {
+                            val recentTrack = LastFM.getRecentTrack(httpClient, friend.name).getOrNull()
+                            friend.toFriendEntry(recentTrack, nowSeconds)
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
         }
 }
 
@@ -278,12 +281,14 @@ internal fun List<FriendEntry>.toDisplayEntries(
     val others = filter { !it.isSelf }
 
     val windowStartSeconds = nowSeconds - windowDays * 24L * 60L * 60L
-    val filteredOthers = others.filter { entry ->
-        entry.isNowPlaying || (entry.lastPlayedAtSeconds ?: 0L) >= windowStartSeconds
-    }.sortedWith(
-        compareByDescending<FriendEntry> { it.isNowPlaying }
-            .thenByDescending { it.lastPlayedAtSeconds },
-    ).distinctBy { it.name }
+    val filteredOthers =
+        others
+            .filter { entry ->
+                entry.isNowPlaying || (entry.lastPlayedAtSeconds ?: 0L) >= windowStartSeconds
+            }.sortedWith(
+                compareByDescending<FriendEntry> { it.isNowPlaying }
+                    .thenByDescending { it.lastPlayedAtSeconds },
+            ).distinctBy { it.name }
 
     val result = mutableListOf<FriendEntry>()
     if (self != null) result.add(self)

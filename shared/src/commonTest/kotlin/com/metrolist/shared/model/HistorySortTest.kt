@@ -23,36 +23,42 @@ class HistorySortTest {
 
         assertEquals(
             listOf(2L),
-            entries.filterAndSortHistory(
-                "artist one", HistorySortMode.NEWEST,
-                extractTitle = { it.title },
-                extractArtists = { it.artists },
-                extractAlbum = { it.album },
-                extractPlayedAt = { it.playedAt },
-                extractPlayTimeMs = { it.playTimeMs },
-            ).map { it.id },
+            entries
+                .filterAndSortHistory(
+                    "artist one",
+                    HistorySortMode.NEWEST,
+                    extractTitle = { it.title },
+                    extractArtists = { it.artists },
+                    extractAlbum = { it.album },
+                    extractPlayedAt = { it.playedAt },
+                    extractPlayTimeMs = { it.playTimeMs },
+                ).map { it.id },
         )
         assertEquals(
             listOf(2L, 1L),
-            entries.filterAndSortHistory(
-                "", HistorySortMode.TITLE,
-                extractTitle = { it.title },
-                extractArtists = { it.artists },
-                extractAlbum = { it.album },
-                extractPlayedAt = { it.playedAt },
-                extractPlayTimeMs = { it.playTimeMs },
-            ).map { it.id },
+            entries
+                .filterAndSortHistory(
+                    "",
+                    HistorySortMode.TITLE,
+                    extractTitle = { it.title },
+                    extractArtists = { it.artists },
+                    extractAlbum = { it.album },
+                    extractPlayedAt = { it.playedAt },
+                    extractPlayTimeMs = { it.playTimeMs },
+                ).map { it.id },
         )
         assertEquals(
             listOf(2L, 1L),
-            entries.filterAndSortHistory(
-                "", HistorySortMode.PLAY_TIME,
-                extractTitle = { it.title },
-                extractArtists = { it.artists },
-                extractAlbum = { it.album },
-                extractPlayedAt = { it.playedAt },
-                extractPlayTimeMs = { it.playTimeMs },
-            ).map { it.id },
+            entries
+                .filterAndSortHistory(
+                    "",
+                    HistorySortMode.PLAY_TIME,
+                    extractTitle = { it.title },
+                    extractArtists = { it.artists },
+                    extractAlbum = { it.album },
+                    extractPlayedAt = { it.playedAt },
+                    extractPlayTimeMs = { it.playTimeMs },
+                ).map { it.id },
         )
     }
 
@@ -66,14 +72,16 @@ class HistorySortTest {
 
         assertEquals(
             listOf(1L),
-            entries.filterAndSortHistory(
-                "album", HistorySortMode.NEWEST,
-                extractTitle = { it.title },
-                extractArtists = { it.artists },
-                extractAlbum = { it.album },
-                extractPlayedAt = { it.playedAt },
-                extractPlayTimeMs = { null },
-            ).map { it.id },
+            entries
+                .filterAndSortHistory(
+                    "album",
+                    HistorySortMode.NEWEST,
+                    extractTitle = { it.title },
+                    extractArtists = { it.artists },
+                    extractAlbum = { it.album },
+                    extractPlayedAt = { it.playedAt },
+                    extractPlayTimeMs = { null },
+                ).map { it.id },
         )
     }
 }

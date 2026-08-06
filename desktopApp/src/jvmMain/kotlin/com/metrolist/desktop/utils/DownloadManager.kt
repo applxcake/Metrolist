@@ -123,9 +123,7 @@ object DownloadManager {
     val downloadTitles: StateFlow<Map<String, String>> = _downloadTitles.asStateFlow()
     private val sessionSongIds = ConcurrentHashMap.newKeySet<String>()
 
-    fun getDefaultDownloadDir(): File {
-        return File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { it.mkdirs() }
-    }
+    fun getDefaultDownloadDir(): File = File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { it.mkdirs() }
 
     fun getDownloadDir(): File {
         val customPath = Settings.shared.customDownloadPath
@@ -335,7 +333,8 @@ object DownloadManager {
                 val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
                 val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
                 totalBytes?.let { if (it > limit) return@withContext null }
-                val destination = fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
+                val destination =
+                    fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
                 temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
                 val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
                 if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {

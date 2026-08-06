@@ -128,6 +128,4 @@ class ArtistViewModel(
         val errorMessage: String? = null,
         val lastFmPhotoUrl: String? = null,
     )
-
-
 }

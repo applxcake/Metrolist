@@ -88,20 +88,29 @@ fun FriendActivitySection(
             label = "friendSectionState",
         ) { state ->
             when (state) {
-                FriendSectionState.Disabled ->
+                FriendSectionState.Disabled -> {
                     FriendActivityMessage(stringResource(R.string.lastfm_friends_connect_hint))
-                FriendSectionState.Loading ->
+                }
+
+                FriendSectionState.Loading -> {
                     FriendActivityMessage(stringResource(R.string.lastfm_friends_loading))
-                FriendSectionState.Error ->
+                }
+
+                FriendSectionState.Error -> {
                     FriendActivityMessage(stringResource(R.string.lastfm_friends_error))
-                FriendSectionState.Empty ->
+                }
+
+                FriendSectionState.Empty -> {
                     FriendActivityMessage(stringResource(R.string.lastfm_friends_empty))
-                FriendSectionState.Content ->
+                }
+
+                FriendSectionState.Content -> {
                     FriendList(
                         friends = friends,
                         isVisible = isVisible,
                         onFriendClick = onFriendClick,
                     )
+                }
             }
         }
     }
@@ -149,30 +158,32 @@ private fun FriendCard(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .width(CardWidth)
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+        modifier =
+            modifier
+                .width(CardWidth)
+                .clickable(onClick = onClick)
+                .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.size(AvatarSize)) {
             val pulseAlpha = rememberNowPlayingPulseAlpha(isVisible && friend.isNowPlaying)
             FriendAvatar(
                 friend = friend,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (friend.isNowPlaying) {
-                            Modifier.border(
-                                width = NowPlayingBorderWidth,
-                                color =
-                                    MaterialTheme.colorScheme.primary.copy(alpha = pulseAlpha),
-                                shape = CircleShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (friend.isNowPlaying) {
+                                Modifier.border(
+                                    width = NowPlayingBorderWidth,
+                                    color =
+                                        MaterialTheme.colorScheme.primary.copy(alpha = pulseAlpha),
+                                    shape = CircleShape,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
             )
 
             val albumCoverUrl = friend.albumCoverUrl
@@ -180,15 +191,16 @@ private fun FriendCard(
                 AsyncImage(
                     url = albumCoverUrl,
                     contentDescription = null,
-                    modifier = Modifier
-                        .size(AlbumArtSize)
-                        .align(Alignment.BottomEnd)
-                        .clip(AlbumArtShape)
-                        .border(
-                            width = 2.dp,
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = AlbumArtShape,
-                        ),
+                    modifier =
+                        Modifier
+                            .size(AlbumArtSize)
+                            .align(Alignment.BottomEnd)
+                            .clip(AlbumArtShape)
+                            .border(
+                                width = 2.dp,
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = AlbumArtShape,
+                            ),
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -228,15 +240,17 @@ private fun FriendCard(
 private fun rememberNowPlayingPulseAlpha(isPulsing: Boolean): Float {
     if (!isPulsing) return 1f
     val transition = rememberInfiniteTransition(label = "nowPlayingPulse")
-    return transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "nowPlayingPulseAlpha",
-    ).value
+    return transition
+        .animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "nowPlayingPulseAlpha",
+        ).value
 }
 
 @Composable
@@ -255,9 +269,10 @@ private fun FriendAvatar(
         )
     } else {
         Box(
-            modifier = modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier =
+                modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Text(

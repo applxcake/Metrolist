@@ -472,7 +472,7 @@ fun LyricsView(
                                             }
                                         },
                                 contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
-                                 verticalArrangement = Arrangement.spacedBy(0.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
                                 itemsIndexed(
                                     items = processedItems,
@@ -564,11 +564,11 @@ fun LyricsView(
                                                 val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                                 val lineCurrentPosition =
-                                                     if (renderSyncedHighlights && lineDistance <= 2) {
-                                                         lyricsPosition
-                                                     } else {
-                                                         0L
-                                                     }
+                                                    if (renderSyncedHighlights && lineDistance <= 2) {
+                                                        lyricsPosition
+                                                    } else {
+                                                        0L
+                                                    }
                                                 val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
 
                                                 val seekLine =

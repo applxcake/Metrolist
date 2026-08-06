@@ -41,12 +41,12 @@ import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.playlistSongs
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.presentCollection
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -339,7 +339,9 @@ private fun LocalPlaylistLayout(
     var confirmClear by remember { mutableStateOf(false) }
     val displayedSongs =
         remember(songs, collectionMetadata, query, sort) {
-            if (collectionMetadata == null) songs else {
+            if (collectionMetadata == null) {
+                songs
+            } else {
                 songs.presentCollection(query, sort) { song ->
                     collectionMetadata[song.id]
                 }
@@ -608,24 +610,26 @@ private fun LocalPlaylistDesktopLayout(
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (selectionEnabled) {
                             CollectionFilterBar(
-                                text = CollectionFilterBarText(
-                                    searchLabel = "Search stored songs",
-                                    sortLabels = CollectionSort.entries.associateWith {
-                                        when (it) {
-                                            CollectionSort.NEWEST -> "Newest"
-                                            CollectionSort.OLDEST -> "Oldest"
-                                            CollectionSort.TITLE -> "Title"
-                                            CollectionSort.ARTIST -> "Artist"
-                                            CollectionSort.SIZE -> "File size"
-                                            CollectionSort.LAST_USED -> "Last used"
-                                        }
-                                    },
-                                    sortOptions = "Sort options",
-                                    selectAll = "Select all",
-                                    deselectAll = "Deselect all",
-                                    removeSelected = { count -> "Remove ($count)" },
-                                    clear = "Clear",
-                                ),
+                                text =
+                                    CollectionFilterBarText(
+                                        searchLabel = "Search stored songs",
+                                        sortLabels =
+                                            CollectionSort.entries.associateWith {
+                                                when (it) {
+                                                    CollectionSort.NEWEST -> "Newest"
+                                                    CollectionSort.OLDEST -> "Oldest"
+                                                    CollectionSort.TITLE -> "Title"
+                                                    CollectionSort.ARTIST -> "Artist"
+                                                    CollectionSort.SIZE -> "File size"
+                                                    CollectionSort.LAST_USED -> "Last used"
+                                                }
+                                            },
+                                        sortOptions = "Sort options",
+                                        selectAll = "Select all",
+                                        deselectAll = "Deselect all",
+                                        removeSelected = { count -> "Remove ($count)" },
+                                        clear = "Clear",
+                                    ),
                                 query = query,
                                 onQueryChange = onQueryChange,
                                 sort = sort,
@@ -817,24 +821,26 @@ private fun LocalPlaylistCompactLayout(
             if (selectionEnabled) {
                 item(key = "collection_controls") {
                     CollectionFilterBar(
-                        text = CollectionFilterBarText(
-                            searchLabel = "Search stored songs",
-                            sortLabels = CollectionSort.entries.associateWith {
-                                when (it) {
-                                    CollectionSort.NEWEST -> "Newest"
-                                    CollectionSort.OLDEST -> "Oldest"
-                                    CollectionSort.TITLE -> "Title"
-                                    CollectionSort.ARTIST -> "Artist"
-                                    CollectionSort.SIZE -> "File size"
-                                    CollectionSort.LAST_USED -> "Last used"
-                                }
-                            },
-                            sortOptions = "Sort options",
-                            selectAll = "Select all",
-                            deselectAll = "Deselect all",
-                            removeSelected = { count -> "Remove ($count)" },
-                            clear = "Clear",
-                        ),
+                        text =
+                            CollectionFilterBarText(
+                                searchLabel = "Search stored songs",
+                                sortLabels =
+                                    CollectionSort.entries.associateWith {
+                                        when (it) {
+                                            CollectionSort.NEWEST -> "Newest"
+                                            CollectionSort.OLDEST -> "Oldest"
+                                            CollectionSort.TITLE -> "Title"
+                                            CollectionSort.ARTIST -> "Artist"
+                                            CollectionSort.SIZE -> "File size"
+                                            CollectionSort.LAST_USED -> "Last used"
+                                        }
+                                    },
+                                sortOptions = "Sort options",
+                                selectAll = "Select all",
+                                deselectAll = "Deselect all",
+                                removeSelected = { count -> "Remove ($count)" },
+                                clear = "Clear",
+                            ),
                         query = query,
                         onQueryChange = onQueryChange,
                         sort = sort,

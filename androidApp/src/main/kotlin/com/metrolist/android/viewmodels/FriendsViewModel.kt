@@ -6,11 +6,11 @@ import com.metrolist.shared.viewmodels.FRIENDS_REFRESH_INTERVAL_MS
 
 class FriendsViewModel : ViewModel() {
     val sharedViewModel =
-        com.metrolist.shared.viewmodels.FriendsViewModel(viewModelScope)
+        com.metrolist.shared.viewmodels
+            .FriendsViewModel(viewModelScope)
     val uiState = sharedViewModel.uiState
 
-    fun startPolling(intervalMs: Long = FRIENDS_REFRESH_INTERVAL_MS) =
-        sharedViewModel.startPolling(intervalMs)
+    fun startPolling(intervalMs: Long = FRIENDS_REFRESH_INTERVAL_MS) = sharedViewModel.startPolling(intervalMs)
 
     fun stopPolling() = sharedViewModel.stopPolling()
 

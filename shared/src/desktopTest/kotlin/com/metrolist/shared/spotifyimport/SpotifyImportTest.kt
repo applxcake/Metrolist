@@ -1,7 +1,7 @@
 package com.metrolist.shared.spotifyimport
 
-import dev.nyx.spotlib.PlaylistMeta
-import dev.nyx.spotlib.TrackItem
+import meow.nyx.spotlib.PlaylistMeta
+import meow.nyx.spotlib.TrackItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

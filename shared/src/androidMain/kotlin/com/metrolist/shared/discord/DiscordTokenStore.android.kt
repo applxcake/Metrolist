@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
+import com.metrolist.shared.utils.Logger
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.util.UUID
@@ -13,7 +14,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import com.metrolist.shared.utils.Logger
 
 actual object DiscordTokenStore {
     private const val PREFS_NAME = "discord_token"
@@ -65,10 +65,11 @@ actual object DiscordTokenStore {
         refreshToken: String,
         expiresInSec: Long,
     ) {
-        val encryptedToken = encrypt(accessToken) ?: run {
-            Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
-            return
-        }
+        val encryptedToken =
+            encrypt(accessToken) ?: run {
+                Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
+                return
+            }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
             if (refreshToken.isNotEmpty()) {
@@ -84,14 +85,18 @@ actual object DiscordTokenStore {
                 putLong(EXPIRES_AT_KEY, expiresAt)
             }
         }
-        Logger.d(TAG, "tokenStore: stored (accessToken length=${accessToken.length}, refreshToken present=${refreshToken.isNotEmpty()}, expiresIn=$expiresInSec)")
+        Logger.d(
+            TAG,
+            "tokenStore: stored (accessToken length=${accessToken.length}, refreshToken present=${refreshToken.isNotEmpty()}, expiresIn=$expiresInSec)",
+        )
     }
 
     actual fun storeAccessToken(accessToken: String) {
-        val encryptedToken = encrypt(accessToken) ?: run {
-            Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
-            return
-        }
+        val encryptedToken =
+            encrypt(accessToken) ?: run {
+                Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
+                return
+            }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
         }

@@ -63,7 +63,8 @@ object AppState {
         SearchState.close()
         scope.coroutineContext[Job]?.cancelAndJoin()
         MprisManager.shutdown()
-        com.metrolist.shared.discord.DiscordRpcManager.destroy()
+        com.metrolist.shared.discord.DiscordRpcManager
+            .destroy()
         HistoryRepository.close()
         runCatching { GlobalYouTube.close() }
     }

@@ -36,15 +36,16 @@ import kotlinx.coroutines.withContext
 fun DiscordLoginDialog(
     session: DiscordAuthSession,
     onDismissRequest: () -> Unit,
-    onComplete: () -> Unit
+    onComplete: () -> Unit,
 ) {
-    val webViewDataDirectory = remember {
-        runCatching { prepareDesktopWebViewDataDirectory().absolutePath }
-    }
+    val webViewDataDirectory =
+        remember {
+            runCatching { prepareDesktopWebViewDataDirectory().absolutePath }
+        }
     var hasCompleted by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val webKitAvailable = rememberLinuxWebKitAvailable()
-    
+
     DialogWindow(
         onCloseRequest = onDismissRequest,
         title = "Sign In - Discord",
@@ -66,42 +67,45 @@ fun DiscordLoginDialog(
             return@DialogWindow
         }
 
-        val webViewState = rememberWebViewState(session.authorizeUrl).apply {
-            webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
-            webSettings.customUserAgentString = buildBrowserUserAgent()
-        }
+        val webViewState =
+            rememberWebViewState(session.authorizeUrl).apply {
+                webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
+                webSettings.customUserAgentString = buildBrowserUserAgent()
+            }
 
         fun handleUrl(url: String) {
             if (hasCompleted) return
-            
+
             if (url.startsWith(session.redirectUri)) {
                 hasCompleted = true
-                
+
                 val uri = java.net.URI(url)
                 val query = uri.query ?: ""
-                val params = query.split("&").filter { it.contains("=") }.associate { 
-                    val parts = it.split("=", limit = 2)
-                    parts[0] to parts[1]
-                }
-                
+                val params =
+                    query.split("&").filter { it.contains("=") }.associate {
+                        val parts = it.split("=", limit = 2)
+                        parts[0] to parts[1]
+                    }
+
                 val code = params["code"]
                 val state = params["state"]
-                
+
                 if (code != null && state != null) {
                     coroutineScope.launch {
                         try {
-                            val result = withContext(Dispatchers.IO) {
-                                DiscordRpcManager.auth.exchangeCode(
-                                    code = code,
-                                    verifier = session.pkceVerifier,
-                                    state = state,
-                                    expectedState = session.state
-                                )
-                            }
+                            val result =
+                                withContext(Dispatchers.IO) {
+                                    DiscordRpcManager.auth.exchangeCode(
+                                        code = code,
+                                        verifier = session.pkceVerifier,
+                                        state = state,
+                                        expectedState = session.state,
+                                    )
+                                }
                             DiscordRpcManager.storeAndConnect(
                                 accessToken = result.accessToken,
                                 refreshToken = result.refreshToken,
-                                expiresInSec = result.expiresInSec
+                                expiresInSec = result.expiresInSec,
                             )
                             onComplete()
                         } catch (e: Exception) {
@@ -115,22 +119,24 @@ fun DiscordLoginDialog(
             }
         }
 
-        val navigator = rememberWebViewNavigator(
-            requestInterceptor = object : io.github.kdroidfilter.webview.request.RequestInterceptor {
-                override fun onInterceptUrlRequest(
-                    request: io.github.kdroidfilter.webview.request.WebRequest,
-                    navigator: io.github.kdroidfilter.webview.web.WebViewNavigator
-                ): io.github.kdroidfilter.webview.request.WebRequestInterceptResult {
-                    if (request.url.startsWith(session.redirectUri)) {
-                        coroutineScope.launch {
-                            handleUrl(request.url)
+        val navigator =
+            rememberWebViewNavigator(
+                requestInterceptor =
+                    object : io.github.kdroidfilter.webview.request.RequestInterceptor {
+                        override fun onInterceptUrlRequest(
+                            request: io.github.kdroidfilter.webview.request.WebRequest,
+                            navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
+                        ): io.github.kdroidfilter.webview.request.WebRequestInterceptResult {
+                            if (request.url.startsWith(session.redirectUri)) {
+                                coroutineScope.launch {
+                                    handleUrl(request.url)
+                                }
+                                return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Reject
+                            }
+                            return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Allow
                         }
-                        return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Reject
-                    }
-                    return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Allow
-                }
-            }
-        )
+                    },
+            )
 
         LaunchedEffect(webViewState) {
             snapshotFlow { webViewState.lastLoadedUrl }

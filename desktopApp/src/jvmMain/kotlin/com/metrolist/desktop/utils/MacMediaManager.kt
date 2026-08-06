@@ -26,19 +26,66 @@ object MacMediaManager {
 
     interface LibObjC : Library {
         fun objc_getClass(className: String): Pointer?
+
         fun sel_registerName(selectorName: String): Pointer?
 
         // Explicit non-vararg signatures for macOS ARM64 / x86_64 ABI stability without crashes
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: Pointer?): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: String): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: Boolean): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: Double): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: Pointer?, arg2: Pointer?): Pointer?
-        fun objc_msgSend(receiver: Pointer?, selector: Pointer?, arg1: ByteArray, arg2: Int): Pointer?
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+        ): Pointer?
 
-        fun objc_allocateClassPair(superclass: Pointer?, name: String, extraBytes: Int): Pointer?
-        fun class_addMethod(cls: Pointer?, name: Pointer?, imp: Callback, types: String): Boolean
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: Pointer?,
+        ): Pointer?
+
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: String,
+        ): Pointer?
+
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: Boolean,
+        ): Pointer?
+
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: Double,
+        ): Pointer?
+
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: Pointer?,
+            arg2: Pointer?,
+        ): Pointer?
+
+        fun objc_msgSend(
+            receiver: Pointer?,
+            selector: Pointer?,
+            arg1: ByteArray,
+            arg2: Int,
+        ): Pointer?
+
+        fun objc_allocateClassPair(
+            superclass: Pointer?,
+            name: String,
+            extraBytes: Int,
+        ): Pointer?
+
+        fun class_addMethod(
+            cls: Pointer?,
+            name: Pointer?,
+            imp: Callback,
+            types: String,
+        ): Boolean
+
         fun objc_registerClassPair(cls: Pointer?)
     }
 
@@ -54,15 +101,17 @@ object MacMediaManager {
         }.getOrNull()
     }
 
-    private fun getMpSymbol(name: String): Pointer? {
-        return try {
+    private fun getMpSymbol(name: String): Pointer? =
+        try {
             mpLib?.getGlobalVariableAddress(name)?.getPointer(0)
         } catch (_: Throwable) {
             null
         }
-    }
 
-    private fun invokeDoubleMsgSend(receiver: Pointer?, selector: Pointer?): Double {
+    private fun invokeDoubleMsgSend(
+        receiver: Pointer?,
+        selector: Pointer?,
+    ): Double {
         if (receiver == null || selector == null) return 0.0
         return try {
             val func = NativeLibrary.getInstance("objc").getFunction("objc_msgSend")
@@ -73,13 +122,18 @@ object MacMediaManager {
     }
 
     private fun sel(name: String): Pointer? = libObjC?.sel_registerName(name)
+
     private fun getClass(name: String): Pointer? = libObjC?.objc_getClass(name)
 
     // Keep strong reference to callbacks so garbage collector does not sweep JNA function pointers
     private val commandCallbacks = mutableListOf<Callback>()
 
     interface RemoteCommandCallback : Callback {
-        fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int
+        fun callback(
+            self: Pointer?,
+            _cmd: Pointer?,
+            event: Pointer?,
+        ): Int
     }
 
     fun initialize() {
@@ -108,92 +162,134 @@ object MacMediaManager {
     }
 
     private fun setupRemoteCommandCenter(objc: LibObjC) {
-        val nsObjectClass = getClass("NSObject") ?: run {
-            AppLogger.warning("MacMedia", "NSObject class not found")
-            return
-        }
-        val handlerClassName = "MetrolistRemoteCommandHandler_${System.currentTimeMillis()}"
-        val handlerClass = objc.objc_allocateClassPair(nsObjectClass, handlerClassName, 0) ?: run {
-            AppLogger.warning("MacMedia", "Failed to allocate handler class pair")
-            return
-        }
-
-        val playPauseCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater {
-                    if (PlayerState.isPlaying) {
-                        PlayerState.player.pause()
-                    } else {
-                        PlayerState.player.resume()
-                    }
-                }
-                return 0 // MPRemoteCommandHandlerStatusSuccess
+        val nsObjectClass =
+            getClass("NSObject") ?: run {
+                AppLogger.warning("MacMedia", "NSObject class not found")
+                return
             }
-        }
+        val handlerClassName = "MetrolistRemoteCommandHandler_${System.currentTimeMillis()}"
+        val handlerClass =
+            objc.objc_allocateClassPair(nsObjectClass, handlerClassName, 0) ?: run {
+                AppLogger.warning("MacMedia", "Failed to allocate handler class pair")
+                return
+            }
+
+        val playPauseCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater {
+                        if (PlayerState.isPlaying) {
+                            PlayerState.player.pause()
+                        } else {
+                            PlayerState.player.resume()
+                        }
+                    }
+                    return 0 // MPRemoteCommandHandlerStatusSuccess
+                }
+            }
         commandCallbacks.add(playPauseCallback)
 
-        val nextCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.skipNext() }
-                return 0
+        val nextCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.skipNext() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(nextCallback)
 
-        val prevCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.skipPrevious() }
-                return 0
+        val prevCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.skipPrevious() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(prevCallback)
 
         // skipForward / skipBackward — these are the << >> buttons shown in the
         // macOS Now Playing widget. Wire them to skip-track so they behave identically
         // to the nextTrack / previousTrack commands.
-        val skipFwdCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.skipNext() }
-                return 0
+        val skipFwdCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.skipNext() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(skipFwdCallback)
 
-        val skipBwdCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.skipPrevious() }
-                return 0
+        val skipBwdCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.skipPrevious() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(skipBwdCallback)
 
-        val playCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.player.resume() }
-                return 0
+        val playCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.player.resume() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(playCallback)
 
-        val pauseCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                SwingUtilities.invokeLater { PlayerState.player.pause() }
-                return 0
+        val pauseCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    SwingUtilities.invokeLater { PlayerState.player.pause() }
+                    return 0
+                }
             }
-        }
         commandCallbacks.add(pauseCallback)
 
-        val seekCallback = object : RemoteCommandCallback {
-            override fun callback(self: Pointer?, _cmd: Pointer?, event: Pointer?): Int {
-                if (event != null) {
-                    val selPosTime = sel("positionTime")
-                    val doubleVal = invokeDoubleMsgSend(event, selPosTime)
-                    val targetMs = (doubleVal * 1000.0).toLong()
-                    SwingUtilities.invokeLater { PlayerState.player.seekTo(targetMs) }
+        val seekCallback =
+            object : RemoteCommandCallback {
+                override fun callback(
+                    self: Pointer?,
+                    _cmd: Pointer?,
+                    event: Pointer?,
+                ): Int {
+                    if (event != null) {
+                        val selPosTime = sel("positionTime")
+                        val doubleVal = invokeDoubleMsgSend(event, selPosTime)
+                        val targetMs = (doubleVal * 1000.0).toLong()
+                        SwingUtilities.invokeLater { PlayerState.player.seekTo(targetMs) }
+                    }
+                    return 0
                 }
-                return 0
             }
-        }
         commandCallbacks.add(seekCallback)
 
         val selPlayPause = sel("onTogglePlayPause:")
@@ -226,20 +322,25 @@ object MacMediaManager {
         objc.objc_msgSend(handlerInstance, retainSel)
         remoteCommandHandlerInstance = handlerInstance
 
-        val commandCenterClass = getClass("MPRemoteCommandCenter") ?: run {
-            AppLogger.warning("MacMedia", "MPRemoteCommandCenter class not found")
-            return
-        }
+        val commandCenterClass =
+            getClass("MPRemoteCommandCenter") ?: run {
+                AppLogger.warning("MacMedia", "MPRemoteCommandCenter class not found")
+                return
+            }
         val sharedCenterSel = sel("sharedCommandCenter") ?: return
-        val sharedCenter = objc.objc_msgSend(commandCenterClass, sharedCenterSel) ?: run {
-            AppLogger.warning("MacMedia", "sharedCommandCenter returned null")
-            return
-        }
+        val sharedCenter =
+            objc.objc_msgSend(commandCenterClass, sharedCenterSel) ?: run {
+                AppLogger.warning("MacMedia", "sharedCommandCenter returned null")
+                return
+            }
 
         val selAddTarget = sel("addTarget:action:") ?: return
         val selSetEnabled = sel("setEnabled:") ?: return
 
-        fun registerCmd(cmdSelector: String, actionSelector: Pointer?) {
+        fun registerCmd(
+            cmdSelector: String,
+            actionSelector: Pointer?,
+        ) {
             val cmdSel = sel(cmdSelector) ?: return
             val cmd = objc.objc_msgSend(sharedCenter, cmdSel) ?: return
             if (actionSelector != null) {
@@ -284,30 +385,44 @@ object MacMediaManager {
         }
     }
 
-    private suspend fun fetchArtworkImage(objc: LibObjC, urlString: String): Pointer? = withContext(Dispatchers.IO) {
-        try {
-            val bytes = java.net.URI(urlString).toURL().openStream().use { it.readBytes() }
-            if (bytes.isEmpty()) return@withContext null
+    private suspend fun fetchArtworkImage(
+        objc: LibObjC,
+        urlString: String,
+    ): Pointer? =
+        withContext(Dispatchers.IO) {
+            try {
+                val bytes =
+                    java.net
+                        .URI(urlString)
+                        .toURL()
+                        .openStream()
+                        .use { it.readBytes() }
+                if (bytes.isEmpty()) return@withContext null
 
-            val nsDataClass = getClass("NSData") ?: return@withContext null
-            val dataWithBytesSel = sel("dataWithBytes:length:") ?: return@withContext null
-            val nsData = objc.objc_msgSend(nsDataClass, dataWithBytesSel, bytes, bytes.size) ?: return@withContext null
+                val nsDataClass = getClass("NSData") ?: return@withContext null
+                val dataWithBytesSel = sel("dataWithBytes:length:") ?: return@withContext null
+                val nsData = objc.objc_msgSend(nsDataClass, dataWithBytesSel, bytes, bytes.size) ?: return@withContext null
 
-            val nsImageClass = getClass("NSImage") ?: return@withContext null
-            val allocSel = sel("alloc") ?: return@withContext null
-            val initWithDataSel = sel("initWithData:") ?: return@withContext null
-            val nsImage = objc.objc_msgSend(objc.objc_msgSend(nsImageClass, allocSel), initWithDataSel, nsData) ?: return@withContext null
+                val nsImageClass = getClass("NSImage") ?: return@withContext null
+                val allocSel = sel("alloc") ?: return@withContext null
+                val initWithDataSel = sel("initWithData:") ?: return@withContext null
+                val nsImage =
+                    objc.objc_msgSend(objc.objc_msgSend(nsImageClass, allocSel), initWithDataSel, nsData) ?: return@withContext null
 
-            val artworkClass = getClass("MPMediaItemArtwork") ?: return@withContext nsImage
-            val initWithImageSel = sel("initWithImage:") ?: return@withContext nsImage
-            val artworkObj = objc.objc_msgSend(objc.objc_msgSend(artworkClass, allocSel), initWithImageSel, nsImage)
-            artworkObj ?: nsImage
-        } catch (e: Throwable) {
-            null
+                val artworkClass = getClass("MPMediaItemArtwork") ?: return@withContext nsImage
+                val initWithImageSel = sel("initWithImage:") ?: return@withContext nsImage
+                val artworkObj = objc.objc_msgSend(objc.objc_msgSend(artworkClass, allocSel), initWithImageSel, nsImage)
+                artworkObj ?: nsImage
+            } catch (e: Throwable) {
+                null
+            }
         }
-    }
 
-    private suspend fun updateNowPlayingInfo(objc: LibObjC, track: com.metrolist.shared.model.SongItem?, isPlaying: Boolean) {
+    private suspend fun updateNowPlayingInfo(
+        objc: LibObjC,
+        track: com.metrolist.shared.model.SongItem?,
+        isPlaying: Boolean,
+    ) {
         val nowPlayingClass = getClass("MPNowPlayingInfoCenter") ?: return
         val defaultCenterSel = sel("defaultCenter") ?: return
         val defaultCenter = objc.objc_msgSend(nowPlayingClass, defaultCenterSel) ?: return
@@ -329,9 +444,7 @@ object MacMediaManager {
             return objc.objc_msgSend(nsNumClass, doubleSel, value)
         }
 
-        fun getKeyPointer(symbolName: String): Pointer? {
-            return getMpSymbol(symbolName) ?: nsString(symbolName)
-        }
+        fun getKeyPointer(symbolName: String): Pointer? = getMpSymbol(symbolName) ?: nsString(symbolName)
 
         if (track != null) {
             val title = track.title
@@ -360,8 +473,12 @@ object MacMediaManager {
                 nsNumber(if (isPlaying) 1.0 else 0.0)?.let { objc.objc_msgSend(dict, selSetObject, it, rateKey) }
             }
 
-            val durationSec = PlayerState.player.duration.value.toDouble() / 1000.0
-            val positionSec = PlayerState.player.currentPosition.value.toDouble() / 1000.0
+            val durationSec =
+                PlayerState.player.duration.value
+                    .toDouble() / 1000.0
+            val positionSec =
+                PlayerState.player.currentPosition.value
+                    .toDouble() / 1000.0
             if (durationKey != null && durationSec > 0) {
                 nsNumber(durationSec)?.let { objc.objc_msgSend(dict, selSetObject, it, durationKey) }
             }

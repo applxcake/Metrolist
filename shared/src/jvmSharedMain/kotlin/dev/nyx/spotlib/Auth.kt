@@ -1,4 +1,4 @@
-package dev.nyx.spotlib
+package meow.nyx.spotlib
 
 import io.ktor.client.request.headers
 import io.ktor.client.request.setBody

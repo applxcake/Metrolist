@@ -492,11 +492,12 @@ private fun SideMenuItem(
 ) {
     var showPinMenu by remember { mutableStateOf(false) }
     val isPinned = pinnableId?.let { PinnableAppItem.isPinned(it) } ?: false
-    val pinLabel = if (isPinned) {
-        stringResource(R.string.side_menu_unpin_from_app_bar)
-    } else {
-        stringResource(R.string.side_menu_pin_to_app_bar)
-    }
+    val pinLabel =
+        if (isPinned) {
+            stringResource(R.string.side_menu_unpin_from_app_bar)
+        } else {
+            stringResource(R.string.side_menu_pin_to_app_bar)
+        }
 
     Box {
         Row(
@@ -515,8 +516,7 @@ private fun SideMenuItem(
                         } else {
                             Modifier.clickable(onClick = onClick)
                         },
-                    )
-                    .heightIn(min = 52.dp)
+                    ).heightIn(min = 52.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

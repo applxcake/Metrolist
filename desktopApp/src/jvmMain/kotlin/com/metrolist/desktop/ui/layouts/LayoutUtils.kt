@@ -125,33 +125,45 @@ object LayoutUtils {
         ) {
             derivedStateOf {
                 when {
-                    UiState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
+                    UiState.showIntegrations -> {
+                        LayoutConstants.PageKeys.INTEGRATIONS
+                    }
 
                     // ID-suffixed keys: same page type with a different destination produces
                     // a distinct targetState so AnimatedContent fires the transition.
-                    PlaylistAlbumState.selectedLocalPlaylist != null ->
+                    PlaylistAlbumState.selectedLocalPlaylist != null -> {
                         "${LayoutConstants.PageKeys.LOCAL_PLAYLIST}_${PlaylistAlbumState.selectedLocalPlaylist}"
+                    }
 
-                    ArtistState.selectedArtistId != null ->
+                    ArtistState.selectedArtistId != null -> {
                         "${LayoutConstants.PageKeys.ARTIST}_${ArtistState.selectedArtistId}"
+                    }
 
-                    PlaylistAlbumState.selectedPlaylistId != null ->
+                    PlaylistAlbumState.selectedPlaylistId != null -> {
                         "${LayoutConstants.PageKeys.PLAYLIST}_${PlaylistAlbumState.selectedPlaylistId}"
+                    }
 
-                    PlaylistAlbumState.selectedAlbumId != null ->
+                    PlaylistAlbumState.selectedAlbumId != null -> {
                         "${LayoutConstants.PageKeys.ALBUM}_${PlaylistAlbumState.selectedAlbumId}"
+                    }
 
-                    BrowseState.selectedBrowseId != null ->
+                    BrowseState.selectedBrowseId != null -> {
                         "browse_${BrowseState.selectedBrowseId}"
+                    }
 
-                    PodcastState.selectedPodcastId != null ->
+                    PodcastState.selectedPodcastId != null -> {
                         "podcast_${PodcastState.selectedPodcastId}"
+                    }
 
                     searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
-                        SearchState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
+                        SearchState.searchResultPage != null -> {
+                        LayoutConstants.PageKeys.SEARCH
+                    }
 
                     // Tab destinations stay as their nav ID — already unique across tabs.
-                    else -> visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
+                    else -> {
+                        visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
+                    }
                 }
             }
         }

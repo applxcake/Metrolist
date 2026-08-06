@@ -1,31 +1,53 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.utils.MetrolistClock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.add
-import com.metrolist.shared.utils.MetrolistClock
 
 @Serializable
-enum class ActivityType(val code: Int) {
-    @SerialName("0") Playing(0),
-    @SerialName("1") Streaming(1),
-    @SerialName("2") Listening(2),
-    @SerialName("3") Watching(3),
-    @SerialName("4") Custom(4),
-    @SerialName("5") Competing(5),
+enum class ActivityType(
+    val code: Int,
+) {
+    @SerialName("0")
+    Playing(0),
+
+    @SerialName("1")
+    Streaming(1),
+
+    @SerialName("2")
+    Listening(2),
+
+    @SerialName("3")
+    Watching(3),
+
+    @SerialName("4")
+    Custom(4),
+
+    @SerialName("5")
+    Competing(5),
 }
 
 @Serializable
-enum class PresenceStatus(val wire: String) {
-    @SerialName("online") Online("online"),
-    @SerialName("idle") Idle("idle"),
-    @SerialName("dnd") Dnd("dnd"),
-    @SerialName("invisible") Invisible("invisible"),
+enum class PresenceStatus(
+    val wire: String,
+) {
+    @SerialName("online")
+    Online("online"),
+
+    @SerialName("idle")
+    Idle("idle"),
+
+    @SerialName("dnd")
+    Dnd("dnd"),
+
+    @SerialName("invisible")
+    Invisible("invisible"),
 }
 
 @Serializable
@@ -91,14 +113,15 @@ object DiscordPresence {
         since: Long = 0,
         activities: List<ActivityPayload>,
     ): String {
-        val payload = buildJsonObject {
-            put("since", since)
-            putJsonArray("activities") {
-                activities.forEach { add(activityToJson(it)) }
+        val payload =
+            buildJsonObject {
+                put("since", since)
+                putJsonArray("activities") {
+                    activities.forEach { add(activityToJson(it)) }
+                }
+                put("status", status.wire)
+                put("afk", afk)
             }
-            put("status", status.wire)
-            put("afk", afk)
-        }
 
         return buildJsonObject {
             put("op", 3)
@@ -106,8 +129,8 @@ object DiscordPresence {
         }.toString()
     }
 
-    private fun activityToJson(activity: ActivityPayload): JsonObject {
-        return buildJsonObject {
+    private fun activityToJson(activity: ActivityPayload): JsonObject =
+        buildJsonObject {
             put("name", activity.name)
             put("type", activity.type)
             put("created_at", MetrolistClock.nowMs())
@@ -116,34 +139,42 @@ object DiscordPresence {
             activity.url?.let { put("url", it) }
 
             if (activity.startMs != null || activity.endMs != null) {
-                put("timestamps", buildJsonObject {
-                    activity.startMs?.let { put("start", it) }
-                    activity.endMs?.let { put("end", it) }
-                })
+                put(
+                    "timestamps",
+                    buildJsonObject {
+                        activity.startMs?.let { put("start", it) }
+                        activity.endMs?.let { put("end", it) }
+                    },
+                )
             }
 
             if (activity.largeImage != null || activity.smallImage != null) {
-                put("assets", buildJsonObject {
-                    activity.largeImage?.let { put("large_image", it) }
-                    activity.largeText?.let { put("large_text", it) }
-                    activity.largeUrl?.let { put("large_url", it) }
-                    activity.smallImage?.let { put("small_image", it) }
-                    activity.smallText?.let { put("small_text", it) }
-                    activity.smallUrl?.let { put("small_url", it) }
-                    activity.inviteCoverImage?.let { put("invite_cover_image", it) }
-                })
+                put(
+                    "assets",
+                    buildJsonObject {
+                        activity.largeImage?.let { put("large_image", it) }
+                        activity.largeText?.let { put("large_text", it) }
+                        activity.largeUrl?.let { put("large_url", it) }
+                        activity.smallImage?.let { put("small_image", it) }
+                        activity.smallText?.let { put("small_text", it) }
+                        activity.smallUrl?.let { put("small_url", it) }
+                        activity.inviteCoverImage?.let { put("invite_cover_image", it) }
+                    },
+                )
             }
 
             if (activity.buttons.isNotEmpty()) {
                 putJsonArray("buttons") {
                     activity.buttons.forEach { add(it.first) }
                 }
-                put("metadata", buildJsonObject {
-                    putJsonArray("button_urls") {
-                        activity.buttons.forEach { add(it.second) }
-                    }
-                })
+                put(
+                    "metadata",
+                    buildJsonObject {
+                        putJsonArray("button_urls") {
+                            activity.buttons.forEach { add(it.second) }
+                        }
+                    },
+                )
             }
         }
-    }
 }

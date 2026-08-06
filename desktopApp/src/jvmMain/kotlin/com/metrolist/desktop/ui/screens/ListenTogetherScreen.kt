@@ -671,10 +671,14 @@ private fun ListenTogetherConnectionStatus(
         targetState = connectionState,
         modifier = modifier.fillMaxWidth(),
         transitionSpec = {
-            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { it / 6 }) togetherWith
-                (fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                    slideOutVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { -it / 6 })
+            (
+                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                    slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { it / 6 }
+            ) togetherWith
+                (
+                    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                        slideOutVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { -it / 6 }
+                )
         },
         label = "lt-connection-status",
     ) { state ->

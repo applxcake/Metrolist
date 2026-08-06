@@ -132,7 +132,8 @@ private fun refreshActionFor(pageKey: String): (() -> Unit)? =
         }
 
         LayoutConstants.NavIds.HISTORY,
-        LayoutConstants.NavIds.STATS -> {
+        LayoutConstants.NavIds.STATS,
+        -> {
             LayoutUtils::refreshCurrentPage
         }
 
@@ -192,7 +193,10 @@ fun persistDesktopLayoutState() {
 private fun sidebarWidth(expanded: Boolean) = if (expanded) SideRailWidth else SideRailCollapsedWidth
 
 @Composable
-fun WindowScope.ExpressLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+fun WindowScope.ExpressLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
 
@@ -251,22 +255,34 @@ fun WindowScope.ExpressLayout(onMaximized: () -> Unit, toggleWindowFullscreen: (
 }
 
 @Composable
-fun WindowScope.ComfortableLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+fun WindowScope.ComfortableLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     SidebarPriorityLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-fun WindowScope.FocusedLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+fun WindowScope.FocusedLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     TopBarPlayerLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-fun WindowScope.DynamicLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+fun WindowScope.DynamicLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     TopBarPlayerLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+private fun WindowScope.SidebarPriorityLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
@@ -439,7 +455,10 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit, toggleWin
 }
 
 @Composable
-private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+private fun WindowScope.TopBarPlayerLayout(
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()

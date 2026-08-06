@@ -1,16 +1,16 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.util.*
-import kotlin.io.encoding.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
-import com.metrolist.shared.utils.Logger
-import com.metrolist.shared.deviceconnect.DeviceCrypto
+import kotlin.io.encoding.*
 import kotlin.random.Random
 
 @Serializable
@@ -37,15 +37,27 @@ sealed class DiscordAuthException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
-    class UserCancelled(message: String = "User cancelled authorization") : DiscordAuthException(message)
-    class NetworkFailure(cause: Throwable) : DiscordAuthException("Network failure: ${cause.message}", cause)
-    class InvalidGrant(message: String = "Invalid or expired grant") : DiscordAuthException(message)
+    class UserCancelled(
+        message: String = "User cancelled authorization",
+    ) : DiscordAuthException(message)
+
+    class NetworkFailure(
+        cause: Throwable,
+    ) : DiscordAuthException("Network failure: ${cause.message}", cause)
+
+    class InvalidGrant(
+        message: String = "Invalid or expired grant",
+    ) : DiscordAuthException(message)
+
     class StateMismatch : DiscordAuthException("OAuth state mismatch")
-    class NoBrowser(message: String = "No browser available") : DiscordAuthException(message)
+
+    class NoBrowser(
+        message: String = "No browser available",
+    ) : DiscordAuthException(message)
 }
 
 class DiscordAuth(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
 ) {
     private val redirectUri: String = DISCORD_REDIRECT_URI
 
@@ -53,15 +65,17 @@ class DiscordAuth(
         val pkce = generatePkcePair()
         val state = generateState()
 
-        val authorizeUrl = URLBuilder(DISCORD_OAUTH_AUTHORIZE).apply {
-            parameters.append("client_id", DISCORD_APP_ID.toString())
-            parameters.append("response_type", "code")
-            parameters.append("redirect_uri", redirectUri)
-            parameters.append("scope", DISCORD_SCOPES)
-            parameters.append("state", state)
-            parameters.append("code_challenge_method", "S256")
-            parameters.append("code_challenge", pkce.challenge)
-        }.buildString()
+        val authorizeUrl =
+            URLBuilder(DISCORD_OAUTH_AUTHORIZE)
+                .apply {
+                    parameters.append("client_id", DISCORD_APP_ID.toString())
+                    parameters.append("response_type", "code")
+                    parameters.append("redirect_uri", redirectUri)
+                    parameters.append("scope", DISCORD_SCOPES)
+                    parameters.append("state", state)
+                    parameters.append("code_challenge_method", "S256")
+                    parameters.append("code_challenge", pkce.challenge)
+                }.buildString()
 
         Logger.i(TAG, "createSession: url length=${authorizeUrl.length}, redirectUri=$redirectUri")
 
@@ -86,32 +100,36 @@ class DiscordAuth(
 
         return performTokenExchange(
             grantType = "authorization_code",
-            extraParams = mapOf(
-                "code" to code,
-                "redirect_uri" to redirectUri,
-                "code_verifier" to verifier
-            )
+            extraParams =
+                mapOf(
+                    "code" to code,
+                    "redirect_uri" to redirectUri,
+                    "code_verifier" to verifier,
+                ),
         )
     }
 
-    suspend fun refresh(refreshToken: String): DiscordAuthResult = performTokenExchange(
-        grantType = "refresh_token",
-        extraParams = mapOf("refresh_token" to refreshToken)
-    )
+    suspend fun refresh(refreshToken: String): DiscordAuthResult =
+        performTokenExchange(
+            grantType = "refresh_token",
+            extraParams = mapOf("refresh_token" to refreshToken),
+        )
 
     private suspend fun performTokenExchange(
         grantType: String,
         extraParams: Map<String, String>,
     ): DiscordAuthResult {
         try {
-            val response: HttpResponse = httpClient.submitForm(
-                url = DISCORD_OAUTH_TOKEN,
-                formParameters = parameters {
-                    append("client_id", DISCORD_APP_ID.toString())
-                    append("grant_type", grantType)
-                    extraParams.forEach { (name, value) -> append(name, value) }
-                }
-            )
+            val response: HttpResponse =
+                httpClient.submitForm(
+                    url = DISCORD_OAUTH_TOKEN,
+                    formParameters =
+                        parameters {
+                            append("client_id", DISCORD_APP_ID.toString())
+                            append("grant_type", grantType)
+                            extraParams.forEach { (name, value) -> append(name, value) }
+                        },
+                )
 
             val body = response.bodyAsText()
             if (response.status.value in 200..299) {
@@ -120,11 +138,18 @@ class DiscordAuth(
                     accessToken = json["access_token"]?.jsonPrimitive?.content ?: "",
                     refreshToken = json["refresh_token"]?.jsonPrimitive?.content ?: "",
                     expiresInSec = json["expires_in"]?.jsonPrimitive?.long ?: 0L,
-                    scope = json["scope"]?.jsonPrimitive?.content ?: DISCORD_SCOPES
+                    scope = json["scope"]?.jsonPrimitive?.content ?: DISCORD_SCOPES,
                 )
             }
 
-            val errorCode = runCatching { Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
+            val errorCode =
+                runCatching {
+                    Json
+                        .parseToJsonElement(body)
+                        .jsonObject["error"]
+                        ?.jsonPrimitive
+                        ?.content
+                }.getOrNull()
             if (response.status == HttpStatusCode.BadRequest && errorCode == "invalid_grant") {
                 Logger.w(TAG, "token exchange: invalid_grant on $grantType")
                 throw DiscordAuthException.InvalidGrant()
@@ -155,11 +180,11 @@ class DiscordAuth(
         fun generateState(): String = base64UrlEncode(DeviceCrypto.secureRandomBytes(16))
 
         @OptIn(ExperimentalEncodingApi::class)
-        private fun base64UrlEncode(data: ByteArray): String {
-            return Base64.encode(data)
+        private fun base64UrlEncode(data: ByteArray): String =
+            Base64
+                .encode(data)
                 .replace("+", "-")
                 .replace("/", "_")
                 .replace("=", "")
-        }
     }
 }

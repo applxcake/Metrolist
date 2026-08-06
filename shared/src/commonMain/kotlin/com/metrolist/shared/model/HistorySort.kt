@@ -31,20 +31,39 @@ fun <T> List<T>.filterAndSortHistory(
             }
         }
     return when (sortMode) {
-        HistorySortMode.NEWEST -> filtered.sortedByDescending {
-            checkCancelled(); extractPlayedAt(it)
+        HistorySortMode.NEWEST -> {
+            filtered.sortedByDescending {
+                checkCancelled()
+                extractPlayedAt(it)
+            }
         }
-        HistorySortMode.OLDEST -> filtered.sortedBy {
-            checkCancelled(); extractPlayedAt(it)
+
+        HistorySortMode.OLDEST -> {
+            filtered.sortedBy {
+                checkCancelled()
+                extractPlayedAt(it)
+            }
         }
-        HistorySortMode.TITLE -> filtered.sortedBy {
-            checkCancelled(); extractTitle(it).lowercase()
+
+        HistorySortMode.TITLE -> {
+            filtered.sortedBy {
+                checkCancelled()
+                extractTitle(it).lowercase()
+            }
         }
-        HistorySortMode.ARTIST -> filtered.sortedBy {
-            checkCancelled(); extractArtists(it).lowercase()
+
+        HistorySortMode.ARTIST -> {
+            filtered.sortedBy {
+                checkCancelled()
+                extractArtists(it).lowercase()
+            }
         }
-        HistorySortMode.PLAY_TIME -> filtered.sortedByDescending {
-            checkCancelled(); extractPlayTimeMs(it) ?: 0L
+
+        HistorySortMode.PLAY_TIME -> {
+            filtered.sortedByDescending {
+                checkCancelled()
+                extractPlayTimeMs(it) ?: 0L
+            }
         }
     }
 }

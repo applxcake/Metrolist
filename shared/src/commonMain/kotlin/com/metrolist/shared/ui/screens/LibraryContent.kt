@@ -235,7 +235,6 @@ fun LibraryContent(
                 }
             }
         }
-
     }
 }
 
@@ -351,16 +350,17 @@ private fun LibrarySortType.next(): LibrarySortType =
 private fun SharedTransitionScope?.sharedElementModifier(
     state: SharedContentState?,
     animatedVisibilityScope: AnimatedVisibilityScope,
-): Modifier = if (this != null && state != null) {
-    with(this) {
-        Modifier.sharedElement(
-            sharedContentState = state,
-            animatedVisibilityScope = animatedVisibilityScope,
-        )
+): Modifier =
+    if (this != null && state != null) {
+        with(this) {
+            Modifier.sharedElement(
+                sharedContentState = state,
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
     }
-} else {
-    Modifier
-}
 
 @Composable
 private fun SharedTransitionScope?.rememberKey(key: String): SharedContentState? =
@@ -385,22 +385,26 @@ private fun AutoPlaylistItem(
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library auto playlist layout",
     ) { grid ->
-        val artworkModifier = sharedTransitionScope.sharedElementModifier(
-            state = artworkState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
-        val titleModifier = sharedTransitionScope.sharedElementModifier(
-            state = titleState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
-        val subtitleModifier = sharedTransitionScope.sharedElementModifier(
-            state = subtitleState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
-        val iconModifier = sharedTransitionScope.sharedElementModifier(
-            state = iconState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
+        val artworkModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = artworkState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
+        val titleModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = titleState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
+        val subtitleModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = subtitleState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
+        val iconModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = iconState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
 
         if (grid) {
             Box(Modifier.fillMaxWidth()) {
@@ -480,33 +484,46 @@ private fun LibraryItem(
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library item layout",
     ) { grid ->
-        val artworkModifier = sharedTransitionScope.sharedElementModifier(
-            state = artworkState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
-        val titleModifier = sharedTransitionScope.sharedElementModifier(
-            state = titleState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
-        val subtitleModifier = sharedTransitionScope.sharedElementModifier(
-            state = subtitleState,
-            animatedVisibilityScope = this@AnimatedContent,
-        )
+        val artworkModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = artworkState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
+        val titleModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = titleState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
+        val subtitleModifier =
+            sharedTransitionScope.sharedElementModifier(
+                state = subtitleState,
+                animatedVisibilityScope = this@AnimatedContent,
+            )
 
         val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         if (grid) {
             GridCard(
-                title = item.title, subtitle = subtitle, thumbnail = item.thumbnail, icon = null,
+                title = item.title,
+                subtitle = subtitle,
+                thumbnail = item.thumbnail,
+                icon = null,
                 isArtist = isArtist,
-                artworkModifier = artworkModifier, artworkShape = artworkShape,
-                titleModifier = titleModifier, subtitleModifier = subtitleModifier,
+                artworkModifier = artworkModifier,
+                artworkShape = artworkShape,
+                titleModifier = titleModifier,
+                subtitleModifier = subtitleModifier,
             )
         } else {
             ListCard(
-                title = item.title, subtitle = subtitle, thumbnail = item.thumbnail, icon = null,
+                title = item.title,
+                subtitle = subtitle,
+                thumbnail = item.thumbnail,
+                icon = null,
                 isArtist = isArtist,
-                artworkModifier = artworkModifier, artworkShape = artworkShape,
-                titleModifier = titleModifier, subtitleModifier = subtitleModifier,
+                artworkModifier = artworkModifier,
+                artworkShape = artworkShape,
+                titleModifier = titleModifier,
+                subtitleModifier = subtitleModifier,
             )
         }
     }
@@ -530,7 +547,8 @@ private fun GridCard(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Artwork(
-            thumbnail, icon,
+            thumbnail,
+            icon,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
             iconSize = 56.dp,
             cornerRadius = 12.dp,
@@ -579,7 +597,8 @@ private fun ListCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
-            thumbnail, icon,
+            thumbnail,
+            icon,
             modifier = Modifier.size(48.dp).then(artworkModifier),
             iconSize = 24.dp,
             cornerRadius = 4.dp,
@@ -623,7 +642,12 @@ private fun Artwork(
         if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize).then(iconModifier), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(iconSize).then(iconModifier),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }

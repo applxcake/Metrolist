@@ -32,10 +32,11 @@ class HistoryScreenState {
     fun loadHistory(scope: CoroutineScope) {
         scope.launch {
             isLoading = true
-            val fresh = withContext(Dispatchers.IO) {
-                HistoryRepository.syncFromYouTubeHistory()
-                HistoryRepository.getRecentHistory(Int.MAX_VALUE)
-            }
+            val fresh =
+                withContext(Dispatchers.IO) {
+                    HistoryRepository.syncFromYouTubeHistory()
+                    HistoryRepository.getRecentHistory(Int.MAX_VALUE)
+                }
             val survivingIds = selectedIds.intersect(fresh.mapTo(mutableSetOf()) { it.id })
             entries = fresh
             selectedIds = survivingIds
@@ -107,9 +108,10 @@ class HistoryScreenState {
     val canDeleteRemote: Boolean
         get() = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()
 
-    fun canDeleteEntryRemote(entry: HistoryEntry): Boolean =
-        canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank()
+    fun canDeleteEntryRemote(entry: HistoryEntry): Boolean = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank()
 
-    fun bulkCanDeleteRemote(entries: List<HistoryEntry>, ids: Set<Long>): Boolean =
-        canDeleteRemote && entries.any { it.id in ids && !it.remoteFeedbackToken.isNullOrBlank() }
+    fun bulkCanDeleteRemote(
+        entries: List<HistoryEntry>,
+        ids: Set<Long>,
+    ): Boolean = canDeleteRemote && entries.any { it.id in ids && !it.remoteFeedbackToken.isNullOrBlank() }
 }

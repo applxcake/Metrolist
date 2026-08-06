@@ -159,20 +159,21 @@ class DesktopTokenProvider : TokenProvider {
 
     private fun trustedSidecarPath(binaryName: String): String? {
         val resourcesDir = System.getProperty("compose.application.resources.dir")
-        val candidate = if (resourcesDir != null) {
-            val dir = java.io.File(resourcesDir)
-            // sidecar binaries are in platform-specific subfolders (e.g. windows/bgutil...)
-            java.io.File(dir, binaryName).takeIf { it.exists() }
-                ?: java.io.File(dir, binaryName.substringAfterLast('/')).takeIf { it.exists() }
-        } else {
-            // Dev mode fallback
-            java.io.File("desktopApp/src/desktopMain/resources", binaryName).takeIf { it.exists() }
-                ?: java.io.File("shared/src/desktopMain/resources", binaryName).takeIf { it.exists() }
-        }
-        
+        val candidate =
+            if (resourcesDir != null) {
+                val dir = java.io.File(resourcesDir)
+                // sidecar binaries are in platform-specific subfolders (e.g. windows/bgutil...)
+                java.io.File(dir, binaryName).takeIf { it.exists() }
+                    ?: java.io.File(dir, binaryName.substringAfterLast('/')).takeIf { it.exists() }
+            } else {
+                // Dev mode fallback
+                java.io.File("desktopApp/src/desktopMain/resources", binaryName).takeIf { it.exists() }
+                    ?: java.io.File("shared/src/desktopMain/resources", binaryName).takeIf { it.exists() }
+            }
+
         if (candidate == null || !candidate.isFile) return null
-        
-        // Skip execute/sha256 checks in dev mode if they are annoying, 
+
+        // Skip execute/sha256 checks in dev mode if they are annoying,
         // but for now let's keep them if the property was set.
         if (resourcesDir != null) {
             val resourcesRoot = java.io.File(resourcesDir).canonicalFile

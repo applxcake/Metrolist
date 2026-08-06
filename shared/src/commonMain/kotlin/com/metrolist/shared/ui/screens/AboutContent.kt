@@ -128,12 +128,12 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
                 favoriteSongVideoId = "m2zUrruKjDQ",
             ),
-            //AboutContributor(
+            // AboutContributor(
             //    name = "Omar",
             //    role = AboutContributorRole.ANDROID_DEVELOPMENT,
             //    githubHandle = "omardotdev",
             //    avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
-            //),
+            // ),
             AboutContributor(
                 name = "İsot",
                 role = AboutContributorRole.DESKTOP_DEVELOPMENT,

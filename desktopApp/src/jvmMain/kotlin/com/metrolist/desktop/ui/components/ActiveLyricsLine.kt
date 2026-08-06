@@ -47,16 +47,18 @@ fun ActiveLyricsLine(
     val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, PlayerState.currentTrack?.id)
     val lyricsPosition = smoothPosition - timingOffsetMs
 
-    val currentLineIndex = remember(lyrics, lyricsPosition) {
-        LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
-    }
+    val currentLineIndex =
+        remember(lyrics, lyricsPosition) {
+            LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
+        }
 
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
-    val lineEndTime = currentLine?.let {
-        LyricsUtils.getLineEndTime(it, nextLine)
-    } ?: 0L
+    val lineEndTime =
+        currentLine?.let {
+            LyricsUtils.getLineEndTime(it, nextLine)
+        } ?: 0L
 
     val inSignificantGap =
         currentLine != null && nextLine != null &&
@@ -96,7 +98,8 @@ fun ActiveLyricsLine(
             ) { line ->
                 if (line != null) {
                     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
+                    val romanizeAsMain =
+                        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
 
                     val textToShow =
                         when {

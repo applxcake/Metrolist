@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.shared.api.lastfm.LastFmObsession
-import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.viewmodels.HomeViewModel.LastFmArtistMatch
 
 private val LastFmRed = Color(0xFFD51007)
@@ -98,11 +98,18 @@ private fun ObsessionCard(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(
+                    RoundedCornerShape(12.dp),
+                ).background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val obsessionUrl = obsession.imageUrl
-            ?.takeUnless { it.contains(LASTFM_PLACEHOLDER_HASH) }
+        val obsessionUrl =
+            obsession.imageUrl
+                ?.takeUnless { it.contains(LASTFM_PLACEHOLDER_HASH) }
         if (obsessionUrl != null) {
             AsyncImage(
                 url = obsessionUrl,
@@ -159,8 +166,9 @@ private fun LastFmArtistCard(
         modifier = modifier.width(120.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val imageUrl = match.lastFmImageUrl
-            ?.takeUnless { it.contains(LASTFM_PLACEHOLDER_HASH) }
+        val imageUrl =
+            match.lastFmImageUrl
+                ?.takeUnless { it.contains(LASTFM_PLACEHOLDER_HASH) }
 
         if (imageUrl != null) {
             AsyncImage(
@@ -171,11 +179,12 @@ private fun LastFmArtistCard(
             )
         } else {
             Box(
-                modifier = Modifier
-                    .size(120.dp)
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(LargeItemCornerRadius))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier =
+                    Modifier
+                        .size(120.dp)
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(LargeItemCornerRadius))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -198,9 +207,10 @@ private fun LastFmArtistCard(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val subtitle = buildList {
-            match.playcount?.let { add(stringResource(R.string.lastfm_play_count, it)) }
-        }.joinToString(" · ")
+        val subtitle =
+            buildList {
+                match.playcount?.let { add(stringResource(R.string.lastfm_play_count, it)) }
+            }.joinToString(" · ")
 
         if (subtitle.isNotEmpty()) {
             Text(

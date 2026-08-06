@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -9,7 +10,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.MotionDurationScale
 import com.metrolist.shared.model.WordTimestamp
 
 internal object FixedMotionDurationScale : MotionDurationScale {

@@ -237,8 +237,7 @@ internal fun InlineLyricsLine(
                             .background(
                                 color = colorScheme.primary.copy(alpha = 0.15f),
                                 shape = RoundedCornerShape(12.dp),
-                            )
-                            .clip(RoundedCornerShape(12.dp))
+                            ).clip(RoundedCornerShape(12.dp))
                     } else {
                         Modifier
                     },
@@ -606,8 +605,6 @@ fun WordLevelLyrics(
         isPlaying = isPlaying,
     )
 }
-
-
 
 internal class LyricAnimationState {
     val globalX = Animatable(0f)

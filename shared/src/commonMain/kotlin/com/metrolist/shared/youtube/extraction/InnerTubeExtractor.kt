@@ -619,5 +619,6 @@ class InnerTubeExtractor(
         audioQuality: AudioQuality = AudioQuality.AUTO,
         requireUrl: Boolean = true,
     ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? =
-        com.metrolist.shared.youtube.extraction.selectBestAudioFormat(formats, audioQuality, requireUrl)
+        com.metrolist.shared.youtube.extraction
+            .selectBestAudioFormat(formats, audioQuality, requireUrl)
 }

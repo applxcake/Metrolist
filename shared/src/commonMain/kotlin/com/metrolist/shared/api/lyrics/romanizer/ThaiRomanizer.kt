@@ -28,49 +28,124 @@ package com.metrolist.shared.api.lyrics.romanizer
  * best-effort basis and may not be perfectly accurate.
  */
 
-private val initialConsonant = mapOf(
-    '\u0e01' to "k", '\u0e02' to "kh", '\u0e03' to "kh", '\u0e04' to "kh", '\u0e05' to "kh", '\u0e06' to "kh", '\u0e07' to "ng",
-    '\u0e08' to "ch", '\u0e09' to "ch", '\u0e0a' to "ch", '\u0e0b' to "s", '\u0e0c' to "ch", '\u0e0d' to "y",
-    '\u0e0e' to "d", '\u0e0f' to "t", '\u0e10' to "th", '\u0e11' to "th", '\u0e12' to "th", '\u0e13' to "n",
-    '\u0e14' to "d", '\u0e15' to "t", '\u0e16' to "th", '\u0e17' to "th", '\u0e18' to "th", '\u0e19' to "n",
-    '\u0e1a' to "b", '\u0e1b' to "p", '\u0e1c' to "ph", '\u0e1d' to "f", '\u0e1e' to "ph", '\u0e1f' to "f", '\u0e20' to "ph", '\u0e21' to "m",
-    '\u0e22' to "y", '\u0e23' to "r", '\u0e24' to "rue", '\u0e25' to "l", '\u0e26' to "lue", '\u0e27' to "w",
-    '\u0e28' to "s", '\u0e29' to "s", '\u0e2a' to "s", '\u0e2b' to "h", '\u0e2c' to "l", '\u0e2d' to "", '\u0e2e' to "h",
-)
+private val initialConsonant =
+    mapOf(
+        '\u0e01' to "k",
+        '\u0e02' to "kh",
+        '\u0e03' to "kh",
+        '\u0e04' to "kh",
+        '\u0e05' to "kh",
+        '\u0e06' to "kh",
+        '\u0e07' to "ng",
+        '\u0e08' to "ch",
+        '\u0e09' to "ch",
+        '\u0e0a' to "ch",
+        '\u0e0b' to "s",
+        '\u0e0c' to "ch",
+        '\u0e0d' to "y",
+        '\u0e0e' to "d",
+        '\u0e0f' to "t",
+        '\u0e10' to "th",
+        '\u0e11' to "th",
+        '\u0e12' to "th",
+        '\u0e13' to "n",
+        '\u0e14' to "d",
+        '\u0e15' to "t",
+        '\u0e16' to "th",
+        '\u0e17' to "th",
+        '\u0e18' to "th",
+        '\u0e19' to "n",
+        '\u0e1a' to "b",
+        '\u0e1b' to "p",
+        '\u0e1c' to "ph",
+        '\u0e1d' to "f",
+        '\u0e1e' to "ph",
+        '\u0e1f' to "f",
+        '\u0e20' to "ph",
+        '\u0e21' to "m",
+        '\u0e22' to "y",
+        '\u0e23' to "r",
+        '\u0e24' to "rue",
+        '\u0e25' to "l",
+        '\u0e26' to "lue",
+        '\u0e27' to "w",
+        '\u0e28' to "s",
+        '\u0e29' to "s",
+        '\u0e2a' to "s",
+        '\u0e2b' to "h",
+        '\u0e2c' to "l",
+        '\u0e2d' to "",
+        '\u0e2e' to "h",
+    )
 
-private val finalConsonant = mapOf(
-    '\u0e01' to "k", '\u0e02' to "k", '\u0e03' to "k", '\u0e04' to "k", '\u0e05' to "k", '\u0e06' to "k", '\u0e07' to "ng",
-    '\u0e08' to "t", '\u0e09' to "t", '\u0e0a' to "t", '\u0e0b' to "t", '\u0e0c' to "t", '\u0e0d' to "n",
-    '\u0e0e' to "t", '\u0e0f' to "t", '\u0e10' to "t", '\u0e11' to "t", '\u0e12' to "t", '\u0e13' to "n",
-    '\u0e14' to "t", '\u0e15' to "t", '\u0e16' to "t", '\u0e17' to "t", '\u0e18' to "t", '\u0e19' to "n",
-    '\u0e1a' to "p", '\u0e1b' to "p", '\u0e1c' to "p", '\u0e1d' to "p", '\u0e1e' to "p", '\u0e1f' to "p", '\u0e20' to "p", '\u0e21' to "m",
-    '\u0e22' to "i", '\u0e23' to "n", '\u0e25' to "n", '\u0e27' to "o", '\u0e2c' to "n",
-    '\u0e28' to "t", '\u0e29' to "t", '\u0e2a' to "t", // ศ ษ ส as finals -> "t"
-    // ห and อ have no sound as finals / are not used as finals in practice; omitted.
-)
+private val finalConsonant =
+    mapOf(
+        '\u0e01' to "k",
+        '\u0e02' to "k",
+        '\u0e03' to "k",
+        '\u0e04' to "k",
+        '\u0e05' to "k",
+        '\u0e06' to "k",
+        '\u0e07' to "ng",
+        '\u0e08' to "t",
+        '\u0e09' to "t",
+        '\u0e0a' to "t",
+        '\u0e0b' to "t",
+        '\u0e0c' to "t",
+        '\u0e0d' to "n",
+        '\u0e0e' to "t",
+        '\u0e0f' to "t",
+        '\u0e10' to "t",
+        '\u0e11' to "t",
+        '\u0e12' to "t",
+        '\u0e13' to "n",
+        '\u0e14' to "t",
+        '\u0e15' to "t",
+        '\u0e16' to "t",
+        '\u0e17' to "t",
+        '\u0e18' to "t",
+        '\u0e19' to "n",
+        '\u0e1a' to "p",
+        '\u0e1b' to "p",
+        '\u0e1c' to "p",
+        '\u0e1d' to "p",
+        '\u0e1e' to "p",
+        '\u0e1f' to "p",
+        '\u0e20' to "p",
+        '\u0e21' to "m",
+        '\u0e22' to "i",
+        '\u0e23' to "n",
+        '\u0e25' to "n",
+        '\u0e27' to "o",
+        '\u0e2c' to "n",
+        '\u0e28' to "t",
+        '\u0e29' to "t",
+        '\u0e2a' to "t", // ศ ษ ส as finals -> "t"
+        // ห and อ have no sound as finals / are not used as finals in practice; omitted.
+    )
 
-private const val SARA_A = '\u0e30'          // ะ
-private const val MAI_HAN_AKAT = '\u0e31'    // ั
-private const val SARA_AA = '\u0e32'         // า
-private const val SARA_AM = '\u0e33'         // ำ
-private const val SARA_I = '\u0e34'          // ิ
-private const val SARA_II = '\u0e35'         // ี
-private const val SARA_UE = '\u0e36'         // ึ
-private const val SARA_UEE = '\u0e37'        // ื
-private const val SARA_U = '\u0e38'          // ุ
-private const val SARA_UU = '\u0e39'         // ู
-private const val SARA_E = '\u0e40'          // เ
-private const val SARA_AE = '\u0e41'         // แ
-private const val SARA_O = '\u0e42'          // โ
+private const val SARA_A = '\u0e30' // ะ
+private const val MAI_HAN_AKAT = '\u0e31' // ั
+private const val SARA_AA = '\u0e32' // า
+private const val SARA_AM = '\u0e33' // ำ
+private const val SARA_I = '\u0e34' // ิ
+private const val SARA_II = '\u0e35' // ี
+private const val SARA_UE = '\u0e36' // ึ
+private const val SARA_UEE = '\u0e37' // ื
+private const val SARA_U = '\u0e38' // ุ
+private const val SARA_UU = '\u0e39' // ู
+private const val SARA_E = '\u0e40' // เ
+private const val SARA_AE = '\u0e41' // แ
+private const val SARA_O = '\u0e42' // โ
 private const val SARA_AI_MAIMUAN = '\u0e43' // ใ
 private const val SARA_AI_MAIMALAI = '\u0e44' // ไ
-private const val MAITAIKHU = '\u0e47'       // ็ (shortens vowel, no sound of its own)
-private const val O_ANG = '\u0e2d'           // อ - consonant / vowel carrier
-private const val WO_WAEN = '\u0e27'         // ว
-private const val YO_YAK = '\u0e22'          // ย
-private const val NIKHAHIT = '\u0e4d'        // ํ (rare, combines with sara aa forms)
-private const val HO_NAM = '\u0e2b'          // ห used as a silent tone-modifying leader
-private const val THANTHAKHAT = '\u0e4c'     // ์  silences the preceding consonant
+private const val MAITAIKHU = '\u0e47' // ็ (shortens vowel, no sound of its own)
+private const val O_ANG = '\u0e2d' // อ - consonant / vowel carrier
+private const val WO_WAEN = '\u0e27' // ว
+private const val YO_YAK = '\u0e22' // ย
+private const val NIKHAHIT = '\u0e4d' // ํ (rare, combines with sara aa forms)
+private const val HO_NAM = '\u0e2b' // ห used as a silent tone-modifying leader
+private const val THANTHAKHAT = '\u0e4c' // ์  silences the preceding consonant
 
 private val leadingVowels = setOf(SARA_E, SARA_AE, SARA_O, SARA_AI_MAIMUAN, SARA_AI_MAIMALAI)
 private val toneMarks = setOf('\u0e48', '\u0e49', '\u0e4a', '\u0e4b') // ่ ้ ๊ ๋
@@ -102,13 +177,14 @@ internal fun romanizeThai(text: String): String {
     val out = StringBuilder(n * 2)
     var i = 0
 
-    fun leadingVowelFallback(ch: Char): String = when (ch) {
-        SARA_E -> "e"
-        SARA_AE -> "ae"
-        SARA_O -> "o"
-        SARA_AI_MAIMUAN, SARA_AI_MAIMALAI -> "ai"
-        else -> ""
-    }
+    fun leadingVowelFallback(ch: Char): String =
+        when (ch) {
+            SARA_E -> "e"
+            SARA_AE -> "ae"
+            SARA_O -> "o"
+            SARA_AI_MAIMUAN, SARA_AI_MAIMALAI -> "ai"
+            else -> ""
+        }
 
     while (i < n) {
         val ch = text[i]
@@ -175,10 +251,11 @@ internal fun romanizeThai(text: String): String {
         // the vowel-bearing onset of the *next* syllable.
         if (onsetCh in clusterLeaders && i < n && text[i] in clusterSecond) {
             val next2 = if (i + 1 < n) text[i + 1] else null
-            val looksLikeCluster = next2 == null ||
-                next2 in topBottomVowels || next2 == SARA_A || next2 == SARA_AA ||
-                next2 == SARA_AM || next2 in skipChars || next2 == THANTHAKHAT ||
-                next2 in finalConsonant || next2 in leadingVowels
+            val looksLikeCluster =
+                next2 == null ||
+                    next2 in topBottomVowels || next2 == SARA_A || next2 == SARA_AA ||
+                    next2 == SARA_AM || next2 in skipChars || next2 == THANTHAKHAT ||
+                    next2 in finalConsonant || next2 in leadingVowels
             if (looksLikeCluster) {
                 onset += clusterSecond.getValue(text[i])
                 i++
@@ -208,11 +285,13 @@ internal fun romanizeThai(text: String): String {
                         hasVowel = true
                     }
                 }
+
                 i < n && text[i] == SARA_A -> {
                     vowel.append(leadingVowelFallback(leadingCh!!))
                     i++
                     hasVowel = true
                 }
+
                 i < n && text[i] == SARA_UEE -> {
                     // เ-ือ : "uea" (e.g. เพื่อน, เรือ). A tone mark may sit between the
                     // ื and the อ (เพื่อน = ื + ่ + อ), so skip over it before checking.
@@ -223,12 +302,14 @@ internal fun romanizeThai(text: String): String {
                     while (j < n && text[j] in skipChars) j++
                     if (j < n && text[j] == O_ANG) i = j + 1
                 }
+
                 i < n && text[i] == SARA_II && i + 1 < n && text[i + 1] == YO_YAK -> {
                     // เ-ีย : "ia" (e.g. เสีย, เดียว)
                     vowel.append("ia")
                     i += 2
                     hasVowel = true
                 }
+
                 i < n && text[i] == O_ANG -> {
                     // เ-อ : "oe"
                     vowel.append("oe")
@@ -240,12 +321,14 @@ internal fun romanizeThai(text: String): String {
                         i++
                     }
                 }
+
                 i < n && text[i] == SARA_I -> {
                     // เ-ิ : short "oe" as in เกิด, เดิน (no visible อ, same sound).
                     vowel.append("oe")
                     i++
                     hasVowel = true
                 }
+
                 else -> {
                     vowel.append(leadingVowelFallback(leadingCh!!))
                     hasVowel = true
@@ -282,10 +365,14 @@ internal fun romanizeThai(text: String): String {
             loop@ while (i < n) {
                 val nxt = text[i]
                 when {
-                    nxt in skipChars -> i++
+                    nxt in skipChars -> {
+                        i++
+                    }
 
                     nxt == SARA_A -> {
-                        vowel.append("a"); hasVowel = true; i++
+                        vowel.append("a")
+                        hasVowel = true
+                        i++
                         break@loop
                     }
 
@@ -294,9 +381,13 @@ internal fun romanizeThai(text: String): String {
                         if (i + 1 < n && text[i + 1] == WO_WAEN &&
                             (i + 2 >= n || text[i + 2] !in initialConsonant || text[i + 2] in finalConsonant)
                         ) {
-                            vowel.append("ua"); hasVowel = true; i += 2
+                            vowel.append("ua")
+                            hasVowel = true
+                            i += 2
                         } else {
-                            vowel.append("a"); hasVowel = true; i++
+                            vowel.append("a")
+                            hasVowel = true
+                            i++
                         }
                     }
 
@@ -307,29 +398,38 @@ internal fun romanizeThai(text: String): String {
                                 SARA_I, SARA_II -> "i"
                                 SARA_UE, SARA_UEE -> "ue"
                                 else -> "u"
-                            }
+                            },
                         )
                         hasVowel = true
                         i++
                     }
 
-                    nxt == NIKHAHIT -> i++
+                    nxt == NIKHAHIT -> {
+                        i++
+                    }
 
                     nxt == SARA_AM -> {
-                        vowel.append("am"); hasVowel = true; i++
+                        vowel.append("am")
+                        hasVowel = true
+                        i++
                         break@loop
                     }
 
                     nxt == SARA_AA -> {
-                        vowel.append("a"); hasVowel = true; i++
+                        vowel.append("a")
+                        hasVowel = true
+                        i++
                         if (i < n && text[i] == WO_WAEN && (i + 1 >= n || text[i + 1] !in initialConsonant)) {
                             // -าว : "ao" diphthong (e.g. ขาว, ยาว)
-                            vowel.append("o"); i++
+                            vowel.append("o")
+                            i++
                         }
                         break@loop
                     }
 
-                    nxt == MAITAIKHU -> i++
+                    nxt == MAITAIKHU -> {
+                        i++
+                    }
 
                     nxt == WO_WAEN && !hasVowel -> {
                         // Bare consonant + ว + ย with no vowel signs = unmarked "uai"
@@ -339,27 +439,36 @@ internal fun romanizeThai(text: String): String {
                         if (i + 1 < n && text[i + 1] == YO_YAK &&
                             (i + 2 >= n || text[i + 2] !in initialConsonant || text[i + 2] in finalConsonant)
                         ) {
-                            vowel.append("uai"); hasVowel = true; i += 2
+                            vowel.append("uai")
+                            hasVowel = true
+                            i += 2
                         }
                         break@loop
                     }
 
-                    nxt in leadingVowels -> break@loop
+                    nxt in leadingVowels -> {
+                        break@loop
+                    }
 
                     nxt == O_ANG && !hasVowel -> {
                         // อ acts as the vowel nucleus ("o") when it does NOT itself
                         // start a brand-new syllable, i.e. when followed by: end of
                         // text, a coda consonant, a tone mark, or a non-Thai boundary.
                         val peek = i + 1
-                        val isVowelNucleus = peek >= n || text[peek] in finalConsonant ||
-                            text[peek] in skipChars || text[peek] == THANTHAKHAT || !text[peek].isThai()
+                        val isVowelNucleus =
+                            peek >= n || text[peek] in finalConsonant ||
+                                text[peek] in skipChars || text[peek] == THANTHAKHAT || !text[peek].isThai()
                         if (isVowelNucleus) {
-                            vowel.append("o"); hasVowel = true; i++
+                            vowel.append("o")
+                            hasVowel = true
+                            i++
                         }
                         break@loop
                     }
 
-                    else -> break@loop
+                    else -> {
+                        break@loop
+                    }
                 }
             }
 
@@ -371,12 +480,19 @@ internal fun romanizeThai(text: String): String {
                 val nxt = text[i]
                 val after = i + 1
                 val afterCh = if (after < n) text[after] else null
-                val startsNextSyllable = afterCh == MAI_HAN_AKAT || afterCh in topBottomVowels ||
-                    afterCh == SARA_A || afterCh == SARA_AA || afterCh == SARA_AM ||
-                    (nxt in clusterLeaders && afterCh in clusterSecond)
+                val startsNextSyllable =
+                    afterCh == MAI_HAN_AKAT || afterCh in topBottomVowels ||
+                        afterCh == SARA_A || afterCh == SARA_AA || afterCh == SARA_AM ||
+                        (nxt in clusterLeaders && afterCh in clusterSecond)
                 when {
-                    startsNextSyllable -> Unit
-                    after < n && afterCh == THANTHAKHAT -> i += 2
+                    startsNextSyllable -> {
+                        Unit
+                    }
+
+                    after < n && afterCh == THANTHAKHAT -> {
+                        i += 2
+                    }
+
                     else -> {
                         coda = finalConsonant.getValue(nxt)
                         i++

@@ -14,7 +14,8 @@ import kotlin.test.assertNotNull
 class LyricsMultipleSpacesTest {
     @Test
     fun testMlxParserPreservesMultipleSpaces() {
-        val mlx = """
+        val mlx =
+            """
             [meta]
             mlx_version=1.0
             lyric_source=Test
@@ -25,7 +26,7 @@ class LyricsMultipleSpacesTest {
 
             [lyrics]
             [00:01.000~00:03.000]<00:01.000>Hello  <00:02.000><00:02.000>World   <00:03.000>
-        """.trimIndent()
+            """.trimIndent()
 
         val parsed = MlxParser.parse(mlx)
         assertNotNull(parsed)
@@ -43,7 +44,8 @@ class LyricsMultipleSpacesTest {
 
     @Test
     fun testTtmlPreservesMultipleSpaces() {
-        val ttml = """
+        val ttml =
+            """
             <tt xmlns="http://www.w3.org/ns/ttml">
                 <body>
                     <div>
@@ -54,7 +56,7 @@ class LyricsMultipleSpacesTest {
                     </div>
                 </body>
             </tt>
-        """.trimIndent()
+            """.trimIndent()
 
         val mlx = parseTtmlToMlx(ttml, "Test", "Test", "Test")
         val parsed = MlxParser.parse(mlx)
@@ -70,50 +72,56 @@ class LyricsMultipleSpacesTest {
     }
 
     @Test
-    fun testLyricsPlusPreservesMultipleSpaces() = runBlocking {
-        val jsonResponse = """
-            {
-                "type": "Word",
-                "lyrics": [
-                    {
-                        "time": 1000,
-                        "duration": 4000,
-                        "text": "Hello  World   ",
-                        "syllabus": [
-                            { "time": 1000, "duration": 1000, "text": "Hello  " },
-                            { "time": 2000, "duration": 1000, "text": "World   " }
-                        ]
-                    }
-                ]
-            }
-        """.trimIndent()
+    fun testLyricsPlusPreservesMultipleSpaces() =
+        runBlocking {
+            val jsonResponse =
+                """
+                {
+                    "type": "Word",
+                    "lyrics": [
+                        {
+                            "time": 1000,
+                            "duration": 4000,
+                            "text": "Hello  World   ",
+                            "syllabus": [
+                                { "time": 1000, "duration": 1000, "text": "Hello  " },
+                                { "time": 2000, "duration": 1000, "text": "World   " }
+                            ]
+                        }
+                    ]
+                }
+                """.trimIndent()
 
-        val client = HttpClient(MockEngine {
-            respond(
-                content = jsonResponse,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "application/json")
-            )
-        })
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = jsonResponse,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                )
 
-        val provider = LyricsPlusProvider(client)
-        val mlx = provider.getLyrics("Test", "Test", 180_000)
-        assertNotNull(mlx)
-        val parsed = MlxParser.parse(mlx)
-        assertNotNull(parsed)
-        val line = parsed.lines.firstOrNull()
-        assertNotNull(line)
-        assertNotNull(line.words)
-        assertEquals(2, line.words.size)
-        assertEquals("Hello ", line.words[0].text)
-        assertEquals(true, line.words[0].hasTrailingSpace)
-        assertEquals("World  ", line.words[1].text)
-        assertEquals(true, line.words[1].hasTrailingSpace)
-    }
+            val provider = LyricsPlusProvider(client)
+            val mlx = provider.getLyrics("Test", "Test", 180_000)
+            assertNotNull(mlx)
+            val parsed = MlxParser.parse(mlx)
+            assertNotNull(parsed)
+            val line = parsed.lines.firstOrNull()
+            assertNotNull(line)
+            assertNotNull(line.words)
+            assertEquals(2, line.words.size)
+            assertEquals("Hello ", line.words[0].text)
+            assertEquals(true, line.words[0].hasTrailingSpace)
+            assertEquals("World  ", line.words[1].text)
+            assertEquals(true, line.words[1].hasTrailingSpace)
+        }
 
     @Test
     fun testTtmlInterSpanSpacePreservation() {
-        val ttml = """
+        val ttml =
+            """
             <tt xmlns="http://www.w3.org/ns/ttml">
                 <body>
                     <div>
@@ -123,7 +131,7 @@ class LyricsMultipleSpacesTest {
                     </div>
                 </body>
             </tt>
-        """.trimIndent()
+            """.trimIndent()
 
         val mlx = parseTtmlToMlx(ttml, "Test", "Test", "Test")
         val parsed = MlxParser.parse(mlx)

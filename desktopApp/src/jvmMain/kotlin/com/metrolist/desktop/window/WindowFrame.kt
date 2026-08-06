@@ -25,9 +25,13 @@ fun FrameWindowScope.WindowFrame(
     state: WindowState,
     captionBarHeight: Dp = 32.dp,
     lastNormalPlacement: WindowPlacement,
-    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit, toggleFullscreen: () -> Unit) -> Unit,
+    content: @Composable (
+        windowInset: WindowInsets,
+        captionBarInset: WindowInsets,
+        onMaximized: () -> Unit,
+        toggleFullscreen: () -> Unit,
+    ) -> Unit,
 ) {
-
     if (!OsUtil.isWindows || !isWindows10OrLater()) {
         LaunchedEffect(PlayerState.isExpanded, lastNormalPlacement) {
             if (PlayerState.isExpanded && PlayerState.currentTrack != null) {
@@ -57,15 +61,16 @@ fun FrameWindowScope.WindowFrame(
                 onCloseRequest = onCloseRequest,
                 content = content,
                 state = state,
-                captionBarHeight = captionBarHeight
+                captionBarHeight = captionBarHeight,
             )
         }
 
         OsUtil.isMac -> {
-            //Mac goes here.
-            content(WindowInsets(0), WindowInsets(0), {  } , { toggleFullscreen() })
+            // Mac goes here.
+            content(WindowInsets(0), WindowInsets(0), { }, { toggleFullscreen() })
         }
-        //Linux
+
+        // Linux
         else -> {
             Box {
                 fun onMaximized() {
@@ -88,23 +93,24 @@ fun FrameWindowScope.WindowFrame(
                             },
                             icon = CaptionButtonIcon.Minimize,
                             isActive = true,
-                            isCloseButton = false
+                            isCloseButton = false,
                         )
                         CaptionButton(
                             onClick = { onMaximized() },
-                            icon = if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) {
-                                CaptionButtonIcon.Restore
-                            } else {
-                                CaptionButtonIcon.Maximize
-                            },
+                            icon =
+                                if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) {
+                                    CaptionButtonIcon.Restore
+                                } else {
+                                    CaptionButtonIcon.Maximize
+                                },
                             isActive = true,
-                            isCloseButton = false
+                            isCloseButton = false,
                         )
                         CaptionButton(
                             icon = CaptionButtonIcon.Close,
                             onClick = onCloseRequest,
                             isActive = true,
-                            isCloseButton = true
+                            isCloseButton = true,
                         )
                     }
                 }

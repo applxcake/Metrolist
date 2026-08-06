@@ -380,17 +380,18 @@ object LyricsRomanizer {
 
     fun romanizeIsolatedWord(text: String): String {
         if (text.isBlank()) return text
-        val raw = when {
-            text.any { it in '\u3040'..'\u30ff' } -> romanizeJapanese(text)
-            text.any { it in '\u3400'..'\u9fff' } -> romanizeMandarin(text)
-            text.any { it in '\uac00'..'\ud7a3' } -> romanizeHangul(text)
-            text.any { it in '\u0600'..'\u06ff' } -> romanizeArabic(text)
-            text.any { it in '\u0900'..'\u097f' } -> transliterate(text, devanagari)
-            text.any { it in '\u0a00'..'\u0a7f' } -> transliterate(text, gurmukhi)
-            text.any { it in '\u0400'..'\u04ff' } -> transliterate(text, cyrillic)
-            text.any { it in '\u0e00'..'\u0e7f' } -> romanizeThai(text)
-            else -> text
-        }.ifBlank { text }
+        val raw =
+            when {
+                text.any { it in '\u3040'..'\u30ff' } -> romanizeJapanese(text)
+                text.any { it in '\u3400'..'\u9fff' } -> romanizeMandarin(text)
+                text.any { it in '\uac00'..'\ud7a3' } -> romanizeHangul(text)
+                text.any { it in '\u0600'..'\u06ff' } -> romanizeArabic(text)
+                text.any { it in '\u0900'..'\u097f' } -> transliterate(text, devanagari)
+                text.any { it in '\u0a00'..'\u0a7f' } -> transliterate(text, gurmukhi)
+                text.any { it in '\u0400'..'\u04ff' } -> transliterate(text, cyrillic)
+                text.any { it in '\u0e00'..'\u0e7f' } -> romanizeThai(text)
+                else -> text
+            }.ifBlank { text }
         return stripAccents(raw)
     }
 
@@ -487,9 +488,10 @@ object LyricsRomanizer {
 
             val isolatedGuides = words.map { romanizeWord(it.text) }
             val aligned = alignRomanizationAnchors(lineRoman, isolatedGuides, words)
-            val romanWords = words.mapIndexed { i, word ->
-                word.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: isolatedGuides[i])
-            }
+            val romanWords =
+                words.mapIndexed { i, word ->
+                    word.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: isolatedGuides[i])
+                }
 
             val wordJoinedText = romanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
             val finalRomanText = if (wordJoinedText.isNotBlank()) wordJoinedText else lineRoman
@@ -582,7 +584,11 @@ object LyricsRomanizer {
         return results
     }
 
-    private fun calculateMatchCost(candidate: String, guide: String, isLatin: Boolean): Double {
+    private fun calculateMatchCost(
+        candidate: String,
+        guide: String,
+        isLatin: Boolean,
+    ): Double {
         val cTrim = candidate.trim()
         val gTrim = guide.trim()
 
@@ -604,12 +610,13 @@ object LyricsRomanizer {
         if (cjkCount > 0) {
             val expectedLen = (gLatin.length + cjkCount * 2).coerceAtLeast(1)
             val lenDiff = kotlin.math.abs(cTrim.length - expectedLen)
-            val latinDist = if (gLatin.isNotEmpty()) {
-                val cLatin = cLower.filter { char -> char.isWhitespace() || char in 'a'..'z' || char in '0'..'9' }
-                levenshteinDistance(cLatin, gLatin).toDouble()
-            } else {
-                0.0
-            }
+            val latinDist =
+                if (gLatin.isNotEmpty()) {
+                    val cLatin = cLower.filter { char -> char.isWhitespace() || char in 'a'..'z' || char in '0'..'9' }
+                    levenshteinDistance(cLatin, gLatin).toDouble()
+                } else {
+                    0.0
+                }
             return latinDist * 5.0 + (lenDiff * 0.8) + bonus
         }
 
@@ -618,7 +625,10 @@ object LyricsRomanizer {
         return dist + (lenDiff * 0.8) + bonus
     }
 
-    private fun levenshteinDistance(s1: String, s2: String): Int {
+    private fun levenshteinDistance(
+        s1: String,
+        s2: String,
+    ): Int {
         val m = s1.length
         val n = s2.length
         val dp = Array(m + 1) { IntArray(n + 1) }
@@ -629,11 +639,12 @@ object LyricsRomanizer {
         for (i in 1..m) {
             for (j in 1..n) {
                 val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
-                dp[i][j] = minOf(
-                    dp[i - 1][j] + 1,
-                    dp[i][j - 1] + 1,
-                    dp[i - 1][j - 1] + cost,
-                )
+                dp[i][j] =
+                    minOf(
+                        dp[i - 1][j] + 1,
+                        dp[i][j - 1] + 1,
+                        dp[i - 1][j - 1] + cost,
+                    )
             }
         }
         return dp[m][n]

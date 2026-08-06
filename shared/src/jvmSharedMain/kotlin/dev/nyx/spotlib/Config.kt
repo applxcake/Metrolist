@@ -1,4 +1,4 @@
-package dev.nyx.spotlib
+package meow.nyx.spotlib
 
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope

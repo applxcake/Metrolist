@@ -36,15 +36,19 @@ fun Context.openDiscordUrl(url: String) {
     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-actual fun openDiscordUrl(url: String, context: Any?) {
+actual fun openDiscordUrl(
+    url: String,
+    context: Any?,
+) {
     val ctx = context as? Context ?: return
     ctx.openDiscordUrl(url)
 }
 
-private fun buildDiscordSchemeUri(url: String): Uri? = when {
-    url.startsWith("https://discord.com/") -> Uri.parse(url.replace("https://", "discord://"))
-    url.startsWith("https://discord.gg/") -> Uri.parse(url.replace("https://", "discord://"))
-    url.startsWith("https://discord.gift/") -> Uri.parse(url.replace("https://", "discord://"))
-    url.startsWith("https://discord.new/") -> Uri.parse(url.replace("https://", "discord://"))
-    else -> null
-}
+private fun buildDiscordSchemeUri(url: String): Uri? =
+    when {
+        url.startsWith("https://discord.com/") -> Uri.parse(url.replace("https://", "discord://"))
+        url.startsWith("https://discord.gg/") -> Uri.parse(url.replace("https://", "discord://"))
+        url.startsWith("https://discord.gift/") -> Uri.parse(url.replace("https://", "discord://"))
+        url.startsWith("https://discord.new/") -> Uri.parse(url.replace("https://", "discord://"))
+        else -> null
+    }

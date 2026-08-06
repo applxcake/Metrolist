@@ -10,13 +10,16 @@ internal fun <T : JComponent> findComponent(
     klass: Class<T>,
 ): T? {
     val componentSequence = container.components.asSequence()
-    return componentSequence.filter { klass.isInstance(it) }.ifEmpty {
-        componentSequence.filterIsInstance<Container>()
-            .mapNotNull { findComponent(it, klass) }
-    }.map { klass.cast(it) }.firstOrNull()
+    return componentSequence
+        .filter { klass.isInstance(it) }
+        .ifEmpty {
+            componentSequence
+                .filterIsInstance<Container>()
+                .mapNotNull { findComponent(it, klass) }
+        }.map { klass.cast(it) }
+        .firstOrNull()
 }
 
-internal inline fun <reified T : JComponent> Container.findComponent() =
-    findComponent(this, T::class.java)
+internal inline fun <reified T : JComponent> Container.findComponent() = findComponent(this, T::class.java)
 
 internal fun ComposeWindow.findSkiaLayer(): SkiaLayer? = findComponent<SkiaLayer>()

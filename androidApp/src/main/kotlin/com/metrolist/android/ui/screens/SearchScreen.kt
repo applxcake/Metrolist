@@ -69,8 +69,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,9 +89,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -110,6 +107,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1086,12 +1086,12 @@ private fun RecentSearchItemCard(
                     onLongClick = onLongClick,
                 ),
     ) {
-            ArtworkImage(
-                url = item.thumbnail,
-                modifier = Modifier.size(115.dp),
-                shape = ComponentShapes.ThumbnailShape,
-                contentScale = ContentScale.Crop,
-            )
+        ArtworkImage(
+            url = item.thumbnail,
+            modifier = Modifier.size(115.dp),
+            shape = ComponentShapes.ThumbnailShape,
+            contentScale = ContentScale.Crop,
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = item.title,
@@ -1568,34 +1568,34 @@ private fun SearchResultItemPlaceholder() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Spacer(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(ComponentShapes.MenuItemShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Spacer(
                 modifier =
                     Modifier
-                        .size(48.dp)
+                        .fillMaxWidth(0.78f)
+                        .height(14.dp)
                         .clip(ComponentShapes.MenuItemShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Spacer(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(0.78f)
-                            .height(14.dp)
-                            .clip(ComponentShapes.MenuItemShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
-                Spacer(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(0.48f)
-                            .height(12.dp)
-                            .clip(ComponentShapes.MenuItemShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
-            }
+            Spacer(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.48f)
+                        .height(12.dp)
+                        .clip(ComponentShapes.MenuItemShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
         Spacer(
             modifier =
                 Modifier
@@ -1656,12 +1656,12 @@ private fun SearchResultItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-            ArtworkImage(
-                url = item.thumbnail,
-                modifier = Modifier.size(48.dp),
-                shape = ComponentShapes.MenuItemShape,
-                contentScale = ContentScale.Crop,
-            )
+        ArtworkImage(
+            url = item.thumbnail,
+            modifier = Modifier.size(48.dp),
+            shape = ComponentShapes.MenuItemShape,
+            contentScale = ContentScale.Crop,
+        )
 
         Column(
             modifier = Modifier.weight(1f),

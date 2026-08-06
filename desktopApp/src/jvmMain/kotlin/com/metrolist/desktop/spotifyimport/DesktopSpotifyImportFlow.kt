@@ -16,10 +16,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import dev.nyx.spotlib.LogLevel
-import dev.nyx.spotlib.PlaylistMeta
-import dev.nyx.spotlib.SpotifyClient
-import dev.nyx.spotlib.SpotifyConfig
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,6 +23,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import meow.nyx.spotlib.LogLevel
+import meow.nyx.spotlib.PlaylistMeta
+import meow.nyx.spotlib.SpotifyClient
+import meow.nyx.spotlib.SpotifyConfig
 
 @Composable
 internal fun DesktopSpotifyImportFlow(

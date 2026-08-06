@@ -4,9 +4,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.viewmodels.AboutArtistViewModel as SharedAboutArtistViewModel
 import com.metrolist.shared.viewmodels.LastFmArtistData
 import kotlinx.coroutines.launch
+import com.metrolist.shared.viewmodels.AboutArtistViewModel as SharedAboutArtistViewModel
 
 class AboutArtistViewModel(
     artistId: String,

@@ -1,4 +1,4 @@
-package dev.nyx.spotlib
+package meow.nyx.spotlib
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

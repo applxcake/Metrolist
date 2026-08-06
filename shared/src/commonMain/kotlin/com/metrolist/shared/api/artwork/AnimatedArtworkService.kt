@@ -696,7 +696,12 @@ class AnimatedArtworkService(
             val preferredKeys =
                 listOf("motionSquareVideo1x1", "motionTallVideo3x4", "motionDetailSquare", "motionDetailTall")
             for (key in preferredKeys) {
-                val videoUrl = ev[key]?.jsonObject?.get("video")?.jsonPrimitive?.content
+                val videoUrl =
+                    ev[key]
+                        ?.jsonObject
+                        ?.get("video")
+                        ?.jsonPrimitive
+                        ?.content
                 if (!videoUrl.isNullOrBlank()) {
                     YtLogger.d(TAG, "Found motion video variant: $key")
                     return videoUrl

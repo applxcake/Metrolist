@@ -2,10 +2,10 @@ package com.metrolist.android.spotifyimport
 
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import dev.nyx.spotlib.LogLevel
-import dev.nyx.spotlib.SpotifyClient
-import dev.nyx.spotlib.SpotifyConfig
 import io.ktor.client.engine.okhttp.OkHttp
+import meow.nyx.spotlib.LogLevel
+import meow.nyx.spotlib.SpotifyClient
+import meow.nyx.spotlib.SpotifyConfig
 import java.util.concurrent.TimeUnit
 
 internal fun createAndroidSpotifyImportManager(): SpotifyImportManager =

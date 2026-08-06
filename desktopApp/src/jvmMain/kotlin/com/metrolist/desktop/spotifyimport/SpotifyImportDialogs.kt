@@ -50,7 +50,7 @@ import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
-import dev.nyx.spotlib.PlaylistMeta
+import meow.nyx.spotlib.PlaylistMeta
 
 @Composable
 internal fun SpotifyPlaylistPickerDialog(

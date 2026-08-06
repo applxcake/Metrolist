@@ -1,4 +1,4 @@
-package dev.nyx.spotlib
+package meow.nyx.spotlib
 
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.runBlocking

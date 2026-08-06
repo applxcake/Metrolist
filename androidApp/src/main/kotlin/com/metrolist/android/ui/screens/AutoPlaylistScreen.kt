@@ -94,18 +94,18 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.model.CollectionMeta
-import com.metrolist.shared.model.CollectionSort
-import com.metrolist.shared.model.presentCollection
-import com.metrolist.shared.ui.components.CollectionFilterBar
-import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
@@ -115,8 +115,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -508,25 +506,27 @@ fun AutoPlaylistScreen(
                             item(key = "stored_collection_controls") {
                                 val removeSelectedLabel = stringResource(R.string.remove_selected_count)
                                 CollectionFilterBar(
-                                    text = CollectionFilterBarText(
-                                        searchLabel = stringResource(R.string.stored_search_songs),
-                                        sortLabels = CollectionSort.entries.associateWith {
-                                            stringResource(
-                                                when (it) {
-                                                    CollectionSort.NEWEST -> R.string.collection_sort_newest
-                                                    CollectionSort.OLDEST -> R.string.collection_sort_oldest
-                                                    CollectionSort.TITLE -> R.string.collection_sort_title
-                                                    CollectionSort.ARTIST -> R.string.sort_by_artist
-                                                    CollectionSort.SIZE -> R.string.file_size
-                                                    CollectionSort.LAST_USED -> R.string.stored_sort_last_used
+                                    text =
+                                        CollectionFilterBarText(
+                                            searchLabel = stringResource(R.string.stored_search_songs),
+                                            sortLabels =
+                                                CollectionSort.entries.associateWith {
+                                                    stringResource(
+                                                        when (it) {
+                                                            CollectionSort.NEWEST -> R.string.collection_sort_newest
+                                                            CollectionSort.OLDEST -> R.string.collection_sort_oldest
+                                                            CollectionSort.TITLE -> R.string.collection_sort_title
+                                                            CollectionSort.ARTIST -> R.string.sort_by_artist
+                                                            CollectionSort.SIZE -> R.string.file_size
+                                                            CollectionSort.LAST_USED -> R.string.stored_sort_last_used
+                                                        },
+                                                    )
                                                 },
-                                            )
-                                        },
-                                        sortOptions = stringResource(R.string.sort_options),
-                                        selectAll = stringResource(R.string.select_all),
-                                        deselectAll = stringResource(R.string.deselect_all),
-                                        removeSelected = { count -> removeSelectedLabel.format(count) },
-                                    ),
+                                            sortOptions = stringResource(R.string.sort_options),
+                                            selectAll = stringResource(R.string.select_all),
+                                            deselectAll = stringResource(R.string.deselect_all),
+                                            removeSelected = { count -> removeSelectedLabel.format(count) },
+                                        ),
                                     query = collectionQuery,
                                     onQueryChange = { collectionQuery = it },
                                     sort = collectionSort,

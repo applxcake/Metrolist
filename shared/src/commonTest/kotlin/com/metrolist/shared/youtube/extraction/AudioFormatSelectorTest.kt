@@ -9,7 +9,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AudioFormatSelectorTest {
-
     @Test
     fun prefersOpusOverAacAtSameBitrate() {
         val formats =
@@ -54,12 +53,18 @@ class AudioFormatSelectorTest {
         val formats =
             listOf(
                 Format(
-                    itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000,
-                    audioChannels = 1, url = "https://mono",
+                    itag = 251,
+                    mimeType = "audio/webm; codecs=\"opus\"",
+                    bitrate = 128_000,
+                    audioChannels = 1,
+                    url = "https://mono",
                 ),
                 Format(
-                    itag = 250, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 96_000,
-                    audioChannels = 2, url = "https://stereo",
+                    itag = 250,
+                    mimeType = "audio/webm; codecs=\"opus\"",
+                    bitrate = 96_000,
+                    audioChannels = 2,
+                    url = "https://stereo",
                 ),
             )
         val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
@@ -74,12 +79,18 @@ class AudioFormatSelectorTest {
         val formats =
             listOf(
                 Format(
-                    itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000,
-                    audioSampleRate = 44_100, url = "https://44k",
+                    itag = 251,
+                    mimeType = "audio/webm; codecs=\"opus\"",
+                    bitrate = 128_000,
+                    audioSampleRate = 44_100,
+                    url = "https://44k",
                 ),
                 Format(
-                    itag = 250, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000,
-                    audioSampleRate = 48_000, url = "https://48k",
+                    itag = 250,
+                    mimeType = "audio/webm; codecs=\"opus\"",
+                    bitrate = 128_000,
+                    audioSampleRate = 48_000,
+                    url = "https://48k",
                 ),
             )
         val result = selectBestAudioFormat(formats, AudioQuality.HIGH)
@@ -170,12 +181,16 @@ class AudioFormatSelectorTest {
     fun sampleRateIncreasesScore() {
         val lowerRate =
             Format(
-                itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000,
+                itag = 251,
+                mimeType = "audio/webm; codecs=\"opus\"",
+                bitrate = 128_000,
                 audioSampleRate = 44_100,
             )
         val higherRate =
             Format(
-                itag = 251, mimeType = "audio/webm; codecs=\"opus\"", bitrate = 128_000,
+                itag = 251,
+                mimeType = "audio/webm; codecs=\"opus\"",
+                bitrate = 128_000,
                 audioSampleRate = 48_000,
             )
 

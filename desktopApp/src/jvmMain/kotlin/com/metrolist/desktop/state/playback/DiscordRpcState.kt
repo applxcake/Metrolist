@@ -8,9 +8,9 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.settings.Settings
 import java.util.LinkedHashMap
@@ -101,7 +101,7 @@ object DiscordRpcState {
     }
 
     fun applyDiscordRpcAppId() {
-        // Shared DiscordRpcManager doesn't support custom AppId easily yet, 
+        // Shared DiscordRpcManager doesn't support custom AppId easily yet,
         // but we'll stick to the default one for now or update it.
         updateDiscordRpc()
     }
@@ -132,7 +132,7 @@ object DiscordRpcState {
 
         val song = PlayerState.currentTrack ?: return
         val isPlaying = PlayerState.isPlaying
-        
+
         val now = System.currentTimeMillis()
         val currentPosition = PlayerState.player.currentPosition.value
         val speed = 1.0f // Desktop player speed support check?
@@ -144,34 +144,35 @@ object DiscordRpcState {
 
         val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
         val songTitle = song.title
-        
+
         val settings = Settings.shared
-        val activity = DiscordActivityBuilder.build(
-            song = song,
-            artistName = artistName,
-            albumName = song.album?.name,
-            artistThumbnail = cachedArtistIcon ?: song.artists.firstOrNull()?.thumbnail,
-            songTitle = songTitle,
-            startTimestamp = startTime,
-            endTimestamp = endTime,
-            advancedMode = settings.discordAdvancedMode,
-            activityType = settings.discordActivityType.toIntOrNull() ?: 2,
-            activityName = settings.discordActivityName,
-            stateTemplate = settings.discordStateTemplate,
-            detailsTemplate = settings.discordDetailsTemplate,
-            btn1Enabled = settings.discordButton1Enabled,
-            btn1Label = settings.discordButton1Text,
-            btn1Url = settings.discordButton1Url,
-            btn2Enabled = settings.discordButton2Enabled,
-            btn2Label = settings.discordButton2Text,
-            btn2Url = settings.discordButton2Url
-        )
+        val activity =
+            DiscordActivityBuilder.build(
+                song = song,
+                artistName = artistName,
+                albumName = song.album?.name,
+                artistThumbnail = cachedArtistIcon ?: song.artists.firstOrNull()?.thumbnail,
+                songTitle = songTitle,
+                startTimestamp = startTime,
+                endTimestamp = endTime,
+                advancedMode = settings.discordAdvancedMode,
+                activityType = settings.discordActivityType.toIntOrNull() ?: 2,
+                activityName = settings.discordActivityName,
+                stateTemplate = settings.discordStateTemplate,
+                detailsTemplate = settings.discordDetailsTemplate,
+                btn1Enabled = settings.discordButton1Enabled,
+                btn1Label = settings.discordButton1Text,
+                btn1Url = settings.discordButton1Url,
+                btn2Enabled = settings.discordButton2Enabled,
+                btn2Label = settings.discordButton2Text,
+                btn2Url = settings.discordButton2Url,
+            )
 
         DiscordRpcManager.setActivity(
             activity = activity,
             songId = song.id,
             isPlaying = isPlaying,
-            status = PresenceStatus.Online
+            status = PresenceStatus.Online,
         )
     }
 }

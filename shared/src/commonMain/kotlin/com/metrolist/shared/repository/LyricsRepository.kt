@@ -2,9 +2,9 @@ package com.metrolist.shared.repository
 
 import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
-import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
@@ -129,36 +129,37 @@ class LyricsRepository(
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
-    ): Flow<LyricsProviderResult> = channelFlow {
-        val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-        for (provider in providers) {
-            launch {
-                val result =
-                    runCatching {
-                        lyricsClient.getLyrics(
-                            title = title,
-                            artist = artist,
-                            duration = duration,
-                            album = album,
-                            videoId = videoId,
+    ): Flow<LyricsProviderResult> =
+        channelFlow {
+            val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
+            for (provider in providers) {
+                launch {
+                    val result =
+                        runCatching {
+                            lyricsClient.getLyrics(
+                                title = title,
+                                artist = artist,
+                                duration = duration,
+                                album = album,
+                                videoId = videoId,
+                                provider = provider,
+                            )
+                        }.getOrNull() ?: return@launch
+
+                    val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                    if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) return@launch
+
+                    send(
+                        LyricsProviderResult(
                             provider = provider,
-                        )
-                    }.getOrNull() ?: return@launch
-
-                val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) return@launch
-
-                send(
-                    LyricsProviderResult(
-                        provider = provider,
-                        providerName = result.provider,
-                        lyrics = result.lyrics,
-                        timingKind = lyricsTimingKind(parsed),
-                    ),
-                )
+                            providerName = result.provider,
+                            lyrics = result.lyrics,
+                            timingKind = lyricsTimingKind(parsed),
+                        ),
+                    )
+                }
             }
         }
-    }
 
     suspend fun getProviderResults(
         videoId: String,
@@ -218,10 +219,16 @@ class LyricsRepository(
                 if (words.isNullOrEmpty()) {
                     entry.text
                 } else {
-                    val mainText = words.filter { !it.isBackground }
-                        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
-                    val bgText = words.filter { it.isBackground }
-                        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+                    val mainText =
+                        words
+                            .filter { !it.isBackground }
+                            .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                            .trim()
+                    val bgText =
+                        words
+                            .filter { it.isBackground }
+                            .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                            .trim()
                     val mainFirstStart = words.firstOrNull { !it.isBackground }?.startTime
                     val bgFirstStart = words.firstOrNull { it.isBackground }?.startTime
                     val bgBeforeMain = bgFirstStart != null && mainFirstStart != null && bgFirstStart < mainFirstStart

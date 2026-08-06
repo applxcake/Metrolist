@@ -141,13 +141,13 @@ fun List<LastFmUserImage>.largestAvatar(): String? =
 
 fun List<LastFmUserImage>.largest(): String? =
     lastOrNull { !it.url.contains(LASTFM_PLACEHOLDER_HASH) }
-        ?.url?.takeIf { it.isNotBlank() }
+        ?.url
+        ?.takeIf { it.isNotBlank() }
         ?.let { toFullResolution(it) }
 
 const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
 
-fun toFullResolution(url: String): String =
-    url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
 
 object LastFM {
     private var apiKey: String = ""
@@ -754,13 +754,21 @@ object LastFM {
 
             val trackName =
                 Regex("""data-analytics-action="ObsessionTrackName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)?.groupValues?.getOrNull(1)?.trim() ?: return null
+                    .find(html)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.trim() ?: return null
             val artistName =
                 Regex("""data-analytics-action="ObsessionArtistName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)?.groupValues?.getOrNull(1)?.trim() ?: return null
+                    .find(html)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.trim() ?: return null
             val imageUrl =
                 Regex("""<img[^>]*class="[^"]*obsession-artist-image[^"]*"[^>]*src="([^"]+)""")
-                    .find(html)?.groupValues?.getOrNull(1)
+                    .find(html)
+                    ?.groupValues
+                    ?.getOrNull(1)
 
             LastFmObsession(artist = artistName, track = trackName, imageUrl = imageUrl)
         } catch (e: CancellationException) {

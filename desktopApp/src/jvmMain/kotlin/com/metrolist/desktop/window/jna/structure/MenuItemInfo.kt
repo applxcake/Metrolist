@@ -44,10 +44,19 @@ class MENUITEMINFO : Structure() {
     @JvmField
     var hbmpItem: HBITMAP? = null
 
-    override fun getFieldOrder(): List<String> {
-        return listOf(
-            "cbSize", "fMask", "fType", "fState", "wID", "hSubMenu", "hbmpChecked", "hbmpUnchecked",
-            "dwItemData", "dwTypeData", "cch", "hbmpItem",
+    override fun getFieldOrder(): List<String> =
+        listOf(
+            "cbSize",
+            "fMask",
+            "fType",
+            "fState",
+            "wID",
+            "hSubMenu",
+            "hbmpChecked",
+            "hbmpUnchecked",
+            "dwItemData",
+            "dwTypeData",
+            "cch",
+            "hbmpItem",
         )
-    }
 }

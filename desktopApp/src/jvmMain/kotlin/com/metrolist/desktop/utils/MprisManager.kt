@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
-import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.exceptions.DBusException
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.Variant
 
 object MprisManager {
@@ -49,14 +49,18 @@ object MprisManager {
             try {
                 println("[MPRIS] Initializing (V14)...")
                 localConnection = DBusConnectionBuilder.forSessionBus().build()
-                
+
                 val primaryName = "org.mpris.MediaPlayer2.metrolist"
                 try {
                     // Try to claim the primary name. Don't queue if taken.
                     localConnection.requestBusName(primaryName)
                 } catch (e: DBusException) {
                     // If primary name is taken, try a unique name with PID
-                    val pid = java.lang.management.ManagementFactory.getRuntimeMXBean().name.split("@")[0]
+                    val pid =
+                        java.lang.management.ManagementFactory
+                            .getRuntimeMXBean()
+                            .name
+                            .split("@")[0]
                     val fallbackName = "$primaryName.instance$pid"
                     try {
                         localConnection.requestBusName(fallbackName)
@@ -211,7 +215,10 @@ object MprisManager {
 
         fun OpenUri(Uri: String)
 
-        class Seeked(path: String, @JvmField val Position: Long) : DBusSignal(path, Position)
+        class Seeked(
+            path: String,
+            @JvmField val Position: Long,
+        ) : DBusSignal(path, Position)
     }
 
     class MprisMediaPlayer :
@@ -221,6 +228,7 @@ object MprisManager {
         @Volatile
         private var playbackStatus = "Stopped"
         private var metadata = java.util.HashMap<String, Variant<*>>()
+
         @Volatile
         private var position: Long = 0
 

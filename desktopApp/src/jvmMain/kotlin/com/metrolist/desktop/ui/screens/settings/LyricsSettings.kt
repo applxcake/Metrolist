@@ -196,7 +196,21 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "AI Translation",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("ai", "translation", "translate", "lyrics", "model", "api", "deepl", "openai", "openrouter", "anthropic", "gemini", "google"),
+                searchKeywords =
+                    listOf(
+                        "ai",
+                        "translation",
+                        "translate",
+                        "lyrics",
+                        "model",
+                        "api",
+                        "deepl",
+                        "openai",
+                        "openrouter",
+                        "anthropic",
+                        "gemini",
+                        "google",
+                    ),
             ) {
                 AiTranslationGroupContent(colorScheme)
             }
@@ -206,7 +220,19 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Romanization",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("romanize", "romanization", "transliterate", "japanese", "korean", "chinese", "arabic", "thai", "hindi", "cyrillic"),
+                searchKeywords =
+                    listOf(
+                        "romanize",
+                        "romanization",
+                        "transliterate",
+                        "japanese",
+                        "korean",
+                        "chinese",
+                        "arabic",
+                        "thai",
+                        "hindi",
+                        "cyrillic",
+                    ),
             ) {
                 RomanizationGroupContent(colorScheme)
             }
@@ -238,14 +264,15 @@ private val defaultBaseUrls =
 
 private val defaultModels =
     mapOf(
-        "OpenRouter" to listOf(
-            "google/gemini-flash-latest",
-            "google/gemini-flash-lite-latest",
-            "google/gemini-pro-latest",
-            "openai/gpt-5-nano",
-            "openai/gpt-4o-mini",
-            "anthropic/claude-3.5-haiku",
-        ),
+        "OpenRouter" to
+            listOf(
+                "google/gemini-flash-latest",
+                "google/gemini-flash-lite-latest",
+                "google/gemini-pro-latest",
+                "openai/gpt-5-nano",
+                "openai/gpt-4o-mini",
+                "anthropic/claude-3.5-haiku",
+            ),
         "OpenAI" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "OpenAI-compatible" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "Anthropic" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
@@ -273,22 +300,80 @@ private val defaultDetectorModels =
 
 private val targetLanguageCodes =
     listOf(
-        "device", "en", "id", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "zh-TW",
-        "ar", "hi", "pa", "tr", "vi", "uk", "ms", "tl", "th", "pl", "nl", "sv", "el", "cs",
-        "hu", "ro", "da", "fi", "no", "he", "bn", "ta", "te", "mr", "gu", "kn", "ml", "sw",
-        "fa", "ur", "ne", "si", "km", "lo", "my", "kk", "uz", "bg", "sr", "hr", "sk", "sl",
-        "lt", "lv", "et", "sq", "mk", "hy", "ka", "az",
+        "device",
+        "en",
+        "id",
+        "es",
+        "fr",
+        "de",
+        "it",
+        "pt",
+        "ru",
+        "ja",
+        "ko",
+        "zh",
+        "zh-TW",
+        "ar",
+        "hi",
+        "pa",
+        "tr",
+        "vi",
+        "uk",
+        "ms",
+        "tl",
+        "th",
+        "pl",
+        "nl",
+        "sv",
+        "el",
+        "cs",
+        "hu",
+        "ro",
+        "da",
+        "fi",
+        "no",
+        "he",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "kn",
+        "ml",
+        "sw",
+        "fa",
+        "ur",
+        "ne",
+        "si",
+        "km",
+        "lo",
+        "my",
+        "kk",
+        "uz",
+        "bg",
+        "sr",
+        "hr",
+        "sk",
+        "sl",
+        "lt",
+        "lv",
+        "et",
+        "sq",
+        "mk",
+        "hy",
+        "ka",
+        "az",
     )
 
-private fun isDirectTranslationProvider(provider: String): Boolean =
-    provider == "DeepL (keyless)" || provider == "Google Translate"
+private fun isDirectTranslationProvider(provider: String): Boolean = provider == "DeepL (keyless)" || provider == "Google Translate"
 
 private fun localizedLanguageName(code: String): String =
     if (code == "device") {
         "Device language"
     } else {
         runCatching {
-            java.util.Locale.forLanguageTag(code)
+            java.util.Locale
+                .forLanguageTag(code)
                 .getDisplayName(java.util.Locale.getDefault())
                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString() }
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: code
@@ -366,7 +451,14 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
     var activationExpanded by remember { mutableStateOf(false) }
     SettingsExpandableActionRow(
         title = "Trigger",
-        subtitle = if (activationMode == "Manual") "Manual – tap the translate button in the lyrics panel" else "Automatic – translated when lyrics load",
+        subtitle =
+            if (activationMode ==
+                "Manual"
+            ) {
+                "Manual – tap the translate button in the lyrics panel"
+            } else {
+                "Automatic – translated when lyrics load"
+            },
         colorScheme = colorScheme,
         expanded = activationExpanded,
         onToggle = { activationExpanded = !activationExpanded },
@@ -375,11 +467,15 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("Automatic", "Manual").forEach { value ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                        activationMode = value
-                        Settings.shared.lyricsAiActivationMode = value
-                        activationExpanded = false
-                    }.padding(12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                activationMode = value
+                                Settings.shared.lyricsAiActivationMode = value
+                                activationExpanded = false
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = activationMode == value, onClick = {
@@ -398,23 +494,31 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
     var modeExpanded by remember { mutableStateOf(false) }
     SettingsExpandableActionRow(
         title = "Mode",
-        subtitle = when (mode) {
-            "Transcribed" -> "Transcribed – phonetic transliteration into target script"
-            else -> "Literal – translate meaning into target language"
-        },
+        subtitle =
+            when (mode) {
+                "Transcribed" -> "Transcribed – phonetic transliteration into target script"
+                else -> "Literal – translate meaning into target language"
+            },
         colorScheme = colorScheme,
         expanded = modeExpanded,
         onToggle = { modeExpanded = !modeExpanded },
         enabled = enabled && !isDirectTranslationProvider(provider),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Literal" to "Translate meaning into target language", "Transcribed" to "Phonetically transliterate into target script").forEach { (value, desc) ->
+            listOf(
+                "Literal" to "Translate meaning into target language",
+                "Transcribed" to "Phonetically transliterate into target script",
+            ).forEach { (value, desc) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                        mode = value
-                        Settings.shared.lyricsAiTranslationMode = value
-                        modeExpanded = false
-                    }.padding(12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                mode = value
+                                Settings.shared.lyricsAiTranslationMode = value
+                                modeExpanded = false
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = mode == value, onClick = {
@@ -467,10 +571,14 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             defaultBaseUrls.keys.forEach { value ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                        setProvider(value)
-                        providerExpanded = false
-                    }.padding(12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                setProvider(value)
+                                providerExpanded = false
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = provider == value, onClick = {
@@ -580,7 +688,14 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
     }
     SettingsActionRow(
         title = "Language detector model",
-        subtitle = if (activationMode == "Automatic") detectorModel.ifBlank { "Same as translation model" } else "Only used in Automatic mode",
+        subtitle =
+            if (activationMode ==
+                "Automatic"
+            ) {
+                detectorModel.ifBlank { "Same as translation model" }
+            } else {
+                "Only used in Automatic mode"
+            },
         colorScheme = colorScheme,
         enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
         onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) detectorModelDialog = true },
@@ -590,11 +705,12 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
     var formalityExpanded by remember { mutableStateOf(false) }
     SettingsExpandableActionRow(
         title = "DeepL formality",
-        subtitle = when (deepLFormality) {
-            "prefer_more" -> "More formal"
-            "prefer_less" -> "Less formal"
-            else -> "Default"
-        },
+        subtitle =
+            when (deepLFormality) {
+                "prefer_more" -> "More formal"
+                "prefer_less" -> "Less formal"
+                else -> "Default"
+            },
         colorScheme = colorScheme,
         expanded = formalityExpanded,
         onToggle = { formalityExpanded = !formalityExpanded },
@@ -603,11 +719,15 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("default" to "Default", "prefer_more" to "More formal", "prefer_less" to "Less formal").forEach { (value, label) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                        deepLFormality = value
-                        Settings.shared.lyricsDeepLFormality = value
-                        formalityExpanded = false
-                    }.padding(12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                deepLFormality = value
+                                Settings.shared.lyricsDeepLFormality = value
+                                formalityExpanded = false
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = deepLFormality == value, onClick = {
@@ -736,12 +856,19 @@ private fun ColumnScope.RomanizationGroupContent(colorScheme: ColorScheme) {
         onToggle = { languagesExpanded = !languagesExpanded },
         enabled = enabled,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             languages.forEach { (language, checked) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                        persistLanguages(languages + (language to !checked))
-                    }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                persistLanguages(languages + (language to !checked))
+                            }.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -786,7 +913,12 @@ private fun AiLanguagePickerDialog(
             LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                 items(targetLanguageCodes) { code ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onSelect(code) }.padding(12.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onSelect(code) }
+                                .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = current == code, onClick = { onSelect(code) })
@@ -828,7 +960,12 @@ private fun ModelPickerDialog(
                     Text("Suggestions:", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
                     suggestions.forEach { suggestion ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { text = suggestion }.padding(8.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { text = suggestion }
+                                    .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = text == suggestion, onClick = { text = suggestion })

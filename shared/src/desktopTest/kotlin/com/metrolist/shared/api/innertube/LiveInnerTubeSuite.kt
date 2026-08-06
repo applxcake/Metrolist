@@ -122,18 +122,49 @@ internal object LiveInnerTubeSuite {
 
         fun validationFailure(): String? =
             when {
-                requestError != null -> "$targetLabel: request failed: $requestError"
-                httpStatus !in 200..299 -> "$targetLabel: HTTP $httpStatus ${bodyPrefix.orEmpty()}"
-                decodeError != null -> "$targetLabel: failed to decode PlayerResponse: $decodeError ${bodyPrefix.orEmpty()}"
-                playabilityStatus != "OK" -> "$targetLabel: playability=$playabilityStatus reason=${playabilityReason.orEmpty()}"
-                !hasStreamingData -> "$targetLabel: missing streamingData"
-                audioFormatCount == 0 -> "$targetLabel: no audio formats in $formatCount formats"
-                directAudioUrlCount == 0 && cipherAudioCount == 0 ->
+                requestError != null -> {
+                    "$targetLabel: request failed: $requestError"
+                }
+
+                httpStatus !in 200..299 -> {
+                    "$targetLabel: HTTP $httpStatus ${bodyPrefix.orEmpty()}"
+                }
+
+                decodeError != null -> {
+                    "$targetLabel: failed to decode PlayerResponse: $decodeError ${bodyPrefix.orEmpty()}"
+                }
+
+                playabilityStatus != "OK" -> {
+                    "$targetLabel: playability=$playabilityStatus reason=${playabilityReason.orEmpty()}"
+                }
+
+                !hasStreamingData -> {
+                    "$targetLabel: missing streamingData"
+                }
+
+                audioFormatCount == 0 -> {
+                    "$targetLabel: no audio formats in $formatCount formats"
+                }
+
+                directAudioUrlCount == 0 && cipherAudioCount == 0 -> {
                     "$targetLabel: audio formats have neither direct URLs nor cipher payloads"
-                processedAudioUrlCount == 0 -> "$targetLabel: audio formats did not produce any final URLs after cipher processing"
-                finalStreamError != null -> "$targetLabel: final stream probe failed: $finalStreamError"
-                finalStreamHttpStatus !in 200..299 -> "$targetLabel: final stream HTTP ${finalStreamHttpStatus ?: 0}"
-                else -> null
+                }
+
+                processedAudioUrlCount == 0 -> {
+                    "$targetLabel: audio formats did not produce any final URLs after cipher processing"
+                }
+
+                finalStreamError != null -> {
+                    "$targetLabel: final stream probe failed: $finalStreamError"
+                }
+
+                finalStreamHttpStatus !in 200..299 -> {
+                    "$targetLabel: final stream HTTP ${finalStreamHttpStatus ?: 0}"
+                }
+
+                else -> {
+                    null
+                }
             }
     }
 

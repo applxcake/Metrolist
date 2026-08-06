@@ -122,7 +122,12 @@ fun SearchResultsList(
                                         else -> null
                                     }
                                 }
-                            itemsIndexed(summary.items, key = { index, item -> "${sectionIndex}_${item::class.simpleName}_${item.id}_$index" }) { _, item ->
+                            itemsIndexed(summary.items, key = {
+                                index,
+                                item,
+                                ->
+                                "${sectionIndex}_${item::class.simpleName}_${item.id}_$index"
+                            }) { _, item ->
                                 Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                     YTListItem(item, colorScheme) {
                                         openSearchItem(item, sectionSongs)

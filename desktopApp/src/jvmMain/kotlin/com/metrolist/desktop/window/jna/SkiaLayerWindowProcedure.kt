@@ -24,12 +24,12 @@ import org.jetbrains.skiko.SkiaLayer
 
 class SkiaLayerWindowProcedure(
     skiaLayer: SkiaLayer,
-    private val hitTest: (x: Float, y: Float) -> Int
-): WindowProcedure {
-
+    private val hitTest: (x: Float, y: Float) -> Int,
+) : WindowProcedure {
     private val windowHandle = HWND(Pointer(skiaLayer.windowHandle))
     internal val contentHandle = HWND(skiaLayer.canvas.let(Native::getComponentPointer))
-    private val defaultWindowProcedure = User32Extend.instance?.setWindowLong(contentHandle, WinUser.GWL_WNDPROC, this) ?: BaseTSD.LONG_PTR(-1)
+    private val defaultWindowProcedure =
+        User32Extend.instance?.setWindowLong(contentHandle, WinUser.GWL_WNDPROC, this) ?: BaseTSD.LONG_PTR(-1)
 
     private var hitResult = 1
 
@@ -37,14 +37,12 @@ class SkiaLayerWindowProcedure(
         hwnd: HWND,
         uMsg: Int,
         wParam: WinDef.WPARAM,
-        lParam: WinDef.LPARAM
+        lParam: WinDef.LPARAM,
     ): LRESULT {
-
-        return when(uMsg) {
-
+        return when (uMsg) {
             WM_NCHITTEST -> {
                 hitResult = lParam.useMousePoint { x, y -> hitTest(x.toFloat(), y.toFloat()) }
-                when(hitResult) {
+                when (hitResult) {
                     HTCLIENT, HTMAXBUTTON, HTMINBUTTON, HTCLOSE -> LRESULT(hitResult.toLong())
                     else -> LRESULT(HTTRANSPANRENT.toLong())
                 }

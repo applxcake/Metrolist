@@ -48,9 +48,10 @@ object DesktopUpdateManager {
                     "The selected update is not a published stable release"
                 }
                 val expectedName = "metrolist-installer-windows-x64-$version.exe"
-                val asset = checkNotNull(release.assets.singleOrNull { it.name == expectedName }) {
-                    "Release v$version does not contain $expectedName"
-                }
+                val asset =
+                    checkNotNull(release.assets.singleOrNull { it.name == expectedName }) {
+                        "Release v$version does not contain $expectedName"
+                    }
                 check(asset.state == "uploaded") { "The update manager is not ready" }
                 check(asset.size in 1..MAX_MANAGER_BYTES) { "The update manager has an invalid size" }
                 val expectedDigest = parseGitHubSHA256(asset.digest)
@@ -192,7 +193,10 @@ internal fun parseGitHubSHA256(value: String?): ByteArray {
     return digest.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }
 
-internal fun isNewerDesktopVersion(candidate: String, current: String): Boolean {
+internal fun isNewerDesktopVersion(
+    candidate: String,
+    current: String,
+): Boolean {
     val candidateVersion = DesktopVersion.parse(candidate) ?: return false
     val currentVersion = DesktopVersion.parse(current) ?: return false
     return candidateVersion > currentVersion

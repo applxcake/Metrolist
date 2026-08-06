@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -25,6 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -84,17 +84,18 @@ fun HistoryScreen() {
         state.loadHistory(scope)
     }
 
-    val displayedEntries = remember(state.entries, state.debouncedQuery, state.sortMode) {
-        state.entries.filterAndSortHistory(
-            query = state.debouncedQuery,
-            sortMode = state.sortMode,
-            extractTitle = { it.title },
-            extractArtists = { it.artists },
-            extractAlbum = { it.album },
-            extractPlayedAt = { it.playedAt },
-            extractPlayTimeMs = { null },
-        )
-    }
+    val displayedEntries =
+        remember(state.entries, state.debouncedQuery, state.sortMode) {
+            state.entries.filterAndSortHistory(
+                query = state.debouncedQuery,
+                sortMode = state.sortMode,
+                extractTitle = { it.title },
+                extractArtists = { it.artists },
+                extractAlbum = { it.album },
+                extractPlayedAt = { it.playedAt },
+                extractPlayTimeMs = { null },
+            )
+        }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val grouped =
         remember(displayedEntries, state.sortMode, state.groupRefreshKey) {
@@ -153,33 +154,36 @@ fun HistoryScreen() {
 
                     LazyColumn(
                         modifier = contentWidth,
-                        contentPadding = PaddingValues(
-                            start = if (isWide) 0.dp else MdSpacing.sm,
-                            end = if (isWide) 0.dp else MdSpacing.sm,
-                            top = MdSpacing.xs,
-                            bottom = MdSpacing.sm,
-                        ),
+                        contentPadding =
+                            PaddingValues(
+                                start = if (isWide) 0.dp else MdSpacing.sm,
+                                end = if (isWide) 0.dp else MdSpacing.sm,
+                                top = MdSpacing.xs,
+                                bottom = MdSpacing.sm,
+                            ),
                     ) {
                         item(key = "history_controls") {
                             HistoryFilterBar(
-                                text = HistoryFilterBarText(
-                                    searchLabel = "Search history",
-                                    sortLabels = HistorySortMode.entries.associateWith {
-                                        when (it) {
-                                            HistorySortMode.NEWEST -> "Newest"
-                                            HistorySortMode.OLDEST -> "Oldest"
-                                            HistorySortMode.TITLE -> "Title"
-                                            HistorySortMode.ARTIST -> "Artist"
-                                            HistorySortMode.PLAY_TIME -> "Play time"
-                                        }
-                                    },
-                                    sortOptions = "Sort options",
-                                    select = "Select",
-                                    unselect = "Unselect",
-                                    selectAll = "Select all",
-                                    deselectAll = "Deselect all",
-                                    delete = { "Delete ($it)" },
-                                ),
+                                text =
+                                    HistoryFilterBarText(
+                                        searchLabel = "Search history",
+                                        sortLabels =
+                                            HistorySortMode.entries.associateWith {
+                                                when (it) {
+                                                    HistorySortMode.NEWEST -> "Newest"
+                                                    HistorySortMode.OLDEST -> "Oldest"
+                                                    HistorySortMode.TITLE -> "Title"
+                                                    HistorySortMode.ARTIST -> "Artist"
+                                                    HistorySortMode.PLAY_TIME -> "Play time"
+                                                }
+                                            },
+                                        sortOptions = "Sort options",
+                                        select = "Select",
+                                        unselect = "Unselect",
+                                        selectAll = "Select all",
+                                        deselectAll = "Deselect all",
+                                        delete = { "Delete ($it)" },
+                                    ),
                                 query = state.query,
                                 onQueryChange = { state.query = it },
                                 sort = state.sortMode,
@@ -192,7 +196,7 @@ fun HistoryScreen() {
                                 selectedCount = state.selectedIds.size,
                                 selectAllEnabled = displayedEntries.isNotEmpty(),
                                 allDisplayedSelected = state.selectedIds.size == displayedEntries.size && displayedEntries.isNotEmpty(),
-                                onSelectAll = { 
+                                onSelectAll = {
                                     if (state.selectedIds.size == displayedEntries.size) {
                                         state.selectedIds = emptySet()
                                     } else {
@@ -312,7 +316,12 @@ private fun EditHistoryDialog(
                     onValueChange = { title = it },
                     label = { Text("Title") },
                     isError = showValidationErrors && title.isBlank(),
-                    supportingText = if (showValidationErrors && title.isBlank()) { { Text("Required") } } else { null },
+                    supportingText =
+                        if (showValidationErrors && title.isBlank()) {
+                            { Text("Required") }
+                        } else {
+                            null
+                        },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -445,7 +454,10 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
     return result
 }
 
-private fun historyRelativeTime(ms: Long, nowMs: Long): String {
+private fun historyRelativeTime(
+    ms: Long,
+    nowMs: Long,
+): String {
     val diff = nowMs - ms
     return when {
         diff < 60_000L -> "just now"

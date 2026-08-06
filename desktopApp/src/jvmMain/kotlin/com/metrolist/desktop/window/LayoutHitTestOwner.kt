@@ -22,38 +22,42 @@ fun rememberLayoutHitTestOwner(): LayoutHitTestOwner {
     // TODO Remove LocalComposeScene
     val scene = LocalComposeScene.current ?: error("no compose scene")
     return remember(scene) {
-        when(scene::class.qualifiedName) {
+        when (scene::class.qualifiedName) {
             "androidx.compose.ui.scene.CanvasLayersComposeSceneImpl" -> {
                 CanvasLayersLayoutHitTestOwner(scene)
             }
+
             "androidx.compose.ui.scene.PlatformLayersComposeSceneImpl" -> {
                 PlatformLayersLayoutHitTestOwner(scene)
             }
-            else -> error("unsupported compose scene")
+
+            else -> {
+                error("unsupported compose scene")
+            }
         }
     }
 }
 
 interface LayoutHitTestOwner {
-
-    fun hitTest(x: Float, y: Float): Boolean {
-        return false
-    }
+    fun hitTest(
+        x: Float,
+        y: Float,
+    ): Boolean = false
 }
 
 /*
 * reflect implementation for compose 1.8
  */
-internal abstract class ReflectLayoutHitTestOwner: LayoutHitTestOwner {
-
+internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
     @OptIn(InternalComposeUiApi::class)
     protected val classLoader = ComposeScene::class.java.classLoader!!
 
-    protected fun getLayoutNode(rootNodeOwner: RootNodeOwner): LayoutNode {
-        return rootNodeOwner.owner.root
-    }
+    protected fun getLayoutNode(rootNodeOwner: RootNodeOwner): LayoutNode = rootNodeOwner.owner.root
 
-    protected fun LayoutNode.layoutNodeHitTest(x: Float, y: Float): Boolean {
+    protected fun LayoutNode.layoutNodeHitTest(
+        x: Float,
+        y: Float,
+    ): Boolean {
         try {
             val result = HitTestResult()
             this.hitTest(pointerPosition = Offset(x, y), hitTestResult = result)
@@ -67,50 +71,70 @@ internal abstract class ReflectLayoutHitTestOwner: LayoutHitTestOwner {
 }
 
 @OptIn(InternalComposeUiApi::class)
-internal class PlatformLayersLayoutHitTestOwner(scene: ComposeScene) : ReflectLayoutHitTestOwner() {
+internal class PlatformLayersLayoutHitTestOwner(
+    scene: ComposeScene,
+) : ReflectLayoutHitTestOwner() {
     private val sceneClass = classLoader.loadClass("androidx.compose.ui.scene.PlatformLayersComposeSceneImpl")
 
-    private val mainOwnerRef = sceneClass.getDeclaredMethod("getMainOwner").let {
-        it.trySetAccessible()
-        it.invoke(scene) as RootNodeOwner
-    }
+    private val mainOwnerRef =
+        sceneClass.getDeclaredMethod("getMainOwner").let {
+            it.trySetAccessible()
+            it.invoke(scene) as RootNodeOwner
+        }
 
-    override fun hitTest(x: Float, y: Float): Boolean {
-        return mainOwnerRef.owner.root.layoutNodeHitTest(x, y)
-    }
+    override fun hitTest(
+        x: Float,
+        y: Float,
+    ): Boolean = mainOwnerRef.owner.root.layoutNodeHitTest(x, y)
 }
 
 @OptIn(InternalComposeUiApi::class)
-internal class CanvasLayersLayoutHitTestOwner(private val scene: ComposeScene) : ReflectLayoutHitTestOwner() {
+internal class CanvasLayersLayoutHitTestOwner(
+    private val scene: ComposeScene,
+) : ReflectLayoutHitTestOwner() {
     private val sceneClass = classLoader.loadClass("androidx.compose.ui.scene.CanvasLayersComposeSceneImpl")
-    private val layerClass = sceneClass.declaredClasses.first { it.name == "androidx.compose.ui.scene.CanvasLayersComposeSceneImpl\$AttachedComposeSceneLayer" }
+    private val layerClass =
+        sceneClass.declaredClasses.first {
+            it.name ==
+                "androidx.compose.ui.scene.CanvasLayersComposeSceneImpl\$AttachedComposeSceneLayer"
+        }
 
-    private val mainOwnerRef = sceneClass.getDeclaredField("mainOwner").let {
-        it.trySetAccessible()
-        it.get(scene) as RootNodeOwner
-    }
+    private val mainOwnerRef =
+        sceneClass.getDeclaredField("mainOwner").let {
+            it.trySetAccessible()
+            it.get(scene) as RootNodeOwner
+        }
 
-    private val _layers = sceneClass.getDeclaredField("_layersCopyCache").let {
-        it.trySetAccessible()
-        it.get(scene)
-    } as CopiedList<*>
+    private val _layers =
+        sceneClass.getDeclaredField("_layersCopyCache").let {
+            it.trySetAccessible()
+            it.get(scene)
+        } as CopiedList<*>
 
-    private val focusedLayerField = sceneClass.getDeclaredField("focusedLayer").apply {
-        trySetAccessible()
-    }
-
-    private val layerOwnerField = layerClass
-        .getDeclaredField("owner").apply {
+    private val focusedLayerField =
+        sceneClass.getDeclaredField("focusedLayer").apply {
             trySetAccessible()
         }
 
-    private val layerIsInBoundMethod = layerClass
-        .declaredMethods.firstOrNull { it.name.startsWith("isInBounds") }
-        ?.apply {
-            trySetAccessible()
-        }
+    private val layerOwnerField =
+        layerClass
+            .getDeclaredField("owner")
+            .apply {
+                trySetAccessible()
+            }
 
-    override fun hitTest(x: Float, y: Float): Boolean {
+    private val layerIsInBoundMethod =
+        layerClass
+            .declaredMethods
+            .firstOrNull { it.name.startsWith("isInBounds") }
+            ?.apply {
+                trySetAccessible()
+            }
+
+    override fun hitTest(
+        x: Float,
+        y: Float,
+    ): Boolean {
         _layers.withCopy {
             it.fastForEachReversed { layer ->
                 if (layerIsInBoundMethod?.invoke(layer, packFloats(x, y)) == true) {
@@ -122,5 +146,4 @@ internal class CanvasLayersLayoutHitTestOwner(private val scene: ComposeScene) :
         }
         return getLayoutNode(mainOwnerRef).layoutNodeHitTest(x, y)
     }
-
 }

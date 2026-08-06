@@ -1,4 +1,4 @@
-package dev.nyx.spotlib
+package meow.nyx.spotlib
 
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec

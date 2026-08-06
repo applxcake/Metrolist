@@ -1161,8 +1161,12 @@ class ExoMusicPlayer {
                 1f
             }
         if (resource?.loudnessDb != null) {
-            Timber.tag("AudioQuality").d("normalization loudnessDb=%.1f gain=%.3f videoId=%s",
-                resource.loudnessDb, normalizationGain, resource.videoId)
+            Timber.tag("AudioQuality").d(
+                "normalization loudnessDb=%.1f gain=%.3f videoId=%s",
+                resource.loudnessDb,
+                normalizationGain,
+                resource.videoId,
+            )
         }
         applyEffectiveVolume()
     }

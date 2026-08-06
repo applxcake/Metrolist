@@ -780,22 +780,23 @@ class PlayerViewModel(
                         LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
                         LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
                     )
-                lyricsRepository.getProviderResultsFlow(
-                    videoId = songId,
-                    title = title,
-                    artist = artist,
-                    duration = duration,
-                    album = album,
-                    preferredProviders = preferredProviders,
-                ).collect { result ->
-                    if (_uiState.value.currentSong?.id != songId) return@collect
-                    _uiState.value =
-                        _uiState.value.copy(
-                            lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
-                            isLyricsProviderResultsLoading = true,
-                            lyricsProviderResultsError = null,
-                        )
-                }
+                lyricsRepository
+                    .getProviderResultsFlow(
+                        videoId = songId,
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        preferredProviders = preferredProviders,
+                    ).collect { result ->
+                        if (_uiState.value.currentSong?.id != songId) return@collect
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
+                                isLyricsProviderResultsLoading = true,
+                                lyricsProviderResultsError = null,
+                            )
+                    }
                 if (_uiState.value.currentSong?.id == songId) {
                     _uiState.value =
                         _uiState.value.copy(

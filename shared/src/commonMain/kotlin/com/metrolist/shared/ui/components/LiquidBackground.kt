@@ -55,19 +55,21 @@ fun LiquidBackground(
     isLyricsVisible: Boolean = false,
 ) {
     val isHighDpi = LocalDensity.current.density >= 2.625f
-    val scaleFactor = if (reduceVisualEffects) {
-        if (isHighDpi) 72f else 48f
-    } else {
-        if (isHighDpi) 24f else 16f
-    }
+    val scaleFactor =
+        if (reduceVisualEffects) {
+            if (isHighDpi) 72f else 48f
+        } else {
+            if (isHighDpi) 24f else 16f
+        }
 
-    val colorFilter = remember(reduceVisualEffects) {
-        ColorFilter.colorMatrix(
-            ColorMatrix().apply {
-                setToSaturation(if (reduceVisualEffects) 3.5f else 2.5f)
-            },
-        )
-    }
+    val colorFilter =
+        remember(reduceVisualEffects) {
+            ColorFilter.colorMatrix(
+                ColorMatrix().apply {
+                    setToSaturation(if (reduceVisualEffects) 3.5f else 2.5f)
+                },
+            )
+        }
 
     val painter = rememberAsyncImagePainter(model = artworkUrl)
     val painterState by painter.state.collectAsState()
@@ -120,9 +122,10 @@ fun LiquidBackground(
     )
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clipToBounds(),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .clipToBounds(),
     ) {
         val currentActive = activeArt
         val currentPrev = previousArt
@@ -143,31 +146,37 @@ fun LiquidBackground(
                 val blurEffect = remember { BlurEffect(20f, 20f, TileMode.Clamp) }
 
                 Canvas(
-                    modifier = Modifier
-                        .size(tinyW, tinyH)
-                        .graphicsLayer {
-                            renderEffect = blurEffect
-                            scaleX = scaleFactor
-                            scaleY = scaleFactor
-                            val bw = scaledW * scaleFactor
-                            val bh = scaledH * scaleFactor
-                            translationX = -(bw - bw / 1.3f) / 2f
-                            translationY = -(bh - bh / 1.3f) / 2f
-                            transformOrigin = TransformOrigin(0f, 0f)
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        },
+                    modifier =
+                        Modifier
+                            .size(tinyW, tinyH)
+                            .graphicsLayer {
+                                renderEffect = blurEffect
+                                scaleX = scaleFactor
+                                scaleY = scaleFactor
+                                val bw = scaledW * scaleFactor
+                                val bh = scaledH * scaleFactor
+                                translationX = -(bw - bw / 1.3f) / 2f
+                                translationY = -(bh - bh / 1.3f) / 2f
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            },
                 ) {
                     val w = size.width
                     val h = size.height
                     val maxDim = Math.round(max(w, h) * 1.3f).toFloat()
 
-                    fun DrawScope.drawLiquidLayer(art: LayerArt, layerAlpha: Float) {
+                    fun DrawScope.drawLiquidLayer(
+                        art: LayerArt,
+                        layerAlpha: Float,
+                    ) {
                         if (layerAlpha <= 0f) return
                         val targetPainter = art.painter
-                        val intrinsicH = art.pixelHeight
-                            ?: targetPainter.intrinsicSize.height.takeIf { it > 0f } ?: h
-                        val intrinsicW = art.pixelWidth
-                            ?: targetPainter.intrinsicSize.width.takeIf { it > 0f } ?: w
+                        val intrinsicH =
+                            art.pixelHeight
+                                ?: targetPainter.intrinsicSize.height.takeIf { it > 0f } ?: h
+                        val intrinsicW =
+                            art.pixelWidth
+                                ?: targetPainter.intrinsicSize.width.takeIf { it > 0f } ?: w
                         val scale = maxDim / intrinsicH
                         val artW = intrinsicW * scale
                         val artH = intrinsicH * scale
@@ -211,9 +220,10 @@ fun LiquidBackground(
             }
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black),
             )
         }
     }

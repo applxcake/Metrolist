@@ -664,10 +664,11 @@ private fun MoodAndGenresSection(
     LazyHorizontalGrid(
         rows = GridCells.Fixed(4),
         state = state,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(223.dp)
-            .horizontalWheelScroll(state),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(223.dp)
+                .horizontalWheelScroll(state),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
@@ -680,26 +681,28 @@ private fun MoodAndGenresSection(
             val outerRadius = 12.dp
             val innerRadius = 5.dp
             val isEvenRow = (index / 4) % 2 == 0
-            val shape = if (isEvenRow) {
-                RoundedCornerShape(
-                    topStart = outerRadius,
-                    topEnd = innerRadius,
-                    bottomEnd = innerRadius,
-                    bottomStart = outerRadius,
-                )
-            } else {
-                RoundedCornerShape(
-                    topStart = innerRadius,
-                    topEnd = outerRadius,
-                    bottomEnd = outerRadius,
-                    bottomStart = innerRadius,
-                )
-            }
+            val shape =
+                if (isEvenRow) {
+                    RoundedCornerShape(
+                        topStart = outerRadius,
+                        topEnd = innerRadius,
+                        bottomEnd = innerRadius,
+                        bottomStart = outerRadius,
+                    )
+                } else {
+                    RoundedCornerShape(
+                        topStart = innerRadius,
+                        topEnd = outerRadius,
+                        bottomEnd = outerRadius,
+                        bottomStart = innerRadius,
+                    )
+                }
             Surface(
                 onClick = { openHomeItem(genre, emptyList()) },
-                modifier = Modifier
-                    .width(185.dp)
-                    .fillMaxHeight(),
+                modifier =
+                    Modifier
+                        .width(185.dp)
+                        .fillMaxHeight(),
                 shape = shape,
                 color = colorScheme.secondaryContainer,
             ) {

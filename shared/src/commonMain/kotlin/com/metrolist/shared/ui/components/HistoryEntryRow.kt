@@ -53,12 +53,13 @@ fun HistoryEntryRow(
 
     Surface(
         onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .semantics {
-                if (isSelectMode) this.selected = isSelected
-            },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .semantics {
+                    if (isSelectMode) this.selected = isSelected
+                },
         shape = MaterialTheme.shapes.small,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -80,7 +81,7 @@ fun HistoryEntryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${artists}${if (album != null) " · ${album}" else ""}",
+                    "${artists}${if (album != null) " · $album" else ""}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

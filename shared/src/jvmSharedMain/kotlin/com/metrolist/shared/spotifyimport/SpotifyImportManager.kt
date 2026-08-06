@@ -1,12 +1,12 @@
 package com.metrolist.shared.spotifyimport
 
-import dev.nyx.spotlib.PlaylistMeta
-import dev.nyx.spotlib.PlaylistSource
-import dev.nyx.spotlib.SpotifyAuthException
-import dev.nyx.spotlib.SpotifyClient
-import dev.nyx.spotlib.SpotifySessionExpiredException
-import dev.nyx.spotlib.TrackItem
 import kotlinx.coroutines.CancellationException
+import meow.nyx.spotlib.PlaylistMeta
+import meow.nyx.spotlib.PlaylistSource
+import meow.nyx.spotlib.SpotifyAuthException
+import meow.nyx.spotlib.SpotifyClient
+import meow.nyx.spotlib.SpotifySessionExpiredException
+import meow.nyx.spotlib.TrackItem
 
 class SpotifyImportManager(
     private val clientFactory: () -> SpotifyClient,

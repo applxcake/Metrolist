@@ -42,8 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -74,9 +74,10 @@ fun FriendActivitySheet(
             modifier = Modifier.padding(bottom = 32.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val avatarUrl = friend.avatarUrl
@@ -84,17 +85,19 @@ fun FriendActivitySheet(
                     AsyncImage(
                         url = avatarUrl,
                         contentDescription = friend.name,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape),
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape),
                         contentScale = ContentScale.Crop,
                     )
                 } else {
                     Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -128,12 +131,12 @@ fun FriendActivitySheet(
 
             friend.profileUrl?.let { url ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -156,9 +159,10 @@ fun FriendActivitySheet(
             friend.track?.let { track ->
                 friend.artist?.let { artist ->
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
                     ) {
                         val timeText by remember(friend.isNowPlaying, friend.lastPlayedAtSeconds) {
                             derivedStateOf {
@@ -199,9 +203,10 @@ fun FriendActivitySheet(
                                 AsyncImage(
                                     url = albumCoverUrl,
                                     contentDescription = null,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
+                                    modifier =
+                                        Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
                                     contentScale = ContentScale.Crop,
                                 )
                                 Spacer(Modifier.width(12.dp))
@@ -250,10 +255,11 @@ fun FriendActivitySheet(
                                         scope.launch {
                                             try {
                                                 val query = "$track $artist"
-                                                val results = GlobalYouTubeRepository.instance.searchFiltered(
-                                                    query,
-                                                    SearchFilter.SONG,
-                                                )
+                                                val results =
+                                                    GlobalYouTubeRepository.instance.searchFiltered(
+                                                        query,
+                                                        SearchFilter.SONG,
+                                                    )
                                                 val songItem = results.items.filterIsInstance<SongItem>().firstOrNull()
                                                 resolvedSong = songItem
                                                 if (songItem == null) {

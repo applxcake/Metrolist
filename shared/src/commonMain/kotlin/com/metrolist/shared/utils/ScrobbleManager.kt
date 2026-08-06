@@ -159,7 +159,17 @@ class ScrobbleManager internal constructor(
                 try {
                     accounts.forEach { account ->
                         val result = submit(account, artist, track, timestamp, album, albumArtist, duration)
-                        handleFailure(account, result.exceptionOrNull(), submissionId, track, artist, album, albumArtist, duration, timestamp)
+                        handleFailure(
+                            account,
+                            result.exceptionOrNull(),
+                            submissionId,
+                            track,
+                            artist,
+                            album,
+                            albumArtist,
+                            duration,
+                            timestamp,
+                        )
                     }
                     shouldMarkScrobbled = true
                 } catch (error: CancellationException) {

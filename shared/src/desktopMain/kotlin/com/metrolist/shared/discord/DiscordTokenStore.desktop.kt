@@ -7,10 +7,14 @@ import java.util.UUID
 
 actual object DiscordTokenStore {
     private const val TAG = "DiscordSvc"
-    
+
     private val s: Settings get() = Settings.shared
 
-    actual fun storeFull(accessToken: String, refreshToken: String, expiresInSec: Long) {
+    actual fun storeFull(
+        accessToken: String,
+        refreshToken: String,
+        expiresInSec: Long,
+    ) {
         s.discordAccessToken = accessToken
         s.discordRefreshToken = refreshToken
         val expiresAt = (MetrolistClock.nowMs() / 1000L) + expiresInSec

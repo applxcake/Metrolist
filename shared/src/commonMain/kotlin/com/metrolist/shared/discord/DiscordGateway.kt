@@ -2,42 +2,69 @@ package com.metrolist.shared.discord
 
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.MetrolistClock
+import io.ktor.client.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.client.request.*
+import io.ktor.http.*
+import io.ktor.websocket.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import io.ktor.client.*
-import io.ktor.client.request.*
-import io.ktor.client.plugins.websocket.*
-import io.ktor.http.*
-import io.ktor.websocket.*
 import kotlinx.serialization.json.*
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface GatewayEvent {
-    data class Hello(val heartbeatIntervalMs: Long) : GatewayEvent
-    data class Ready(val sessionId: String, val resumeGatewayUrl: String?) : GatewayEvent
-    data class Resumed(val sessionId: String) : GatewayEvent
-    data class HeartbeatAck(val lastSeq: Int?) : GatewayEvent
-    data class InvalidSession(val resumable: Boolean) : GatewayEvent
-    data class Disconnected(val code: Int, val reason: String, val remote: Boolean) : GatewayEvent
+    data class Hello(
+        val heartbeatIntervalMs: Long,
+    ) : GatewayEvent
+
+    data class Ready(
+        val sessionId: String,
+        val resumeGatewayUrl: String?,
+    ) : GatewayEvent
+
+    data class Resumed(
+        val sessionId: String,
+    ) : GatewayEvent
+
+    data class HeartbeatAck(
+        val lastSeq: Int?,
+    ) : GatewayEvent
+
+    data class InvalidSession(
+        val resumable: Boolean,
+    ) : GatewayEvent
+
+    data class Disconnected(
+        val code: Int,
+        val reason: String,
+        val remote: Boolean,
+    ) : GatewayEvent
+
     data object RefreshToken : GatewayEvent
-    data class DiscordTextDispatch(val op: Int, val t: String?, val d: JsonElement) : GatewayEvent
+
+    data class DiscordTextDispatch(
+        val op: Int,
+        val t: String?,
+        val d: JsonElement,
+    ) : GatewayEvent
 }
 
 class DiscordGateway(
     private val appId: String,
     private val tokenProvider: suspend () -> String,
     private val externalScope: CoroutineScope,
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
 ) {
-    private val _events = MutableSharedFlow<GatewayEvent>(
-        replay = 0,
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val _events =
+        MutableSharedFlow<GatewayEvent>(
+            replay = 0,
+            extraBufferCapacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
     val events: SharedFlow<GatewayEvent> = _events.asSharedFlow()
 
     @Volatile private var _currentSeq: Int = 0
@@ -47,18 +74,23 @@ class DiscordGateway(
     val sessionId: String? get() = _sessionId
 
     private var session: DefaultClientWebSocketSession? = null
+
     @Volatile private var isOpen: Boolean = false
+
     @Volatile private var gatewayUrl: String = DEFAULT_GATEWAY_URL
+
     @Volatile private var reconnectAttempts: Int = 0
+
     @Volatile private var heartbeatJob: Job? = null
+
     @Volatile private var lastAckAtMs: Long = 0L
 
     suspend fun connect() {
         val url = gatewayUrl
         Logger.i(TAG, "Connecting to gateway: $url")
-        
+
         val connectedDeferred = CompletableDeferred<Unit>()
-        
+
         externalScope.launch {
             try {
                 httpClient.webSocket(url, request = {
@@ -69,7 +101,7 @@ class DiscordGateway(
                     reconnectAttempts = 0
                     lastAckAtMs = MetrolistClock.nowMs()
                     connectedDeferred.complete(Unit)
-                    
+
                     try {
                         for (frame in incoming) {
                             if (frame is Frame.Text) {
@@ -93,13 +125,16 @@ class DiscordGateway(
                 handleClose(4000, e.message ?: "connection failed", remote = false)
             }
         }
-        
+
         withTimeout(15000.milliseconds) {
             connectedDeferred.await()
         }
     }
 
-    fun close(code: Int = 1000, reason: String? = null) {
+    fun close(
+        code: Int = 1000,
+        reason: String? = null,
+    ) {
         heartbeatJob?.cancel()
         heartbeatJob = null
         val s = session
@@ -109,7 +144,8 @@ class DiscordGateway(
             externalScope.launch {
                 try {
                     s.close(CloseReason(code.toShort(), reason ?: ""))
-                } catch (_: Throwable) {}
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -131,22 +167,27 @@ class DiscordGateway(
 
     fun identify(token: String) {
         val osName = System.getProperty("os.name").lowercase()
-        val (os, browser, device) = when {
-            osName.contains("win") -> Triple("Windows", "Discord Windows", "Metrolist Desktop")
-            osName.contains("mac") -> Triple("Mac OS X", "Discord Mac", "Metrolist Desktop")
-            osName.contains("linux") -> Triple("Linux", "Discord Linux", "Metrolist Desktop")
-            else -> Triple("Android", "Discord Android", appId)
-        }
-        val d = buildJsonObject {
-            put("token", token)
-            put("intents", 0)
-            put("properties", buildJsonObject {
-                put("os", os)
-                put("browser", browser)
-                put("device", device)
-            })
-            put("compress", false)
-        }
+        val (os, browser, device) =
+            when {
+                osName.contains("win") -> Triple("Windows", "Discord Windows", "Metrolist Desktop")
+                osName.contains("mac") -> Triple("Mac OS X", "Discord Mac", "Metrolist Desktop")
+                osName.contains("linux") -> Triple("Linux", "Discord Linux", "Metrolist Desktop")
+                else -> Triple("Android", "Discord Android", appId)
+            }
+        val d =
+            buildJsonObject {
+                put("token", token)
+                put("intents", 0)
+                put(
+                    "properties",
+                    buildJsonObject {
+                        put("os", os)
+                        put("browser", browser)
+                        put("device", device)
+                    },
+                )
+                put("compress", false)
+            }
         send(wrapOp(OP_IDENTIFY, d))
         Logger.i(TAG, "IDENTIFY sent (token length=${token.length})")
     }
@@ -155,31 +196,38 @@ class DiscordGateway(
         send(presenceJson)
     }
 
-    fun resume(sessionId: String, seq: Int, token: String) {
-        val d = buildJsonObject {
-            put("token", token)
-            put("session_id", sessionId)
-            put("seq", seq)
-        }
+    fun resume(
+        sessionId: String,
+        seq: Int,
+        token: String,
+    ) {
+        val d =
+            buildJsonObject {
+                put("token", token)
+                put("session_id", sessionId)
+                put("seq", seq)
+            }
         send(wrapOp(OP_RESUME, d))
         Logger.i(TAG, "RESUME sent (seq=$seq)")
     }
 
     fun heartbeat(seq: Int) {
-        val root = buildJsonObject {
-            put("op", OP_HEARTBEAT)
-            if (seq > 0) put("d", seq) else put("d", JsonNull)
-        }
+        val root =
+            buildJsonObject {
+                put("op", OP_HEARTBEAT)
+                if (seq > 0) put("d", seq) else put("d", JsonNull)
+            }
         send(root.toString())
     }
 
     private suspend fun handleFrame(text: String) {
-        val json = try {
-            Json.parseToJsonElement(text).jsonObject
-        } catch (e: Throwable) {
-            Logger.e(TAG, "handleFrame: invalid JSON", e)
-            return
-        }
+        val json =
+            try {
+                Json.parseToJsonElement(text).jsonObject
+            } catch (e: Throwable) {
+                Logger.e(TAG, "handleFrame: invalid JSON", e)
+                return
+            }
 
         val op = json["op"]?.jsonPrimitive?.int ?: -1
         val d = json["d"]
@@ -195,10 +243,12 @@ class DiscordGateway(
                 startHeartbeat(interval)
                 _events.emit(GatewayEvent.Hello(interval))
             }
+
             OP_HEARTBEAT_ACK -> {
                 lastAckAtMs = MetrolistClock.nowMs()
                 _events.emit(GatewayEvent.HeartbeatAck(_currentSeq))
             }
+
             OP_DISPATCH -> {
                 when (t) {
                     "READY" -> {
@@ -209,15 +259,18 @@ class DiscordGateway(
                         Logger.i(TAG, "READY received session_id=$_sessionId")
                         _events.emit(GatewayEvent.Ready(_sessionId ?: "", resumeUrl))
                     }
+
                     "RESUMED" -> {
                         Logger.i(TAG, "RESUMED received")
                         _events.emit(GatewayEvent.Resumed(_sessionId.orEmpty()))
                     }
+
                     else -> {
                         _events.emit(GatewayEvent.DiscordTextDispatch(op, t, d ?: JsonNull))
                     }
                 }
             }
+
             OP_INVALID_SESSION -> {
                 val resumable = d?.jsonPrimitive?.booleanOrNull ?: false
                 Logger.w(TAG, "INVALID_SESSION resumable=$resumable")
@@ -225,16 +278,27 @@ class DiscordGateway(
                 _events.emit(GatewayEvent.InvalidSession(resumable))
                 close(4000, "invalid session")
             }
-            OP_HEARTBEAT -> heartbeat(_currentSeq)
+
+            OP_HEARTBEAT -> {
+                heartbeat(_currentSeq)
+            }
+
             OP_RECONNECT -> {
                 Logger.w(TAG, "RECONNECT requested")
                 close(4000, "reconnect requested")
             }
-            else -> _events.emit(GatewayEvent.DiscordTextDispatch(op, t, d ?: JsonNull))
+
+            else -> {
+                _events.emit(GatewayEvent.DiscordTextDispatch(op, t, d ?: JsonNull))
+            }
         }
     }
 
-    private suspend fun handleClose(code: Int, reason: String, remote: Boolean) {
+    private suspend fun handleClose(
+        code: Int,
+        reason: String,
+        remote: Boolean,
+    ) {
         if (!isOpen && session == null) return
         isOpen = false
         heartbeatJob?.cancel()
@@ -250,10 +314,16 @@ class DiscordGateway(
         }
 
         val action = DiscordReconnectStrategy.decide(code, _sessionId != null, _currentSeq, _sessionId)
-        
+
         when (action) {
-            is ReconnectAction.SurfaceFatal -> resetForFreshIdentify()
-            is ReconnectAction.RefreshAndReIdentify -> _events.emit(GatewayEvent.RefreshToken)
+            is ReconnectAction.SurfaceFatal -> {
+                resetForFreshIdentify()
+            }
+
+            is ReconnectAction.RefreshAndReIdentify -> {
+                _events.emit(GatewayEvent.RefreshToken)
+            }
+
             is ReconnectAction.Resume, is ReconnectAction.ReIdentify -> {
                 if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
                     Logger.e(TAG, "Max reconnect attempts reached")
@@ -274,8 +344,14 @@ class DiscordGateway(
             connect()
             val token = tokenProvider()
             when (action) {
-                is ReconnectAction.Resume -> resume(action.sessionId, action.seq, token)
-                is ReconnectAction.ReIdentify -> identify(token)
+                is ReconnectAction.Resume -> {
+                    resume(action.sessionId, action.seq, token)
+                }
+
+                is ReconnectAction.ReIdentify -> {
+                    identify(token)
+                }
+
                 else -> {}
             }
         } catch (e: Throwable) {
@@ -287,24 +363,29 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         val jittered = (intervalMs * 0.9).toLong() // More aggressive jitter
         lastAckAtMs = MetrolistClock.nowMs()
-        heartbeatJob = externalScope.launch {
-            while (isActive && isOpen) {
-                delay(jittered.milliseconds)
-                if (!isActive || !isOpen) break
-                if (MetrolistClock.nowMs() - lastAckAtMs > intervalMs + 15000L) {
-                    Logger.w(TAG, "Heartbeat timeout")
-                    close(4000, "heartbeat timeout")
-                    break
+        heartbeatJob =
+            externalScope.launch {
+                while (isActive && isOpen) {
+                    delay(jittered.milliseconds)
+                    if (!isActive || !isOpen) break
+                    if (MetrolistClock.nowMs() - lastAckAtMs > intervalMs + 15000L) {
+                        Logger.w(TAG, "Heartbeat timeout")
+                        close(4000, "heartbeat timeout")
+                        break
+                    }
+                    heartbeat(_currentSeq)
                 }
-                heartbeat(_currentSeq)
             }
-        }
     }
 
-    private fun wrapOp(op: Int, d: JsonObject): String = buildJsonObject {
-        put("op", op)
-        put("d", d)
-    }.toString()
+    private fun wrapOp(
+        op: Int,
+        d: JsonObject,
+    ): String =
+        buildJsonObject {
+            put("op", op)
+            put("d", d)
+        }.toString()
 
     private fun reconnectDelayMs(attempt: Int): Long = (1000L * (1 shl (attempt - 1))).coerceAtMost(64000L)
 

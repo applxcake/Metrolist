@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.metrolist.shared.utils.OsUtil
 import java.awt.Component
 import java.awt.MouseInfo
 import java.awt.Point
@@ -24,7 +25,6 @@ import java.awt.Window
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
-import com.metrolist.shared.utils.OsUtil
 import kotlin.math.roundToInt
 
 object WindowRestore {

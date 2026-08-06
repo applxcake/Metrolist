@@ -8,11 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.state.PlayerState
-import com.sun.jna.platform.win32.WinUser.WM_DESTROY
-import com.sun.jna.platform.win32.WinUser.WM_SIZE
-import com.sun.jna.platform.win32.WinUser.WS_CAPTION
-import com.sun.jna.platform.win32.WinUser.WS_SYSMENU
-import org.jetbrains.skiko.currentSystemTheme
+import com.metrolist.desktop.window.findSkiaLayer
 import com.metrolist.desktop.window.jna.structure.MENUITEMINFO
 import com.metrolist.desktop.window.jna.structure.WinUserConst
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTBOTTOM
@@ -40,46 +36,52 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.WM_NCMOUSEMOVE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.WM_NCRBUTTONUP
 import com.metrolist.desktop.window.jna.structure.WinUserConst.WM_SETTINGCHANGE
 import com.metrolist.desktop.window.jna.structure.WindowMargins
+import com.metrolist.desktop.window.jna.structure.isWindows11OrLater
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.Advapi32Util
-import com.sun.jna.platform.win32.WinDef.HWND
-import com.sun.jna.platform.win32.WinDef.UINT
-import com.sun.jna.platform.win32.WinDef.LPARAM
-import com.sun.jna.platform.win32.WinDef.WPARAM
-import com.sun.jna.platform.win32.WinDef.LRESULT
 import com.sun.jna.platform.win32.BaseTSD.LONG_PTR
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinDef.HMENU
+import com.sun.jna.platform.win32.WinDef.HWND
+import com.sun.jna.platform.win32.WinDef.LPARAM
+import com.sun.jna.platform.win32.WinDef.LRESULT
+import com.sun.jna.platform.win32.WinDef.UINT
+import com.sun.jna.platform.win32.WinDef.WPARAM
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.platform.win32.WinUser.WM_DESTROY
+import com.sun.jna.platform.win32.WinUser.WM_SIZE
+import com.sun.jna.platform.win32.WinUser.WS_CAPTION
+import com.sun.jna.platform.win32.WinUser.WS_SYSMENU
 import com.sun.jna.ptr.IntByReference
-import com.metrolist.desktop.window.findSkiaLayer
-import com.metrolist.desktop.window.jna.structure.isWindows11OrLater
+import org.jetbrains.skiko.currentSystemTheme
 import java.awt.Window
 
 internal class ComposeWindowProcedure(
     private val window: Window,
     private val hitTest: (x: Float, y: Float) -> Int,
-    private val onWindowInsetUpdate: (WindowInsets) -> Unit
+    private val onWindowInsetUpdate: (WindowInsets) -> Unit,
 ) : WindowProcedure {
-    private val windowPointer = (this.window as? ComposeWindow)
-        ?.windowHandle
-        ?.let(::Pointer)
-        ?: Native.getWindowPointer(this.window)
+    private val windowPointer =
+        (this.window as? ComposeWindow)
+            ?.windowHandle
+            ?.let(::Pointer)
+            ?: Native.getWindowPointer(this.window)
 
     val windowHandle = HWND(windowPointer)
 
     private var hitResult = 1
 
-    private val margins = WindowMargins(
-        leftBorderWidth = 0,
-        topBorderHeight = 0,
-        rightBorderWidth = -1,
-        bottomBorderHeight = -1
-    )
+    private val margins =
+        WindowMargins(
+            leftBorderWidth = 0,
+            topBorderHeight = 0,
+            rightBorderWidth = -1,
+            bottomBorderHeight = -1,
+        )
 
     //     The default window procedure to call its methods when the default method behaviour is desired/sufficient
     private var defaultWindowProcedure = User32Extend.instance?.setWindowLong(windowHandle, WinUser.GWL_WNDPROC, this) ?: LONG_PTR(-1)
@@ -102,36 +104,51 @@ internal class ComposeWindowProcedure(
 
     var isWindowActive by mutableStateOf(true)
 
-    val skiaLayerProcedure = (window as? ComposeWindow)?.findSkiaLayer()?.let {
-        SkiaLayerWindowProcedure(
-            skiaLayer = it,
-            hitTest = { x, y ->
-                updateWindowInfo()
-                val horizontalPadding = frameX
-                val verticalPadding = frameY
-                // Hit test for resizer border
-                hitResult = when {
-                    // skip resizer border hit test if window is maximized
-                    isMaximized -> hitTest(x, y)
-                    x <= horizontalPadding && y > verticalPadding && y < height - verticalPadding -> HTLEFT
-                    x <= horizontalPadding && y <= verticalPadding -> HTTOPLEFT
-                    x <= horizontalPadding -> HTBOTTOMLEFT
-                    y <= verticalPadding && x > horizontalPadding && x < width - horizontalPadding -> HTTOP
-                    y <= verticalPadding && x <= horizontalPadding -> HTTOPLEFT
-                    y <= verticalPadding -> HTTOPRIGHT
-                    x >= width - horizontalPadding && y > verticalPadding && y < height - verticalPadding -> HTRIGHT
-                    x >= width - horizontalPadding && y <= verticalPadding -> HTTOPRIGHT
-                    x >= width - horizontalPadding -> HTBOTTOMRIGHT
-                    y >= height - verticalPadding && x > horizontalPadding && x < width - horizontalPadding -> HTBOTTOM
-                    y >= height - verticalPadding && x <= horizontalPadding -> HTBOTTOMLEFT
-                    y >= height - verticalPadding -> HTBOTTOMRIGHT
-                    // else hit test by user
-                    else -> hitTest(x, y)
-                }
-                hitResult
-            }
-        )
-    }
+    val skiaLayerProcedure =
+        (window as? ComposeWindow)?.findSkiaLayer()?.let {
+            SkiaLayerWindowProcedure(
+                skiaLayer = it,
+                hitTest = { x, y ->
+                    updateWindowInfo()
+                    val horizontalPadding = frameX
+                    val verticalPadding = frameY
+                    // Hit test for resizer border
+                    hitResult =
+                        when {
+                            // skip resizer border hit test if window is maximized
+                            isMaximized -> hitTest(x, y)
+
+                            x <= horizontalPadding && y > verticalPadding && y < height - verticalPadding -> HTLEFT
+
+                            x <= horizontalPadding && y <= verticalPadding -> HTTOPLEFT
+
+                            x <= horizontalPadding -> HTBOTTOMLEFT
+
+                            y <= verticalPadding && x > horizontalPadding && x < width - horizontalPadding -> HTTOP
+
+                            y <= verticalPadding && x <= horizontalPadding -> HTTOPLEFT
+
+                            y <= verticalPadding -> HTTOPRIGHT
+
+                            x >= width - horizontalPadding && y > verticalPadding && y < height - verticalPadding -> HTRIGHT
+
+                            x >= width - horizontalPadding && y <= verticalPadding -> HTTOPRIGHT
+
+                            x >= width - horizontalPadding -> HTBOTTOMRIGHT
+
+                            y >= height - verticalPadding && x > horizontalPadding && x < width - horizontalPadding -> HTBOTTOM
+
+                            y >= height - verticalPadding && x <= horizontalPadding -> HTBOTTOMLEFT
+
+                            y >= height - verticalPadding -> HTBOTTOMRIGHT
+
+                            // else hit test by user
+                            else -> hitTest(x, y)
+                        }
+                    hitResult
+                },
+            )
+        }
 
     init {
         enableResizability()
@@ -140,7 +157,12 @@ internal class ComposeWindowProcedure(
 
     var isFullscreen: Boolean = false
 
-    override fun callback(hWnd: HWND, uMsg: Int, wParam: WPARAM, lParam: LPARAM): LRESULT {
+    override fun callback(
+        hWnd: HWND,
+        uMsg: Int,
+        wParam: WPARAM,
+        lParam: LPARAM,
+    ): LRESULT {
         if (isFullscreen) {
             if (uMsg == WM_NCCALCSIZE) {
                 onWindowInsetUpdate(WindowInsets(0, 0, 0, 0))
@@ -167,31 +189,34 @@ internal class ComposeWindowProcedure(
                     // Edge inset padding for non-client area
                     onWindowInsetUpdate(
                         WindowInsets(
-                            left = if (isMaximized) {
-                                frameX + padding
-                            } else {
-                                edgeX
-                            },
-                            right = if (isMaximized) {
-                                frameX + padding
-                            } else {
-                                edgeX
-                            },
-                            top = if (isMaximized) {
-                                frameY + padding
-                            } else {
-                                edgeY
-                            },
-                            bottom = if (isMaximized) {
-                                frameY + padding
-                            } else {
-                                edgeY
-                            }
-                        )
+                            left =
+                                if (isMaximized) {
+                                    frameX + padding
+                                } else {
+                                    edgeX
+                                },
+                            right =
+                                if (isMaximized) {
+                                    frameX + padding
+                                } else {
+                                    edgeX
+                                },
+                            top =
+                                if (isMaximized) {
+                                    frameY + padding
+                                } else {
+                                    edgeY
+                                },
+                            bottom =
+                                if (isMaximized) {
+                                    frameY + padding
+                                } else {
+                                    edgeY
+                                },
+                        ),
                     )
                     LRESULT(0)
                 }
-
             }
 
             WM_NCHITTEST -> {
@@ -219,11 +244,12 @@ internal class ComposeWindowProcedure(
                     isMaximized = user32.isWindowInMaximized(hWnd)
                     if (menu != null) {
                         // 更新菜单项状态
-                        val menuItemInfo = MENUITEMINFO().apply {
-                            cbSize = this.size()
-                            fMask = MIIM_STATE
-                            fType = MFT_STRING
-                        }
+                        val menuItemInfo =
+                            MENUITEMINFO().apply {
+                                cbSize = this.size()
+                                fMask = MIIM_STATE
+                                fType = MFT_STRING
+                            }
 
                         updateMenuItemInfo(menu, menuItemInfo, SC_RESTORE, isMaximized)
                         updateMenuItemInfo(menu, menuItemInfo, SC_MOVE, !isMaximized)
@@ -298,17 +324,24 @@ internal class ComposeWindowProcedure(
         }
     }
 
-    private fun updateMenuItemInfo(menu: HMENU, menuItemInfo: MENUITEMINFO, item: Int, enabled: Boolean) {
+    private fun updateMenuItemInfo(
+        menu: HMENU,
+        menuItemInfo: MENUITEMINFO,
+        item: Int,
+        enabled: Boolean,
+    ) {
         menuItemInfo.fState = if (enabled) WinUserConst.MFS_ENABLED else WinUserConst.MFS_DISABLED
         User32Extend.instance?.SetMenuItemInfo(menu, item, false, menuItemInfo)
     }
 
     fun currentAccentColor(): Color {
-        val value = Advapi32Util.registryGetIntValue(
-            WinReg.HKEY_CURRENT_USER,
-            "SOFTWARE\\Microsoft\\Windows\\DWM",
-            "AccentColor",
-        ).toLong()
+        val value =
+            Advapi32Util
+                .registryGetIntValue(
+                    WinReg.HKEY_CURRENT_USER,
+                    "SOFTWARE\\Microsoft\\Windows\\DWM",
+                    "AccentColor",
+                ).toLong()
         val alpha = (value and 0xFF000000)
         val green = (value and 0xFF).shl(16)
         val blue = (value and 0xFF00)
@@ -316,13 +349,12 @@ internal class ComposeWindowProcedure(
         return Color((alpha or green or blue or red).toInt())
     }
 
-    fun isAccentColorWindowFrame(): Boolean {
-        return Advapi32Util.registryGetIntValue(
+    fun isAccentColorWindowFrame(): Boolean =
+        Advapi32Util.registryGetIntValue(
             WinReg.HKEY_CURRENT_USER,
             "SOFTWARE\\Microsoft\\Windows\\DWM",
             "ColorPrevalence",
         ) != 0
-    }
 
     /**
      * For this to take effect, also set `resizable` argument of Compose Window to `true`.
@@ -339,10 +371,11 @@ internal class ComposeWindowProcedure(
      * (or, simply, don't call this function).
      */
     private fun enableBorderAndShadow() {
-        val dwmApi = "dwmapi"
-            .runCatching(NativeLibrary::getInstance)
-            .onFailure { println("Could not load dwmapi library") }
-            .getOrNull()
+        val dwmApi =
+            "dwmapi"
+                .runCatching(NativeLibrary::getInstance)
+                .onFailure { println("Could not load dwmapi library") }
+                .getOrNull()
         dwmApi
             ?.runCatching { getFunction("DwmExtendFrameIntoClientArea") }
             ?.onFailure { println("Could not enable window native decorations (border/shadow/rounded corners)") }
@@ -353,14 +386,13 @@ internal class ComposeWindowProcedure(
             dwmApi?.getFunction("DwmSetWindowAttribute")?.apply {
                 invoke(
                     WinNT.HRESULT::class.java,
-                    arrayOf(windowHandle, 35, IntByReference((0xFFFFFFFE).toInt()), 4)
+                    arrayOf(windowHandle, 35, IntByReference((0xFFFFFFFE).toInt()), 4),
                 )
                 invoke(
                     WinNT.HRESULT::class.java,
-                    arrayOf(windowHandle, 38, IntByReference(2), 4)
+                    arrayOf(windowHandle, 38, IntByReference(2), 4),
                 )
             }
         }
     }
-
 }

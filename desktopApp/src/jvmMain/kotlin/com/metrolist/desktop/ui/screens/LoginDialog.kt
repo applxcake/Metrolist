@@ -43,9 +43,6 @@ import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
@@ -57,6 +54,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -129,7 +129,7 @@ fun LoginDialog(
                     loginCompleted = true
                     onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
                 },
-                onDismissRequest = onDismissRequest
+                onDismissRequest = onDismissRequest,
             )
         } else if (!webKitAvailable) {
             WebViewUnavailableContent(
@@ -152,7 +152,7 @@ fun LoginDialog(
 @Composable
 private fun WindowsHelperContent(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Ready to start login.") }
@@ -164,20 +164,21 @@ private fun WindowsHelperContent(
                 isRunning = true
                 status = "Launching external login window..."
                 val tempFile = java.io.File.createTempFile("metro_auth_", ".json")
-                
+
                 // Resolve helper path
                 val helperExeName = "metro-wv2-helper.exe"
                 val resourcesDir = System.getProperty("compose.application.resources.dir")
-                val helperExe = if (resourcesDir != null) {
-                    val dir = java.io.File(resourcesDir)
-                    // Try resources/windows/ or resources/ directly
-                    java.io.File(dir, "windows/$helperExeName").takeIf { it.exists() }
-                        ?: java.io.File(dir, helperExeName)
-                } else {
-                    // Dev mode fallback
-                    java.io.File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
-                        ?: java.io.File("src/desktopMain/resources/windows/$helperExeName")
-                }
+                val helperExe =
+                    if (resourcesDir != null) {
+                        val dir = java.io.File(resourcesDir)
+                        // Try resources/windows/ or resources/ directly
+                        java.io.File(dir, "windows/$helperExeName").takeIf { it.exists() }
+                            ?: java.io.File(dir, helperExeName)
+                    } else {
+                        // Dev mode fallback
+                        java.io.File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
+                            ?: java.io.File("src/desktopMain/resources/windows/$helperExeName")
+                    }
 
                 if (helperExe == null || !helperExe.exists()) {
                     status = "Error: Helper not found. Searched in resources and fallback paths."
@@ -228,13 +229,13 @@ private fun WindowsHelperContent(
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Text("Windows Login Helper", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(16.dp))
         Text(status, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(32.dp))
-        
+
         if (!isRunning) {
             Button(onClick = { launchHelper() }) {
                 Text("Start Login Process")
@@ -242,14 +243,13 @@ private fun WindowsHelperContent(
         } else {
             androidx.compose.material3.CircularProgressIndicator()
         }
-        
+
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = onDismissRequest) {
             Text("Cancel")
         }
     }
 }
-
 
 @Composable
 private fun WebViewContent(

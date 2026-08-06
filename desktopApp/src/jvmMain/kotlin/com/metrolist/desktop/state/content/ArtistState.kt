@@ -38,24 +38,31 @@ object ArtistState {
     private var artistPhotosLoadJob: Job? = null
 
     // Custom banner storage — backed by Settings so it survives restarts
-    private val customBanners: MutableMap<String, String> = run {
-        val raw = Settings.shared.artistCustomBannersJson
-        runCatching {
-            kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(raw)
-        }.getOrDefault(emptyMap()).toMutableMap()
-    }
+    private val customBanners: MutableMap<String, String> =
+        run {
+            val raw = Settings.shared.artistCustomBannersJson
+            runCatching {
+                kotlinx.serialization.json.Json
+                    .decodeFromString<Map<String, String>>(raw)
+            }.getOrDefault(emptyMap()).toMutableMap()
+        }
 
-    fun setCustomArtistBanner(artistId: String, imageUrl: String) {
+    fun setCustomArtistBanner(
+        artistId: String,
+        imageUrl: String,
+    ) {
         customBanners[artistId] = imageUrl
         Settings.shared.artistCustomBannersJson =
-            kotlinx.serialization.json.Json.encodeToString(customBanners as Map<String, String>)
+            kotlinx.serialization.json.Json
+                .encodeToString(customBanners as Map<String, String>)
         artistBannerCache[artistId] = imageUrl
     }
 
     fun removeCustomArtistBanner(artistId: String) {
         customBanners.remove(artistId)
         Settings.shared.artistCustomBannersJson =
-            kotlinx.serialization.json.Json.encodeToString(customBanners as Map<String, String>)
+            kotlinx.serialization.json.Json
+                .encodeToString(customBanners as Map<String, String>)
         artistBannerCache.remove(artistId)
     }
 
@@ -90,12 +97,14 @@ object ArtistState {
     )
 
     // Per-artist Last.fm photo selection — artistId -> URL
-    private val artistLastFmPhotos: MutableMap<String, String> = run {
-        val raw = Settings.shared.artistLastFmPhotosJson
-        runCatching {
-            kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(raw)
-        }.getOrDefault(emptyMap()).toMutableMap()
-    }
+    private val artistLastFmPhotos: MutableMap<String, String> =
+        run {
+            val raw = Settings.shared.artistLastFmPhotosJson
+            runCatching {
+                kotlinx.serialization.json.Json
+                    .decodeFromString<Map<String, String>>(raw)
+            }.getOrDefault(emptyMap()).toMutableMap()
+        }
 
     // Currently displayed Last.fm photo URL (for the current artist, session only)
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
@@ -341,7 +350,8 @@ object ArtistState {
         selectedArtistId?.let { id ->
             artistLastFmPhotos[id] = url
             Settings.shared.artistLastFmPhotosJson =
-                kotlinx.serialization.json.Json.encodeToString(artistLastFmPhotos as Map<String, String>)
+                kotlinx.serialization.json.Json
+                    .encodeToString(artistLastFmPhotos as Map<String, String>)
         }
         if (artistBannerSource == ArtistSource.LASTFM) {
             selectedArtistId?.let { artistId ->

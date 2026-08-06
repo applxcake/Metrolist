@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -24,9 +23,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,9 +66,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
-import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import kotlinx.coroutines.delay
@@ -200,12 +200,13 @@ fun HistoryScreen(
                 if (displayedEntries.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = MdSpacing.sm,
-                            end = MdSpacing.sm,
-                            top = MdSpacing.xs,
-                            bottom = MdSpacing.sm,
-                        ),
+                        contentPadding =
+                            PaddingValues(
+                                start = MdSpacing.sm,
+                                end = MdSpacing.sm,
+                                top = MdSpacing.xs,
+                                bottom = MdSpacing.sm,
+                            ),
                     ) {
                         itemsIndexed(
                             displayedEntries,
@@ -225,12 +226,13 @@ fun HistoryScreen(
                                         SongItem(
                                             id = entry.songId,
                                             title = entry.title,
-                                            artists = listOf(
-                                                ArtistTiny(
-                                                    id = null,
-                                                    name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
+                                            artists =
+                                                listOf(
+                                                    ArtistTiny(
+                                                        id = null,
+                                                        name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
+                                                    ),
                                                 ),
-                                            ),
                                             album = null,
                                             thumbnail = entry.thumbnailUrl,
                                         ),
@@ -326,36 +328,39 @@ fun HistoryScreen(
 
                         LazyColumn(
                             modifier = contentWidth,
-                            contentPadding = PaddingValues(
-                                start = if (isWide) 0.dp else MdSpacing.sm,
-                                end = if (isWide) 0.dp else MdSpacing.sm,
-                                top = MdSpacing.xs,
-                                bottom = MdSpacing.sm + miniPlayerInset,
-                            ),
+                            contentPadding =
+                                PaddingValues(
+                                    start = if (isWide) 0.dp else MdSpacing.sm,
+                                    end = if (isWide) 0.dp else MdSpacing.sm,
+                                    top = MdSpacing.xs,
+                                    bottom = MdSpacing.sm + miniPlayerInset,
+                                ),
                         ) {
                             item(key = "history_controls") {
                                 val deleteSelected = stringResource(R.string.delete_selected_count)
                                 HistoryFilterBar(
-                                    text = HistoryFilterBarText(
-                                        searchLabel = stringResource(R.string.search_history),
-                                        sortLabels = HistorySortMode.entries.associateWith {
-                                            stringResource(
-                                                when (it) {
-                                                    HistorySortMode.NEWEST -> R.string.collection_sort_newest
-                                                    HistorySortMode.OLDEST -> R.string.collection_sort_oldest
-                                                    HistorySortMode.TITLE -> R.string.collection_sort_title
-                                                    HistorySortMode.ARTIST -> R.string.sort_by_artist
-                                                    HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
+                                    text =
+                                        HistoryFilterBarText(
+                                            searchLabel = stringResource(R.string.search_history),
+                                            sortLabels =
+                                                HistorySortMode.entries.associateWith {
+                                                    stringResource(
+                                                        when (it) {
+                                                            HistorySortMode.NEWEST -> R.string.collection_sort_newest
+                                                            HistorySortMode.OLDEST -> R.string.collection_sort_oldest
+                                                            HistorySortMode.TITLE -> R.string.collection_sort_title
+                                                            HistorySortMode.ARTIST -> R.string.sort_by_artist
+                                                            HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
+                                                        },
+                                                    )
                                                 },
-                                            )
-                                        },
-                                        sortOptions = stringResource(R.string.sort_options),
-                                        select = stringResource(R.string.select),
-                                        unselect = stringResource(R.string.unselect),
-                                        selectAll = stringResource(R.string.select_all),
-                                        deselectAll = stringResource(R.string.deselect_all),
-                                        delete = { count -> deleteSelected.format(count) },
-                                    ),
+                                            sortOptions = stringResource(R.string.sort_options),
+                                            select = stringResource(R.string.select),
+                                            unselect = stringResource(R.string.unselect),
+                                            selectAll = stringResource(R.string.select_all),
+                                            deselectAll = stringResource(R.string.deselect_all),
+                                            delete = { count -> deleteSelected.format(count) },
+                                        ),
                                     query = uiState.query,
                                     onQueryChange = viewModel::setQuery,
                                     sort = uiState.sortMode,
@@ -385,12 +390,13 @@ fun HistoryScreen(
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(
-                                                start = if (isWide) 0.dp else MdSpacing.xxs,
-                                                end = if (isWide) 0.dp else MdSpacing.xxs,
-                                                top = MdSpacing.sm,
-                                                bottom = MdSpacing.xxs,
-                                            ),
+                                            modifier =
+                                                Modifier.padding(
+                                                    start = if (isWide) 0.dp else MdSpacing.xxs,
+                                                    end = if (isWide) 0.dp else MdSpacing.xxs,
+                                                    top = MdSpacing.sm,
+                                                    bottom = MdSpacing.xxs,
+                                                ),
                                         )
                                     }
                                 }
@@ -663,7 +669,10 @@ private fun groupHistoryByDate(
 }
 
 @Composable
-private fun historyRelativeTime(ms: Long, nowMs: Long): String {
+private fun historyRelativeTime(
+    ms: Long,
+    nowMs: Long,
+): String {
     val diff = (nowMs - ms).coerceAtLeast(0L)
     return when {
         diff < 60_000L -> {

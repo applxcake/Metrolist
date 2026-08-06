@@ -63,17 +63,21 @@ internal fun linuxWebKitInstallHint(
 ): String {
     val packageHint =
         when {
-            osReleaseMatches(osRelease, "arch", "cachyos", "manjaro", "endeavouros", "garuda") ->
+            osReleaseMatches(osRelease, "arch", "cachyos", "manjaro", "endeavouros", "garuda") -> {
                 "sudo pacman -S webkit2gtk-4.1"
+            }
 
-            osReleaseMatches(osRelease, "fedora", "rhel", "centos", "nobara") ->
+            osReleaseMatches(osRelease, "fedora", "rhel", "centos", "nobara") -> {
                 "sudo dnf install webkit2gtk4.1"
+            }
 
-            osReleaseMatches(osRelease, "opensuse", "suse") ->
+            osReleaseMatches(osRelease, "opensuse", "suse") -> {
                 "sudo zypper install libwebkit2gtk-4_1-0"
+            }
 
-            else ->
+            else -> {
                 "sudo apt install libwebkit2gtk-4.1-0"
+            }
         }
     val appImageNote =
         if (isAppImage) {

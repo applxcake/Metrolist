@@ -213,33 +213,37 @@ class HomeViewModel(
                         Pair(cachedLastFmMatches!!, cachedLastFmObsession)
                     } else {
                         val topArtists =
-                            LastFM.getTopArtists(httpClient, lastFmUser, "7day", 10)
+                            LastFM
+                                .getTopArtists(httpClient, lastFmUser, "7day", 10)
                                 .getOrDefault(emptyList())
                         // Resolve YTM thumbnails in parallel for all artists
-                        val thumbnailResults = topArtists.map { artist ->
-                            async {
-                                cachedLastFmAvatars[artist.name]
-                                    ?: runCatching {
-                                        GlobalYouTubeRepository.instance
-                                            .searchFiltered(artist.name, SearchFilter.ARTIST)
-                                            .items.firstOrNull()
-                                            ?.let { (it as? ArtistItem)?.thumbnail }
-                                    }.getOrNull()
+                        val thumbnailResults =
+                            topArtists.map { artist ->
+                                async {
+                                    cachedLastFmAvatars[artist.name]
+                                        ?: runCatching {
+                                            GlobalYouTubeRepository.instance
+                                                .searchFiltered(artist.name, SearchFilter.ARTIST)
+                                                .items
+                                                .firstOrNull()
+                                                ?.let { (it as? ArtistItem)?.thumbnail }
+                                        }.getOrNull()
+                                }
                             }
-                        }
-                        val matched = topArtists.mapIndexed { index, artist ->
-                            val thumbnail = thumbnailResults[index].await()
-                            if (thumbnail != null) {
-                                cachedLastFmAvatars[artist.name] = thumbnail
-                                Settings.shared.lastFmArtistAvatarsJson =
-                                    json.encodeToString(cachedLastFmAvatars)
+                        val matched =
+                            topArtists.mapIndexed { index, artist ->
+                                val thumbnail = thumbnailResults[index].await()
+                                if (thumbnail != null) {
+                                    cachedLastFmAvatars[artist.name] = thumbnail
+                                    Settings.shared.lastFmArtistAvatarsJson =
+                                        json.encodeToString(cachedLastFmAvatars)
+                                }
+                                LastFmArtistMatch(
+                                    name = artist.name,
+                                    playcount = artist.playcount,
+                                    lastFmImageUrl = thumbnail,
+                                )
                             }
-                            LastFmArtistMatch(
-                                name = artist.name,
-                                playcount = artist.playcount,
-                                lastFmImageUrl = thumbnail,
-                            )
-                        }
                         val obsession =
                             LastFM.getObsession(httpClient, lastFmUser)
                         cachedLastFmMatches = matched
@@ -408,11 +412,12 @@ class HomeViewModel(
             } finally {
                 // Always apply last.fm state, even when main YTM fetch fails
                 if (lastFmConfigured) {
-                    val (lfmMatches, lfmObsession) = try {
-                        lastFmDeferred.await()
-                    } catch (_: Exception) {
-                        Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
-                    }
+                    val (lfmMatches, lfmObsession) =
+                        try {
+                            lastFmDeferred.await()
+                        } catch (_: Exception) {
+                            Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
+                        }
                     _uiState.update {
                         it.copy(
                             lastFmArtistMatches = lfmMatches,
@@ -927,11 +932,12 @@ class HomeViewModel(
 
     private fun findMoodsAndGenresByBrowseId(sections: List<HomeSection>): List<Genre> {
         val genreSections = sections.filter(HomeSection::isMoodAndGenresSection)
-        return genreSections.flatMap { section ->
-            section.items.filterIsInstance<BrowseItem>().map { item ->
-                Genre(item.title, item.id, item.thumbnail, item.params)
-            }
-        }.distinctBy { it.id to it.params }
+        return genreSections
+            .flatMap { section ->
+                section.items.filterIsInstance<BrowseItem>().map { item ->
+                    Genre(item.title, item.id, item.thumbnail, item.params)
+                }
+            }.distinctBy { it.id to it.params }
     }
 
     private fun findSimilarRecommendations(sections: List<HomeSection>): List<SimilarRecommendation> =

@@ -60,9 +60,10 @@ fun ListeningActivitySheet(
         sheetState = sheetState,
     ) {
         Column(
-            modifier = Modifier
-                .padding(bottom = 32.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .padding(bottom = 32.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Text(
                 text = stringResource(R.string.lastfm_activity_title),
@@ -77,9 +78,10 @@ fun ListeningActivitySheet(
                 entry.track?.let { track ->
                     entry.artist?.let { artist ->
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
                         ) {
                             val timeText by remember(entry.isNowPlaying, entry.lastPlayedAtSeconds) {
                                 derivedStateOf {
@@ -120,9 +122,10 @@ fun ListeningActivitySheet(
                                     AsyncImage(
                                         url = albumCoverUrl,
                                         contentDescription = null,
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
+                                        modifier =
+                                            Modifier
+                                                .size(56.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
                                         contentScale = ContentScale.Crop,
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -153,79 +156,82 @@ fun ListeningActivitySheet(
             }
 
             Material3SettingsGroup(
-                items = listOf(
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Filled.Visibility,
-                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        title = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling)) },
-                        description = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling_desc)) },
-                        trailingContent = {
-                            ExpressiveSwitch(
-                                checked = activityEnabled,
-                                onCheckedChange = { enabled ->
-                                    activityEnabled = enabled
-                                    Settings.shared.lastFmActivityEnabled = enabled
-                                },
-                            )
-                        },
-                        onClick = {
-                            activityEnabled = !activityEnabled
-                            Settings.shared.lastFmActivityEnabled = activityEnabled
-                        },
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = MetrolistIcons.Filled.Visibility,
+                            iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            title = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling)) },
+                            description = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling_desc)) },
+                            trailingContent = {
+                                ExpressiveSwitch(
+                                    checked = activityEnabled,
+                                    onCheckedChange = { enabled ->
+                                        activityEnabled = enabled
+                                        Settings.shared.lastFmActivityEnabled = enabled
+                                    },
+                                )
+                            },
+                            onClick = {
+                                activityEnabled = !activityEnabled
+                                Settings.shared.lastFmActivityEnabled = activityEnabled
+                            },
+                        ),
                     ),
-                ),
             )
 
             Spacer(Modifier.height(8.dp))
 
             Material3SettingsGroup(
-                items = listOf(
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Filled.VisibilityOff,
-                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        title = { Text(stringResource(R.string.lastfm_activity_hide_from_others)) },
-                        description = { Text(stringResource(R.string.lastfm_activity_hide_from_others_desc)) },
-                        trailingContent = {
-                            Text(
-                                text = stringResource(R.string.lastfm_activity_manage_on_lastfm),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        },
-                        onClick = {
-                            uriHandler.openUri(LASTFM_PRIVACY_SETTINGS_URL)
-                        },
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = MetrolistIcons.Filled.VisibilityOff,
+                            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            title = { Text(stringResource(R.string.lastfm_activity_hide_from_others)) },
+                            description = { Text(stringResource(R.string.lastfm_activity_hide_from_others_desc)) },
+                            trailingContent = {
+                                Text(
+                                    text = stringResource(R.string.lastfm_activity_manage_on_lastfm),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = {
+                                uriHandler.openUri(LASTFM_PRIVACY_SETTINGS_URL)
+                            },
+                        ),
                     ),
-                ),
             )
 
             Spacer(Modifier.height(8.dp))
 
             Material3SettingsGroup(
-                items = listOf(
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.Extension,
-                        iconContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        title = { Text(stringResource(R.string.lastfm_activity_discord_integration)) },
-                        description = { Text(stringResource(R.string.lastfm_activity_discord_integration_desc)) },
-                        trailingContent = {
-                            ExpressiveSwitch(
-                                checked = discordIntegration,
-                                onCheckedChange = { enabled ->
-                                    discordIntegration = enabled
-                                    Settings.shared.enableDiscordIntegration = enabled
-                                },
-                            )
-                        },
-                        onClick = {
-                            discordIntegration = !discordIntegration
-                            Settings.shared.enableDiscordIntegration = discordIntegration
-                        },
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = MetrolistIcons.Outlined.Extension,
+                            iconContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title = { Text(stringResource(R.string.lastfm_activity_discord_integration)) },
+                            description = { Text(stringResource(R.string.lastfm_activity_discord_integration_desc)) },
+                            trailingContent = {
+                                ExpressiveSwitch(
+                                    checked = discordIntegration,
+                                    onCheckedChange = { enabled ->
+                                        discordIntegration = enabled
+                                        Settings.shared.enableDiscordIntegration = enabled
+                                    },
+                                )
+                            },
+                            onClick = {
+                                discordIntegration = !discordIntegration
+                                Settings.shared.enableDiscordIntegration = discordIntegration
+                            },
+                        ),
                     ),
-                ),
             )
         }
     }

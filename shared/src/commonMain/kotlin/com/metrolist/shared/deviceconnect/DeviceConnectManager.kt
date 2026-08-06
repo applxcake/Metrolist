@@ -110,6 +110,7 @@ class DeviceConnectManager {
 
     private var secret: String? = null
     private var fingerprint: String = ""
+
     // Written from the UI thread (updateDeviceName) and read from scope coroutines
     // (Dispatchers.Default), so visibility must be guaranteed.
     @Volatile
@@ -266,9 +267,10 @@ class DeviceConnectManager {
             return
         }
         try {
-            val controller = DeviceDiscoveryController(context!!) { message, throwable ->
-                logWarn(message, throwable)
-            }
+            val controller =
+                DeviceDiscoveryController(context!!) { message, throwable ->
+                    logWarn(message, throwable)
+                }
             controller.registerService("Metrolist-$instanceName", port)
             controller.startDiscovery(
                 onFound = { device ->
@@ -736,6 +738,7 @@ class DeviceConnectManager {
     }
 
     private fun logDebug(msg: String) = log(LogLevel.DEBUG, msg, null)
+
     private fun logInfo(msg: String) = log(LogLevel.INFO, msg, null)
 
     private fun logWarn(

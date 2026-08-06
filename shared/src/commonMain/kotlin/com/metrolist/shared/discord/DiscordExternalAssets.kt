@@ -1,5 +1,6 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -7,7 +8,6 @@ import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import com.metrolist.shared.utils.Logger
 
 object DiscordExternalAssets {
     private const val TAG = "DiscordSvc"
@@ -26,14 +26,14 @@ object DiscordExternalAssets {
         imageUrl: String,
         appId: String,
         token: String,
-        httpClient: HttpClient
+        httpClient: HttpClient,
     ): String? = resolveAll(listOf(imageUrl), appId, token, httpClient)[imageUrl]
 
     suspend fun resolveAll(
         imageUrls: List<String>,
         appId: String,
         token: String,
-        httpClient: HttpClient
+        httpClient: HttpClient,
     ): Map<String, String> {
         val resolved = mutableMapOf<String, String>()
         val missing = mutableListOf<String>()
@@ -57,13 +57,14 @@ object DiscordExternalAssets {
 
         return try {
             val url = EXTERNAL_ASSETS_API.replace("%s", appId)
-            val response = httpClient.post(url) {
-                header("Authorization", token)
-                header("User-Agent", DiscordSuperProperties.USER_AGENT)
-                header("X-Super-Properties", DiscordSuperProperties.base64)
-                header("Content-Type", "application/json")
-                setBody(json.encodeToString(ExternalAssetRequest.serializer(), ExternalAssetRequest(missing)))
-            }
+            val response =
+                httpClient.post(url) {
+                    header("Authorization", token)
+                    header("User-Agent", DiscordSuperProperties.USER_AGENT)
+                    header("X-Super-Properties", DiscordSuperProperties.base64)
+                    header("Content-Type", "application/json")
+                    setBody(json.encodeToString(ExternalAssetRequest.serializer(), ExternalAssetRequest(missing)))
+                }
 
             val responseBody = response.bodyAsText()
             val statusCode = response.status.value
@@ -104,7 +105,9 @@ object DiscordExternalAssets {
     }
 
     @Serializable
-    private data class ExternalAssetRequest(val urls: List<String>)
+    private data class ExternalAssetRequest(
+        val urls: List<String>,
+    )
 
     @Serializable
     private data class ExternalAssetResponse(

@@ -102,9 +102,10 @@ object LyricsState {
                 } finally {
                     if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
                         isLyricsLoading = false
-                        val hasLyrics = !currentLyrics.isNullOrBlank() &&
-                            currentLyrics != "Lyrics not found" &&
-                            (currentLyricsEntries.isNotEmpty() || currentLyrics != null)
+                        val hasLyrics =
+                            !currentLyrics.isNullOrBlank() &&
+                                currentLyrics != "Lyrics not found" &&
+                                (currentLyricsEntries.isNotEmpty() || currentLyrics != null)
                         if (hasLyrics) {
                             if (PlayerState.isExpanded) {
                                 UiState.showLyricsDrawer = true
@@ -136,17 +137,18 @@ object LyricsState {
                         lyricsProviderOrder,
                         lyricsEnabledProviders,
                     )
-                lyricsRepository.getProviderResultsFlow(
-                    videoId = song.id,
-                    title = song.title,
-                    artist = song.artists.joinToString { it.name },
-                    duration = (song.duration ?: 0) * 1000,
-                    album = song.album?.name,
-                    preferredProviders = preferred,
-                ).collect { result ->
-                    if (PlayerState.currentTrack?.id != song.id) return@collect
-                    providerResults = providerResults + result
-                }
+                lyricsRepository
+                    .getProviderResultsFlow(
+                        videoId = song.id,
+                        title = song.title,
+                        artist = song.artists.joinToString { it.name },
+                        duration = (song.duration ?: 0) * 1000,
+                        album = song.album?.name,
+                        preferredProviders = preferred,
+                    ).collect { result ->
+                        if (PlayerState.currentTrack?.id != song.id) return@collect
+                        providerResults = providerResults + result
+                    }
                 if (PlayerState.currentTrack?.id == song.id) {
                     isProviderResultsLoading = false
                     providerResultsError = if (providerResults.isEmpty()) "No provider results found" else null
