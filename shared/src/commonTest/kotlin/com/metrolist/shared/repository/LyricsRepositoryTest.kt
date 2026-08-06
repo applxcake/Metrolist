@@ -121,7 +121,7 @@ class LyricsRepositoryTest {
                     WordTimestamp("い", 1.2, 1.5, hasTrailingSpace = true),
                 )
             val result =
-                com.metrolist.shared.api.lyrics.LyricsRomanizer.romanizeWords(
+                com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer.romanizeWords(
                     fullText = "あい",
                     line = "あい",
                     words = originalWords,

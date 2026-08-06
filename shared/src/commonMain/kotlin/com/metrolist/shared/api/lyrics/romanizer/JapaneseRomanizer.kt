@@ -1,4 +1,4 @@
-package com.metrolist.shared.api.lyrics
+package com.metrolist.shared.api.lyrics.romanizer
 
 import com.atilika.kuromoji.ipadic.Tokenizer
 

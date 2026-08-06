@@ -1,4 +1,4 @@
-package com.metrolist.shared.api.lyrics
+package com.metrolist.shared.api.lyrics.romanizer
 
 /**
  * Thai -> Latin romanizer, loosely following RTGS (Royal Thai General System)

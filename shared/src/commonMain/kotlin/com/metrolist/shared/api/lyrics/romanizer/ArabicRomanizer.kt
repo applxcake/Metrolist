@@ -1,4 +1,4 @@
-package com.metrolist.shared.api.lyrics
+package com.metrolist.shared.api.lyrics.romanizer
 
 object ArabicRomanizer {
     fun romanize(text: String): String = romanizeArabic(text)

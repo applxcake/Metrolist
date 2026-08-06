@@ -1,4 +1,4 @@
-package com.metrolist.shared.api.lyrics
+package com.metrolist.shared.api.lyrics.romanizer
 
 import com.metrolist.shared.model.WordTimestamp
 import kotlinx.coroutines.Dispatchers

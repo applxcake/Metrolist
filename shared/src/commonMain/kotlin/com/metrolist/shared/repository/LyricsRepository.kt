@@ -2,7 +2,7 @@ package com.metrolist.shared.repository
 
 import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
-import com.metrolist.shared.api.lyrics.LyricsRomanizer
+import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.daos.DatabaseDao
