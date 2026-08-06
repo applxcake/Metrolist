@@ -1,4 +1,4 @@
-package com.metrolist.android.playlistimport
+package com.metrolist.shared.playlistimport
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

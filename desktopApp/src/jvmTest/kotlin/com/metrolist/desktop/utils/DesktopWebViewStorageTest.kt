@@ -63,4 +63,12 @@ class DesktopWebViewStorageTest {
             desktopWebViewDataDirectory("Mac OS X", null, userHome.path),
         )
     }
+
+    @Test
+    fun keepsSpotifyCookiesInASeparateProfile() {
+        assertEquals(
+            File("Metrolist", "WebView-Spotify"),
+            spotifyWebViewDataDirectory(File("Metrolist", "WebView")),
+        )
+    }
 }

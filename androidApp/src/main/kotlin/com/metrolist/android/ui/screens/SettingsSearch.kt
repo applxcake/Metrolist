@@ -701,7 +701,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 settings,
                 storageSection,
                 stringResource(R.string.settings_backup_restore_description),
-                keywords = "backup restore import export",
+                keywords = "backup restore import export spotify csv youtube",
                 icon = MetrolistIcons.Outlined.SettingsBackupRestore,
                 toneName = "gold",
             ),

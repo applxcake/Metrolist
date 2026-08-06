@@ -13,6 +13,7 @@ namespace MetroWv2Helper
     static class Program
     {
         private static string _outputPath = "auth.json";
+        private static string _provider = "youtube";
 
         [STAThread]
         static void Main(string[] args)
@@ -24,11 +25,15 @@ namespace MetroWv2Helper
                 {
                     _outputPath = args[i + 1];
                 }
+                else if (args[i] == "--provider" && i + 1 < args.Length)
+                {
+                    _provider = args[i + 1].ToLowerInvariant();
+                }
             }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LoginForm(_outputPath));
+            Application.Run(new LoginForm(_outputPath, _provider));
         }
     }
 
@@ -36,12 +41,14 @@ namespace MetroWv2Helper
     {
         private WebView2 _webView;
         private string _outputPath;
+        private string _provider;
         private bool _completed = false;
 
-        public LoginForm(string outputPath)
+        public LoginForm(string outputPath, string provider)
         {
             _outputPath = outputPath;
-            Text = "Metrolist Login - YouTube Music";
+            _provider = provider;
+            Text = provider == "spotify" ? "Metrolist Login - Spotify" : "Metrolist Login - YouTube Music";
             Size = new System.Drawing.Size(800, 800);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -54,13 +61,17 @@ namespace MetroWv2Helper
         private async void InitializeAsync()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string userDataFolder = Path.Combine(localAppData, "Metrolist", "login-helper");
+            string profileName = _provider == "spotify" ? "spotify-login-helper" : "login-helper";
+            string userDataFolder = Path.Combine(localAppData, "Metrolist", profileName);
 
             var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
             await _webView.EnsureCoreWebView2Async(env);
 
             _webView.CoreWebView2.SourceChanged += OnSourceChanged;
-            _webView.CoreWebView2.Navigate("https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com");
+            string loginUrl = _provider == "spotify"
+                ? "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+                : "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
+            _webView.CoreWebView2.Navigate(loginUrl);
         }
 
         private async void OnSourceChanged(object sender, CoreWebView2SourceChangedEventArgs e)
@@ -68,9 +79,33 @@ namespace MetroWv2Helper
             if (_completed) return;
 
             string url = _webView.CoreWebView2.Source;
-            if (url.Contains("music.youtube.com"))
+            if (_provider == "spotify" && url.StartsWith("https://open.spotify.com"))
+            {
+                await TryExtractSpotifyAsync();
+            }
+            else if (_provider != "spotify" && url.Contains("music.youtube.com"))
             {
                 await TryExtractAsync();
+            }
+        }
+
+        private async Task TryExtractSpotifyAsync()
+        {
+            try
+            {
+                var cookies = await _webView.CoreWebView2.CookieManager.GetCookiesAsync("https://open.spotify.com");
+                var sessionCookie = cookies.FirstOrDefault(cookie => cookie.Name == "sp_dc")?.Value;
+                if (string.IsNullOrWhiteSpace(sessionCookie)) return;
+
+                var result = new { spotifyCookie = sessionCookie };
+                _webView.CoreWebView2.CookieManager.DeleteAllCookies();
+                File.WriteAllText(_outputPath, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                _completed = true;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Spotify extraction failed: " + ex.Message);
             }
         }
 

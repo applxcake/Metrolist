@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.ui.components.WebViewUnavailableContent
+import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
@@ -92,6 +94,7 @@ fun LoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        val webKitAvailable = rememberLinuxWebKitAvailable()
         if (cleanupRequested) {
             LaunchedEffect(cleanupAttempt) {
                 delay(250L)
@@ -127,6 +130,11 @@ fun LoginDialog(
                     onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
                 },
                 onDismissRequest = onDismissRequest
+            )
+        } else if (!webKitAvailable) {
+            WebViewUnavailableContent(
+                title = if (isSwitchingChannel) "Channel switch unavailable" else "YouTube sign-in unavailable",
+                onDismissRequest = onDismissRequest,
             )
         } else {
             WebViewContent(

@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
@@ -22,12 +24,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.spotifyimport.DesktopSpotifyImportFlow
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
@@ -38,17 +46,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     val scope = rememberCoroutineScope()
+    val database: MusicDatabase = koinInject()
     var showBackupWarning by remember { mutableStateOf(false) }
     var warningSeconds by remember { mutableIntStateOf(5) }
     var restoreFile by remember { mutableStateOf<File?>(null) }
     var isRestoring by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var showSpotifyImport by remember { mutableStateOf(false) }
 
     LaunchedEffect(showBackupWarning) {
         if (showBackupWarning) {
@@ -61,7 +72,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Backup and restore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -92,7 +103,32 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     }
                 },
             )
-            status?.let { Text(it, modifier = Modifier.padding(16.dp), color = colorScheme.onSurfaceVariant) }
+        }
+        SettingsGroup(
+            title = "Playlist imports",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("spotify", "playlist", "import", "transfer"),
+        ) {
+            SettingsActionRow(
+                title = "Import from Spotify",
+                subtitle = "Choose Spotify playlists, review their songs, and copy them to YouTube Music",
+                colorScheme = colorScheme,
+                onClick = {
+                    if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        status = null
+                        showSpotifyImport = true
+                    } else {
+                        status = "Sign in to YouTube Music before importing Spotify playlists."
+                    }
+                },
+            )
+        }
+        status?.let {
+            Text(
+                it,
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                color = colorScheme.onSurfaceVariant,
+            )
         }
     }
 
@@ -176,5 +212,13 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 }
             }
         }
+    }
+
+    if (showSpotifyImport) {
+        DesktopSpotifyImportFlow(
+            database = database,
+            onDismissRequest = { showSpotifyImport = false },
+            onStatus = { status = it },
+        )
     }
 }

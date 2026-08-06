@@ -594,6 +594,50 @@
     <string name="import_csv_playlist_description">Resolve CSV tracks and create a local or YouTube Music playlist</string>
     <string name="import_youtube_playlist">Import YouTube playlist</string>
     <string name="import_youtube_playlist_description">Copy a public playlist into a new or existing playlist</string>
+    <string name="import_spotify_playlist">Import Spotify playlists</string>
+    <string name="import_spotify_playlist_description">Sign in to Spotify, choose one or more playlists, preview their tracks, and match them to playable YouTube Music songs</string>
+    <string name="spotify_sign_in">Sign in to Spotify</string>
+    <string name="spotify_sign_in_again">Sign in again</string>
+    <string name="choose_spotify_playlist">Choose Spotify playlists</string>
+    <string name="spotify_choose_playlists_supporting">Select the playlists you want to bring into Metrolist.</string>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="one">%1$d playlist selected</item>
+        <item quantity="other">%1$d playlists selected</item>
+    </plurals>
+    <string name="spotify_review_selected">Review (%1$d)</string>
+    <string name="spotify_review_playlists">Review Spotify playlists</string>
+    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <plurals name="spotify_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="spotify_continue_import">Continue</string>
+    <string name="spotify_import_multiple_title">Import Spotify playlists</string>
+    <string name="spotify_import_multiple_description">Each Spotify playlist will be imported as a separate playlist with its current name.</string>
+    <string name="spotify_loading_title">Loading playlists</string>
+    <string name="spotify_matching_title">Matching songs</string>
+    <string name="spotify_importing_title">Importing songs</string>
+    <string name="spotify_progress_playlist">Playlist %1$d of %2$d</string>
+    <string name="spotify_progress_tracks">%1$d of %2$d songs</string>
+    <string name="spotify_track_limit_warning">Spotify imports are limited to the first 5,000 tracks in each playlist.</string>
+    <string name="spotify_batch_import_success">Imported %1$d playlists with %2$s</string>
+    <string name="spotify_batch_import_partial">Imported %1$d of %2$d playlists with %3$s. %4$d failed.</string>
+    <string name="spotify_batch_import_failed">Couldn’t import any of the selected Spotify playlists.</string>
+    <string name="spotify_batch_import_cancelled">Spotify import canceled after %1$d of %2$d playlists.</string>
+    <string name="spotify_import_cancelled">Spotify import canceled. You can retry when ready.</string>
+    <plurals name="spotify_playlist_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="spotify_playlist_load_skipped">
+        <item quantity="one">Skipped %1$d playlist because its tracks could not be loaded.</item>
+        <item quantity="other">Skipped %1$d playlists because their tracks could not be loaded.</item>
+    </plurals>
+    <string name="spotify_no_playlists">No Spotify playlists were found.</string>
+    <string name="spotify_login_failed">Spotify sign-in failed: %1$s</string>
+    <string name="spotify_login_page_failed">Couldn’t load Spotify sign-in: %1$s</string>
+    <string name="spotify_library_load_failed">Couldn’t load your Spotify library: %1$s</string>
+    <string name="spotify_playlist_load_failed">Couldn’t load the selected Spotify playlists: %1$s</string>
     <string name="import_playlist">Import playlist</string>
     <string name="playlist_url">Playlist URL or ID</string>
     <string name="playlist_name">Playlist name</string>
@@ -601,7 +645,12 @@
     <!-- Translators: Playlist-import destination that creates a local-only playlist. -->
     <string name="local_playlist">Local</string>
     <string name="or_choose_existing_playlist">Or choose an existing playlist</string>
-    <string name="playlist_import_success">Imported %1$d tracks</string>
+    <plurals name="playlist_import_success">
+        <item quantity="one">Imported %1$d track</item>
+        <item quantity="other">Imported %1$d tracks</item>
+    </plurals>
+    <string name="playlist_import_no_new_songs">No new songs were added.</string>
+    <string name="playlist_import_no_matches">No playable YouTube Music matches were found.</string>
     <string name="backup_restore_export_desc">Export settings, library database, playlists, likes, and history to a zip file.</string>
     <string name="backup_restore_import_desc">Restore a Metrolist backup. The app will restart after a successful restore.</string>
     <string name="backup_restore_busy">Working…</string>

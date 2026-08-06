@@ -91,6 +91,8 @@ kotlin {
                 dependsOn(getByName("commonMain"))
                 dependencies {
                     implementation(project(":listenTogetherProto"))
+                    implementation(libs.ktor.client.encoding)
+                    implementation(libs.ktor.client.logging)
                 }
             }
         getByName("androidMain") {
@@ -144,6 +146,12 @@ kotlin {
 
                 // No-arg Settings for Desktop (uses java.util.prefs)
                 implementation(libs.multiplatform.settings.no.arg)
+            }
+        }
+        getByName("desktopTest") {
+            dependencies {
+                implementation(libs.junit4)
+                implementation(libs.ktor.client.cio)
             }
         }
     }
@@ -341,6 +349,14 @@ tasks.withType<Test>().configureEach {
     inputs.property("innerTubeContentTypeFilter", innerTubeContentTypeFilter)
     inputs.property("innerTubeStreamOrdinalFilter", innerTubeStreamOrdinalFilter)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
+    systemProperty(
+        "runLiveSpotifyTests",
+        providers
+            .systemProperty("runLiveSpotifyTests")
+            .orElse(providers.environmentVariable("RUN_LIVE_SPOTIFY_TESTS"))
+            .orElse("false")
+            .get(),
+    )
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
     systemProperty("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures.get())

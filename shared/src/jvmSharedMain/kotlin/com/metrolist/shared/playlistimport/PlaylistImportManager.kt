@@ -1,8 +1,7 @@
-package com.metrolist.android.playlistimport
+package com.metrolist.shared.playlistimport
 
-import android.content.Context
-import android.net.Uri
-import androidx.room.withTransaction
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
@@ -14,40 +13,21 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 class PlaylistImportManager(
-    private val context: Context,
     private val database: MusicDatabase,
     private val repository: YouTubeRepository,
 ) {
-    suspend fun readCsv(uri: Uri): Result<List<CsvTrack>> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val text =
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                        val result = StringBuilder()
-                        val buffer = CharArray(8_192)
-                        while (true) {
-                            val read = reader.read(buffer)
-                            if (read < 0) break
-                            check(result.length + read <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
-                            result.append(buffer, 0, read)
-                        }
-                        result.toString()
-                    } ?: error("Could not open CSV file")
-                parseCsv(text)
-            }
-        }
-
     suspend fun resolveCsvTracks(
         tracks: List<CsvTrack>,
         onProgress: (resolved: Int, total: Int) -> Unit = { _, _ -> },
     ): List<SongItem> {
+        val cappedTotal = tracks.size.coerceAtMost(MAX_PLAYLIST_TRACKS)
         val resolved = mutableListOf<SongItem>()
         tracks.take(MAX_PLAYLIST_TRACKS).forEachIndexed { index, track ->
             val song =
@@ -58,20 +38,24 @@ class PlaylistImportManager(
                         .filterIsInstance<SongItem>()
                         .firstOrNull()
             if (song != null) resolved += song
-            onProgress(index + 1, tracks.size.coerceAtMost(MAX_PLAYLIST_TRACKS))
+            onProgress(index + 1, cappedTotal)
         }
         return resolved.distinctBy { it.id }
     }
 
     suspend fun loadYouTubePlaylist(input: String): Result<Pair<String, List<SongItem>>> =
-        runCatching {
+        try {
             val playlistId = parsePlaylistId(input) ?: error("Enter a valid YouTube or YouTube Music playlist URL")
             val sections = repository.getPlaylist(playlistId, applyContentFilters = false)
             val items = sections.values.flatten()
             val title = items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: "Imported playlist"
             val songs = items.filterIsInstance<SongItem>().distinctBy { it.id }
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
-            title to songs.take(MAX_PLAYLIST_TRACKS)
+            Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
         }
 
     suspend fun import(
@@ -79,8 +63,9 @@ class PlaylistImportManager(
         songs: List<SongItem>,
         destination: Destination,
         onProgress: (imported: Int, total: Int) -> Unit = { _, _ -> },
-    ): Result<PlaylistEntity> =
-        try {
+    ): Result<ImportResult> {
+        var createdRemotePlaylistId: String? = null
+        return try {
             require(name.isNotBlank()) { "Playlist name cannot be empty" }
             require(songs.isNotEmpty()) { "No songs were resolved" }
             require(destination !is Destination.EXISTING || destination.playlist.isEditable) { "This playlist cannot be edited" }
@@ -92,7 +77,8 @@ class PlaylistImportManager(
                     }
 
                     Destination.NEW_SYNCED -> {
-                        val remoteId = repository.createPlaylist(name).getOrThrow()
+                        val remoteId = repository.createPlaylist(name).getOrThrow().removePrefix("VL")
+                        createdRemotePlaylistId = remoteId
                         PlaylistEntity(
                             name = name.trim(),
                             browseId = remoteId,
@@ -109,38 +95,61 @@ class PlaylistImportManager(
                 }
             val uniqueSongs = songs.distinctBy { it.id }
             val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
-            database.dao().upsert(playlist)
+            var importedSongCount = 0
             if (remoteId == null) {
-                database.withTransaction {
-                    uniqueSongs.forEachIndexed { index, song ->
-                        persistSong(playlist, song)
-                        onProgress(index + 1, uniqueSongs.size)
+                database.useWriterConnection { connection ->
+                    connection.immediateTransaction {
+                        database.dao().upsert(playlist)
+                        uniqueSongs.forEachIndexed { index, song ->
+                            if (persistSong(playlist, song)) importedSongCount++
+                            onProgress(index + 1, uniqueSongs.size)
+                        }
                     }
                 }
             } else {
+                database.dao().upsert(playlist)
                 uniqueSongs.forEachIndexed { index, song ->
                     if (database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
                         if (!repository.playlistContainsSong(remoteId, song.id)) {
                             repository.addToPlaylist(remoteId, song.id).getOrThrow()
                         }
-                        database.withTransaction { persistSong(playlist, song) }
+                        val persisted =
+                            database.useWriterConnection { connection ->
+                                connection.immediateTransaction { persistSong(playlist, song) }
+                            }
+                        if (persisted) importedSongCount++
                     }
                     onProgress(index + 1, uniqueSongs.size)
                 }
             }
-            Result.success(playlist)
+            Result.success(ImportResult(playlist, importedSongCount))
         } catch (error: CancellationException) {
+            createdRemotePlaylistId?.let { remoteId ->
+                rollbackCreatedRemotePlaylist(remoteId).forEach(error::addSuppressed)
+            }
             throw error
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
+            createdRemotePlaylistId?.let { remoteId ->
+                rollbackCreatedRemotePlaylist(remoteId).forEach(error::addSuppressed)
+            }
             Result.failure(error)
+        }
+    }
+
+    private suspend fun rollbackCreatedRemotePlaylist(remoteId: String): List<Throwable> =
+        withContext(NonCancellable) {
+            buildList {
+                repository.deletePlaylist(remoteId).exceptionOrNull()?.let(::add)
+                runCatching { database.dao().deletePlaylistById(remoteId) }.exceptionOrNull()?.let(::add)
+            }
         }
 
     private suspend fun persistSong(
         playlist: PlaylistEntity,
         song: SongItem,
-    ) {
+    ): Boolean {
         val dao = database.dao()
-        if (dao.checkInPlaylist(playlist.id, song.id) > 0) return
+        if (dao.checkInPlaylist(playlist.id, song.id) > 0) return false
         if (dao.getSongById(song.id) == null) {
             dao.upsert(song.toEntity())
             song.artists.forEachIndexed { artistIndex, artist ->
@@ -155,6 +164,8 @@ class PlaylistImportManager(
         }
         val nextPosition = dao.playlistSongMaps(playlist.id, 0).maxOfOrNull { it.position }?.plus(1) ?: 0
         dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id, position = nextPosition))
+        dao.updatePlaylistLastUpdated(playlist.id)
+        return true
     }
 
     sealed interface Destination {
@@ -166,6 +177,11 @@ class PlaylistImportManager(
             val playlist: PlaylistEntity,
         ) : Destination
     }
+
+    data class ImportResult(
+        val playlist: PlaylistEntity,
+        val importedSongCount: Int,
+    )
 
     data class CsvTrack(
         val title: String,
@@ -183,7 +199,8 @@ class PlaylistImportManager(
             return (fromQuery ?: trimmed.takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) })?.removePrefix("VL")
         }
 
-        internal fun parseCsv(text: String): List<CsvTrack> {
+        fun parseCsv(text: String): List<CsvTrack> {
+            require(text.length <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
             val rows = parseRows(text).filter { row -> row.any(String::isNotBlank) }
             if (rows.isEmpty()) return emptyList()
             val headers = rows.first().map { it.trim().lowercase() }

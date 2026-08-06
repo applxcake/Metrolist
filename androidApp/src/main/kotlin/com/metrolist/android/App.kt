@@ -109,9 +109,9 @@ class App :
                         retentionPeriod = RetentionManager.Period.ONE_HOUR,
                     ),
                 ).maxContentLength(16L * 1024L)
-                .redactHeaders("Authorization", "Cookie", "Set-Cookie")
+                .redactHeaders("Authorization", "Cookie", "Set-Cookie", "Client-Token", "X-CSRF-Token")
                 .build()
-        AndroidNetworkInspector.install(YoutubeBypassInterceptor(chuckerInterceptor))
+        AndroidNetworkInspector.install(NetworkInspectorBypassInterceptor(chuckerInterceptor))
 
         Timber.plant(Timber.DebugTree())
 
@@ -215,12 +215,16 @@ class App :
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)
 }
 
-private class YoutubeBypassInterceptor(
+private class NetworkInspectorBypassInterceptor(
     private val delegate: Interceptor,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
-        val host = chain.request().url.host
-        if (host == "youtube.com" || host.endsWith(".youtube.com") || host == "s.youtube.com") {
+        val url = chain.request().url
+        val isYouTube = url.host == "youtube.com" || url.host.endsWith(".youtube.com") || url.host == "s.youtube.com"
+        val containsSpotifyToken =
+            url.host == "clienttoken.spotify.com" ||
+                (url.host == "open.spotify.com" && url.encodedPath == "/api/token")
+        if (isYouTube || containsSpotifyToken) {
             return chain.proceed(chain.request())
         }
         return delegate.intercept(chain)

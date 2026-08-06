@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.ui.components.WebViewUnavailableContent
+import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.shared.discord.DiscordAuthResult
 import com.metrolist.shared.discord.DiscordAuthSession
@@ -41,6 +43,7 @@ fun DiscordLoginDialog(
     }
     var hasCompleted by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val webKitAvailable = rememberLinuxWebKitAvailable()
     
     DialogWindow(
         onCloseRequest = onDismissRequest,
@@ -48,6 +51,13 @@ fun DiscordLoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        if (!webKitAvailable) {
+            WebViewUnavailableContent(
+                title = "Discord sign-in unavailable",
+                onDismissRequest = onDismissRequest,
+            )
+            return@DialogWindow
+        }
         if (webViewDataDirectory.isFailure) {
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 Text("Discord login cannot start because its WebView data directory is not writable.")
