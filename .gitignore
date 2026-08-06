@@ -23,6 +23,7 @@ local.properties
 *.so
 *.so.*
 *.dylib
+*.class
 
 # Native libraries
 !external/*.dll
