@@ -502,6 +502,7 @@ private fun localizedRomanizationLanguage(language: String): String =
             "Arabic" -> R.string.language_arabic
             "Hindi" -> R.string.language_hindi
             "Punjabi" -> R.string.language_punjabi
+            "Thai" -> R.string.language_thai
             "Russian" -> R.string.language_russian
             "Ukrainian" -> R.string.language_ukrainian
             "Serbian" -> R.string.language_serbian
@@ -520,6 +521,7 @@ private val defaultRomanizationLanguages =
         "Arabic" to true,
         "Hindi" to true,
         "Punjabi" to true,
+        "Thai" to true,
         "Russian" to true,
         "Ukrainian" to true,
         "Serbian" to true,

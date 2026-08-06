@@ -388,6 +388,7 @@ object LyricsRomanizer {
             text.any { it in '\u0900'..'\u097f' } -> transliterate(text, devanagari)
             text.any { it in '\u0a00'..'\u0a7f' } -> transliterate(text, gurmukhi)
             text.any { it in '\u0400'..'\u04ff' } -> transliterate(text, cyrillic)
+            text.any { it in '\u0e00'..'\u0e7f' } -> romanizeThai(text)
             else -> text
         }.ifBlank { text }
         return stripAccents(raw)
@@ -431,6 +432,10 @@ object LyricsRomanizer {
                     transliterate(line, gurmukhi)
                 }
 
+                "Thai" in enabledLanguages && line.any { it in '\u0e00'..'\u0e7f' } -> {
+                    romanizeThai(line)
+                }
+
                 enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' } -> {
                     transliterate(
                         line,
@@ -464,6 +469,7 @@ object LyricsRomanizer {
             val isArabic = "Arabic" in enabledLanguages && line.any { it in '\u0600'..'\u06ff' }
             val isHindi = "Hindi" in enabledLanguages && line.any { it in '\u0900'..'\u097f' }
             val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
+            val isThai = "Thai" in enabledLanguages && line.any { it in '\u0e00'..'\u0e7f' }
             val isCyrillic = enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' }
 
             fun romanizeWord(text: String): String =
@@ -474,6 +480,7 @@ object LyricsRomanizer {
                     isArabic -> romanizeArabic(text)
                     isHindi -> transliterate(text, devanagari)
                     isPunjabi -> transliterate(text, gurmukhi)
+                    isThai -> romanizeThai(text)
                     isCyrillic -> transliterate(text, cyrillic)
                     else -> text
                 }.ifBlank { text }
