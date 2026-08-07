@@ -104,6 +104,7 @@ fun PlayerPrimaryControls(
                 }
             ) * compactFactor,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "playPauseWeight",
     )
     val backButtonWeight by animateFloatAsState(
         targetValue =
@@ -117,6 +118,7 @@ fun PlayerPrimaryControls(
                 0.6f
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "backButtonWeight",
     )
     val nextButtonWeight by animateFloatAsState(
         targetValue =
@@ -130,6 +132,7 @@ fun PlayerPrimaryControls(
                 0.6f
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "nextButtonWeight",
     )
 
     val effectiveButtonHeight = buttonHeight

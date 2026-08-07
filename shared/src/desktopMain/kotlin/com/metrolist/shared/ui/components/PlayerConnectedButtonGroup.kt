@@ -90,6 +90,7 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
+    @Suppress("UNUSED_PARAMETER") touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp

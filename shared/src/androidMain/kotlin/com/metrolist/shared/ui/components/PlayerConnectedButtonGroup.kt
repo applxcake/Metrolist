@@ -19,6 +19,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -48,9 +49,11 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
+    touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
-    val buttonHeight = 40.dp
+    val buttonHeight = touchTarget
+    val buttonWidth = touchTarget + 2.dp
 
     val actions =
         listOfNotNull(
@@ -118,7 +121,7 @@ actual fun PlayerConnectedButtonGroup(
                         shapes = shapes,
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.width(42.dp),
+                        modifier = Modifier.width(buttonWidth),
                     ) {
                         if (action.progress != null) {
                             Box(contentAlignment = Alignment.Center) {

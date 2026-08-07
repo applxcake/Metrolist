@@ -18,6 +18,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -531,6 +532,7 @@ fun PlayerScreen(
         val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
+        val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LaunchedEffect(useLandscapeLayout, uiState.isLyricsExpanded) {
             if (useLandscapeLayout && uiState.isLyricsExpanded) {
@@ -716,38 +718,73 @@ fun PlayerScreen(
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 val sharedTransitionScope = this
                 if (useLandscapeLayout) {
-                    LandscapePlayerContent(
-                        viewModel = viewModel,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        duration = duration,
-                        isLiked = isLiked,
-                        uiState = uiState,
-                        playerBackground = playerBackground,
-                        usesFullscreenThumbnail = usesFullscreenThumbnail,
-                        textBackgroundColor = textBackgroundColor,
-                        sideButtonContainerColor = sideButtonContainerColor,
-                        sideButtonContentColor = sideButtonContentColor,
-                        reduceVisualEffects = reduceVisualEffects,
-                        sleepTimerState = sleepTimerState,
-                        isShuffleOn = isShuffleOn,
-                        repeatMode = repeatMode,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onShowLyricsMenu = { showLyricsMenu = true },
-                        onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onToggleRepeat = viewModel::toggleRepeat,
-                        onOpenQueue = { showQueue = true },
-                        onShowPlayerMenu = { showPlayerMenu = true },
-                        onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                        onShareSong = viewModel::shareSong,
-                        onToggleLike = viewModel::toggleLike,
-                        isListenTogetherGuest = isListenTogetherGuest,
-                        artworkSwipeEnabled = artworkSwipeEnabled,
-                        artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
-                        playerType = playerType,
-                        playPauseFocusRequester = playPauseFocusRequester,
-                    )
+                    if (useTabletLayout) {
+                        TabletPlayerContent(
+                            viewModel = viewModel,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            duration = duration,
+                            isLiked = isLiked,
+                            uiState = uiState,
+                            playerBackground = playerBackground,
+                            usesFullscreenThumbnail = usesFullscreenThumbnail,
+                            textBackgroundColor = textBackgroundColor,
+                            sideButtonContainerColor = sideButtonContainerColor,
+                            sideButtonContentColor = sideButtonContentColor,
+                            reduceVisualEffects = reduceVisualEffects,
+                            sleepTimerState = sleepTimerState,
+                            isShuffleOn = isShuffleOn,
+                            repeatMode = repeatMode,
+                            onNavigateToArtist = onNavigateToArtist,
+                            onShowLyricsMenu = { showLyricsMenu = true },
+                            onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onToggleRepeat = viewModel::toggleRepeat,
+                            onOpenQueue = { showQueue = true },
+                            onShowPlayerMenu = { showPlayerMenu = true },
+                            onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                            onShareSong = viewModel::shareSong,
+                            onToggleLike = viewModel::toggleLike,
+                            isListenTogetherGuest = isListenTogetherGuest,
+                            artworkSwipeEnabled = artworkSwipeEnabled,
+                            artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            playerType = playerType,
+                            playPauseFocusRequester = playPauseFocusRequester,
+                        )
+                    } else {
+                        LandscapePlayerContent(
+                            viewModel = viewModel,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            duration = duration,
+                            isLiked = isLiked,
+                            uiState = uiState,
+                            playerBackground = playerBackground,
+                            usesFullscreenThumbnail = usesFullscreenThumbnail,
+                            textBackgroundColor = textBackgroundColor,
+                            sideButtonContainerColor = sideButtonContainerColor,
+                            sideButtonContentColor = sideButtonContentColor,
+                            reduceVisualEffects = reduceVisualEffects,
+                            sleepTimerState = sleepTimerState,
+                            isShuffleOn = isShuffleOn,
+                            repeatMode = repeatMode,
+                            onNavigateToArtist = onNavigateToArtist,
+                            onShowLyricsMenu = { showLyricsMenu = true },
+                            onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onToggleRepeat = viewModel::toggleRepeat,
+                            onOpenQueue = { showQueue = true },
+                            onShowPlayerMenu = { showPlayerMenu = true },
+                            onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                            onShareSong = viewModel::shareSong,
+                            onToggleLike = viewModel::toggleLike,
+                            isListenTogetherGuest = isListenTogetherGuest,
+                            artworkSwipeEnabled = artworkSwipeEnabled,
+                            artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            playerType = playerType,
+                            playPauseFocusRequester = playPauseFocusRequester,
+                        )
+                    }
                 } else {
                     Column(
                         modifier =
@@ -1333,6 +1370,298 @@ fun PlayerScreen(
 
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun TabletPlayerContent(
+    viewModel: PlayerViewModel,
+    currentSong: PlayerViewModel.SongUiModel?,
+    isPlaying: Boolean,
+    duration: Long,
+    isLiked: Boolean,
+    uiState: PlayerViewModel.PlayerUiState,
+    playerBackground: PlayerBackgroundStyle,
+    usesFullscreenThumbnail: Boolean,
+    textBackgroundColor: Color,
+    sideButtonContainerColor: Color,
+    sideButtonContentColor: Color,
+    reduceVisualEffects: Boolean,
+    sleepTimerState: SleepTimerState,
+    isShuffleOn: Boolean,
+    repeatMode: Int,
+    onNavigateToArtist: (String) -> Unit,
+    onShowLyricsMenu: () -> Unit,
+    onShowSleepTimerChange: (Boolean) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onShowPlayerMenu: () -> Unit,
+    onIsLyricsVisibleChange: (Boolean) -> Unit,
+    onShareSong: () -> Unit,
+    onToggleLike: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    artworkSwipeEnabled: Boolean,
+    artworkSwipeSensitivity: Float,
+    playerType: PlayerType = Settings.shared.playerType,
+    playPauseFocusRequester: FocusRequester? = null,
+) {
+    val hapticManager = rememberHapticManager()
+
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        val compactHeight = maxHeight < 520.dp
+        val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
+        val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
+        val sectionGap = if (compactHeight) 12.dp else 28.dp
+        val artworkSize = (minOf(maxWidth, maxHeight) * 0.45f).coerceIn(280.dp, 520.dp)
+        val lyricsFraction by animateFloatAsState(
+            targetValue = if (uiState.isLyricsVisible) 1f else 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 300,
+                    easing = FastOutSlowInEasing,
+                ),
+            label = "tabletLyricsDrawer",
+        )
+
+        val drawerWidth = (maxWidth * 0.42f).coerceIn(320.dp, 560.dp)
+        val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
+
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = horizontalPadding, vertical = verticalPadding)
+                    .focusGroup(),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = -lyricsFraction * drawerWidthPx * 0.5f
+                        },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxHeight()
+                            .then(
+                                if (compactHeight) {
+                                    Modifier.verticalScroll(rememberScrollState())
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.widthIn(max = 760.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+                                AsyncImage(
+                                    url = currentSong.thumbnail,
+                                    contentDescription = stringResource(R.string.album_art),
+                                    modifier =
+                                        Modifier
+                                            .size(artworkSize)
+                                            .clip(RoundedCornerShape(28.dp))
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            Text(
+                                text = currentSong?.title ?: stringResource(R.string.unknown),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = textBackgroundColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textBackgroundColor.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .focusedPlayerBorder(RoundedCornerShape(10.dp))
+                                        .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                            currentSong
+                                                ?.artists
+                                                ?.firstOrNull()
+                                                ?.id
+                                                ?.let(onNavigateToArtist)
+                                        }.padding(vertical = 4.dp),
+                            )
+
+                            Spacer(modifier = Modifier.height(sectionGap))
+
+                            PlayerProgressSlider(
+                                viewModel = viewModel,
+                                duration = duration,
+                                isPlaying = isPlaying,
+                                playerBackground = playerBackground,
+                                textBackgroundColor = textBackgroundColor,
+                                reduceVisualEffects = reduceVisualEffects,
+                                canSeek = !isListenTogetherGuest,
+                            )
+
+                            Spacer(modifier = Modifier.height(sectionGap))
+
+                            Column(
+                                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (!isListenTogetherGuest) {
+                                    if (playerType == PlayerType.VINTAGE) {
+                                        VintagePlayerControls(
+                                            text = vintagePlayerControlsText(),
+                                            isPlaying = isPlaying,
+                                            isShuffled = isShuffleOn,
+                                            onShuffleClick = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen shuffle click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                onToggleShuffle()
+                                            },
+                                            onSkipPrevious = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.previous()
+                                            },
+                                            onTogglePlay = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                viewModel.togglePlayPause()
+                                            },
+                                            onSkipNext = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.next()
+                                            },
+                                            repeatMode =
+                                                when (repeatMode) {
+                                                    1 -> RepeatMode.ONE
+                                                    2 -> RepeatMode.ALL
+                                                    else -> RepeatMode.OFF
+                                                },
+                                            onRepeatClick = {
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                onToggleRepeat()
+                                            },
+                                            sideButtonColor = textBackgroundColor,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    } else {
+                                        PlayerPrimaryControls(
+                                            isPlaying = isPlaying,
+                                            playText = stringResource(R.string.play),
+                                            pauseText = stringResource(R.string.pause),
+                                            onSkipPrevious = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.previous()
+                                            },
+                                            onTogglePlay = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                viewModel.togglePlayPause()
+                                            },
+                                            onSkipNext = {
+                                                Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.next()
+                                            },
+                                            showLabels = true,
+                                            sideButtonContainerColor = sideButtonContainerColor,
+                                            sideButtonContentColor = sideButtonContentColor,
+                                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            buttonHeight = if (compactHeight) 56.dp else 72.dp,
+                                            playPauseFocusRequester = playPauseFocusRequester,
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
+                                }
+
+                                BottomControlButtons(
+                                    sleepTimerState = sleepTimerState,
+                                    onShowSleepTimerChange = onShowSleepTimerChange,
+                                    isShuffleOn = isShuffleOn,
+                                    onToggleShuffle = onToggleShuffle,
+                                    repeatMode = repeatMode,
+                                    onToggleRepeat = onToggleRepeat,
+                                    navigationBarBottomPadding = 0.dp,
+                                    onOpenQueue = onOpenQueue,
+                                    onShowPlayerMenu = onShowPlayerMenu,
+                                    isLyricsVisible = uiState.isLyricsVisible,
+                                    onIsLyricsVisibleChange = onIsLyricsVisibleChange,
+                                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                                    isListenTogetherGuest = isListenTogetherGuest,
+                                    playerType = playerType,
+                                    controlHeight = if (compactHeight) 48.dp else 56.dp,
+                                    touchTarget = 48.dp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(drawerWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX = (1f - lyricsFraction) * drawerWidthPx
+                            alpha = lyricsFraction
+                        },
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = 72.dp, bottom = 24.dp, end = 32.dp, start = 8.dp),
+                ) {
+                    LyricsViewWithPosition(
+                        viewModel = viewModel,
+                        lyrics = uiState.lyrics,
+                        agents = uiState.lyricsAgents,
+                        provider = uiState.lyricsProvider,
+                        timingOffsetMs = uiState.lyricsOffsetMs,
+                        onSeek = viewModel::seekToPosition,
+                        isLoading = uiState.isLyricsLoading,
+                        textColor = textBackgroundColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LandscapePlayerContent(
     viewModel: PlayerViewModel,
     currentSong: PlayerViewModel.SongUiModel?,
@@ -1793,13 +2122,14 @@ private fun BottomControlButtons(
     isListenTogetherGuest: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
     controlHeight: Dp = QueuePeekHeight,
+    touchTarget: Dp = 40.dp,
 ) {
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val btnSize = 40.dp
-    val groupHeight = 40.dp
+    val btnSize = touchTarget
+    val groupHeight = touchTarget
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
 
@@ -1893,6 +2223,7 @@ private fun BottomControlButtons(
                 isSleepTimerActive = sleepTimerState.isActive,
                 sleepTimerProgress = sleepTimerProgress,
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                touchTarget = touchTarget,
             )
 
             if (isListenTogetherGuest) {

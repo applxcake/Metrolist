@@ -2,6 +2,8 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 
 @Composable
@@ -28,4 +30,5 @@ expect fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String? = null,
     onVideoClick: (() -> Unit)? = null,
     isVideoActive: Boolean = false,
+    touchTarget: Dp = 40.dp,
 )
