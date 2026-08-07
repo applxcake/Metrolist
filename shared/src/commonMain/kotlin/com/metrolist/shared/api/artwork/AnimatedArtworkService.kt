@@ -8,12 +8,15 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -23,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,10 +50,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class AnimatedArtworkService(
     private val httpClient: HttpClient,
 ) {
-    private val cache = mutableMapOf<String, String?>()
+    private val cache = mutableMapOf<String, CacheEntry>()
     private val cacheMutex = Mutex()
-    private val albumCache = mutableMapOf<String, String?>()
-    private val albumCacheMutex = Mutex()
     private var saveJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob())
     private val json =
@@ -65,9 +67,16 @@ class AnimatedArtworkService(
         loadCacheFromDisk()
     }
 
+    internal fun dispose() {
+        scope.cancel()
+    }
+
     companion object {
         private const val TAG = "AnimatedArtwork"
         private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
+
+        private const val CACHE_KEY_VERSION = "v6"
+        private const val CACHE_MAX_AGE_SECONDS = 30L * 24 * 60 * 60
 
         private val titleCleanupPatterns =
             listOf(
@@ -101,22 +110,37 @@ class AnimatedArtworkService(
             val raw = Settings.shared.animatedCoverCacheJson
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
-            var hadStaleMp4 = false
+            val now = currentTimeSeconds()
+            var droppedOldVersion = 0
+            var droppedExpired = 0
+            var droppedUntrusted = 0
             for ((key, value) in obj) {
-                val url =
-                    when (value) {
-                        is JsonNull -> null
-                        is JsonPrimitive -> value.content.ifBlank { null }
-                        else -> null
-                    }
-                if (url != null && url.endsWith(".mp4")) {
-                    hadStaleMp4 = true
+                if (!key.startsWith("$CACHE_KEY_VERSION|")) {
+                    droppedOldVersion++
                     continue
                 }
-                cache[key] = url
+                val entry = parseCacheEntry(value)
+                if (entry == null || now - entry.cachedAt > CACHE_MAX_AGE_SECONDS) {
+                    droppedExpired++
+                    continue
+                }
+                val url = entry.url
+                if (url != null && !isTrustedArtworkUrl(url)) {
+                    droppedUntrusted++
+                    continue
+                }
+                cache[key] = entry
             }
-            if (hadStaleMp4) {
-                YtLogger.d(TAG, "Discarded stale mp4 cache entries, forcing re-fetch as HLS")
+            if (droppedOldVersion > 0) {
+                YtLogger.d(TAG, "Discarded $droppedOldVersion cache entries from an older cache-key format")
+            }
+            if (droppedExpired > 0) {
+                YtLogger.d(TAG, "Discarded $droppedExpired cache entries past the max cache age")
+            }
+            if (droppedUntrusted > 0) {
+                YtLogger.d(TAG, "Discarded $droppedUntrusted cache entries with untrusted artwork URLs")
+            }
+            if (droppedOldVersion > 0 || droppedExpired > 0 || droppedUntrusted > 0) {
                 scope.launch { saveCacheToDisk() }
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
@@ -125,12 +149,30 @@ class AnimatedArtworkService(
         }
     }
 
+    private fun parseCacheEntry(value: JsonElement): CacheEntry? {
+        val obj = value as? JsonObject ?: return null
+        val url =
+            when (val u = obj["url"]) {
+                is JsonNull -> null
+                is JsonPrimitive -> u.content.ifBlank { null }
+                else -> null
+            }
+        val cachedAt = (obj["cachedAt"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+        if (cachedAt <= 0L) return null
+        return CacheEntry(url = url, cachedAt = cachedAt)
+    }
+
     private suspend fun saveCacheToDisk() {
         try {
             val snapshot = cacheMutex.withLock { cache.toMap() }
             val map =
-                snapshot.mapValues { (_, v) ->
-                    if (v != null) JsonPrimitive(v) else JsonNull
+                snapshot.mapValues { (_, entry) ->
+                    JsonObject(
+                        mapOf(
+                            "url" to (entry.url?.let { JsonPrimitive(it) } ?: JsonNull),
+                            "cachedAt" to JsonPrimitive(entry.cachedAt),
+                        ),
+                    )
                 }
             val encoded = json.encodeToString(JsonObject(map))
             Settings.shared.animatedCoverCacheJson = encoded
@@ -149,14 +191,23 @@ class AnimatedArtworkService(
         if (!Settings.shared.enableAnimatedCovers) return null
 
         val cacheKey = buildCacheKey(title, artist, album)
+        val now = currentTimeSeconds()
         cacheMutex.withLock {
-            if (cacheKey in cache) {
-                val url = cache[cacheKey]
-                if (url != null) {
-                    YtLogger.d(TAG, "Animated artwork cache hit")
-                    return AnimatedCoverResult(url = url)
+            val entry = cache[cacheKey]
+            if (entry != null) {
+                if (now - entry.cachedAt > CACHE_MAX_AGE_SECONDS) {
+                    cache.remove(cacheKey)
+                } else {
+                    val url = entry.url
+                    if (url != null && isTrustedArtworkUrl(url)) {
+                        YtLogger.d(TAG, "Animated artwork cache hit")
+                        return AnimatedCoverResult(url = url)
+                    }
+                    if (url != null) {
+                        YtLogger.w(TAG, "Refusing to serve untrusted cached animated artwork URL")
+                    }
+                    return null
                 }
-                return null
             }
         }
 
@@ -185,7 +236,7 @@ class AnimatedArtworkService(
             }
 
             val mp4Url = resolveBestVariant(motionVideo)
-            if (mp4Url != null) {
+            if (mp4Url != null && isTrustedArtworkUrl(mp4Url)) {
                 YtLogger.d(TAG, "[OK] Resolved animated artwork")
                 cacheAndSave(cacheKey, mp4Url)
                 return AnimatedCoverResult(url = mp4Url)
@@ -208,7 +259,11 @@ class AnimatedArtworkService(
         key: String,
         value: String?,
     ) {
-        cacheMutex.withLock { cache[key] = value }
+        if (value != null && !isTrustedArtworkUrl(value)) {
+            YtLogger.w(TAG, "Refusing to cache untrusted animated artwork URL")
+            return
+        }
+        cacheMutex.withLock { cache[key] = CacheEntry(value, currentTimeSeconds()) }
         saveJob?.cancel()
         saveJob =
             scope.launch {
@@ -223,10 +278,26 @@ class AnimatedArtworkService(
      */
     suspend fun clearCache() {
         cacheMutex.withLock { cache.clear() }
-        albumCacheMutex.withLock { albumCache.clear() }
         saveJob?.cancel()
         Settings.shared.animatedCoverCacheJson = "{}"
         YtLogger.d(TAG, "Animated cover URL cache cleared")
+    }
+
+    private fun isTrustedArtworkUrl(url: String): Boolean {
+        val parsed =
+            try {
+                URLBuilder().takeFrom(url)
+            } catch (_: Exception) {
+                return false
+            }
+        if (parsed.protocol.name != "https") return false
+        if (!parsed.user.isNullOrEmpty() || !parsed.password.isNullOrEmpty()) return false
+        if (parsed.port != 0 && parsed.port != 443) return false
+        val host = parsed.host.lowercase()
+        return host == "itunes.apple.com" ||
+            host.endsWith(".apple.com") ||
+            host.endsWith(".mzstatic.com") ||
+            host.endsWith(".akamaized.net")
     }
 
     private fun buildCacheKey(
@@ -234,14 +305,24 @@ class AnimatedArtworkService(
         artist: String,
         album: String?,
     ): String {
-        val cleanArtist = artist.lowercase().trim()
+        val cleanArtist = escapeCacheComponent(artist.lowercase().trim())
         val cleanAlbum = album?.lowercase()?.trim()
-        return if (!cleanAlbum.isNullOrBlank()) {
-            "$cleanArtist|$cleanAlbum"
-        } else {
-            "$cleanArtist|${title.lowercase().trim()}"
-        }
+        val rawTitleNormalized = title.trim().replace(smartQuotePattern, "'").lowercase()
+        val key =
+            when {
+                !cleanAlbum.isNullOrBlank() && rawTitleNormalized == cleanTitleText(title) ->
+                    "$cleanArtist|A|${escapeCacheComponent(cleanAlbum)}"
+                !cleanAlbum.isNullOrBlank() ->
+                    "$cleanArtist|A|${escapeCacheComponent(cleanAlbum)}|${escapeCacheComponent(rawTitleNormalized)}"
+                rawTitleNormalized != cleanTitleText(title) ->
+                    "$cleanArtist|T|${escapeCacheComponent(rawTitleNormalized)}"
+                else -> "$cleanArtist|T|${escapeCacheComponent(cleanTitleText(title))}"
+            }
+        return "$CACHE_KEY_VERSION|$key"
     }
+
+    private fun escapeCacheComponent(component: String): String =
+        component.replace("%", "%25").replace("|", "%7c")
 
     private suspend fun resolveCollectionId(
         title: String,
@@ -250,7 +331,10 @@ class AnimatedArtworkService(
     ): Long? {
         val cleanTitle = cleanTitleText(title)
         val cleanArtist = normalizeArtist(artist)
-        val cleanAlbum = album?.let { cleanTitleText(it) }
+        val cleanAlbum = album?.let { normalizeAlbum(it) }
+        val isVariantTitle = isVariantTitle(title, cleanTitle)
+        val albumIsVariant = album != null && cleanTitleText(album) != cleanAlbum
+        val useRawTitleMatching = isVariantTitle || albumIsVariant
 
         val seen = mutableSetOf<Long>()
         val allResults = mutableListOf<Pair<AniTunesSearchResult, String>>()
@@ -297,12 +381,12 @@ class AnimatedArtworkService(
         val artistMatches = allResults.filter { (r, _) -> matchesArtist(r, cleanArtist) }
         YtLogger.d(TAG, "Total results: ${allResults.size}, artist matches: ${artistMatches.size}")
 
-        // Prefer album name match when available
-        if (cleanAlbum != null) {
+        if (cleanAlbum != null && !isVariantTitle) {
             val albumMatch =
                 artistMatches.firstOrNull { (r, _) ->
                     val collectionName = r.collectionName
-                    collectionName != null && albumNamesMatch(collectionName, cleanAlbum)
+                    collectionName != null &&
+                        albumNamesMatch(collectionName, cleanAlbum, strict = albumIsVariant)
                 }
             if (albumMatch != null) {
                 YtLogger.d(
@@ -313,12 +397,32 @@ class AnimatedArtworkService(
             }
         }
 
-        // Fall back to title match
         val titleMatches =
             artistMatches.filter { (r, _) ->
-                matchesTitle(r, cleanTitle, title)
+                if (useRawTitleMatching) {
+                    r.trackName.trim().replace(smartQuotePattern, "'").equals(
+                        title.trim().replace(smartQuotePattern, "'"),
+                        ignoreCase = true,
+                    )
+                } else {
+                    matchesTitle(r, cleanTitle, title)
+                }
             }
-        val bestMatch = titleMatches.firstOrNull()
+        val selfTitledTitle =
+            if (useRawTitleMatching) {
+                title.trim().replace(smartQuotePattern, "'").lowercase()
+            } else {
+                cleanTitle
+            }
+        val singleMatch = titleMatches.firstOrNull { (r, _) -> isSelfTitledRelease(r, selfTitledTitle) }
+        val bestMatch =
+            if (singleMatch != null) {
+                singleMatch
+            } else if (cleanAlbum != null && !useRawTitleMatching) {
+                titleMatches.firstOrNull()
+            } else {
+                null
+            }
         if (bestMatch != null) {
             YtLogger.d(
                 TAG,
@@ -327,14 +431,15 @@ class AnimatedArtworkService(
             return bestMatch.first.collectionId
         }
 
-        // Last resort: any artist match with a collectionId
-        val anyMatch = artistMatches.firstOrNull { (r, _) -> r.collectionId != null }
-        if (anyMatch != null) {
-            YtLogger.d(
-                TAG,
-                "Resolved animated artwork via fallback match",
-            )
-            return anyMatch.first.collectionId
+        if (cleanAlbum != null && !useRawTitleMatching) {
+            val anyMatch = artistMatches.firstOrNull { (r, _) -> r.collectionId != null }
+            if (anyMatch != null) {
+                YtLogger.d(
+                    TAG,
+                    "Resolved animated artwork via fallback match",
+                )
+                return anyMatch.first.collectionId
+            }
         }
 
         YtLogger.d(TAG, "No animated artwork match (${artistMatches.size} candidate matches)")
@@ -361,7 +466,7 @@ class AnimatedArtworkService(
                 return emptyList()
             }
             val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
-            return parsed.results.filter { it.trackId !in seen }.also {
+            return parsed.results.filter { it.kind == "song" && it.trackId !in seen }.also {
                 it.forEach { r -> seen.add(r.trackId) }
             }
         } catch (_: TimeoutCancellationException) {
@@ -461,13 +566,22 @@ class AnimatedArtworkService(
         return false
     }
 
+    private fun isVariantTitle(rawTitle: String, cleanTitle: String): Boolean {
+        val rawNormalized = rawTitle.trim().replace(smartQuotePattern, "'").lowercase()
+        return rawNormalized != cleanTitle
+    }
+
     private fun albumNamesMatch(
         itunesAlbum: String,
         targetAlbum: String,
+        strict: Boolean = false,
     ): Boolean {
         val a = normalizeAlbum(itunesAlbum)
         val b = normalizeAlbum(targetAlbum)
         if (a == b) return true
+        if (strict) {
+            return stripReleaseSuffixes(a) == stripReleaseSuffixes(b)
+        }
         // "Part 1", "Part 2", "Part 1.5" etc.
         if (a.startsWith(b) || b.startsWith(a)) return true
         // Normalize and strip release-type suffixes
@@ -476,6 +590,12 @@ class AnimatedArtworkService(
         if (aBase == bBase) return true
         if (aBase.contains(bBase) || bBase.contains(aBase)) return true
         return false
+    }
+
+    private fun isSelfTitledRelease(result: AniTunesSearchResult, cleanTitle: String): Boolean {
+        val collectionName = result.collectionName ?: return false
+        val base = stripReleaseSuffixes(normalizeAlbum(collectionName))
+        return base == cleanTitle
     }
 
     private fun cleanTitleText(title: String): String {
@@ -731,6 +851,10 @@ class AnimatedArtworkService(
     }
 
     private suspend fun resolveBestVariant(masterUrl: String): String? {
+        if (!isTrustedArtworkUrl(masterUrl)) {
+            YtLogger.w(TAG, "Refusing to resolve untrusted animated artwork master URL")
+            return null
+        }
         if (masterUrl.endsWith(".mp4")) return masterUrl
         if (!masterUrl.contains(".m3u8")) return null
 
@@ -794,6 +918,12 @@ class AnimatedArtworkService(
 
 data class AnimatedCoverResult(
     val url: String,
+)
+
+@Serializable
+private data class CacheEntry(
+    val url: String? = null,
+    val cachedAt: Long = 0L,
 )
 
 @Serializable
