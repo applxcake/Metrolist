@@ -1425,8 +1425,10 @@ private fun TabletPlayerContent(
             label = "tabletLyricsDrawer",
         )
 
-        val drawerWidth = (maxWidth * 0.42f).coerceIn(320.dp, 560.dp)
+        val drawerWidth = (maxWidth - horizontalPadding * 2f) / 2f
         val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
+        val contentHorizontalPadding = 32.dp
+        val sliderMaxWidth = drawerWidth - contentHorizontalPadding * 2f
 
         Box(
             modifier =
@@ -1516,15 +1518,23 @@ private fun TabletPlayerContent(
 
                             Spacer(modifier = Modifier.height(sectionGap))
 
-                            PlayerProgressSlider(
-                                viewModel = viewModel,
-                                duration = duration,
-                                isPlaying = isPlaying,
-                                playerBackground = playerBackground,
-                                textBackgroundColor = textBackgroundColor,
-                                reduceVisualEffects = reduceVisualEffects,
-                                canSeek = !isListenTogetherGuest,
-                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = sliderMaxWidth)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = contentHorizontalPadding),
+                            ) {
+                                PlayerProgressSlider(
+                                    viewModel = viewModel,
+                                    duration = duration,
+                                    isPlaying = isPlaying,
+                                    playerBackground = playerBackground,
+                                    textBackgroundColor = textBackgroundColor,
+                                    reduceVisualEffects = reduceVisualEffects,
+                                    canSeek = !isListenTogetherGuest,
+                                )
+                            }
 
                             Spacer(modifier = Modifier.height(sectionGap))
 
