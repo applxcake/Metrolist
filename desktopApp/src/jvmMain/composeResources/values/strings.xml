@@ -9,4 +9,11 @@
     <string name="app_language_system">System default</string>
     <string name="app_language_fallback">%1$s is not bundled; English fallback is used.</string>
     <string name="cancel">Cancel</string>
+    <string name="new_releases">New releases</string>
+    <string name="most_played_songs">Most played songs</string>
+    <string name="your_youtube_library">Your YouTube library</string>
+    <string name="quick_picks">Quick picks</string>
+    <string name="most_viewed_videos">Most viewed music videos</string>
+    <string name="artist_playlists">Artist playlists</string>
+    <string name="moods_and_genres">Moods and genres</string>
 </resources>

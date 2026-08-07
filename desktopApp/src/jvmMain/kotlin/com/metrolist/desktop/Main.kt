@@ -581,6 +581,25 @@ fun main() {
     com.metrolist.shared.utils.ScrobbleSessions
         .restorePersistedAccounts()
 
+    val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
+    val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
+
+    val resolvedGl = if (settings.contentCountry == "SYSTEM") systemCountry else settings.contentCountry
+    val resolvedHl = if (settings.contentLanguage == "SYSTEM") systemLanguage else settings.contentLanguage
+
+    if (resolvedGl != settings.lastResolvedContentCountry) {
+        settings.lastResolvedContentCountry = resolvedGl
+        settings.visitorData = ""
+        settings.lastHomePageJson = ""
+    }
+
+    com.metrolist.shared.state.GlobalYouTube.updateLocale(
+        com.metrolist.shared.api.innertube.models.YouTubeLocale(
+            gl = resolvedGl,
+            hl = resolvedHl,
+        )
+    )
+
     AuthState.callbacks =
         object : AuthCallbacks {
             override fun onSignInRequested(show: Boolean) {

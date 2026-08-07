@@ -117,7 +117,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 var countryExpanded by remember { mutableStateOf(false) }
                 SettingsExpandableActionRow(
                     title = "Default content country",
-                    subtitle = CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
+                    subtitle = if (Settings.shared.contentCountry == "SYSTEM") "System Default" else CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
                     colorScheme = colorScheme,
                     expanded = countryExpanded,
                     onToggle = { countryExpanded = !countryExpanded },
@@ -132,7 +132,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                 .semantics { selectableGroup() },
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val sortedCountries = CountryCodeToName.toList().sortedBy { it.second }
+                        val sortedCountries = listOf("SYSTEM" to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
                         sortedCountries.forEach { (code, name) ->
                             Row(
                                 modifier =
@@ -144,6 +144,23 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                             role = Role.RadioButton,
                                             onClick = {
                                                 Settings.shared.contentCountry = code
+                                                val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
+                                                val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
+                                                
+                                                val resolvedGl = if (code == "SYSTEM") systemCountry else code
+                                                if (resolvedGl != Settings.shared.lastResolvedContentCountry) {
+                                                    Settings.shared.lastResolvedContentCountry = resolvedGl
+                                                    Settings.shared.visitorData = ""
+                                                    Settings.shared.lastHomePageJson = ""
+                                                    com.metrolist.shared.state.GlobalYouTube.innerTube.visitorData = ""
+                                                }
+
+                                                com.metrolist.shared.state.GlobalYouTube.updateLocale(
+                                                    com.metrolist.shared.api.innertube.models.YouTubeLocale(
+                                                        gl = resolvedGl,
+                                                        hl = if (Settings.shared.contentLanguage == "SYSTEM") systemLanguage else Settings.shared.contentLanguage,
+                                                    )
+                                                )
                                                 countryExpanded = false
                                             },
                                         ).padding(12.dp),

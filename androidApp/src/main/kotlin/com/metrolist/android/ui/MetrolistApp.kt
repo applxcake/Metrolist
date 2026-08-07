@@ -239,10 +239,22 @@ fun MetrolistApp(
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
     }
 
+    val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
+    val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
+    
+    val resolvedGl = if (Settings.shared.contentCountry == "SYSTEM") systemCountry else Settings.shared.contentCountry
+    val resolvedHl = if (Settings.shared.contentLanguage == "SYSTEM") systemLanguage else Settings.shared.contentLanguage
+
+    if (resolvedGl != Settings.shared.lastResolvedContentCountry) {
+        Settings.shared.lastResolvedContentCountry = resolvedGl
+        Settings.shared.visitorData = ""
+        Settings.shared.lastHomePageJson = ""
+    }
+
     GlobalYouTube.updateLocale(
         YouTubeLocale(
-            gl = Settings.shared.contentCountry,
-            hl = Settings.shared.contentLanguage,
+            gl = resolvedGl,
+            hl = resolvedHl,
         ),
     )
 

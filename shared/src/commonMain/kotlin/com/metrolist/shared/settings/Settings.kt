@@ -78,8 +78,9 @@ class Settings(
 
     // --- Localization & Content ---
     var appLanguage by preference("SYSTEM")
-    var contentLanguage by preference("en")
-    var contentCountry by preference("US")
+    var contentLanguage by preference("SYSTEM")
+    var contentCountry by preference("SYSTEM")
+    var lastResolvedContentCountry by preference("")
     var hideExplicit by preference(false)
     var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)

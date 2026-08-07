@@ -316,8 +316,8 @@ class VideoPlayer(
             if (pendingSeekMs != null) return false
             if (audioClock() >= frameMs - SYNC_AHEAD_ALLOWANCE_MS) return true
             if (waited >= MAX_WAIT_MS) return true
-            Thread.sleep(5)
-            waited += 5
+            Thread.sleep(1)
+            waited += 1
         }
         return isRunning
     }
@@ -371,7 +371,7 @@ class VideoPlayer(
 
     private companion object {
         const val MAX_DECODE_HEIGHT = 720
-        const val SYNC_AHEAD_ALLOWANCE_MS = 40L
+        const val SYNC_AHEAD_ALLOWANCE_MS = 1L
         const val DROP_THRESHOLD_MS = 150L
         const val MAX_WAIT_MS = 5_000L
         const val INITIAL_SEEK_MIN_MS = 1_000L

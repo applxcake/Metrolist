@@ -257,13 +257,12 @@ class HomeViewModel(
                 // Fetch home page data and playlists in parallel
                 val homePageDataDeferred =
                     async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
-                val exploreMoodSectionsDeferred =
+                val exploreSectionsDeferred =
                     async {
                         if (!isFiltered) {
                             GlobalYouTubeRepository.instance
                                 .getHomePageData(browseId = "FEmusic_explore")
                                 .sections
-                                .filter(HomeSection::isMoodAndGenresSection)
                         } else {
                             emptyList()
                         }
@@ -285,7 +284,10 @@ class HomeViewModel(
                             ).first()
                     }
                 val homePageData = homePageDataDeferred.await()
-                val exploreMoodSections = exploreMoodSectionsDeferred.await()
+                val exploreSections = exploreSectionsDeferred.await()
+                val exploreMoodSections = exploreSections.filter(HomeSection::isMoodAndGenresSection)
+                val explorePlaylists = exploreSections.flatMap { it.items }.filterIsInstance<PlaylistItem>()
+                val exploreNewReleases = findSectionsByBrowseId(exploreSections, "FEmusic_new_releases").flatMap { it.items.filterIsInstance<AlbumItem>() }
                 val userPlaylists = userPlaylistsDeferred.await()
                 val accountInfo = accountInfoDeferred.await()
                 val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
@@ -356,8 +358,8 @@ class HomeViewModel(
                                 .flatMap { it.items.filterIsInstance<SongItem>() },
                         quickPicks = quickPicks,
                         newReleases =
-                            findSectionsByBrowseId(sections, "FEmusic_new_releases")
-                                .flatMap { it.items.filterIsInstance<AlbumItem>() },
+                            (findSectionsByBrowseId(sections, "FEmusic_new_releases")
+                                .flatMap { it.items.filterIsInstance<AlbumItem>() } + exploreNewReleases).distinctBy { it.id },
                         keepListening = keepListening,
                         forgottenFavorites = forgottenFavorites,
                         speedDialItems = speedDialItems,
@@ -372,7 +374,7 @@ class HomeViewModel(
                         similarRecommendations = findSimilarRecommendations(sections),
                         recapPlaylists =
                             findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() } + explorePlaylists,
                         // User library
                         userPlaylists = userPlaylists,
                         // Generic sections for anything we couldn't categorize by browseId

@@ -41,6 +41,9 @@
     <string name="yesterday">Yesterday</string>
     <string name="this_week">This week</string>
     <string name="last_week">Last week</string>
+    
+    <string name="most_viewed_videos">Most viewed music videos</string>
+    <string name="artist_playlists">Artist playlists</string>
 
     <!-- Stats -->
 

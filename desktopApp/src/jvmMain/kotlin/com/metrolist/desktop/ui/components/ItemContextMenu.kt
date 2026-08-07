@@ -971,7 +971,7 @@ private fun speedDialAction(
     val isPinned = item.id in HomeState.uiState.speedDialPinnedIds
     return PlayerMenuAction(
         MetrolistIcons.Filled.PushPin,
-        if (isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
+        if (isPinned) "Unpin from Video picks" else "Pin to Video picks",
     ) {
         if (isPinned) HomeState.unpinSpeedDialItem(item.id) else HomeState.pinSpeedDialItem(item)
         onDismiss()
