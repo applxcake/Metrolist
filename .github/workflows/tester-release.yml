@@ -170,7 +170,7 @@ jobs:
       - windows
       - linux
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:

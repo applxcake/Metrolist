@@ -121,7 +121,7 @@ jobs:
       - prepare
       - windows
     runs-on: blacksmith-2vcpu-windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:

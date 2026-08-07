@@ -45,7 +45,7 @@ jobs:
     if: inputs.target == 'verify'
     name: Compile and test Desktop (Linux ARM)
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -67,7 +67,7 @@ jobs:
     if: inputs.target == 'windows'
     name: Package Desktop (Windows)
     runs-on: blacksmith-4vcpu-windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -159,7 +159,7 @@ jobs:
     if: inputs.target == 'linux'
     name: Package Desktop (Linux x64)
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
