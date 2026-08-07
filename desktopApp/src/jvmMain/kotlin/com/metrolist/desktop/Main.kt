@@ -79,6 +79,7 @@ import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.MiniplayerWindow
@@ -928,11 +929,13 @@ fun main() {
                 lastNormalPlacement = lastNormalPlacement.value,
                 state = windowState,
             ) { windowInset, contentInset, onMaximized, toggleFullscreen ->
-                App(
-                    onMaximized = { onMaximized() },
-                    toggleWindowFullscreen = toggleFullscreen,
-                    isLinux = isLinux,
-                )
+                WaylandDensityProvider {
+                    App(
+                        onMaximized = { onMaximized() },
+                        toggleWindowFullscreen = toggleFullscreen,
+                        isLinux = isLinux,
+                    )
+                }
             }
 
             MiniplayerWindow()

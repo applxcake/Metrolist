@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
@@ -67,92 +68,94 @@ fun DiscordLoginDialog(
             return@DialogWindow
         }
 
-        val webViewState =
-            rememberWebViewState(session.authorizeUrl).apply {
-                webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
-                webSettings.customUserAgentString = buildBrowserUserAgent()
-            }
-
-        fun handleUrl(url: String) {
-            if (hasCompleted) return
-
-            if (url.startsWith(session.redirectUri)) {
-                hasCompleted = true
-
-                val uri = java.net.URI(url)
-                val query = uri.query ?: ""
-                val params =
-                    query.split("&").filter { it.contains("=") }.associate {
-                        val parts = it.split("=", limit = 2)
-                        parts[0] to parts[1]
-                    }
-
-                val code = params["code"]
-                val state = params["state"]
-
-                if (code != null && state != null) {
-                    coroutineScope.launch {
-                        try {
-                            val result =
-                                withContext(Dispatchers.IO) {
-                                    DiscordRpcManager.auth.exchangeCode(
-                                        code = code,
-                                        verifier = session.pkceVerifier,
-                                        state = state,
-                                        expectedState = session.state,
-                                    )
-                                }
-                            DiscordRpcManager.storeAndConnect(
-                                accessToken = result.accessToken,
-                                refreshToken = result.refreshToken,
-                                expiresInSec = result.expiresInSec,
-                            )
-                            onComplete()
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            onDismissRequest()
-                        }
-                    }
-                } else {
-                    onDismissRequest()
+        WaylandDensityProvider {
+            val webViewState =
+                rememberWebViewState(session.authorizeUrl).apply {
+                    webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
+                    webSettings.customUserAgentString = buildBrowserUserAgent()
                 }
-            }
-        }
 
-        val navigator =
-            rememberWebViewNavigator(
-                requestInterceptor =
-                    object : io.github.kdroidfilter.webview.request.RequestInterceptor {
-                        override fun onInterceptUrlRequest(
-                            request: io.github.kdroidfilter.webview.request.WebRequest,
-                            navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
-                        ): io.github.kdroidfilter.webview.request.WebRequestInterceptResult {
-                            if (request.url.startsWith(session.redirectUri)) {
-                                coroutineScope.launch {
-                                    handleUrl(request.url)
-                                }
-                                return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Reject
+            fun handleUrl(url: String) {
+                if (hasCompleted) return
+
+                if (url.startsWith(session.redirectUri)) {
+                    hasCompleted = true
+
+                    val uri = java.net.URI(url)
+                    val query = uri.query ?: ""
+                    val params =
+                        query.split("&").filter { it.contains("=") }.associate {
+                            val parts = it.split("=", limit = 2)
+                            parts[0] to parts[1]
+                        }
+
+                    val code = params["code"]
+                    val state = params["state"]
+
+                    if (code != null && state != null) {
+                        coroutineScope.launch {
+                            try {
+                                val result =
+                                    withContext(Dispatchers.IO) {
+                                        DiscordRpcManager.auth.exchangeCode(
+                                            code = code,
+                                            verifier = session.pkceVerifier,
+                                            state = state,
+                                            expectedState = session.state,
+                                        )
+                                    }
+                                DiscordRpcManager.storeAndConnect(
+                                    accessToken = result.accessToken,
+                                    refreshToken = result.refreshToken,
+                                    expiresInSec = result.expiresInSec,
+                                )
+                                onComplete()
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                onDismissRequest()
                             }
-                            return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Allow
                         }
-                    },
-            )
-
-        LaunchedEffect(webViewState) {
-            snapshotFlow { webViewState.lastLoadedUrl }
-                .collect { url ->
-                    if (url != null) {
-                        handleUrl(url)
+                    } else {
+                        onDismissRequest()
                     }
                 }
-        }
+            }
 
-        Box(Modifier.fillMaxSize()) {
-            WebView(
-                state = webViewState,
-                navigator = navigator,
-                modifier = Modifier.fillMaxSize(),
-            )
+            val navigator =
+                rememberWebViewNavigator(
+                    requestInterceptor =
+                        object : io.github.kdroidfilter.webview.request.RequestInterceptor {
+                            override fun onInterceptUrlRequest(
+                                request: io.github.kdroidfilter.webview.request.WebRequest,
+                                navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
+                            ): io.github.kdroidfilter.webview.request.WebRequestInterceptResult {
+                                if (request.url.startsWith(session.redirectUri)) {
+                                    coroutineScope.launch {
+                                        handleUrl(request.url)
+                                    }
+                                    return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Reject
+                                }
+                                return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Allow
+                            }
+                        },
+                )
+
+            LaunchedEffect(webViewState) {
+                snapshotFlow { webViewState.lastLoadedUrl }
+                    .collect { url ->
+                        if (url != null) {
+                            handleUrl(url)
+                        }
+                    }
+            }
+
+            Box(Modifier.fillMaxSize()) {
+                WebView(
+                    state = webViewState,
+                    navigator = navigator,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

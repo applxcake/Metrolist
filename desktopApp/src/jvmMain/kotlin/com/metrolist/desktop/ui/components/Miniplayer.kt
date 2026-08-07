@@ -70,6 +70,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -100,14 +101,16 @@ fun MiniplayerWindow() {
         state = windowState,
         alwaysOnTop = true,
     ) {
-        MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
-            val colorScheme = MaterialTheme.colorScheme
+        WaylandDensityProvider {
+            MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
+                val colorScheme = MaterialTheme.colorScheme
 
-            WindowDraggableArea {
-                if (isFocusMode) {
-                    FocusModeMiniplayer(colorScheme, isNightMode)
-                } else {
-                    StandardMiniplayer(colorScheme, isNightMode)
+                WindowDraggableArea {
+                    if (isFocusMode) {
+                        FocusModeMiniplayer(colorScheme, isNightMode)
+                    } else {
+                        StandardMiniplayer(colorScheme, isNightMode)
+                    }
                 }
             }
         }

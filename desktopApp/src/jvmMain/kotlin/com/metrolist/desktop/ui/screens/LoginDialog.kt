@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
@@ -94,57 +95,59 @@ fun LoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
-        val webKitAvailable = rememberLinuxWebKitAvailable()
-        if (cleanupRequested) {
-            LaunchedEffect(cleanupAttempt) {
-                delay(250L)
-                val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
-                result.onSuccess { onDismissRequest() }
-                result.onFailure {
-                    cleanupError = it.message ?: "The WebView login profile could not be removed."
-                }
-            }
-            Column(
-                Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(12.dp),
-            ) {
-                Text(if (cleanupError == null) "Clearing the unfinished sign-in session..." else "Sign-in session cleanup failed.")
-                cleanupError?.let { Text(it) }
-                if (cleanupError != null) {
-                    Button(
-                        onClick = {
-                            cleanupError = null
-                            cleanupAttempt++
-                        },
-                    ) {
-                        Text("Retry cleanup")
+        WaylandDensityProvider {
+            val webKitAvailable = rememberLinuxWebKitAvailable()
+            if (cleanupRequested) {
+                LaunchedEffect(cleanupAttempt) {
+                    delay(250L)
+                    val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
+                    result.onSuccess { onDismissRequest() }
+                    result.onFailure {
+                        cleanupError = it.message ?: "The WebView login profile could not be removed."
                     }
                 }
+                Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement =
+                        androidx.compose.foundation.layout.Arrangement
+                            .spacedBy(12.dp),
+                ) {
+                    Text(if (cleanupError == null) "Clearing the unfinished sign-in session..." else "Sign-in session cleanup failed.")
+                    cleanupError?.let { Text(it) }
+                    if (cleanupError != null) {
+                        Button(
+                            onClick = {
+                                cleanupError = null
+                                cleanupAttempt++
+                            },
+                        ) {
+                            Text("Retry cleanup")
+                        }
+                    }
+                }
+            } else if (OsUtil.isWindows) {
+                WindowsHelperContent(
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                        loginCompleted = true
+                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                    },
+                    onDismissRequest = onDismissRequest,
+                )
+            } else if (!webKitAvailable) {
+                WebViewUnavailableContent(
+                    title = if (isSwitchingChannel) "Channel switch unavailable" else "YouTube sign-in unavailable",
+                    onDismissRequest = onDismissRequest,
+                )
+            } else {
+                WebViewContent(
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                        loginCompleted = true
+                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                    },
+                    onDismissRequest = requestDismiss,
+                    isSwitchingChannel = isSwitchingChannel,
+                )
             }
-        } else if (OsUtil.isWindows) {
-            WindowsHelperContent(
-                onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                    loginCompleted = true
-                    onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                },
-                onDismissRequest = onDismissRequest,
-            )
-        } else if (!webKitAvailable) {
-            WebViewUnavailableContent(
-                title = if (isSwitchingChannel) "Channel switch unavailable" else "YouTube sign-in unavailable",
-                onDismissRequest = onDismissRequest,
-            )
-        } else {
-            WebViewContent(
-                onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                    loginCompleted = true
-                    onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                },
-                onDismissRequest = requestDismiss,
-                isSwitchingChannel = isSwitchingChannel,
-            )
         }
     }
 }

@@ -5,15 +5,18 @@
 
 package com.metrolist.desktop.utils
 
-import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.Library
 import com.sun.jna.Native
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 object WaylandScale {
     private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
+    private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
+    private var watcherThread: Thread? = null
 
     interface LibC : Library {
         fun setenv(
@@ -27,17 +30,32 @@ object WaylandScale {
         if (applied) return
         if (!isWayland()) return
 
-        // Fix for oversized mouse cursors on Linux/Wayland HiDPI
-        // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
-        // which prevents the cursor from being scaled twice (once by Java, once by the compositor)
-        System.setProperty("sun.java2d.uiScale", "1")
+        val forceScale = System.getProperty("metrolist.forceScale")?.toFloatOrNull()
+            ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
 
-        // Ensure GDK doesn't multiply the cursor size
+        // Wakefield (Native Wayland) support - Experimental
+        val useWakefield =
+            System.getProperty("metrolist.useWakefield") == "true" || System.getenv("METROLIST_USE_WAKEFIELD") == "1"
+        if (useWakefield) {
+            System.setProperty("awt.toolkit.name", "WLToolkit")
+            System.setProperty("jdk.gtk.version", "3")
+            System.setProperty("sun.java2d.uiScale.enabled", "true")
+            if (forceScale != null) System.setProperty("sun.java2d.uiScale", forceScale.toString())
+            applied = true
+            return
+        }
+
+        // Standard Wayland/XWayland fix
+        if (forceScale == null) {
+            System.setProperty("sun.java2d.uiScale", "1")
+        } else {
+            System.setProperty("sun.java2d.uiScale", forceScale.toString())
+        }
+
         if (System.getenv("XCURSOR_SIZE") == null) {
             System.setProperty("GDK_SCALE", "1")
         }
 
-        // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
         try {
             val libc = Native.load("c", LibC::class.java) as LibC
             libc.setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 1)
@@ -45,16 +63,17 @@ object WaylandScale {
         } catch (_: Throwable) {
         }
 
-        // Try to fix cursor theme mismatch for XWayland
         applyCursorTheme()
 
-        val override = System.getProperty("metrolist.overrideScale")?.toFloatOrNull()
-        val scale = override?.coerceIn(1.0f, 6.0f) ?: detectScale()
+        // Start async monitor watcher for dynamic per-monitor scaling
+        startMonitorWatcher()
 
-        if (scale in 1.0f..6.0f) {
-            applyScale(scale)
+        val scale = forceScale ?: detectScale()
+        if (scale in 0.1f..10.0f) {
+            System.setProperty("skiko.uiScale", scale.toString())
             applied = true
         }
+        log("Applied Wayland scale: $scale")
     }
 
     fun isWayland(): Boolean {
@@ -96,377 +115,236 @@ object WaylandScale {
         return false
     }
 
-    private fun applyCursorTheme() {
-        if (!OsUtil.isLinux) return
+    private data class Monitor(val x: Int, val y: Int, val w: Int, val h: Int, val scale: Float)
 
+    /**
+     * Instantly returns the scale for the given coordinates from the background cache.
+     */
+    fun getWindowScale(windowX: Int, windowY: Int): Float {
+        val forceScale = System.getProperty("metrolist.forceScale")?.toFloatOrNull()
+            ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
+        if (forceScale != null) return forceScale
+
+        if (!isWayland()) return 1.0f
+
+        val monitors = monitorCache.get()
+        monitors.find { m ->
+            windowX >= m.x && windowX < m.x + m.w && windowY >= m.y && windowY < m.y + m.h
+        }?.let { return it.scale }
+
+        // Fallback to primary detection if not in any known monitor bounds
+        return detectScale()
+    }
+
+    private fun startMonitorWatcher() {
+        if (watcherThread != null) return
+
+        watcherThread =
+            Thread({
+                while (!Thread.interrupted()) {
+                    try {
+                        refreshMonitorCache()
+                        // Sleep for a while. We can afford 2 seconds here because
+                        // the Provider also triggers checks on window move.
+                        Thread.sleep(2000)
+                    } catch (e: InterruptedException) {
+                        break
+                    } catch (_: Exception) {
+                    }
+                }
+            }, "WaylandMonitorWatcher").apply {
+                isDaemon = true
+                start()
+            }
+    }
+
+    fun refreshMonitorCache() {
+        val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
+        val json =
+            if (desktop.contains("hyprland")) {
+                runCommand("hyprctl", "monitors", "-j")
+            } else if (desktop.contains("sway")) {
+                runCommand("swaymsg", "-t", "get_outputs")
+            } else null
+
+        if (json != null) {
+            try {
+                val monitors = mutableListOf<Monitor>()
+                val blocks = json.split("},{", "}, {", "[{", "}]")
+                for (block in blocks) {
+                    if (block.isBlank()) continue
+                    val x = Regex(""""x"\s*:\s*(-?\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val y = Regex(""""y"\s*:\s*(-?\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val w = Regex(""""width"\s*:\s*(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val h = Regex(""""height"\s*:\s*(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val scale = Regex(""""scale"\s*:\s*([\d.]+)""").find(block)?.groupValues?.get(1)?.toFloatOrNull() ?: 1.0f
+                    monitors.add(Monitor(x, y, w, h, scale))
+                }
+                if (monitors.isNotEmpty()) {
+                    monitorCache.set(monitors)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun applyCursorTheme() {
         try {
-            // 1. Detect system theme
             var theme =
                 runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
                     ?.trim()
                     ?.removePrefix("'")
                     ?.removeSuffix("'")
-            log("GNOME XCURSOR_THEME: $theme")
-
             if (theme.isNullOrBlank()) {
                 val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
                 if (kcminputrc.exists()) {
-                    val content = kcminputrc.readText()
-                    val regex = Regex("""cursorTheme\s*=\s*(.*)""")
                     theme =
-                        regex
-                            .find(content)
+                        Regex("""cursorTheme\s*=\s*(.*)""")
+                            .find(kcminputrc.readText())
                             ?.groupValues
                             ?.get(1)
                             ?.trim()
-                    log("KDE XCURSOR_THEME: $theme")
                 }
             }
-            // Try Hyprland config
-            if (theme.isNullOrBlank()) {
-                val hyprlandConfig = File(System.getenv("XDG_CONFIG_HOME") ?: System.getProperty("user.home"), ".config/hypr/hyprland.conf")
-                if (hyprlandConfig.exists()) {
-                    val content = hyprlandConfig.readText()
-                    val cursorThemeRegex = Regex("""^\s*env\s*=\s*XCURSOR_THEME,\s*(.*)""", RegexOption.MULTILINE)
-                    theme =
-                        cursorThemeRegex
-                            .find(content)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.trim()
-                    log("Hyprland XCURSOR_THEME: $theme")
-                }
-            }
-
-            // 2. Detect system size
-            var size = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")?.trim()?.toIntOrNull()
-            log("GNOME XCURSOR_SIZE: $size")
+            var size =
+                runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
+                    ?.trim()
+                    ?.toIntOrNull()
             if (size == null) {
                 val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
                 if (kcminputrc.exists()) {
-                    val content = kcminputrc.readText()
-                    val regex = Regex("""cursorSize\s*=\s*(.*)""")
                     size =
-                        regex
-                            .find(content)
+                        Regex("""cursorSize\s*=\s*(.*)""")
+                            .find(kcminputrc.readText())
                             ?.groupValues
                             ?.get(1)
                             ?.trim()
                             ?.toIntOrNull()
-                    log("KDE XCURSOR_SIZE: $size")
                 }
             }
-            // Try Hyprland config
-            if (size == null) {
-                val hyprlandConfig = File(System.getenv("XDG_CONFIG_HOME") ?: System.getProperty("user.home"), ".config/hypr/hyprland.conf")
-                if (hyprlandConfig.exists()) {
-                    val content = hyprlandConfig.readText()
-                    val cursorSizeRegex = Regex("""^\s*env\s*=\s*XCURSOR_SIZE,\s*(\d+)""", RegexOption.MULTILINE)
-                    size =
-                        cursorSizeRegex
-                            .find(content)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.trim()
-                            ?.toIntOrNull()
-                    log("Hyprland XCURSOR_SIZE: $size")
-                }
-            }
-
-            // 3. Apply via LibC setenv (so libXcursor picks it up)
             val libc = Native.load("c", LibC::class.java) as LibC
-
             if (!theme.isNullOrBlank() && System.getenv("XCURSOR_THEME") == null) {
-                log("Setting XCURSOR_THEME to $theme")
                 libc.setenv("XCURSOR_THEME", theme, 1)
                 libc.setenv("GDK_CURSOR_THEME", theme, 1)
-                System.setProperty("XCURSOR_THEME", theme)
             }
-
             if (size != null && size > 0 && System.getenv("XCURSOR_SIZE") == null) {
-                log("Setting XCURSOR_SIZE to $size")
                 libc.setenv("XCURSOR_SIZE", size.toString(), 1)
-                System.setProperty("XCURSOR_SIZE", size.toString())
             }
-        } catch (e: Throwable) {
-            log("Failed to apply cursor theme: ${e.message}")
+        } catch (_: Throwable) {
         }
     }
 
     private fun detectScale(): Float {
-        log("Starting scale detection...")
-
-        // Environment variables first (user override)
-        getScaleFromEnv()?.let {
-            log("EnvVar detected: $it")
-            return it
+        val envVars = listOf("GDK_SCALE", "GDK_DPI_SCALE", "XDG_SCALE", "QT_SCALE_FACTOR")
+        for (env in envVars) {
+            System.getenv(env)?.toFloatOrNull()?.let { if (it > 0) return it }
         }
 
-        // On Wayland, prefer compositor-reported scale over AWT heuristics
-        detectScaleFromKScreen()?.let {
-            log("KScreen detected: $it")
-            return it
-        }
-        detectScaleFromWlrRandr()?.let {
-            log("WlrRandr detected: $it")
-            return it
-        }
-        detectScaleFromSway()?.let {
-            log("Sway detected: $it")
-            return it
-        }
-        detectScaleFromHyprctl()?.let {
-            log("Hyprctl detected: $it")
-            return it
-        }
-        detectScaleFromGnome()?.let {
-            log("GNOME detected: $it")
-            return it
+        val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
+
+        if (desktop.contains("hyprland")) {
+            monitorCache.get().maxOfOrNull { it.scale }?.let { return it }
+        } else if (desktop.contains("kde") || desktop.contains("plasma")) {
+            detectScaleFromKScreen()?.let { return it }
+        } else if (desktop.contains("gnome")) {
+            detectScaleFromGnome()?.let { return it }
+        } else if (desktop.contains("sway")) {
+            detectScaleFromSway()?.let { return it }
         }
 
-        // On Wayland, AWT's defaultTransform reports DPI-based scale,
-        // not the compositor scale. Skip it to avoid false 2x on HiDPI laptops.
-        if (isWayland()) {
-            log("Wayland: no compositor scale detected, defaulting to 1.0f")
-            return 1.0f
-        }
+        detectScaleFromGsettings()?.let { return it }
+        detectScaleFromWlrRandr()?.let { return it }
 
-        // Fall back to AWT (only on X11 where it's reliable)
-        getScaleFromAWT()?.let {
-            log("AWT detected: $it")
-            return it
-        }
-
-        // Try X11 methods (unlikely on Wayland but harmless)
-        detectScaleFromXrandr()?.let {
-            log("Xrandr detected: $it")
-            return it
-        }
-        detectScaleFromXdpyinfo()?.let {
-            log("Xdpyinfo detected: $it")
-            return it
-        }
-        detectScaleFromKdeConfig()?.let {
-            log("KDE Config detected: $it")
-            return it
-        }
-        detectScaleFromGsettings()?.let {
-            log("GSettings detected: $it")
-            return it
-        }
-
-        // Try KDE Plasma config last (only if KWin is actually running)
-        if (isKWinRunning()) {
-            readKWinConfigScale()?.let {
-                log("KWinConfigScale detected: $it")
-                return it
-            }
-        }
-
-        log("No scale detected, defaulting to 1.0f")
         return 1.0f
     }
 
-    private fun detectScaleFromXrandr(): Float? {
-        // Try to get scale from xrandr (common on X11)
-        val output = runCommand("xrandr", "--query", "--verbose")
-        return output?.let {
-            // Look for lines with scale information
-            val scaleRegex = Regex("""scale\s+(\d+\.?\d*)x(\d+\.?\d*)""")
-            scaleRegex
-                .find(it)
-                ?.groupValues
-                ?.get(1)
-                ?.toFloatOrNull()
-        }
-    }
-
-    private fun detectScaleFromXdpyinfo(): Float? {
-        // Try to get DPI from xdpyinfo and calculate scale
-        val output = runCommand("xdpyinfo")
-        return output?.let {
-            val dpiRegex = Regex("""resolution\s*:\\s*(\d+)x(\d+)""")
-            dpiRegex.find(it)?.let { match ->
-                val xDpi = match.groupValues[1].toIntOrNull() ?: 96
-                val yDpi = match.groupValues[2].toIntOrNull() ?: 96
-                // Standard DPI is 96, so scale is DPI/96
-                val scale = ((xDpi.coerceAtLeast(96) / 96.0).coerceAtLeast(1.0))
-                scale.toFloat()
-            }
-        }
-    }
-
-    private fun detectScaleFromKdeConfig(): Float? {
-        // Check KDE scale via kdeglobals or kwinrc
-        val kdeConfig = File(XdgUtils.getXdgConfigHome(), "kdeglobals")
-        return if (kdeConfig.exists()) {
-            try {
-                val content = kdeConfig.readText()
-                val scaleRegex = Regex("""ScaleFactor\s*=\s*(\d+\.?\d*)""")
-                scaleRegex
-                    .find(content)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.toFloatOrNull()
-            } catch (e: Exception) {
-                null
-            }
-        } else {
-            null
-        }
-    }
-
-    private fun detectScaleFromGsettings(): Float? {
-        // Try GNOME scale via gsettings
-        val output = runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
-        return output
-            ?.trim()
-            ?.removePrefix("'")
-            ?.removeSuffix("'")
-            ?.toFloatOrNull()
-    }
-
-    private fun readKWinConfigScale(): Float? =
+    private fun detectScaleFromGsettings(): Float? =
         try {
-            val kwinrc = File(XdgUtils.getXdgConfigHome(), "kwinrc")
-            if (kwinrc.exists()) {
-                val content = kwinrc.readText()
-                val scaleRegex = """^\s*Scale\s*=\s*(\d+)""".toRegex(RegexOption.MULTILINE)
-                scaleRegex
-                    .find(content)
-                    ?.groupValues
-                    ?.get(1)
+            val factor =
+                runCommand("gsettings", "get", "org.gnome.desktop.interface", "scaling-factor")
+                    ?.trim()
+                    ?.removePrefix("uint32 ")
                     ?.toFloatOrNull()
-            } else {
-                null
-            }
+            if (factor != null && factor > 1f) factor
+            else
+                runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
+                    ?.trim()
+                    ?.toFloatOrNull()
         } catch (_: Exception) {
             null
         }
 
-    private fun isKWinRunning(): Boolean = runCommand("pidof", "kwin_wayland") != null
+    private fun detectScaleFromKScreen(): Float? =
+        runCommand("kscreen-doctor", "-o")?.let {
+            Regex("""Scale:\s*([\d.]+)""")
+                .findAll(it)
+                .mapNotNull { m -> m.groupValues[1].toFloatOrNull() }
+                .maxOrNull()
+        }
+
+    private fun detectScaleFromWlrRandr(): Float? =
+        runCommand("wlr-randr")?.let {
+            Regex("""scale:\s*([\d.]+)""")
+                .findAll(it)
+                .mapNotNull { m -> m.groupValues[1].toFloatOrNull() }
+                .maxOrNull()
+        }
+
+    private fun detectScaleFromSway(): Float? =
+        runCommand("swaymsg", "-t", "get_outputs")?.let {
+            Regex(""""scale"\s*:\s*([\d.]+)""")
+                .findAll(it)
+                .mapNotNull { m -> m.groupValues[1].toFloatOrNull() }
+                .maxOrNull()
+        }
+
+    private fun detectScaleFromGnome(): Float? =
+        runCommand(
+            "gdbus",
+            "call",
+            "--session",
+            "--dest",
+            "org.gnome.Mutter.DisplayConfig",
+            "--object-path",
+            "/org/org.gnome.Mutter.DisplayConfig",
+            "--method",
+            "org.gnome.Mutter.DisplayConfig.GetCurrentState",
+        )?.let {
+            Regex("""'scale',\s*<([\d.]+)>""")
+                .findAll(it)
+                .mapNotNull { m -> m.groupValues[1].toFloatOrNull() }
+                .maxOrNull()
+        }
 
     private fun runCommand(vararg cmd: String): String? =
         try {
-            val process =
-                ProcessBuilder(*cmd)
-                    .redirectErrorStream(true)
-                    .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
-            output
-        } catch (_: Exception) {
-            null
-        }
+            val process = ProcessBuilder(*cmd).redirectErrorStream(true).start()
 
-    private fun detectScaleFromKScreen(): Float? {
-        val output =
-            runCommand("/usr/bin/kscreen-doctor")
-                ?: runCommand("kscreen-doctor")
-        return output?.let {
-            Regex("""Scale:\s*(\d+)""")
-                .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
-                .minOrNull()
-        }
-    }
+            val output = StringBuilder()
+            val readerThread =
+                Thread {
+                    try {
+                        process.inputStream.bufferedReader().use { reader ->
+                            var line: String?
+                            while (reader.readLine().also { line = it } != null) {
+                                output.append(line).append("\n")
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            readerThread.start()
 
-    private fun detectScaleFromWlrRandr(): Float? {
-        val output =
-            runCommand("/usr/bin/wlr-randr")
-                ?: runCommand("wlr-randr")
-        return output?.let {
-            Regex("""scale:\s*(\d+\.?\d*)""")
-                .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
-                .minOrNull()
-        }
-    }
-
-    private fun detectScaleFromSway(): Float? {
-        val output =
-            runCommand("/usr/bin/swaymsg", "-t", "get_outputs")
-                ?: runCommand("swaymsg", "-t", "get_outputs")
-        return output?.let {
-            Regex(""""scale"\s*:\s*(\d+\.?\d*)""")
-                .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
-                .minOrNull()
-        }
-    }
-
-    private fun detectScaleFromHyprctl(): Float? {
-        val output =
-            runCommand("/usr/bin/hyprctl", "monitors", "-j")
-                ?: runCommand("hyprctl", "monitors", "-j")
-        return output?.let {
-            // JSON output: find the focused monitor's scale
-            val focusedRegex = Regex(""""focused"\s*:\s*true\s*,\s*"scale"\s*:\s*([\d.]+)""")
-            focusedRegex
-                .find(it)
-                ?.groupValues
-                ?.get(1)
-                ?.toFloatOrNull()
-                ?: Regex(""""scale"\s*:\s*([\d.]+)""")
-                    .findAll(it)
-                    .mapNotNull { it.groupValues[1].toFloatOrNull() }
-                    .minOrNull()
-        }
-    }
-
-    private fun detectScaleFromGnome(): Float? {
-        val output =
-            runCommand(
-                "/usr/bin/gdbus",
-                "call",
-                "--session",
-                "--dest",
-                "org.gnome.Mutter.DisplayConfig",
-                "--object-path",
-                "/org/gnome/Mutter/DisplayConfig",
-                "--method",
-                "org.gnome.Mutter.DisplayConfig.GetCurrentState",
-            )
-        return output?.let {
-            val scaleRegex = """'scale',\s*<(\d+)>""".toRegex()
-            scaleRegex
-                .findAll(it)
-                .mapNotNull { match -> match.groupValues[1].toFloatOrNull() }
-                .maxOrNull()
-        }
-    }
-
-    private fun getScaleFromAWT(): Float? =
-        try {
-            val toolkit = java.awt.Toolkit.getDefaultToolkit()
-            val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-            val gd = ge.defaultScreenDevice
-            val transform = gd.defaultConfiguration.defaultTransform
-            val scaleX = transform.scaleX.toFloat()
-            if (scaleX > 0) scaleX else null
-        } catch (_: Exception) {
-            null
-        }
-
-    private fun getScaleFromEnv(): Float? {
-        val envVars = listOf("GDK_SCALE", "XDG_SCALE", "QT_SCALE_FACTOR")
-        for (env in envVars) {
-            System.getenv(env)?.toFloatOrNull()?.let {
-                if (it > 0) return it
+            if (process.waitFor(2, TimeUnit.SECONDS)) {
+                readerThread.join(500)
+                output.toString()
+            } else {
+                process.destroyForcibly()
+                null
             }
+        } catch (_: Exception) {
+            null
         }
-        return null
-    }
-
-    private fun applyScale(scale: Float) {
-        val scaleStr = scale.toString()
-        System.setProperty("skiko.uiScale", scaleStr)
-
-        // We no longer set sun.java2d.uiScale here because it causes big cursors on Wayland.
-        // Skiko handles the Compose UI scaling independently.
-
-        log("Applied Wayland scale: $scale (Compose-only)")
-    }
 
     private fun log(message: String) {
         try {
