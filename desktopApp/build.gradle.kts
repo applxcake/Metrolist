@@ -1,8 +1,9 @@
-import com.metrolist.buildlogic.GenerateSidecarChecksums
 import groovy.json.JsonOutput
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.Properties
 
 val platformClassifier =
@@ -145,21 +146,50 @@ kotlin {
 val sidecarChecksumResourcesDir = layout.buildDirectory.dir("sidecar-checksum-resources")
 val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
 
+// Registered inline rather than as a buildSrc task type on purpose: buildSrc's intermediate
+// outputs are configuration-cache inputs, and buildSrc/build is ephemeral on CI, so having a
+// buildSrc at all invalidated the configuration cache on every run.
 val generateSidecarChecksums =
-    tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
-        val resourcesDirectory = project.layout.projectDirectory.dir("src/desktopMain/resources")
-        externalDirectory.set(resourcesDirectory)
-        sidecarFiles.from(
-            project.fileTree(resourcesDirectory) {
-                include(
-                    "linux/bgutil-ytdlp-pot-provider-rs",
-                    "windows/bgutil-ytdlp-pot-provider-rs.exe",
-                    "macos/bgutil-ytdlp-pot-provider-rs",
-                    "windows/metro-wv2-helper.exe",
-                )
-            },
-        )
-        outputDirectory.set(sidecarChecksumResourcesDir)
+    tasks.register("generateSidecarChecksums") {
+        // source path relative to the resources root, output platform dir, output file name
+        val sidecars =
+            listOf(
+                Triple("linux/bgutil-ytdlp-pot-provider-rs", "linux", "bgutil-ytdlp-pot-provider-rs.sha256"),
+                Triple("macos/bgutil-ytdlp-pot-provider-rs", "macos", "bgutil-ytdlp-pot-provider-rs.sha256"),
+                Triple("windows/bgutil-ytdlp-pot-provider-rs.exe", "windows", "bgutil-ytdlp-pot-provider-rs.exe.sha256"),
+                Triple("windows/metro-wv2-helper.exe", "windows", "metro-wv2-helper.exe.sha256"),
+            )
+        val resourcesDirectory = layout.projectDirectory.dir("src/desktopMain/resources")
+        inputs
+            .files(
+                project.fileTree(resourcesDirectory) {
+                    include(sidecars.map { (source, _, _) -> source })
+                },
+            ).withPropertyName("sidecarFiles")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        outputs.dir(sidecarChecksumResourcesDir).withPropertyName("outputDirectory")
+
+        // Captured as plain values so the action never reaches back into Project.
+        val externalDir = resourcesDirectory.asFile
+        val outputDir = sidecarChecksumResourcesDir
+        doLast {
+            val output = outputDir.get().asFile
+            output.deleteRecursively()
+            output.mkdirs()
+            sidecars.forEach { (sourceName, platform, checksumName) ->
+                val source = File(externalDir, sourceName)
+                if (!source.isFile) return@forEach
+                val checksum =
+                    MessageDigest
+                        .getInstance("SHA-256")
+                        .digest(source.readBytes())
+                        .joinToString("") { "%02x".format(it) }
+                File(output, "$platform/$checksumName").also {
+                    it.parentFile.mkdirs()
+                    it.writeText(checksum)
+                }
+            }
+        }
     }
 
 val syncExternalResources =

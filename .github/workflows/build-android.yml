@@ -13,7 +13,6 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
-      - 'buildSrc/**'
       - 'shared/**'
       - 'androidApp/**'
   pull_request:
@@ -28,7 +27,6 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
-      - 'buildSrc/**'
       - 'shared/**'
       - 'androidApp/**'
 
@@ -47,3 +45,46 @@ jobs:
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+  # Release packaging excludes lintVitalRelease (see reusable-android-build.yml), so this job is
+  # what keeps fatal release lint issues out of a release. It runs the exact task assembleRelease
+  # would have, but in parallel with the debug build and as a check on the PR instead of at
+  # packaging time. Both release workflows build only from main (a v* tag, or a main push /
+  # dispatch), so everything they package has passed through here.
+  lint:
+    name: Android release lint
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-scope: android-lint
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
+
+      # No signing secrets are passed, so the release signing config is absent and nothing
+      # credentialed is serialized into the configuration cache this job persists.
+      - name: Run release lint
+        shell: bash
+        run: ./gradlew :androidApp:lintVitalRelease --no-daemon
+
+      - name: Upload lint report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-lint-report
+          path: androidApp/build/reports/lint*
+          if-no-files-found: ignore
+          retention-days: 14

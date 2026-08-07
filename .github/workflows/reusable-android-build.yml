@@ -107,8 +107,14 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
+          # debug and release assemble different task graphs, so they get separate disks
+          # rather than overwriting each other's snapshot.
+          cache-scope: android-${{ inputs.variant }}
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # Release configuration reads the signing credentials, which Gradle would serialize
+          # into the configuration cache; nothing encrypts it on disk, so it is not persisted.
+          persist-configuration-cache: ${{ inputs.variant != 'release' }}
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
@@ -143,12 +149,21 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           set -euo pipefail
+          extra_args=()
           if [[ "$BUILD_VARIANT" == "release" ]]; then
             task=":androidApp:assembleRelease"
+            # Matches persist-configuration-cache above: keep credentials out of the entry.
+            extra_args=(--no-configuration-cache)
+            # lintVitalRelease and the analyze/report tasks it pulls in cost ~206s of a ~470s
+            # release build. The `lint` job in build-android.yml runs the same task on its own,
+            # in parallel and as a PR gate, so packaging does not pay for it a second time.
+            # Excluded here rather than via `lint { checkReleaseBuilds = false }`, which would
+            # unregister the task and leave nothing for that job to run.
+            extra_args+=(-x :androidApp:lintVitalRelease)
           else
             task=":androidApp:assembleDebug"
           fi
-          ./gradlew "$task" --no-daemon
+          ./gradlew "$task" --no-daemon "${extra_args[@]}"
 
       - name: Collect APK
         id: apk
