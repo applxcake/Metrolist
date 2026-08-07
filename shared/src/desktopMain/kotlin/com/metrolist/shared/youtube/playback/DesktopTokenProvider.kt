@@ -175,6 +175,10 @@ class DesktopTokenProvider : TokenProvider {
 
         // Skip execute/sha256 checks in dev mode if they are annoying,
         // but for now let's keep them if the property was set.
+        if (!candidate.canExecute()) {
+            candidate.setExecutable(true)
+        }
+
         if (resourcesDir != null) {
             val resourcesRoot = java.io.File(resourcesDir).canonicalFile
             if (!candidate.toPath().toAbsolutePath().startsWith(resourcesRoot.toPath().toAbsolutePath())) return null

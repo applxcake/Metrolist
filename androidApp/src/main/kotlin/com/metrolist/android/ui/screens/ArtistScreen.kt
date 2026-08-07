@@ -320,7 +320,8 @@ fun ArtistScreen(
                                             title.contains(
                                                 "Songs",
                                                 ignoreCase = true,
-                                            ) || title.contains("Top tracks", ignoreCase = true) -> {
+                                            ) ||
+                                                title.contains("Top tracks", ignoreCase = true) -> {
                                                 TopTracksSection(
                                                     title = title,
                                                     items = items,

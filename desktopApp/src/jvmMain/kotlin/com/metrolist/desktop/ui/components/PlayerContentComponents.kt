@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +54,8 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -101,13 +104,15 @@ fun PlayerCoreContent(
         ) {
             Box(
                 modifier =
-                    Modifier
-                        .size(artworkSize)
-                        .aspectRatio(1f),
+                    if (currentTrack?.isVideoSong == true) {
+                        Modifier.width(artworkSize).aspectRatio(16f / 9f)
+                    } else {
+                        Modifier.size(artworkSize)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    url = currentTrack?.thumbnail ?: "",
+                    url = currentTrack?.previewThumbnailUrl ?: "",
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -208,6 +213,12 @@ fun PlayerCoreContent(
                                 }
                         },
                         repeatMode = PlayerState.repeatMode,
+                        onVideoClick = if (PlayerState.isVideoAvailable) {
+                            { PlayerState.toggleVideoViewer() }
+                        } else {
+                            null
+                        },
+                        isVideoActive = UiState.showVideoViewer,
                     )
                 }
 

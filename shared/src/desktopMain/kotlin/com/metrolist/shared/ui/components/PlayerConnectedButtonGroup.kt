@@ -16,9 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -53,7 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -62,6 +59,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MovieIcon
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -90,6 +88,8 @@ actual fun PlayerConnectedButtonGroup(
     isSleepTimerActive: Boolean,
     sleepTimerProgress: Float?,
     sleepTimerContentDescription: String?,
+    onVideoClick: (() -> Unit)?,
+    isVideoActive: Boolean,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
@@ -137,6 +137,9 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
+            onVideoClick?.let {
+                PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
+            },
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Bedtime,

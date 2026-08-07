@@ -2752,7 +2752,8 @@ class MusicService :
                     reason: Int,
                 ) {
                     resumePlaybackOnBluetoothConnect =
-                        !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                        !playWhenReady &&
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     if (!playWhenReady &&
                         reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
                         _sleepTimerState.value.stopAfterCurrentSong
@@ -3481,7 +3482,8 @@ class MusicService :
 
         if (player.songQueue.value
                 .getOrNull(index)
-                ?.id != song.id || player.getMediaItemAt(index)?.mediaId != song.id
+                ?.id != song.id ||
+            player.getMediaItemAt(index)?.mediaId != song.id
         ) {
             Timber.tag(TAG).d("discarding resolved resource after queue changed songId=%s index=%d", song.id, index)
             return false

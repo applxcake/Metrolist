@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 
 class MusicPlayerRestoreTest {
     @Test
-    fun failedPausedLoadDoesNotPublishADeadCurrentSong() {
+    fun failedPausedLoadRetainsCurrentSongForRetry() {
         val player = MusicPlayer()
         val song = SongItem("id", "Title", null, emptyList(), null)
 
@@ -25,8 +25,8 @@ class MusicPlayerRestoreTest {
                 ),
             ),
         )
-        assertNull(player.currentSong.value)
-        assertNotNull(player.loadFailure.value)
+        assertNotNull(player.currentSong.value)
+        assertNull(player.loadFailure.value)
 
         player.release()
     }

@@ -1,0 +1,380 @@
+package com.metrolist.shared.playback
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.metrolist.shared.playback.ffmpeg.AudioRenderer
+import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
+import com.metrolist.shared.playback.ffmpeg.Frame
+import com.metrolist.shared.playback.ffmpeg.FrameGrabber
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
+import javax.sound.sampled.AudioFormat
+import kotlin.math.roundToInt
+import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorSpace
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+
+/**
+ * Decodes a YouTube video stream (video + audio) with FFmpegFrameGrabber on the desktop.
+ * Audio is rendered through an [AudioRenderer] from the same demuxer, so the
+ * video frames are naturally synced to the audio clock that is actually heard.
+ *
+ * When the stream has no audio track, falls back to the [positionProvider] master clock.
+ */
+class VideoPlayer(
+    private val onFrame: (ImageBitmap) -> Unit,
+    private val onEnded: () -> Unit = {},
+    private val onSeekLanded: ((Long) -> Unit)? = null,
+) {
+    private var grabber: FFmpegFrameGrabber? = null
+    private var audioRenderer: AudioRenderer? = null
+
+    @Volatile
+    private var isRunning = false
+
+    @Volatile
+    private var isPaused = false
+
+    @Volatile
+    private var pendingSeekMs: Long? = null
+
+    @Volatile
+    private var discardAudioUntilMs: Long? = null
+
+    @Volatile
+    private var positionProvider: () -> Long = { 0L }
+
+    @Volatile
+    private var volume = 1.0f
+
+    private var decodeThread: Thread? = null
+
+    private var targetWidth = 0
+    private var targetHeight = 0
+    
+    @Volatile
+    private var loadJobId = 0L
+
+    /** True when the loaded stream contains its own audio track. */
+    val hasOwnAudio: Boolean
+        get() = audioRenderer != null
+
+    fun load(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        positionProvider: () -> Long,
+    ): Boolean {
+        close()
+        this.positionProvider = positionProvider
+        val currentLoadJobId = System.nanoTime()
+        loadJobId = currentLoadJobId
+        return try {
+            val g =
+                FFmpegFrameGrabber(url).apply {
+                    if (url.startsWith("http://") || url.startsWith("https://")) {
+                        options["reconnect"] = "1"
+                        options["reconnect_streamed"] = "1"
+                        options["reconnect_delay_max"] = "5"
+                        options["timeout"] = "15000000"
+                        options["rw_timeout"] = "15000000"
+                        options["user_agent"] =
+                            headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                                ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                        headers
+                            .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+                            .takeIf { it.isNotEmpty() }
+                            ?.entries
+                            ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
+                            ?.let { options["headers"] = it }
+                        
+                        options["probesize"] = "2000000" // 2MB
+                        options["analyzeduration"] = "2000000" // 2 seconds
+                    }
+                    sampleFormat = AV_SAMPLE_FMT_S16
+                    imageMode = FrameGrabber.ImageMode.COLOR
+                    start()
+                }
+            if (loadJobId != currentLoadJobId) {
+                g.release()
+                return false
+            }
+            if (!g.hasVideo()) {
+                g.release()
+                return false
+            }
+            if (g.hasAudio()) {
+                val audioFormat =
+                    AudioFormat(
+                        g.sampleRate.toFloat(),
+                        16,
+                        g.audioChannels,
+                        true,
+                        false,
+                    )
+                audioRenderer = AudioRenderer(audioFormat).also { it.setVolume(volume) }
+            }
+            val nativeWidth = g.imageWidth
+            val nativeHeight = g.imageHeight
+            val scale = if (nativeHeight > MAX_DECODE_HEIGHT) MAX_DECODE_HEIGHT.toFloat() / nativeHeight else 1f
+            targetWidth = (nativeWidth * scale).roundToInt().coerceAtLeast(2)
+            targetHeight = (nativeHeight * scale).roundToInt().coerceAtLeast(2)
+            g.imageWidth = targetWidth
+            g.imageHeight = targetHeight
+            grabber = g
+            true
+        } catch (e: Exception) {
+            runCatching { close() }
+            false
+        }
+    }
+
+    fun play(startPaused: Boolean = false) {
+        if (decodeThread?.isAlive == true) return
+        val g = grabber ?: return
+        isRunning = true
+        isPaused = startPaused
+        if (!startPaused) {
+            audioRenderer?.resume()
+        } else {
+            audioRenderer?.pause()
+        }
+        decodeThread =
+            Thread {
+                var initialVideoFrameRendered = false
+                try {
+                    if (isRunning) {
+                        val startMs = positionProvider()
+                        if (startMs > INITIAL_SEEK_MIN_MS) {
+                            try {
+                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, true)
+                                onSeekLanded?.invoke(g.timestamp / 1000)
+                            } catch (e: Exception) {
+                                println("[VideoPlayer] Initial seek failed: ${e.message}")
+                            }
+                        }
+                        audioRenderer?.resetPosition(startMs)
+                        discardAudioUntilMs = startMs
+                    }
+                    while (isRunning) {
+                        if (isPaused && initialVideoFrameRendered) {
+                            Thread.sleep(10)
+                            continue
+                        }
+                        val seekTarget = pendingSeekMs
+                        if (seekTarget != null) {
+                            pendingSeekMs = null
+                            try {
+                                g.setTimestamp(seekTarget * 1000, true)
+                                onSeekLanded?.invoke(g.timestamp / 1000)
+                            } catch (e: Exception) {
+                                println("[VideoPlayer] Seek failed: ${e.message}")
+                            }
+                            audioRenderer?.resetPosition(seekTarget)
+                            discardAudioUntilMs = seekTarget
+                            initialVideoFrameRendered = false
+                        }
+                        val frame = g.grabFrame(true, true, true, false, false)
+                        if (frame == null) {
+                            break
+                        }
+                        when {
+                            frame.samples != null && audioRenderer != null -> {
+                                if (!isPaused) writeAudio(frame)
+                            }
+                            frame.image != null -> {
+                                val force = isPaused || !initialVideoFrameRendered
+                                val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
+                                if (rendered) {
+                                    initialVideoFrameRendered = true
+                                }
+                            }
+                        }
+                    }
+                } catch (e: InterruptedException) {
+                    println("[VideoPlayer] Interrupted: ${e.message}")
+                } catch (e: Exception) {
+                    println("[VideoPlayer] Exception in decode loop: ${e.stackTraceToString()}")
+                } finally {
+                    isRunning = false
+                    onEnded()
+                }
+            }.apply {
+                priority = Thread.MAX_PRIORITY
+                name = "VideoDecode-Thread"
+                start()
+            }
+    }
+
+    fun pause() {
+        isPaused = true
+        audioRenderer?.pause()
+    }
+
+    fun resume() {
+        if (decodeThread?.isAlive != true) {
+            play(startPaused = false)
+        } else {
+            audioRenderer?.resume()
+            isPaused = false
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        pendingSeekMs = positionMs.coerceAtLeast(0L)
+    }
+
+    fun isPlaying(): Boolean = isRunning && !isPaused
+
+    fun setVolume(volume: Float) {
+        this.volume = volume.coerceIn(0.0f, 1.0f)
+        audioRenderer?.setVolume(this.volume)
+    }
+
+    fun close() {
+        isRunning = false
+        isPaused = false
+        decodeThread?.interrupt()
+        try {
+            decodeThread?.join(300)
+        } catch (e: InterruptedException) {
+            // Ignored
+        }
+        decodeThread = null
+        runCatching { audioRenderer?.close() }
+        audioRenderer = null
+        val g = grabber
+        grabber = null
+        runCatching { g?.release() }
+        pendingSeekMs = null
+        pixelBuffer = null
+        srcBuffer = null
+    }
+
+    private fun writeAudio(frame: Frame) {
+        val frameMs = frame.timestamp / 1000
+        val discardUntil = discardAudioUntilMs
+        if (discardUntil != null && frameMs < discardUntil) {
+            return
+        }
+
+        val samples = frame.samples ?: return
+        if (samples.isEmpty()) return
+        val renderer = audioRenderer ?: return
+        when (val buffer = samples[0]) {
+            is ShortBuffer -> {
+                val byteArray = ByteArray(buffer.remaining() * 2)
+                ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(buffer)
+                renderer.writePcmData(byteArray)
+            }
+
+            is ByteBuffer -> {
+                val byteArray = ByteArray(buffer.remaining())
+                buffer.get(byteArray)
+                renderer.writePcmData(byteArray)
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun renderVideo(frame: Frame, forceRender: Boolean = false, isInitialFrame: Boolean = false): Boolean {
+        val frameMs = frame.timestamp / 1000
+        val clock = audioClock()
+        if (!forceRender) {
+            if (clock < frameMs - SYNC_AHEAD_ALLOWANCE_MS) {
+                if (!waitForAudioClock(frameMs)) return false
+            }
+            val diff = clock - frameMs
+            if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
+                return false
+            }
+        }
+        val bitmap = toBitmap(frame)
+        if (bitmap == null) {
+            return false
+        }
+        onFrame(bitmap)
+        return true
+    }
+
+    private fun audioClock(): Long {
+        val renderer = audioRenderer
+        return if (renderer != null) {
+            renderer.getPlayedPositionMs()
+        } else {
+            positionProvider()
+        }
+    }
+
+    private fun waitForAudioClock(frameMs: Long): Boolean {
+        var waited = 0L
+        while (isRunning && !isPaused) {
+            if (pendingSeekMs != null) return false
+            if (audioClock() >= frameMs - SYNC_AHEAD_ALLOWANCE_MS) return true
+            if (waited >= MAX_WAIT_MS) return true
+            Thread.sleep(5)
+            waited += 5
+        }
+        return isRunning
+    }
+
+    private var srcBuffer: ByteArray? = null
+    private var pixelBuffer: ByteArray? = null
+
+    private fun toBitmap(frame: Frame): ImageBitmap? {
+        val buffer = frame.image?.get(0) as? ByteBuffer ?: return null
+        val width = frame.imageWidth
+        val height = frame.imageHeight
+        val stride = frame.imageStride
+        if (width <= 0 || height <= 0 || stride <= 0) return null
+        
+        val requiredPixelSize = width * height * 4
+        if (pixelBuffer?.size != requiredPixelSize) {
+            pixelBuffer = ByteArray(requiredPixelSize)
+        }
+        val pixels = pixelBuffer!!
+        
+        buffer.clear()
+        val requiredSrcSize = buffer.remaining()
+        if (srcBuffer == null || srcBuffer!!.size < requiredSrcSize) {
+            srcBuffer = ByteArray(requiredSrcSize)
+        }
+        val srcBytes = srcBuffer!!
+        buffer.get(srcBytes, 0, requiredSrcSize)
+        
+        var dst = 0
+        for (y in 0 until height) {
+            var src = y * stride
+            for (x in 0 until width) {
+                val b = srcBytes[src].toInt() and 0xFF
+                val g = srcBytes[src + 1].toInt() and 0xFF
+                val r = srcBytes[src + 2].toInt() and 0xFF
+                pixels[dst++] = b.toByte()
+                pixels[dst++] = g.toByte()
+                pixels[dst++] = r.toByte()
+                pixels[dst++] = 0xFF.toByte()
+                src += 3
+            }
+        }
+        val image =
+            Image.makeRaster(
+                ImageInfo(width, height, ColorType.N32, ColorAlphaType.PREMUL, ColorSpace.sRGB),
+                pixels,
+                width * 4,
+            )
+        return image.toComposeImageBitmap()
+    }
+
+    private companion object {
+        const val MAX_DECODE_HEIGHT = 720
+        const val SYNC_AHEAD_ALLOWANCE_MS = 40L
+        const val DROP_THRESHOLD_MS = 150L
+        const val MAX_WAIT_MS = 5_000L
+        const val INITIAL_SEEK_MIN_MS = 1_000L
+        const val INITIAL_SEEK_LEAD_MS = 0L
+    }
+}

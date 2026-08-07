@@ -80,6 +80,7 @@ import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.desktop.ui.components.songThumbSize
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
@@ -89,6 +90,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.playlistOccurrenceKey
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -908,10 +910,10 @@ private fun PlaylistTrackRow(
         ) {
             // Album art thumbnail with playing overlay
             Box(
-                modifier = Modifier.size(if (isCompact) 44.dp else 40.dp),
+                modifier = Modifier.songThumbSize(song, if (isCompact) 44.dp else 40.dp),
             ) {
                 AsyncImage(
-                    url = song.thumbnail ?: "",
+                    url = song.previewThumbnailUrl ?: "",
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
                 )
@@ -1093,7 +1095,7 @@ private fun AddSongDialog(
                                     }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AsyncImage(song.thumbnail.orEmpty(), Modifier.size(44.dp), shape = RoundedCornerShape(8.dp))
+                            AsyncImage(song.previewThumbnailUrl.orEmpty(), Modifier.songThumbSize(song, 44.dp), shape = RoundedCornerShape(8.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)

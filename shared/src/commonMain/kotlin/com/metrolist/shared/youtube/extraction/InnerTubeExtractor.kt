@@ -339,6 +339,7 @@ class InnerTubeExtractor(
                 excludedClients = excludedClients,
                 acceptCipherOnlyResponse = allowCipherProcessing,
                 directAudioOnlyClients = !allowCipherProcessing,
+                wantVideo = hints.wantVideo,
             )
         diagnostics.failures += batch.failures
         diagnostics.requestFailures += batch.requestFailures
@@ -372,6 +373,38 @@ class InnerTubeExtractor(
             val allFormats =
                 (streamingData.formats ?: emptyList()) +
                     streamingData.adaptiveFormats
+
+            val isLive = response.videoDetails?.isLiveContent == true
+
+            val hlsManifestUrl = streamingData.hlsManifestUrl?.withPoToken(result.streamingDataPoToken)
+            val hasAnyVideoFormat = allFormats.any { it.width != null }
+            val needsVideoButNoVideoFormats = hints.wantVideo && !hasAnyVideoFormat
+
+            if (!hlsManifestUrl.isNullOrBlank() && (isLive || allFormats.isEmpty() || needsVideoButNoVideoFormats)) {
+                val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+                YtLogger.d(TAG, "extract success HLS videoId=$videoId client=${result.clientName}")
+                return ExtractedStream(
+                    videoId = videoId,
+                    audioUrl = hlsManifestUrl,
+                    videoUrl = hlsManifestUrl,
+                    headers = buildHeaders(result.clientName, result.userAgent),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    contentLengthBytes = null,
+                    itag = 96,
+                    mimeType = "application/x-mpegURL",
+                    codecs = null,
+                    bitrate = null,
+                    sampleRate = null,
+                    clientName = result.clientName,
+                    profileId = result.profileId,
+                    requireBoundedRange = requireBoundedRange,
+                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                    playbackTrackingUrl = playbackTrackingUrl,
+                    streamDiagnostics = diagnostics.snapshot(),
+                )
+            }
+
             val directAudioItags =
                 allFormats
                     .asSequence()
@@ -391,17 +424,22 @@ class InnerTubeExtractor(
                         (it.itag in directAudioItags)
                 }
             val directFastPathCandidate = selectBestAudioFormat(directAudioFormats, audioQuality)
-            if (directFastPathCandidate != null) {
+            val wantVideo = hints.wantVideo
+            val directVideoFormats =
+                if (wantVideo) allFormats.filter { it.width != null && !it.url.isNullOrBlank() } else emptyList()
+            val directFastPathVideo = selectBestVideoFormat(directVideoFormats)
+            if (directFastPathCandidate != null && (!wantVideo || directFastPathVideo != null)) {
                 val directUrl = directFastPathCandidate.url.orEmpty().withPoToken(result.streamingDataPoToken)
-                // Fast path: if the selected direct URL is already playback-ready, skip cipher/ejs work.
-                if (!directUrl.contains("&n=") && !directUrl.contains("?n=")) {
+                val directVideoUrl = directFastPathVideo?.url?.withPoToken(result.streamingDataPoToken)
+                // Fast path: if the selected URLs are already playback-ready, skip cipher/ejs work.
+                if (!directUrl.hasNParameter() && directVideoUrl?.hasNParameter() != true) {
                     val expireSeconds = extractExpire(directUrl)
                     val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
                     val requireBoundedRange = shouldUseBoundedRange(result.clientName)
                     val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
                     YtLogger.d(
                         TAG,
-                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} channels=${directFastPathCandidate.audioChannels} sampleRate=${directFastPathCandidate.audioSampleRate} loudnessDb=${directFastPathCandidate.loudnessDb} selectedDirectUrl=true profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} channels=${directFastPathCandidate.audioChannels} sampleRate=${directFastPathCandidate.audioSampleRate} loudnessDb=${directFastPathCandidate.loudnessDb} videoItag=${directFastPathVideo?.itag ?: "none"} selectedDirectUrl=true profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
                     )
 
                     return ExtractedStream(
@@ -426,6 +464,14 @@ class InnerTubeExtractor(
                         rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                         playbackTrackingUrl = playbackTrackingUrl,
                         streamDiagnostics = diagnostics.snapshot(),
+                        videoUrl = directVideoUrl,
+                        videoWidth = directFastPathVideo?.width,
+                        videoHeight = directFastPathVideo?.height,
+                        videoMimeType = directFastPathVideo?.mimeType?.substringBefore(";")?.trim(),
+                        videoCodecs = directFastPathVideo?.mimeType?.extractCodecs(),
+                        videoBitrate = directFastPathVideo?.bitrate,
+                        videoItag = directFastPathVideo?.itag,
+                        videoContentLengthBytes = directFastPathVideo?.contentLength,
                     )
                 }
             }
@@ -447,9 +493,21 @@ class InnerTubeExtractor(
                     playerUrl = playerConfig.playerUrl,
                     formats = formatsForCipher,
                 )
+            val rawVideoFormats = if (hints.wantVideo) allFormats.filter { it.width != null } else emptyList()
+            val preferredRawVideoFormat = selectBestVideoFormat(rawVideoFormats, requireUrl = false)
+            val processedVideoFormat =
+                if (preferredRawVideoFormat != null) {
+                    cipherService
+                        .processFormats(
+                            playerUrl = playerConfig.playerUrl,
+                            formats = listOf(preferredRawVideoFormat),
+                        ).firstOrNull { !it.url.isNullOrBlank() }
+                } else {
+                    null
+                }
             YtLogger.d(
                 TAG,
-                "cipher processed videoId=$videoId client=${result.clientName} requested=${formatsForCipher.size}/${rawAudioFormats.size} processed=${processedFormats.size} elapsed=${Clock.System.now().toEpochMilliseconds() - cipherStart}ms",
+                "cipher processed videoId=$videoId client=${result.clientName} requested=${formatsForCipher.size}/${rawAudioFormats.size} processed=${processedFormats.size} videoRequested=${preferredRawVideoFormat != null} videoProcessed=${processedVideoFormat != null} elapsed=${Clock.System.now().toEpochMilliseconds() - cipherStart}ms",
             )
 
             var audioFormats = processedFormats
@@ -503,6 +561,7 @@ class InnerTubeExtractor(
                 )
                 continue
             }
+            val videoUrl = processedVideoFormat?.url?.withPoToken(result.streamingDataPoToken)
             val expireSeconds = extractExpire(url)
             val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
             val requireBoundedRange = shouldUseBoundedRange(result.clientName)
@@ -510,7 +569,7 @@ class InnerTubeExtractor(
             val selectedDirectUrl = audioFormat.itag in directAudioItags
             YtLogger.d(
                 TAG,
-                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} channels=${audioFormat.audioChannels} sampleRate=${audioFormat.audioSampleRate} loudnessDb=${audioFormat.loudnessDb} selectedDirectUrl=$selectedDirectUrl profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} channels=${audioFormat.audioChannels} sampleRate=${audioFormat.audioSampleRate} loudnessDb=${audioFormat.loudnessDb} videoItag=${processedVideoFormat?.itag ?: "none"} selectedDirectUrl=$selectedDirectUrl profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
             )
 
             return ExtractedStream(
@@ -535,7 +594,45 @@ class InnerTubeExtractor(
                 rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                 playbackTrackingUrl = playbackTrackingUrl,
                 streamDiagnostics = diagnostics.snapshot(),
+                videoUrl = videoUrl,
+                videoWidth = processedVideoFormat?.width,
+                videoHeight = processedVideoFormat?.height,
+                videoMimeType = processedVideoFormat?.mimeType?.substringBefore(";")?.trim(),
+                videoCodecs = processedVideoFormat?.mimeType?.extractCodecs(),
+                videoBitrate = processedVideoFormat?.bitrate,
+                videoItag = processedVideoFormat?.itag,
+                videoContentLengthBytes = processedVideoFormat?.contentLength,
             )
+        }
+
+        // Fallback to HLS if no playable direct URLs were found across all clients
+        val fallbackResult = results.firstOrNull { it.response.streamingData?.hlsManifestUrl != null }
+        if (fallbackResult != null) {
+            val hlsManifestUrl = fallbackResult.response.streamingData?.hlsManifestUrl?.withPoToken(fallbackResult.streamingDataPoToken)
+            if (!hlsManifestUrl.isNullOrBlank()) {
+                val requireBoundedRange = shouldUseBoundedRange(fallbackResult.clientName)
+                YtLogger.d(TAG, "extract success HLS fallback videoId=$videoId client=${fallbackResult.clientName}")
+                return ExtractedStream(
+                    videoId = videoId,
+                    audioUrl = hlsManifestUrl,
+                    videoUrl = hlsManifestUrl,
+                    headers = buildHeaders(fallbackResult.clientName, fallbackResult.userAgent),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    contentLengthBytes = null,
+                    itag = 96,
+                    mimeType = "application/x-mpegURL",
+                    codecs = null,
+                    bitrate = null,
+                    sampleRate = null,
+                    clientName = fallbackResult.clientName,
+                    profileId = fallbackResult.profileId,
+                    requireBoundedRange = requireBoundedRange,
+                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                    playbackTrackingUrl = fallbackResult.response.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
+                    streamDiagnostics = diagnostics.snapshot(),
+                )
+            }
         }
 
         YtLogger.d(TAG, "extract failed all playable client candidates produced no usable audio videoId=$videoId")
@@ -560,6 +657,9 @@ class InnerTubeExtractor(
         val match = Regex("[?&]expire=([0-9]+)").find(url)
         return match?.groupValues?.get(1)?.toLongOrNull()
     }
+
+    private fun String.hasNParameter(): Boolean =
+        contains("&n=") || contains("?n=")
 
     private fun buildHeaders(
         clientName: String,
@@ -609,7 +709,7 @@ class InnerTubeExtractor(
     private fun String.withPoToken(poToken: String?): String {
         if (poToken.isNullOrBlank() || contains("&pot=") || contains("?pot=")) return this
         val separator = if ('?' in this) "&" else "?"
-        return "$this${separator}pot=${poToken.replace("=", "%3D")}"
+        return "$this${separator}pot=${poToken.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")}"
     }
 
     private fun String.extractCodecs(): String? = Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)

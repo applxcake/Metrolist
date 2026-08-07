@@ -372,6 +372,7 @@ fun WindowScope.App(
                     )
                 }
             }
+            com.metrolist.desktop.ui.components.VideoFullscreenOverlay(colorScheme)
             if (UiState.isRefreshingApp) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

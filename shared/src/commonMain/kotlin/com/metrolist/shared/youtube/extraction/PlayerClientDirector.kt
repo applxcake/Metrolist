@@ -39,6 +39,7 @@ class PlayerClientDirector(
         excludedClients: Set<String> = emptySet(),
         acceptCipherOnlyResponse: Boolean = false,
         directAudioOnlyClients: Boolean = false,
+        wantVideo: Boolean = false,
     ): PlayerResponseBatch {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val initialSession = innerTube.sessionSnapshot()
@@ -123,7 +124,9 @@ class PlayerClientDirector(
                 }
                 playableResults += result
 
-                if (hasPlaybackReadyDirectAudioUrl(attempt.response)) {
+                if (hasPlaybackReadyDirectAudioUrl(attempt.response) &&
+                    (!wantVideo || hasPlaybackReadyDirectVideoUrl(attempt.response))
+                ) {
                     YtLogger.d(
                         TAG,
                         "client=${client.clientName} yielded playback-ready direct audio URL poTokenUsed=${attempt.usedPoToken}",
@@ -425,6 +428,17 @@ class PlayerClientDirector(
         return allFormats.any { format ->
             val url = format.url
             format.isAudio &&
+                !url.isNullOrBlank() &&
+                !url.hasNParameter()
+        }
+    }
+
+    private fun hasPlaybackReadyDirectVideoUrl(response: PlayerResponse): Boolean {
+        val streamingData = response.streamingData ?: return false
+        val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
+        return allFormats.any { format ->
+            val url = format.url
+            format.width != null &&
                 !url.isNullOrBlank() &&
                 !url.hasNParameter()
         }

@@ -84,9 +84,8 @@ actual class MusicPlayer actual constructor() {
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = null
-        if (audioPlayer.loadFile(url)) {
-            _currentSong.value = song
-        } else {
+        _currentSong.value = song
+        if (!audioPlayer.loadFile(url)) {
             reportPrepareFailure()
         }
     }
@@ -98,10 +97,11 @@ actual class MusicPlayer actual constructor() {
         cancelNext()
         _loadError.value = null
         _loadFailure.value = null
+        _currentPosition.value = 0L
+        _duration.value = 0L
         currentPlaybackResource = resource
-        if (audioPlayer.loadFile(resource.url, resource.headers)) {
-            _currentSong.value = song
-        } else {
+        _currentSong.value = song
+        if (!audioPlayer.loadFile(resource.url, resource.headers)) {
             reportPrepareFailure()
         }
     }
@@ -114,9 +114,11 @@ actual class MusicPlayer actual constructor() {
         cancelNext()
         _loadError.value = null
         _loadFailure.value = null
+        _currentPosition.value = 0L
+        _duration.value = 0L
         currentPlaybackResource = resource
+        _currentSong.value = song
         return if (audioPlayer.prepareFile(resource.url, resource.headers, startPaused = true)) {
-            _currentSong.value = song
             true
         } else {
             reportPrepareFailure()
@@ -220,14 +222,18 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
+    fun attachPlaybackResource(resource: PlaybackResource) {
+        currentPlaybackResource = resource
+    }
+
     private fun reportPrepareFailure() {
-        currentPlaybackResource = null
-        _currentSong.value = null
-        _loadError.value = "Unable to prepare audio"
-        _loadFailure.value =
-            DesktopPlaybackFailure(
-                stage = "audio_prepare",
-                message = "Unable to prepare audio",
+        scope.launch {
+            _streamFailure.emit(
+                DesktopPlaybackFailure(
+                    stage = "audio_prepare",
+                    message = "Unable to prepare audio",
+                )
             )
+        }
     }
 }

@@ -33,7 +33,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 46
+const val DATABASE_VERSION = 47
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -103,6 +103,11 @@ internal val MIGRATION_45_46_SQL =
               SELECT 1 FROM playlist_song_map WHERE playlistId = playlist.id
           )
         """.trimIndent(),
+    )
+
+internal val MIGRATION_46_47_SQL =
+    listOf(
+        "ALTER TABLE speed_dial ADD COLUMN musicVideoType TEXT",
     )
 
 @Database(

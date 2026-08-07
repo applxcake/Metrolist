@@ -183,7 +183,7 @@ private fun WindowsHelperContent(
                             ?: java.io.File("src/desktopMain/resources/windows/$helperExeName")
                     }
 
-                if (helperExe == null || !helperExe.exists()) {
+                if (!helperExe.exists()) {
                     status = "Error: Helper not found. Searched in resources and fallback paths."
                     isRunning = false
                     return@launch

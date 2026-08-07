@@ -6,6 +6,7 @@ import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
 import com.metrolist.shared.youtube.extraction.PlayerClientDirector
 import com.metrolist.shared.youtube.extraction.StreamExtractor
@@ -56,6 +57,8 @@ val sharedModule =
         }
 
         single<StreamResolver> { DefaultStreamResolver(get(), get()) }
+
+        single<MusicVideoResolver> { MusicVideoResolver() }
 
         single { com.metrolist.shared.state.GlobalYouTube.repository }
         single<YouTubeLyricsApi> { InnerTubeLyricsApi(get()) }

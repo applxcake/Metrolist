@@ -228,11 +228,25 @@ data class SearchSuggestions(
 )
 
 // Filtering extensions for search results
+const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
+const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
+
 val SongItem.isVideoSong: Boolean
     get() {
         val type = musicVideoType?.uppercase().orEmpty()
-        return type.contains("OMV") || type.contains("UGC") || type == "MUSIC_VIDEO_TYPE_VIDEO"
+        return type.contains("OMV") || type.contains("UGC") || type == MUSIC_VIDEO_TYPE_VIDEO
     }
+
+val SongItem.isOfficialMusicVideo: Boolean
+    get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
+
+/** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
+val SongItem.previewThumbnailUrl: String?
+    get() = if (isVideoSong && id.isNotBlank()) "https://i.ytimg.com/vi/$id/hqdefault.jpg" else thumbnail
+
+/** Aspect ratio for preview cards/lists: 16:9 for video songs, 1:1 otherwise. */
+val SongItem.previewAspectRatio: Float
+    get() = if (isVideoSong) 16f / 9f else 1f
 
 val YTItem.isPodcast: Boolean
     get() =

@@ -24,6 +24,7 @@ local.properties
 *.so.*
 *.dylib
 *.class
+bin/
 
 # Native libraries
 !external/*.dll
@@ -65,3 +66,4 @@ metro-wv2-helper/obj/
 .codeium
 .opencode
 Screenshot_*.png
+HANDOFF.md

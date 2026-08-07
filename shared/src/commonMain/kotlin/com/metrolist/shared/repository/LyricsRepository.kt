@@ -73,7 +73,8 @@ class LyricsRepository(
         var bestResult = cachedResult
         var bestQuality = cachedResult?.let { lyricsQuality(it.lyrics) } ?: LYRICS_QUALITY_EMPTY
 
-        suspend fun tryProvider(provider: LyricsProvider) {
+        for (provider in upstream) {
+            currentCoroutineContext().ensureActive()
             try {
                 val result =
                     lyricsClient.getLyrics(
@@ -94,11 +95,6 @@ class LyricsRepository(
                 }
             } catch (_: Exception) {
             }
-        }
-
-        for (provider in upstream) {
-            currentCoroutineContext().ensureActive()
-            tryProvider(provider)
             currentCoroutineContext().ensureActive()
             if (bestQuality == LYRICS_QUALITY_WORD_SYNCED) break
         }

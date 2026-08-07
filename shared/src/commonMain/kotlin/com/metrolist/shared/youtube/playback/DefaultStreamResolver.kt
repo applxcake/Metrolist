@@ -291,7 +291,8 @@ class DefaultStreamResolver(
             )
         YtLogger.d(
             TAG,
-            "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
+            "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
+                "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
         )
         return stream.toPlaybackResource(videoId)
     }
@@ -342,5 +343,13 @@ class DefaultStreamResolver(
             rangeChunkSizeBytes = rangeChunkSizeBytes,
             playbackTrackingUrl = playbackTrackingUrl,
             streamDiagnostics = streamDiagnostics,
+            videoUrl = videoUrl,
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+            videoMimeType = videoMimeType,
+            videoCodecs = videoCodecs,
+            videoBitrate = videoBitrate,
+            videoItag = videoItag,
+            videoContentLengthBytes = videoContentLengthBytes,
         )
 }

@@ -85,21 +85,48 @@ class AudioRenderer(
         return result
     }
 
+    @Volatile
+    private var positionAnchorMediaMs = 0L
+
+    @Volatile
+    private var positionAnchorLineFrame = 0L
+
+    fun resetPosition(mediaMs: Long) {
+        positionAnchorMediaMs = mediaMs
+        positionAnchorLineFrame = line.getLongFramePosition()
+    }
+
+    /**
+     * Milliseconds of audio actually played through the line since [mediaMs] was anchored.
+     */
+    fun getPlayedPositionMs(): Long {
+        val sampleRate = audioFormat.sampleRate
+        return if (line.isOpen && sampleRate > 0f) {
+            positionAnchorMediaMs + (line.getLongFramePosition() - positionAnchorLineFrame) * 1000L / sampleRate.toLong()
+        } else {
+            0L
+        }
+    }
+
     fun pause() {
         synchronized(safeLock) {
             isPlaying = false
             if (line.isOpen && line.isActive) {
-                line.stop()
+                try {
+                    line.stop()
+                } catch (_: Exception) {}
             }
         }
     }
 
     fun resume() {
         synchronized(safeLock) {
-            if (line.isOpen && !line.isActive) {
-                line.start()
-            }
             isPlaying = true
+            if (line.isOpen && !line.isActive) {
+                try {
+                    line.start()
+                } catch (_: Exception) {}
+            }
         }
     }
 

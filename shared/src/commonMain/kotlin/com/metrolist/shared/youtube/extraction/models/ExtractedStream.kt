@@ -21,4 +21,12 @@ data class ExtractedStream(
     val rangeChunkSizeBytes: Long,
     val playbackTrackingUrl: String? = null,
     val streamDiagnostics: StreamDiagnostics? = null,
+    val videoUrl: String? = null,
+    val videoWidth: Int? = null,
+    val videoHeight: Int? = null,
+    val videoMimeType: String? = null,
+    val videoCodecs: String? = null,
+    val videoBitrate: Int? = null,
+    val videoItag: Int? = null,
+    val videoContentLengthBytes: Long? = null,
 )

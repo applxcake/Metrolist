@@ -1,0 +1,492 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+package com.metrolist.desktop.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.ui.layouts.LayoutConstants
+import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
+import com.metrolist.shared.ui.components.PlayerLikeShareButtons
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
+
+@Composable
+fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
+    val visible = UiState.showVideoFullscreen && PlayerState.currentTrack != null
+    var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(220)),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            val availableWidth = maxWidth
+            
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Video Area is now on the left (weight 1f)
+                val interactionSource = remember { MutableInteractionSource() }
+                val isHovered by interactionSource.collectIsHoveredAsState()
+
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().hoverable(interactionSource)) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val frame = PlayerState.videoFrame
+                        when {
+                            frame != null -> {
+                                Image(
+                                    bitmap = frame,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable { PlayerState.togglePlay() },
+                                )
+                            }
+                            PlayerState.isVideoResolving -> {
+                                CircularProgressIndicator(color = Color.White)
+                            }
+                            else -> {
+                                AsyncImage(
+                                    url = PlayerState.currentTrack?.previewThumbnailUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        
+                        // Play controls over the video, visible only on hover
+                        HoverablePlayControls(isHovered = isHovered)
+                    }
+
+                    FullscreenVideoControls(
+                        colorScheme = colorScheme,
+                        showQueue = showQueue,
+                        onQueueClick = { showQueue = !showQueue },
+                        showLyrics = showLyrics,
+                        onLyricsClick = { showLyrics = !showLyrics },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+
+                // Right-side Drawers
+                val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
+                val preferredWidth = if (widthClass < 600) 320.dp else if (widthClass < 840) 360.dp else 420.dp
+                val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
+                
+                val queueDrawerWidth = if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+                    availableWidth.coerceAtLeast(320.dp)
+                } else {
+                    minOf(preferredWidth, if (showQueue && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+                }
+                val animatedQueueWidth by animateDpAsState(
+                    targetValue = queueDrawerWidth,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                    label = "queueWidth"
+                )
+
+                AnimatedVisibility(
+                    visible = showQueue,
+                    modifier = Modifier.fillMaxHeight(),
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                    ) + slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                    ) + fadeIn(),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
+                    ) + slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
+                    ) + fadeOut()
+                ) {
+                    Surface(
+                        modifier = Modifier.width(animatedQueueWidth).fillMaxHeight(),
+                        shape = RectangleShape,
+                        color = colorScheme.surfaceContainer,
+                        tonalElevation = 2.dp,
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Queue",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface
+                                )
+                                IconButton(onClick = { showQueue = false }) {
+                                    Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            QueueContent(colorScheme)
+                        }
+                    }
+                }
+
+                val lyricsDrawerWidth = if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+                    availableWidth.coerceAtLeast(320.dp)
+                } else {
+                    minOf(preferredWidth, if (showLyrics && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+                }
+                val animatedLyricsWidth by animateDpAsState(
+                    targetValue = lyricsDrawerWidth,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                    label = "lyricsWidth"
+                )
+
+                AnimatedVisibility(
+                    visible = showLyrics,
+                    modifier = Modifier.fillMaxHeight(),
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                    ) + slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                    ) + fadeIn(),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
+                    ) + slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
+                    ) + fadeOut()
+                ) {
+                    Surface(
+                        modifier = Modifier.width(animatedLyricsWidth).fillMaxHeight(),
+                        shape = RectangleShape,
+                        color = colorScheme.surfaceContainer,
+                        tonalElevation = 2.dp,
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Lyrics",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface
+                                )
+                                IconButton(onClick = { showLyrics = false }) {
+                                    Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            val lyricsRaw = LyricsState.currentLyrics ?: ""
+                            val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
+                            val enrichedLyrics = LyricsState.currentLyricsEntries
+                            val lyrics = remember(lyricsDoc, enrichedLyrics) {
+                                enrichedLyrics.ifEmpty {
+                                    lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw)
+                                }
+                            }
+                            var isSelectionMode by remember { mutableStateOf(false) }
+                            val selectedIndices = remember { mutableStateListOf<Int>() }
+                            val durationMs = PlayerState.player.duration.collectAsState(0L).value
+                            val playerPos = (PlayerState.progress * durationMs).toLong()
+
+                            LyricsView(
+                                noLyricsText = "No lyrics for this track",
+                                autoScrollText = "Auto scroll",
+                                lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+                                lyrics = lyrics,
+                                agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
+                                provider = LyricsState.currentLyricsProvider,
+                                currentPosition = playerPos,
+                                timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+                                isPlaying = PlayerState.isPlaying,
+                                onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
+                                isLoading = LyricsState.isLyricsLoading,
+                                onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
+                                songId = PlayerState.currentTrack?.id,
+                                isSelectionMode = isSelectionMode,
+                                selectedIndices = selectedIndices.toSet(),
+                                onToggleSelection = { idx ->
+                                    if (selectedIndices.contains(idx)) {
+                                        selectedIndices.remove(idx)
+                                        if (selectedIndices.isEmpty()) isSelectionMode = false
+                                    } else {
+                                        selectedIndices.add(idx)
+                                    }
+                                },
+                                textColor = colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoverablePlayControls(isHovered: Boolean) {
+    AnimatedVisibility(
+        visible = isHovered,
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(200))
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+            PlayerPrimaryControls(
+                isPlaying = PlayerState.isPlaying,
+                playText = "Play",
+                pauseText = "Pause",
+                onSkipPrevious = { PlayerState.skipPrevious() },
+                onTogglePlay = { PlayerState.togglePlay() },
+                onSkipNext = { PlayerState.skipNext() },
+                modifier = Modifier.widthIn(max = 280.dp),
+                buttonHeight = 64.dp,
+                showLabels = false,
+                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FullscreenVideoControls(
+    colorScheme: androidx.compose.material3.ColorScheme,
+    showQueue: Boolean,
+    onQueueClick: () -> Unit,
+    showLyrics: Boolean,
+    onLyricsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isDragging by remember { mutableStateOf(false) }
+    var dragProgress by remember { mutableStateOf(0f) }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RectangleShape,
+        color = Color.Black.copy(alpha = 0.6f),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            // Slider Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                val duration by PlayerState.player.duration.collectAsState(0L)
+                val currentProgress = if (isDragging) dragProgress else PlayerState.progress
+                Text(
+                    formatDuration((currentProgress * duration).toLong()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+                Slider(
+                    value = currentProgress,
+                    onValueChange = { 
+                        isDragging = true
+                        dragProgress = it
+                    },
+                    onValueChangeFinished = {
+                        isDragging = false
+                        PlayerState.seekTo(dragProgress)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    formatDuration(duration),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = TextAlign.End,
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Controls Row
+            Row(
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Left: Info
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val track = PlayerState.currentTrack
+                    if (track != null) {
+                        AsyncImage(
+                            url = track.previewThumbnailUrl,
+                            contentDescription = "Thumbnail",
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                track.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp)
+                            )
+                            Row(
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                track.artists.forEachIndexed { idx, artist ->
+                                    Text(
+                                        artist.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable(
+                                            enabled = artist.id != null,
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() }
+                                        ) {
+                                            artist.id?.let {
+                                                UiState.showVideoFullscreen = false
+                                                com.metrolist.desktop.state.ArtistState.fetchArtistData(it)
+                                            }
+                                        }
+                                    )
+                                    if (idx < track.artists.lastIndex) {
+                                        Text(
+                                            ", ",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        val isLiked = PlayerState.isLiked(track.id)
+                        PlayerLikeShareButtons(
+                            isLiked = isLiked,
+                            onLikeClick = { PlayerState.toggleLike(track) },
+                            onShareClick = {
+                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                            },
+                        )
+                    }
+                }
+
+                // Center: Empty (controls are now over the video)
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Right: Actions
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    PlayerConnectedButtonGroup(
+                        onQueueClick = onQueueClick,
+                        onLyricsClick = onLyricsClick,
+                        isLyricsActive = showLyrics,
+                        isQueueActive = showQueue,
+                        modifier = Modifier,
+                        compact = false,
+                        volume = PlayerState.volume,
+                        onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                        onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
+                        showMiniplayer = PlayerState.showMiniplayer,
+                        onFullscreenClick = { UiState.showVideoFullscreen = false },
+                        isFullscreen = true,
+                        onShuffleClick = { PlayerState.toggleShuffle() },
+                        isShuffled = PlayerState.shuffleEnabled,
+                        onRepeatClick = {
+                            PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
+                        },
+                        repeatMode = PlayerState.repeatMode,
+                        onSleepTimerClick = null,
+                        isSleepTimerActive = false,
+                        sleepTimerProgress = null,
+                        sleepTimerContentDescription = null,
+                        onVideoClick = null,
+                        isVideoActive = true,
+                    )
+                }
+            }
+        }
+    }
+}

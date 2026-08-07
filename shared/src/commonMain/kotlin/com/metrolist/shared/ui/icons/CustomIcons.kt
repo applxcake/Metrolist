@@ -18,3 +18,17 @@ val PictureInPictureIcon: ImageVector by lazy {
         pathData = "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Zm280-40h320v-240H440v240Zm80-80v-80h160v80H520Z",
     )
 }
+
+val VideocamIcon: ImageVector by lazy {
+    materialSymbol(
+        name = "Videocam",
+        pathData = "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l160-160v440L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z",
+    )
+}
+
+val MovieIcon: ImageVector by lazy {
+    materialSymbol(
+        name = "Movie",
+        pathData = "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm240-120 240-120-240-120v240ZM160-240v-480 480Z",
+    )
+}

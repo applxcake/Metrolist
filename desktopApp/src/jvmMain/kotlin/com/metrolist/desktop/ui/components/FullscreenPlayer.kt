@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -181,7 +182,7 @@ fun FullscreenPlayerView(
                 PlayerBackgroundStyle.BLURRED_ARTWORK -> {
                     Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
                         AsyncImage(
-                            url = currentTrack?.thumbnail ?: "",
+                            url = currentTrack?.previewThumbnailUrl ?: "",
                             modifier = Modifier.fillMaxSize(),
                             extractColor = true,
                             contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -195,7 +196,7 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.LIQUID -> {
-                    LiquidBackground(artworkUrl = currentTrack?.thumbnail)
+                    LiquidBackground(artworkUrl = currentTrack?.previewThumbnailUrl)
                     content()
                     if (!OsUtil.isWindows) {
                         closeButton()

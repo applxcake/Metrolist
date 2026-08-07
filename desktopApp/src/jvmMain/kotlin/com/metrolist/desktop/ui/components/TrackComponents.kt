@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.ArtistState
@@ -78,12 +79,19 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+
+/** Square list/card thumbnail size, or 16:9 for video songs. */
+fun Modifier.songThumbSize(song: SongItem?, squareSize: Dp): Modifier =
+    if (song?.isVideoSong == true) size(squareSize * 16f / 9f, squareSize) else size(squareSize)
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -242,6 +250,10 @@ fun YTGridItem(
             item.thumbnail
         }
 
+    val song = item as? SongItem
+    val previewThumbnail = song?.previewThumbnailUrl ?: thumbnail
+    val previewAspect = song?.previewAspectRatio ?: 1f
+
     if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, ArtistState.artistIconSource) {
             if (DiscordRpcState.artistIconCache[item.id] == null) {
@@ -267,8 +279,8 @@ fun YTGridItem(
         ) {
             Box {
                 AsyncImage(
-                    url = thumbnail ?: "",
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).shadow(8.dp, shape),
+                    url = previewThumbnail ?: "",
+                    modifier = Modifier.fillMaxWidth().aspectRatio(previewAspect).shadow(8.dp, shape),
                     shape = shape,
                 )
                 if (isCurrentTrack) {
@@ -589,6 +601,15 @@ fun YTListItem(
             item.thumbnail
         }
 
+    val song = item as? SongItem
+    val previewThumbnail = song?.previewThumbnailUrl ?: thumbnail
+    val listThumbnailModifier =
+        if (song?.isVideoSong == true) {
+            Modifier.size(ListThumbnailSize * (16f / 9f), ListThumbnailSize)
+        } else {
+            Modifier.size(ListThumbnailSize)
+        }
+
     if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, ArtistState.artistIconSource) {
             if (DiscordRpcState.artistIconCache[item.id] == null) {
@@ -613,7 +634,7 @@ fun YTListItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                AsyncImage(url = thumbnail ?: "", modifier = Modifier.size(ListThumbnailSize), shape = shape)
+                AsyncImage(url = previewThumbnail ?: "", modifier = listThumbnailModifier, shape = shape)
                 if (isCurrentTrack) {
                     Box(
                         modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = 0.4f)),

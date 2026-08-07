@@ -26,4 +26,6 @@ expect fun PlayerConnectedButtonGroup(
     isSleepTimerActive: Boolean = false,
     sleepTimerProgress: Float? = null,
     sleepTimerContentDescription: String? = null,
+    onVideoClick: (() -> Unit)? = null,
+    isVideoActive: Boolean = false,
 )

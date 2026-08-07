@@ -154,6 +154,7 @@ class ExoMusicPlayer {
     private var crossfadeFactor = 1f
     private var sleepTimerGain = 1f
     private var playbackGeneration = 0L
+    private var isVideoViewerActive = false
     val currentPlaybackGeneration: Long get() = playbackGeneration
     private var initialBufferRecoveryJob: Job? = null
     private var crossfadeJob: Job? = null
@@ -570,6 +571,15 @@ class ExoMusicPlayer {
         requestedVolume = (level / 100f).coerceIn(0f, 1f)
         applyEffectiveVolume()
         applyOutgoingCrossfadeVolume()
+    }
+
+    fun setVideoViewerActive(active: Boolean) {
+        isVideoViewerActive = active
+        if (active) {
+            exoPlayer?.volume = 0f
+        } else {
+            applyEffectiveVolume()
+        }
     }
 
     fun setSleepTimerGain(gain: Float) {

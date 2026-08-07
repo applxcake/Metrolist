@@ -116,6 +116,8 @@ import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -411,7 +413,7 @@ fun LyricsDrawer(
 }
 
 @Composable
-private fun QueueContent(colorScheme: ColorScheme) {
+fun QueueContent(colorScheme: ColorScheme) {
     val queueItems by PlayerState.queue.items.collectAsState()
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
     val upNext =
@@ -614,11 +616,13 @@ internal fun QueueListItem(
 
                 // Thumbnail
                 AsyncImage(
-                    url = song.thumbnail ?: "",
+                    url = song.previewThumbnailUrl ?: "",
                     modifier =
                         Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                            .size(
+                                if (song.isVideoSong) 48.dp * (16f / 9f) else 48.dp,
+                                48.dp,
+                            ).clip(RoundedCornerShape(8.dp)),
                 )
 
                 Spacer(Modifier.width(12.dp))
@@ -1091,8 +1095,8 @@ fun StandardBottomPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
-                            url = PlayerState.currentTrack?.thumbnail ?: "",
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                            url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                            modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
                             extractColor = true,
                             contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                         )
@@ -1260,8 +1264,8 @@ fun StandardBottomPlayer(
                             horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
                         ) {
                             AsyncImage(
-                                url = PlayerState.currentTrack?.thumbnail ?: "",
-                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                                modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
                                 extractColor = true,
                                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                             )
@@ -1411,6 +1415,12 @@ fun StandardBottomPlayer(
                                 PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
                             },
                             repeatMode = PlayerState.repeatMode,
+                            onVideoClick = if (PlayerState.isVideoAvailable) {
+                                { PlayerState.toggleVideoViewer() }
+                            } else {
+                                null
+                            },
+                            isVideoActive = UiState.showVideoViewer,
                         )
 
                         Spacer(Modifier.width(8.dp))

@@ -355,7 +355,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     val minButtonRect = remember { mutableStateOf(Rect.Zero) }
     val closeButtonRect = remember { mutableStateOf(Rect.Zero) }
     val captionBarRect = remember { mutableStateOf(Rect.Zero) }
-    val layoutHitTestOwner = rememberLayoutHitTestOwner()
+    val layoutHitTestOwner = rememberLayoutHitTestOwner(window)
     val contentPaddingInset = remember { MutableWindowInsets() }
 
     val isFullscreen = remember { derivedStateOf { PlayerState.isExpanded } }

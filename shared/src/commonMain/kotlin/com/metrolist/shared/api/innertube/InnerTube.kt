@@ -24,6 +24,7 @@ import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.headers
@@ -489,6 +490,7 @@ class InnerTube(
                                 },
                             contentCheckOk = true,
                             racyCheckOk = true,
+                            videoCheckOk = true,
                         ),
                     )
                     userAgent(client.userAgent)
@@ -764,6 +766,10 @@ class InnerTube(
         val uploadUrl = startResponse.headers["X-Goog-Upload-URL"] ?: error("Missing upload session URL")
         return executeRequest(operation = "uploadSong:finalize", retryTransientFailures = false, requireSuccess = false) {
             httpClient.post(uploadUrl) {
+                timeout {
+                    requestTimeoutMillis = 600_000L
+                    socketTimeoutMillis = 600_000L
+                }
                 uploadAuthHeaders(requestSession)
                 contentType(ContentType.Application.OctetStream)
                 header("X-Goog-Upload-Command", "upload, finalize")

@@ -113,6 +113,7 @@ import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -564,9 +565,9 @@ fun WindowScope.TopBarWithPlayer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                                    Box(modifier = Modifier.songThumbSize(currentTrack, 32.dp).clip(RoundedCornerShape(8.dp))) {
                                         AsyncImage(
-                                            url = currentTrack.thumbnail ?: "",
+                                            url = currentTrack.previewThumbnailUrl ?: "",
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }

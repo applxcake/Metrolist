@@ -24,6 +24,8 @@ data class PlayerResponse(
         val formats: List<Format>? = null,
         val adaptiveFormats: List<Format> = emptyList(),
         val expiresInSeconds: Int? = null,
+        val hlsManifestUrl: String? = null,
+        val dashManifestUrl: String? = null,
     ) {
         @Serializable
         data class Format(
@@ -59,6 +61,7 @@ data class PlayerResponse(
         val musicVideoType: String? = null,
         val viewCount: String? = null,
         val thumbnail: Thumbnails? = null,
+        val isLiveContent: Boolean? = null,
     )
 
     @Serializable

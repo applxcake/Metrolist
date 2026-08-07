@@ -1,0 +1,375 @@
+package com.metrolist.shared.api.musicvideo
+
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class MusicVideoMatcherTest {
+
+    private fun song(
+        id: String,
+        title: String,
+        artist: String,
+        type: String? = null,
+        duration: Long? = 213L,
+        artistId: String? = null,
+    ): SongItem =
+        SongItem(
+            id = id,
+            title = title,
+            thumbnail = null,
+            artists = listOf(ArtistTiny(id = artistId, name = artist)),
+            album = null,
+            duration = duration,
+            musicVideoType = type,
+        )
+
+    private val track = song("TRACKID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+
+    @Test
+    fun findsOfficialVideo_overOtherVariants() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up (Bass Boosted)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 213),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V3", "Never Gonna Give You Up (Lyrics)", "Rick Astley", "MUSIC_VIDEO_TYPE_UGC", 211),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun prefersExactTitleMatch() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up 1987", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 220),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun prefersArtistMatchingCandidate_overTitleOnlyMatch() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun fallsBackToTitleOnly_whenNoArtistMatches() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun penalizesNonOfficialVariants() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up (Karaoke Version)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 214),
+                song("V2", "Never Gonna Give You Up (Slowed + Reverb)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 214),
+                song("V3", "Never Gonna Give You Up (Remix)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 214),
+                song("V4", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 214),
+            )
+        assertEquals("V4", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun penalizesExtendedAndAiVariants() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up (Extended Version)", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Never Gonna Give You Up (AI Cover)", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V3", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 214),
+            )
+        assertEquals("V3", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun extendedAiCoverLosesToUgcOfficialWhenPenalized() {
+        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Brighter - Extended Version | Hazbin Hotel S2", "ONE PROJECT", "MUSIC_VIDEO_TYPE_OMV", 170),
+                song("V2", "Brighter Sing-Along - Hazbin Hotel S2 | Prime Video", "Prime Video", "MUSIC_VIDEO_TYPE_UGC", 177),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+
+    @Test
+    fun skipsTitleScoringWhenTrackTitleIsBlank() {
+        val blankTitleTrack = song("TRACK", "", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Unrelated Title", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Whatever", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(blankTitleTrack, candidates)?.id)
+    }
+
+    @Test
+    fun treatsNullAndZeroDurationsAsNonMatching() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", null),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 0),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun durationBoundaryAtThirtySeconds() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 183),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 182),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun ignoresNonSongCandidates() {
+        val candidates =
+            listOf(
+                AlbumItem(id = "ALBUM", title = "Never Gonna Give You Up", thumbnail = null, artists = listOf(ArtistTiny(null, "Rick Astley"))),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun tiesResolveToSearchRelevanceOrder() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun prefersArtistIdMatch_overSameNameCoverBand() {
+        val trackWithId = song("TRACKID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV", artistId = "ARTIST_A")
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_B"),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_A"),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(trackWithId, candidates)?.id)
+    }
+
+    @Test
+    fun fallsBackToNameMatching_whenNoArtistIdMatches() {
+        val trackWithId = song("TRACKID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV", artistId = "ARTIST_A")
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_B"),
+                song("V2", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_C"),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(trackWithId, candidates)?.id)
+    }
+
+    @Test
+    fun fallsBackToNameMatching_whenTrackHasNoArtistIds() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_B"),
+                song("V2", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_C"),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun fallsBackToTitleScoring_whenStudioArtistHasNoMatches() {
+        val studioTrack = song("TRACKID", "Never Gonna Give You Up", "Netflix", "MUSIC_VIDEO_TYPE_ATV", artistId = "STUDIO_NETFLIX")
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Performer", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "PERFORMER"),
+                song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300, artistId = "OTHER"),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+
+    @Test
+    fun ignoresTheTrackItself() {
+        val candidates =
+            listOf(
+                track,
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun returnsNullForEmptyCandidates() {
+        assertNull(MusicVideoMatcher.findBestMatch(track, emptyList()))
+    }
+
+    @Test
+    fun returnsNullWhenNoCandidateIsAVideoSong() {
+        val candidates = listOf(song("V1", "Never Gonna Give You Up", "Rick Astley", null))
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
+    }
+
+    @Test
+    fun titleMatchingIgnoresPunctuationAndCase() {
+        val candidates =
+            listOf(
+                song("V1", "NEVER GONNA GIVE YOU UP!", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun matchesExtendedTitleWhenExactUnavailable() {
+        val candidates =
+            listOf(
+                song("V1", "Unrelated Song", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Never Gonna Give You Up (Official Music Video)", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun durationClosenessBreaksTies() {
+        val candidates =
+            listOf(
+                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 500),
+                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 215),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun prefersCandidateWhoseArtistNameMatchesTrackArtist() {
+        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Brighter", "Cover Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+
+    @Test
+    fun nameMatchingUsesContains_notExactMatch() {
+        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Brighter", "Unrelated Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Brighter", "Hazbin Hotel Music", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+
+    @Test
+    fun artistMatchBonusBreaksTies_inAllVideosFallback() {
+        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Brighter", "Cover Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Brighter", "Something Hazbin Hotel Related", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+
+    @Test
+    fun matchesTrackWithMultipleArtists() {
+        val trackWithMultipleArtists =
+            SongItem(
+                id = "TRACKID",
+                title = "Song Title",
+                thumbnail = null,
+                artists = listOf(ArtistTiny(id = "A1", name = "Artist A"), ArtistTiny(id = "A2", name = "Artist B")),
+                album = null,
+                duration = 213L,
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+            )
+        val candidates =
+            listOf(
+                song("V1", "Song Title", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "OTHER"),
+                song("V2", "Song Title", "Artist A", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "A1"),
+                song("V3", "Song Title", "Artist B", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "A2"),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(trackWithMultipleArtists, candidates)?.id)
+    }
+
+    @Test
+    fun matchesCandidateWithMultipleArtists() {
+        val track = song("TRACKID", "Song Title", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV", artistId = "RA")
+        val candidates =
+            listOf(
+                SongItem(
+                    id = "V1",
+                    title = "Song Title",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny(id = "RA", name = "Rick Astley"), ArtistTiny(id = "E", name = "Estelle")),
+                    album = null,
+                    duration = 214L,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+                ),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun handlesEmptyArtistListOnTrack() {
+        val trackWithNoArtists =
+            SongItem(
+                id = "TRACKID",
+                title = "Song Title",
+                thumbnail = null,
+                artists = emptyList(),
+                album = null,
+                duration = 213L,
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+            )
+        val candidates =
+            listOf(
+                song("V1", "Song Title", "Artist A", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Unrelated Song", "Artist B", "MUSIC_VIDEO_TYPE_OMV", 300),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(trackWithNoArtists, candidates)?.id)
+    }
+
+    @Test
+    fun shortCandidateTitleDoesNotFalseMatch() {
+        val track = song("TRACKID", "A Long Song Title", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "A", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "A Long Song Title", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun shortArtistNameDoesNotFalseMatch() {
+        val track = song("TRACKID", "Song Title", "Ed Sheeran", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Song Title", "Ed", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Song Title", "Ed Sheeran", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun artistBonusOnlyAppliedInFallbackTier() {
+        val studioTrack = song("TRACKID", "Song Title", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Song Title", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_OMV", 214),
+                song("V2", "Song Title", "Hazbin Hotel Music", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+    }
+}

@@ -31,6 +31,7 @@ data class SpeedDialItem(
     val createDate: Long = Clock.System.now().toEpochMilliseconds(),
     val albumId: String? = null,
     val albumName: String? = null,
+    val musicVideoType: String? = null,
 ) {
     fun toYTItem(): YTItem =
         when (type) {
@@ -48,6 +49,7 @@ data class SpeedDialItem(
                             null
                         },
                     isExplicit = explicit,
+                    musicVideoType = musicVideoType,
                 )
             }
 
@@ -116,6 +118,7 @@ data class SpeedDialItem(
                         explicit = item.isExplicit,
                         albumId = item.album?.id,
                         albumName = item.album?.name,
+                        musicVideoType = item.musicVideoType,
                     )
                 }
 

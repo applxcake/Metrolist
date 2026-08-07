@@ -46,6 +46,8 @@ actual fun PlayerConnectedButtonGroup(
     isSleepTimerActive: Boolean,
     sleepTimerProgress: Float?,
     sleepTimerContentDescription: String?,
+    onVideoClick: (() -> Unit)?,
+    isVideoActive: Boolean,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonHeight = 40.dp

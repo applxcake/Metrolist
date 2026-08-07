@@ -46,6 +46,8 @@ object UiState {
     var isSearchFocused by mutableStateOf(false)
     var isTextInputFocused by mutableStateOf(false)
     var showLyricsDrawer by mutableStateOf(false)
+    var showVideoViewer by mutableStateOf(false)
+    var showVideoFullscreen by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showLyricsSettings by mutableStateOf(false)
     var showPrivacySettings by mutableStateOf(false)

@@ -76,6 +76,80 @@ class InnerTubeExtractorTest {
             assertEquals(1, configParser.calls)
         }
 
+    @Test
+    fun wantVideoHintsReturnVideoFieldsInExtractedStream() =
+        runBlocking {
+            val (extractor, _) = buildExtractor(PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO)
+
+            val stream = extractor.extract(
+                videoId = "video-1",
+                hints = ContentHints(isExplicit = true, wantVideo = true),
+                excludedClients = emptySet(),
+                audioQuality = AudioQuality.AUTO,
+            )
+
+            assertNotNull(stream)
+            assertEquals("https://example.test/audio", stream.audioUrl)
+            assertEquals("https://example.test/video-1080p", stream.videoUrl)
+            assertEquals(1080, stream.videoHeight)
+            assertEquals(1920, stream.videoWidth)
+            assertEquals("video/webm", stream.videoMimeType)
+            assertEquals("vp9", stream.videoCodecs)
+            assertEquals(248, stream.videoItag)
+            assertEquals(2_000_000, stream.videoBitrate)
+        }
+
+    @Test
+    fun wantVideoFalseLeavesVideoFieldsNull() =
+        runBlocking {
+            val (extractor, _) = buildExtractor(PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO)
+
+            val stream = extractor.extract(
+                videoId = "video-1",
+                hints = ContentHints(isExplicit = true, wantVideo = false),
+                excludedClients = emptySet(),
+                audioQuality = AudioQuality.AUTO,
+            )
+
+            assertNotNull(stream)
+            assertEquals("https://example.test/audio", stream.audioUrl)
+            assertEquals(null, stream.videoUrl)
+            assertEquals(null, stream.videoHeight)
+            assertEquals(null, stream.videoItag)
+        }
+
+    private fun buildExtractor(responseBody: String): Pair<InnerTubeExtractor, CountingConfigParser> {
+        val httpClient =
+            HttpClient(
+                MockEngine {
+                    respond(
+                        content = responseBody,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                },
+            ) {
+                install(ContentNegotiation) {
+                    json(Json { ignoreUnknownKeys = true })
+                }
+            }
+        val innerTube = InnerTube(httpClient).also { it.visitorData = "visitor-data" }
+        val configParser = CountingConfigParser()
+        val director =
+            PlayerClientDirector(
+                innerTube = innerTube,
+                fallbackStrategy = SingleClientFallbackStrategy,
+                tokenProvider = NoOpTokenProvider,
+            )
+        val extractor =
+            InnerTubeExtractor(
+                configParser = configParser,
+                clientDirector = director,
+                cipherService = YouTubeCipherService(httpClient),
+                innerTube = innerTube,
+            )
+        return extractor to configParser
+    }
+
     private class CountingConfigParser : YtConfigParser {
         var calls = 0
 
@@ -119,6 +193,40 @@ class InnerTubeExtractorTest {
                   "bitrate": 128000,
                   "audioSampleRate": "48000"
                 }]
+              }
+            }
+            """.trimIndent()
+
+        val PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO =
+            """
+            {
+              "playabilityStatus": {"status": "OK"},
+              "streamingData": {
+                "adaptiveFormats": [
+                  {
+                    "itag": 251,
+                    "url": "https://example.test/audio",
+                    "mimeType": "audio/webm; codecs=\"opus\"",
+                    "bitrate": 128000,
+                    "audioSampleRate": "48000"
+                  },
+                  {
+                    "itag": 248,
+                    "url": "https://example.test/video-1080p",
+                    "mimeType": "video/webm; codecs=\"vp9\"",
+                    "bitrate": 2000000,
+                    "width": 1920,
+                    "height": 1080
+                  },
+                  {
+                    "itag": 313,
+                    "url": "https://example.test/video-2160p",
+                    "mimeType": "video/webm; codecs=\"vp9\"",
+                    "bitrate": 10000000,
+                    "width": 3840,
+                    "height": 2160
+                  }
+                ]
               }
             }
             """.trimIndent()

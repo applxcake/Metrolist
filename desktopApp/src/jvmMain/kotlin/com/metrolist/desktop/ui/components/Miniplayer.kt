@@ -72,6 +72,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -159,7 +160,7 @@ private fun StandardMiniplayer(
         Box(modifier = Modifier.fillMaxSize()) {
             // Blurred Background - Uses album art for a rich blur effect
             AsyncImage(
-                url = PlayerState.currentTrack?.thumbnail ?: "",
+                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
                 modifier = Modifier.fillMaxSize().blur(250.dp),
                 shape = RoundedCornerShape(0.dp),
                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -192,8 +193,8 @@ private fun StandardMiniplayer(
             ) {
                 // Album Art
                 AsyncImage(
-                    url = PlayerState.currentTrack?.thumbnail ?: "",
-                    modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)),
+                    url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                    modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
@@ -366,7 +367,7 @@ private fun FocusModeMiniplayer(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
-                url = PlayerState.currentTrack?.thumbnail ?: "",
+                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
                         if (showControls) Modifier.blur(150.dp) else Modifier,

@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,6 +62,7 @@ import com.metrolist.desktop.ui.components.PersistentPlayerDrawer
 import com.metrolist.desktop.ui.components.SidebarContent
 import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
+import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.Settings
@@ -414,6 +416,13 @@ private fun WindowScope.SidebarPriorityLayout(
                                 showFloatingControls = true,
                                 isSidebarVisible = sidebarVisible,
                             )
+                            VideoMiniViewer(
+                                colorScheme = MaterialTheme.colorScheme,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 16.dp),
+                            )
                         }
                     }
                 }
@@ -583,6 +592,13 @@ private fun WindowScope.TopBarPlayerLayout(
                             modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                             showFloatingControls = true,
                             isSidebarVisible = sidebarVisible,
+                        )
+                        VideoMiniViewer(
+                            colorScheme = MaterialTheme.colorScheme,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 16.dp, bottom = 16.dp),
                         )
                     }
                 }
@@ -815,6 +831,13 @@ private fun RowScope.StandardContentSurface(
                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                 showFloatingControls = true,
                 isSidebarVisible = isSidebarVisible,
+            )
+            VideoMiniViewer(
+                colorScheme = colorScheme,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 16.dp),
             )
         }
     }

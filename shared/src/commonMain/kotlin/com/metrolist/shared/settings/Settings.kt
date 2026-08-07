@@ -26,6 +26,7 @@ import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
+import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
@@ -358,6 +359,9 @@ class Settings(
     var animatedCoverResolution by preference(AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheSize by preference(1024)
     var animatedCoverCacheJson by preference("{}")
+
+    // --- Music video lookup ---
+    var musicVideoCacheJson by preference(MusicVideoCacheJsonKey.name, "{}")
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)

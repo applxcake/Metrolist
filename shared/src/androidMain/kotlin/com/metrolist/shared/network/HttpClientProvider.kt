@@ -38,9 +38,9 @@ actual fun createHttpClient(): HttpClient =
             deflate(0.8F)
         }
         install(HttpTimeout) {
-            requestTimeoutMillis = 60_000
-            connectTimeoutMillis = 30_000
-            socketTimeoutMillis = 60_000
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 15_000
+            socketTimeoutMillis = 30_000
         }
         engine {
             config {
@@ -52,9 +52,9 @@ actual fun createHttpClient(): HttpClient =
                         TimeUnit.MINUTES,
                     ),
                 )
-                connectTimeout(30, TimeUnit.SECONDS)
-                readTimeout(60, TimeUnit.SECONDS)
-                writeTimeout(60, TimeUnit.SECONDS)
+                connectTimeout(15, TimeUnit.SECONDS)
+                readTimeout(30, TimeUnit.SECONDS)
+                writeTimeout(30, TimeUnit.SECONDS)
                 protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
                 retryOnConnectionFailure(true)
                 cache(

@@ -2,11 +2,13 @@ package com.metrolist.shared.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ContentFiltersTest {
     private val cleanSong = SongItem("clean", "Clean", null, artists = emptyList(), album = null)
     private val explicitSong = SongItem("explicit", "Explicit", null, artists = emptyList(), album = null, isExplicit = true)
-    private val audioTrack = SongItem("atv", "Audio", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
+    private val artistVideo = SongItem("atv", "Artist video", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
     private val musicVideo = SongItem("omv", "Video", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
     private val podcastEpisode =
         SongItem("episode", "Episode", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
@@ -46,18 +48,38 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun videoFilterKeepsAudioTrackVideoType() {
-        val items: List<YTItem> = listOf(cleanSong, audioTrack, podcastEpisode, musicVideo, explicitAlbum)
+    fun videoFilterRemovesMusicVideoTypesAndKeepsArtistVideos() {
+        val items: List<YTItem> = listOf(cleanSong, artistVideo, podcastEpisode, musicVideo, explicitAlbum)
 
-        assertEquals(listOf(cleanSong, audioTrack, podcastEpisode, explicitAlbum), items.filterVideoSongs(hideVideoSongs = true))
+        assertEquals(listOf(cleanSong, artistVideo, podcastEpisode, explicitAlbum), items.filterVideoSongs(hideVideoSongs = true))
         assertEquals(items, items.filterVideoSongs(hideVideoSongs = false))
     }
 
     @Test
-    fun podcastFilterOnlyRemovesPodcastItemsAndMarkedSongs() {
-        val items: List<YTItem> = listOf(cleanSong, audioTrack, musicVideo, podcastSong, podcastEpisode, podcast, episode, explicitAlbum)
+    fun isVideoSongRecognizesOfficialUgcAndPlainVideoTypes() {
+        val ugcVideo = SongItem("ugc", "UGC", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
+        val plainVideo = SongItem("plain", "Plain", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_VIDEO")
 
-        assertEquals(listOf(cleanSong, audioTrack, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
+        assertFalse(artistVideo.isVideoSong)
+        assertTrue(musicVideo.isVideoSong)
+        assertTrue(ugcVideo.isVideoSong)
+        assertTrue(plainVideo.isVideoSong)
+        assertFalse(cleanSong.isVideoSong)
+        assertFalse(podcastEpisode.isVideoSong)
+    }
+
+    @Test
+    fun isVideoSongIsCaseInsensitive() {
+        val lowerCase = SongItem("lower", "Lower", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_omv")
+
+        assertTrue(lowerCase.isVideoSong)
+    }
+
+    @Test
+    fun podcastFilterOnlyRemovesPodcastItemsAndMarkedSongs() {
+        val items: List<YTItem> = listOf(cleanSong, artistVideo, musicVideo, podcastSong, podcastEpisode, podcast, episode, explicitAlbum)
+
+        assertEquals(listOf(cleanSong, artistVideo, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
         assertEquals(items, items.filterPodcasts(hidePodcasts = false))
     }
 }

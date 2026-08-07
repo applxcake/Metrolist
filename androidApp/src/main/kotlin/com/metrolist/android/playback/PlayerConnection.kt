@@ -100,6 +100,8 @@ class PlayerConnection(
     val volume = MutableStateFlow(1f)
     val playbackSpeed = MutableStateFlow(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
 
+    val isVideoViewerActive = MutableStateFlow(false)
+
     init {
         bindService()
     }
@@ -444,8 +446,14 @@ class PlayerConnection(
     }
 
     fun setVolume(volume: Float) {
+        if (isVideoViewerActive.value) return
         service?.player?.setVolume((volume * 100).toInt())
         this.volume.value = volume
+    }
+
+    fun setVideoViewerActive(active: Boolean) {
+        isVideoViewerActive.value = active
+        service?.player?.setVideoViewerActive(active)
     }
 
     fun setVolumeFromRemote(volume: Float) {

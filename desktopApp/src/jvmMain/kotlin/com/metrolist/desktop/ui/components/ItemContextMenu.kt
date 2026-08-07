@@ -95,6 +95,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -265,6 +266,7 @@ internal fun MediaContextMenu(
     subtitle: String?,
     thumbnail: String?,
     fallbackIcon: ImageVector? = null,
+    thumbnailModifier: Modifier = Modifier.size(52.dp),
     isExplicit: Boolean = false,
     primaryActions: List<PlayerMenuAction> = emptyList(),
     actionGroups: List<List<PlayerMenuAction>>,
@@ -274,7 +276,7 @@ internal fun MediaContextMenu(
             modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, isExplicit)
+            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit)
             ExpressiveMenuPrimaryActions(primaryActions)
 
             val groups = actionGroups.filter { it.isNotEmpty() }
@@ -291,6 +293,7 @@ private fun MediaContextMenuHeader(
     subtitle: String?,
     thumbnail: String?,
     fallbackIcon: ImageVector?,
+    thumbnailModifier: Modifier,
     isExplicit: Boolean,
 ) {
     Row(
@@ -300,8 +303,7 @@ private fun MediaContextMenuHeader(
     ) {
         Box(
             modifier =
-                Modifier
-                    .size(52.dp)
+                thumbnailModifier
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
@@ -468,7 +470,8 @@ fun SongContextMenu(
         onDismiss = onDismiss,
         title = song.title,
         subtitle = song.artists.joinToString(", ") { it.name },
-        thumbnail = song.thumbnail,
+        thumbnail = song.previewThumbnailUrl,
+        thumbnailModifier = Modifier.songThumbSize(song, 52.dp),
         isExplicit = song.isExplicit,
         primaryActions =
             listOfNotNull(

@@ -1205,7 +1205,8 @@ private fun SearchSuggestionRow(
                         color = if (isFocused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
                         shape = shape,
                     ).onPreviewKeyEvent { event ->
-                        if (isFocused && event.type == KeyEventType.KeyUp &&
+                        if (isFocused &&
+                            event.type == KeyEventType.KeyUp &&
                             (event.key == Key.Enter || event.key == Key.DirectionCenter)
                         ) {
                             onClick()

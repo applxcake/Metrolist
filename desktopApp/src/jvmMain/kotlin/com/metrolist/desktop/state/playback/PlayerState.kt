@@ -8,6 +8,7 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import com.metrolist.desktop.playback.PlaybackErrorContext
 import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.desktop.utils.AppLogger
@@ -17,15 +18,20 @@ import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -62,6 +68,7 @@ object PlayerState {
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()
     private const val MAX_STREAM_RETRIES = 2
+    private const val VIDEO_FIRST_FRAME_WAIT_MS = 1_500L
 
     private data class PlaybackFetchResult(
         val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
@@ -116,10 +123,153 @@ object PlayerState {
     private var pendingEOFDuringCrossfade = false
     private var crossfadeOriginalSong: SongItem? = null
     private var crossfadeOriginalResource: PlaybackResource? = null
+    private var resumeAfterVideoSeek = false
 
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
+
+    // Video Viewer
+    private val videoPlayer =
+        VideoPlayer(
+            onFrame = { frame -> videoFrame = frame },
+            onEnded = { handleVideoEnded() },
+            onSeekLanded = { actualMs ->
+                if (isVideoActive) {
+                    player.seekTo(actualMs)
+                    if (resumeAfterVideoSeek) {
+                        player.resume()
+                        resumeAfterVideoSeek = false
+                    }
+                }
+            }
+        )
+    var videoFrame by mutableStateOf<ImageBitmap?>(null)
+    var isVideoAvailable by mutableStateOf(false)
+    var isVideoResolving by mutableStateOf(false)
+    var isVideoActive by mutableStateOf(false)
+    private val musicVideoResolver = MusicVideoResolver()
+    private var videoPlaybackJob: Job? = null
+
+    fun toggleVideoViewer() {
+        if (UiState.showVideoViewer) {
+            closeVideoViewer()
+        } else {
+            if (!isVideoAvailable) return
+            UiState.showVideoViewer = true
+            startVideo()
+        }
+    }
+
+    private fun closeVideoViewer() {
+        UiState.showVideoViewer = false
+        UiState.showVideoFullscreen = false
+        // Video continues decoding in background as per user requirement
+    }
+
+    private fun stopVideo() {
+        videoPlaybackJob?.cancel()
+        videoPlaybackJob = null
+        videoPlayer.close()
+        videoFrame = null
+        isVideoActive = false
+        isVideoResolving = false
+        updateVideoAudioRouting()
+    }
+
+    private fun handleVideoEnded() {
+        val currentMs = player.currentPosition.value
+        val totalMs = player.duration.value
+        val isAudioStillPlaying = player.isPlaying.value
+        
+        // If we know the duration and we're within 3 seconds of the end, it's a natural end.
+        val isNearEnd = totalMs > 0 && currentMs >= totalMs - 3000L
+        
+        // If audio is still playing, and we are not near the end, the video crashed.
+        if (isAudioStillPlaying && !isNearEnd && isVideoAvailable) {
+            scope.launch {
+                stopVideo()
+                kotlinx.coroutines.delay(1000)
+                startVideo()
+            }
+        } else {
+            isVideoActive = false
+            updateVideoAudioRouting()
+        }
+    }
+
+    private fun updateVideoAudioRouting() {
+        if (isVideoActive && videoPlayer.hasOwnAudio) {
+            player.setVolume(0)
+            videoPlayer.setVolume(volume)
+        } else {
+            videoPlayer.setVolume(volume)
+            player.setVolume((volume * 100).toInt())
+        }
+    }
+
+    private fun startVideo() {
+        if (isVideoActive) return
+        videoPlaybackJob?.cancel()
+        videoPlaybackJob =
+            scope.launch {
+                isVideoResolving = true
+                try {
+                    val resource = player.currentPlaybackResource
+                    if (resource == null) {
+                        // Cached playback is resolving resource asynchronously, wait for it
+                        return@launch
+                    }
+                    val videoUrl = resource.videoUrl
+                    val headers = resource.headers
+
+                    if (videoUrl.isNullOrBlank()) {
+                        markVideoUnavailable()
+                        return@launch
+                    }
+
+                    // Do not pause the main audio player while video is loading to prevent audio stutter
+                    val loaded =
+                        withContext(Dispatchers.IO) {
+                            videoPlayer.load(videoUrl, headers) {
+                                player.currentPosition.value
+                            }
+                        }
+                    
+                    if (!loaded) {
+                        markVideoUnavailable()
+                        return@launch
+                    }
+                    if (!isCurrentPlaybackTransitionSafeForVideo()) {
+                        return@launch
+                    }
+
+                    videoPlayer.play(startPaused = !isPlaying)
+                    isVideoActive = true
+                    updateVideoAudioRouting()
+                    waitForFirstVideoFrame()
+                } finally {
+                    isVideoResolving = false
+                }
+            }
+    }
+
+    /** Marks the current video unavailable. */
+    private fun markVideoUnavailable() {
+        isVideoAvailable = false
+        stopVideo()
+        // The viewer remains open so if the next song has a video, it plays automatically.
+    }
+
+    private suspend fun waitForFirstVideoFrame() {
+        val deadline = System.currentTimeMillis() + VIDEO_FIRST_FRAME_WAIT_MS
+        while (videoFrame == null && System.currentTimeMillis() < deadline && videoPlaybackJob?.isActive == true) {
+            delay(50)
+        }
+    }
+
+    private fun isCurrentPlaybackTransitionSafeForVideo(): Boolean =
+        videoPlaybackJob?.isActive == true && currentTrack?.id == player.currentSong.value?.id
 
     fun toggleFullscreen() {
         if (UiState.isPlayerFullscreen || isExpanded) exitFullscreen() else enterFullscreen()
@@ -287,12 +437,14 @@ object PlayerState {
                 if (it) {
                     isCurrentlyPlaying = true
                     playbackStartTimeMs = System.currentTimeMillis()
+                    if (isVideoActive) videoPlayer.resume()
                 } else {
                     if (isCurrentlyPlaying) {
                         val elapsed = System.currentTimeMillis() - playbackStartTimeMs
                         accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
                         isCurrentlyPlaying = false
                     }
+                    if (isVideoActive) videoPlayer.pause()
                 }
                 DiscordRpcState.updateDiscordRpc()
                 persistPlaybackState()
@@ -319,12 +471,19 @@ object PlayerState {
                     }
 
                 currentTrack = song
+                stopVideo()
                 song?.let {
+                    isVideoAvailable = true
+                    startVideo()
                     PlaybackErrorReporter.setActivePlayback(
                         song = it,
                         resource = player.currentPlaybackResource?.takeIf { resource -> resource.videoId == it.id },
                     )
-                } ?: PlaybackErrorReporter.clearActivePlayback()
+                } ?: run {
+                    isVideoAvailable = false
+                    if (UiState.showVideoViewer) closeVideoViewer()
+                    PlaybackErrorReporter.clearActivePlayback()
+                }
                 song?.let { streamRetryCount.remove(it.id) }
                 if (song?.id != lastBlockedAutoSkipSongId) {
                     lastBlockedAutoSkipSongId = null
@@ -783,7 +942,12 @@ object PlayerState {
     fun setVolumeLevel(level: Float) {
         volume = level
         volumeState.value = level
-        player.setVolume((level * 100).toInt())
+        if (isVideoActive && videoPlayer.hasOwnAudio) {
+            videoPlayer.setVolume(level)
+            player.setVolume(0)
+        } else {
+            player.setVolume((level * 100).toInt())
+        }
     }
 
     internal fun replaceUpcomingQueueFromListenTogether(songs: List<SongItem>) {
@@ -907,7 +1071,11 @@ object PlayerState {
     internal suspend fun fetchPlaybackResource(
         song: SongItem,
         showError: Boolean = false,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? = fetchPlaybackResource(song.id, song.toContentHints(), showError, song)
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen
+        val hints = song.toContentHints().copy(wantVideo = wantVideo)
+        return fetchPlaybackResource(song.id, hints, showError, song)
+    }
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
@@ -915,7 +1083,10 @@ object PlayerState {
         showError: Boolean = false,
         song: SongItem? = null,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        val result = resolvePlaybackResource(videoId, hints)
+        var resolveVideoId = videoId
+        var resolveHints = hints
+
+        var result = resolvePlaybackResource(videoId, hints)
         val failure = result.failure
         if (showError && failure != null) {
             withContext(Dispatchers.Main) {
@@ -932,7 +1103,7 @@ object PlayerState {
                     ),
             )
         }
-        return result.resource
+        return result.resource?.copy(videoId = videoId)
     }
 
     private suspend fun resolvePlaybackResource(
@@ -1068,17 +1239,23 @@ object PlayerState {
                 val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 currentTrack = playableTrack
+                stopVideo()
+                isVideoResolving = true
                 if (localPath != null) {
                     player.play(playableTrack, localPath)
                     println("[PlayerState] Started local playback")
                 } else if (cachedPath != null) {
                     player.play(playableTrack, cachedPath)
+                    attachBackgroundVideoResource(playableTrack, generation)
                     println("[PlayerState] Started cached playback")
                 } else {
                     val resource = fetchPlaybackResource(playableTrack, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(playableTrack, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(playableTrack, generation)
                         println("[PlayerState] Started playback")
+                    } else {
+                        isVideoResolving = false
                     }
                 }
             }
@@ -1131,7 +1308,11 @@ object PlayerState {
             val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
             val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
-            withContext(Dispatchers.Main) { currentTrack = playableTrack }
+            withContext(Dispatchers.Main) { 
+                currentTrack = playableTrack 
+                stopVideo()
+                isVideoResolving = true
+            }
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext
@@ -1142,6 +1323,7 @@ object PlayerState {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext
                     player.play(playableTrack, cachedPath)
+                    attachBackgroundVideoResource(playableTrack, generation)
                     println("[PlayerState] Started cached playback (suspend)")
                 }
             } else {
@@ -1150,9 +1332,11 @@ object PlayerState {
                     withContext(Dispatchers.Main) {
                         if (!isCurrentPlaybackTransition(generation)) return@withContext
                         player.play(playableTrack, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(playableTrack, generation)
                         println("[PlayerState] Started playback (suspend)")
                     }
                 } else {
+                    withContext(Dispatchers.Main) { isVideoResolving = false }
                     return@withContext false
                 }
             }
@@ -1164,6 +1348,36 @@ object PlayerState {
                 waited += 50
             }
             isCurrentPlaybackTransition(generation) && currentTrack?.id == playableTrack.id
+        }
+    }
+
+    /**
+     * Cached playback plays a local audio file with no stream resource, which
+     * would hide the video viewer. Resolve the stream in the background and
+     * attach it once available so the viewer is offered without delaying
+     * playback. Local downloads are skipped (they have no separate video).
+     */
+    private fun attachBackgroundVideoResource(
+        song: SongItem,
+        generation: Long,
+    ) {
+        if (song.id.startsWith("local_")) return
+        scope.launch {
+            val hints = song.toContentHints().copy(wantVideo = true)
+            val resource = runCatching { fetchPlaybackResource(song.id, hints, showError = false, song = song) }.getOrNull()
+            if (isCurrentPlaybackTransition(generation) && currentTrack?.id == song.id) {
+                if (resource != null) {
+                    player.attachPlaybackResource(resource)
+                    isVideoAvailable = player.currentPlaybackResource?.hasVideo == true
+                    if (isVideoAvailable) {
+                        startVideo()
+                    } else {
+                        markVideoUnavailable()
+                    }
+                } else {
+                    markVideoUnavailable()
+                }
+            }
         }
     }
 
@@ -1199,6 +1413,7 @@ object PlayerState {
                     val resource = fetchPlaybackResource(track, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(track, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(track, generation)
                         scrobbleManager.onPlaybackInstanceStart(track)
                         return@launch
                     }
@@ -1211,6 +1426,7 @@ object PlayerState {
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         queue.getNext()
                         player.play(nextPeek, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(nextPeek, generation)
                     }
                 } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
@@ -1219,6 +1435,7 @@ object PlayerState {
                         val resource = fetchPlaybackResource(first)
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
                             player.play(first, resource)
+                            if (!resource.hasVideo) attachBackgroundVideoResource(first, generation)
                         }
                     }
                 } else if (fromEOF) {
@@ -1263,6 +1480,7 @@ object PlayerState {
                     val resource = fetchPlaybackResource(nextQueuedSong)
                     if (resource != null) {
                         player.play(nextQueuedSong, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(nextQueuedSong, playbackTransitionGeneration)
                     }
                 }
                 return
@@ -1308,6 +1526,7 @@ object PlayerState {
                     val resource = fetchPlaybackResource(firstRecommended)
                     if (resource != null) {
                         player.play(firstRecommended, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(firstRecommended, playbackTransitionGeneration)
                     }
                 }
             } catch (e: Exception) {
@@ -1334,6 +1553,7 @@ object PlayerState {
                         val resource = fetchPlaybackResource(prev)
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
                             player.play(prev, resource)
+                            if (!resource.hasVideo) attachBackgroundVideoResource(prev, generation)
                         }
                     } else {
                         player.seekTo(0)
@@ -1507,7 +1727,10 @@ object PlayerState {
                     val seed = filteredSongs[seedIndex]
                     replaceQueue(filteredSongs, seedIndex)
                     val resource = fetchPlaybackResource(seed)
-                    if (resource != null && isCurrentPlaybackTransition(generation)) player.play(seed, resource)
+                    if (resource != null && isCurrentPlaybackTransition(generation)) {
+                        player.play(seed, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(seed, generation)
+                    }
                 }
             }
     }
@@ -1544,6 +1767,7 @@ object PlayerState {
                         val resource = fetchPlaybackResource(playableTarget, showError = false)
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
                             player.play(playableTarget, resource)
+                            if (!resource.hasVideo) attachBackgroundVideoResource(playableTarget, generation)
                         } else if (resource == null && isCurrentPlaybackTransition(generation)) {
                             playerErrorMessage = "Unable to play the requested link."
                             showPlayerError = true
@@ -1580,13 +1804,33 @@ object PlayerState {
         if (isListenTogetherGuest()) return
 
         invalidatePersistedRestore()
-        if (isPlaying) player.pause() else player.resume()
+        if (isPlaying) {
+            player.pause()
+            if (isVideoActive) videoPlayer.pause()
+        } else {
+            player.resume()
+            if (isVideoActive) {
+                videoPlayer.resume()
+            } else if (isVideoAvailable) {
+                startVideo()
+            }
+        }
         persistPlaybackState()
     }
 
     internal fun togglePlayInternal() {
         invalidatePersistedRestore()
-        if (isPlaying) player.pause() else player.resume()
+        if (isPlaying) {
+            player.pause()
+            if (isVideoActive) videoPlayer.pause()
+        } else {
+            player.resume()
+            if (isVideoActive) {
+                videoPlayer.resume()
+            } else if (isVideoAvailable) {
+                startVideo()
+            }
+        }
         persistPlaybackState()
     }
 
@@ -1605,7 +1849,13 @@ object PlayerState {
         val newPos =
             (player.currentPosition.value + deltaMs)
                 .coerceIn(0, player.duration.value)
-        player.seekTo(newPos)
+        if (isVideoActive) {
+            resumeAfterVideoSeek = isPlaying
+            if (isPlaying) player.pause()
+            videoPlayer.seekTo(newPos)
+        } else {
+            player.seekTo(newPos)
+        }
         persistPlaybackState()
     }
 
@@ -1616,7 +1866,13 @@ object PlayerState {
         val dur = player.duration.value
         val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
         ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
-        player.seekTo(targetMs)
+        if (isVideoActive) {
+            resumeAfterVideoSeek = isPlaying
+            if (isPlaying) player.pause()
+            videoPlayer.seekTo(targetMs)
+        } else {
+            player.seekTo(targetMs)
+        }
         persistPlaybackState()
     }
 
@@ -1643,7 +1899,14 @@ object PlayerState {
     internal fun seekToInternal(fraction: Float) {
         val dur = player.duration.value
         if (dur > 0) {
-            player.seekTo((fraction * dur).toLong())
+            val targetMs = (fraction * dur).toLong()
+            if (isVideoActive) {
+                resumeAfterVideoSeek = isPlaying
+                if (isPlaying) player.pause()
+                videoPlayer.seekTo(targetMs)
+            } else {
+                player.seekTo(targetMs)
+            }
             persistPlaybackState()
         }
     }
