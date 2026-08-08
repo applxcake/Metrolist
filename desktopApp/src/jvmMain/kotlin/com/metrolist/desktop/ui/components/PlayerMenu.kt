@@ -5,6 +5,12 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +66,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun LyricsActionsMenuCard(
+    expanded: Boolean,
     colorScheme: ColorScheme,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -260,162 +268,199 @@ fun LyricsActionsMenuCard(
         )
     }
 
+    val transition = updateTransition(targetState = expanded, label = "LyricsMenuTransition")
+    if (!transition.currentState && !transition.targetState) return
+
     Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(-8, 8),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        Surface(
-            modifier = modifier.width(320.dp).heightIn(max = 500.dp),
-            shape = ComponentShapes.MenuExteriorShape,
-            color = colorScheme.surfaceContainerLow,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
+        transition.AnimatedVisibility(
+            visible = { it },
+            enter =
+                fadeIn(
+                    animationSpec =
+                        androidx.compose.animation.core
+                            .spring(dampingRatio = 0.82f, stiffness = 400f),
+                ) +
+                    scaleIn(
+                        animationSpec =
+                            androidx.compose.animation.core
+                                .spring(dampingRatio = 0.75f, stiffness = 420f),
+                        initialScale = 0.70f,
+                        transformOrigin =
+                            androidx.compose.ui.graphics
+                                .TransformOrigin(1.0f, 0.0f),
+                    ),
+            exit =
+                fadeOut(
+                    animationSpec =
+                        androidx.compose.animation.core
+                            .spring(dampingRatio = 0.8f, stiffness = 600f),
+                ) +
+                    scaleOut(
+                        animationSpec =
+                            androidx.compose.animation.core
+                                .spring(dampingRatio = 0.8f, stiffness = 600f),
+                        targetScale = 0.70f,
+                        transformOrigin =
+                            androidx.compose.ui.graphics
+                                .TransformOrigin(1.0f, 0.0f),
+                    ),
         ) {
-            Column(
-                modifier =
-                    Modifier
-                        .padding(vertical = 8.dp)
-                        .verticalScroll(rememberScrollState()),
+            Surface(
+                modifier = modifier.width(320.dp).heightIn(max = 500.dp),
+                shape = ComponentShapes.MenuExteriorShape,
+                color = colorScheme.surfaceContainerLow,
+                shadowElevation = 4.dp,
+                tonalElevation = 2.dp,
             ) {
-                // Action grid: Edit, Refetch, Search, Copy
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    modifier =
+                        Modifier
+                            .padding(vertical = 8.dp)
+                            .verticalScroll(rememberScrollState()),
                 ) {
-                    LyricsActionChip(
-                        icon = MetrolistIcons.Outlined.Edit,
-                        label = "Edit",
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
+                    // Action grid: Edit, Refetch, Search, Copy
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        editText = LyricsState.currentLyrics.orEmpty()
-                        showEditDialog = true
-                    }
-                    LyricsActionChip(
-                        icon = MetrolistIcons.Outlined.Cached,
-                        label = "Refetch",
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
-                        onDismiss()
-                    }
-                    LyricsActionChip(
-                        icon = MetrolistIcons.Outlined.Search,
-                        label = "Search",
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        searchTitle = PlayerState.currentTrack?.title.orEmpty()
-                        searchArtist =
-                            PlayerState.currentTrack
-                                ?.artists
-                                ?.joinToString { it.name }
-                                .orEmpty()
-                        showSearchDialog = true
-                    }
-                    LyricsActionChip(
-                        icon = MetrolistIcons.Outlined.ContentCopy,
-                        label = "Copy",
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        val text = LyricsState.currentLyrics.orEmpty()
-                        if (text.isNotBlank()) {
-                            AppState.copyToClipboard(text)
-                        }
-                        onDismiss()
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LyricsActionChip(
-                        icon = MetrolistIcons.Outlined.Search,
-                        label = "Sources",
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        showProviderDialog = true
-                        PlayerState.currentTrack?.let(LyricsState::fetchProviderResults)
-                    }
-                    if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
                         LyricsActionChip(
-                            icon = MetrolistIcons.Default.Speed,
-                            label = "Offset",
+                            icon = MetrolistIcons.Outlined.Edit,
+                            label = "Edit",
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
-                            pendingOffsetMs = LyricsState.currentLyricsOffsetMs
-                            showOffsetDialog = true
+                            editText = LyricsState.currentLyrics.orEmpty()
+                            showEditDialog = true
                         }
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    color = colorScheme.onSurface.copy(alpha = 0.12f),
-                )
-
-                // Settings toggles
-                LyricsToggleRow(
-                    icon = MetrolistIcons.Outlined.Edit,
-                    title = "Respect agent positioning",
-                    subtitle = "Follow agent positioning hints",
-                    checked = respectAgentPositioning,
-                    colorScheme = colorScheme,
-                    onCheckedChange = {
-                        respectAgentPositioning = it
-                        com.metrolist.shared.settings.Settings.shared.respectAgentPositioning = it
-                    },
-                )
-
-                LyricsToggleRow(
-                    icon = MetrolistIcons.Outlined.Edit,
-                    title = "Show interval indicator",
-                    subtitle = "Display gaps between lyric sections",
-                    checked = showIntervalIndicator,
-                    colorScheme = colorScheme,
-                    onCheckedChange = { showIntervalIndicator = it },
-                )
-
-                LyricsToggleRow(
-                    icon = MetrolistIcons.Outlined.Translate,
-                    title = "AI translation",
-                    subtitle =
-                        if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode ==
-                            "Manual"
+                        LyricsActionChip(
+                            icon = MetrolistIcons.Outlined.Cached,
+                            label = "Refetch",
+                            colorScheme = colorScheme,
+                            modifier = Modifier.weight(1f),
                         ) {
-                            "Manual: translate this track"
-                        } else {
-                            "Automatic mode"
-                        },
-                    checked = aiTranslationChecked,
-                    enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
-                    colorScheme = colorScheme,
-                    onCheckedChange = {
-                        aiTranslationChecked = it
-                        com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled = it
-                    },
-                )
+                            PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
+                            onDismiss()
+                        }
+                        LyricsActionChip(
+                            icon = MetrolistIcons.Outlined.Search,
+                            label = "Search",
+                            colorScheme = colorScheme,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            searchTitle = PlayerState.currentTrack?.title.orEmpty()
+                            searchArtist =
+                                PlayerState.currentTrack
+                                    ?.artists
+                                    ?.joinToString { it.name }
+                                    .orEmpty()
+                            showSearchDialog = true
+                        }
+                        LyricsActionChip(
+                            icon = MetrolistIcons.Outlined.ContentCopy,
+                            label = "Copy",
+                            colorScheme = colorScheme,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            val text = LyricsState.currentLyrics.orEmpty()
+                            if (text.isNotBlank()) {
+                                AppState.copyToClipboard(text)
+                            }
+                            onDismiss()
+                        }
+                    }
 
-                LyricsToggleRow(
-                    icon = MetrolistIcons.Outlined.Translate,
-                    title = "Romanize track",
-                    subtitle = "Add romanization below lyrics",
-                    checked = romanizeChecked,
-                    colorScheme = colorScheme,
-                    onCheckedChange = {
-                        romanizeChecked = it
-                        com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled = it
-                    },
-                )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LyricsActionChip(
+                            icon = MetrolistIcons.Outlined.Search,
+                            label = "Sources",
+                            colorScheme = colorScheme,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            showProviderDialog = true
+                            PlayerState.currentTrack?.let(LyricsState::fetchProviderResults)
+                        }
+                        if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
+                            LyricsActionChip(
+                                icon = MetrolistIcons.Default.Speed,
+                                label = "Offset",
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                pendingOffsetMs = LyricsState.currentLyricsOffsetMs
+                                showOffsetDialog = true
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        color = colorScheme.onSurface.copy(alpha = 0.12f),
+                    )
+
+                    // Settings toggles
+                    LyricsToggleRow(
+                        icon = MetrolistIcons.Outlined.Edit,
+                        title = "Respect agent positioning",
+                        subtitle = "Follow agent positioning hints",
+                        checked = respectAgentPositioning,
+                        colorScheme = colorScheme,
+                        onCheckedChange = {
+                            respectAgentPositioning = it
+                            com.metrolist.shared.settings.Settings.shared.respectAgentPositioning = it
+                        },
+                    )
+
+                    LyricsToggleRow(
+                        icon = MetrolistIcons.Outlined.Edit,
+                        title = "Show interval indicator",
+                        subtitle = "Display gaps between lyric sections",
+                        checked = showIntervalIndicator,
+                        colorScheme = colorScheme,
+                        onCheckedChange = { showIntervalIndicator = it },
+                    )
+
+                    LyricsToggleRow(
+                        icon = MetrolistIcons.Outlined.Translate,
+                        title = "AI translation",
+                        subtitle =
+                            if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode ==
+                                "Manual"
+                            ) {
+                                "Manual: translate this track"
+                            } else {
+                                "Automatic mode"
+                            },
+                        checked = aiTranslationChecked,
+                        enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
+                        colorScheme = colorScheme,
+                        onCheckedChange = {
+                            aiTranslationChecked = it
+                            com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled = it
+                        },
+                    )
+
+                    LyricsToggleRow(
+                        icon = MetrolistIcons.Outlined.Translate,
+                        title = "Romanize track",
+                        subtitle = "Add romanization below lyrics",
+                        checked = romanizeChecked,
+                        colorScheme = colorScheme,
+                        onCheckedChange = {
+                            romanizeChecked = it
+                            com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled = it
+                        },
+                    )
+                }
             }
         }
     }

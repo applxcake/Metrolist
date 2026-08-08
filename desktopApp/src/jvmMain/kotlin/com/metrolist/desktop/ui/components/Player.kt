@@ -330,12 +330,11 @@ fun LyricsDrawer(
                                     tint = colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (showLyricsMenu) {
-                                LyricsActionsMenuCard(
-                                    colorScheme = colorScheme,
-                                    onDismiss = { showLyricsMenu = false },
-                                )
-                            }
+                            LyricsActionsMenuCard(
+                                expanded = showLyricsMenu,
+                                colorScheme = colorScheme,
+                                onDismiss = { showLyricsMenu = false },
+                            )
                         }
                         IconButton(
                             onClick = {
