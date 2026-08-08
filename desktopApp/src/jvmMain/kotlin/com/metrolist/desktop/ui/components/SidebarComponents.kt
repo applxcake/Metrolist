@@ -113,6 +113,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
@@ -273,7 +274,6 @@ private fun ExpressiveSidebarSearchFAB(
             UiState.isTextInputFocused = false
             queryText = ""
             selectedIndex = -1
-            SearchState.onQueryChange("")
         }
     }
 
@@ -297,6 +297,18 @@ private fun ExpressiveSidebarSearchFAB(
             }
         if (finalQuery.isNotBlank()) {
             PlayerState.exitFullscreen()
+            UiState.showSignIn = false
+            UiState.showSwitchChannel = false
+            UiState.showSettings = false
+            UiState.showIntegrations = false
+            PlaylistAlbumState.selectedLocalPlaylist = null
+            ArtistState.selectedArtistId = null
+            PlaylistAlbumState.selectedPlaylistId = null
+            PlaylistAlbumState.selectedPlaylistIdSetter = null
+            PlaylistAlbumState.selectedAlbumId = null
+            PlaylistAlbumState.selectedAlbumIdSetter = null
+            BrowseState.clear()
+            PodcastState.clear()
             SearchState.addSearchQuery(finalQuery)
             SearchState.search(finalQuery)
             isMenuOpen = false
@@ -440,7 +452,46 @@ private fun ExpressiveSidebarSearchFAB(
                                         color = colorScheme.onSurface,
                                         fontWeight = FontWeight.Normal,
                                     ),
-                                modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart).focusRequester(focusRequester),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .align(Alignment.CenterStart)
+                                        .focusRequester(focusRequester)
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown) {
+                                                when (event.key) {
+                                                    Key.DirectionDown -> {
+                                                        if (totalItems > 0) {
+                                                            selectedIndex = (selectedIndex + 1).coerceAtMost(totalItems - 1)
+                                                        }
+                                                        true
+                                                    }
+
+                                                    Key.DirectionUp -> {
+                                                        if (totalItems > 0) {
+                                                            selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                                        }
+                                                        true
+                                                    }
+
+                                                    Key.Enter -> {
+                                                        performSubmit()
+                                                        true
+                                                    }
+
+                                                    Key.Escape -> {
+                                                        isMenuOpen = false
+                                                        true
+                                                    }
+
+                                                    else -> {
+                                                        false
+                                                    }
+                                                }
+                                            } else {
+                                                false
+                                            }
+                                        },
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -512,6 +563,18 @@ private fun ExpressiveSidebarSearchFAB(
                                             .background(rowBg)
                                             .clickable {
                                                 PlayerState.exitFullscreen()
+                                                UiState.showSignIn = false
+                                                UiState.showSwitchChannel = false
+                                                UiState.showSettings = false
+                                                UiState.showIntegrations = false
+                                                PlaylistAlbumState.selectedLocalPlaylist = null
+                                                ArtistState.selectedArtistId = null
+                                                PlaylistAlbumState.selectedPlaylistId = null
+                                                PlaylistAlbumState.selectedPlaylistIdSetter = null
+                                                PlaylistAlbumState.selectedAlbumId = null
+                                                PlaylistAlbumState.selectedAlbumIdSetter = null
+                                                BrowseState.clear()
+                                                PodcastState.clear()
                                                 SearchState.addSearchQuery(entry)
                                                 SearchState.search(entry)
                                                 isMenuOpen = false

@@ -46,12 +46,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -180,15 +184,16 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                    Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                    Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
                         AsyncImage(
                             url = currentTrack?.previewThumbnailUrl ?: "",
                             modifier = Modifier.fillMaxSize(),
                             extractColor = true,
-                            contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                            contentScale = ContentScale.Crop,
                         )
                     }
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                     content()
                     if (!OsUtil.isWindows) {
                         closeButton()
