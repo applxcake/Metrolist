@@ -372,7 +372,8 @@ fun WindowScope.App(
                     )
                 }
             }
-            com.metrolist.desktop.ui.components.VideoFullscreenOverlay(colorScheme)
+            com.metrolist.desktop.ui.components
+                .VideoFullscreenOverlay(colorScheme)
             if (UiState.isRefreshingApp) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -581,8 +582,16 @@ fun main() {
     com.metrolist.shared.utils.ScrobbleSessions
         .restorePersistedAccounts()
 
-    val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
-    val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
+    val systemCountry =
+        java.util.Locale
+            .getDefault()
+            .country
+            .takeIf { it.isNotBlank() } ?: "US"
+    val systemLanguage =
+        java.util.Locale
+            .getDefault()
+            .language
+            .takeIf { it.isNotBlank() } ?: "en"
 
     val resolvedGl = if (settings.contentCountry == "SYSTEM") systemCountry else settings.contentCountry
     val resolvedHl = if (settings.contentLanguage == "SYSTEM") systemLanguage else settings.contentLanguage
@@ -597,7 +606,7 @@ fun main() {
         com.metrolist.shared.api.innertube.models.YouTubeLocale(
             gl = resolvedGl,
             hl = resolvedHl,
-        )
+        ),
     )
 
     AuthState.callbacks =
@@ -716,6 +725,7 @@ fun main() {
                 lastNormalPlacement.value = windowState.placement
             }
             UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+            UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
         }
 
         @Suppress("DEPRECATION")
@@ -844,6 +854,7 @@ fun main() {
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized =
                     windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
+                UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
             }
 
             DisposableEffect(window) {
@@ -873,9 +884,31 @@ fun main() {
                     }
                 window.addWindowListener(listener)
 
+                // Detect native macOS fullscreen toggled via the traffic-light green button.
+                // AppKit drives this outside Compose; windowState.placement lags, so we defer
+                // the read with invokeLater to let Compose sync before we check.
+                val windowStateListener =
+                    java.awt.event.WindowStateListener { _ ->
+                        if (OsUtil.isMac) {
+                            javax.swing.SwingUtilities.invokeLater {
+                                val isFs = windowState.placement == WindowPlacement.Fullscreen
+                                UiState.isNativeFullscreen = isFs
+                                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized ||
+                                    windowState.placement == WindowPlacement.Fullscreen
+                            }
+                        }
+                    }
+                window.addWindowStateListener(windowStateListener)
+
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentResized(e: java.awt.event.ComponentEvent?) {
+                            if (OsUtil.isMac) {
+                                // componentResized fires after the window has settled, so
+                                // windowState.placement is reliable here.
+                                val isFs = windowState.placement == WindowPlacement.Fullscreen
+                                UiState.isNativeFullscreen = isFs
+                            }
                         }
 
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
@@ -901,6 +934,7 @@ fun main() {
 
                 onDispose {
                     window.removeWindowListener(listener)
+                    window.removeWindowStateListener(windowStateListener)
                     window.removeComponentListener(componentListener)
                 }
             }
