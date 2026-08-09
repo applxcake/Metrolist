@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import okio.ByteString.Companion.decodeBase64
@@ -56,6 +57,76 @@ internal fun parseIntegrityTokenData(rawIntegrityTokenData: String): Pair<String
     return base64ToU8(data[0].jsonPrimitive.content) to data[1].jsonPrimitive.long
 }
 
+internal fun buildAttestationRequest(visitorData: String): String =
+    Json.encodeToString(
+        JsonObject.serializer(),
+        JsonObject(
+            mapOf(
+                "context" to
+                    JsonObject(
+                        mapOf(
+                            "client" to
+                                JsonObject(
+                                    mapOf(
+                                        "clientName" to JsonPrimitive("WEB"),
+                                        "clientVersion" to JsonPrimitive(WEB_CLIENT_VERSION),
+                                        "visitorData" to JsonPrimitive(visitorData),
+                                    ),
+                                ),
+                        ),
+                    ),
+                "engagementType" to JsonPrimitive("ENGAGEMENT_TYPE_UNBOUND"),
+            ),
+        ),
+    )
+
+internal fun parseAttestationInterpreterUrl(rawAttestation: String): String =
+    Json
+        .parseToJsonElement(rawAttestation)
+        .jsonObject["bgChallenge"]
+        ?.jsonObject
+        ?.get("interpreterUrl")
+        ?.jsonObject
+        ?.get("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue")
+        ?.jsonPrimitive
+        ?.content
+        ?: throw PoTokenException("Attestation response has no BotGuard interpreter URL")
+
+internal fun parseAttestationChallengeData(
+    rawAttestation: String,
+    interpreterJavascript: String,
+): String {
+    val challenge =
+        Json
+            .parseToJsonElement(rawAttestation)
+            .jsonObject["bgChallenge"]
+            ?.jsonObject
+            ?: throw PoTokenException("Attestation response has no BotGuard challenge")
+    val interpreterUrl = parseAttestationInterpreterUrl(rawAttestation)
+
+    return Json.encodeToString(
+        JsonObject.serializer(),
+        JsonObject(
+            mapOf(
+                "interpreterJavascript" to
+                    JsonObject(
+                        mapOf(
+                            "privateDoNotAccessOrElseSafeScriptWrappedValue" to JsonPrimitive(interpreterJavascript),
+                            "privateDoNotAccessOrElseTrustedResourceUrlWrappedValue" to JsonPrimitive(interpreterUrl),
+                        ),
+                    ),
+                "interpreterHash" to requireNotNull(challenge["interpreterHash"]),
+                "program" to requireNotNull(challenge["program"]),
+                "globalName" to requireNotNull(challenge["globalName"]),
+            ),
+        ),
+    )
+}
+
+internal fun parseWebPageAttestationChallenge(webPage: String): String =
+    extractWebPageAttestationChallenge(webPage)
+        ?: throw PoTokenException("Web page has no BotGuard challenge")
+
 internal fun stringToU8(identifier: String): String = newUint8Array(identifier.encodeToByteArray())
 
 internal fun u8ToBase64(poToken: String): String =
@@ -87,3 +158,5 @@ private fun base64ToByteArray(base64: String): ByteArray {
     return normalized.decodeBase64()?.toByteArray()
         ?: throw PoTokenException("Cannot decode BotGuard base64 payload")
 }
+
+internal const val WEB_CLIENT_VERSION = "2.20260227.01.00"

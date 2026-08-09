@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -49,7 +50,7 @@ class InnerTubeExtractorTest {
                 PlayerClientDirector(
                     innerTube = innerTube,
                     fallbackStrategy = SingleClientFallbackStrategy,
-                    tokenProvider = NoOpTokenProvider,
+                    tokenProvider = TestTokenProvider,
                 )
             val extractor =
                 InnerTubeExtractor(
@@ -81,12 +82,13 @@ class InnerTubeExtractorTest {
         runBlocking {
             val (extractor, _) = buildExtractor(PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO)
 
-            val stream = extractor.extract(
-                videoId = "video-1",
-                hints = ContentHints(isExplicit = true, wantVideo = true),
-                excludedClients = emptySet(),
-                audioQuality = AudioQuality.AUTO,
-            )
+            val stream =
+                extractor.extract(
+                    videoId = "video-1",
+                    hints = ContentHints(isExplicit = true, wantVideo = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
 
             assertNotNull(stream)
             assertEquals("https://example.test/audio", stream.audioUrl)
@@ -104,12 +106,13 @@ class InnerTubeExtractorTest {
         runBlocking {
             val (extractor, _) = buildExtractor(PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO)
 
-            val stream = extractor.extract(
-                videoId = "video-1",
-                hints = ContentHints(isExplicit = true, wantVideo = false),
-                excludedClients = emptySet(),
-                audioQuality = AudioQuality.AUTO,
-            )
+            val stream =
+                extractor.extract(
+                    videoId = "video-1",
+                    hints = ContentHints(isExplicit = true, wantVideo = false),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
 
             assertNotNull(stream)
             assertEquals("https://example.test/audio", stream.audioUrl)
@@ -118,7 +121,34 @@ class InnerTubeExtractorTest {
             assertEquals(null, stream.videoItag)
         }
 
-    private fun buildExtractor(responseBody: String): Pair<InnerTubeExtractor, CountingConfigParser> {
+    @Test
+    fun sabrPlayerResponseProducesSabrBootstrap() =
+        runBlocking {
+            val (extractor, _) = buildExtractor(SABR_PLAYER_RESPONSE, SabrClientFallbackStrategy)
+
+            val stream =
+                extractor.extract(
+                    videoId = "video-1",
+                    hints = ContentHints(playbackClientOverrideId = "ANDROID_SABR"),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertEquals("sabr://video-1", stream.audioUrl)
+            assertEquals(140, stream.itag)
+            assertEquals(1_234, stream.contentLengthBytes)
+            assertEquals(140, stream.sabrBootstrap?.audioFormat?.itag)
+            assertEquals(100, stream.sabrBootstrap?.audioFormat?.lastModified)
+            assertEquals(60_000, stream.sabrBootstrap?.durationMs)
+            assertContentEquals(byteArrayOf(1, 2, 3), stream.sabrBootstrap?.poToken)
+            assertEquals("https://example.googlevideo.com/videoplayback?sabr=1", stream.sabrBootstrap?.serverAbrStreamingUrl)
+        }
+
+    private fun buildExtractor(
+        responseBody: String,
+        fallbackStrategy: ClientFallbackStrategy = SingleClientFallbackStrategy,
+    ): Pair<InnerTubeExtractor, CountingConfigParser> {
         val httpClient =
             HttpClient(
                 MockEngine {
@@ -137,8 +167,8 @@ class InnerTubeExtractorTest {
         val director =
             PlayerClientDirector(
                 innerTube = innerTube,
-                fallbackStrategy = SingleClientFallbackStrategy,
-                tokenProvider = NoOpTokenProvider,
+                fallbackStrategy = fallbackStrategy,
+                tokenProvider = TestTokenProvider,
             )
         val extractor =
             InnerTubeExtractor(
@@ -168,16 +198,25 @@ class InnerTubeExtractorTest {
         }
     }
 
-    private object NoOpTokenProvider : TokenProvider {
+    private object TestTokenProvider : TokenProvider {
         override suspend fun getPoToken(
             videoId: String,
             visitorData: String,
             cookie: String?,
-        ): PoTokenResult? = null
+        ): PoTokenResult =
+            PoTokenResult(
+                playerRequestToken = "player-token",
+                streamingDataToken = "AQID",
+                visitorData = visitorData,
+            )
     }
 
     private object SingleClientFallbackStrategy : ClientFallbackStrategy {
         override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.VISIONOS)
+    }
+
+    private object SabrClientFallbackStrategy : ClientFallbackStrategy {
+        override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.ANDROID_SABR)
     }
 
     private companion object {
@@ -227,6 +266,43 @@ class InnerTubeExtractorTest {
                     "height": 2160
                   }
                 ]
+              }
+            }
+            """.trimIndent()
+
+        val SABR_PLAYER_RESPONSE =
+            """
+            {
+              "playabilityStatus": {"status": "OK"},
+              "videoDetails": {"videoId": "video-1", "lengthSeconds": "60"},
+              "streamingData": {
+                "serverAbrStreamingUrl": "https://example.googlevideo.com/videoplayback?sabr=1",
+                "adaptiveFormats": [
+                  {
+                    "itag": 140,
+                    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+                    "bitrate": 129000,
+                    "contentLength": 1234,
+                    "lastModified": "100",
+                    "approxDurationMs": "60000",
+                    "audioSampleRate": "44100"
+                  },
+                  {
+                    "itag": 160,
+                    "mimeType": "video/mp4; codecs=\"avc1.4d400c\"",
+                    "bitrate": 110000,
+                    "width": 256,
+                    "height": 144,
+                    "lastModified": "200"
+                  }
+                ]
+              },
+              "playerConfig": {
+                "mediaCommonConfig": {
+                  "mediaUstreamerRequestConfig": {
+                    "videoPlaybackUstreamerConfig": "AQID"
+                  }
+                }
               }
             }
             """.trimIndent()

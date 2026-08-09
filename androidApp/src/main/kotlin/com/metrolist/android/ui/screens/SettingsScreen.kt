@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.shared.settings.Settings as SharedSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +91,7 @@ fun SettingsScreen(
     onNavigateToLyricsSource: () -> Unit,
     onNavigateToLyricsAiTranslation: () -> Unit,
     onNavigateToLyricsRomanization: () -> Unit,
+    onNavigateToDevtools: () -> Unit,
 ) {
     val context = LocalContext.current
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -354,44 +356,62 @@ fun SettingsScreen(
                     Material3SettingsGroup(
                         title = stringResource(R.string.settings_application_about),
                         items =
-                            listOf(
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.AddLink,
-                                    title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
-                                    description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
-                                    iconContainerColor = tone("blue").second,
-                                    iconTint = tone("blue").first,
-                                    onClick = ::openSupportedLinks,
-                                ),
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Update,
-                                    title = { Text(stringResource(R.string.settings_updates_title)) },
-                                    description = {
-                                        Text(
-                                            if (
-                                                appUpdateState is AppUpdateState.Available ||
-                                                appUpdateState is AppUpdateState.Downloading ||
-                                                appUpdateState is AppUpdateState.Downloaded ||
-                                                (appUpdateState as? AppUpdateState.Error)?.release != null
-                                            ) {
-                                                stringResource(R.string.settings_updates_available_description)
-                                            } else {
-                                                stringResource(R.string.updates_no_updates)
-                                            },
-                                        )
-                                    },
-                                    iconContainerColor = tone("neutral").second,
-                                    iconTint = tone("neutral").first,
-                                    onClick = onNavigateToUpdates,
-                                ),
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Info,
-                                    title = { Text(stringResource(R.string.settings_about_title)) },
-                                    iconContainerColor = tone("neutral").second,
-                                    iconTint = tone("neutral").first,
-                                    onClick = onNavigateToAbout,
-                                ),
-                            ),
+                            buildList {
+                                if (SharedSettings.shared.devtoolsUnlocked) {
+                                    add(
+                                        Material3SettingsItem(
+                                            MetrolistIcons.Outlined.Settings,
+                                            title = { Text(stringResource(R.string.devtools_title)) },
+                                            description = { Text(stringResource(R.string.devtools_description)) },
+                                            iconContainerColor = tone("neutral").second,
+                                            iconTint = tone("neutral").first,
+                                            onClick = onNavigateToDevtools,
+                                        ),
+                                    )
+                                }
+                                add(
+                                    Material3SettingsItem(
+                                        MetrolistIcons.Outlined.AddLink,
+                                        title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
+                                        description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
+                                        iconContainerColor = tone("blue").second,
+                                        iconTint = tone("blue").first,
+                                        onClick = ::openSupportedLinks,
+                                    ),
+                                )
+                                add(
+                                    Material3SettingsItem(
+                                        MetrolistIcons.Outlined.Update,
+                                        title = { Text(stringResource(R.string.settings_updates_title)) },
+                                        description = {
+                                            Text(
+                                                if (
+                                                    appUpdateState is AppUpdateState.Available ||
+                                                    appUpdateState is AppUpdateState.Downloading ||
+                                                    appUpdateState is AppUpdateState.Downloaded ||
+                                                    (appUpdateState as? AppUpdateState.Error)?.release != null
+                                                ) {
+                                                    stringResource(R.string.settings_updates_available_description)
+                                                } else {
+                                                    stringResource(R.string.updates_no_updates)
+                                                },
+                                            )
+                                        },
+                                        iconContainerColor = tone("neutral").second,
+                                        iconTint = tone("neutral").first,
+                                        onClick = onNavigateToUpdates,
+                                    ),
+                                )
+                                add(
+                                    Material3SettingsItem(
+                                        MetrolistIcons.Outlined.Info,
+                                        title = { Text(stringResource(R.string.settings_about_title)) },
+                                        iconContainerColor = tone("neutral").second,
+                                        iconTint = tone("neutral").first,
+                                        onClick = onNavigateToAbout,
+                                    ),
+                                )
+                            },
                     )
                 }
             } else {

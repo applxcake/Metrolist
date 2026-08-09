@@ -7,4 +7,6 @@ data class DesktopPlaybackFailure(
     val sourceName: String? = null,
     val code: String? = null,
     val isReportable: Boolean = true,
+    val videoId: String? = null,
+    val playbackInstanceId: Long? = null,
 )

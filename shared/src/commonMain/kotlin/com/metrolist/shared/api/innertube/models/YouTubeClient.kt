@@ -31,6 +31,7 @@ data class YouTubeClient(
     val requirePoToken: Boolean = false,
     val poTokenBinding: PoTokenBinding = PoTokenBinding.VIDEO_ID,
     val includeUserAgentInContext: Boolean = false,
+    val useSabr: Boolean = false,
 ) {
     fun toContext(
         locale: YouTubeLocale,
@@ -324,34 +325,64 @@ data class YouTubeClient(
          )
          */
 
-        /** !!DISABLED!! Returns SABR-style audio formats without direct URLs or cipher payloads.
-         val MOBILE =
-         YouTubeClient(
-         clientName = "ANDROID",
-         clientVersion = "21.02.35",
-         clientId = "3",
-         userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
-         osName = "Android",
-         osVersion = "11",
-         androidSdkVersion = "30",
-         useSignatureTimestamp = false,
-         includeUserAgentInContext = true,
-         )
-         */
+        val ANDROID_SABR =
+            YouTubeClient(
+                clientName = "ANDROID",
+                clientVersion = "21.02.35",
+                clientId = "3",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                osName = "Android",
+                osVersion = "11",
+                androidSdkVersion = "30",
+                friendlyName = "Android SABR",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                useWebPoTokens = true,
+                requirePoToken = true,
+                includeUserAgentInContext = true,
+                useSabr = true,
+            )
 
-        /** !!DISABLED!! Returns SABR-style audio formats without direct URLs or cipher payloads.
-         val ANDROID_NO_SDK =
-         YouTubeClient(
-         clientName = "ANDROID",
-         clientVersion = "21.02.35",
-         clientId = "3",
-         userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
-         friendlyName = "Android No SDK",
-         loginSupported = false,
-         useSignatureTimestamp = false,
-         includeUserAgentInContext = true,
-         )
-         */
+        val ANDROID_NO_SDK_SABR =
+            YouTubeClient(
+                clientName = "ANDROID",
+                clientVersion = "21.02.35",
+                clientId = "3",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                friendlyName = "Android No SDK SABR",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                useWebPoTokens = true,
+                requirePoToken = true,
+                includeUserAgentInContext = true,
+                useSabr = true,
+            )
+
+        val WEB_REMIX_SABR =
+            WEB_REMIX.copy(
+                friendlyName = "Web Remix SABR",
+                requirePoToken = true,
+                poTokenBinding = PoTokenBinding.VISITOR_DATA,
+                useSabr = true,
+            )
+
+        val ANDROID_VR_SABR =
+            ANDROID_VR_1_65_10.copy(
+                friendlyName = "Android VR SABR",
+                useSabr = true,
+            )
+
+        val VISIONOS_SABR =
+            VISIONOS.copy(
+                friendlyName = "visionOS SABR",
+                useSabr = true,
+            )
+
+        val TVHTML5_SIMPLY_SABR =
+            TVHTML5_SIMPLY.copy(
+                friendlyName = "TV HTML5 Simply SABR",
+                useSabr = true,
+            )
 
         /** !!DISABLED!! Live probes reject player requests with HTTP 400.
          val ANDROID_CREATOR =

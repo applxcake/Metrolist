@@ -25,8 +25,13 @@ import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.android.extensions.toPlatformMediaMetadata
+import com.metrolist.android.playback.sabr.PlaybackDataSource
+import com.metrolist.android.playback.sabr.SabrDataSource
+import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
+import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +95,7 @@ internal fun crossfadeProgress(
     outgoingMediaProgress: Float,
 ): Float = maxOf(wallClockProgress, outgoingMediaProgress).coerceIn(0f, 1f)
 
+@OptIn(ExperimentalSabrApi::class)
 @UnstableApi
 class ExoMusicPlayer {
     companion object {
@@ -193,17 +199,20 @@ class ExoMusicPlayer {
                 }
             }
 
+        val resourceProvider: (android.net.Uri) -> PlaybackResource? = { uri ->
+            val videoId = uri.host
+            if (uri.scheme == "metrolist" && !videoId.isNullOrBlank()) {
+                resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
+            } else {
+                null
+            }
+        }
+
         val resolvingDataSourceFactory =
             ResolvingDataSource.Factory(
                 DefaultDataSource.Factory(context, httpDataSourceFactory),
             ) { dataSpec ->
-                val videoId = dataSpec.uri.host
-                val res =
-                    if (dataSpec.uri.scheme == "metrolist" && !videoId.isNullOrBlank()) {
-                        resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
-                    } else {
-                        null
-                    }
+                val res = resourceProvider(dataSpec.uri)
                 if (res != null) {
                     val requestHeaders = linkedMapOf<String, String>()
                     requestHeaders.putAll(dataSpec.httpRequestHeaders)
@@ -247,13 +256,30 @@ class ExoMusicPlayer {
                 }
             }
 
+        val playbackDataSourceFactory =
+            PlaybackDataSource.Factory(
+                directFactory = resolvingDataSourceFactory,
+                sabrFactory =
+                    SabrDataSource.Factory(
+                        resourceProvider = resourceProvider,
+                        streamProvider = { bootstrap ->
+                            SabrAudioStream(
+                                httpClient = GlobalYouTube.client,
+                                bootstrap = bootstrap,
+                                playbackPositionMs = { playbackPositionFor(bootstrap.videoId) },
+                            ).bytes()
+                        },
+                    ),
+                shouldUseSabr = { uri -> resourceProvider(uri)?.isSabr == true },
+            )
+
         val audioAttributes =
             AudioAttributes
                 .Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .setUsage(C.USAGE_MEDIA)
                 .build()
-        val mediaSourceFactory = DefaultMediaSourceFactory(resolvingDataSourceFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(playbackDataSourceFactory)
         val loadControl =
             DefaultLoadControl
                 .Builder()
@@ -889,6 +915,7 @@ class ExoMusicPlayer {
                 playbackSpeed = player.playbackParameters.speed,
             )
         val mediaId = player.currentMediaItem?.mediaId ?: return
+        if (resourcesByVideoId[mediaId]?.isSabr == true) return
         if (crossfadeJob?.isActive == true) {
             if (!Settings.shared.crossfadeEnabled || shouldCrossfade?.invoke() == false) {
                 cancelCrossfade("crossfade no longer allowed")
@@ -1184,6 +1211,8 @@ class ExoMusicPlayer {
     private fun applyEffectiveVolume() {
         exoPlayer?.volume = calculateCrossfadeVolume(requestedVolume, normalizationGain, sleepTimerGain, crossfadeFactor)
     }
+
+    private fun playbackPositionFor(videoId: String): Long = if (_currentSong.value?.id == videoId) _currentPosition.value else 0L
 
     private fun updateInitialBufferRecovery(playbackState: Int) {
         val player = exoPlayer ?: return

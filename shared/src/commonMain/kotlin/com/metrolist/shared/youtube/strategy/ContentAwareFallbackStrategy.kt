@@ -4,14 +4,16 @@ import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 class ContentAwareFallbackStrategy : ClientFallbackStrategy {
-    override fun resolveClients(hints: ContentHints): List<YouTubeClient> =
-        when {
+    override fun resolveClients(hints: ContentHints): List<YouTubeClient> {
+        hints.playbackClientOverrideId?.let(PlaybackClientCatalog::find)?.let { return listOf(it.client) }
+        return when {
             hints.isUploaded == true -> uploadedClients()
             hints.isLive == true -> liveClients()
             hints.isKidsContent == true -> kidsClients()
             hints.isExplicit == true -> explicitClients()
             else -> defaultClients()
         }
+    }
 
     // TVHTML5 is typically the fastest authenticated playback client; web clients remain fallback.
     private fun uploadedClients(): List<YouTubeClient> =

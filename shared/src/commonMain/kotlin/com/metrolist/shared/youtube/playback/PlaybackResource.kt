@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
 import kotlin.time.Instant
 
 data class PlaybackResource(
@@ -28,7 +29,11 @@ data class PlaybackResource(
     val videoBitrate: Int? = null,
     val videoItag: Int? = null,
     val videoContentLengthBytes: Long? = null,
+    val sabrBootstrap: SabrBootstrap? = null,
 ) {
     val hasVideo: Boolean
         get() = !videoUrl.isNullOrBlank()
+
+    val isSabr: Boolean
+        get() = sabrBootstrap != null
 }

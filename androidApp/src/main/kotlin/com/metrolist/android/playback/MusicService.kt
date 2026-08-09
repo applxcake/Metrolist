@@ -79,6 +79,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -3533,13 +3534,22 @@ class MusicService :
                     )
                 }
 
-                audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
-                    return@withContext PlaybackFetchResult(resource = cachedResource)
+                val playbackClientOverrideId =
+                    Settings.shared.devtoolsPlaybackClient.takeIf { PlaybackClientCatalog.find(it) != null }
+                if (playbackClientOverrideId == null) {
+                    audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
+                        return@withContext PlaybackFetchResult(resource = cachedResource)
+                    }
                 }
 
                 val resolver = GlobalYouTubeRepository.streamResolver
                 if (resolver != null) {
-                    val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
+                    val resource =
+                        resolver.resolve(
+                            videoId,
+                            hints.copy(playbackClientOverrideId = playbackClientOverrideId),
+                            resolveAudioQuality(),
+                        )
                     PlaybackFetchResult(resource = resource)
                 } else {
                     val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
@@ -3579,7 +3589,13 @@ class MusicService :
         song: SongItem,
         resource: PlaybackResource,
     ) {
-        if (resource.profileId == "cached-audio") return
+        if (
+            resource.profileId == "cached-audio" ||
+            resource.isSabr ||
+            PlaybackClientCatalog.find(Settings.shared.devtoolsPlaybackClient) != null
+        ) {
+            return
+        }
         audioCacheManager.cacheInBackground(song, resource)
     }
 

@@ -9,4 +9,7 @@ data class ClientResult(
     val response: PlayerResponse,
     val usedPoToken: Boolean = false,
     val streamingDataPoToken: String? = null,
+    val clientId: Int = 0,
+    val clientVersion: String = "",
+    val useSabr: Boolean = false,
 )

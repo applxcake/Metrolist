@@ -256,7 +256,7 @@ internal object LiveInnerTubeSuite {
             .toList()
     }
 
-    fun liveYouTubeClients(): List<ClientCase> {
+    fun liveYouTubeClients(sabrOnly: Boolean = false): List<ClientCase> {
         val clients = allYouTubeClients()
         val filter =
             firstNonBlank(
@@ -269,12 +269,17 @@ internal object LiveInnerTubeSuite {
                 ?.filter { it.isNotEmpty() }
                 ?.toSet()
                 .orEmpty()
-        if (filter.isEmpty()) return clients
-
         val knownNames = clients.map { it.propertyName.uppercase() }.toSet()
         val unknownNames = filter - knownNames
         require(unknownNames.isEmpty()) { "Unknown InnerTube client filter: ${unknownNames.sorted().joinToString()}" }
-        return clients.filter { it.propertyName.uppercase() in filter }
+        val selected =
+            clients
+                .filter { filter.isEmpty() || it.propertyName.uppercase() in filter }
+                .filter { it.client.useSabr == sabrOnly }
+        require(selected.isNotEmpty()) {
+            if (sabrOnly) "The client filter selected no SABR clients" else "The client filter selected no direct clients"
+        }
+        return selected
     }
 
     fun liveContentTypes(): List<ContentTypeCase> {

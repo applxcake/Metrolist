@@ -20,9 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -38,6 +40,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.AboutCommunityLinkKind
@@ -92,6 +95,9 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var easterEggClickCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
+    var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
+    var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
+    val devtoolsEnabledMessage = stringResource(R.string.devtools_enabled)
     val youtubeMusicLabel = stringResource(R.string.youtube_music)
 
     val playFavoriteSong: suspend (String) -> Unit = { videoId ->
@@ -203,6 +209,17 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 24.dp + miniPlayerInset),
             debugLabel = if (BuildConfig.DEBUG) stringResource(R.string.build_type_debug) else null,
             avatarError = painterResource(R.drawable.ic_launcher_monochrome),
+            onLogoClick = {
+                if (!devtoolsUnlocked) {
+                    logoClickCount++
+                    if (logoClickCount >= 3) {
+                        logoClickCount = 0
+                        devtoolsUnlocked = true
+                        Settings.shared.devtoolsUnlocked = true
+                        coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+                    }
+                }
+            },
             onContributorAvatarClick = ::onContributorAvatarClick,
             onOpenCommunityLink = { link ->
                 if (link.kind == AboutCommunityLinkKind.DISCORD) {

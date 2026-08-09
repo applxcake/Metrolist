@@ -1,0 +1,260 @@
+package com.metrolist.shared.api.innertube.sabr
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+@OptIn(ExperimentalSabrApi::class)
+class SabrAudioStreamTest {
+    @Test
+    fun emitsCompleteInitializationAndMediaSequence() =
+        runBlocking {
+            val response = completeResponse(endSegmentNumber = 0)
+            val engine =
+                MockEngine { request ->
+                    assertEquals("0", request.url.parameters["rn"])
+                    respond(
+                        content = response,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val chunks = SabrAudioStream(HttpClient(engine), bootstrap()).bytes().toList()
+
+            assertEquals(2, chunks.size)
+            assertContentEquals(byteArrayOf(1, 2, 3, 4), chunks[0])
+            assertContentEquals(byteArrayOf(5, 6, 7), chunks[1])
+        }
+
+    @Test
+    fun rejectsEndOfTrackBeforeInitializationMetadataEndSegment() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        content = completeResponse(endSegmentNumber = 1),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            assertFailsWith<SabrProtocolException> {
+                SabrAudioStream(HttpClient(engine), bootstrap()).bytes().toList()
+            }
+            Unit
+        }
+
+    @Test
+    fun followupRequestUsesDownloadedBoundaryInsteadOfPlaybackPosition() =
+        runBlocking {
+            var requestCount = 0
+            var followupBody: ByteArray? = null
+            val engine =
+                MockEngine { request ->
+                    requestCount++
+                    val response =
+                        if (requestCount == 1) {
+                            initializationAndSegmentResponse(endSegmentNumber = 1)
+                        } else {
+                            followupBody = (request.body as OutgoingContent.ByteArrayContent).bytes()
+                            finalSegmentResponse()
+                        }
+                    respond(
+                        content = response,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val chunks =
+                SabrAudioStream(
+                    httpClient = HttpClient(engine),
+                    bootstrap = bootstrap().copy(durationMs = 2_000, contentLengthBytes = 10),
+                    playbackPositionMs = { 250 },
+                ).bytes().toList()
+
+            assertEquals(2, requestCount)
+            assertEquals(3, chunks.size)
+            assertEquals(1_000, decodePlayerTimeMs(followupBody ?: error("No follow-up request")))
+        }
+
+    @Test
+    fun waitsForPlaybackBeforeExceedingServerReadaheadTarget() =
+        runBlocking {
+            val requestCount = MutableStateFlow(0)
+            val playbackPositionMs = MutableStateFlow(0L)
+            val firstRequestHandled = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    val count = requestCount.value + 1
+                    requestCount.value = count
+                    val response =
+                        if (count == 1) {
+                            firstRequestHandled.complete(Unit)
+                            initializationAndSegmentResponse(endSegmentNumber = 1, targetAudioReadaheadMs = 500)
+                        } else {
+                            finalSegmentResponse()
+                        }
+                    respond(
+                        content = response,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val chunks =
+                async {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap().copy(durationMs = 2_000, contentLengthBytes = 10),
+                        playbackPositionMs = { playbackPositionMs.value },
+                    ).bytes().toList()
+                }
+
+            firstRequestHandled.await()
+            delay(100)
+            assertEquals(1, requestCount.value)
+
+            playbackPositionMs.value = 600
+            assertEquals(3, chunks.await().size)
+            assertEquals(2, requestCount.value)
+        }
+
+    private fun completeResponse(endSegmentNumber: Int): ByteArray =
+        umpPart(UmpPartType.FORMAT_INITIALIZATION_METADATA, initialization(endSegmentNumber)) +
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 1, isInit = true, sequenceNumber = 0, contentLength = 4)) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3, 4)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)) +
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 2, isInit = false, sequenceNumber = 0, contentLength = 3)) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(2, 5, 6, 7)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(2)) +
+            umpPart(UmpPartType.END_OF_TRACK, byteArrayOf())
+
+    private fun initializationAndSegmentResponse(
+        endSegmentNumber: Int,
+        targetAudioReadaheadMs: Int? = null,
+    ): ByteArray =
+        (targetAudioReadaheadMs?.let { umpPart(UmpPartType.NEXT_REQUEST_POLICY, nextRequestPolicy(it)) } ?: byteArrayOf()) +
+            umpPart(UmpPartType.FORMAT_INITIALIZATION_METADATA, initialization(endSegmentNumber, durationMs = 2_000)) +
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 1, isInit = true, sequenceNumber = 0, contentLength = 4)) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3, 4)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)) +
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 2, isInit = false, sequenceNumber = 0, contentLength = 3)) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(2, 5, 6, 7)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(2))
+
+    private fun finalSegmentResponse(): ByteArray =
+        umpPart(
+            UmpPartType.MEDIA_HEADER,
+            mediaHeader(headerId = 3, isInit = false, sequenceNumber = 1, contentLength = 3, startMs = 1_000),
+        ) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(3, 8, 9, 10)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(3)) +
+            umpPart(UmpPartType.END_OF_TRACK, byteArrayOf())
+
+    private fun nextRequestPolicy(targetAudioReadaheadMs: Int): ByteArray =
+        ProtoWriter()
+            .apply {
+                int32(1, targetAudioReadaheadMs)
+                int32(3, 5_000)
+            }.toByteArray()
+
+    private fun initialization(
+        endSegmentNumber: Int,
+        durationMs: Long = 1_000,
+    ): ByteArray =
+        ProtoWriter()
+            .apply {
+                message(2) {
+                    int32(1, 140)
+                    int64(2, 100)
+                    string(3, "x")
+                }
+                int64(3, durationMs)
+                int64(4, endSegmentNumber.toLong())
+            }.toByteArray()
+
+    private fun mediaHeader(
+        headerId: Int,
+        isInit: Boolean,
+        sequenceNumber: Int,
+        contentLength: Int,
+        startMs: Long = 0,
+    ): ByteArray =
+        ProtoWriter()
+            .apply {
+                int32(1, headerId)
+                int32(3, 140)
+                int64(4, 100)
+                string(5, "x")
+                if (isInit) bool(8, true)
+                int32(9, sequenceNumber)
+                if (!isInit) {
+                    if (startMs != 0L) int64(11, startMs)
+                    int64(12, 1_000)
+                }
+                int64(14, contentLength.toLong())
+            }.toByteArray()
+
+    private fun decodePlayerTimeMs(request: ByteArray): Long {
+        val requestReader = ProtoReader(request)
+        var clientAbr = byteArrayOf()
+        while (requestReader.hasRemaining) {
+            val tag = requestReader.tag()
+            if (tag.field == 1) {
+                clientAbr = requestReader.bytes()
+                break
+            }
+            requestReader.skip(tag)
+        }
+        val abrReader = ProtoReader(clientAbr)
+        while (abrReader.hasRemaining) {
+            val tag = abrReader.tag()
+            if (tag.field == 28) return abrReader.varint()
+            abrReader.skip(tag)
+        }
+        return 0
+    }
+
+    private fun bootstrap() =
+        SabrBootstrap(
+            videoId = "video-1",
+            serverAbrStreamingUrl = "https://example.googlevideo.com/videoplayback?sabr=1",
+            videoPlaybackUstreamerConfig = byteArrayOf(1, 2, 3),
+            clientName = 3,
+            clientVersion = "21.02.35",
+            audioFormat = SabrFormatId(140, 100, "x"),
+            discardVideoFormat = SabrFormatId(160, 200),
+            discardVideoHeight = 144,
+            durationMs = 1_000,
+            contentLengthBytes = 7,
+            mimeType = "audio/mp4",
+        )
+
+    private fun umpPart(
+        type: Int,
+        data: ByteArray,
+    ): ByteArray = umpVarint(type) + umpVarint(data.size) + data
+
+    private fun umpVarint(value: Int): ByteArray =
+        when {
+            value < 128 -> byteArrayOf(value.toByte())
+            value < 16_384 -> byteArrayOf(((value and 0x3f) or 0x80).toByte(), (value ushr 6).toByte())
+            else -> error("Test payload too large")
+        }
+}

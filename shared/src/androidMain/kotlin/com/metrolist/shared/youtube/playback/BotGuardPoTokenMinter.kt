@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -38,6 +39,9 @@ import kotlin.time.Duration.Companion.milliseconds
 @SuppressLint("SetJavaScriptEnabled")
 internal class BotGuardPoTokenMinter private constructor(
     context: Context,
+    private val visitorData: String,
+    private val cookie: String?,
+    private val challengeVideoId: String,
     private val initialization: CancellableContinuation<BotGuardPoTokenMinter>,
 ) {
     private val webView = WebView(context.applicationContext)
@@ -102,11 +106,12 @@ internal class BotGuardPoTokenMinter private constructor(
 
     @JavascriptInterface
     fun downloadAndRunBotguard() {
-        requestBotGuard(
-            url = "https://www.youtube.com/api/jnn/v1/Create",
-            data = "[\"$REQUEST_KEY\"]",
-        ) { responseBody ->
-            val challengeData = parseChallengeData(responseBody)
+        requestMusicWebPageChallenge(::runBotGuardChallenge)
+    }
+
+    private fun runBotGuardChallenge(attestation: String) {
+        requestInterpreter(parseAttestationInterpreterUrl(attestation)) { interpreterJavascript ->
+            val challengeData = parseAttestationChallengeData(attestation, interpreterJavascript)
             webView.evaluateJavascript(
                 """
                 try {
@@ -222,6 +227,8 @@ internal class BotGuardPoTokenMinter private constructor(
     private fun requestBotGuard(
         url: String,
         data: String,
+        contentType: String = "application/json+protobuf",
+        extraHeaders: Map<String, String> = emptyMap(),
         onSuccess: (String) -> Unit,
     ) {
         scope.launch(exceptionHandler) {
@@ -229,20 +236,14 @@ internal class BotGuardPoTokenMinter private constructor(
                 Request
                     .Builder()
                     .url(url)
-                    .headers(
-                        okhttp3.Headers.headersOf(
-                            "User-Agent",
-                            USER_AGENT,
-                            "Accept",
-                            "application/json",
-                            "Content-Type",
-                            "application/json+protobuf",
-                            "x-goog-api-key",
-                            GOOGLE_API_KEY,
-                            "x-user-agent",
-                            "grpc-web-javascript/0.1",
-                        ),
-                    ).post(data.toRequestBody("application/json+protobuf".toMediaType()))
+                    .apply {
+                        header("User-Agent", USER_AGENT)
+                        header("Accept", "application/json")
+                        header("Content-Type", contentType)
+                        header("x-goog-api-key", GOOGLE_API_KEY)
+                        header("x-user-agent", "grpc-web-javascript/0.1")
+                        extraHeaders.forEach(::header)
+                    }.post(data.toRequestBody(contentType.toMediaType()))
                     .build()
             val body =
                 withContext(Dispatchers.IO) {
@@ -252,6 +253,68 @@ internal class BotGuardPoTokenMinter private constructor(
                         }
                         response.body.string().takeIf { it.isNotBlank() }
                             ?: throw PoTokenException("BotGuard returned an empty response")
+                    }
+                }
+            onSuccess(body)
+        }
+    }
+
+    private fun requestMusicWebPageChallenge(onSuccess: (String) -> Unit) {
+        scope.launch(exceptionHandler) {
+            val request =
+                Request
+                    .Builder()
+                    .url(
+                        requireNotNull(WEB_PAGE_URL.toHttpUrlOrNull())
+                            .newBuilder()
+                            .addQueryParameter("v", challengeVideoId)
+                            .build(),
+                    ).header("User-Agent", USER_AGENT)
+                    .header("Accept", "text/html")
+                    .header("X-Goog-Visitor-Id", visitorData)
+                    .header("Cookie", listOfNotNull(cookie, CONSENT_COOKIE).joinToString("; "))
+                    .get()
+                    .build()
+            val webPage =
+                withContext(Dispatchers.IO) {
+                    httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw PoTokenException("BotGuard web page request failed with HTTP ${response.code}")
+                        }
+                        response.body.string().takeIf { it.isNotBlank() }
+                            ?: throw PoTokenException("BotGuard web page request returned an empty response")
+                    }
+                }
+            onSuccess(parseWebPageAttestationChallenge(webPage))
+        }
+    }
+
+    private fun requestInterpreter(
+        protocolRelativeUrl: String,
+        onSuccess: (String) -> Unit,
+    ) {
+        scope.launch(exceptionHandler) {
+            val url =
+                "https:$protocolRelativeUrl".toHttpUrlOrNull()
+                    ?: throw PoTokenException("BotGuard returned an invalid interpreter URL")
+            if (url.scheme != "https" || url.host !in ALLOWED_INTERPRETER_HOSTS) {
+                throw PoTokenException("BotGuard returned an untrusted interpreter URL")
+            }
+            val request =
+                Request
+                    .Builder()
+                    .url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .get()
+                    .build()
+            val body =
+                withContext(Dispatchers.IO) {
+                    httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw PoTokenException("BotGuard interpreter request failed with HTTP ${response.code}")
+                        }
+                        response.body.string().takeIf { it.isNotBlank() }
+                            ?: throw PoTokenException("BotGuard returned an empty interpreter")
                     }
                 }
             onSuccess(body)
@@ -299,6 +362,8 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val ASSET_NAME = "po_token.html"
         private const val JS_INTERFACE = "PoTokenBridge"
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
+        private const val WEB_PAGE_URL = "https://www.youtube.com/watch"
+        private const val CONSENT_COOKIE = "SOCS=CAI"
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
@@ -306,19 +371,31 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val INITIALIZATION_TIMEOUT_MS = 17_000L
         private const val GENERATE_TIMEOUT_MS = 5_000L
         private const val EXPIRY_MARGIN_SECONDS = 600L
+        private val ALLOWED_INTERPRETER_HOSTS = setOf("www.google.com", "www.gstatic.com")
         private val httpClient =
             OkHttpClient
                 .Builder()
                 .apply { AndroidNetworkInspector.configure(this) }
                 .build()
 
-        suspend fun create(context: Context): BotGuardPoTokenMinter {
+        suspend fun create(
+            context: Context,
+            visitorData: String,
+            cookie: String?,
+            videoId: String,
+        ): BotGuardPoTokenMinter {
             var created: BotGuardPoTokenMinter? = null
             try {
                 return withTimeout(INITIALIZATION_TIMEOUT_MS.milliseconds) {
                     withContext(Dispatchers.Main) {
                         suspendCancellableCoroutine { continuation ->
-                            BotGuardPoTokenMinter(context.applicationContext, continuation).also { minter ->
+                            BotGuardPoTokenMinter(
+                                context.applicationContext,
+                                visitorData,
+                                cookie,
+                                videoId,
+                                continuation,
+                            ).also { minter ->
                                 created = minter
                                 continuation.invokeOnCancellation { minter.close() }
                                 minter.initialize()

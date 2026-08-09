@@ -351,5 +351,6 @@ class DefaultStreamResolver(
             videoBitrate = videoBitrate,
             videoItag = videoItag,
             videoContentLengthBytes = videoContentLengthBytes,
+            sabrBootstrap = sabrBootstrap,
         )
 }

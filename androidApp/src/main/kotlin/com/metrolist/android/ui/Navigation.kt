@@ -245,6 +245,9 @@ sealed class Screen(
     data object About : Screen()
 
     @Serializable
+    data object Devtools : Screen()
+
+    @Serializable
     data object Fonts : Screen()
 
     @Serializable

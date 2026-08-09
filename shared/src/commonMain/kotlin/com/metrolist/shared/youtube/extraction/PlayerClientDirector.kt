@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.models.PoTokenBinding
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.youtube.extraction.models.ClientResult
@@ -117,6 +118,9 @@ class PlayerClientDirector(
                         response = attempt.response,
                         usedPoToken = attempt.usedPoToken,
                         streamingDataPoToken = attempt.streamingDataPoToken,
+                        clientId = client.clientId.toIntOrNull() ?: 0,
+                        clientVersion = client.clientVersion,
+                        useSabr = client.useSabr,
                     )
                 if (result.profileId in excludedClients) {
                     YtLogger.d(TAG, "client=${client.clientName} profile=${result.profileId} skipped; recently failed")
@@ -124,8 +128,13 @@ class PlayerClientDirector(
                 }
                 playableResults += result
 
-                if (hasPlaybackReadyDirectAudioUrl(attempt.response) &&
-                    (!wantVideo || hasPlaybackReadyDirectVideoUrl(attempt.response))
+                if (
+                    (client.useSabr && hasUsableSabrAudio(attempt.response)) ||
+                    (
+                        !client.useSabr &&
+                            hasPlaybackReadyDirectAudioUrl(attempt.response) &&
+                            (!wantVideo || hasPlaybackReadyDirectVideoUrl(attempt.response))
+                    )
                 ) {
                     YtLogger.d(
                         TAG,
@@ -218,7 +227,7 @@ class PlayerClientDirector(
                     requestSession = requestSession,
                 )
                     ?: return ClientAttemptResult(null, null)
-            val initialPlayable = isPlayable(initialResponse)
+            val initialPlayable = isPlayable(initialResponse, client)
             val initialStatus = initialResponse.playabilityStatus.status
             val initialFailure =
                 PlayabilityFailure(
@@ -309,12 +318,16 @@ class PlayerClientDirector(
                 client,
                 videoId,
                 playerConfig.signatureTimestamp,
-                poToken = token.playerRequestToken,
+                poToken =
+                    when (client.poTokenBinding) {
+                        PoTokenBinding.VIDEO_ID -> token.streamingDataToken
+                        PoTokenBinding.VISITOR_DATA -> token.playerRequestToken
+                    },
                 requestSession = tokenRequestSession,
             )
                 ?: return ClientAttemptResult(null, fallbackFailure)
         val tokenizedStatus = tokenizedResponse.playabilityStatus.status
-        return if (isPlayable(tokenizedResponse)) {
+        return if (isPlayable(tokenizedResponse, client)) {
             ClientAttemptResult(
                 ClientAttempt(
                     response = tokenizedResponse,
@@ -408,7 +421,23 @@ class PlayerClientDirector(
         return response
     }
 
-    private fun isPlayable(response: PlayerResponse): Boolean = response.playabilityStatus.status == "OK" && hasUsableAudioFormat(response)
+    private fun isPlayable(
+        response: PlayerResponse,
+        client: YouTubeClient,
+    ): Boolean =
+        response.playabilityStatus.status == "OK" &&
+            if (client.useSabr) hasUsableSabrAudio(response) else hasUsableAudioFormat(response)
+
+    private fun hasUsableSabrAudio(response: PlayerResponse): Boolean {
+        val streamingData = response.streamingData ?: return false
+        return !streamingData.serverAbrStreamingUrl.isNullOrBlank() &&
+            !response.playerConfig
+                ?.mediaCommonConfig
+                ?.mediaUstreamerRequestConfig
+                ?.videoPlaybackUstreamerConfig
+                .isNullOrBlank() &&
+            streamingData.adaptiveFormats.any { it.isAudio && it.itag > 0 }
+    }
 
     private fun hasUsableAudioFormat(response: PlayerResponse): Boolean {
         val streamingData = response.streamingData ?: return false

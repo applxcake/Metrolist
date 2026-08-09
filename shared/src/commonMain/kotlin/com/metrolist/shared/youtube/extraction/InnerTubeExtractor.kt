@@ -2,6 +2,9 @@ package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
+import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
+import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
@@ -14,8 +17,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+@OptIn(ExperimentalSabrApi::class)
 class InnerTubeExtractor(
     private val configParser: YtConfigParser,
     private val clientDirector: PlayerClientDirector,
@@ -376,6 +381,99 @@ class InnerTubeExtractor(
 
             val isLive = response.videoDetails?.isLiveContent == true
 
+            if (result.useSabr) {
+                if (hints.wantVideo) {
+                    YtLogger.d(TAG, "extract skip audio-only SABR response because video was requested videoId=$videoId")
+                    continue
+                }
+                val audioFormat =
+                    selectBestAudioFormat(
+                        formats = allFormats.filter(PlayerResponse.StreamingData.Format::isAudio),
+                        audioQuality = audioQuality,
+                        requireUrl = false,
+                    )
+                if (audioFormat == null) {
+                    YtLogger.d(TAG, "extract skip SABR response without an audio format videoId=$videoId")
+                    continue
+                }
+                val rawSabrUrl = streamingData.serverAbrStreamingUrl
+                val processedSabrUrl =
+                    if (rawSabrUrl?.hasNParameter() == true) {
+                        cipherService
+                            .processFormats(
+                                playerUrl = playerConfig.playerUrl,
+                                formats =
+                                    listOf(
+                                        audioFormat.copy(
+                                            url = rawSabrUrl,
+                                            signatureCipher = null,
+                                            cipher = null,
+                                        ),
+                                    ),
+                            ).firstOrNull()
+                            ?.url
+                    } else {
+                        rawSabrUrl
+                    }
+                if (rawSabrUrl?.hasNParameter() == true && processedSabrUrl == null) {
+                    YtLogger.w(TAG, "extract rejected SABR endpoint with unresolved n parameter videoId=$videoId")
+                    continue
+                }
+                val bootstrapResult =
+                    runCatching {
+                        response.toSabrBootstrap(
+                            clientId = result.clientId,
+                            clientVersion = result.clientVersion,
+                            audioFormat = audioFormat,
+                            poToken = result.streamingDataPoToken,
+                            requestUserAgent = result.userAgent,
+                            requestOrigin =
+                                when (result.clientName) {
+                                    "WEB_REMIX" -> "https://music.youtube.com"
+                                    "WEB", "MWEB" -> "https://www.youtube.com"
+                                    else -> null
+                                },
+                            serverAbrStreamingUrlOverride = processedSabrUrl,
+                        )
+                    }
+                val bootstrap = bootstrapResult.getOrNull()
+                if (bootstrap == null) {
+                    YtLogger.w(
+                        TAG,
+                        "extract rejected invalid SABR bootstrap videoId=$videoId: ${bootstrapResult.exceptionOrNull()?.message}",
+                    )
+                    continue
+                }
+                val expiresAt =
+                    streamingData.expiresInSeconds
+                        ?.takeIf { it > 0 }
+                        ?.let { Clock.System.now() + it.seconds }
+                YtLogger.d(
+                    TAG,
+                    "extract success SABR videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} profile=${result.profileId}",
+                )
+                return ExtractedStream(
+                    videoId = videoId,
+                    audioUrl = "sabr://$videoId",
+                    headers = emptyMap(),
+                    loudnessDb = audioFormat.loudnessDb,
+                    expiresAt = expiresAt,
+                    contentLengthBytes = audioFormat.contentLength,
+                    itag = audioFormat.itag,
+                    mimeType = audioFormat.mimeType.substringBefore(';').trim(),
+                    codecs = audioFormat.mimeType.extractCodecs(),
+                    bitrate = audioFormat.bitrate,
+                    sampleRate = audioFormat.audioSampleRate,
+                    clientName = result.clientName,
+                    profileId = result.profileId,
+                    requireBoundedRange = false,
+                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                    playbackTrackingUrl = playbackTrackingUrl,
+                    streamDiagnostics = diagnostics.snapshot(),
+                    sabrBootstrap = bootstrap,
+                )
+            }
+
             val hlsManifestUrl = streamingData.hlsManifestUrl?.withPoToken(result.streamingDataPoToken)
             val hasAnyVideoFormat = allFormats.any { it.width != null }
             val needsVideoButNoVideoFormats = hints.wantVideo && !hasAnyVideoFormat
@@ -608,7 +706,10 @@ class InnerTubeExtractor(
         // Fallback to HLS if no playable direct URLs were found across all clients
         val fallbackResult = results.firstOrNull { it.response.streamingData?.hlsManifestUrl != null }
         if (fallbackResult != null) {
-            val hlsManifestUrl = fallbackResult.response.streamingData?.hlsManifestUrl?.withPoToken(fallbackResult.streamingDataPoToken)
+            val hlsManifestUrl =
+                fallbackResult.response.streamingData
+                    ?.hlsManifestUrl
+                    ?.withPoToken(fallbackResult.streamingDataPoToken)
             if (!hlsManifestUrl.isNullOrBlank()) {
                 val requireBoundedRange = shouldUseBoundedRange(fallbackResult.clientName)
                 YtLogger.d(TAG, "extract success HLS fallback videoId=$videoId client=${fallbackResult.clientName}")
@@ -629,7 +730,10 @@ class InnerTubeExtractor(
                     profileId = fallbackResult.profileId,
                     requireBoundedRange = requireBoundedRange,
                     rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                    playbackTrackingUrl = fallbackResult.response.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
+                    playbackTrackingUrl =
+                        fallbackResult.response.playbackTracking
+                            ?.videostatsPlaybackUrl
+                            ?.baseUrl,
                     streamDiagnostics = diagnostics.snapshot(),
                 )
             }
@@ -658,8 +762,7 @@ class InnerTubeExtractor(
         return match?.groupValues?.get(1)?.toLongOrNull()
     }
 
-    private fun String.hasNParameter(): Boolean =
-        contains("&n=") || contains("?n=")
+    private fun String.hasNParameter(): Boolean = contains("&n=") || contains("?n=")
 
     private fun buildHeaders(
         clientName: String,

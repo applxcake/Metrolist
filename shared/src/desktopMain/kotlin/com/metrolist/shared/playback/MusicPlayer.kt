@@ -1,7 +1,11 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
+import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
+import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,15 +20,34 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
+@OptIn(ExperimentalSabrApi::class)
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     @Volatile
     var isCrossfading = false
 
+    private val playerLock = Any()
     private var audioPlayer: AudioPlayer
     private var nextPlayer: AudioPlayer? = null
+    private var primaryVideoId: String? = null
+    private var nextVideoId: String? = null
+    private val playbackInstanceCounter = AtomicLong(0L)
+
+    @Volatile
+    var currentPlaybackInstanceId = 0L
+        private set
+
+    private var nextPlaybackInstanceId = 0L
+    private var currentVolume = 1f
+
+    @Volatile
+    private var reportedNextPlayerFailure = false
+
+    val nextPlayerFailed: Boolean
+        get() = reportedNextPlayerFailure || nextPlayer?.hasFailed == true
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     actual val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
@@ -40,6 +63,9 @@ actual class MusicPlayer actual constructor() {
 
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
+
+    private val _onEOFPlaybackInstance = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val onEOFPlaybackInstance: SharedFlow<Long> = _onEOFPlaybackInstance.asSharedFlow()
 
     private val _loadError = MutableStateFlow<String?>(null)
     actual val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -59,12 +85,7 @@ actual class MusicPlayer actual constructor() {
     private var lastPlaybackSpeed = 1f
 
     init {
-        audioPlayer =
-            AudioPlayer {
-                scope.launch {
-                    _onEOF.emit(Unit)
-                }
-            }
+        audioPlayer = createAudioPlayer()
 
         scope.launch {
             while (isActive) {
@@ -81,12 +102,16 @@ actual class MusicPlayer actual constructor() {
         url: String,
     ) {
         cancelNext()
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(song.id)
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = null
         _currentSong.value = song
-        if (!audioPlayer.loadFile(url)) {
-            reportPrepareFailure()
+        val prepared = playbackPlayer.loadFile(url)
+        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
+            playbackPlayer.close()
+        } else if (!prepared) {
+            reportPrepareFailure(song.id, playbackInstanceId)
         }
     }
 
@@ -95,14 +120,18 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ) {
         cancelNext()
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId)
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
         _duration.value = 0L
         currentPlaybackResource = resource
         _currentSong.value = song
-        if (!audioPlayer.loadFile(resource.url, resource.headers)) {
-            reportPrepareFailure()
+        val prepared = playbackPlayer.loadResource(resource)
+        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
+            playbackPlayer.close()
+        } else if (!prepared) {
+            reportPrepareFailure(resource.videoId, playbackInstanceId)
         }
     }
 
@@ -112,16 +141,22 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ): Boolean {
         cancelNext()
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId)
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
         _duration.value = 0L
         currentPlaybackResource = resource
         _currentSong.value = song
-        return if (audioPlayer.prepareFile(resource.url, resource.headers, startPaused = true)) {
+        val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
+        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
+            playbackPlayer.close()
+            return false
+        }
+        return if (prepared) {
             true
         } else {
-            reportPrepareFailure()
+            reportPrepareFailure(resource.videoId, playbackInstanceId)
             false
         }
     }
@@ -136,8 +171,12 @@ actual class MusicPlayer actual constructor() {
 
     actual fun stop() {
         cancelNext()
-        audioPlayer.close()
-        currentPlaybackResource = null
+        synchronized(playerLock) {
+            primaryVideoId = null
+            currentPlaybackInstanceId = 0L
+            audioPlayer.close()
+            currentPlaybackResource = null
+        }
         _currentSong.value = null
         _isPlaying.value = false
     }
@@ -147,7 +186,8 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun setVolume(level: Int) {
-        audioPlayer.setVolume(level / 100f)
+        currentVolume = level / 100f
+        audioPlayer.setVolume(currentVolume)
     }
 
     actual fun playbackSpeed(): Float = lastPlaybackSpeed
@@ -165,23 +205,25 @@ actual class MusicPlayer actual constructor() {
     actual fun release() {
         scope.cancel()
         cancelNext()
-        audioPlayer.close()
+        synchronized(playerLock) { audioPlayer.close() }
     }
 
     fun prepareNextTrack(resource: PlaybackResource): Boolean {
         cancelNext()
         return try {
             val player =
-                AudioPlayer {
-                    // Secondary player EOF is ignored during crossfade.
-                    // It will become the primary after swapToNext().
-                }
-            if (!player.loadFile(resource.url, resource.headers)) {
-                player.close()
+                createAudioPlayer()
+            synchronized(playerLock) {
+                nextPlayer = player
+                nextVideoId = resource.videoId
+                nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+                reportedNextPlayerFailure = false
+            }
+            if (!player.loadResource(resource)) {
+                cancelNext()
                 return false
             }
             player.setVolume(0f)
-            nextPlayer = player
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -196,20 +238,34 @@ actual class MusicPlayer actual constructor() {
     val nextPlayerPosition: Long
         get() = nextPlayer?.getCurrentPosition() ?: 0L
 
-    fun swapToNext(resource: PlaybackResource? = null) {
-        val next = nextPlayer ?: return
-        audioPlayer.close()
-        audioPlayer = next
-        nextPlayer = null
+    fun swapToNext(resource: PlaybackResource? = null): Boolean {
+        synchronized(playerLock) {
+            val next = nextPlayer ?: return false
+            if (next.hasFailed) return false
+            audioPlayer.close()
+            audioPlayer = next
+            nextPlayer = null
+            primaryVideoId = nextVideoId
+            nextVideoId = null
+            currentPlaybackInstanceId = nextPlaybackInstanceId
+            nextPlaybackInstanceId = 0L
+            reportedNextPlayerFailure = false
+        }
         isCrossfading = false
         if (resource != null) {
             currentPlaybackResource = resource
         }
+        return true
     }
 
     fun cancelNext() {
-        nextPlayer?.close()
-        nextPlayer = null
+        synchronized(playerLock) {
+            nextPlayer?.close()
+            nextPlayer = null
+            nextVideoId = null
+            nextPlaybackInstanceId = 0L
+            reportedNextPlayerFailure = false
+        }
     }
 
     fun setCurrentSong(
@@ -226,14 +282,125 @@ actual class MusicPlayer actual constructor() {
         currentPlaybackResource = resource
     }
 
-    private fun reportPrepareFailure() {
+    private fun reportPrepareFailure(
+        videoId: String,
+        playbackInstanceId: Long,
+    ) {
         scope.launch {
             _streamFailure.emit(
                 DesktopPlaybackFailure(
                     stage = "audio_prepare",
                     message = "Unable to prepare audio",
-                )
+                    videoId = videoId,
+                    playbackInstanceId = playbackInstanceId,
+                ),
             )
         }
     }
+
+    private fun createAudioPlayer(): AudioPlayer =
+        AudioPlayer(
+            onPlaybackCompleted = { completedPlayer ->
+                scope.launch {
+                    val completedPlaybackInstanceId =
+                        synchronized(playerLock) {
+                            currentPlaybackInstanceId.takeIf {
+                                audioPlayer === completedPlayer && primaryVideoId != null
+                            }
+                        }
+                    if (completedPlaybackInstanceId != null) {
+                        _onEOFPlaybackInstance.emit(completedPlaybackInstanceId)
+                        _onEOF.emit(Unit)
+                    }
+                }
+            },
+            onPlaybackFailed = { failedPlayer, error ->
+                scope.launch {
+                    val failedPlayback: Pair<String, Long>? =
+                        synchronized(playerLock) {
+                            when (failedPlayer) {
+                                audioPlayer -> {
+                                    failedPlayer.close()
+                                    primaryVideoId?.let { it to currentPlaybackInstanceId }
+                                }
+
+                                nextPlayer -> {
+                                    failedPlayer.close()
+                                    nextPlayer = null
+                                    nextVideoId = null
+                                    reportedNextPlayerFailure = true
+                                    null
+                                }
+
+                                else -> {
+                                    failedPlayer.close()
+                                    null
+                                }
+                            }
+                        }
+                    if (failedPlayback != null) {
+                        _streamError.emit("Audio stream failed")
+                        _streamFailure.emit(
+                            DesktopPlaybackFailure(
+                                stage = "audio_stream",
+                                message = "Audio stream failed",
+                                cause = error,
+                                videoId = failedPlayback.first,
+                                playbackInstanceId = failedPlayback.second,
+                            ),
+                        )
+                    }
+                }
+            },
+        )
+
+    private fun replacePrimaryPlayer(videoId: String): Pair<AudioPlayer, Long> =
+        synchronized(playerLock) {
+            audioPlayer.close()
+            audioPlayer = createAudioPlayer().also { it.setVolume(currentVolume) }
+            currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+            primaryVideoId = videoId
+            audioPlayer to currentPlaybackInstanceId
+        }
+
+    private fun isCurrentPlayback(
+        player: AudioPlayer,
+        playbackInstanceId: Long,
+    ): Boolean =
+        synchronized(playerLock) {
+            audioPlayer === player && currentPlaybackInstanceId == playbackInstanceId
+        }
+
+    private fun AudioPlayer.loadResource(resource: PlaybackResource): Boolean =
+        resource.sabrInputStream()?.let { input ->
+            loadStream(input, resource.maximumSabrInputSize())
+        } ?: loadFile(resource.url, resource.headers)
+
+    private fun AudioPlayer.prepareResource(
+        resource: PlaybackResource,
+        startPaused: Boolean,
+    ): Boolean =
+        resource.sabrInputStream()?.let { input ->
+            prepareStream(input, resource.maximumSabrInputSize(), startPaused)
+        } ?: prepareFile(resource.url, resource.headers, startPaused)
+
+    private fun PlaybackResource.sabrInputStream(): SabrInputStream? {
+        val bootstrap = sabrBootstrap ?: return null
+        return SabrInputStream(
+            mediaSize = bootstrap.contentLengthBytes ?: contentLengthBytes,
+            streamFactory = { playbackPositionMs ->
+                SabrAudioStream(
+                    httpClient = GlobalYouTube.client,
+                    bootstrap = bootstrap,
+                    playbackPositionMs = playbackPositionMs,
+                ).bytes()
+            },
+        )
+    }
+
+    private fun PlaybackResource.maximumSabrInputSize(): Int =
+        (sabrBootstrap?.contentLengthBytes ?: contentLengthBytes)
+            ?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)
+            ?.toInt()
+            ?: 1
 }

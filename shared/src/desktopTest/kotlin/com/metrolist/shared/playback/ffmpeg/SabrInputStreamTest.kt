@@ -1,0 +1,165 @@
+package com.metrolist.shared.playback.ffmpeg
+
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class SabrInputStreamTest {
+    @Test
+    fun readsAndSeeksThroughGrowingCache() {
+        val directory = Files.createTempDirectory("metrolist-sabr-input-test")
+        lateinit var playbackPositionMs: () -> Long
+        val input =
+            SabrInputStream(
+                mediaSize = 6L,
+                streamFactory = { position ->
+                    playbackPositionMs = position
+                    flowOf("abc".encodeToByteArray(), "def".encodeToByteArray())
+                },
+                tempDirectory = directory,
+            )
+        val cacheFile = input.cacheFileForTest()
+
+        try {
+            assertContentEquals("abcdef".encodeToByteArray(), input.readNBytes(6))
+            assertEquals(1L, input.seekToMediaPosition(1L))
+            assertContentEquals("bc".encodeToByteArray(), input.readNBytes(2))
+            assertEquals(5L, input.seekToMediaPosition(5L))
+            input.updatePlaybackPosition(5_000L)
+            assertEquals(5_000L, playbackPositionMs())
+            input.beginPlaybackSeek(5_500L)
+            input.updatePlaybackPosition(100L)
+            assertEquals(5_500L, playbackPositionMs())
+            input.endPlaybackSeek(5_400L)
+            assertEquals(5_400L, playbackPositionMs())
+            assertEquals('f'.code, input.read())
+            assertEquals(-1, input.read())
+        } finally {
+            input.close()
+            assertFalse(Files.exists(cacheFile))
+            Files.deleteIfExists(directory)
+        }
+    }
+
+    @Test
+    fun closeUnblocksPendingReadAndDeletesCache() {
+        val directory = Files.createTempDirectory("metrolist-sabr-input-close-test")
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { flow { awaitCancellation() } },
+                tempDirectory = directory,
+            )
+        val cacheFile = input.cacheFileForTest()
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val pendingRead = executor.submit<Int> { input.read() }
+            Thread.sleep(50L)
+            input.close()
+
+            assertEquals(-1, pendingRead.get(2, TimeUnit.SECONDS))
+            assertFalse(Files.exists(cacheFile))
+        } finally {
+            input.close()
+            executor.shutdownNow()
+            Files.deleteIfExists(directory)
+        }
+    }
+
+    @Test
+    fun streamFailureIsNotReportedAsEndOfFile() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = {
+                    flow {
+                        throw IllegalStateException("transport failed")
+                    }
+                },
+            )
+        try {
+            val error = assertFailsWith<IOException> { input.read() }
+            assertEquals("transport failed", error.cause?.message)
+            assertNotNull(input.streamFailure)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun ffmpegDecodesSeekableSabrInput() {
+        val wav = silentWav(sampleRate = 8_000, samples = 8_000)
+        val input =
+            SabrInputStream(
+                mediaSize = wav.size.toLong(),
+                streamFactory = { flowOf(wav.copyOfRange(0, 256), wav.copyOfRange(256, wav.size)) },
+            )
+        val cacheFile = input.cacheFileForTest()
+        val decoder = AudioDecoder(input, wav.size)
+        try {
+            assertEquals(8_000f, decoder.audioFormat.sampleRate)
+            assertNotNull(decoder.readPCMFrame())
+            decoder.seekTo(500L)
+            assertNotNull(decoder.readPCMFrame())
+        } finally {
+            decoder.close()
+            assertFalse(Files.exists(cacheFile))
+        }
+    }
+
+    private fun silentWav(
+        sampleRate: Int,
+        samples: Int,
+    ): ByteArray {
+        val dataSize = samples * 2
+        val bytes = ByteArray(44 + dataSize)
+
+        fun putAscii(
+            offset: Int,
+            value: String,
+        ) {
+            value.toByteArray(Charsets.US_ASCII).copyInto(bytes, offset)
+        }
+
+        fun putInt(
+            offset: Int,
+            value: Int,
+        ) {
+            ByteBuffer.wrap(bytes, offset, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(value)
+        }
+
+        fun putShort(
+            offset: Int,
+            value: Int,
+        ) {
+            ByteBuffer.wrap(bytes, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(value.toShort())
+        }
+
+        putAscii(0, "RIFF")
+        putInt(4, bytes.size - 8)
+        putAscii(8, "WAVEfmt ")
+        putInt(16, 16)
+        putShort(20, 1)
+        putShort(22, 1)
+        putInt(24, sampleRate)
+        putInt(28, sampleRate * 2)
+        putShort(32, 2)
+        putShort(34, 16)
+        putAscii(36, "data")
+        putInt(40, dataSize)
+        return bytes
+    }
+}

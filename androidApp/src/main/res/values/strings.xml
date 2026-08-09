@@ -399,6 +399,15 @@
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_available_description">A new Metrolist update is available</string>
     <string name="settings_about_title">About Metrolist</string>
+    <string name="devtools_title">Devtools</string>
+    <string name="devtools_description">InnerTube playback diagnostics</string>
+    <string name="devtools_enabled">Devtools enabled</string>
+    <string name="devtools_playback_client">Playback client</string>
+    <string name="devtools_playback_client_description">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>
+    <string name="devtools_playback_client_automatic">Automatic</string>
+    <string name="devtools_playback_client_automatic_description">Use Metrolist’s content-aware fallback order</string>
+    <string name="devtools_playback_transport_direct">Direct URL</string>
+    <string name="devtools_playback_transport_sabr">SABR</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>

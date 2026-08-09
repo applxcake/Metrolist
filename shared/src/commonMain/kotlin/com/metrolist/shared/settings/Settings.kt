@@ -15,6 +15,8 @@ import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
+import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
@@ -350,6 +352,8 @@ class Settings(
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
+    var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
+    var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
 
     // --- Apple Music Artwork ---
     var enableAppleMusicArtwork by preference(false)
@@ -593,6 +597,8 @@ class Settings(
                 "desktopPendingOnboardingSentryConsent",
                 "discordAccessToken",
                 "discordRefreshToken",
+                DevtoolsUnlockedKey.name,
+                DevtoolsPlaybackClientKey.name,
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

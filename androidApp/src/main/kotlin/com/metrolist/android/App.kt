@@ -68,7 +68,7 @@ class App :
         private const val CHUCKER_DATABASE_NAME = "chucker.db"
         private const val CHUCKER_STORAGE_PREFERENCES = "metrolist_chucker_storage"
         private const val CHUCKER_STORAGE_VERSION_KEY = "version"
-        private const val CHUCKER_STORAGE_VERSION = 2
+        private const val CHUCKER_STORAGE_VERSION = 3
         lateinit var instance: App
             private set
 
@@ -220,13 +220,21 @@ private class NetworkInspectorBypassInterceptor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val url = chain.request().url
-        val isYouTube = url.host == "youtube.com" || url.host.endsWith(".youtube.com") || url.host == "s.youtube.com"
-        val containsSpotifyToken =
-            url.host == "clienttoken.spotify.com" ||
-                (url.host == "open.spotify.com" && url.encodedPath == "/api/token")
-        if (isYouTube || containsSpotifyToken) {
+        if (shouldBypassNetworkInspector(url.host, url.encodedPath)) {
             return chain.proceed(chain.request())
         }
         return delegate.intercept(chain)
     }
+}
+
+internal fun shouldBypassNetworkInspector(
+    host: String,
+    encodedPath: String,
+): Boolean {
+    val isYouTube = host == "youtube.com" || host.endsWith(".youtube.com") || host == "s.youtube.com"
+    val isGoogleVideo = host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    val containsSpotifyToken =
+        host == "clienttoken.spotify.com" ||
+            (host == "open.spotify.com" && encodedPath == "/api/token")
+    return isYouTube || isGoogleVideo || containsSpotifyToken
 }

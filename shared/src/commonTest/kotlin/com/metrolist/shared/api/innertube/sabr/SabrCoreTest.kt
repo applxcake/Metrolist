@@ -1,0 +1,326 @@
+package com.metrolist.shared.api.innertube.sabr
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SabrCoreTest {
+    @Test
+    fun umpReaderHandlesEveryPossibleChunkBoundary() {
+        val encoded =
+            umpPart(20, byteArrayOf(1, 2)) +
+                umpPart(21, ByteArray(20_000) { (it and 0xff).toByte() }) +
+                umpPart(150, byteArrayOf(3, 4, 5))
+        val expected = listOf(20 to 2, 21 to 20_000, 150 to 3)
+
+        for (splitSize in 1..127) {
+            val reader = UmpReader()
+            val actual = mutableListOf<Pair<Int, Int>>()
+            encoded.asList().chunked(splitSize).forEach { chunk ->
+                actual += reader.feed(chunk.toByteArray()).map { it.type to it.data.size }
+            }
+            reader.finish()
+            assertEquals(expected, actual, "split size $splitSize")
+        }
+    }
+
+    @Test
+    fun processorJoinsMediaPartsByHeaderId() {
+        val response =
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 9, contentLength = 5, isInit = true)) +
+                umpPart(UmpPartType.MEDIA, byteArrayOf(9, 1, 2)) +
+                umpPart(UmpPartType.MEDIA, byteArrayOf(9, 3, 4, 5)) +
+                umpPart(UmpPartType.MEDIA_END, byteArrayOf(9))
+        val processor = SabrUmpProcessor()
+        val events = response.asList().chunked(3).flatMap { processor.feed(it.toByteArray()) }
+        processor.finish()
+
+        val segment = events.filterIsInstance<SabrEvent.Segment>().single().segment
+        assertEquals(SabrFormatId(140, 100, "x"), segment.header.formatId)
+        assertTrue(segment.header.isInitSegment)
+        assertContentEquals(byteArrayOf(1, 2, 3, 4, 5), segment.data)
+    }
+
+    @Test
+    fun processorRejectsContentLengthMismatch() {
+        val processor = SabrUmpProcessor()
+        processor.feed(umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(contentLength = 4)))
+        processor.feed(umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3)))
+
+        assertFailsWith<SabrProtocolException> {
+            processor.feed(umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)))
+        }
+    }
+
+    @Test
+    fun processorRejectsCompressedSelectedMedia() {
+        val processor = SabrUmpProcessor(shouldCollectMedia = { it.formatId.itag == 140 })
+        assertFailsWith<SabrProtocolException> {
+            processor.feed(umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(compression = 1)))
+        }
+    }
+
+    @Test
+    fun processorDoesNotCollectDiscardedVideo() {
+        val processor = SabrUmpProcessor(shouldCollectMedia = { it.formatId.itag == 140 })
+        processor.feed(umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(itag = 160, contentLength = 4)))
+        processor.feed(umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3, 4)))
+        val events = processor.feed(umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)))
+        processor.finish()
+
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun formatInitializationPreservesCompletenessMetadata() {
+        val payload =
+            ProtoWriter()
+                .apply {
+                    message(2) {
+                        int32(1, 140)
+                        int64(2, 100)
+                        string(3, "x")
+                    }
+                    int64(3, 60_000)
+                    int64(4, 12)
+                    int64(9, 2_880_000)
+                    int64(10, 48_000)
+                }.toByteArray()
+
+        val initialization = SabrProtoCodec.decodeFormatInitialization(payload)
+        assertEquals(SabrFormatId(140, 100, "x"), initialization?.formatId)
+        assertEquals(12, initialization?.endSegmentNumber)
+        assertEquals(60_000, initialization?.durationMs)
+    }
+
+    @Test
+    fun processorDecodesPackedContextSendingPolicy() {
+        val policy =
+            ProtoWriter()
+                .apply {
+                    packedInt32(1, listOf(4, 8))
+                    packedInt32(2, listOf(4))
+                    packedInt32(3, listOf(9))
+                }.toByteArray()
+        val event =
+            SabrUmpProcessor()
+                .feed(umpPart(UmpPartType.SABR_CONTEXT_SENDING_POLICY, policy))
+                .filterIsInstance<SabrEvent.ContextSendingPolicy>()
+                .single()
+
+        assertEquals(setOf(4, 8), event.start)
+        assertEquals(setOf(4), event.stop)
+        assertEquals(setOf(9), event.discard)
+    }
+
+    @Test
+    fun nextRequestPolicyPreservesPacingFields() {
+        val policy =
+            ProtoWriter()
+                .apply {
+                    int32(1, 600_000)
+                    int32(3, 60_000)
+                    int32(4, 2_000)
+                    int32(5, 10_000)
+                    bytes(7, byteArrayOf(1, 2, 3))
+                }.toByteArray()
+
+        val event = SabrProtoCodec.decodeNextRequestPolicy(policy)
+
+        assertEquals(600_000, event.targetAudioReadaheadMs)
+        assertEquals(60_000, event.maxTimeSinceLastRequestMs)
+        assertEquals(2_000, event.backoffTimeMs)
+        assertEquals(10_000, event.minAudioReadaheadMs)
+        assertContentEquals(byteArrayOf(1, 2, 3), event.playbackCookie)
+    }
+
+    @Test
+    fun formatIdentityUsesLastModifiedAndXtags() {
+        val selected = SabrFormatId(140, 100, "audio_track=main")
+
+        assertTrue(selected.matches(SabrFormatId(140, 100, "audio_track=main")))
+        assertTrue(!SabrFormatId(140, 99, "audio_track=main").matches(selected))
+        assertTrue(!SabrFormatId(140, 100, "audio_track=dubbed").matches(selected))
+    }
+
+    @Test
+    fun firstAudioOnlyRequestMatchesReferenceEncoder() {
+        val bootstrap =
+            SabrBootstrap(
+                videoId = "video-1",
+                serverAbrStreamingUrl = "https://example.googlevideo.com/videoplayback?sabr=1",
+                videoPlaybackUstreamerConfig = byteArrayOf(1, 2, 3),
+                clientName = 3,
+                clientVersion = "21.02.35",
+                audioFormat = SabrFormatId(140, 100),
+                discardVideoFormat = SabrFormatId(160, 200),
+                discardVideoHeight = 144,
+                durationMs = 60_000,
+                contentLengthBytes = null,
+                mimeType = "audio/mp4",
+            )
+        val request =
+            SabrProtoCodec.encodeRequest(
+                bootstrap = bootstrap,
+                playerTimeMs = 0,
+                initialized = false,
+                bufferedRanges = emptyList(),
+                playbackCookie = null,
+                contexts = emptyList(),
+            )
+        assertEquals(
+            "0a10a80190019002019d020000803fc00201120608a00110c8011a250a0608a00110c801" +
+                "18ffffffff0720ffffffff0728ffffffff07320910ffffffff0718e8072a030102038201" +
+                "05088c0110648a010608a00110c8019a01120a0e8001038a010832312e30322e33353200",
+            request.toHex(),
+        )
+        assertContentEquals(byteArrayOf(1, 2, 3), protobufBytesField(request, 5))
+        assertNull(protobufOptionalBytesField(requireNotNull(protobufOptionalBytesField(request, 19)), 3))
+    }
+
+    @Test
+    fun followupRequestWritesPlayerTimeOnlyInsideClientAbrState() {
+        val bootstrap =
+            SabrBootstrap(
+                videoId = "video-1",
+                serverAbrStreamingUrl = "https://example.googlevideo.com/videoplayback?sabr=1",
+                videoPlaybackUstreamerConfig = byteArrayOf(1),
+                clientName = 3,
+                clientVersion = "21.02.35",
+                audioFormat = SabrFormatId(140, 100),
+                discardVideoFormat = SabrFormatId(160, 200),
+                discardVideoHeight = 144,
+                durationMs = 60_000,
+                contentLengthBytes = null,
+                mimeType = "audio/mp4",
+                poToken = byteArrayOf(7, 8, 9),
+            )
+        val request =
+            SabrProtoCodec.encodeRequest(
+                bootstrap = bootstrap,
+                playerTimeMs = 12_345,
+                initialized = true,
+                bufferedRanges = emptyList(),
+                playbackCookie = null,
+                contexts = emptyList(),
+            )
+        val topLevel = ProtoReader(request)
+        var clientAbrState: ByteArray? = null
+        var hasOnesieStartTime = false
+        while (topLevel.hasRemaining) {
+            val tag = topLevel.tag()
+            when (tag.field) {
+                1 -> {
+                    clientAbrState = topLevel.bytes()
+                }
+
+                4 -> {
+                    hasOnesieStartTime = true
+                    topLevel.varint()
+                }
+
+                else -> {
+                    topLevel.skip(tag)
+                }
+            }
+        }
+        val clientAbr = ProtoReader(requireNotNull(clientAbrState))
+        var playerTimeMs: Long? = null
+        while (clientAbr.hasRemaining) {
+            val tag = clientAbr.tag()
+            if (tag.field == 28) playerTimeMs = clientAbr.varint() else clientAbr.skip(tag)
+        }
+
+        assertEquals(12_345, playerTimeMs)
+        assertEquals(false, hasOnesieStartTime)
+        val streamerContext = requireNotNull(protobufOptionalBytesField(request, 19))
+        assertContentEquals(byteArrayOf(7, 8, 9), protobufBytesField(streamerContext, 2))
+    }
+
+    private fun mediaHeader(
+        headerId: Int = 1,
+        itag: Int = 140,
+        contentLength: Int = 4,
+        isInit: Boolean = false,
+        compression: Int = 0,
+    ): ByteArray =
+        ProtoWriter()
+            .apply {
+                int32(1, headerId)
+                int32(3, itag)
+                int64(4, 100)
+                string(5, "x")
+                if (compression != 0) int32(7, compression)
+                if (isInit) bool(8, true)
+                int64(14, contentLength.toLong())
+            }.toByteArray()
+
+    private fun protobufBytesField(
+        data: ByteArray,
+        field: Int,
+    ): ByteArray = requireNotNull(protobufOptionalBytesField(data, field)) { "Missing field $field" }
+
+    private fun protobufOptionalBytesField(
+        data: ByteArray,
+        field: Int,
+    ): ByteArray? {
+        val reader = ProtoReader(data)
+        while (reader.hasRemaining) {
+            val tag = reader.tag()
+            if (tag.field == field) return reader.bytes()
+            reader.skip(tag)
+        }
+        return null
+    }
+
+    private fun ByteArray.toHex(): String =
+        joinToString(separator = "") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+
+    private fun umpPart(
+        type: Int,
+        data: ByteArray,
+    ): ByteArray = umpVarint(type) + umpVarint(data.size) + data
+
+    private fun umpVarint(value: Int): ByteArray =
+        when {
+            value < 128 -> {
+                byteArrayOf(value.toByte())
+            }
+
+            value < 16_384 -> {
+                byteArrayOf(((value and 0x3f) or 0x80).toByte(), (value ushr 6).toByte())
+            }
+
+            value < 2_097_152 -> {
+                byteArrayOf(
+                    ((value and 0x1f) or 0xc0).toByte(),
+                    ((value ushr 5) and 0xff).toByte(),
+                    (value ushr 13).toByte(),
+                )
+            }
+
+            value < 268_435_456 -> {
+                byteArrayOf(
+                    ((value and 0x0f) or 0xe0).toByte(),
+                    ((value ushr 4) and 0xff).toByte(),
+                    ((value ushr 12) and 0xff).toByte(),
+                    (value ushr 20).toByte(),
+                )
+            }
+
+            else -> {
+                byteArrayOf(
+                    0xf0.toByte(),
+                    value.toByte(),
+                    (value ushr 8).toByte(),
+                    (value ushr 16).toByte(),
+                    (value ushr 24).toByte(),
+                )
+            }
+        }
+}

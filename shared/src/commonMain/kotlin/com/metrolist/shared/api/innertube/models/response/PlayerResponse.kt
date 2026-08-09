@@ -12,6 +12,7 @@ data class PlayerResponse(
     val streamingData: StreamingData? = null,
     val videoDetails: VideoDetails? = null,
     val playbackTracking: PlaybackTracking? = null,
+    val playerConfig: PlayerConfig? = null,
 ) {
     @Serializable
     data class PlayabilityStatus(
@@ -26,6 +27,7 @@ data class PlayerResponse(
         val expiresInSeconds: Int? = null,
         val hlsManifestUrl: String? = null,
         val dashManifestUrl: String? = null,
+        val serverAbrStreamingUrl: String? = null,
     ) {
         @Serializable
         data class Format(
@@ -42,12 +44,38 @@ data class PlayerResponse(
             val audioSampleRate: Int? = null,
             val audioChannels: Int? = null,
             val loudnessDb: Double? = null,
+            val lastModified: String? = null,
+            val xtags: String? = null,
+            val audioTrack: AudioTrack? = null,
+            val isDrc: Boolean = false,
             @JsonNames("signature_cipher")
             val signatureCipher: String? = null,
             val cipher: String? = null,
         ) {
             val isAudio: Boolean
                 get() = width == null
+
+            @Serializable
+            data class AudioTrack(
+                val id: String? = null,
+                val displayName: String? = null,
+                val audioIsDefault: Boolean? = null,
+            )
+        }
+    }
+
+    @Serializable
+    data class PlayerConfig(
+        val mediaCommonConfig: MediaCommonConfig? = null,
+    ) {
+        @Serializable
+        data class MediaCommonConfig(
+            val mediaUstreamerRequestConfig: MediaUstreamerRequestConfig? = null,
+        ) {
+            @Serializable
+            data class MediaUstreamerRequestConfig(
+                val videoPlaybackUstreamerConfig: String? = null,
+            )
         }
     }
 

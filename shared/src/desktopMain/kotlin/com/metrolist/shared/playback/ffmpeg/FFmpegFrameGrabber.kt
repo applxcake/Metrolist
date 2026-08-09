@@ -92,7 +92,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                             size
                         }
                     } catch (t: Throwable) {
-                        System.err.println("Error on InputStream.read(): $t")
+                        if (t !is java.io.InterruptedIOException) {
+                            System.err.println("Error on InputStream.read(): $t")
+                        }
                         -1
                     }
                 }
@@ -107,6 +109,17 @@ class FFmpegFrameGrabber : FrameGrabber {
                 ): Long {
                     return try {
                         val is_ = inputStreams[opaque] ?: return -1
+                        if (is_ is SeekableMediaInput) {
+                            if (whence == AVSEEK_SIZE) return is_.mediaSize ?: -1L
+                            val targetPosition =
+                                when (whence) {
+                                    0 -> offset
+                                    1 -> is_.mediaPosition + offset
+                                    2 -> (is_.mediaSize ?: return -1L) + offset
+                                    else -> return -1L
+                                }
+                            return is_.seekToMediaPosition(targetPosition)
+                        }
                         var size = 0L
                         var targetOffset = offset
                         when (whence) {
@@ -163,7 +176,9 @@ class FFmpegFrameGrabber : FrameGrabber {
             }.retainReference<Seek_Pointer_long_int>()
     }
 
-    private var inputStream: InputStream? = null
+    private var sourceInputStream: InputStream? = null
+    internal val mediaInputStream: InputStream?
+        get() = sourceInputStream
     private var closeInputStream: Boolean = false
     private var maximumSize: Int = 0
     private var avio: AVIOContext? = null
@@ -211,7 +226,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     constructor(inputStream: InputStream) : this(inputStream, Int.MAX_VALUE - 8)
     constructor(inputStream: InputStream, maximumSize: Int) {
-        this.inputStream = inputStream
+        this.sourceInputStream = inputStream
         this.closeInputStream = true
         super.pixelFormat = AV_PIX_FMT_NONE
         super.sampleFormat = AV_SAMPLE_FMT_NONE
@@ -268,7 +283,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         audio_c?.let { avcodec_free_context(it) }
         audio_c = null
 
-        if (inputStream == null && oc != null && !oc!!.isNull) {
+        if (sourceInputStream == null && oc != null && !oc!!.isNull) {
             avformat_close_input(oc)
             oc = null
         }
@@ -295,15 +310,19 @@ class FFmpegFrameGrabber : FrameGrabber {
         _timestamp = 0L
         _frameNumber = 0
 
-        inputStream?.let { is_ ->
+        sourceInputStream?.let { is_ ->
             try {
                 if (oc == null) {
                     if (closeInputStream) is_.close()
                 } else if (maximumSize > 0) {
-                    try {
-                        is_.reset()
-                    } catch (ex: IOException) {
-                        System.err.println("Error on InputStream.reset(): $ex")
+                    if (is_ is SeekableMediaInput) {
+                        is_.seekToMediaPosition(0L)
+                    } else {
+                        try {
+                            is_.reset()
+                        } catch (ex: IOException) {
+                            System.err.println("Error on InputStream.reset(): $ex")
+                        }
                     }
                 }
             } catch (ex: IOException) {
@@ -593,10 +612,10 @@ class FFmpegFrameGrabber : FrameGrabber {
             if (super.audioChannels > 0) av_dict_set(options, "channels", "${super.audioChannels}", 0)
             for ((key, value) in this.options) av_dict_set(options, key, value, 0)
 
-            inputStream?.let { is_ ->
-                val bis = if (is_.markSupported()) is_ else BufferedInputStream(is_)
-                bis.mark(maximumSize)
-                inputStream = bis
+            sourceInputStream?.let { is_ ->
+                val bis = if (is_ is SeekableMediaInput || is_.markSupported()) is_ else BufferedInputStream(is_)
+                if (bis.markSupported()) bis.mark(maximumSize)
+                sourceInputStream = bis
                 oc = avformat_alloc_context()
                 avio =
                     avio_alloc_context(

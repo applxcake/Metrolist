@@ -13,6 +13,7 @@ class AndroidTokenProvider(
     private val resultCache = mutableMapOf<String, CachedResult>()
     private var minter: BotGuardPoTokenMinter? = null
     private var minterVisitorData: String? = null
+    private var minterCookie: String? = null
     private var playerRequestToken: String? = null
 
     override suspend fun getPoToken(
@@ -31,7 +32,7 @@ class AndroidTokenProvider(
 
             val startMs = android.os.SystemClock.elapsedRealtime()
             try {
-                val activeMinter = getOrCreateMinter(visitorData)
+                val activeMinter = getOrCreateMinter(visitorData, cookie, videoId)
                 val sessionToken =
                     playerRequestToken
                         ?: activeMinter.generate(visitorData).also { playerRequestToken = it }
@@ -65,15 +66,26 @@ class AndroidTokenProvider(
             }
         }
 
-    private suspend fun getOrCreateMinter(visitorData: String): BotGuardPoTokenMinter {
+    private suspend fun getOrCreateMinter(
+        visitorData: String,
+        cookie: String?,
+        videoId: String,
+    ): BotGuardPoTokenMinter {
         val existing = minter
-        if (existing != null && !existing.isDead && !existing.isExpired && minterVisitorData == visitorData) {
+        if (
+            existing != null &&
+            !existing.isDead &&
+            !existing.isExpired &&
+            minterVisitorData == visitorData &&
+            minterCookie == cookie
+        ) {
             return existing
         }
         resetMinter()
-        return BotGuardPoTokenMinter.create(context).also {
+        return BotGuardPoTokenMinter.create(context, visitorData, cookie, videoId).also {
             minter = it
             minterVisitorData = visitorData
+            minterCookie = cookie
         }
     }
 
@@ -81,6 +93,7 @@ class AndroidTokenProvider(
         minter?.close()
         minter = null
         minterVisitorData = null
+        minterCookie = null
         playerRequestToken = null
         resultCache.clear()
     }

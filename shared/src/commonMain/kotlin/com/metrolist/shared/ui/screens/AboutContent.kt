@@ -267,6 +267,7 @@ fun AboutContent(
     showTitle: Boolean = false,
     debugLabel: String? = null,
     avatarError: Painter? = null,
+    onLogoClick: (() -> Unit)? = null,
     onContributorAvatarClick: ((AboutContributor) -> Unit)? = null,
     onOpenCommunityLink: (AboutCommunityLink) -> Unit = { onOpenUrl(it.url) },
 ) {
@@ -291,6 +292,7 @@ fun AboutContent(
             debugLabel = debugLabel,
             logo = logo,
             colorScheme = colorScheme,
+            onLogoClick = onLogoClick,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -322,6 +324,7 @@ private fun AppHeaderCard(
     debugLabel: String?,
     logo: Painter,
     colorScheme: ColorScheme,
+    onLogoClick: (() -> Unit)?,
 ) {
     ElevatedCard(
         shape = RoundedCornerShape(32.dp),
@@ -336,7 +339,10 @@ private fun AppHeaderCard(
                 painter = logo,
                 contentDescription = appName,
                 colorFilter = ColorFilter.tint(color = colorScheme.primary, blendMode = BlendMode.SrcIn),
-                modifier = Modifier.size(64.dp),
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .then(if (onLogoClick != null) Modifier.clickable(onClick = onLogoClick) else Modifier),
             )
             Spacer(Modifier.width(20.dp))
             Column {

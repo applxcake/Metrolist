@@ -330,6 +330,10 @@ val innerTubeStreamOrdinalFilter =
         .orElse(providers.provider { localProperties.getProperty("INNERTUBE_STREAM_ORDINAL_FILTER").orEmpty() }.filter { it.isNotBlank() })
         .orElse("")
 
+val sabrVideoId = providers.systemProperty("sabrVideoId").orElse("")
+val sabrUsePlaybackClock = providers.systemProperty("sabrUsePlaybackClock").orElse("true")
+val runLiveDesktopSabrPlaybackTest = providers.systemProperty("runLiveDesktopSabrPlaybackTest").orElse("false")
+
 val javaToolchainService = extensions.getByType<JavaToolchainService>()
 
 tasks.withType<Test>().configureEach {
@@ -348,6 +352,9 @@ tasks.withType<Test>().configureEach {
     inputs.property("innerTubeClientFilter", innerTubeClientFilter)
     inputs.property("innerTubeContentTypeFilter", innerTubeContentTypeFilter)
     inputs.property("innerTubeStreamOrdinalFilter", innerTubeStreamOrdinalFilter)
+    inputs.property("sabrVideoId", sabrVideoId)
+    inputs.property("sabrUsePlaybackClock", sabrUsePlaybackClock)
+    inputs.property("runLiveDesktopSabrPlaybackTest", runLiveDesktopSabrPlaybackTest)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
     systemProperty(
         "runLiveSpotifyTests",
@@ -366,6 +373,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("innerTubeClientFilter", innerTubeClientFilter.get())
     systemProperty("innerTubeContentTypeFilter", innerTubeContentTypeFilter.get())
     systemProperty("innerTubeStreamOrdinalFilter", innerTubeStreamOrdinalFilter.get())
+    systemProperty("sabrVideoId", sabrVideoId.get())
+    systemProperty("sabrUsePlaybackClock", sabrUsePlaybackClock.get())
+    systemProperty("runLiveDesktopSabrPlaybackTest", runLiveDesktopSabrPlaybackTest.get())
     systemProperty(
         "liveInnerTubeBenchmarkReportDir",
         layout.buildDirectory
@@ -399,10 +409,19 @@ tasks.register("verifyDesktopJarIntegrity") {
             listOf(
                 "com/metrolist/shared/youtube/extraction/models/ContentHintsKt.class",
                 "com/metrolist/shared/playback/MusicPlayer.class",
-                "com/metrolist/shared/playback/MusicPlayer\$1\$1.class",
+                "com/metrolist/shared/playback/ffmpeg/SabrInputStream.class",
             )
         ZipFile(jarFile).use { archive ->
-            val missingClasses = requiredClasses.filter { archive.getEntry(it) == null }
+            val entryNames = archive.entries().asSequence().map { it.name }.toSet()
+            val missingClasses =
+                requiredClasses.filter { it !in entryNames } +
+                    listOf(
+                        "com/metrolist/shared/playback/MusicPlayer\$*.class",
+                        "com/metrolist/shared/playback/ffmpeg/SabrInputStream\$*.class",
+                    ).filter { pattern ->
+                        val prefix = pattern.removeSuffix("*.class")
+                        entryNames.none { it.startsWith(prefix) && it.endsWith(".class") }
+                    }
             if (missingClasses.isNotEmpty()) {
                 throw GradleException(
                     "Shared desktop JAR is incomplete (${jarFile.absolutePath}); missing: ${missingClasses.joinToString()}",

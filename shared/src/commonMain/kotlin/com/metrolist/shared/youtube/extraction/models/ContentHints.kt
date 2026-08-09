@@ -11,6 +11,7 @@ data class ContentHints(
     val isLocal: Boolean? = null,
     val endpointParams: String? = null,
     val wantVideo: Boolean = false,
+    val playbackClientOverrideId: String? = null,
 )
 
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)

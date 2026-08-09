@@ -41,6 +41,7 @@ import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +124,7 @@ object PlayerState {
     private var pendingEOFDuringCrossfade = false
     private var crossfadeOriginalSong: SongItem? = null
     private var crossfadeOriginalResource: PlaybackResource? = null
+    private var crossfadeOriginalPlaybackInstanceId = 0L
     private var resumeAfterVideoSeek = false
 
     var isExpanded by mutableStateOf(false)
@@ -142,7 +144,7 @@ object PlayerState {
                         resumeAfterVideoSeek = false
                     }
                 }
-            }
+            },
         )
     var videoFrame by mutableStateOf<ImageBitmap?>(null)
     var isVideoAvailable by mutableStateOf(false)
@@ -181,10 +183,10 @@ object PlayerState {
         val currentMs = player.currentPosition.value
         val totalMs = player.duration.value
         val isAudioStillPlaying = player.isPlaying.value
-        
+
         // If we know the duration and we're within 3 seconds of the end, it's a natural end.
         val isNearEnd = totalMs > 0 && currentMs >= totalMs - 3000L
-        
+
         // If audio is still playing, and we are not near the end, the video crashed.
         if (isAudioStillPlaying && !isNearEnd && isVideoAvailable) {
             scope.launch {
@@ -235,7 +237,7 @@ object PlayerState {
                                 player.currentPosition.value
                             }
                         }
-                    
+
                     if (!loaded) {
                         markVideoUnavailable()
                         return@launch
@@ -341,7 +343,25 @@ object PlayerState {
         // Retry playback on stream URL expiry
         scope.launch {
             player.streamFailure.collect { failure ->
-                val track = currentTrack ?: return@collect
+                val failedVideoId = failure.videoId
+                val failedPlaybackInstanceId = failure.playbackInstanceId
+                val track =
+                    if (
+                        isCrossfading &&
+                        crossfadeOriginalSong?.id == failedVideoId &&
+                        crossfadeOriginalPlaybackInstanceId == failedPlaybackInstanceId
+                    ) {
+                        val outgoingTrack = crossfadeOriginalSong ?: return@collect
+                        crossfadeJob?.cancel()
+                        player.cancelNext()
+                        cancelCrossfadeState()
+                        outgoingTrack
+                    } else if (failedVideoId != null) {
+                        if (failedPlaybackInstanceId != player.currentPlaybackInstanceId) return@collect
+                        player.currentSong.value?.takeIf { it.id == failedVideoId } ?: return@collect
+                    } else {
+                        currentTrack ?: return@collect
+                    }
                 val videoId = track.id
                 val retries = streamRetryCount.getOrDefault(videoId, 0)
                 if (retries < MAX_STREAM_RETRIES) {
@@ -360,7 +380,8 @@ object PlayerState {
                     }
 
                     val generation = playbackTransitionGeneration
-                    val resolution = resolvePlaybackResource(track.id, track.toContentHints())
+                    val retryHints = track.toContentHints().copy(playbackClientOverrideId = forcedPlaybackClientId())
+                    val resolution = resolvePlaybackResource(track.id, retryHints)
                     val freshResource = resolution.resource
                     if (freshResource != null && isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
                         player.play(track, freshResource)
@@ -644,7 +665,12 @@ object PlayerState {
 
         // Auto-play next song (stale EOF from old player after crossfade is discarded)
         scope.launch {
-            player.onEOF.collect {
+            player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
+                val isOutgoingCrossfadeCompletion =
+                    isCrossfading && completedPlaybackInstanceId == crossfadeOriginalPlaybackInstanceId
+                if (!isOutgoingCrossfadeCompletion && completedPlaybackInstanceId != player.currentPlaybackInstanceId) {
+                    return@collect
+                }
                 if (isCrossfading) {
                     pendingEOFDuringCrossfade = true
                     return@collect
@@ -974,6 +1000,9 @@ object PlayerState {
         crossfadeJob?.cancel()
         crossfadeJob =
             scope.launch {
+                crossfadeOriginalSong = player.currentSong.value
+                crossfadeOriginalResource = player.currentPlaybackResource
+                crossfadeOriginalPlaybackInstanceId = player.currentPlaybackInstanceId
                 isCrossfading = true
                 player.isCrossfading = true
 
@@ -984,8 +1013,6 @@ object PlayerState {
                         return@launch
                     }
 
-                crossfadeOriginalSong = player.currentSong.value
-                crossfadeOriginalResource = player.currentPlaybackResource
                 player.setCurrentSong(next, resource)
 
                 val targetVol = (volume * 100).toInt()
@@ -1000,6 +1027,12 @@ object PlayerState {
                 while (waited < 2000L && player.nextPlayerPosition <= 0L) {
                     delay(50.milliseconds)
                     if (!isCrossfading) return@launch
+                    if (player.nextPlayerFailed) {
+                        player.cancelNext()
+                        cancelCrossfadeState()
+                        consumePendingEOF()
+                        return@launch
+                    }
                     waited += 50
                 }
 
@@ -1011,6 +1044,12 @@ object PlayerState {
 
                 for (i in 1..steps) {
                     if (!isCrossfading) return@launch
+                    if (player.nextPlayerFailed) {
+                        player.cancelNext()
+                        cancelCrossfadeState()
+                        consumePendingEOF()
+                        return@launch
+                    }
                     val t = i.toFloat() / steps
                     val outgoingGain = cos(t * kotlin.math.PI.toFloat() / 2f)
                     val incomingGain = sin(t * kotlin.math.PI.toFloat() / 2f)
@@ -1022,11 +1061,23 @@ object PlayerState {
                 player.setVolume(0)
                 player.setNextVolume(targetVol)
 
+                if (player.nextPlayerFailed) {
+                    player.cancelNext()
+                    cancelCrossfadeState()
+                    consumePendingEOF()
+                    return@launch
+                }
+                if (!player.swapToNext(resource)) {
+                    player.cancelNext()
+                    cancelCrossfadeState()
+                    consumePendingEOF()
+                    return@launch
+                }
                 queue.getNext()
-                player.swapToNext(resource)
                 isCrossfading = false
                 crossfadeOriginalSong = null
                 crossfadeOriginalResource = null
+                crossfadeOriginalPlaybackInstanceId = 0L
                 pendingEOFDuringCrossfade = false
                 consumeStaleEof = true
                 delay(500.milliseconds)
@@ -1039,9 +1090,11 @@ object PlayerState {
         player.isCrossfading = false
         crossfadeJob = null
         consumeStaleEof = false
+        player.setVolume((volume * 100).toInt())
         crossfadeOriginalSong?.let { player.setCurrentSong(it, crossfadeOriginalResource) }
         crossfadeOriginalSong = null
         crossfadeOriginalResource = null
+        crossfadeOriginalPlaybackInstanceId = 0L
         player.setVolume((volume * 100).toInt())
     }
 
@@ -1083,10 +1136,8 @@ object PlayerState {
         showError: Boolean = false,
         song: SongItem? = null,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        var resolveVideoId = videoId
-        var resolveHints = hints
-
-        var result = resolvePlaybackResource(videoId, hints)
+        val playbackHints = hints.copy(playbackClientOverrideId = forcedPlaybackClientId())
+        val result = resolvePlaybackResource(videoId, playbackHints)
         val failure = result.failure
         if (showError && failure != null) {
             withContext(Dispatchers.Main) {
@@ -1235,8 +1286,14 @@ object PlayerState {
                     playableTrack = track
                 }
 
-                val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
-                val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+                val forcedClientId = forcedPlaybackClientId()
+                val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
+                val cachedPath =
+                    if (forcedClientId == null) {
+                        runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+                    } else {
+                        null
+                    }
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 currentTrack = playableTrack
                 stopVideo()
@@ -1252,7 +1309,9 @@ object PlayerState {
                     val resource = fetchPlaybackResource(playableTrack, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(playableTrack, resource)
-                        if (!resource.hasVideo) attachBackgroundVideoResource(playableTrack, generation)
+                        if (!resource.hasVideo) {
+                            if (resource.isSabr) markVideoUnavailable() else attachBackgroundVideoResource(playableTrack, generation)
+                        }
                         println("[PlayerState] Started playback")
                     } else {
                         isVideoResolving = false
@@ -1305,11 +1364,17 @@ object PlayerState {
                     }
                 } ?: return@withContext false
 
-            val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
-            val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+            val forcedClientId = forcedPlaybackClientId()
+            val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
+            val cachedPath =
+                if (forcedClientId == null) {
+                    runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+                } else {
+                    null
+                }
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
-            withContext(Dispatchers.Main) { 
-                currentTrack = playableTrack 
+            withContext(Dispatchers.Main) {
+                currentTrack = playableTrack
                 stopVideo()
                 isVideoResolving = true
             }
@@ -1332,7 +1397,9 @@ object PlayerState {
                     withContext(Dispatchers.Main) {
                         if (!isCurrentPlaybackTransition(generation)) return@withContext
                         player.play(playableTrack, resource)
-                        if (!resource.hasVideo) attachBackgroundVideoResource(playableTrack, generation)
+                        if (!resource.hasVideo) {
+                            if (resource.isSabr) markVideoUnavailable() else attachBackgroundVideoResource(playableTrack, generation)
+                        }
                         println("[PlayerState] Started playback (suspend)")
                     }
                 } else {
@@ -1967,7 +2034,7 @@ object PlayerState {
         resource: PlaybackResource,
     ) {
         automaticCacheJob?.cancel()
-        if (!Settings.shared.songCacheEnabled) return
+        if (!Settings.shared.songCacheEnabled || resource.isSabr || forcedPlaybackClientId() != null) return
         automaticCacheJob =
             scope.launch {
                 delay(10_000.milliseconds)
@@ -1990,6 +2057,11 @@ object PlayerState {
     }
 
     private fun isSongBlocked(songId: String): Boolean = BlockedContent.isSongBlocked(songId)
+
+    private fun forcedPlaybackClientId(): String? =
+        Settings.shared.devtoolsPlaybackClient
+            .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID }
+            ?.takeIf { PlaybackClientCatalog.find(it) != null }
 
     private fun isSongBlocked(song: SongItem): Boolean = BlockedContent.isBlocked(song)
 

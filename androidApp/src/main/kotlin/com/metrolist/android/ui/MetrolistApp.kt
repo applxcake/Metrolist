@@ -137,6 +137,7 @@ import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
+import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.android.ui.screens.settings.FontsSettingsScreen
 import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
@@ -239,9 +240,17 @@ fun MetrolistApp(
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
     }
 
-    val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
-    val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
-    
+    val systemCountry =
+        java.util.Locale
+            .getDefault()
+            .country
+            .takeIf { it.isNotBlank() } ?: "US"
+    val systemLanguage =
+        java.util.Locale
+            .getDefault()
+            .language
+            .takeIf { it.isNotBlank() } ?: "en"
+
     val resolvedGl = if (Settings.shared.contentCountry == "SYSTEM") systemCountry else Settings.shared.contentCountry
     val resolvedHl = if (Settings.shared.contentLanguage == "SYSTEM") systemLanguage else Settings.shared.contentLanguage
 
@@ -1938,6 +1947,7 @@ fun getEntryProvider(
                 onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
                 onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
                 onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
+                onNavigateToDevtools = { navigator.navigate(Screen.Devtools) },
             )
         }
 
@@ -2011,6 +2021,10 @@ fun getEntryProvider(
             PlayerSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
             )
+        }
+
+        entry<Screen.Devtools>(metadata = navTabMetadata) {
+            DevtoolsSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Privacy>(metadata = navTabMetadata) {

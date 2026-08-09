@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 private enum class SettingsSection(
@@ -121,6 +122,7 @@ private enum class SettingsSection(
         { cs -> BackupRestoreSettingsScreen(cs) },
     ),
     UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
+    DEVTOOLS("Devtools", "Playback client diagnostics", MetrolistIcons.Outlined.Adb, { cs -> DevtoolsSettingsScreen(cs) }),
     ABOUT("About Metrolist", "App information and release notes", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
 }
 
@@ -129,6 +131,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     var selectedSection by remember { mutableStateOf(SettingsSection.APPEARANCE) }
     var searchQuery by remember { mutableStateOf("") }
     var showCompactDetail by remember { mutableStateOf(false) }
+    var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
 
     CompositionLocalProvider(LocalSettingsSearchQuery provides searchQuery) {
         Dialog(
@@ -221,7 +224,12 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     modifier = Modifier.fillMaxSize(),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    items(SettingsSection.entries, key = { it.ordinal }) { section ->
+                                    items(
+                                        SettingsSection.entries.filter {
+                                            it != SettingsSection.DEVTOOLS || devtoolsUnlocked
+                                        },
+                                        key = { it.ordinal },
+                                    ) { section ->
                                         val isSelected = selectedSection == section
 
                                         val animatedIconColor by animateColorAsState(
@@ -319,6 +327,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                                 SettingsSection.APPEARANCE -> {
                                                     AppearanceSettingsScreen(
                                                         colorScheme = colorScheme,
+                                                    )
+                                                }
+
+                                                SettingsSection.ABOUT -> {
+                                                    AboutScreen(
+                                                        colorScheme = colorScheme,
+                                                        onDevtoolsUnlocked = { devtoolsUnlocked = true },
                                                     )
                                                 }
 

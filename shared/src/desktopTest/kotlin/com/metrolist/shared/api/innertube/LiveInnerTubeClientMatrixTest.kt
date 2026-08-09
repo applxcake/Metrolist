@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class LiveInnerTubeClientMatrixTest {
     @Test
-    fun everyDeclaredYouTubeClientIsProbedAcrossContentMatrix() =
+    fun everyDeclaredDirectYouTubeClientIsProbedAcrossContentMatrix() =
         kotlinx.coroutines.runBlocking {
             if (!LiveInnerTubeSuite.liveClientTestsEnabled()) return@runBlocking
 

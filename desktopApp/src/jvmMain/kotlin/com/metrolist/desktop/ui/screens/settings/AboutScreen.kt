@@ -8,11 +8,17 @@ package com.metrolist.desktop.ui.screens.settings
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.generated.resources.logo
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.AboutContent
 import com.metrolist.shared.ui.screens.AboutScreenText
 import org.jetbrains.compose.resources.painterResource
@@ -43,8 +49,13 @@ private val aboutScreenText =
     )
 
 @Composable
-fun AboutScreen(colorScheme: ColorScheme) {
+fun AboutScreen(
+    colorScheme: ColorScheme,
+    onDevtoolsUnlocked: () -> Unit = {},
+) {
     val uriHandler = LocalUriHandler.current
+    var logoClickCount by remember { mutableIntStateOf(0) }
+    var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
 
     AboutContent(
         text = aboutScreenText,
@@ -56,5 +67,16 @@ fun AboutScreen(colorScheme: ColorScheme) {
         colorScheme = colorScheme,
         contentPadding = PaddingValues(32.dp),
         showTitle = true,
+        onLogoClick = {
+            if (!devtoolsUnlocked) {
+                logoClickCount++
+                if (logoClickCount >= 3) {
+                    logoClickCount = 0
+                    devtoolsUnlocked = true
+                    Settings.shared.devtoolsUnlocked = true
+                    onDevtoolsUnlocked()
+                }
+            }
+        },
     )
 }

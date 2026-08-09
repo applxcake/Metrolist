@@ -1,16 +1,19 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import javax.sound.sampled.AudioFormat
 
-class AudioDecoder(
-    path: String,
-    headers: Map<String, String> = emptyMap(),
+class AudioDecoder private constructor(
+    val frameGrabber: FFmpegFrameGrabber,
 ) {
-    val frameGrabber =
+    constructor(
+        path: String,
+        headers: Map<String, String> = emptyMap(),
+    ) : this(
         FFmpegFrameGrabber(path).apply {
             if (path.startsWith("http://") || path.startsWith("https://")) {
                 options["reconnect"] = "1"
@@ -26,10 +29,25 @@ class AudioDecoder(
                     ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
                     ?.let { options["headers"] = it }
             }
-            videoStream = -2 // Disable video
-            sampleFormat = AV_SAMPLE_FMT_S16
-            start()
+        },
+    )
+
+    internal constructor(
+        inputStream: InputStream,
+        maximumSize: Int,
+    ) : this(FFmpegFrameGrabber(inputStream, maximumSize))
+
+    init {
+        try {
+            frameGrabber.videoStream = -2 // Disable video
+            frameGrabber.sampleFormat = AV_SAMPLE_FMT_S16
+            frameGrabber.start()
+        } catch (error: Throwable) {
+            runCatching { frameGrabber.stop() }
+            runCatching { frameGrabber.release() }
+            throw error
         }
+    }
 
     val audioFormat =
         AudioFormat(
@@ -67,15 +85,38 @@ class AudioDecoder(
         }
     }
 
-    fun seekTo(position: Long) {
+    fun seekTo(
+        position: Long,
+        managePlaybackPosition: Boolean = true,
+    ) {
+        val playbackInput = frameGrabberInputStream() as? PlaybackPositionInput
+        if (managePlaybackPosition) playbackInput?.beginPlaybackSeek(position)
         try {
             frameGrabber.setTimestamp(position * 1000, true)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } finally {
+            if (managePlaybackPosition) playbackInput?.endPlaybackSeek(frameGrabber.timestamp / 1000)
         }
     }
 
-    fun getCurrentPosition(): Long = frameGrabber.timestamp / 1000
+    fun updatePlaybackSeekTarget(position: Long) {
+        (frameGrabberInputStream() as? PlaybackPositionInput)?.beginPlaybackSeek(position)
+    }
+
+    fun finishPlaybackSeek() {
+        (frameGrabberInputStream() as? PlaybackPositionInput)?.endPlaybackSeek(frameGrabber.timestamp / 1000)
+    }
+
+    fun getCurrentPosition(): Long =
+        (frameGrabber.timestamp / 1000).also { position ->
+            (frameGrabberInputStream() as? PlaybackPositionInput)?.updatePlaybackPosition(position)
+        }
+
+    val streamFailure: Throwable?
+        get() = (frameGrabberInputStream() as? PlaybackPositionInput)?.streamFailure
+
+    fun cancelPendingReads() {
+        frameGrabberInputStream()?.takeIf { it is PlaybackPositionInput }?.let { runCatching { it.close() } }
+    }
 
     fun close() {
         try {
@@ -84,4 +125,6 @@ class AudioDecoder(
         } catch (_: Exception) {
         }
     }
+
+    private fun frameGrabberInputStream(): InputStream? = frameGrabber.mediaInputStream
 }
