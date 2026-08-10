@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
@@ -153,10 +155,18 @@ actual fun PlayerConnectedButtonGroup(
             onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
             onRepeatClick?.let {
                 PlayerControlAction(
-                    if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
-                    "Repeat",
-                    it,
-                    repeatMode != RepeatMode.OFF,
+                    icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                    contentDescription = "Repeat",
+                    onClick = it,
+                    checked = repeatMode != RepeatMode.OFF,
+                    trailingText =
+                        if (repeatMode == RepeatMode.ONE) {
+                            "One"
+                        } else if (repeatMode == RepeatMode.ALL) {
+                            "All"
+                        } else {
+                            null
+                        },
                 )
             },
             onMiniplayerClick?.let {
@@ -170,7 +180,7 @@ actual fun PlayerConnectedButtonGroup(
             onFullscreenClick?.let {
                 PlayerControlAction(
                     if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                    if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                    if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
                     it,
                     isFullscreen,
                 )
@@ -281,9 +291,43 @@ actual fun PlayerConnectedButtonGroup(
                 }
             },
             menuContent = {
+                val isVolumeOn = volume > 0f
+                val activeColor = MaterialTheme.colorScheme.primary
+                val defaultColor = MaterialTheme.colorScheme.onSurface
                 DropdownMenuItem(
-                    leadingIcon = { Icon(volumeIcon, contentDescription = null) },
-                    text = { Text("Volume") },
+                    modifier = Modifier.widthIn(min = 180.dp),
+                    leadingIcon = {
+                        Icon(
+                            volumeIcon,
+                            contentDescription = null,
+                            tint = if (isVolumeOn) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    text = {
+                        Text(
+                            "Volume",
+                            color = if (isVolumeOn) activeColor else defaultColor,
+                            fontWeight =
+                                if (isVolumeOn) {
+                                    androidx.compose.ui.text.font.FontWeight.SemiBold
+                                } else {
+                                    androidx.compose.ui.text.font.FontWeight.Normal
+                                },
+                        )
+                    },
+                    trailingIcon =
+                        if (isVolumeOn) {
+                            {
+                                Text(
+                                    "${(volume * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = activeColor,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     onClick = { if (volume > 0f) onVolumeChange(0f) else onVolumeChange(0.5f) },
                 )
             },
@@ -332,9 +376,58 @@ actual fun PlayerConnectedButtonGroup(
                     }
                 },
                 menuContent = {
+                    val isChecked = action.checked == true
+                    val activeColor = MaterialTheme.colorScheme.primary
+                    val defaultColor = MaterialTheme.colorScheme.onSurface
                     DropdownMenuItem(
-                        leadingIcon = { Icon(action.icon, contentDescription = null) },
-                        text = { Text(action.contentDescription) },
+                        modifier = Modifier.widthIn(min = 180.dp),
+                        leadingIcon = {
+                            Icon(
+                                action.icon,
+                                contentDescription = null,
+                                tint = if (isChecked) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        text = {
+                            Text(
+                                action.contentDescription,
+                                color = if (isChecked) activeColor else defaultColor,
+                                fontWeight =
+                                    if (isChecked) {
+                                        androidx.compose.ui.text.font.FontWeight.SemiBold
+                                    } else {
+                                        androidx.compose.ui.text.font.FontWeight.Normal
+                                    },
+                            )
+                        },
+                        trailingIcon =
+                            if (isChecked || action.trailingText != null) {
+                                @Composable {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        if (action.trailingText != null) {
+                                            Text(
+                                                action.trailingText,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = activeColor,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            )
+                                        }
+                                        if (isChecked) {
+                                            Icon(
+                                                MetrolistIcons.Default.Check,
+                                                contentDescription = "Active",
+                                                tint = activeColor,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                         onClick = { action.onClick() },
                     )
                 },

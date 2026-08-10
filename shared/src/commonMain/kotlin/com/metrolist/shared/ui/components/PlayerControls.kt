@@ -61,6 +61,7 @@ data class PlayerControlAction(
     val text: String? = null,
     val wide: Boolean = false,
     val progress: Float? = null,
+    val trailingText: String? = null,
 )
 
 @Composable

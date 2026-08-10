@@ -5,9 +5,11 @@ package com.metrolist.shared.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -92,6 +94,14 @@ actual fun PlayerConnectedButtonGroup(
                     contentDescription = "Repeat",
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
+                    trailingText =
+                        if (repeatMode == RepeatMode.ONE) {
+                            "One"
+                        } else if (repeatMode == RepeatMode.ALL) {
+                            "All"
+                        } else {
+                            null
+                        },
                 )
             },
         )
@@ -146,9 +156,63 @@ actual fun PlayerConnectedButtonGroup(
                     }
                 },
                 menuContent = {
+                    val isChecked = action.checked == true
+                    val activeColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    val defaultColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
                     DropdownMenuItem(
-                        leadingIcon = { Icon(action.icon, contentDescription = null) },
-                        text = { Text(action.contentDescription) },
+                        modifier = Modifier.widthIn(min = 180.dp),
+                        leadingIcon = {
+                            Icon(
+                                action.icon,
+                                contentDescription = null,
+                                tint =
+                                    if (isChecked) {
+                                        activeColor
+                                    } else {
+                                        androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        },
+                        text = {
+                            Text(
+                                action.contentDescription,
+                                color = if (isChecked) activeColor else defaultColor,
+                                fontWeight =
+                                    if (isChecked) {
+                                        androidx.compose.ui.text.font.FontWeight.SemiBold
+                                    } else {
+                                        androidx.compose.ui.text.font.FontWeight.Normal
+                                    },
+                            )
+                        },
+                        trailingIcon =
+                            if (isChecked || action.trailingText != null) {
+                                @Composable {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        if (action.trailingText != null) {
+                                            Text(
+                                                action.trailingText,
+                                                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                                color = activeColor,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            )
+                                        }
+                                        if (isChecked) {
+                                            Icon(
+                                                MetrolistIcons.Default.Check,
+                                                contentDescription = "Active",
+                                                tint = activeColor,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                         onClick = { action.onClick() },
                     )
                 },
