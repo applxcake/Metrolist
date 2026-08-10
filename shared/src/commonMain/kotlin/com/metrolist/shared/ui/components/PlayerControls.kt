@@ -270,9 +270,9 @@ fun PlayerLikeShareButtons(
     onLikeClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
-    groupHeight: Dp = 34.dp,
+    groupHeight: Dp = 36.dp,
     buttonWidth: Dp = groupHeight,
-    iconSize: Dp = 16.dp,
+    iconSize: Dp = 18.dp,
 ) {
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }

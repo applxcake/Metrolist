@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -11,13 +12,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,15 +40,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.Slider
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,7 +95,7 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
             contentAlignment = Alignment.Center,
         ) {
             val availableWidth = maxWidth
-            
+
             Row(modifier = Modifier.fillMaxSize()) {
                 // Video Area is now on the left (weight 1f)
                 val interactionSource = remember { MutableInteractionSource() }
@@ -109,24 +110,27 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                     bitmap = frame,
                                     contentDescription = null,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clickable { PlayerState.togglePlay() },
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .clickable { PlayerState.togglePlay() },
                                 )
                             }
+
                             PlayerState.isVideoResolving -> {
                                 CircularProgressIndicator(color = Color.White)
                             }
+
                             else -> {
                                 AsyncImage(
                                     url = PlayerState.currentTrack?.previewThumbnailUrl,
                                     contentDescription = null,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             }
                         }
-                        
+
                         // Play controls over the video, visible only on hover
                         HoverablePlayControls(isHovered = isHovered)
                     }
@@ -137,43 +141,55 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                         onQueueClick = { showQueue = !showQueue },
                         showLyrics = showLyrics,
                         onLyricsClick = { showLyrics = !showLyrics },
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
 
                 // Right-side Drawers
                 val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-                val preferredWidth = if (widthClass < 600) 320.dp else if (widthClass < 840) 360.dp else 420.dp
+                val preferredWidth =
+                    if (widthClass < 600) {
+                        320.dp
+                    } else if (widthClass < 840) {
+                        360.dp
+                    } else {
+                        420.dp
+                    }
                 val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
-                
-                val queueDrawerWidth = if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-                    availableWidth.coerceAtLeast(320.dp)
-                } else {
-                    minOf(preferredWidth, if (showQueue && canShareSupportingSpace) availableWidth / 2 else availableWidth)
-                }
+
+                val queueDrawerWidth =
+                    if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+                        availableWidth.coerceAtLeast(320.dp)
+                    } else {
+                        minOf(preferredWidth, if (showQueue && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+                    }
                 val animatedQueueWidth by animateDpAsState(
                     targetValue = queueDrawerWidth,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                    label = "queueWidth"
+                    label = "queueWidth",
                 )
 
                 AnimatedVisibility(
                     visible = showQueue,
                     modifier = Modifier.fillMaxHeight(),
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.End,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-                    ) + slideInHorizontally(
-                        initialOffsetX = { it },
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-                    ) + fadeIn(),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.End,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
-                    ) + slideOutHorizontally(
-                        targetOffsetX = { it },
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
-                    ) + fadeOut()
+                    enter =
+                        expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                        ) +
+                            slideInHorizontally(
+                                initialOffsetX = { it },
+                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                            ) + fadeIn(),
+                    exit =
+                        shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                        ) +
+                            slideOutHorizontally(
+                                targetOffsetX = { it },
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                            ) + fadeOut(),
                 ) {
                     Surface(
                         modifier = Modifier.width(animatedQueueWidth).fillMaxHeight(),
@@ -185,13 +201,13 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     "Queue",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface
+                                    color = colorScheme.onSurface,
                                 )
                                 IconButton(onClick = { showQueue = false }) {
                                     Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
@@ -202,34 +218,39 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                     }
                 }
 
-                val lyricsDrawerWidth = if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-                    availableWidth.coerceAtLeast(320.dp)
-                } else {
-                    minOf(preferredWidth, if (showLyrics && canShareSupportingSpace) availableWidth / 2 else availableWidth)
-                }
+                val lyricsDrawerWidth =
+                    if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+                        availableWidth.coerceAtLeast(320.dp)
+                    } else {
+                        minOf(preferredWidth, if (showLyrics && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+                    }
                 val animatedLyricsWidth by animateDpAsState(
                     targetValue = lyricsDrawerWidth,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                    label = "lyricsWidth"
+                    label = "lyricsWidth",
                 )
 
                 AnimatedVisibility(
                     visible = showLyrics,
                     modifier = Modifier.fillMaxHeight(),
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.End,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-                    ) + slideInHorizontally(
-                        initialOffsetX = { it },
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-                    ) + fadeIn(),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.End,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
-                    ) + slideOutHorizontally(
-                        targetOffsetX = { it },
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)
-                    ) + fadeOut()
+                    enter =
+                        expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                        ) +
+                            slideInHorizontally(
+                                initialOffsetX = { it },
+                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                            ) + fadeIn(),
+                    exit =
+                        shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                        ) +
+                            slideOutHorizontally(
+                                targetOffsetX = { it },
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                            ) + fadeOut(),
                 ) {
                     Surface(
                         modifier = Modifier.width(animatedLyricsWidth).fillMaxHeight(),
@@ -241,13 +262,13 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     "Lyrics",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface
+                                    color = colorScheme.onSurface,
                                 )
                                 IconButton(onClick = { showLyrics = false }) {
                                     Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
@@ -256,14 +277,18 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                             val lyricsRaw = LyricsState.currentLyrics ?: ""
                             val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
                             val enrichedLyrics = LyricsState.currentLyricsEntries
-                            val lyrics = remember(lyricsDoc, enrichedLyrics) {
-                                enrichedLyrics.ifEmpty {
-                                    lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw)
+                            val lyrics =
+                                remember(lyricsDoc, enrichedLyrics) {
+                                    enrichedLyrics.ifEmpty {
+                                        lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw)
+                                    }
                                 }
-                            }
                             var isSelectionMode by remember { mutableStateOf(false) }
                             val selectedIndices = remember { mutableStateListOf<Int>() }
-                            val durationMs = PlayerState.player.duration.collectAsState(0L).value
+                            val durationMs =
+                                PlayerState.player.duration
+                                    .collectAsState(0L)
+                                    .value
                             val playerPos = (PlayerState.progress * durationMs).toLong()
 
                             LyricsView(
@@ -305,7 +330,7 @@ private fun HoverablePlayControls(isHovered: Boolean) {
     AnimatedVisibility(
         visible = isHovered,
         enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(200))
+        exit = fadeOut(tween(200)),
     ) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
             PlayerPrimaryControls(
@@ -341,12 +366,14 @@ private fun FullscreenVideoControls(
         shape = RectangleShape,
         color = Color.Black.copy(alpha = 0.6f),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
             // Slider Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 val duration by PlayerState.player.duration.collectAsState(0L)
                 val currentProgress = if (isDragging) dragProgress else PlayerState.progress
@@ -357,7 +384,7 @@ private fun FullscreenVideoControls(
                 )
                 Slider(
                     value = currentProgress,
-                    onValueChange = { 
+                    onValueChange = {
                         isDragging = true
                         dragProgress = it
                     },
@@ -381,7 +408,7 @@ private fun FullscreenVideoControls(
             Row(
                 modifier = Modifier.fillMaxWidth().height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Left: Info
                 Row(
@@ -393,7 +420,7 @@ private fun FullscreenVideoControls(
                         AsyncImage(
                             url = track.previewThumbnailUrl,
                             contentDescription = "Thumbnail",
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f, fill = false)) {
@@ -404,11 +431,11 @@ private fun FullscreenVideoControls(
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp)
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
                             )
                             Row(
                                 modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 track.artists.forEachIndexed { idx, artist ->
                                     Text(
@@ -417,23 +444,25 @@ private fun FullscreenVideoControls(
                                         color = Color.White.copy(alpha = 0.7f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.clickable(
-                                            enabled = artist.id != null,
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() }
-                                        ) {
-                                            artist.id?.let {
-                                                UiState.showVideoFullscreen = false
-                                                com.metrolist.desktop.state.ArtistState.fetchArtistData(it)
-                                            }
-                                        }
+                                        modifier =
+                                            Modifier.clickable(
+                                                enabled = artist.id != null,
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() },
+                                            ) {
+                                                artist.id?.let {
+                                                    UiState.showVideoFullscreen = false
+                                                    com.metrolist.desktop.state.ArtistState
+                                                        .fetchArtistData(it)
+                                                }
+                                            },
                                     )
                                     if (idx < track.artists.lastIndex) {
                                         Text(
                                             ", ",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = Color.White.copy(alpha = 0.7f),
-                                            maxLines = 1
+                                            maxLines = 1,
                                         )
                                     }
                                 }
@@ -447,6 +476,8 @@ private fun FullscreenVideoControls(
                             onShareClick = {
                                 AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                             },
+                            groupHeight = 40.dp,
+                            iconSize = 20.dp,
                         )
                     }
                 }

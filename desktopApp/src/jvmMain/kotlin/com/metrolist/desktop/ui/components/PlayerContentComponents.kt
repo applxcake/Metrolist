@@ -185,6 +185,8 @@ fun PlayerCoreContent(
                                     .copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                             }
                         },
+                        groupHeight = 40.dp,
+                        iconSize = 20.dp,
                     )
                 }
 
@@ -213,11 +215,12 @@ fun PlayerCoreContent(
                                 }
                         },
                         repeatMode = PlayerState.repeatMode,
-                        onVideoClick = if (PlayerState.isVideoAvailable) {
-                            { PlayerState.toggleVideoViewer() }
-                        } else {
-                            null
-                        },
+                        onVideoClick =
+                            if (PlayerState.isVideoAvailable) {
+                                { PlayerState.toggleVideoViewer() }
+                            } else {
+                                null
+                            },
                         isVideoActive = UiState.showVideoViewer,
                     )
                 }
@@ -227,7 +230,7 @@ fun PlayerCoreContent(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(40.dp),
                         ) {
                             IconButton(
                                 onClick = playerMenu::open,

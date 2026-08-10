@@ -1162,6 +1162,8 @@ fun StandardBottomPlayer(
                                     AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
+                            groupHeight = 36.dp,
+                            iconSize = 18.dp,
                         )
 
                         Spacer(Modifier.width(8.dp))
@@ -1414,11 +1416,12 @@ fun StandardBottomPlayer(
                                 PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
                             },
                             repeatMode = PlayerState.repeatMode,
-                            onVideoClick = if (PlayerState.isVideoAvailable) {
-                                { PlayerState.toggleVideoViewer() }
-                            } else {
-                                null
-                            },
+                            onVideoClick =
+                                if (PlayerState.isVideoAvailable) {
+                                    { PlayerState.toggleVideoViewer() }
+                                } else {
+                                    null
+                                },
                             isVideoActive = UiState.showVideoViewer,
                         )
 
