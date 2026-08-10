@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -21,6 +23,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
@@ -160,7 +163,11 @@ actual fun PlayerConnectedButtonGroup(
                     val activeColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
                     val defaultColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
                     DropdownMenuItem(
-                        modifier = Modifier.widthIn(min = 180.dp),
+                        modifier =
+                            Modifier
+                                .widthIn(min = 180.dp)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(8.dp)),
                         leadingIcon = {
                             Icon(
                                 action.icon,

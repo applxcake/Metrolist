@@ -295,7 +295,11 @@ actual fun PlayerConnectedButtonGroup(
                 val activeColor = MaterialTheme.colorScheme.primary
                 val defaultColor = MaterialTheme.colorScheme.onSurface
                 DropdownMenuItem(
-                    modifier = Modifier.widthIn(min = 180.dp),
+                    modifier =
+                        Modifier
+                            .widthIn(min = 180.dp)
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                     leadingIcon = {
                         Icon(
                             volumeIcon,
@@ -380,7 +384,11 @@ actual fun PlayerConnectedButtonGroup(
                     val activeColor = MaterialTheme.colorScheme.primary
                     val defaultColor = MaterialTheme.colorScheme.onSurface
                     DropdownMenuItem(
-                        modifier = Modifier.widthIn(min = 180.dp),
+                        modifier =
+                            Modifier
+                                .widthIn(min = 180.dp)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(8.dp)),
                         leadingIcon = {
                             Icon(
                                 action.icon,
