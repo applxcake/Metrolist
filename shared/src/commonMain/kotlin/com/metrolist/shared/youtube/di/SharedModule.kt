@@ -56,7 +56,7 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> { DefaultStreamResolver(get(), get()) }
+        single<StreamResolver> { DefaultStreamResolver(get(), get(), getOrNull()) }
 
         single<MusicVideoResolver> { MusicVideoResolver() }
 

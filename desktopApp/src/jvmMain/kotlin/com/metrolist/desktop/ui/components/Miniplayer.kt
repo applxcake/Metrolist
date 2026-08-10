@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -151,13 +153,24 @@ private fun StandardMiniplayer(
         }
     }
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    shape = RoundedCornerShape(16.dp)
+                    clip = true
+                }.clip(RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
+        color = if (isNightMode) Color.Black else colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.3f)),
         tonalElevation = 0.dp,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp)),
+        ) {
             // Blurred Background - Uses album art for a rich blur effect
             AsyncImage(
                 url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
@@ -173,6 +186,7 @@ private fun StandardMiniplayer(
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (isNightMode) {
                                     Color.Black.copy(alpha = 0.99f)
@@ -209,11 +223,27 @@ private fun StandardMiniplayer(
                         color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().padding(end = 84.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(end = 84.dp)
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    initialDelayMillis = 10000,
+                                    velocity = 30.dp,
+                                ),
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(end = 84.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(end = 84.dp)
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    initialDelayMillis = 10000,
+                                    velocity = 30.dp,
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val artists = PlayerState.currentTrack?.artists ?: emptyList()
@@ -278,10 +308,17 @@ private fun StandardMiniplayer(
                 }
             }
 
-            // Playbar at the bottom with enough height to prevent wavy/squiggles from clipping
-            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)) {
+            // Playbar at the bottom inset with 16.dp horizontal padding so slider thumb fits cleanly inside card
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(24.dp),
+            ) {
                 PlayerSlider(
-                    value = sliderValue,
+                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
                     onValueChange = {
                         if (!isDragging) {
                             isDragging = true
@@ -432,8 +469,16 @@ private fun FocusModeMiniplayer(
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 10000,
+                                        velocity = 30.dp,
+                                    ),
                         )
                         Text(
                             text = PlayerState.currentTrack?.artists?.joinToString { it.name } ?: "",
@@ -442,6 +487,14 @@ private fun FocusModeMiniplayer(
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 10000,
+                                        velocity = 30.dp,
+                                    ),
                         )
 
                         Spacer(Modifier.height(24.dp))
@@ -503,7 +556,7 @@ private fun FocusModeMiniplayer(
                     }
 
                     PlayerSlider(
-                        value = sliderValue,
+                        value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
                         onValueChange = {
                             if (!isDragging) {
                                 isDragging = true

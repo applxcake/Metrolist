@@ -20,6 +20,7 @@ import kotlin.time.Clock
 class DefaultStreamResolver(
     private val extractor: StreamExtractor,
     private val innerTube: InnerTube,
+    private val tokenProvider: TokenProvider? = null,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -64,6 +65,7 @@ class DefaultStreamResolver(
     override suspend fun prewarm() {
         val startTime = Clock.System.now().toEpochMilliseconds()
         try {
+            tokenProvider?.prewarm()
             extractor.prewarm()
             YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms")
         } catch (e: CancellationException) {

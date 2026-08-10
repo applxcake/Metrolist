@@ -1108,14 +1108,14 @@ fun StandardBottomPlayer(
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 color = colorScheme.onSurface,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
                             )
 
                             Row(
                                 modifier =
                                     Modifier.basicMarquee(
                                         iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 2000,
+                                        initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1283,7 +1283,7 @@ fun StandardBottomPlayer(
                                     modifier =
                                         Modifier.basicMarquee(
                                             iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 1500,
+                                            initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ),
                                 )
@@ -1292,7 +1292,7 @@ fun StandardBottomPlayer(
                                     modifier =
                                         Modifier.basicMarquee(
                                             iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 1500,
+                                            initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ),
                                     verticalAlignment = Alignment.CenterVertically,

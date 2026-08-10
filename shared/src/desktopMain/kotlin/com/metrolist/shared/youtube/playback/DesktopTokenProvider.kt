@@ -87,7 +87,17 @@ class DesktopTokenProvider : TokenProvider {
             }.body()
 
     override suspend fun prewarm(cookie: String?) {
-        YtLogger.d(TAG, "Skipping PO token sidecar prewarm; sidecar starts on token requests only")
+        withContext(Dispatchers.IO) {
+            val startTime = System.currentTimeMillis()
+            ensureServerRunning()
+            if (isServerRunning()) {
+                runCatching { requestToken("prewarm") }
+            }
+            YtLogger.d(
+                TAG,
+                "PO token sidecar prewarmed elapsed=${System.currentTimeMillis() - startTime}ms",
+            )
+        }
     }
 
     override suspend fun close() {

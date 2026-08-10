@@ -67,7 +67,10 @@ fun AlbumScreen(
     albumId: String,
     colorScheme: ColorScheme,
 ) {
-    LaunchedEffect(albumId) { PlaylistAlbumState.fetchAlbumData(albumId) }
+    LaunchedEffect(albumId) {
+        PlaylistAlbumState.fetchAlbumData(albumId)
+        AlbumLikeState.syncAlbumLikedState(albumId)
+    }
 
     if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
         LoadingScreen()
@@ -223,13 +226,11 @@ private fun AlbumDesktopLayout(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Like Button
-                            val isAlbumLiked by remember(album.id) {
-                                derivedStateOf { AlbumLikeState.isAlbumLiked(album.id) }
-                            }
+                            val isAlbumLiked = AlbumLikeState.isAlbumLiked(album.id)
                             Surface(
-                                onClick = { AlbumLikeState.toggleAlbumLike(album) },
+                                onClick = { AlbumLikeState.toggleAlbumLike(album, songs) },
                                 shape = CircleShape,
-                                color = colorScheme.surfaceVariant,
+                                color = if (isAlbumLiked) colorScheme.primaryContainer else colorScheme.surfaceVariant,
                                 modifier = Modifier.size(56.dp),
                             ) {
                                 Box(
@@ -237,9 +238,14 @@ private fun AlbumDesktopLayout(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = if (isAlbumLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                                        imageVector =
+                                            if (isAlbumLiked) {
+                                                MetrolistIcons.Default.Favorite
+                                            } else {
+                                                MetrolistIcons.Default.FavoriteBorder
+                                            },
                                         contentDescription = "Like",
-                                        tint = if (isAlbumLiked) colorScheme.error else colorScheme.onSurfaceVariant,
+                                        tint = if (isAlbumLiked) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
