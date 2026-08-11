@@ -22,6 +22,7 @@ import com.metrolist.shared.utils.OsUtil
 @Composable
 fun FrameWindowScope.WindowFrame(
     onCloseRequest: () -> Unit,
+    darkTheme: Boolean,
     state: WindowState,
     captionBarHeight: Dp = 32.dp,
     lastNormalPlacement: WindowPlacement,
@@ -94,6 +95,7 @@ fun FrameWindowScope.WindowFrame(
                             icon = CaptionButtonIcon.Minimize,
                             isActive = true,
                             isCloseButton = false,
+                            darkTheme = darkTheme
                         )
                         CaptionButton(
                             onClick = { onMaximized() },
@@ -105,12 +107,14 @@ fun FrameWindowScope.WindowFrame(
                                 },
                             isActive = true,
                             isCloseButton = false,
+                            darkTheme = darkTheme
                         )
                         CaptionButton(
                             icon = CaptionButtonIcon.Close,
                             onClick = onCloseRequest,
                             isActive = true,
                             isCloseButton = true,
+                            darkTheme = darkTheme
                         )
                     }
                 }

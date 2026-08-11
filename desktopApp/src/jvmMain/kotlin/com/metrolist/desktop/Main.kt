@@ -133,6 +133,7 @@ import kotlin.system.exitProcess
 fun WindowScope.App(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    checkDarkMode: (Boolean) -> Unit,
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(
@@ -154,6 +155,7 @@ fun WindowScope.App(
                 UiState.seedColor
             },
     ) {
+        checkDarkTheme(!MaterialTheme.colorScheme.isLight())
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
             DesktopOnboarding { sendCrashReports, openLogin ->
@@ -978,15 +980,19 @@ fun main() {
                 shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
             }
 
+            val areWeInDarkMode = remember { mutableStateOf(false) }
+
             WindowFrame(
                 onCloseRequest = { onClose() },
                 lastNormalPlacement = lastNormalPlacement.value,
+                darkTheme = areWeInDarkMode,
                 state = windowState,
             ) { windowInset, contentInset, onMaximized, toggleFullscreen ->
                 WaylandDensityProvider {
                     App(
                         onMaximized = { onMaximized() },
                         toggleWindowFullscreen = toggleFullscreen,
+                        checkIfDarkMode = { areWeInDarkMode.value = it }
                         isLinux = isLinux,
                     )
                 }
