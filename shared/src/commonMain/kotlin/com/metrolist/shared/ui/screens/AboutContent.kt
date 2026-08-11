@@ -135,6 +135,14 @@ object AboutContributors {
             //    avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             // ),
             AboutContributor(
+                name = "Alessio Attilio",
+                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
+                githubHandle = "kairosci",
+                websiteUrl = "https://web.kairosci.dev",
+                sponsorUrl = "https://github.com/sponsors/kairosci",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+            ),
+            AboutContributor(
                 name = "İsot",
                 role = AboutContributorRole.DESKTOP_DEVELOPMENT,
                 githubHandle = "isotjs",
@@ -142,17 +150,17 @@ object AboutContributors {
                 favoriteSongVideoId = "z55_aDeDykk",
             ),
             AboutContributor(
+                name = "applxcake",
+                role = AboutContributorRole.MACOS_DEVELOPMENT,
+                githubHandle = "applxcake",
+                avatarShape = AboutAvatarShape.PUFFY_DIAMOND,
+            ),
+            AboutContributor(
                 name = "Tryfle",
                 role = AboutContributorRole.MACOS_DEVELOPMENT,
                 githubHandle = "Tryflle",
                 avatarShape = AboutAvatarShape.BURST,
                 favoriteSongVideoId = "iJJMxfznf6o",
-            ),
-            AboutContributor(
-                name = "applxcake",
-                role = AboutContributorRole.MACOS_DEVELOPMENT,
-                githubHandle = "applxcake",
-                avatarShape = AboutAvatarShape.PUFFY_DIAMOND,
             ),
             AboutContributor(
                 name = "AlexxBytes",
