@@ -35,8 +35,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
@@ -58,6 +60,9 @@ internal fun AppleWordAnimation(
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = false,
 ) {
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -70,10 +75,21 @@ internal fun AppleWordAnimation(
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
 
+        val formattedMainText = rememberFormattedMainText(
+            mainText = mainText,
+            words = words,
+            romanizedWords = romanizedWords,
+            romanizedText = romanizedText,
+            showSyllableRomanization = showSyllableRomanization,
+            lyricStyle = lyricStyle,
+            textMeasurer = textMeasurer,
+            widthPx = widthPx,
+        )
+
         val textLayoutResult =
-            remember(mainText, lyricStyle, widthPx) {
+            remember(formattedMainText, lyricStyle, widthPx) {
                 textMeasurer.measure(
-                    text = AnnotatedString(mainText),
+                    text = AnnotatedString(formattedMainText),
                     style = lyricStyle,
                     constraints = Constraints(minWidth = widthPx, maxWidth = widthPx),
                 )
@@ -114,35 +130,23 @@ internal fun AppleWordAnimation(
                 FloatArray(lineCount) { i -> textLayoutResult.getLineBaseline(i) }
             }
 
-        val charXMap =
-            remember(textLayoutResult, lineStarts) {
-                FloatArray(mainText.length + 1) { i ->
-                    val idx = minOf(i, mainText.length - 1)
-                    val li = textLayoutResult.getLineForOffset(idx)
-                    val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-                    val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
-                    lineStarts[li] + local
-                }
+        val lineBottoms =
+            remember(textLayoutResult) {
+                FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
             }
 
-        fun globalX(offset: Int): Float {
-            if (offset < 0) return 0f
-            if (offset >= charXMap.size) return totalWidth
-            return charXMap[offset]
-        }
-
         val alignedSyllables =
-            remember(words, mainText) {
-                val strippedToOriginal = ArrayList<Int>(mainText.length + 1)
-                val strippedBuilder = StringBuilder(mainText.length)
-                for (i in mainText.indices) {
-                    val c = mainText[i]
+            remember(words, formattedMainText) {
+                val strippedToOriginal = ArrayList<Int>(formattedMainText.length + 1)
+                val strippedBuilder = StringBuilder(formattedMainText.length)
+                for (i in formattedMainText.indices) {
+                    val c = formattedMainText[i]
                     if (!c.isBidiOrInvisible()) {
                         strippedBuilder.append(c)
                         strippedToOriginal.add(i)
                     }
                 }
-                strippedToOriginal.add(mainText.length)
+                strippedToOriginal.add(formattedMainText.length)
                 val strippedMain = strippedBuilder.toString()
 
                 var searchIdx = 0
@@ -168,8 +172,26 @@ internal fun AppleWordAnimation(
                 }
             }
 
+        val romanClusters = rememberRomanClusters(
+            showSyllableRomanization = showSyllableRomanization,
+            alignedSyllables = alignedSyllables,
+            romanizedWords = romanizedWords,
+            romanizedText = romanizedText,
+            mainText = formattedMainText,
+            textLayoutResult = textLayoutResult,
+            textMeasurer = textMeasurer,
+            lyricStyle = lyricStyle,
+        )
+
+        val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
+
+        val lineExtraHeight =
+            remember(hasSyllableRomanization, fontSizePx) {
+                if (hasSyllableRomanization) (fontSizePx * 0.75f) else 0f
+            }
+
         val reconstructedWords =
-            remember(alignedSyllables, mainText) {
+            remember(alignedSyllables, formattedMainText) {
                 val result = mutableListOf<ReconstructedWord>()
                 var idx = 0
                 while (idx < alignedSyllables.size) {
@@ -181,7 +203,7 @@ internal fun AppleWordAnimation(
                         val next = alignedSyllables[idx]
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
-                        val hasSpaceBetween = gapEnd > gapStart && mainText.substring(gapStart, gapEnd).contains(' ')
+                        val hasSpaceBetween = gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -192,8 +214,8 @@ internal fun AppleWordAnimation(
                             ReconstructedWord(
                                 startIndex = group.first().startOffset,
                                 endIndex = group.last().endOffset,
-                                wordStartTimeMs = (group.first().syllable.startTime * 1000).toLong(),
-                                wordEndTimeMs = (group.last().syllable.endTime * 1000).toLong(),
+                                wordStartTimeMs = kotlin.math.round(group.first().syllable.startTime * 1000).toLong(),
+                                wordEndTimeMs = kotlin.math.round(group.last().syllable.endTime * 1000).toLong(),
                                 wordLen = wordLen,
                                 syllables = group,
                             ),
@@ -202,6 +224,29 @@ internal fun AppleWordAnimation(
                 }
                 result
             }
+
+
+        val charXMap = rememberCharXMap(
+            mainText = formattedMainText,
+            textLayoutResult = textLayoutResult,
+            lineCount = lineCount,
+            lineIsRtl = lineIsRtl,
+            lineStarts = lineStarts,
+            alignedSyllables = alignedSyllables,
+            romanClusters = romanClusters,
+            alignment = alignment,
+            fontSizePx = fontSizePx,
+        )
+
+        fun globalX(offset: Int): Float {
+            if (offset < 0) return 0f
+            var safeOff = offset
+            while (safeOff > 0 && safeOff < formattedMainText.length && formattedMainText[safeOff] == '\n') safeOff--
+            if (safeOff >= charXMap.size) return totalWidth
+            return charXMap[safeOff]
+        }
+
+
 
         fun measureRun(text: String): TextLayoutResult {
             val annotated =
@@ -224,14 +269,14 @@ internal fun AppleWordAnimation(
         }
 
         val clusters =
-            remember(mainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle, isBackground) {
+            remember(formattedMainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle, isBackground) {
                 val metaList = mutableListOf<ClusterMeta>()
                 var i = 0
-                while (i < mainText.length) {
+                while (i < formattedMainText.length) {
                     val start = i
                     val end =
-                        if (i + 1 < mainText.length && mainText[i].isHighSurrogate() &&
-                            mainText[i + 1].isLowSurrogate()
+                        if (i + 1 < formattedMainText.length && formattedMainText[i].isHighSurrogate() &&
+                            formattedMainText[i + 1].isLowSurrogate()
                         ) {
                             i + 2
                         } else {
@@ -239,8 +284,10 @@ internal fun AppleWordAnimation(
                         }
                     i = end
 
+                    if (formattedMainText[start] == '\n') continue
+
                     val li = textLayoutResult.getLineForOffset(start)
-                    val eli = textLayoutResult.getLineForOffset(minOf(end, mainText.length - 1))
+                    val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
                     val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
                     val x = minOf(hStart, hEnd)
@@ -368,7 +415,7 @@ internal fun AppleWordAnimation(
                 while (idx < metaList.size) {
                     val m = metaList[idx]
                     if (m.isHeavy && !m.isJoiningScript) {
-                        val subLayout = measureRun(mainText.substring(m.start, m.end))
+                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), m.end.coerceIn(0, formattedMainText.length)))
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -408,7 +455,7 @@ internal fun AppleWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
-                        val subLayout = measureRun(mainText.substring(m.start, last.end))
+                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), last.end.coerceIn(0, formattedMainText.length)))
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -448,7 +495,7 @@ internal fun AppleWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
-                        val subLayout = measureRun(mainText.substring(m.start, last.end))
+                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), last.end.coerceIn(0, formattedMainText.length)))
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -498,10 +545,8 @@ internal fun AppleWordAnimation(
         val activeS = remember(activeSylIdx, alignedSyllables) { alignedSyllables.getOrNull(activeSylIdx) }
         val activeLineIdx =
             remember(activeS, textLayoutResult) {
-                if (activeS !=
-                    null
-                ) {
-                    textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+                if (activeS != null) {
+                    textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)))
                 } else {
                     -1
                 }
@@ -512,7 +557,7 @@ internal fun AppleWordAnimation(
                     activeSylIdx == alignedSyllables.lastIndex || (
                         activeSylIdx < alignedSyllables.lastIndex &&
                             textLayoutResult.getLineForOffset(
-                                alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1)),
+                                alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                             ) > activeLineIdx
                     )
                 } else {
@@ -710,7 +755,9 @@ internal fun AppleWordAnimation(
                     .semantics { text = AnnotatedString(mainText) }
                     .layout { measurable, constraints ->
                         val extraPx = extraPaddingPx.toInt()
-                        val originalHeight = textLayoutResult.size.height
+                        val totalExtraPx = (lineCount * lineExtraHeight).toInt()
+                        val bottomMargin = if (hasSyllableRomanization) (fontSizePx * 0.25f).toInt() else 0
+                        val originalHeight = textLayoutResult.size.height + totalExtraPx + bottomMargin
                         val newConstraints =
                             if (constraints.hasBoundedWidth) {
                                 constraints.copy(
@@ -788,8 +835,17 @@ internal fun AppleWordAnimation(
                     }
                 }
 
-                val drawX = vc.x + shift
-                val drawY = vc.y + elevValue + translateY
+                val gapShift = calculateGapShift(
+                    vcStart = vc.start,
+                    lineIdx = vc.lineIdx,
+                    vcX = vc.x,
+                    charXMap = charXMap,
+                    romanClusters = romanClusters,
+                    lineStarts = lineStarts,
+                    lineLefts = lineLefts,
+                )
+                val drawX = vc.x + gapShift + shift
+                val drawY = vc.y + elevValue + translateY + vc.lineIdx * lineExtraHeight
                 val isGlowing = !disableGlowAndGrow && vc.isHeavy && growFraction > 0f
 
                 clusterScales[idx] = scale
@@ -892,6 +948,36 @@ internal fun AppleWordAnimation(
                         drawClusterBody()
                     }
                 }
+            }
+
+            if (romanClusters.isNotEmpty()) {
+                drawRomanizedWordClusters(
+                    romanClusters = romanClusters,
+                    charXMap = charXMap,
+                    lineBaselines = lineBaselines,
+                    lineBottoms = lineBottoms,
+                    lineRights = lineRights,
+                    lineLefts = lineLefts,
+                    lineStarts = lineStarts,
+                    lineWidths = lineWidths,
+                    lineCount = lineCount,
+                    fontSizePx = fontSizePx,
+                    lineExtraHeight = lineExtraHeight,
+                    currentPosition = currentPosition,
+                    isActiveLine = isActiveLine,
+                    activeSylIdx = activeSylIdx,
+                    activeLineIdx = activeLineIdx,
+                    curGX = curGX,
+                    isActiveSylLastOfLine = isActiveSylLastOfLine,
+                    activeSylProgress = activeSylProgress,
+                    gradientWidth = gradientWidth,
+                    pastBrush = pastBrush,
+                    unlitBrush = unlitBrush,
+                    litColor = litColor,
+                    unlitColor = unlitColor,
+                    totalWidth = totalWidth,
+                    extraPaddingPx = extraPaddingPx,
+                )
             }
         }
     }

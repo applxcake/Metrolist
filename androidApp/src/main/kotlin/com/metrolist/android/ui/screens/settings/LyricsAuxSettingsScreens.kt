@@ -247,6 +247,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
 fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
+    var syllableRomanization by remember { mutableStateOf(Settings.shared.lyricsSyllableRomanizationEnabled) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
 
@@ -279,6 +280,15 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = {
                             asMain = it
                             Settings.shared.lyricsRomanizeAsMain = it
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lyrics_romanization_syllable_title),
+                        description = stringResource(R.string.lyrics_romanization_syllable_description),
+                        checked = syllableRomanization,
+                        onCheckedChange = {
+                            syllableRomanization = it
+                            Settings.shared.lyricsSyllableRomanizationEnabled = it
                         },
                     ),
                     SwitchSettingsItem(

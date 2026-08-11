@@ -289,6 +289,8 @@ internal fun InlineLyricsLine(
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
                         animationStyle = animStyle,
+                        romanizedWords = entry.romanizedWords,
+                        romanizedText = entry.romanizedText,
                     )
                 } else {
                     Text(
@@ -408,70 +410,73 @@ internal fun InlineLyricsLine(
                     romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
                 }
 
+            val isSyllableRomanizationActive = isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty() && isRomanizationEnabled && !romanizeAsMainSetting && Settings.shared.lyricsSyllableRomanizationEnabled && !isRtlContent
             val romanMainContent: @Composable () -> Unit = {
-                if (romanizeAsMainSetting && roman != null) {
-                    val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                    ) {
-                        if (distance <= 2 && isWordAnimEnabled && !origWords.isNullOrEmpty()) {
-                            WordLevelLyrics(
-                                mainText = entry.text,
-                                words = origWords,
-                                isActiveLine = true,
-                                currentPosition = currentPosition,
-                                adjustedEndTimeMs = adjustedEndTimeMs,
-                                lyricStyle = bgStyle,
-                                lineColor = lineColor,
-                                expressiveAccent = textColor,
-                                isBackground = false,
-                                focusedAlpha = animatedFocusedAlpha,
-                                alignment = alignment,
-                                textMeasurer = textMeasurer,
-                                animationStyle = animStyle,
-                                isPlaying = isPlaying,
-                            )
-                        } else {
-                            Text(
-                                text = entry.text,
-                                style = bgStyle.copy(color = lineColor),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                if (!isSyllableRomanizationActive) {
+                    if (romanizeAsMainSetting && roman != null) {
+                        val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                        ) {
+                            if (distance <= 2 && isWordAnimEnabled && !origWords.isNullOrEmpty()) {
+                                WordLevelLyrics(
+                                    mainText = entry.text,
+                                    words = origWords,
+                                    isActiveLine = true,
+                                    currentPosition = currentPosition,
+                                    adjustedEndTimeMs = adjustedEndTimeMs,
+                                    lyricStyle = bgStyle,
+                                    lineColor = lineColor,
+                                    expressiveAccent = textColor,
+                                    isBackground = false,
+                                    focusedAlpha = animatedFocusedAlpha,
+                                    alignment = alignment,
+                                    textMeasurer = textMeasurer,
+                                    animationStyle = animStyle,
+                                    isPlaying = isPlaying,
+                                )
+                            } else {
+                                Text(
+                                    text = entry.text,
+                                    style = bgStyle.copy(color = lineColor),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
-                    }
-                } else if (roman != null && romanMainText.isNotBlank()) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                    ) {
-                        if (distance <= 2 && isWordAnimEnabled && !romanMainWords.isNullOrEmpty()) {
-                            WordLevelLyrics(
-                                mainText = romanMainText,
-                                words = romanMainWords,
-                                isActiveLine = true,
-                                currentPosition = currentPosition,
-                                adjustedEndTimeMs = adjustedEndTimeMs,
-                                lyricStyle = bgStyle,
-                                lineColor = lineColor,
-                                expressiveAccent = textColor,
-                                isBackground = false,
-                                focusedAlpha = animatedFocusedAlpha,
-                                alignment = alignment,
-                                textMeasurer = textMeasurer,
-                                animationStyle = animStyle,
-                                isPlaying = isPlaying,
-                            )
-                        } else {
-                            Text(
-                                text = romanMainText,
-                                style = bgStyle.copy(color = lineColor),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                    } else if (roman != null && romanMainText.isNotBlank()) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                        ) {
+                            if (distance <= 2 && isWordAnimEnabled && !romanMainWords.isNullOrEmpty()) {
+                                WordLevelLyrics(
+                                    mainText = romanMainText,
+                                    words = romanMainWords,
+                                    isActiveLine = true,
+                                    currentPosition = currentPosition,
+                                    adjustedEndTimeMs = adjustedEndTimeMs,
+                                    lyricStyle = bgStyle,
+                                    lineColor = lineColor,
+                                    expressiveAccent = textColor,
+                                    isBackground = false,
+                                    focusedAlpha = animatedFocusedAlpha,
+                                    alignment = alignment,
+                                    textMeasurer = textMeasurer,
+                                    animationStyle = animStyle,
+                                    isPlaying = isPlaying,
+                                )
+                            } else {
+                                Text(
+                                    text = romanMainText,
+                                    style = bgStyle.copy(color = lineColor),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -588,6 +593,9 @@ fun WordLevelLyrics(
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     DelegatedWordLevelLyrics(
         mainText = mainText,
@@ -603,6 +611,9 @@ fun WordLevelLyrics(
         alignment = alignment,
         textMeasurer = textMeasurer,
         isPlaying = isPlaying,
+        romanizedWords = romanizedWords,
+        romanizedText = romanizedText,
+        showSyllableRomanization = showSyllableRomanization,
     )
 }
 
@@ -788,6 +799,9 @@ fun WordLevelLyrics(
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     DelegatedWordLevelLyrics(
         mainText = mainText,
@@ -804,5 +818,8 @@ fun WordLevelLyrics(
         textMeasurer = textMeasurer,
         isPlaying = isPlaying,
         animationStyle = animationStyle,
+        romanizedWords = romanizedWords,
+        romanizedText = romanizedText,
+        showSyllableRomanization = showSyllableRomanization,
     )
 }

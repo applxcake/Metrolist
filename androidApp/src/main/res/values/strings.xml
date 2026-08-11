@@ -1638,6 +1638,8 @@
     <string name="google_cast" translatable="false">Google Cast</string>
     <string name="google_cast_description">Enable casting audio to Chromecast and other Cast-enabled devices</string>
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
+    <string name="lyrics_romanization_syllable_title">Syllable romanization under words</string>
+    <string name="lyrics_romanization_syllable_description">Show romanization directly underneath each word in word-synced lyrics (Apple Music style)</string>
     <string name="username">Username</string>
     <string name="password">Password</string>
 

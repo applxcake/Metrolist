@@ -806,6 +806,7 @@ private fun parseRomanizationLanguages(value: String): Map<String, Boolean> {
 private fun ColumnScope.RomanizationGroupContent(colorScheme: ColorScheme) {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
+    var syllableRomanization by remember { mutableStateOf(Settings.shared.lyricsSyllableRomanizationEnabled) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
 
@@ -831,6 +832,17 @@ private fun ColumnScope.RomanizationGroupContent(colorScheme: ColorScheme) {
         onCheckedChange = {
             asMain = it
             Settings.shared.lyricsRomanizeAsMain = it
+        },
+        colorScheme = colorScheme,
+        enabled = enabled,
+    )
+    SettingsToggle(
+        title = "Syllable romanization under words",
+        subtitle = "Show romanization directly underneath each word in word-synced lyrics (Apple Music style).",
+        checked = syllableRomanization,
+        onCheckedChange = {
+            syllableRomanization = it
+            Settings.shared.lyricsSyllableRomanizationEnabled = it
         },
         colorScheme = colorScheme,
         enabled = enabled,

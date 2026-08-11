@@ -48,6 +48,9 @@ fun WordLevelLyrics(
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     when (animationStyle) {
         LyricsAnimationStyle.APPLE -> {
@@ -65,6 +68,9 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
             )
         }
 
@@ -83,6 +89,9 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
             )
         }
 
@@ -101,6 +110,9 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
             )
         }
 
