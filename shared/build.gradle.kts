@@ -260,6 +260,20 @@ val runLiveInnerTubeClientBenchmarks =
         .orElse(providers.environmentVariable("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"))
         .orElse("false")
 
+val runLiveSignedOutPlaybackMatrix =
+    providers
+        .systemProperty("runLiveSignedOutPlaybackMatrix")
+        .orElse(providers.environmentVariable("RUN_LIVE_SIGNED_OUT_PLAYBACK_MATRIX"))
+        .orElse("false")
+
+val innerTubeSignedOut =
+    providers
+        .systemProperty("innerTubeSignedOut")
+        .orElse(providers.environmentVariable("INNERTUBE_SIGNED_OUT"))
+        .orElse(providers.provider { localProperties.getProperty("innerTubeSignedOut").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_SIGNED_OUT").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("false")
+
 val failLiveInnerTubeClientFailures =
     providers
         .systemProperty("failLiveInnerTubeClientFailures")
@@ -333,6 +347,11 @@ val innerTubeStreamOrdinalFilter =
 val sabrVideoId = providers.systemProperty("sabrVideoId").orElse("")
 val sabrUsePlaybackClock = providers.systemProperty("sabrUsePlaybackClock").orElse("true")
 val runLiveDesktopSabrPlaybackTest = providers.systemProperty("runLiveDesktopSabrPlaybackTest").orElse("false")
+val signedOutProbeVideoId =
+    providers
+        .systemProperty("signedOutProbeVideoId")
+        .orElse(providers.environmentVariable("SIGNED_OUT_PROBE_VIDEO_ID"))
+        .orElse("")
 
 val javaToolchainService = extensions.getByType<JavaToolchainService>()
 
@@ -345,6 +364,8 @@ tasks.withType<Test>().configureEach {
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)
     inputs.property("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests)
     inputs.property("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks)
+    inputs.property("runLiveSignedOutPlaybackMatrix", runLiveSignedOutPlaybackMatrix)
+    inputs.property("innerTubeSignedOut", innerTubeSignedOut)
     inputs.property("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures)
     inputs.property("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations)
     inputs.property("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds)
@@ -355,6 +376,7 @@ tasks.withType<Test>().configureEach {
     inputs.property("sabrVideoId", sabrVideoId)
     inputs.property("sabrUsePlaybackClock", sabrUsePlaybackClock)
     inputs.property("runLiveDesktopSabrPlaybackTest", runLiveDesktopSabrPlaybackTest)
+    inputs.property("signedOutProbeVideoId", signedOutProbeVideoId)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
     systemProperty(
         "runLiveSpotifyTests",
@@ -366,6 +388,8 @@ tasks.withType<Test>().configureEach {
     )
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
+    systemProperty("runLiveSignedOutPlaybackMatrix", runLiveSignedOutPlaybackMatrix.get())
+    systemProperty("innerTubeSignedOut", innerTubeSignedOut.get())
     systemProperty("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures.get())
     systemProperty("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations.get())
     systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
@@ -376,6 +400,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("sabrVideoId", sabrVideoId.get())
     systemProperty("sabrUsePlaybackClock", sabrUsePlaybackClock.get())
     systemProperty("runLiveDesktopSabrPlaybackTest", runLiveDesktopSabrPlaybackTest.get())
+    systemProperty("signedOutProbeVideoId", signedOutProbeVideoId.get())
     systemProperty(
         "liveInnerTubeBenchmarkReportDir",
         layout.buildDirectory
@@ -386,11 +411,17 @@ tasks.withType<Test>().configureEach {
     environment("RUN_LIVE_LYRICS_TESTS", runLiveLyricsTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_TESTS", runLiveInnerTubeClientTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS", runLiveInnerTubeClientBenchmarks.get())
+    environment("RUN_LIVE_SIGNED_OUT_PLAYBACK_MATRIX", runLiveSignedOutPlaybackMatrix.get())
+    environment("INNERTUBE_SIGNED_OUT", innerTubeSignedOut.get())
     environment("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES", failLiveInnerTubeClientFailures.get())
     environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
     environment("INNERTUBE_CONTENT_TYPE_FILTER", innerTubeContentTypeFilter.get())
     environment("INNERTUBE_STREAM_ORDINAL_FILTER", innerTubeStreamOrdinalFilter.get())
-    if (runLiveInnerTubeClientTests.get() == "true" || runLiveInnerTubeClientBenchmarks.get() == "true") {
+    if (
+        runLiveInnerTubeClientTests.get() == "true" ||
+        runLiveInnerTubeClientBenchmarks.get() == "true" ||
+        runLiveSignedOutPlaybackMatrix.get() == "true"
+    ) {
         testLogging.showStandardStreams = true
     }
 }
@@ -412,7 +443,12 @@ tasks.register("verifyDesktopJarIntegrity") {
                 "com/metrolist/shared/playback/ffmpeg/SabrInputStream.class",
             )
         ZipFile(jarFile).use { archive ->
-            val entryNames = archive.entries().asSequence().map { it.name }.toSet()
+            val entryNames =
+                archive
+                    .entries()
+                    .asSequence()
+                    .map { it.name }
+                    .toSet()
             val missingClasses =
                 requiredClasses.filter { it !in entryNames } +
                     listOf(

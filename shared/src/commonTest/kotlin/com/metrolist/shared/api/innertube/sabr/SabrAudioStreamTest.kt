@@ -7,16 +7,22 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalSabrApi::class)
 class SabrAudioStreamTest {
@@ -42,6 +48,44 @@ class SabrAudioStreamTest {
         }
 
     @Test
+    fun emitsInitializationBeforeSabrResponseCompletes() =
+        runBlocking {
+            val releaseResponseTail = CompletableDeferred<Unit>()
+            val firstChunk = CompletableDeferred<ByteArray>()
+            val engine =
+                MockEngine {
+                    val channel = ByteChannel(autoFlush = true)
+                    launch {
+                        channel.writeFully(initializationResponsePrefix(endSegmentNumber = 0))
+                        releaseResponseTail.await()
+                        channel.writeFully(mediaResponseSuffix())
+                        channel.close()
+                    }
+                    respond(
+                        content = channel,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+            val chunks = mutableListOf<ByteArray>()
+            val collection =
+                async {
+                    SabrAudioStream(HttpClient(engine), bootstrap()).bytes().collect { chunk ->
+                        chunks += chunk
+                        if (!firstChunk.isCompleted) firstChunk.complete(chunk)
+                    }
+                }
+
+            assertContentEquals(byteArrayOf(1, 2, 3, 4), withTimeout(1_000) { firstChunk.await() })
+            assertFalse(collection.isCompleted)
+
+            releaseResponseTail.complete(Unit)
+            collection.await()
+            assertEquals(2, chunks.size)
+            assertContentEquals(byteArrayOf(5, 6, 7), chunks.last())
+        }
+
+    @Test
     fun rejectsEndOfTrackBeforeInitializationMetadataEndSegment() =
         runBlocking {
             val engine =
@@ -57,6 +101,35 @@ class SabrAudioStreamTest {
                 SabrAudioStream(HttpClient(engine), bootstrap()).bytes().toList()
             }
             Unit
+        }
+
+    @Test
+    fun retriesTransientSabrHttpFailureBeforePlaybackStarts() =
+        runBlocking {
+            var requests = 0
+            val engine =
+                MockEngine {
+                    requests++
+                    if (requests == 1) {
+                        respond("temporary", HttpStatusCode.ServiceUnavailable)
+                    } else {
+                        respond(
+                            content = completeResponse(endSegmentNumber = 0),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                        )
+                    }
+                }
+
+            val chunks =
+                SabrAudioStream(
+                    httpClient = HttpClient(engine),
+                    bootstrap = bootstrap(),
+                    requestRetryDelay = {},
+                ).bytes().toList()
+
+            assertEquals(2, requests)
+            assertEquals(2, chunks.size)
         }
 
     @Test
@@ -135,12 +208,16 @@ class SabrAudioStreamTest {
             assertEquals(2, requestCount.value)
         }
 
-    private fun completeResponse(endSegmentNumber: Int): ByteArray =
+    private fun completeResponse(endSegmentNumber: Int): ByteArray = initializationResponsePrefix(endSegmentNumber) + mediaResponseSuffix()
+
+    private fun initializationResponsePrefix(endSegmentNumber: Int): ByteArray =
         umpPart(UmpPartType.FORMAT_INITIALIZATION_METADATA, initialization(endSegmentNumber)) +
             umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 1, isInit = true, sequenceNumber = 0, contentLength = 4)) +
             umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3, 4)) +
-            umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)) +
-            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 2, isInit = false, sequenceNumber = 0, contentLength = 3)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(1))
+
+    private fun mediaResponseSuffix(): ByteArray =
+        umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 2, isInit = false, sequenceNumber = 0, contentLength = 3)) +
             umpPart(UmpPartType.MEDIA, byteArrayOf(2, 5, 6, 7)) +
             umpPart(UmpPartType.MEDIA_END, byteArrayOf(2)) +
             umpPart(UmpPartType.END_OF_TRACK, byteArrayOf())

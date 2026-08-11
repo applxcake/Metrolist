@@ -8,7 +8,13 @@ import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.TokenProvider
+import com.metrolist.shared.youtube.playback.TokenProviderCapabilities
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
+import com.metrolist.shared.youtube.strategy.ClientSelectionResult
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+import com.metrolist.shared.youtube.strategy.SelectedClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -26,6 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class InnerTubeExtractorTest {
     @Test
@@ -75,6 +82,64 @@ class InnerTubeExtractorTest {
 
             streams.forEach(::assertNotNull)
             assertEquals(1, configParser.calls)
+        }
+
+    @Test
+    fun authenticatedExtractionReusesAnonymousPlayerMetadataWithoutLeakingVisitorData() =
+        runBlocking {
+            val playerRequestBodies = mutableListOf<String>()
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        playerRequestBodies += (request.body as io.ktor.http.content.TextContent).text
+                        respond(
+                            content = PLAYABLE_PLAYER_RESPONSE,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient).also { it.visitorData = "anonymous-session-visitor" }
+            val configParser = ScopeTrackingConfigParser()
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = configParser,
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy = SingleClientFallbackStrategy,
+                            tokenProvider = TestTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            assertNotNull(
+                extractor.extract(
+                    videoId = "anonymous-video",
+                    hints = ContentHints(isExplicit = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                ),
+            )
+
+            innerTube.cookie = "SAPISID=test-sapisid"
+            innerTube.visitorData = "authenticated-session-visitor"
+            assertNotNull(
+                extractor.extract(
+                    videoId = "authenticated-video",
+                    hints = ContentHints(isExplicit = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                ),
+            )
+
+            assertEquals(listOf(false), configParser.loginCookieRequests)
+            assertEquals(2, playerRequestBodies.size)
+            assertTrue("authenticated-session-visitor" in playerRequestBodies.last())
+            assertTrue("anonymous-page-visitor" !in playerRequestBodies.last())
+            httpClient.close()
         }
 
     @Test
@@ -145,6 +210,151 @@ class InnerTubeExtractorTest {
             assertEquals("https://example.googlevideo.com/videoplayback?sabr=1", stream.sabrBootstrap?.serverAbrStreamingUrl)
         }
 
+    @Test
+    fun ageRestrictedPlaybackUsesPerVideoEmbeddedConfigFirst() =
+        runBlocking {
+            var requestBody = ""
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        requestBody = (request.body as io.ktor.http.content.TextContent).text
+                        respond(
+                            content = PLAYABLE_PLAYER_RESPONSE,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient)
+            val configParser = EmbeddedConfigParser()
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = configParser,
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy =
+                                com.metrolist.shared.youtube.strategy
+                                    .ContentAwareFallbackStrategy(),
+                            tokenProvider = TestTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            val stream =
+                extractor.extract(
+                    videoId = "age-video",
+                    hints = ContentHints(isAgeRestricted = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertEquals("WEB_EMBEDDED_PLAYER__nopo", stream.profileId)
+            assertEquals(1, configParser.embeddedCalls)
+            assertEquals(0, configParser.regularCalls)
+            assertTrue("\"encryptedHostFlags\":\"host-flags\"" in requestBody)
+            httpClient.close()
+        }
+
+    @Test
+    fun manualEmbeddedProfileKeepsItsSelectedClientWithEmbeddedConfig() =
+        runBlocking {
+            val requestedClientIds = mutableListOf<String?>()
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        requestedClientIds += request.headers["X-YouTube-Client-Name"]
+                        respond(
+                            content = PLAYABLE_PLAYER_RESPONSE,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient)
+            val configParser = EmbeddedConfigParser()
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = configParser,
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy =
+                                com.metrolist.shared.youtube.strategy
+                                    .ContentAwareFallbackStrategy(),
+                            tokenProvider = WebTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            val stream =
+                extractor.extract(
+                    videoId = "embedded-video",
+                    hints = ContentHints(playbackClientOverrideId = "TVHTML5_SIMPLY_EMBEDDED_PLAYER"),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertEquals("TVHTML5_SIMPLY_EMBEDDED_PLAYER__po", stream.profileId)
+            assertEquals(YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER.clientId, requestedClientIds.single())
+            assertEquals(1, configParser.embeddedCalls)
+            assertEquals(0, configParser.regularCalls)
+            httpClient.close()
+        }
+
+    @Test
+    fun unknownContentGetsFinalWebKidsFallback() =
+        runBlocking {
+            var webKidsRequests = 0
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        val isWebKids = request.headers["X-YouTube-Client-Name"] == YouTubeClient.WEB_KIDS.clientId
+                        if (isWebKids) webKidsRequests++
+                        respond(
+                            content = if (isWebKids) PLAYABLE_PLAYER_RESPONSE else UNPLAYABLE_PLAYER_RESPONSE,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient, retryDelay = {}).also { it.visitorData = "visitor-data" }
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = CountingConfigParser(),
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy =
+                                com.metrolist.shared.youtube.strategy
+                                    .ContentAwareFallbackStrategy(),
+                            tokenProvider = TestTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            val stream =
+                extractor.extract(
+                    videoId = "unknown-kids-video",
+                    hints = ContentHints(),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertEquals("WEB_KIDS__nopo", stream.profileId)
+            assertEquals(1, webKidsRequests)
+            httpClient.close()
+        }
+
     private fun buildExtractor(
         responseBody: String,
         fallbackStrategy: ClientFallbackStrategy = SingleClientFallbackStrategy,
@@ -198,7 +408,56 @@ class InnerTubeExtractorTest {
         }
     }
 
+    private class EmbeddedConfigParser : YtConfigParser {
+        var regularCalls = 0
+        var embeddedCalls = 0
+
+        override suspend fun fetchConfig(
+            videoId: String,
+            useLoginCookies: Boolean,
+        ): PlayerConfig {
+            regularCalls++
+            error("Regular config should not be fetched for a known age-restricted video")
+        }
+
+        override suspend fun fetchEmbeddedConfig(
+            videoId: String,
+            useLoginCookies: Boolean,
+        ): PlayerConfig {
+            embeddedCalls++
+            return PlayerConfig(
+                playerUrl = "https://example.test/embed-player.js",
+                signatureTimestamp = 20668,
+                visitorData = "visitor",
+                clientVersion = "2.20260807.00.00",
+                encryptedHostFlags = "host-flags",
+            )
+        }
+    }
+
+    private class ScopeTrackingConfigParser : YtConfigParser {
+        val loginCookieRequests = mutableListOf<Boolean>()
+
+        override suspend fun fetchConfig(
+            videoId: String,
+            useLoginCookies: Boolean,
+        ): PlayerConfig {
+            loginCookieRequests += useLoginCookies
+            return PlayerConfig(
+                playerUrl = "https://example.test/player.js",
+                signatureTimestamp = 123,
+                visitorData = "anonymous-page-visitor",
+                clientVersion = "2.20260807.00.00",
+            )
+        }
+    }
+
     private object TestTokenProvider : TokenProvider {
+        override val capabilities =
+            TokenProviderCapabilities(
+                providers = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD),
+            )
+
         override suspend fun getPoToken(
             videoId: String,
             visitorData: String,
@@ -211,12 +470,42 @@ class InnerTubeExtractorTest {
             )
     }
 
+    private object WebTokenProvider : TokenProvider {
+        override val capabilities =
+            TokenProviderCapabilities(
+                providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                usesWebView = true,
+            )
+
+        override suspend fun getPoToken(
+            videoId: String,
+            visitorData: String,
+            cookie: String?,
+        ): PoTokenResult =
+            PoTokenResult(
+                playerRequestToken = "player-token",
+                streamingDataToken = "stream-token",
+                visitorData = visitorData,
+            )
+    }
+
     private object SingleClientFallbackStrategy : ClientFallbackStrategy {
         override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.VISIONOS)
     }
 
     private object SabrClientFallbackStrategy : ClientFallbackStrategy {
         override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.ANDROID_SABR)
+
+        override fun selectClients(request: ClientSelectionRequest): ClientSelectionResult =
+            ClientSelectionResult(
+                candidates =
+                    listOf(
+                        SelectedClient(
+                            client = YouTubeClient.ANDROID_SABR,
+                            manifest = checkNotNull(PlaybackClientCatalog.findManifest("ANDROID_SABR")),
+                        ),
+                    ),
+            )
     }
 
     private companion object {
@@ -235,6 +524,9 @@ class InnerTubeExtractorTest {
               }
             }
             """.trimIndent()
+
+        const val UNPLAYABLE_PLAYER_RESPONSE =
+            """{"playabilityStatus":{"status":"UNPLAYABLE","reason":"This video is unavailable"}}"""
 
         val PLAYABLE_PLAYER_RESPONSE_WITH_VIDEO =
             """

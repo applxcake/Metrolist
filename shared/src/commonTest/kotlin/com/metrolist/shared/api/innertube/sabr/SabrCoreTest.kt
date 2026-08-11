@@ -1,5 +1,7 @@
 package com.metrolist.shared.api.innertube.sabr
 
+import com.metrolist.shared.api.innertube.models.YouTubeClient
+import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -8,6 +10,56 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SabrCoreTest {
+    @OptIn(ExperimentalSabrApi::class)
+    @Test
+    fun mobileWebSabrUsesMobileRequestOrigin() {
+        val audio =
+            PlayerResponse.StreamingData.Format(
+                itag = 140,
+                mimeType = "audio/mp4",
+                bitrate = 128_000,
+                contentLength = 1_000,
+                approxDurationMs = "60000",
+                lastModified = "100",
+            )
+        val response =
+            PlayerResponse(
+                playabilityStatus = PlayerResponse.PlayabilityStatus("OK"),
+                streamingData =
+                    PlayerResponse.StreamingData(
+                        adaptiveFormats =
+                            listOf(
+                                audio,
+                                PlayerResponse.StreamingData.Format(
+                                    itag = 160,
+                                    mimeType = "video/mp4",
+                                    bitrate = 100_000,
+                                    width = 256,
+                                    height = 144,
+                                    lastModified = "200",
+                                ),
+                            ),
+                        serverAbrStreamingUrl = "https://example.googlevideo.com/videoplayback?sabr=1",
+                    ),
+                videoDetails =
+                    PlayerResponse.VideoDetails(
+                        videoId = "video-1",
+                        lengthSeconds = "60",
+                    ),
+                playerConfig =
+                    PlayerResponse.PlayerConfig(
+                        PlayerResponse.PlayerConfig.MediaCommonConfig(
+                            PlayerResponse.PlayerConfig.MediaCommonConfig.MediaUstreamerRequestConfig("AQ=="),
+                        ),
+                    ),
+            )
+
+        val bootstrap = response.toSabrBootstrap(YouTubeClient.MWEB_SABR, audio)
+
+        assertEquals("https://m.youtube.com", bootstrap.requestOrigin)
+        assertEquals(bootstrap.requestOrigin, sabrRequestOrigin(YouTubeClient.MWEB_SABR.clientName))
+    }
+
     @Test
     fun umpReaderHandlesEveryPossibleChunkBoundary() {
         val encoded =

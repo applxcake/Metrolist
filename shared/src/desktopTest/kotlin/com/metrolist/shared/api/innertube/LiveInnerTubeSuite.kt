@@ -9,6 +9,7 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -39,10 +40,14 @@ internal object LiveInnerTubeSuite {
     private const val CLIENT_TEST_ENV = "RUN_LIVE_INNERTUBE_CLIENT_TESTS"
     private const val BENCHMARK_FLAG = "runLiveInnerTubeClientBenchmarks"
     private const val BENCHMARK_ENV = "RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"
+    private const val SIGNED_OUT_MATRIX_FLAG = "runLiveSignedOutPlaybackMatrix"
+    private const val SIGNED_OUT_MATRIX_ENV = "RUN_LIVE_SIGNED_OUT_PLAYBACK_MATRIX"
     private const val TOKEN_PROPERTY = "innerTubeTokenBase64"
     private const val TOKEN_ENV = "INNERTUBE_TOKEN_BASE64"
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
     private const val TOKEN_FILE = "innertube_cookie.txt"
+    private const val SIGNED_OUT_FLAG = "innerTubeSignedOut"
+    private const val SIGNED_OUT_ENV = "INNERTUBE_SIGNED_OUT"
     private const val MIN_STREAM_DELAY_SECONDS = 10L
     private const val MIN_GROUP_DELAY_SECONDS = 20L
     private const val FINAL_STREAM_PROBE_TIMEOUT_MS = 15_000L
@@ -210,6 +215,8 @@ internal object LiveInnerTubeSuite {
 
     fun liveBenchmarksEnabled(): Boolean = flagEnabled(BENCHMARK_FLAG, BENCHMARK_ENV)
 
+    fun signedOutPlaybackMatrixEnabled(): Boolean = flagEnabled(SIGNED_OUT_MATRIX_FLAG, SIGNED_OUT_MATRIX_ENV)
+
     fun failOnClientFailures(): Boolean = flagEnabled("failLiveInnerTubeClientFailures", "FAIL_LIVE_INNERTUBE_CLIENT_FAILURES")
 
     fun streamDelayMs(): Long =
@@ -257,7 +264,19 @@ internal object LiveInnerTubeSuite {
     }
 
     fun liveYouTubeClients(sabrOnly: Boolean = false): List<ClientCase> {
-        val clients = allYouTubeClients()
+        val clients = PlaybackClientCatalog.options.map { ClientCase(it.id, it.client) }
+        val filter = liveClientFilterIds()
+        val selected =
+            clients
+                .filter { filter.isEmpty() || it.propertyName.uppercase() in filter }
+                .filter { it.client.useSabr == sabrOnly }
+        require(selected.isNotEmpty()) {
+            if (sabrOnly) "The client filter selected no SABR clients" else "The client filter selected no direct clients"
+        }
+        return selected
+    }
+
+    fun liveClientFilterIds(): Set<String> {
         val filter =
             firstNonBlank(
                 System.getProperty("innerTubeClientFilter"),
@@ -269,17 +288,10 @@ internal object LiveInnerTubeSuite {
                 ?.filter { it.isNotEmpty() }
                 ?.toSet()
                 .orEmpty()
-        val knownNames = clients.map { it.propertyName.uppercase() }.toSet()
+        val knownNames = PlaybackClientCatalog.options.map { it.id.uppercase() }.toSet()
         val unknownNames = filter - knownNames
         require(unknownNames.isEmpty()) { "Unknown InnerTube client filter: ${unknownNames.sorted().joinToString()}" }
-        val selected =
-            clients
-                .filter { filter.isEmpty() || it.propertyName.uppercase() in filter }
-                .filter { it.client.useSabr == sabrOnly }
-        require(selected.isNotEmpty()) {
-            if (sabrOnly) "The client filter selected no SABR clients" else "The client filter selected no direct clients"
-        }
-        return selected
+        return filter
     }
 
     fun liveContentTypes(): List<ContentTypeCase> {
@@ -324,9 +336,12 @@ internal object LiveInnerTubeSuite {
     }
 
     fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
+        if (signedOutMode()) return InnerTube(httpClient)
         val token = requireToken()
         return InnerTube(httpClient).also { applyToken(it, token) }
     }
+
+    fun signedOutMode(): Boolean = flagEnabled(SIGNED_OUT_FLAG, SIGNED_OUT_ENV)
 
     fun applyToken(
         innerTube: InnerTube,
@@ -366,9 +381,24 @@ internal object LiveInnerTubeSuite {
         httpClient: HttpClient,
         innerTube: InnerTube,
         videoId: String = NORMAL_VIDEO_ID,
+        signedOut: Boolean = signedOutMode(),
     ): PlayerConfig {
         val configParser = YtConfigParserImpl(httpClient, innerTube, RemotePlayerConfigStore(httpClient))
-        val config = configParser.fetchConfig(videoId, useLoginCookies = true)
+        val config = configParser.fetchConfig(videoId, useLoginCookies = !signedOut)
+        if (!config.visitorData.isNullOrBlank()) {
+            innerTube.visitorData = config.visitorData
+        }
+        return config
+    }
+
+    suspend fun fetchEmbeddedPlayerConfig(
+        httpClient: HttpClient,
+        innerTube: InnerTube,
+        videoId: String,
+        signedOut: Boolean = signedOutMode(),
+    ): PlayerConfig {
+        val configParser = YtConfigParserImpl(httpClient, innerTube, RemotePlayerConfigStore(httpClient))
+        val config = configParser.fetchEmbeddedConfig(videoId, useLoginCookies = !signedOut)
         if (!config.visitorData.isNullOrBlank()) {
             innerTube.visitorData = config.visitorData
         }
@@ -824,5 +854,11 @@ internal object LiveInnerTubeSuite {
 internal suspend fun withLiveInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {
     createHttpClient().use { httpClient ->
         block(httpClient, LiveInnerTubeSuite.createConfiguredInnerTube(httpClient))
+    }
+}
+
+internal suspend fun withSignedOutInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {
+    createHttpClient().use { httpClient ->
+        block(httpClient, InnerTube(httpClient))
     }
 }

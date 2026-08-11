@@ -2,6 +2,7 @@ package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -13,6 +14,8 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -30,10 +33,17 @@ private data class PotResponse(
 )
 
 class DesktopTokenProvider : TokenProvider {
+    override val capabilities =
+        TokenProviderCapabilities(
+            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+            usesWebView = false,
+        )
+
     companion object {
         private const val TAG = "DesktopTokenProvider"
     }
 
+    private val mutex = Mutex()
     private var process: Process? = null
     private val client =
         HttpClient(OkHttp) {
@@ -48,34 +58,36 @@ class DesktopTokenProvider : TokenProvider {
         cookie: String?,
     ): PoTokenResult? =
         withContext(Dispatchers.IO) {
-            val startTime =
-                kotlin.time.Clock.System
-                    .now()
-                    .toEpochMilliseconds()
-            ensureServerRunning()
-            try {
-                val playerToken = requestToken(visitorData)
-                val streamingToken = requestToken(videoId)
-                if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) {
-                    YtLogger.w(TAG, "getPoToken rejected mismatched content binding")
-                    return@withContext null
-                }
-                YtLogger.d(
-                    TAG,
-                    "getPoToken target=visitor+video elapsed=${kotlin.time.Clock.System
+            mutex.withLock {
+                val startTime =
+                    kotlin.time.Clock.System
                         .now()
-                        .toEpochMilliseconds() - startTime}ms",
-                )
-                PoTokenResult(
-                    playerRequestToken = playerToken.poToken,
-                    streamingDataToken = streamingToken.poToken,
-                    visitorData = visitorData,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                YtLogger.e(TAG, "getPoToken failed target=visitor+video", e)
-                null
+                        .toEpochMilliseconds()
+                ensureServerRunning()
+                try {
+                    val playerToken = requestToken(visitorData)
+                    val streamingToken = requestToken(videoId)
+                    if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) {
+                        YtLogger.w(TAG, "getPoToken rejected mismatched content binding")
+                        return@withLock null
+                    }
+                    YtLogger.d(
+                        TAG,
+                        "getPoToken target=visitor+video elapsed=${kotlin.time.Clock.System
+                            .now()
+                            .toEpochMilliseconds() - startTime}ms",
+                    )
+                    PoTokenResult(
+                        playerRequestToken = playerToken.poToken,
+                        streamingDataToken = streamingToken.poToken,
+                        visitorData = visitorData,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    YtLogger.e(TAG, "getPoToken failed target=visitor+video", e)
+                    null
+                }
             }
         }
 
@@ -88,20 +100,30 @@ class DesktopTokenProvider : TokenProvider {
 
     override suspend fun prewarm(cookie: String?) {
         withContext(Dispatchers.IO) {
-            val startTime = System.currentTimeMillis()
-            ensureServerRunning()
-            if (isServerRunning()) {
-                runCatching { requestToken("prewarm") }
+            mutex.withLock {
+                val startTime = System.currentTimeMillis()
+                ensureServerRunning()
+                if (isServerRunning()) {
+                    try {
+                        requestToken("prewarm")
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // Playback will report a concrete token error if the best-effort prewarm did not recover.
+                    }
+                }
+                YtLogger.d(
+                    TAG,
+                    "PO token sidecar prewarmed elapsed=${System.currentTimeMillis() - startTime}ms",
+                )
             }
-            YtLogger.d(
-                TAG,
-                "PO token sidecar prewarmed elapsed=${System.currentTimeMillis() - startTime}ms",
-            )
         }
     }
 
     override suspend fun close() {
-        shutdown()
+        withContext(Dispatchers.IO) {
+            mutex.withLock { shutdown() }
+        }
     }
 
     private fun ensureServerRunning() {

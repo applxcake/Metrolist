@@ -18,6 +18,7 @@ import com.metrolist.shared.youtube.playback.PlatformTokenProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
@@ -33,13 +34,15 @@ val sharedModule =
         single { RemotePlayerConfigStore(get()) }
         single<YtConfigParser> { YtConfigParserImpl(get(), get(), get()) }
 
-        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
+        single { ClientHealthTracker() }
+        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy(get()) }
 
         single {
             PlayerClientDirector(
                 innerTube = get(),
                 fallbackStrategy = get(),
                 tokenProvider = get(),
+                clientHealthTracker = get(),
             )
         }
 
@@ -56,7 +59,7 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> { DefaultStreamResolver(get(), get(), getOrNull()) }
+        single<StreamResolver> { DefaultStreamResolver(get(), get(), getOrNull(), get()) }
 
         single<MusicVideoResolver> { MusicVideoResolver() }
 

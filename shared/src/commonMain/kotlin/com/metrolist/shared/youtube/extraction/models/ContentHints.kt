@@ -6,6 +6,7 @@ import com.metrolist.shared.model.isVideoSong
 data class ContentHints(
     val isExplicit: Boolean? = null,
     val isKidsContent: Boolean? = null,
+    val isAgeRestricted: Boolean? = null,
     val isLive: Boolean? = null,
     val isUploaded: Boolean? = null,
     val isLocal: Boolean? = null,

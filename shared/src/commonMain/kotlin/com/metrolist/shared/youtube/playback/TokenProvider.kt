@@ -1,6 +1,20 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+
+data class TokenProviderCapabilities(
+    val providers: Set<PoTokenProviderKind> = emptySet(),
+    val usesWebView: Boolean = false,
+)
+
 interface TokenProvider {
+    /**
+     * Describes the attestation platforms this provider can actually mint for.
+     * Web BotGuard tokens cannot be substituted for Android DroidGuard or iOS attestation.
+     */
+    val capabilities: TokenProviderCapabilities
+        get() = TokenProviderCapabilities()
+
     /**
      * @param videoId Binding value for the GVS streaming token.
      * @param visitorData Binding value for the player request token.

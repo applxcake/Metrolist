@@ -2,7 +2,7 @@ package com.metrolist.shared.api.innertube.sabr
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
@@ -26,6 +26,7 @@ class SabrAudioStream(
     private val maxRequestsWithoutProgress: Int = 3,
     private val playbackPositionMs: (() -> Long)? = null,
     private val onResponse: ((SabrResponseDiagnostics) -> Unit)? = null,
+    private val requestRetryDelay: suspend (Long) -> Unit = { delay(it) },
 ) {
     fun bytes(): Flow<ByteArray> =
         flow {
@@ -44,6 +45,7 @@ class SabrAudioStream(
             var requestsWithoutProgress = 0
             var ended = false
             var lastSequenceNumber: Int? = null
+            var consecutiveTransientFailures = 0
             val emittedSequences = mutableSetOf<Int>()
             val contexts = mutableMapOf<Int, SabrContext>()
             val activeContextTypes = mutableSetOf<Int>()
@@ -74,231 +76,284 @@ class SabrAudioStream(
                         contexts = contexts.values,
                         activeContextTypes = activeContextTypes,
                     )
-                val response =
-                    httpClient.post(withRequestNumber(streamingUrl, requestNumber++)) {
-                        contentType(ContentType.parse(CONTENT_TYPE_PROTOBUF))
-                        header(HttpHeaders.Accept, CONTENT_TYPE_UMP)
-                        header(HttpHeaders.AcceptEncoding, "identity")
-                        bootstrap.requestUserAgent?.let { header(HttpHeaders.UserAgent, it) }
-                        bootstrap.requestOrigin?.let {
-                            header(HttpHeaders.Origin, it)
-                            header(HttpHeaders.Referrer, "$it/")
-                        }
-                        setBody(request)
-                    }
-                val channel = response.bodyAsChannel()
-                if (!response.status.isSuccess()) {
-                    channel.cancel(null)
-                    throw SabrProtocolException("SABR request failed with HTTP ${response.status.value}")
-                }
-                val responseContentType = response.headers[HttpHeaders.ContentType].orEmpty()
-                if (!responseContentType.startsWith(CONTENT_TYPE_UMP)) {
-                    channel.cancel(null)
-                    throw SabrProtocolException("Unexpected SABR content type")
-                }
+                val retryResponse =
+                    httpClient
+                        .preparePost(withRequestNumber(streamingUrl, requestNumber++)) {
+                            contentType(ContentType.parse(CONTENT_TYPE_PROTOBUF))
+                            header(HttpHeaders.Accept, CONTENT_TYPE_UMP)
+                            header(HttpHeaders.AcceptEncoding, "identity")
+                            bootstrap.requestUserAgent?.let { header(HttpHeaders.UserAgent, it) }
+                            bootstrap.requestOrigin?.let {
+                                header(HttpHeaders.Origin, it)
+                                header(HttpHeaders.Referrer, "$it/")
+                            }
+                            setBody(request)
+                        }.execute { response ->
+                            val channel = response.bodyAsChannel()
+                            if (!response.status.isSuccess()) {
+                                val responseDetails =
+                                    listOfNotNull(
+                                        response.headers[HttpHeaders.ContentType]?.let { "type=$it" },
+                                        response.headers[HttpHeaders.ContentLength]?.let { "length=$it" },
+                                        response.headers[HttpHeaders.Allow]?.let { "allow=$it" },
+                                        response.headers[HttpHeaders.Server]?.let { "server=$it" },
+                                    ).joinToString()
+                                channel.cancel(null)
+                                if (
+                                    response.status.value in TRANSIENT_HTTP_STATUSES &&
+                                    consecutiveTransientFailures < MAX_TRANSIENT_RETRIES
+                                ) {
+                                    consecutiveTransientFailures++
+                                    val retryDelayMs =
+                                        response.headers[HttpHeaders.RetryAfter]
+                                            ?.toLongOrNull()
+                                            ?.times(1_000L)
+                                            ?.coerceIn(RETRY_BASE_DELAY_MS, RETRY_MAX_DELAY_MS)
+                                            ?: (RETRY_BASE_DELAY_MS shl (consecutiveTransientFailures - 1))
+                                    requestRetryDelay(retryDelayMs)
+                                    return@execute true
+                                }
+                                throw SabrProtocolException(
+                                    "SABR request failed with HTTP ${response.status.value}" +
+                                        responseDetails.takeIf(String::isNotEmpty)?.let { " ($it)" }.orEmpty(),
+                                )
+                            }
+                            val responseContentType = response.headers[HttpHeaders.ContentType].orEmpty()
+                            if (!responseContentType.startsWith(CONTENT_TYPE_UMP)) {
+                                channel.cancel(null)
+                                throw SabrProtocolException("Unexpected SABR content type")
+                            }
+                            consecutiveTransientFailures = 0
 
-                val processor =
-                    SabrUmpProcessor(
-                        shouldCollectMedia = { header ->
-                            header.formatId.matches(bootstrap.audioFormat) &&
-                                (header.videoId == null || header.videoId == bootstrap.videoId)
-                        },
-                    )
-                val responseSegments = mutableListOf<SabrSegment>()
-                var responseMediaBytes = 0L
-                val selectedHeaderSequences = mutableListOf<Int>()
-                val selectedHeaderStartRanges = mutableListOf<Long>()
-                val selectedHeaderContentLengths = mutableListOf<Long>()
-                var unselectedHeaderCount = 0
-                val readBuffer = ByteArray(64 * 1024)
-                try {
-                    while (true) {
-                        val count = channel.readAvailable(readBuffer, 0, readBuffer.size)
-                        if (count == -1) break
-                        if (count == 0) continue
-                        processor.feed(readBuffer.copyOf(count)).forEach { event ->
-                            when (event) {
-                                is SabrEvent.MediaHeader -> {
-                                    if (
-                                        !event.header.isInitSegment &&
-                                        event.header.formatId.matches(bootstrap.audioFormat) &&
-                                        (event.header.videoId == null || event.header.videoId == bootstrap.videoId)
-                                    ) {
-                                        selectedHeaderSequences += event.header.sequenceNumber
-                                        selectedHeaderStartRanges += event.header.startRange
-                                        selectedHeaderContentLengths += event.header.contentLength
-                                    } else if (!event.header.isInitSegment) {
-                                        unselectedHeaderCount++
-                                    }
+                            val processor =
+                                SabrUmpProcessor(
+                                    shouldCollectMedia = { header ->
+                                        header.formatId.matches(bootstrap.audioFormat) &&
+                                            (header.videoId == null || header.videoId == bootstrap.videoId)
+                                    },
+                                )
+                            var responseMediaBytes = 0L
+                            var responseInitializationReceived = false
+                            var responseInitSegmentCount = 0
+                            val selectedHeaderSequences = mutableListOf<Int>()
+                            val selectedHeaderStartRanges = mutableListOf<Long>()
+                            val selectedHeaderContentLengths = mutableListOf<Long>()
+                            var unselectedHeaderCount = 0
+                            val pendingMediaBySequence = linkedMapOf<Int, SabrSegment>()
+                            val newSegments = mutableListOf<SabrSegment>()
+
+                            suspend fun emitMediaSegment(segment: SabrSegment) {
+                                emit(segment.data)
+                                emittedSequences += segment.header.sequenceNumber
+                                lastSequenceNumber = segment.header.sequenceNumber
+                                playerTimeMs = maxOf(playerTimeMs, segment.header.startMs + segment.header.durationMs)
+                                newSegments += segment
+                            }
+
+                            suspend fun emitReadyMediaSegments(establishFromMinimum: Boolean = false) {
+                                if (lastSequenceNumber == null) {
+                                    val firstSequence =
+                                        when {
+                                            pendingMediaBySequence.containsKey(0) -> 0
+                                            establishFromMinimum -> pendingMediaBySequence.keys.minOrNull()
+                                            else -> null
+                                        } ?: return
+                                    emitMediaSegment(checkNotNull(pendingMediaBySequence.remove(firstSequence)))
                                 }
 
-                                is SabrEvent.Segment -> {
-                                    responseMediaBytes += event.segment.data.size
-                                    if (responseMediaBytes > MAX_RESPONSE_MEDIA_BYTES) {
-                                        throw SabrProtocolException("SABR response media exceeded the memory limit")
-                                    }
-                                    responseSegments += event.segment
-                                }
-
-                                is SabrEvent.FormatInitialized -> {
-                                    val value = event.initialization
-                                    if (value?.formatId?.matches(bootstrap.audioFormat) == true) {
-                                        initialized = true
-                                        initialization = value
-                                    }
-                                }
-
-                                is SabrEvent.NextRequestPolicy -> {
-                                    targetAudioReadaheadMs = event.targetAudioReadaheadMs
-                                    maxTimeSinceLastRequestMs = event.maxTimeSinceLastRequestMs
-                                    backoffTimeMs = event.backoffTimeMs
-                                    minAudioReadaheadMs = event.minAudioReadaheadMs
-                                    playbackCookie = event.playbackCookie
-                                }
-
-                                is SabrEvent.Redirect -> {
-                                    streamingUrl = requireAllowedSabrUrl(event.url)
-                                }
-
-                                is SabrEvent.ContextUpdate -> {
-                                    val existing = contexts[event.context.type]
-                                    if (event.context.writePolicy != KEEP_EXISTING || existing == null) {
-                                        contexts[event.context.type] = event.context
-                                        if (event.context.sendByDefault) {
-                                            activeContextTypes += event.context.type
-                                        }
-                                    }
-                                }
-
-                                is SabrEvent.ContextSendingPolicy -> {
-                                    activeContextTypes += event.start
-                                    activeContextTypes -= event.stop
-                                    event.discard.forEach { type ->
-                                        activeContextTypes -= type
-                                        contexts -= type
-                                    }
-                                }
-
-                                is SabrEvent.StreamProtectionStatus -> {
-                                    if (event.status >= PROTECTION_ATTESTATION_REQUIRED) {
-                                        throw SabrProtocolException(
-                                            "SABR stream protection requires attestation (status ${event.status})",
-                                        )
-                                    }
-                                }
-
-                                is SabrEvent.Error -> {
-                                    throw SabrProtocolException("SABR error ${event.type.orEmpty()} (${event.code})")
-                                }
-
-                                SabrEvent.ReloadPlayerResponse -> {
-                                    throw SabrProtocolException("SABR requested a fresh player response")
-                                }
-
-                                SabrEvent.EndOfTrack -> {
-                                    ended = true
+                                while (true) {
+                                    val expectedSequence = checkNotNull(lastSequenceNumber) + 1
+                                    val segment = pendingMediaBySequence.remove(expectedSequence) ?: break
+                                    emitMediaSegment(segment)
                                 }
                             }
-                        }
-                    }
-                    processor.finish()
-                } catch (cancelled: CancellationException) {
-                    channel.cancel(cancelled)
-                    throw cancelled
-                } catch (error: Throwable) {
-                    channel.cancel(error)
-                    throw error
-                }
 
-                onResponse?.invoke(
-                    SabrResponseDiagnostics(
-                        requestNumber = currentRequestNumber,
-                        requestPlayerTimeMs = requestPlayerTimeMs,
-                        observedPlaybackPositionMs = observedPlaybackPositionMs,
-                        bufferedRanges = requestBufferedRanges,
-                        receivedSequences = selectedHeaderSequences,
-                        receivedStartRanges = selectedHeaderStartRanges,
-                        receivedContentLengths = selectedHeaderContentLengths,
-                        initializationReceived = responseSegments.any { it.header.isInitSegment },
-                        playbackCookieSize = playbackCookie?.size ?: 0,
-                        contextTypes = contexts.keys.toSet(),
-                        activeContextTypes = activeContextTypes.toSet(),
-                        targetAudioReadaheadMs = targetAudioReadaheadMs,
-                        minAudioReadaheadMs = minAudioReadaheadMs,
-                        maxTimeSinceLastRequestMs = maxTimeSinceLastRequestMs,
-                        backoffTimeMs = backoffTimeMs,
-                    ),
-                )
+                            suspend fun processEvent(event: SabrEvent) {
+                                when (event) {
+                                    is SabrEvent.MediaHeader -> {
+                                        if (
+                                            !event.header.isInitSegment &&
+                                            event.header.formatId.matches(bootstrap.audioFormat) &&
+                                            (event.header.videoId == null || event.header.videoId == bootstrap.videoId)
+                                        ) {
+                                            selectedHeaderSequences += event.header.sequenceNumber
+                                            selectedHeaderStartRanges += event.header.startRange
+                                            selectedHeaderContentLengths += event.header.contentLength
+                                        } else if (!event.header.isInitSegment) {
+                                            unselectedHeaderCount++
+                                        }
+                                    }
 
-                val initSegments = responseSegments.filter { it.header.isInitSegment }
-                if (initSegments.size > 1) throw SabrProtocolException("SABR returned duplicate initialization segments")
-                initSegments.singleOrNull()?.let { segment ->
-                    if (!initSegmentEmitted) {
-                        emit(segment.data)
-                        initSegmentEmitted = true
-                    }
-                }
+                                    is SabrEvent.Segment -> {
+                                        val segment = event.segment
+                                        responseMediaBytes += segment.data.size
+                                        if (responseMediaBytes > MAX_RESPONSE_MEDIA_BYTES) {
+                                            throw SabrProtocolException("SABR response media exceeded the memory limit")
+                                        }
+                                        if (segment.header.isInitSegment) {
+                                            responseInitializationReceived = true
+                                            responseInitSegmentCount++
+                                            if (responseInitSegmentCount > 1) {
+                                                throw SabrProtocolException("SABR returned duplicate initialization segments")
+                                            }
+                                            if (!initSegmentEmitted) {
+                                                emit(segment.data)
+                                                initSegmentEmitted = true
+                                            }
+                                        } else {
+                                            val sequenceNumber = segment.header.sequenceNumber
+                                            if (sequenceNumber !in emittedSequences) {
+                                                if (pendingMediaBySequence.put(sequenceNumber, segment) != null) {
+                                                    throw SabrProtocolException("SABR returned duplicate segment $sequenceNumber")
+                                                }
+                                                emitReadyMediaSegments()
+                                            }
+                                        }
+                                    }
 
-                val mediaBySequence = linkedMapOf<Int, SabrSegment>()
-                responseSegments
-                    .filterNot { it.header.isInitSegment }
-                    .forEach { segment ->
-                        if (mediaBySequence.put(segment.header.sequenceNumber, segment) != null) {
-                            throw SabrProtocolException(
-                                "SABR returned duplicate segment ${segment.header.sequenceNumber}",
+                                    is SabrEvent.FormatInitialized -> {
+                                        val value = event.initialization
+                                        if (value?.formatId?.matches(bootstrap.audioFormat) == true) {
+                                            initialized = true
+                                            initialization = value
+                                        }
+                                    }
+
+                                    is SabrEvent.NextRequestPolicy -> {
+                                        targetAudioReadaheadMs = event.targetAudioReadaheadMs
+                                        maxTimeSinceLastRequestMs = event.maxTimeSinceLastRequestMs
+                                        backoffTimeMs = event.backoffTimeMs
+                                        minAudioReadaheadMs = event.minAudioReadaheadMs
+                                        playbackCookie = event.playbackCookie
+                                    }
+
+                                    is SabrEvent.Redirect -> {
+                                        streamingUrl = requireAllowedSabrUrl(event.url)
+                                    }
+
+                                    is SabrEvent.ContextUpdate -> {
+                                        val existing = contexts[event.context.type]
+                                        if (event.context.writePolicy != KEEP_EXISTING || existing == null) {
+                                            contexts[event.context.type] = event.context
+                                            if (event.context.sendByDefault) {
+                                                activeContextTypes += event.context.type
+                                            }
+                                        }
+                                    }
+
+                                    is SabrEvent.ContextSendingPolicy -> {
+                                        activeContextTypes += event.start
+                                        activeContextTypes -= event.stop
+                                        event.discard.forEach { type ->
+                                            activeContextTypes -= type
+                                            contexts -= type
+                                        }
+                                    }
+
+                                    is SabrEvent.StreamProtectionStatus -> {
+                                        if (event.status >= PROTECTION_ATTESTATION_REQUIRED) {
+                                            throw SabrProtocolException(
+                                                "SABR stream protection requires attestation (status ${event.status})",
+                                            )
+                                        }
+                                    }
+
+                                    is SabrEvent.Error -> {
+                                        throw SabrProtocolException("SABR error ${event.type.orEmpty()} (${event.code})")
+                                    }
+
+                                    SabrEvent.ReloadPlayerResponse -> {
+                                        throw SabrProtocolException("SABR requested a fresh player response")
+                                    }
+
+                                    SabrEvent.EndOfTrack -> {
+                                        ended = true
+                                    }
+                                }
+                            }
+
+                            val readBuffer = ByteArray(64 * 1024)
+                            try {
+                                while (true) {
+                                    val count = channel.readAvailable(readBuffer, 0, readBuffer.size)
+                                    if (count == -1) break
+                                    if (count == 0) continue
+                                    processor.feed(readBuffer.copyOf(count)).forEach { event -> processEvent(event) }
+                                }
+                                processor.finish()
+                                emitReadyMediaSegments(establishFromMinimum = true)
+                                if (pendingMediaBySequence.isNotEmpty()) {
+                                    throw SabrProtocolException(
+                                        "SABR segment sequence gap: expected ${checkNotNull(lastSequenceNumber) + 1}, " +
+                                            "received ${pendingMediaBySequence.keys.minOrNull()}",
+                                    )
+                                }
+                            } catch (cancelled: CancellationException) {
+                                channel.cancel(cancelled)
+                                throw cancelled
+                            } catch (error: Throwable) {
+                                channel.cancel(error)
+                                throw error
+                            }
+
+                            onResponse?.invoke(
+                                SabrResponseDiagnostics(
+                                    requestNumber = currentRequestNumber,
+                                    requestPlayerTimeMs = requestPlayerTimeMs,
+                                    observedPlaybackPositionMs = observedPlaybackPositionMs,
+                                    bufferedRanges = requestBufferedRanges,
+                                    receivedSequences = selectedHeaderSequences,
+                                    receivedStartRanges = selectedHeaderStartRanges,
+                                    receivedContentLengths = selectedHeaderContentLengths,
+                                    initializationReceived = responseInitializationReceived,
+                                    playbackCookieSize = playbackCookie?.size ?: 0,
+                                    contextTypes = contexts.keys.toSet(),
+                                    activeContextTypes = activeContextTypes.toSet(),
+                                    targetAudioReadaheadMs = targetAudioReadaheadMs,
+                                    minAudioReadaheadMs = minAudioReadaheadMs,
+                                    maxTimeSinceLastRequestMs = maxTimeSinceLastRequestMs,
+                                    backoffTimeMs = backoffTimeMs,
+                                ),
                             )
-                        }
-                    }
-                val newSegments = mutableListOf<SabrSegment>()
-                mediaBySequence.toSortedMap().forEach { (sequenceNumber, segment) ->
-                    if (sequenceNumber in emittedSequences) return@forEach
-                    val expectedSequence = lastSequenceNumber?.plus(1)
-                    if (expectedSequence != null && sequenceNumber != expectedSequence) {
-                        throw SabrProtocolException(
-                            "SABR segment sequence gap: expected $expectedSequence, received $sequenceNumber",
-                        )
-                    }
-                    emit(segment.data)
-                    emittedSequences += sequenceNumber
-                    lastSequenceNumber = sequenceNumber
-                    playerTimeMs = maxOf(playerTimeMs, segment.header.startMs + segment.header.durationMs)
-                    newSegments += segment
-                }
 
-                if (newSegments.isNotEmpty()) {
-                    requestsWithoutProgress = 0
-                    val existingRange = bufferedRanges.singleOrNull()
-                    val firstBufferedSegment = newSegments.first()
-                    val lastBufferedSegment = newSegments.last()
-                    val bufferedStartTimeMs = existingRange?.startTimeMs ?: firstBufferedSegment.header.startMs
-                    val bufferedStartSegmentIndex = existingRange?.startSegmentIndex ?: firstBufferedSegment.header.sequenceNumber
-                    bufferedRanges =
-                        listOf(
-                            SabrBufferedRange(
-                                formatId = bootstrap.audioFormat,
-                                startTimeMs = bufferedStartTimeMs,
-                                durationMs = playerTimeMs - bufferedStartTimeMs,
-                                startSegmentIndex = bufferedStartSegmentIndex,
-                                endSegmentIndex = lastBufferedSegment.header.sequenceNumber,
-                            ),
-                        )
-                } else if (!ended) {
-                    val playbackPosition = playbackPositionMs?.invoke()?.coerceAtLeast(0L)
-                    val hasSafeReadahead = playbackPosition != null && playerTimeMs - playbackPosition > STARVATION_TOLERANCE_MS
-                    if (hasSafeReadahead) {
-                        requestsWithoutProgress = 0
-                        awaitPlaybackProgress(playbackPosition, maxTimeSinceLastRequestMs)
-                    } else if (++requestsWithoutProgress >= maxRequestsWithoutProgress) {
-                        throw SabrProtocolException(
-                            "SABR made no audio progress for $requestsWithoutProgress requests " +
-                                "(segment=${lastSequenceNumber ?: "none"}/${initialization?.endSegmentNumber ?: "unknown"}, " +
-                                "time=$playerTimeMs/${expectedDurationMs(initialization)}ms, initialized=$initialized, " +
-                                "readahead=$minAudioReadaheadMs..$targetAudioReadaheadMs, " +
-                                "maxRequestInterval=$maxTimeSinceLastRequestMs, backoff=$backoffTimeMs, " +
-                                "headers=${selectedHeaderSequences.joinToString()}/$unselectedHeaderCount)",
-                        )
-                    }
-                }
+                            if (newSegments.isNotEmpty()) {
+                                requestsWithoutProgress = 0
+                                val existingRange = bufferedRanges.singleOrNull()
+                                val firstBufferedSegment = newSegments.first()
+                                val lastBufferedSegment = newSegments.last()
+                                val bufferedStartTimeMs = existingRange?.startTimeMs ?: firstBufferedSegment.header.startMs
+                                val bufferedStartSegmentIndex =
+                                    existingRange?.startSegmentIndex ?: firstBufferedSegment.header.sequenceNumber
+                                bufferedRanges =
+                                    listOf(
+                                        SabrBufferedRange(
+                                            formatId = bootstrap.audioFormat,
+                                            startTimeMs = bufferedStartTimeMs,
+                                            durationMs = playerTimeMs - bufferedStartTimeMs,
+                                            startSegmentIndex = bufferedStartSegmentIndex,
+                                            endSegmentIndex = lastBufferedSegment.header.sequenceNumber,
+                                        ),
+                                    )
+                            } else if (!ended) {
+                                val playbackPosition = playbackPositionMs?.invoke()?.coerceAtLeast(0L)
+                                val hasSafeReadahead = playbackPosition != null && playerTimeMs - playbackPosition > STARVATION_TOLERANCE_MS
+                                if (hasSafeReadahead) {
+                                    requestsWithoutProgress = 0
+                                    awaitPlaybackProgress(playbackPosition, maxTimeSinceLastRequestMs)
+                                } else if (++requestsWithoutProgress >= maxRequestsWithoutProgress) {
+                                    throw SabrProtocolException(
+                                        "SABR made no audio progress for $requestsWithoutProgress requests " +
+                                            "(segment=${lastSequenceNumber ?: "none"}/${initialization?.endSegmentNumber ?: "unknown"}, " +
+                                            "time=$playerTimeMs/${expectedDurationMs(initialization)}ms, initialized=$initialized, " +
+                                            "readahead=$minAudioReadaheadMs..$targetAudioReadaheadMs, " +
+                                            "maxRequestInterval=$maxTimeSinceLastRequestMs, backoff=$backoffTimeMs, " +
+                                            "headers=${selectedHeaderSequences.joinToString()}/$unselectedHeaderCount)",
+                                    )
+                                }
+                            }
+                            false
+                        }
+                if (retryResponse) continue
             }
 
             validateCompleteStream(
@@ -319,7 +374,10 @@ class SabrAudioStream(
                 ?.coerceAtMost(MAX_HEARTBEAT_INTERVAL_MS)
                 ?: DEFAULT_HEARTBEAT_INTERVAL_MS
         var waitedMs = 0L
-        while (playbackPositionMs?.invoke()?.coerceAtLeast(0L) == previousPositionMs && waitedMs < waitLimitMs) {
+        while (
+            playbackPositionMs?.invoke()?.coerceAtLeast(0L) == previousPositionMs &&
+            waitedMs < waitLimitMs
+        ) {
             delay(PLAYBACK_POLL_INTERVAL_MS)
             waitedMs += PLAYBACK_POLL_INTERVAL_MS
         }
@@ -392,5 +450,9 @@ class SabrAudioStream(
         const val PLAYBACK_POLL_INTERVAL_MS = 250L
         const val DEFAULT_HEARTBEAT_INTERVAL_MS = 60_000L
         const val MAX_HEARTBEAT_INTERVAL_MS = 60_000L
+        const val MAX_TRANSIENT_RETRIES = 2
+        const val RETRY_BASE_DELAY_MS = 250L
+        const val RETRY_MAX_DELAY_MS = 5_000L
+        val TRANSIENT_HTTP_STATUSES = setOf(408, 425, 429, 500, 502, 503, 504)
     }
 }

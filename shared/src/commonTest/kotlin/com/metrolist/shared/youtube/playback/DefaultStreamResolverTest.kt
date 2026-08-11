@@ -64,6 +64,18 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun failedProfilesRemainExcludedForTheNextResolution() =
+        runBlocking {
+            val extractor = FakeStreamExtractor(returnNullWhenExcluded = true)
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+            resolver.reportPlaybackFailure("video", "client", 403, "profile")
+
+            assertFailsWith<StreamResolveException> { resolver.resolve("video") }
+
+            assertEquals(1, extractor.calls)
+        }
+
+    @Test
     fun resourceCacheIsBoundedAndRetainsRecentlyUsedEntries() =
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
@@ -182,6 +194,7 @@ class DefaultStreamResolverTest {
         private val release: CompletableDeferred<Unit>? = null,
         private val failure: StreamResolveException? = null,
         private val onExtract: (() -> Unit)? = null,
+        private val returnNullWhenExcluded: Boolean = false,
     ) : StreamExtractor {
         var calls = 0
 
@@ -192,10 +205,11 @@ class DefaultStreamResolverTest {
             hints: ContentHints,
             excludedClients: Set<String>,
             audioQuality: AudioQuality,
-        ): ExtractedStream {
+        ): ExtractedStream? {
             calls++
             onExtract?.invoke()
             failure?.let { throw it }
+            if (returnNullWhenExcluded && excludedClients.isNotEmpty()) return null
             started?.complete(Unit)
             release?.await()
             if (delayMs > 0L) delay(delayMs)

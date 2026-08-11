@@ -23,6 +23,7 @@ data class PlayerBody(
         data class ContentPlaybackContext(
             val html5Preference: String,
             val signatureTimestamp: Int? = null,
+            val encryptedHostFlags: String? = null,
         )
     }
 

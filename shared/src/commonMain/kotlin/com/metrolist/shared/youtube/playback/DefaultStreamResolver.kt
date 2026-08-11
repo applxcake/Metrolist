@@ -6,6 +6,10 @@ import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.strategy.ClientFailureKind
+import com.metrolist.shared.youtube.strategy.ClientHealthScope
+import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +25,7 @@ class DefaultStreamResolver(
     private val extractor: StreamExtractor,
     private val innerTube: InnerTube,
     private val tokenProvider: TokenProvider? = null,
+    private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -95,6 +100,7 @@ class DefaultStreamResolver(
         clientName: String?,
         responseCode: Int?,
         profileId: String?,
+        hints: ContentHints,
     ) {
         val sessionFingerprint = playbackSessionFingerprint()
         val failureKeys =
@@ -117,6 +123,13 @@ class DefaultStreamResolver(
             YtLogger.w(
                 TAG,
                 "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+            )
+        }
+        PlaybackClientCatalog.manifestIdFromProfileId(profileId)?.let { manifestId ->
+            clientHealthTracker.recordFailure(
+                manifestId,
+                if (responseCode == 403) ClientFailureKind.MEDIA_FORBIDDEN else ClientFailureKind.MEDIA_FAILURE,
+                ClientHealthScope.from(hints, innerTube.hasSapCookieAuth()),
             )
         }
     }
@@ -276,11 +289,7 @@ class DefaultStreamResolver(
                 active.keys
             }
         YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints quality=$audioQuality")
-        var stream = extractor.extract(videoId, hints, excludedClients, audioQuality)
-        if (stream == null && excludedClients.isNotEmpty()) {
-            stateMutex.withLock { failedProfiles.remove(failureKey) }
-            stream = extractor.extract(videoId, hints, audioQuality = audioQuality)
-        }
+        val stream = extractor.extract(videoId, hints, excludedClients, audioQuality)
         stream
             ?: throw StreamResolveException(
                 reason =
@@ -296,6 +305,12 @@ class DefaultStreamResolver(
             "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
                 "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
         )
+        PlaybackClientCatalog.manifestIdFromProfileId(stream.profileId)?.let { manifestId ->
+            clientHealthTracker.recordSuccess(
+                manifestId,
+                ClientHealthScope.from(hints, innerTube.hasSapCookieAuth()),
+            )
+        }
         return stream.toPlaybackResource(videoId)
     }
 

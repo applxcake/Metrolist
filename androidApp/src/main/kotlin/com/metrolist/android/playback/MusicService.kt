@@ -353,11 +353,13 @@ class MusicService :
                     val song = player.currentSong.value ?: return@launch
                     if (song.id != failure.videoId || player.currentPlaybackGeneration != failure.playbackGeneration) return@launch
                     val refreshStart = SystemClock.elapsedRealtime()
+                    val hints = song.playbackContentHints()
                     streamResolver.reportPlaybackFailure(
                         videoId = failure.videoId,
                         clientName = failure.clientName,
                         responseCode = failure.responseCode,
                         profileId = failure.profileId,
+                        hints = hints,
                     )
                     Timber.tag(TAG).w(
                         "stream expired, refreshing videoId=%s songId=%s client=%s profile=%s host=%s httpCode=%d",
@@ -368,7 +370,7 @@ class MusicService :
                         failure.urlHost ?: "unknown",
                         failure.responseCode,
                     )
-                    val resource = streamResolver.refresh(failure.videoId, song.toContentHints(), resolveAudioQuality())
+                    val resource = streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
                     if (player.currentSong.value?.id != failure.videoId ||
                         player.currentPlaybackGeneration != failure.playbackGeneration
                     ) {
@@ -554,13 +556,15 @@ class MusicService :
         serviceScope.launch {
             var fallbackResource: PlaybackResource? = null
             try {
+                val hints = song.playbackContentHints()
                 streamResolver.reportPlaybackFailure(
                     videoId = mediaId,
                     clientName = failedResource.clientName,
                     responseCode = null,
                     profileId = failedResource.profileId,
+                    hints = hints,
                 )
-                val resource = streamResolver.refresh(mediaId, song.toContentHints(), AudioQuality.LOW)
+                val resource = streamResolver.refresh(mediaId, hints, AudioQuality.LOW)
                 fallbackResource = resource
                 check(
                     resource.mimeType?.contains("audio/mp4", ignoreCase = true) == true ||
@@ -3584,6 +3588,12 @@ class MusicService :
                 PlaybackFetchResult(errorReason = reason, failure = e)
             }
         }
+
+    private fun SongItem.playbackContentHints() =
+        toContentHints().copy(
+            playbackClientOverrideId =
+                Settings.shared.devtoolsPlaybackClient.takeIf { PlaybackClientCatalog.find(it) != null },
+        )
 
     private fun maybeCachePlaybackResource(
         song: SongItem,

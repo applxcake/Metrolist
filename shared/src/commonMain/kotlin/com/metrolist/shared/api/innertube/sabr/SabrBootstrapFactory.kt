@@ -20,7 +20,7 @@ fun PlayerResponse.toSabrBootstrap(
         audioFormat = audioFormat,
         poToken = poToken,
         requestUserAgent = client.userAgent,
-        requestOrigin = client.sabrRequestOrigin(),
+        requestOrigin = sabrRequestOrigin(client.clientName),
     )
 }
 
@@ -84,10 +84,11 @@ internal fun PlayerResponse.toSabrBootstrap(
     )
 }
 
-private fun YouTubeClient.sabrRequestOrigin(): String? =
+internal fun sabrRequestOrigin(clientName: String): String? =
     when (clientName) {
         "WEB_REMIX" -> "https://music.youtube.com"
-        "WEB", "MWEB" -> "https://www.youtube.com"
+        "MWEB" -> "https://m.youtube.com"
+        "WEB" -> "https://www.youtube.com"
         else -> null
     }
 

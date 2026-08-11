@@ -65,7 +65,7 @@ data class YouTubeClient(
         const val ORIGIN_YOUTUBE_MUSIC = "https://music.youtube.com"
         const val REFERER_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/"
 
-        /**
+        /*
          * In general:
          * - Authenticated clients are slower than signed-out clients
          * - Signed-out clients can't play explicit tracks most of the time
@@ -83,7 +83,7 @@ data class YouTubeClient(
         val WEB_REMIX =
             YouTubeClient(
                 clientName = "WEB_REMIX",
-                clientVersion = "1.20260114.03.00",
+                clientVersion = "1.20260707.12.00",
                 clientId = "67", // lol
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
@@ -97,7 +97,7 @@ data class YouTubeClient(
         val WEB_CREATOR =
             YouTubeClient(
                 clientName = "WEB_CREATOR",
-                clientVersion = "1.20260114.05.00",
+                clientVersion = "1.20260708.06.00",
                 clientId = "62",
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
@@ -113,9 +113,11 @@ data class YouTubeClient(
         val TVHTML5 =
             YouTubeClient(
                 clientName = "TVHTML5",
-                clientVersion = "7.20260114.12.00",
+                clientVersion = "7.20260707.07.00",
                 clientId = "7",
-                userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)",
+                userAgent =
+                    "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold " +
+                        "(unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)",
                 loginSupported = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
@@ -135,13 +137,15 @@ data class YouTubeClient(
         val VISIONOS =
             YouTubeClient(
                 clientName = "VISIONOS",
-                clientVersion = "0.1",
+                clientVersion = "1.02",
                 clientId = "101",
-                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+                userAgent =
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 " +
+                        "(KHTML, like Gecko) Version/26.0 Safari/605.1.15",
                 osName = "visionOS",
-                osVersion = "1.3.21O771",
+                osVersion = "26.5.23O471",
                 deviceMake = "Apple",
-                deviceModel = "RealityDevice14,1",
+                deviceModel = "RealityDevice17,1",
                 friendlyName = "visionOS",
                 loginSupported = false,
                 useSignatureTimestamp = false,
@@ -157,7 +161,9 @@ data class YouTubeClient(
                 clientName = "ANDROID_VR",
                 clientVersion = "1.65.10",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                userAgent =
+                    "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                        "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
                 osName = "Android",
                 osVersion = "12L",
                 deviceMake = "Oculus",
@@ -174,7 +180,10 @@ data class YouTubeClient(
                 clientName = "ANDROID_VR",
                 clientVersion = "1.61.48",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
+                userAgent =
+                    "com.google.android.apps.youtube.vr.oculus/1.61.48 " +
+                        "(Linux; U; Android 12; en_US; Oculus Quest 3; " +
+                        "Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 includeUserAgentInContext = true,
@@ -189,7 +198,10 @@ data class YouTubeClient(
                 clientName = "ANDROID_VR",
                 clientVersion = "1.61.48",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
+                userAgent =
+                    "com.google.android.apps.youtube.vr.oculus/1.61.48 " +
+                        "(Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; " +
+                        "Cronet/132.0.6808.3)",
                 osName = "Android",
                 osVersion = "12",
                 deviceMake = "Oculus",
@@ -214,7 +226,10 @@ data class YouTubeClient(
                 clientName = "ANDROID_VR",
                 clientVersion = "1.43.32",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/107.0.5284.2)",
+                userAgent =
+                    "com.google.android.apps.youtube.vr.oculus/1.43.32 " +
+                        "(Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; " +
+                        "Cronet/107.0.5284.2)",
                 osName = "Android",
                 osVersion = "12",
                 deviceMake = "Oculus",
@@ -246,8 +261,16 @@ data class YouTubeClient(
             )
 
         val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
-            TVHTML5_SIMPLY.copy(
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                clientVersion = "2.0",
+                clientId = "85",
+                userAgent = TVHTML5.userAgent,
+                useSignatureTimestamp = true,
                 isEmbedded = true,
+                useWebPoTokens = true,
+                requirePoToken = true,
+                poTokenBinding = PoTokenBinding.VISITOR_DATA,
                 friendlyName = "TVHTML5 Simply Embedded",
             )
 
@@ -267,92 +290,159 @@ data class YouTubeClient(
         val WEB =
             YouTubeClient(
                 clientName = "WEB",
-                clientVersion = "2.20260114.08.00",
+                clientVersion = "2.20260708.00.00",
                 clientId = "1",
                 userAgent = USER_AGENT_WEB,
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
             )
 
-        // -------------------------------------------------------------------------
-        // Disabled (commented out - do not use for playback or API)
-        // -------------------------------------------------------------------------
+        /** Safari-flavoured WEB profile. HLS availability depends on the account/session. */
+        val WEB_SAFARI =
+            WEB.copy(
+                userAgent =
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+                        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
+                friendlyName = "Web Safari",
+            )
 
-        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
-         val IOS =
-         YouTubeClient(
-         clientName = "IOS",
-         clientVersion = "21.02.3",
-         clientId = "5",
-         userAgent = "com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
-         osName = "iPhone",
-         osVersion = "18.3.2.22D82",
-         deviceMake = "Apple",
-         deviceModel = "iPhone16,2",
-         useSignatureTimestamp = false,
-         useWebPoTokens = true,
-         includeUserAgentInContext = true,
-         )
-         */
-
-        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
-         val IPADOS =
-         YouTubeClient(
-         clientName = "IOS",
-         clientVersion = "21.03.3",
-         clientId = "5",
-         userAgent = "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
-         osName = "iPadOS",
-         osVersion = "17.7.10.21H450",
-         deviceMake = "Apple",
-         deviceModel = "iPad7,6",
-         friendlyName = "iPadOS",
-         loginSupported = false,
-         useSignatureTimestamp = false,
-         packageName = "com.google.ios.youtube",
-         )
-         */
-
-        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
-         val MWEB =
-         YouTubeClient(
-         clientName = "MWEB",
-         clientVersion = "2.20260115.01.00",
-         clientId = "2",
-         userAgent = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)",
-         loginSupported = true,
-         useSignatureTimestamp = true,
-         useWebPoTokens = true,
-         includeUserAgentInContext = true,
-         )
-         */
-
-        val ANDROID_SABR =
+        /** Mobile web profile with ultralow formats. */
+        val MWEB =
             YouTubeClient(
-                clientName = "ANDROID",
-                clientVersion = "21.02.35",
-                clientId = "3",
-                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                clientName = "MWEB",
+                clientVersion = "2.20260708.05.00",
+                clientId = "2",
+                userAgent =
+                    "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 " +
+                        "(KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)",
+                friendlyName = "Mobile Web",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+                includeUserAgentInContext = true,
+            )
+
+        /** Third-party iframe profile. Only embeddable content is expected to work. */
+        val WEB_EMBEDDED_PLAYER =
+            YouTubeClient(
+                clientName = "WEB_EMBEDDED_PLAYER",
+                clientVersion = "2.20260708.00.00",
+                clientId = "56",
+                userAgent = USER_AGENT_WEB,
+                friendlyName = "Web Embedded",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                isEmbedded = true,
+            )
+
+        /** Current native iOS profile. It needs an iOS PO-token provider when enforcement applies. */
+        val IOS =
+            YouTubeClient(
+                clientName = "IOS",
+                clientVersion = "21.26.4",
+                clientId = "5",
+                userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+                friendlyName = "iOS",
+                includeUserAgentInContext = true,
+            )
+
+        /** iPad device variant retained for range-failure regression probes. */
+        val IPADOS =
+            IOS.copy(
+                userAgent =
+                    "com.google.ios.youtube/21.26.4 " +
+                        "(iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
+                osName = "iPadOS",
+                osVersion = "17.7.10.21H450",
+                deviceModel = "iPad7,6",
+                friendlyName = "iPadOS",
+            )
+
+        /** YouTube Kids web identity. Kept in inventory for API and live-probe work. */
+        val WEB_KIDS =
+            YouTubeClient(
+                clientName = "WEB_KIDS",
+                clientVersion = "2.20260205.00.00",
+                clientId = "76",
+                userAgent = USER_AGENT_WEB,
+                friendlyName = "Web Kids",
+                useSignatureTimestamp = true,
+            )
+
+        /** Native YouTube Music identity. Current playback generally needs platform attestation. */
+        val ANDROID_MUSIC =
+            YouTubeClient(
+                clientName = "ANDROID_MUSIC",
+                clientVersion = "5.34.51",
+                clientId = "21",
+                userAgent = "com.google.android.apps.youtube.music/5.34.51 (Linux; U; Android 11) gzip",
                 osName = "Android",
                 osVersion = "11",
                 androidSdkVersion = "30",
-                friendlyName = "Android SABR",
+                friendlyName = "Android Music",
+                includeUserAgentInContext = true,
+            )
+
+        /** Native Studio identity retained as an experimental inventory/probe profile. */
+        val ANDROID_CREATOR =
+            YouTubeClient(
+                clientName = "ANDROID_CREATOR",
+                clientVersion = "25.03.101",
+                clientId = "14",
+                userAgent =
+                    "com.google.android.apps.youtube.creator/25.03.101 (Linux; U; Android 15; en_US; " +
+                        "Pixel 9 Pro Fold; Build/AP3A.241005.015.A2; Cronet/132.0.6779.0)",
+                osName = "Android",
+                osVersion = "15",
+                deviceMake = "Google",
+                deviceModel = "Pixel 9 Pro Fold",
+                androidSdkVersion = "35",
+                buildId = "AP3A.241005.015.A2",
+                cronetVersion = "132.0.6779.0",
+                packageName = "com.google.android.apps.youtube.creator",
+                friendlyName = "Android Studio",
+                loginSupported = true,
+                loginRequired = true,
+                useSignatureTimestamp = true,
+                includeUserAgentInContext = true,
+            )
+
+        /** Current native Android identity. Platform attestation is described by the playback manifest. */
+        val ANDROID =
+            YouTubeClient(
+                clientName = "ANDROID",
+                clientVersion = "21.26.364",
+                clientId = "3",
+                userAgent = "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
+                osName = "Android",
+                osVersion = "11",
+                androidSdkVersion = "30",
+                friendlyName = "Android",
                 loginSupported = false,
                 useSignatureTimestamp = false,
-                useWebPoTokens = true,
-                requirePoToken = true,
                 includeUserAgentInContext = true,
+            )
+
+        val ANDROID_SABR =
+            ANDROID.copy(
+                friendlyName = "Android SABR",
                 useSabr = true,
             )
 
         val ANDROID_NO_SDK_SABR =
             YouTubeClient(
                 clientName = "ANDROID",
-                clientVersion = "21.02.35",
+                clientVersion = "21.26.364",
                 clientId = "3",
-                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                userAgent = "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
                 friendlyName = "Android No SDK SABR",
                 loginSupported = false,
                 useSignatureTimestamp = false,
-                useWebPoTokens = true,
                 requirePoToken = true,
                 includeUserAgentInContext = true,
                 useSabr = true,
@@ -384,72 +474,50 @@ data class YouTubeClient(
                 useSabr = true,
             )
 
-        /** !!DISABLED!! Live probes reject player requests with HTTP 400.
-         val ANDROID_CREATOR =
-         YouTubeClient(
-         clientName = "ANDROID_CREATOR",
-         clientVersion = "25.03.101",
-         clientId = "14",
-         userAgent = "com.google.android.apps.youtube.creator/25.03.101 (Linux; U; Android 15; en_US; Pixel 9 Pro Fold; Build/AP3A.241005.015.A2; Cronet/132.0.6779.0)",
-         osName = "Android",
-         osVersion = "15",
-         deviceMake = "Google",
-         deviceModel = "Pixel 9 Pro Fold",
-         androidSdkVersion = "35",
-         buildId = "AP3A.241005.015.A2",
-         cronetVersion = "132.0.6779.0",
-         packageName = "com.google.android.apps.youtube.creator",
-         friendlyName = "Android Studio",
-         loginSupported = true,
-         useSignatureTimestamp = true,
-         includeUserAgentInContext = true,
-         )
-         */
+        val WEB_SABR =
+            WEB.copy(
+                friendlyName = "Web SABR",
+                poTokenBinding = PoTokenBinding.VIDEO_ID,
+                useSabr = true,
+            )
 
-        /** !!DISABLED!! Returns formats without playable audio URLs.
-         val WEB_SAFARI =
-         YouTubeClient(
-         clientName = "WEB",
-         clientVersion = "2.20260114.08.00",
-         clientId = "1",
-         userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-         loginSupported = true,
-         useSignatureTimestamp = true,
-         includeUserAgentInContext = true,
-         )
-         */
+        val WEB_SAFARI_SABR =
+            WEB_SAFARI.copy(
+                friendlyName = "Web Safari SABR",
+                poTokenBinding = PoTokenBinding.VIDEO_ID,
+                useSabr = true,
+            )
 
-        /** !!DISABLED!! Discord/Android WebView can play with full runtime embed context,
-         * but raw player requests return ERROR.
-         val WEB_EMBEDDED_PLAYER =
-         YouTubeClient(
-         clientName = "WEB_EMBEDDED_PLAYER",
-         clientVersion = "2.20260630.09.00",
-         clientId = "56",
-         userAgent = "Mozilla/5.0 (Linux; Android 16; Pixel 9 Pro XL Build/BP4A.251205.006; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/149.0.7827.114 Mobile Safari/537.36",
-         osName = "Android",
-         osVersion = "16",
-         deviceMake = "Google",
-         deviceModel = "Pixel 9 Pro XL",
-         useSignatureTimestamp = true,
-         isEmbedded = true,
-         useWebPoTokens = true,
-         includeUserAgentInContext = true,
-         )
-         */
+        val MWEB_SABR =
+            MWEB.copy(
+                friendlyName = "Mobile Web SABR",
+                poTokenBinding = PoTokenBinding.VIDEO_ID,
+                useSabr = true,
+            )
 
-        /** !!DISABLED!! Player requests return UNPLAYABLE.
-         val TVHTML5_DOWNGRADED =
-         YouTubeClient(
-         clientName = "TVHTML5",
-         clientVersion = "5.20260114",
-         clientId = "7",
-         userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
-         loginSupported = true,
-         loginRequired = true,
-         useSignatureTimestamp = false,
-         includeUserAgentInContext = true,
-         )
-         */
+        val TVHTML5_SABR =
+            TVHTML5.copy(
+                friendlyName = "TV HTML5 SABR",
+                useSabr = true,
+            )
+
+        val IOS_SABR =
+            IOS.copy(
+                friendlyName = "iOS SABR",
+                useSabr = true,
+            )
+
+        /** Cookie-oriented fallback used by current yt-dlp defaults. */
+        val TVHTML5_DOWNGRADED =
+            YouTubeClient(
+                clientName = "TVHTML5",
+                clientVersion = "5.20260707",
+                clientId = "7",
+                userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+                friendlyName = "TV HTML5 Downgraded",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                includeUserAgentInContext = true,
+            )
     }
 }

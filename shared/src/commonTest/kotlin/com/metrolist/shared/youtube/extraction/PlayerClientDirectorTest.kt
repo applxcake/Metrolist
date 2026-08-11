@@ -6,19 +6,31 @@ import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.TokenProvider
+import com.metrolist.shared.youtube.playback.TokenProviderCapabilities
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
+import com.metrolist.shared.youtube.strategy.ClientSelectionResult
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+import com.metrolist.shared.youtube.strategy.SelectedClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PlayerClientDirectorTest {
     @Test
@@ -98,15 +110,13 @@ class PlayerClientDirectorTest {
         }
 
     @Test
-    fun tokenizedRequestKeepsTheSessionSnapshotUsedToMintItsToken() =
+    fun sessionChangeCancelsTokenizedRequestBeforeItCanUseOldCredentials() =
         runBlocking {
-            var requestCookie: String? = null
-            var requestVisitor: String? = null
+            var requests = 0
             val httpClient =
                 HttpClient(
-                    MockEngine { request ->
-                        requestCookie = request.headers[HttpHeaders.Cookie]
-                        requestVisitor = request.headers["X-Goog-Visitor-Id"]
+                    MockEngine {
+                        requests++
                         respond(
                             PLAYER_RESPONSE,
                             HttpStatusCode.OK,
@@ -143,15 +153,291 @@ class PlayerClientDirectorTest {
                     tokenProvider,
                 )
 
+            assertFailsWith<CancellationException> {
+                director.fetchPlayerResponses(
+                    "video",
+                    PlayerConfig("player.js", null, "visitor-config", null),
+                    ContentHints(),
+                    acceptCipherOnlyResponse = true,
+                )
+            }
+
+            assertEquals(0, requests)
+            httpClient.close()
+        }
+
+    @Test
+    fun hlsOnlyResponseRemainsPlayableForLiveFallback() =
+        runBlocking {
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            HLS_PLAYER_RESPONSE,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) = listOf(YouTubeClient.VISIONOS)
+                        },
+                    tokenProvider = NoTokenProvider,
+                )
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, "visitor", null),
+                    hints = ContentHints(isLive = true),
+                )
+
+            assertEquals(1, batch.playableResponses.size)
+            assertEquals(
+                "https://example.test/live.m3u8",
+                batch.playableResponses
+                    .single()
+                    .response.streamingData
+                    ?.hlsManifestUrl,
+            )
+            httpClient.close()
+        }
+
+    @Test
+    fun noCookieManifestMintsTokenWithoutCurrentLoginCookie() =
+        runBlocking {
+            var requestedCookie: String? = "not-called"
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            PLAYER_RESPONSE.replace("?n=challenge", ""),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient, retryDelay = {})
+            innerTube.cookie = "SAPISID=session"
+            innerTube.visitorData = "visitor"
+            val manifest = checkNotNull(PlaybackClientCatalog.findManifest("TVHTML5_SIMPLY"))
+            val tokenProvider =
+                object : TokenProvider {
+                    override val capabilities =
+                        TokenProviderCapabilities(
+                            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                            usesWebView = true,
+                        )
+
+                    override suspend fun getPoToken(
+                        videoId: String,
+                        visitorData: String,
+                        cookie: String?,
+                    ): PoTokenResult {
+                        requestedCookie = cookie
+                        return PoTokenResult("player-token", "stream-token", visitorData)
+                    }
+                }
+            val fallback =
+                object : ClientFallbackStrategy {
+                    override fun resolveClients(hints: ContentHints) = listOf(manifest.client)
+
+                    override fun selectClients(request: ClientSelectionRequest) =
+                        ClientSelectionResult(listOf(SelectedClient(manifest.client, manifest)))
+                }
+            val director = PlayerClientDirector(innerTube, fallback, tokenProvider)
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, "visitor", null),
+                    hints = ContentHints(),
+                )
+
+            assertTrue(batch.playableResponses.isNotEmpty())
+            assertNull(requestedCookie)
+            httpClient.close()
+        }
+
+    @Test
+    fun embeddedPlayerReceivesEncryptedHostFlags() =
+        runBlocking {
+            var requestBody = ""
+            var requestClientVersion: String? = null
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        requestBody = (request.body as TextContent).text
+                        requestClientVersion = request.headers["X-YouTube-Client-Version"]
+                        respond(
+                            PLAYER_RESPONSE.replace("?n=challenge", ""),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) = listOf(YouTubeClient.WEB_EMBEDDED_PLAYER)
+                        },
+                    tokenProvider = NoTokenProvider,
+                )
+
             director.fetchPlayerResponses(
-                "video",
-                PlayerConfig("player.js", null, "visitor-config", null),
-                ContentHints(),
-                acceptCipherOnlyResponse = true,
+                videoId = "video",
+                playerConfig = PlayerConfig("player.js", 20668, "visitor", "2.20991231.00.00", "host-flags"),
+                hints = ContentHints(isAgeRestricted = true),
             )
 
-            assertEquals("SAPISID=session-one", requestCookie)
-            assertEquals("visitor-one", requestVisitor)
+            assertEquals(true, "\"encryptedHostFlags\":\"host-flags\"" in requestBody)
+            assertEquals(true, "\"clientVersion\":\"2.20991231.00.00\"" in requestBody)
+            assertEquals("2.20991231.00.00", requestClientVersion)
+            httpClient.close()
+        }
+
+    @Test
+    fun coldTokenlessFastPathDoesNotFetchVisitorDataFirst() =
+        runBlocking {
+            var requests = 0
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(
+                            PLAYER_RESPONSE.replace("?n=challenge", ""),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) = listOf(YouTubeClient.VISIONOS)
+                        },
+                    tokenProvider = NoTokenProvider,
+                )
+
+            director.fetchPlayerResponses(
+                videoId = "video",
+                playerConfig = PlayerConfig("player.js", null, null, null),
+                hints = ContentHints(),
+            )
+
+            assertEquals(1, requests)
+            httpClient.close()
+        }
+
+    @Test
+    fun visitorDataFetchIsBoundedBeforeTokenFallback() =
+        runBlocking {
+            var tokenRequests = 0
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        delay(75)
+                        respond(
+                            "no visitor data",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val tokenProvider =
+                object : TokenProvider {
+                    override suspend fun getPoToken(
+                        videoId: String,
+                        visitorData: String,
+                        cookie: String?,
+                    ): PoTokenResult? {
+                        tokenRequests++
+                        return null
+                    }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) = listOf(YouTubeClient.TVHTML5_SIMPLY)
+                        },
+                    tokenProvider = tokenProvider,
+                    visitorDataFetchTimeoutMs = 25L,
+                )
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, null, null),
+                    hints = ContentHints(),
+                )
+
+            assertEquals(0, tokenRequests)
+            assertEquals(0, batch.playableResponses.size)
+            delay(100)
+            httpClient.close()
+        }
+
+    @Test
+    fun stalledClientIsBoundedAndFallsThroughToTheNextProfile() =
+        runBlocking {
+            var requests = 0
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        if (request.headers["X-YouTube-Client-Name"] == YouTubeClient.VISIONOS.clientId) {
+                            delay(100)
+                        }
+                        respond(
+                            PLAYER_RESPONSE.replace("?n=challenge", ""),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) =
+                                listOf(YouTubeClient.VISIONOS, YouTubeClient.ANDROID_VR_1_65_10)
+                        },
+                    tokenProvider = NoTokenProvider,
+                    playerRequestTimeoutMs = 25L,
+                )
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, null, null),
+                    hints = ContentHints(),
+                )
+
+            assertEquals(2, requests)
+            assertEquals(YouTubeClient.ANDROID_VR_1_65_10.clientName, batch.playableResponses.single().clientName)
             httpClient.close()
         }
 
@@ -166,5 +452,7 @@ class PlayerClientDirectorTest {
     private companion object {
         const val PLAYER_RESPONSE =
             """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"itag":251,"url":"https://example.test/audio?n=challenge","mimeType":"audio/webm","bitrate":128000}]}}"""
+        const val HLS_PLAYER_RESPONSE =
+            """{"playabilityStatus":{"status":"OK"},"streamingData":{"hlsManifestUrl":"https://example.test/live.m3u8"}}"""
     }
 }

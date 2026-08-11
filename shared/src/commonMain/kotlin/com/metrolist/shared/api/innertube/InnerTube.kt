@@ -23,8 +23,8 @@ import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.headers
@@ -157,6 +157,16 @@ class InnerTube(
 
     internal fun sessionSnapshot(): SessionSnapshot = session.load()
 
+    internal fun sessionSnapshotWithVisitorData(
+        expected: SessionSnapshot,
+        visitorData: String,
+    ): SessionSnapshot? {
+        val current = session.load()
+        return current.takeIf {
+            expected.copy(visitorData = visitorData, generation = current.generation) == current
+        }
+    }
+
     internal fun clearSessionIfMatches(expected: SessionSnapshot): Boolean =
         publishSession(
             expected,
@@ -201,12 +211,12 @@ class InnerTube(
         val job = currentCoroutineContext()[Job] ?: return block()
         val request = SessionBoundRequest(requestSession, job)
         while (true) {
-            if (session.load() != requestSession) throw CancellationException("InnerTube session changed")
+            if (session.load().generation != requestSession.generation) throw CancellationException("InnerTube session changed")
             val requests = sessionBoundRequests.load()
             if (sessionBoundRequests.compareAndSet(requests, requests + request)) break
         }
         try {
-            if (session.load() != requestSession) throw CancellationException("InnerTube session changed")
+            if (session.load().generation != requestSession.generation) throw CancellationException("InnerTube session changed")
             return block()
         } finally {
             while (true) {
@@ -290,6 +300,7 @@ class InnerTube(
                 "MWEB" -> Triple(API_BASE_MWEB, ORIGIN_MWEB, REFERER_MWEB)
                 else -> Triple(API_BASE_WWW, ORIGIN_WWW, REFERER_WWW)
             }
+        val requestReferer = if (client.isEmbedded) "https://www.reddit.com/" else referer
 
         contentType(ContentType.Application.Json)
         headers {
@@ -298,7 +309,7 @@ class InnerTube(
             append("X-YouTube-Client-Version", client.clientVersion)
             append("Origin", origin)
             append("X-Origin", origin)
-            append("Referer", referer)
+            append("Referer", requestReferer)
             append(
                 "Accept-Language",
                 "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9",
@@ -422,6 +433,7 @@ class InnerTube(
         signatureTimestamp: Int? = null,
         poToken: String? = null,
         requestVisitorData: String? = null,
+        encryptedHostFlags: String? = null,
     ): HttpResponse =
         playerWithSession(
             client,
@@ -431,6 +443,7 @@ class InnerTube(
             poToken,
             requestVisitorData,
             sessionSnapshot(),
+            encryptedHostFlags,
         )
 
     internal suspend fun playerWithSession(
@@ -441,6 +454,7 @@ class InnerTube(
         poToken: String?,
         requestVisitorData: String?,
         requestSession: SessionSnapshot,
+        encryptedHostFlags: String? = null,
     ): HttpResponse {
         val visitorDataForRequest = requestVisitorData ?: requestSession.visitorData
         return executeRequest(operation = "player:${client.clientName}:$videoId") {
@@ -474,6 +488,7 @@ class InnerTube(
                                             } else {
                                                 null
                                             },
+                                        encryptedHostFlags = encryptedHostFlags.takeIf { client.isEmbedded },
                                     ),
                                 ),
                             thirdParty =
@@ -483,7 +498,7 @@ class InnerTube(
                                     null
                                 },
                             serviceIntegrityDimensions =
-                                if (client.useWebPoTokens && poToken != null) {
+                                if (poToken != null) {
                                     PlayerBody.ServiceIntegrityDimensions(poToken)
                                 } else {
                                     null
@@ -509,6 +524,7 @@ class InnerTube(
         poToken: String?,
         requestVisitorData: String?,
         requestSession: SessionSnapshot,
+        encryptedHostFlags: String? = null,
     ): HttpResponse =
         withSessionBoundRequest(requestSession) {
             playerWithSession(
@@ -519,6 +535,7 @@ class InnerTube(
                 poToken,
                 requestVisitorData,
                 requestSession,
+                encryptedHostFlags,
             )
         }
 
@@ -1092,21 +1109,29 @@ class InnerTube(
         try {
             val startTime = Clock.System.now().toEpochMilliseconds()
             YtLogger.d(TAG, "fetchFreshVisitorData start")
-            val serviceWorkerResponse =
-                executeRequest(operation = "fetchFreshVisitorData") {
-                    httpClient.get(VISITOR_DATA_URL) {
-                        header("User-Agent", YouTubeClient.USER_AGENT_WEB)
-                        header(HttpHeaders.Accept, "application/json,text/plain,*/*")
-                        header(
-                            HttpHeaders.AcceptLanguage,
-                            "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
-                        )
-                    }
-                }
             val serviceWorkerData =
-                if (serviceWorkerResponse.status.value in 200..299) {
-                    parseServiceWorkerVisitorData(serviceWorkerResponse.bodyAsText())
-                } else {
+                try {
+                    val response =
+                        executeRequest(operation = "fetchFreshVisitorData", requireSuccess = false) {
+                            httpClient.get(VISITOR_DATA_URL) {
+                                header("User-Agent", YouTubeClient.USER_AGENT_WEB)
+                                header(HttpHeaders.Accept, "application/json,text/plain,*/*")
+                                header(
+                                    HttpHeaders.AcceptLanguage,
+                                    "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
+                                )
+                            }
+                        }
+                    if (response.status.value in 200..299) {
+                        parseServiceWorkerVisitorData(response.bodyAsText())
+                    } else {
+                        response.bodyAsChannel().cancel(null)
+                        null
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    YtLogger.d(TAG, "service-worker visitor data unavailable: ${error.message}")
                     null
                 }
             val data =
@@ -1130,7 +1155,7 @@ class InnerTube(
 
     private suspend fun fetchHomepageVisitorData(requestSession: SessionSnapshot): String? {
         val response =
-            executeRequest(operation = "fetchFreshVisitorData") {
+            executeRequest(operation = "fetchFreshVisitorData", requireSuccess = false) {
                 httpClient.get(ORIGIN_MUSIC) {
                     header("User-Agent", YouTubeClient.USER_AGENT_WEB)
                     header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")

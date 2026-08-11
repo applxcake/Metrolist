@@ -4,6 +4,7 @@ import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
+import com.metrolist.shared.api.innertube.sabr.sabrRequestOrigin
 import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
@@ -13,7 +14,10 @@ import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -33,24 +37,39 @@ class InnerTubeExtractor(
         private const val PLAYER_CONFIG_CACHE_TTL_MS = 30 * 60 * 1000L
         private const val DEFAULT_PLAYER_URL = "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
         private const val PREWARM_VIDEO_ID = "dQw4w9WgXcQ"
+        private const val WEB_EMBEDDED_PLAYER_ID = "WEB_EMBEDDED_PLAYER"
+        private const val WEB_KIDS_ID = "WEB_KIDS"
     }
 
     private data class CachedPlayerConfig(
         val config: PlayerConfig,
         val cachedAtMs: Long,
+        val usedLoginCookies: Boolean,
     )
 
-    private var anonymousPlayerConfigCache: CachedPlayerConfig? = null
-    private var authPlayerConfigCache: CachedPlayerConfig? = null
-    private val anonymousPlayerConfigFetchMutex = Mutex()
-    private val authPlayerConfigFetchMutex = Mutex()
+    private var playerConfigCache: CachedPlayerConfig? = null
+    private val playerConfigFetchMutex = Mutex()
 
     override suspend fun prewarm() {
         val startMs = Clock.System.now().toEpochMilliseconds()
-        cipherService.initialize()
         try {
-            val config = configParser.fetchConfig(PREWARM_VIDEO_ID, useLoginCookies = false)
-            cachePlayerConfig(useLoginCookies = false, config)
+            val config =
+                coroutineScope {
+                    val configFetch =
+                        async {
+                            playerConfigFetchMutex.withLock {
+                                getCachedPlayerConfig(
+                                    useLoginCookies = false,
+                                    nowMs = Clock.System.now().toEpochMilliseconds(),
+                                )?.config
+                                    ?: configParser
+                                        .fetchConfig(PREWARM_VIDEO_ID, useLoginCookies = false)
+                                        .let { fetched -> cachePlayerConfig(useLoginCookies = false, fetched).config }
+                            }
+                        }
+                    cipherService.initialize()
+                    configFetch.await()
+                }
             if (config.playerUrl.isNotBlank()) {
                 cipherService.preloadPlayerCode(config.playerUrl)
             }
@@ -103,12 +122,34 @@ class InnerTubeExtractor(
     ): ExtractedStream? {
         YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
 
+        val embeddedOverrideId =
+            hints.playbackClientOverrideId?.takeIf { id ->
+                PlaybackClientCatalog.findManifest(id)?.request?.embedded == true
+            }
+        val embeddedOverride = embeddedOverrideId != null
+        val embeddedFirst = embeddedOverride || (hints.isAgeRestricted == true && hints.playbackClientOverrideId == null)
+        if (embeddedFirst) {
+            val embeddedStream =
+                extractWithEmbeddedConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
+            if (embeddedStream != null) return embeddedStream
+            if (embeddedOverride) throwExtractionFailure(hints, diagnostics)
+        }
+
+        val regularExcludedClients =
+            if (embeddedFirst) excludedClients + (embeddedOverrideId ?: WEB_EMBEDDED_PLAYER_ID) else excludedClients
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
         val stream =
             extractWithCachedConfig(
                 videoId = videoId,
                 hints = hints,
-                excludedClients = excludedClients,
+                excludedClients = regularExcludedClients,
                 useLoginCookies = cookieFirst,
                 totalStartMs = totalStart,
                 audioQuality = audioQuality,
@@ -125,7 +166,7 @@ class InnerTubeExtractor(
                 extractWithCachedConfig(
                     videoId = videoId,
                     hints = hints,
-                    excludedClients = excludedClients,
+                    excludedClients = regularExcludedClients,
                     useLoginCookies = true,
                     totalStartMs = totalStart,
                     audioQuality = audioQuality,
@@ -133,6 +174,135 @@ class InnerTubeExtractor(
                 )
             if (authenticatedStream != null) return authenticatedStream
         }
+
+        val classifiedFailure = classifyPlayabilityFailures(diagnostics.failures)
+        if (
+            classifiedFailure == StreamResolveException.Reason.AGE_RESTRICTED &&
+            hints.playbackClientOverrideId == null
+        ) {
+            val embeddedStream =
+                extractWithEmbeddedConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
+            if (embeddedStream != null) return embeddedStream
+        }
+
+        if (shouldTryUnknownKidsFallback(hints, classifiedFailure)) {
+            val kidsStream =
+                extractWithWebKidsFallback(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
+            if (kidsStream != null) return kidsStream
+        }
+
+        throwExtractionFailure(hints, diagnostics)
+    }
+
+    private fun shouldTryUnknownKidsFallback(
+        hints: ContentHints,
+        classifiedFailure: StreamResolveException.Reason?,
+    ): Boolean =
+        hints.playbackClientOverrideId == null &&
+            hints.isKidsContent == null &&
+            hints.isExplicit != true &&
+            hints.isAgeRestricted != true &&
+            hints.isLive != true &&
+            hints.isUploaded != true &&
+            !hints.wantVideo &&
+            classifiedFailure != StreamResolveException.Reason.AGE_RESTRICTED
+
+    private suspend fun extractWithWebKidsFallback(
+        videoId: String,
+        hints: ContentHints,
+        excludedClients: Set<String>,
+        totalStartMs: Long,
+        audioQuality: AudioQuality,
+        diagnostics: ExtractionDiagnostics,
+    ): ExtractedStream? {
+        val config =
+            getCachedPlayerConfig(
+                useLoginCookies = false,
+                nowMs = Clock.System.now().toEpochMilliseconds(),
+            )?.config ?: return null
+        YtLogger.d(TAG, "trying Web Kids as final unknown-content fallback videoId=$videoId")
+        return extractWithConfig(
+            videoId = videoId,
+            hints =
+                hints.copy(
+                    isKidsContent = true,
+                    playbackClientOverrideId = WEB_KIDS_ID,
+                ),
+            excludedClients = excludedClients,
+            playerConfig = config,
+            totalStartMs = totalStartMs,
+            audioQuality = audioQuality,
+            diagnostics = diagnostics,
+        )
+    }
+
+    private suspend fun extractWithEmbeddedConfig(
+        videoId: String,
+        hints: ContentHints,
+        excludedClients: Set<String>,
+        totalStartMs: Long,
+        audioQuality: AudioQuality,
+        diagnostics: ExtractionDiagnostics,
+    ): ExtractedStream? {
+        val configStart = Clock.System.now().toEpochMilliseconds()
+        val config =
+            try {
+                configParser.fetchEmbeddedConfig(videoId, useLoginCookies = false)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                diagnostics.requestFailures += error
+                YtLogger.w(TAG, "embedded config unavailable videoId=$videoId: ${error.message}")
+                return null
+            }
+        if (config.encryptedHostFlags.isNullOrBlank()) {
+            YtLogger.w(TAG, "embedded config missing encryptedHostFlags videoId=$videoId")
+            return null
+        }
+        if (config.signatureTimestamp == null) {
+            YtLogger.w(TAG, "embedded config missing signatureTimestamp videoId=$videoId")
+            return null
+        }
+        YtLogger.d(
+            TAG,
+            "embedded config ready videoId=$videoId elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
+        )
+        return extractWithConfig(
+            videoId = videoId,
+            hints =
+                hints.copy(
+                    isAgeRestricted = true,
+                    playbackClientOverrideId =
+                        hints.playbackClientOverrideId?.takeIf { id ->
+                            PlaybackClientCatalog.findManifest(id)?.request?.embedded == true
+                        } ?: WEB_EMBEDDED_PLAYER_ID,
+                ),
+            excludedClients = excludedClients,
+            playerConfig = config,
+            totalStartMs = totalStartMs,
+            audioQuality = audioQuality,
+            diagnostics = diagnostics,
+        )
+    }
+
+    private fun throwExtractionFailure(
+        hints: ContentHints,
+        diagnostics: ExtractionDiagnostics,
+    ): Nothing {
         if (!diagnostics.sawPlayableResponse) {
             classifyPlayabilityFailures(diagnostics.failures)?.let { reason ->
                 throw StreamResolveException(
@@ -177,12 +347,15 @@ class InnerTubeExtractor(
     ): ExtractedStream? {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig = getCachedPlayerConfig(useLoginCookies, nowMs)
+        val attemptedCachedConfig = cachedConfig != null
         if (cachedConfig != null) {
-            diagnostics.usedAuthenticatedWatchPage = diagnostics.usedAuthenticatedWatchPage || useLoginCookies
+            diagnostics.usedAuthenticatedWatchPage =
+                diagnostics.usedAuthenticatedWatchPage || cachedConfig.usedLoginCookies
             val cacheAgeMs = nowMs - cachedConfig.cachedAtMs
             YtLogger.d(
                 TAG,
-                "watch page cache hit videoId=$videoId useLoginCookies=$useLoginCookies age=${cacheAgeMs}ms",
+                "watch page cache hit videoId=$videoId requestedLoginCookies=$useLoginCookies " +
+                    "sourceLoginCookies=${cachedConfig.usedLoginCookies} age=${cacheAgeMs}ms",
             )
             val cachedStream =
                 extractWithConfig(
@@ -195,14 +368,14 @@ class InnerTubeExtractor(
                     diagnostics = diagnostics,
                 )
             if (cachedStream != null) return cachedStream
-            clearCachedPlayerConfig(useLoginCookies)
+            clearCachedPlayerConfig()
             YtLogger.w(
                 TAG,
                 "watch page cache stale for extraction videoId=$videoId useLoginCookies=$useLoginCookies, fetching fresh config",
             )
         }
 
-        if (hints.isExplicit != true) {
+        if (!attemptedCachedConfig && hints.isExplicit != true) {
             val optimisticStartMs = Clock.System.now().toEpochMilliseconds()
             YtLogger.d(
                 TAG,
@@ -230,7 +403,7 @@ class InnerTubeExtractor(
                 TAG,
                 "watch page skip fallback videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
             )
-        } else {
+        } else if (!attemptedCachedConfig) {
             YtLogger.d(TAG, "watch page skip bypassed for explicit videoId=$videoId useLoginCookies=$useLoginCookies")
         }
 
@@ -242,26 +415,29 @@ class InnerTubeExtractor(
                 hints
             }
 
-        diagnostics.usedAuthenticatedWatchPage = diagnostics.usedAuthenticatedWatchPage || useLoginCookies
         val configStart = Clock.System.now().toEpochMilliseconds()
         var fetchedFreshConfig = false
-        val freshConfig =
-            playerConfigFetchMutex(useLoginCookies).withLock {
-                getCachedPlayerConfig(useLoginCookies, Clock.System.now().toEpochMilliseconds())?.config
-                    ?: configParser.fetchConfig(videoId, useLoginCookies).also { config ->
-                        cachePlayerConfig(useLoginCookies, config)
+        val freshCachedConfig =
+            playerConfigFetchMutex.withLock {
+                getCachedPlayerConfig(useLoginCookies, Clock.System.now().toEpochMilliseconds())
+                    ?: configParser.fetchConfig(videoId, useLoginCookies).let { config ->
                         fetchedFreshConfig = true
+                        cachePlayerConfig(useLoginCookies, config)
                     }
             }
+        diagnostics.usedAuthenticatedWatchPage =
+            diagnostics.usedAuthenticatedWatchPage || freshCachedConfig.usedLoginCookies
         YtLogger.d(
             TAG,
-            "watch page ${if (fetchedFreshConfig) "fetch" else "joined"} videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
+            "watch page ${if (fetchedFreshConfig) "fetch" else "joined"} videoId=$videoId " +
+                "requestedLoginCookies=$useLoginCookies sourceLoginCookies=${freshCachedConfig.usedLoginCookies} " +
+                "elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
         )
         return extractWithConfig(
             videoId = videoId,
             hints = fetchHints,
             excludedClients = excludedClients,
-            playerConfig = freshConfig,
+            playerConfig = freshCachedConfig.config,
             totalStartMs = totalStartMs,
             audioQuality = audioQuality,
             diagnostics = diagnostics,
@@ -272,16 +448,29 @@ class InnerTubeExtractor(
         useLoginCookies: Boolean,
         nowMs: Long,
     ): CachedPlayerConfig? {
-        val cached = if (useLoginCookies) authPlayerConfigCache else anonymousPlayerConfigCache
-        if (cached == null) return null
+        val cached = playerConfigCache ?: return null
 
         val ageMs = nowMs - cached.cachedAtMs
-        if (ageMs <= PLAYER_CONFIG_CACHE_TTL_MS) return cached
+        if (ageMs <= PLAYER_CONFIG_CACHE_TTL_MS) {
+            if (cached.usedLoginCookies == useLoginCookies) return cached
 
-        clearCachedPlayerConfig(useLoginCookies)
+            // Player JS, STS, and web client version are global player metadata. Reuse them
+            // across watch-page cookie scopes, but never carry visitor or embed-only data
+            // from one session scope into another.
+            return cached.copy(
+                config =
+                    cached.config.copy(
+                        visitorData = innerTube.visitorData,
+                        encryptedHostFlags = null,
+                    ),
+            )
+        }
+
+        clearCachedPlayerConfig()
         YtLogger.d(
             TAG,
-            "watch page cache expired useLoginCookies=$useLoginCookies age=${ageMs}ms ttlMs=$PLAYER_CONFIG_CACHE_TTL_MS",
+            "watch page cache expired sourceLoginCookies=${cached.usedLoginCookies} " +
+                "age=${ageMs}ms ttlMs=$PLAYER_CONFIG_CACHE_TTL_MS",
         )
         return null
     }
@@ -289,25 +478,16 @@ class InnerTubeExtractor(
     private fun cachePlayerConfig(
         useLoginCookies: Boolean,
         config: PlayerConfig,
-    ) {
-        val cached = CachedPlayerConfig(config = config, cachedAtMs = Clock.System.now().toEpochMilliseconds())
-        if (useLoginCookies) {
-            authPlayerConfigCache = cached
-        } else {
-            anonymousPlayerConfigCache = cached
-        }
-    }
+    ): CachedPlayerConfig =
+        CachedPlayerConfig(
+            config = config,
+            cachedAtMs = Clock.System.now().toEpochMilliseconds(),
+            usedLoginCookies = useLoginCookies,
+        ).also { playerConfigCache = it }
 
-    private fun clearCachedPlayerConfig(useLoginCookies: Boolean) {
-        if (useLoginCookies) {
-            authPlayerConfigCache = null
-        } else {
-            anonymousPlayerConfigCache = null
-        }
+    private fun clearCachedPlayerConfig() {
+        playerConfigCache = null
     }
-
-    private fun playerConfigFetchMutex(useLoginCookies: Boolean): Mutex =
-        if (useLoginCookies) authPlayerConfigFetchMutex else anonymousPlayerConfigFetchMutex
 
     private fun buildOptimisticPlayerConfig(): PlayerConfig =
         PlayerConfig(
@@ -427,12 +607,7 @@ class InnerTubeExtractor(
                             audioFormat = audioFormat,
                             poToken = result.streamingDataPoToken,
                             requestUserAgent = result.userAgent,
-                            requestOrigin =
-                                when (result.clientName) {
-                                    "WEB_REMIX" -> "https://music.youtube.com"
-                                    "WEB", "MWEB" -> "https://www.youtube.com"
-                                    else -> null
-                                },
+                            requestOrigin = sabrRequestOrigin(result.clientName),
                             serverAbrStreamingUrlOverride = processedSabrUrl,
                         )
                     }

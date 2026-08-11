@@ -7,6 +7,9 @@ import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
 import com.metrolist.shared.youtube.playback.PoTokenResult
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+import com.metrolist.shared.youtube.strategy.PoTokenRequirement
 import io.ktor.client.call.body
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -35,17 +38,39 @@ class LiveSabrAudioStreamTest {
                 val videoId = System.getProperty("sabrVideoId")?.takeIf { it.isNotBlank() } ?: stream.videoId
                 val usePlaybackClock = System.getProperty("sabrUsePlaybackClock")?.toBooleanStrictOrNull() ?: true
                 val tokenProvider = DesktopTokenProvider()
-                val visitorData = innerTube.visitorData ?: error("SABR live test has no visitor data")
+                val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, videoId)
+                val visitorData =
+                    innerTube.visitorData
+                        ?: innerTube.fetchFreshVisitorData()
+                        ?: error("SABR live test could not obtain visitor data")
 
                 try {
                     var poToken: PoTokenResult? = null
                     clients.forEachIndexed { index, case ->
                         if (index > 0) LiveInnerTubeSuite.pauseBetweenGroups("SABR client ${case.propertyName}")
                         LiveInnerTubeSuite.log("SABR CLIENT ${index + 1}/${clients.size}: ${case.displayName}")
+                        val manifest =
+                            PlaybackClientCatalog.findManifest(case.propertyName)
+                                ?: error("Missing manifest for ${case.propertyName}")
+                        val requiredRules =
+                            listOf(manifest.poTokens.player, manifest.poTokens.gvs).filter {
+                                it.requirement == PoTokenRequirement.REQUIRED
+                            }
+                        if (requiredRules.any { rule -> rule.providers.none { it in tokenProvider.capabilities.providers } }) {
+                            LiveInnerTubeSuite.log(
+                                "SABR SKIP client=${case.propertyName} reason=compatible PO-token provider unavailable",
+                            )
+                            return@forEachIndexed
+                        }
+                        val canMintWebToken =
+                            listOf(manifest.poTokens.player, manifest.poTokens.gvs).any { rule ->
+                                rule.requirement != PoTokenRequirement.NONE &&
+                                    PoTokenProviderKind.WEB_BOTGUARD in rule.providers
+                            }
                         val clientPoToken =
-                            if (case.client.useWebPoTokens) {
+                            if (canMintWebToken) {
                                 poToken ?: tokenProvider
-                                    .getPoToken(videoId, visitorData)
+                                    .getPoToken(videoId, visitorData, innerTube.cookie)
                                     ?.also { poToken = it }
                                     ?: error("SABR live test could not mint a PO token")
                             } else {
@@ -56,12 +81,11 @@ class LiveSabrAudioStreamTest {
                                 .player(
                                     client = case.client,
                                     videoId = videoId,
-                                    signatureTimestamp = null,
+                                    signatureTimestamp = playerConfig.signatureTimestamp,
                                     poToken =
-                                        when (case.client.poTokenBinding) {
-                                            PoTokenBinding.VIDEO_ID -> clientPoToken?.streamingDataToken
-                                            PoTokenBinding.VISITOR_DATA -> clientPoToken?.playerRequestToken
-                                        },
+                                        manifest.poTokens.player.binding
+                                            ?.let { clientPoToken?.tokenFor(it) },
+                                    requestVisitorData = clientPoToken?.visitorData ?: visitorData,
                                 ).body<PlayerResponse>()
                         assertEquals("OK", response.playabilityStatus.status, response.playabilityStatus.reason)
                         val audioFormat =
@@ -71,7 +95,13 @@ class LiveSabrAudioStreamTest {
                                 .filter(PlayerResponse.StreamingData.Format::isAudio)
                                 .maxByOrNull(PlayerResponse.StreamingData.Format::bitrate)
                                 ?: error("SABR response has no audio format")
-                        val bootstrap = response.toSabrBootstrap(case.client, audioFormat, clientPoToken?.streamingDataToken)
+                        val bootstrap =
+                            response.toSabrBootstrap(
+                                case.client,
+                                audioFormat,
+                                manifest.poTokens.gvs.binding
+                                    ?.let { clientPoToken?.tokenFor(it) },
+                            )
                         var byteCount = 0
                         var firstChunk: ByteArray? = null
                         val playbackStarted = TimeSource.Monotonic.markNow()
@@ -152,4 +182,10 @@ class LiveSabrAudioStreamTest {
                 }
             }
     }
+
+    private fun PoTokenResult.tokenFor(binding: PoTokenBinding): String =
+        when (binding) {
+            PoTokenBinding.VIDEO_ID -> streamingDataToken
+            PoTokenBinding.VISITOR_DATA -> playerRequestToken
+        }
 }

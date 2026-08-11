@@ -2,6 +2,7 @@ package com.metrolist.shared.youtube.playback
 
 import android.content.Context
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -9,6 +10,12 @@ import kotlinx.coroutines.sync.withLock
 class AndroidTokenProvider(
     private val context: Context,
 ) : TokenProvider {
+    override val capabilities =
+        TokenProviderCapabilities(
+            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+            usesWebView = true,
+        )
+
     private val mutex = Mutex()
     private val resultCache = mutableMapOf<String, CachedResult>()
     private var minter: BotGuardPoTokenMinter? = null
@@ -24,7 +31,7 @@ class AndroidTokenProvider(
         mutex.withLock {
             val nowMs = System.currentTimeMillis()
             resultCache[videoId]
-                ?.takeIf { it.visitorData == visitorData && nowMs < it.expiresAtMs }
+                ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
                 ?.let {
                     YtLogger.d(TAG, "getPoToken cache hit target=video")
                     return@withLock it.result
@@ -46,6 +53,7 @@ class AndroidTokenProvider(
                 resultCache[videoId] =
                     CachedResult(
                         visitorData = visitorData,
+                        cookie = cookie,
                         result = result,
                         expiresAtMs = nowMs + TOKEN_CACHE_TTL_MS,
                     )
@@ -100,6 +108,7 @@ class AndroidTokenProvider(
 
     private data class CachedResult(
         val visitorData: String,
+        val cookie: String?,
         val result: PoTokenResult,
         val expiresAtMs: Long,
     )

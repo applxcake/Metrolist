@@ -11,4 +11,10 @@ interface YtConfigParser {
         videoId: String,
         useLoginCookies: Boolean = false,
     ): PlayerConfig
+
+    /** Fetches the per-video embed configuration needed by WEB_EMBEDDED_PLAYER. */
+    suspend fun fetchEmbeddedConfig(
+        videoId: String,
+        useLoginCookies: Boolean = false,
+    ): PlayerConfig = fetchConfig(videoId, useLoginCookies)
 }

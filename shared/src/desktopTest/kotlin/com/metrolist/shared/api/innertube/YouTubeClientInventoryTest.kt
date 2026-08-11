@@ -2,7 +2,10 @@ package com.metrolist.shared.api.innertube
 
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,6 +25,11 @@ class YouTubeClientInventoryTest {
         assertTrue(
             duplicateProfiles.isEmpty(),
             "Each YouTubeClient profile should be distinguishable. Duplicates: $duplicateProfiles",
+        )
+        assertEquals(
+            clients.map { it.client }.toSet(),
+            PlaybackClientCatalog.manifests.map { it.client }.toSet(),
+            "Every declared YouTubeClient must have a manifest entry",
         )
     }
 
@@ -46,13 +54,21 @@ class YouTubeClientInventoryTest {
     }
 
     @Test
-    fun explicitPlaybackTriesDirectClientBeforeAuthenticatedClients() {
-        val clients = ContentAwareFallbackStrategy().resolveClients(ContentHints(isExplicit = true))
+    fun explicitPlaybackPrefersClientsWithDeclaredSupport() {
+        val selection =
+            ContentAwareFallbackStrategy().selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(isExplicit = true),
+                    authenticated = true,
+                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                ),
+            )
+        val clients = selection.candidates
 
-        assertEquals(YouTubeClient.VISIONOS, clients.first())
-        assertTrue(YouTubeClient.TVHTML5 in clients)
-        assertTrue(YouTubeClient.WEB_REMIX in clients)
-        assertTrue(clients.indexOf(YouTubeClient.WEB_REMIX) < clients.indexOf(YouTubeClient.TVHTML5))
+        assertEquals("TVHTML5", clients.first().manifest?.id)
+        assertTrue(clients.any { it.client == YouTubeClient.WEB_REMIX })
+        assertTrue(clients.any { it.client == YouTubeClient.WEB_CREATOR })
+        assertTrue(selection.rejected.any { it.manifest.id == "ANDROID_VR_1_65_10" })
     }
 
     private fun profileKey(case: LiveInnerTubeSuite.ClientCase): String =

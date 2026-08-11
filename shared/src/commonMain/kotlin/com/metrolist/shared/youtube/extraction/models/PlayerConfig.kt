@@ -5,4 +5,5 @@ data class PlayerConfig(
     val signatureTimestamp: Int?,
     val visitorData: String?,
     val clientVersion: String?,
+    val encryptedHostFlags: String? = null,
 )

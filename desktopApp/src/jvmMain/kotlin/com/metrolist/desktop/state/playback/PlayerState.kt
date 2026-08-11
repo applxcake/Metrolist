@@ -376,6 +376,7 @@ object PlayerState {
                             clientName = currentResource.clientName,
                             responseCode = if (isForbidden) 403 else null,
                             profileId = currentResource.profileId,
+                            hints = track.toContentHints(),
                         )
                     }
 

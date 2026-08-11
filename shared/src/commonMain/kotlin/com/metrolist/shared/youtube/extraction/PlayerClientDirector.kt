@@ -8,11 +8,22 @@ import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.TokenProvider
+import com.metrolist.shared.youtube.strategy.ClientFailureKind
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import com.metrolist.shared.youtube.strategy.ClientHealthScope
+import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
+import com.metrolist.shared.youtube.strategy.PlaybackTransportPreference
+import com.metrolist.shared.youtube.strategy.PoTokenRequirement
+import com.metrolist.shared.youtube.strategy.PoTokenRule
+import com.metrolist.shared.youtube.strategy.SelectedClient
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -25,12 +36,18 @@ class PlayerClientDirector(
     val innerTube: InnerTube,
     private val fallbackStrategy: ClientFallbackStrategy,
     private val tokenProvider: TokenProvider,
+    private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
+    private val playerRequestTimeoutMs: Long = DEFAULT_PLAYER_REQUEST_TIMEOUT_MS,
+    private val visitorDataFetchTimeoutMs: Long = DEFAULT_VISITOR_DATA_FETCH_TIMEOUT_MS,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     companion object {
         private const val TAG = "PlayerClientDirector"
         private const val PO_TOKEN_FETCH_TIMEOUT_MS = 18_000L
+        private const val DEFAULT_PLAYER_REQUEST_TIMEOUT_MS = 8_000L
+        private const val DEFAULT_VISITOR_DATA_FETCH_TIMEOUT_MS = 8_000L
+        private val DYNAMIC_WEB_VERSION_CLIENT_NAMES = setOf("WEB", "WEB_EMBEDDED_PLAYER")
     }
 
     internal suspend fun fetchPlayerResponses(
@@ -44,38 +61,65 @@ class PlayerClientDirector(
     ): PlayerResponseBatch {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val initialSession = innerTube.sessionSnapshot()
-        val requestVisitorData = resolveVisitorData(initialSession, playerConfig)
+        val requestVisitorData =
+            initialSession.visitorData?.takeIf { it.isNotBlank() }
+                ?: playerConfig.visitorData?.takeIf { it.isNotBlank() }
         val requestSession = initialSession.copy(visitorData = requestVisitorData)
-        val clients =
-            fallbackStrategy
-                .resolveClients(hints)
-                .filterNot {
-                    it.clientName in excludedClients ||
-                        (!it.useWebPoTokens && it.profileId(usedPoToken = false) in excludedClients)
-                }.let { resolvedClients ->
-                    if (directAudioOnlyClients) resolvedClients.filterNot { it.useWebPoTokens } else resolvedClients
+        val healthScope = ClientHealthScope.from(hints, authenticated = !requestSession.sapisid.isNullOrBlank())
+        val selection =
+            fallbackStrategy.selectClients(
+                ClientSelectionRequest(
+                    hints = hints,
+                    authenticated = !requestSession.sapisid.isNullOrBlank(),
+                    availablePoTokenProviders = tokenProvider.capabilities.providers,
+                    javaScriptRuntimeAvailable = playerConfig.playerUrl.isNotBlank(),
+                    webViewAvailable = tokenProvider.capabilities.usesWebView,
+                    fastPathOnly = directAudioOnlyClients,
+                    transportPreference =
+                        when {
+                            hints.isLive == true -> PlaybackTransportPreference.HLS
+                            hints.wantVideo -> PlaybackTransportPreference.DIRECT
+                            else -> PlaybackTransportPreference.AUTO
+                        },
+                ),
+            )
+        val attempts =
+            selection.rejected
+                .mapTo(mutableListOf<StreamAttemptDiagnostic>()) { rejected ->
+                    StreamAttemptDiagnostic(
+                        clientName = rejected.manifest.client.clientName,
+                        profileId = rejected.manifest.id,
+                        userAgent = rejected.manifest.client.userAgent,
+                        outcome = "selection:${rejected.reasons.joinToString("+")}",
+                    )
                 }
+        val clients =
+            selection.candidates.filterNot { selected -> selected.isExcluded(excludedClients) }
         YtLogger.d(
             TAG,
             "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString {
-                it.clientName
+                "${it.manifest?.id ?: it.client.clientName}:${it.score}"
             }} excluded=${excludedClients.joinToString()} directAudioOnlyClients=$directAudioOnlyClients hints=$hints",
         )
         val playableResults = mutableListOf<ClientResult>()
         val failures = mutableListOf<PlayabilityFailure>()
         val requestFailures = mutableListOf<Throwable>()
-        val attempts = mutableListOf<StreamAttemptDiagnostic>()
         var forceTokenizedTvHtml5 = false
-        for (client in clients) {
+        for (declaredClient in clients) {
+            val selectedClient = declaredClient.withPlayerConfigVersion(playerConfig)
+            val client = selectedClient.client
             val untokenizedProfileFailed =
-                client.useWebPoTokens && client.profileId(usedPoToken = false) in excludedClients
+                selectedClient.canUsePoTokens() &&
+                    selectedClient.profileIds(usedPoToken = false).any { it in excludedClients }
             val attemptResult =
                 tryPlayer(
-                    client = client,
+                    selectedClient = selectedClient,
                     videoId = videoId,
                     playerConfig = playerConfig,
                     allowUntokenizedWebPoClient =
-                        client.useWebPoTokens && !requestSession.sapisid.isNullOrBlank(),
+                        selectedClient.allowsUntokenizedPlayback(
+                            authenticated = !requestSession.sapisid.isNullOrBlank(),
+                        ),
                     forcePoToken =
                         untokenizedProfileFailed ||
                             (
@@ -85,10 +129,21 @@ class PlayerClientDirector(
                     requestSession = requestSession,
                 )
             val attempt = attemptResult.attempt
+            selectedClient.manifest?.id?.let { manifestId ->
+                when {
+                    attemptResult.requestFailure != null -> {
+                        clientHealthTracker.recordFailure(manifestId, ClientFailureKind.PLAYER_REQUEST, healthScope)
+                    }
+
+                    attempt == null -> {
+                        clientHealthTracker.recordFailure(manifestId, ClientFailureKind.PLAYABILITY, healthScope)
+                    }
+                }
+            }
             attempts +=
                 StreamAttemptDiagnostic(
                     clientName = client.clientName,
-                    profileId = attempt?.let { client.profileId(it.usedPoToken) },
+                    profileId = attempt?.let { selectedClient.profileId(it.usedPoToken) },
                     userAgent = client.userAgent,
                     outcome =
                         when {
@@ -113,7 +168,7 @@ class PlayerClientDirector(
                 val result =
                     ClientResult(
                         clientName = client.clientName,
-                        profileId = client.profileId(attempt.usedPoToken),
+                        profileId = selectedClient.profileId(attempt.usedPoToken),
                         userAgent = client.userAgent,
                         response = attempt.response,
                         usedPoToken = attempt.usedPoToken,
@@ -181,21 +236,8 @@ class PlayerClientDirector(
         return PlayerResponseBatch(emptyList(), failures, requestFailures, attempts)
     }
 
-    private suspend fun resolveVisitorData(
-        requestSession: InnerTube.SessionSnapshot,
-        playerConfig: PlayerConfig,
-    ): String? {
-        requestSession.visitorData?.takeIf { it.isNotBlank() }?.let { return it }
-        playerConfig.visitorData?.takeIf { it.isNotBlank() }?.let { visitorData ->
-            YtLogger.d(TAG, "Applied visitorData from parsed player config")
-            return visitorData
-        }
-        YtLogger.d(TAG, "visitorData missing, fetching fresh visitorData")
-        return innerTube.fetchFreshVisitorData(requestSession)
-    }
-
     private suspend fun tryPlayer(
-        client: YouTubeClient,
+        selectedClient: SelectedClient,
         videoId: String,
         playerConfig: PlayerConfig,
         allowUntokenizedWebPoClient: Boolean,
@@ -203,16 +245,19 @@ class PlayerClientDirector(
         requestSession: InnerTube.SessionSnapshot,
     ): ClientAttemptResult =
         try {
-            if ((forcePoToken || client.requirePoToken) && client.useWebPoTokens) {
+            val client = selectedClient.client
+            val tokenPlan = selectedClient.tokenPlan()
+            if ((forcePoToken || tokenPlan.playerRequired) && tokenPlan.canMint) {
                 YtLogger.d(
                     TAG,
                     "client=${client.clientName} skipping untokenized request; poToken required by fallback policy",
                 )
                 return tryTokenizedPlayer(
-                    client,
-                    videoId,
-                    playerConfig,
-                    requestSession,
+                    selectedClient = selectedClient,
+                    tokenPlan = tokenPlan,
+                    videoId = videoId,
+                    playerConfig = playerConfig,
+                    requestSession = requestSession,
                     fallbackFailure = null,
                 )
             }
@@ -225,6 +270,7 @@ class PlayerClientDirector(
                     playerConfig.signatureTimestamp,
                     poToken = null,
                     requestSession = requestSession,
+                    encryptedHostFlags = playerConfig.encryptedHostFlags,
                 )
                     ?: return ClientAttemptResult(null, null)
             val initialPlayable = isPlayable(initialResponse, client)
@@ -235,11 +281,11 @@ class PlayerClientDirector(
                     reason = initialResponse.playabilityStatus.reason,
                 )
             if (initialPlayable) {
-                if (!client.useWebPoTokens || allowUntokenizedWebPoClient) {
-                    if (client.useWebPoTokens) {
+                if (!tokenPlan.tokenRequired || allowUntokenizedWebPoClient) {
+                    if (tokenPlan.canMint && allowUntokenizedWebPoClient) {
                         YtLogger.d(
                             TAG,
-                            "client=${client.clientName} allowing untokenized playable response with SAPISID session",
+                            "client=${client.clientName} allowing untokenized playable response by manifest policy",
                         )
                     }
                     return ClientAttemptResult(ClientAttempt(initialResponse, usedPoToken = false), null)
@@ -250,7 +296,7 @@ class PlayerClientDirector(
                 )
             }
 
-            if (!client.useWebPoTokens) return ClientAttemptResult(null, initialFailure)
+            if (!tokenPlan.canMint) return ClientAttemptResult(null, initialFailure)
             // Only attempt PO token extraction if the response was playable but needed
             // a PO token for GVS stability. For non-playable responses (UNPLAYABLE,
             // LOGIN_REQUIRED, etc.), a PO token won't help.
@@ -263,7 +309,8 @@ class PlayerClientDirector(
             }
 
             tryTokenizedPlayer(
-                client = client,
+                selectedClient = selectedClient,
+                tokenPlan = tokenPlan,
                 videoId = videoId,
                 playerConfig = playerConfig,
                 requestSession = requestSession,
@@ -272,43 +319,59 @@ class PlayerClientDirector(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "client=${client.clientName} request failed: ${e.message}")
+            YtLogger.w(TAG, "client=${selectedClient.client.clientName} request failed: ${e.message}")
             ClientAttemptResult(attempt = null, failure = null, requestFailure = e)
         }
 
     private suspend fun tryTokenizedPlayer(
-        client: YouTubeClient,
+        selectedClient: SelectedClient,
+        tokenPlan: TokenPlan,
         videoId: String,
         playerConfig: PlayerConfig,
         requestSession: InnerTube.SessionSnapshot,
         fallbackFailure: PlayabilityFailure?,
     ): ClientAttemptResult {
+        val client = selectedClient.client
         val tokenStart = Clock.System.now().toEpochMilliseconds()
         val tokenRequestSession =
             if (requestSession.visitorData.isNullOrBlank()) {
                 YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true fetchingVisitorData=true")
-                val visitorData = innerTube.fetchFreshVisitorData(requestSession)
+                val visitorData =
+                    withTimeoutOrNull(visitorDataFetchTimeoutMs.milliseconds) {
+                        innerTube.fetchFreshVisitorData(requestSession)
+                    }
                 if (visitorData.isNullOrBlank()) {
                     YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true visitorDataAvailable=false")
                     return ClientAttemptResult(null, fallbackFailure)
                 }
-                requestSession.copy(visitorData = visitorData)
+                innerTube.sessionSnapshotWithVisitorData(requestSession, visitorData)
+                    ?: return ClientAttemptResult(null, fallbackFailure)
             } else {
                 requestSession
             }
         val visitorData = checkNotNull(tokenRequestSession.visitorData)
         val token =
             withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS.milliseconds) {
-                tokenProvider.getPoToken(videoId, visitorData, tokenRequestSession.cookie)
+                tokenProvider.getPoToken(
+                    videoId,
+                    visitorData,
+                    tokenRequestSession.cookie.takeIf { selectedClient.manifest?.request?.cookies != false },
+                )
             }
         val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
         YtLogger.d(
             TAG,
             "client=${client.clientName} poTokenRequired=true tokenAvailable=${token != null} tokenFetchElapsed=${tokenElapsed}ms",
         )
-        if (token == null || token.visitorData != visitorData || token.playerRequestToken.isBlank()) {
+        val playerRequestPoToken = tokenPlan.playerBinding?.let { binding -> token?.tokenFor(binding) }
+        val streamingDataPoToken = tokenPlan.gvsBinding?.let { binding -> token?.tokenFor(binding) }
+        val missingRequiredToken =
+            (tokenPlan.playerRequired && playerRequestPoToken.isNullOrBlank()) ||
+                (tokenPlan.gvsRequired && streamingDataPoToken.isNullOrBlank())
+        val noUsableToken = playerRequestPoToken.isNullOrBlank() && streamingDataPoToken.isNullOrBlank()
+        if (token == null || token.visitorData != visitorData || missingRequiredToken || noUsableToken) {
             if (token != null) {
-                YtLogger.w(TAG, "client=${client.clientName} rejected PO token with mismatched visitor binding")
+                YtLogger.w(TAG, "client=${client.clientName} rejected missing or mismatched PO token binding")
             }
             return ClientAttemptResult(null, fallbackFailure)
         }
@@ -318,12 +381,9 @@ class PlayerClientDirector(
                 client,
                 videoId,
                 playerConfig.signatureTimestamp,
-                poToken =
-                    when (client.poTokenBinding) {
-                        PoTokenBinding.VIDEO_ID -> token.streamingDataToken
-                        PoTokenBinding.VISITOR_DATA -> token.playerRequestToken
-                    },
+                poToken = playerRequestPoToken,
                 requestSession = tokenRequestSession,
+                encryptedHostFlags = playerConfig.encryptedHostFlags,
             )
                 ?: return ClientAttemptResult(null, fallbackFailure)
         val tokenizedStatus = tokenizedResponse.playabilityStatus.status
@@ -331,8 +391,8 @@ class PlayerClientDirector(
             ClientAttemptResult(
                 ClientAttempt(
                     response = tokenizedResponse,
-                    usedPoToken = true,
-                    streamingDataPoToken = token.streamingDataToken,
+                    usedPoToken = !playerRequestPoToken.isNullOrBlank() || !streamingDataPoToken.isNullOrBlank(),
+                    streamingDataPoToken = streamingDataPoToken,
                 ),
                 null,
             )
@@ -358,10 +418,34 @@ class PlayerClientDirector(
         signatureTimestamp: Int?,
         poToken: String?,
         requestSession: InnerTube.SessionSnapshot,
+        encryptedHostFlags: String?,
+    ): PlayerResponse? =
+        try {
+            withTimeout(playerRequestTimeoutMs.milliseconds) {
+                requestPlayerWithoutTimeout(
+                    client = client,
+                    videoId = videoId,
+                    signatureTimestamp = signatureTimestamp,
+                    poToken = poToken,
+                    requestSession = requestSession,
+                    encryptedHostFlags = encryptedHostFlags,
+                )
+            }
+        } catch (error: TimeoutCancellationException) {
+            throw PlayerRequestTimeoutException(client.clientName, playerRequestTimeoutMs, error)
+        }
+
+    private suspend fun requestPlayerWithoutTimeout(
+        client: YouTubeClient,
+        videoId: String,
+        signatureTimestamp: Int?,
+        poToken: String?,
+        requestSession: InnerTube.SessionSnapshot,
+        encryptedHostFlags: String?,
     ): PlayerResponse? {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val httpResponse =
-            innerTube.playerWithSession(
+            innerTube.playerWithSessionBound(
                 client = client,
                 videoId = videoId,
                 playlistId = null,
@@ -369,6 +453,7 @@ class PlayerClientDirector(
                 poToken = poToken,
                 requestVisitorData = requestSession.visitorData,
                 requestSession = requestSession,
+                encryptedHostFlags = encryptedHostFlags,
             )
         val payload = httpResponse.bodyAsText()
         val response = runCatching { json.decodeFromString<PlayerResponse>(payload) }.getOrNull()
@@ -426,7 +511,11 @@ class PlayerClientDirector(
         client: YouTubeClient,
     ): Boolean =
         response.playabilityStatus.status == "OK" &&
-            if (client.useSabr) hasUsableSabrAudio(response) else hasUsableAudioFormat(response)
+            if (client.useSabr) {
+                hasUsableSabrAudio(response)
+            } else {
+                hasUsableAudioFormat(response) || !response.streamingData?.hlsManifestUrl.isNullOrBlank()
+            }
 
     private fun hasUsableSabrAudio(response: PlayerResponse): Boolean {
         val streamingData = response.streamingData ?: return false
@@ -475,7 +564,73 @@ class PlayerClientDirector(
 
     private fun String.hasNParameter(): Boolean = Regex("[?&]n=[^&]+", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
-    private fun YouTubeClient.profileId(usedPoToken: Boolean): String {
+    private fun SelectedClient.withPlayerConfigVersion(playerConfig: PlayerConfig): SelectedClient {
+        val liveVersion = playerConfig.clientVersion?.takeIf { it.isNotBlank() } ?: return this
+        if (client.clientName !in DYNAMIC_WEB_VERSION_CLIENT_NAMES || client.clientVersion == liveVersion) return this
+        return copy(client = client.copy(clientVersion = liveVersion))
+    }
+
+    private fun SelectedClient.isExcluded(excludedClients: Set<String>): Boolean {
+        if (client.clientName in excludedClients) return true
+        val noPoExcluded = profileIds(usedPoToken = false).any { it in excludedClients }
+        val poExcluded = profileIds(usedPoToken = true).any { it in excludedClients }
+        return (noPoExcluded && poExcluded) ||
+            (!canUsePoTokens() && noPoExcluded) ||
+            (requiresPoTokens() && poExcluded)
+    }
+
+    private fun SelectedClient.profileIds(usedPoToken: Boolean): Set<String> =
+        buildSet {
+            add(profileId(usedPoToken))
+            add(client.legacyProfileId(usedPoToken))
+        }
+
+    private fun SelectedClient.profileId(usedPoToken: Boolean): String =
+        manifest?.let { "${it.id}__${if (usedPoToken) "po" else "nopo"}" }
+            ?: client.legacyProfileId(usedPoToken)
+
+    private fun SelectedClient.canUsePoTokens(): Boolean = tokenPlan().canMint
+
+    private fun SelectedClient.requiresPoTokens(): Boolean = tokenPlan().tokenRequired
+
+    private fun SelectedClient.allowsUntokenizedPlayback(authenticated: Boolean): Boolean =
+        manifest?.let {
+            it.poTokens.player.requirement != PoTokenRequirement.REQUIRED &&
+                it.poTokens.gvs.requirement != PoTokenRequirement.REQUIRED
+        } ?: (!client.useWebPoTokens || authenticated)
+
+    private fun SelectedClient.tokenPlan(): TokenPlan {
+        val declaredManifest = manifest
+        if (declaredManifest == null) {
+            return TokenPlan(
+                playerBinding = client.poTokenBinding.takeIf { client.useWebPoTokens },
+                gvsBinding = PoTokenBinding.VIDEO_ID.takeIf { client.useWebPoTokens },
+                playerRequired = client.requirePoToken,
+                gvsRequired = client.useWebPoTokens,
+            )
+        }
+
+        fun compatibleBinding(rule: PoTokenRule): PoTokenBinding? =
+            rule.binding?.takeIf {
+                rule.requirement != PoTokenRequirement.NONE &&
+                    rule.providers.any { provider -> provider in tokenProvider.capabilities.providers }
+            }
+
+        return TokenPlan(
+            playerBinding = compatibleBinding(declaredManifest.poTokens.player),
+            gvsBinding = compatibleBinding(declaredManifest.poTokens.gvs),
+            playerRequired = declaredManifest.poTokens.player.requirement == PoTokenRequirement.REQUIRED,
+            gvsRequired = declaredManifest.poTokens.gvs.requirement == PoTokenRequirement.REQUIRED,
+        )
+    }
+
+    private fun PoTokenResult.tokenFor(binding: PoTokenBinding): String =
+        when (binding) {
+            PoTokenBinding.VIDEO_ID -> streamingDataToken
+            PoTokenBinding.VISITOR_DATA -> playerRequestToken
+        }
+
+    private fun YouTubeClient.legacyProfileId(usedPoToken: Boolean): String {
         val base =
             buildString {
                 append(clientName)
@@ -485,6 +640,19 @@ class PlayerClientDirector(
             }
         val safeBase = base.replace(Regex("[^A-Za-z0-9_.-]"), "_")
         return "${safeBase}_${if (usedPoToken) "po" else "nopo"}"
+    }
+
+    private data class TokenPlan(
+        val playerBinding: PoTokenBinding?,
+        val gvsBinding: PoTokenBinding?,
+        val playerRequired: Boolean,
+        val gvsRequired: Boolean,
+    ) {
+        val canMint: Boolean
+            get() = playerBinding != null || gvsBinding != null
+
+        val tokenRequired: Boolean
+            get() = playerRequired || gvsRequired
     }
 
     private data class ClientAttempt(
@@ -498,4 +666,10 @@ class PlayerClientDirector(
         val failure: PlayabilityFailure?,
         val requestFailure: Throwable? = null,
     )
+
+    private class PlayerRequestTimeoutException(
+        clientName: String,
+        timeoutMs: Long,
+        cause: Throwable,
+    ) : Exception("Player request for $clientName exceeded ${timeoutMs}ms", cause)
 }

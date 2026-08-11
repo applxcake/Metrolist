@@ -24,5 +24,6 @@ interface StreamResolver {
         clientName: String?,
         responseCode: Int?,
         profileId: String? = null,
+        hints: ContentHints = ContentHints(),
     ) {}
 }

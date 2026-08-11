@@ -62,6 +62,26 @@ class InnerTubeSessionTest {
         }
 
     @Test
+    fun serviceWorkerFailureFallsBackToHomepageVisitorData() =
+        runBlocking {
+            var serviceWorkerRequests = 0
+            val engine =
+                MockEngine { request ->
+                    if (request.url.host == "www.youtube.com") {
+                        serviceWorkerRequests++
+                        respond("temporary failure", HttpStatusCode.ServiceUnavailable)
+                    } else {
+                        respond("""{"VISITOR_DATA":"homepage-visitor"}""", HttpStatusCode.OK)
+                    }
+                }
+            val innerTube = InnerTube(HttpClient(engine), retryDelay = {})
+
+            assertEquals("homepage-visitor", innerTube.fetchFreshVisitorData())
+            assertEquals(3, serviceWorkerRequests)
+            assertEquals(4, engine.requestHistory.size)
+        }
+
+    @Test
     fun cancellingFirstVisitorDataCallerDoesNotCancelSharedFetch() =
         runBlocking {
             val requestStarted = CompletableDeferred<Unit>()
