@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -56,18 +57,19 @@ class YouTubeSubtitleLyricsProvider(
                     ?.get("captionTracks")
                     ?.jsonArray
                     .orEmpty()
+            val preferredLang = GlobalYouTube.innerTube.locale.hl
             val track =
                 captionTracks.firstOrNull { track ->
                     track.jsonObject["languageCode"]
                         ?.jsonPrimitive
                         ?.contentOrNull
-                        ?.startsWith("en") == true &&
+                        ?.startsWith(preferredLang) == true &&
                         track.jsonObject["kind"]?.jsonPrimitive?.contentOrNull != "asr"
                 } ?: captionTracks.firstOrNull { track ->
                     track.jsonObject["languageCode"]
                         ?.jsonPrimitive
                         ?.contentOrNull
-                        ?.startsWith("en") == true
+                        ?.startsWith(preferredLang) == true
                 } ?: captionTracks.firstOrNull()
 
             val baseUrl =

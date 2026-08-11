@@ -276,7 +276,7 @@ interface SongDao {
     )
     fun mostPlayedSongsStats(
         fromTimeStamp: Long,
-        limit: Int = 6,
+        limit: Int = 100,
         offset: Int = 0,
         toTimeStamp: Long? = Clock.System.now().toEpochMilliseconds(),
     ): Flow<List<SongWithStats>>
@@ -371,7 +371,7 @@ interface SongDao {
     )
     fun mostPlayedSongs(
         fromTimeStamp: Long,
-        limit: Int = 6,
+        limit: Int = 100,
         offset: Int = 0,
         toTimeStamp: Long? = Clock.System.now().toEpochMilliseconds(),
     ): Flow<List<Song>>
@@ -408,7 +408,7 @@ interface SongDao {
     )
     fun mostPlayedArtists(
         fromTimeStamp: Long,
-        limit: Int = 6,
+        limit: Int = 100,
         offset: Int = 0,
         toTimeStamp: Long? = Clock.System.now().toEpochMilliseconds(),
     ): Flow<List<Artist>>
@@ -448,7 +448,7 @@ interface SongDao {
     )
     fun mostPlayedAlbums(
         fromTimeStamp: Long,
-        limit: Int = 6,
+        limit: Int = 100,
         offset: Int = 0,
         toTimeStamp: Long? = Clock.System.now().toEpochMilliseconds(),
     ): Flow<List<Album>>

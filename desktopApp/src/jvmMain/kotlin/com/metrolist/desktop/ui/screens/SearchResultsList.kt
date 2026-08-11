@@ -203,7 +203,6 @@ private fun searchFilters(): List<Pair<SearchFilter?, String>> =
         SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
         SearchFilter.PODCAST to "Podcasts",
         SearchFilter.EPISODE to "Episodes",
-        SearchFilter.PROFILE to "Profiles",
     )
 
 private fun summaryFilter(

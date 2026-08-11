@@ -141,14 +141,14 @@ fun LoginScreen(
         view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
         view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
 
-        val visitorData = visitorDataDeferred.await() ?: ""
-        val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
-        val authUser = authUserDeferred.await() ?: "0"
+        val visitorData = visitorDataDeferred.await()
+        val dataSyncId = dataSyncIdDeferred.await()?.substringBefore("||")
+        val authUser = authUserDeferred.await()
 
-        return if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
+        return if (cookie.isNullOrEmpty() || visitorData.isNullOrEmpty()) {
             null
         } else {
-            AuthData(cookie, visitorData, dataSyncId, authUser)
+            AuthData(cookie, visitorData, dataSyncId.orEmpty(), authUser.orEmpty())
         }
     }
 

@@ -21,7 +21,11 @@ class HomeSectionCategorizationTest {
     fun mixedSpecializedSectionsKeepUnrepresentedItems() {
         val sections =
             listOf(
-                HomeSection("Listen again", listOf(song("song"), playlist("mix"), podcast("show"))),
+                HomeSection(
+                    "Listen again",
+                    listOf(song("song"), playlist("mix"), podcast("show")),
+                    browseId = "FEmusic_listen_again",
+                ),
                 HomeSection(
                     "New releases",
                     listOf(album("album"), song("video")),
@@ -41,7 +45,11 @@ class HomeSectionCategorizationTest {
     fun fullyRepresentedSectionsAreNotRenderedTwice() {
         val sections =
             listOf(
-                HomeSection("Quick picks", listOf(song("quick"))),
+                HomeSection(
+                    "Quick picks",
+                    listOf(song("quick")),
+                    browseId = "FEmusic_quickpicks",
+                ),
                 HomeSection(
                     "Moods and genres",
                     listOf(BrowseItem("mood", "Chill")),
@@ -57,7 +65,11 @@ class HomeSectionCategorizationTest {
         val sections =
             listOf(
                 HomeSection("Artist spotlight", listOf(album("album")), browseId = "FEmusic_artist_channel"),
-                HomeSection("Forgotten favourites", listOf(song("song"), album("other-album"))),
+                HomeSection(
+                    "Forgotten favourites",
+                    listOf(song("song"), album("other-album")),
+                    browseId = "FEmusic_forgotten_favorites",
+                ),
                 HomeSection("Today's hits", listOf(song("hit"))),
             )
 

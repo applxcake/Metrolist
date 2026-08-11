@@ -174,7 +174,6 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
-import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -191,6 +190,7 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import java.util.Locale
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
@@ -240,31 +240,15 @@ fun MetrolistApp(
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
     }
 
-    val systemCountry =
-        java.util.Locale
-            .getDefault()
-            .country
-            .takeIf { it.isNotBlank() } ?: "US"
-    val systemLanguage =
-        java.util.Locale
-            .getDefault()
-            .language
-            .takeIf { it.isNotBlank() } ?: "en"
+    val systemJvmLocale = Locale.getDefault()
+    val systemCountry = systemJvmLocale.country
+    val systemLanguage = systemJvmLocale.language
 
-    val resolvedGl = if (Settings.shared.contentCountry == "SYSTEM") systemCountry else Settings.shared.contentCountry
-    val resolvedHl = if (Settings.shared.contentLanguage == "SYSTEM") systemLanguage else Settings.shared.contentLanguage
-
-    if (resolvedGl != Settings.shared.lastResolvedContentCountry) {
-        Settings.shared.lastResolvedContentCountry = resolvedGl
-        Settings.shared.visitorData = ""
-        Settings.shared.lastHomePageJson = ""
-    }
-
-    GlobalYouTube.updateLocale(
-        YouTubeLocale(
-            gl = resolvedGl,
-            hl = resolvedHl,
-        ),
+    GlobalYouTube.applyContentRegion(
+        contentCountry = Settings.shared.contentCountry,
+        contentLanguage = Settings.shared.contentLanguage,
+        systemCountry = systemCountry,
+        systemLanguage = systemLanguage,
     )
 
     GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)

@@ -201,10 +201,10 @@ private fun WindowsHelperContent(
                     val json = Json.parseToJsonElement(content).jsonObject
                     val authData =
                         AuthData(
-                            cookie = json["cookie"]?.jsonPrimitive?.content ?: "",
-                            visitorData = json["visitorData"]?.jsonPrimitive?.content ?: "",
-                            dataSyncId = json["dataSyncId"]?.jsonPrimitive?.content ?: "",
-                            authUser = json["authUser"]?.jsonPrimitive?.content ?: "0",
+                            cookie = json["cookie"]?.jsonPrimitive?.content.orEmpty(),
+                            visitorData = json["visitorData"]?.jsonPrimitive?.content.orEmpty(),
+                            dataSyncId = json["dataSyncId"]?.jsonPrimitive?.content.orEmpty(),
+                            authUser = json["authUser"]?.jsonPrimitive?.content.orEmpty(),
                         )
                     if (authData.cookie.isNotBlank()) {
                         status = "Login successful! Syncing..."

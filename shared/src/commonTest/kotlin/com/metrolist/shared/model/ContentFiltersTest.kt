@@ -82,4 +82,13 @@ class ContentFiltersTest {
         assertEquals(listOf(cleanSong, artistVideo, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
         assertEquals(items, items.filterPodcasts(hidePodcasts = false))
     }
+
+    @Test
+    fun localizedAudioReleasesKeepsAudioSongsAndAlbumsOnly() {
+        val mix = PlaylistItem("mix", "New Release Mix", null)
+        val browse = BrowseItem("MPED123", "MIX")
+        val items: List<YTItem> = listOf(cleanSong, musicVideo, artistVideo, explicitAlbum, mix, browse, podcast, episode)
+
+        assertEquals(listOf(cleanSong, artistVideo, explicitAlbum), items.filterLocalizedAudioReleases())
+    }
 }

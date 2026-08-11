@@ -6,7 +6,7 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
-    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    ExperimentalComposeUiApi::class,
     ExperimentalFoundationApi::class,
 )
 
@@ -25,6 +25,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.key
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -72,6 +74,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.input.DesktopShortcutLayer
+import coil3.compose.setSingletonImageLoaderFactory
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
 import com.metrolist.desktop.state.AuthState
@@ -83,12 +86,27 @@ import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.MiniplayerWindow
+import com.metrolist.desktop.ui.components.TokenLoginDialog
+import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
+import com.metrolist.desktop.ui.layouts.LayoutUtils
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.ui.components.LoadingScreen
+import io.sentry.Sentry
+import org.koin.core.context.GlobalContext
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import java.awt.EventQueue
+import java.awt.Color as AwtColor
+import java.nio.file.Path
+import javax.swing.JOptionPane
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
 import com.metrolist.desktop.ui.screens.DesktopOnboarding
+import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
@@ -96,7 +114,10 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MemoryMonitor
+import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.di.composeStateModule
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -105,9 +126,16 @@ import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.utils.ScrobbleSessions
+import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.settings.Settings
+import java.util.Locale
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -118,6 +146,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
@@ -127,6 +156,7 @@ import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
 @Composable
@@ -175,7 +205,7 @@ fun WindowScope.App(
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
-        coil3.compose.setSingletonImageLoaderFactory { context ->
+        setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
         }
         LaunchedEffect(colorScheme) {
@@ -229,7 +259,7 @@ fun WindowScope.App(
                 ApplicationLogsDialog(onDismiss = { UiState.showLogViewer = false })
             }
             if (UiState.showTokenLogin) {
-                com.metrolist.desktop.ui.components.TokenLoginDialog(
+                TokenLoginDialog(
                     onDismiss = { UiState.showTokenLogin = false },
                     onSaved = {
                         UiState.showTokenLogin = false
@@ -244,7 +274,7 @@ fun WindowScope.App(
             }
             if (UiState.showSignIn || UiState.showSwitchChannel) {
                 val isSwitchingChannel = UiState.showSwitchChannel
-                com.metrolist.desktop.ui.screens.LoginDialog(
+                LoginDialog(
                     onDismissRequest = {
                         UiState.showSignIn = false
                         UiState.showSwitchChannel = false
@@ -312,7 +342,7 @@ fun WindowScope.App(
             ) {
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
-                    onRefresh = com.metrolist.desktop.ui.layouts.LayoutUtils::refreshCurrentPage,
+                    onRefresh = LayoutUtils::refreshCurrentPage,
                     toggleWindowFullscreen = toggleWindowFullscreen,
                 ) {
                     Box(
@@ -328,17 +358,17 @@ fun WindowScope.App(
                                         RoundedCornerShape(windowCornerRadius),
                                     ),
                         ) {
-                            androidx.compose.runtime.key(UiState.appRefreshKey) {
+                            key(UiState.appRefreshKey) {
                                 when (Settings.shared.appLayout) {
-                                    com.metrolist.shared.settings.AppLayout.COMFORTABLE -> {
+                                    AppLayout.COMFORTABLE -> {
                                         ComfortableLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
-                                    com.metrolist.shared.settings.AppLayout.FOCUSED -> {
+                                    AppLayout.FOCUSED -> {
                                         FocusedLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
-                                    com.metrolist.shared.settings.AppLayout.DYNAMIC -> {
+                                    AppLayout.DYNAMIC -> {
                                         DynamicLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
@@ -374,15 +404,13 @@ fun WindowScope.App(
                     )
                 }
             }
-            com.metrolist.desktop.ui.components
-                .VideoFullscreenOverlay(colorScheme)
+            VideoFullscreenOverlay(colorScheme)
             if (UiState.isRefreshingApp) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = colorScheme.surface.copy(alpha = 0.94f),
                 ) {
-                    com.metrolist.shared.ui.components
-                        .LoadingScreen()
+                    LoadingScreen()
                 }
             }
         }
@@ -434,14 +462,14 @@ private fun saveWindowState(
     }
 }
 
-private fun Color.toAwtColor(): java.awt.Color = java.awt.Color(red, green, blue, alpha)
+private fun Color.toAwtColor(): AwtColor = AwtColor(red, green, blue, alpha)
 
 private val isShuttingDown = AtomicBoolean(false)
 private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 private val shutdownScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
 private fun startupRuntimeAvailable(): Boolean {
-    var probe: java.nio.file.Path? = null
+    var probe: Path? = null
     return try {
         probe = Files.createTempFile("metrolist-startup-", ".tmp")
         Files.write(probe, ByteArray(4096))
@@ -460,11 +488,11 @@ private fun startupRuntimeAvailable(): Boolean {
         error.printStackTrace(System.err)
         if (!GraphicsEnvironment.isHeadless()) {
             runCatching {
-                javax.swing.JOptionPane.showMessageDialog(
+                JOptionPane.showMessageDialog(
                     null,
                     message,
                     "Metrolist startup error",
-                    javax.swing.JOptionPane.ERROR_MESSAGE,
+                    JOptionPane.ERROR_MESSAGE,
                 )
             }
         }
@@ -490,24 +518,23 @@ private fun shutdownApp(
             runCatching { DownloadManager.release() }
             runCatching { AppState.release() }
             runCatching {
-                org.koin.core.context
-                    .stopKoin()
+                stopKoin()
             }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
             runCatching { MemoryMonitor.shutdown() }
-            runCatching { io.sentry.Sentry.close() }
+            runCatching { Sentry.close() }
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
         } finally {
-            java.awt.EventQueue.invokeLater(onComplete)
+            EventQueue.invokeLater(onComplete)
         }
     }
 }
 
 fun main() {
     if (!startupRuntimeAvailable()) return
-    com.metrolist.desktop.backup.DesktopBackupRestoreManager
+    DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
@@ -543,7 +570,7 @@ fun main() {
     }
 
     if (OsUtil.isMac) {
-        com.metrolist.desktop.utils.MacMediaManager
+        MacMediaManager
             .initialize()
     }
 
@@ -555,20 +582,22 @@ fun main() {
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
 
-    com.metrolist.shared.discord.DiscordRpcManager
-        .init(com.metrolist.shared.state.GlobalYouTube.client)
+    /* Content region and language are resolved and applied by applyContentRegion below. */
 
-    org.koin.core.context.startKoin {
+    DiscordRpcManager
+        .init(GlobalYouTube.client)
+
+    startKoin {
         modules(
-            com.metrolist.shared.state.coreModule,
-            com.metrolist.shared.youtube.di.sharedModule,
-            com.metrolist.desktop.di.composeStateModule,
+            coreModule,
+            sharedModule,
+            composeStateModule,
         )
     }
 
     applicationScope.launch(Dispatchers.Default) {
         runCatching {
-            org.koin.core.context.GlobalContext
+            GlobalContext
                 .get()
                 .get<StreamResolver>()
                 .prewarm()
@@ -581,35 +610,36 @@ fun main() {
     )
 
     LastFM.sessionKey = settings.lastFmSession.ifBlank { null }
-    com.metrolist.shared.utils.ScrobbleSessions
+    ScrobbleSessions
         .restorePersistedAccounts()
 
-    val systemCountry =
-        java.util.Locale
-            .getDefault()
-            .country
-            .takeIf { it.isNotBlank() } ?: "US"
-    val systemLanguage =
-        java.util.Locale
-            .getDefault()
-            .language
-            .takeIf { it.isNotBlank() } ?: "en"
+    val systemJvmLocale = Locale.getDefault()
+    val systemCountry = systemJvmLocale.country
+    val systemLanguage = systemJvmLocale.language
 
-    val resolvedGl = if (settings.contentCountry == "SYSTEM") systemCountry else settings.contentCountry
-    val resolvedHl = if (settings.contentLanguage == "SYSTEM") systemLanguage else settings.contentLanguage
-
-    if (resolvedGl != settings.lastResolvedContentCountry) {
-        settings.lastResolvedContentCountry = resolvedGl
-        settings.visitorData = ""
-        settings.lastHomePageJson = ""
-    }
-
-    com.metrolist.shared.state.GlobalYouTube.updateLocale(
-        com.metrolist.shared.api.innertube.models.YouTubeLocale(
-            gl = resolvedGl,
-            hl = resolvedHl,
-        ),
+    GlobalYouTube.applyContentRegion(
+        contentCountry = settings.contentCountry,
+        contentLanguage = settings.contentLanguage,
+        systemCountry = systemCountry,
+        systemLanguage = systemLanguage,
     )
+
+    if (settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank()) {
+        runBlocking(Dispatchers.IO) {
+            runCatching {
+                AppLogger.info("Main", "Fetching visitor data for unauthenticated user...")
+                val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
+                if (!freshVisitorData.isNullOrBlank()) {
+                    settings.visitorData = freshVisitorData
+                    AppLogger.info("Main", "Visitor data fetched: ${freshVisitorData.take(20)}...")
+                } else {
+                    AppLogger.warning("Main", "Visitor data fetch returned null/blank")
+                }
+            }.onFailure {
+                AppLogger.warning("Main", "Visitor data fetch failed", it)
+            }
+        }
+    }
 
     AuthState.callbacks =
         object : AuthCallbacks {
@@ -631,8 +661,7 @@ fun main() {
 
             override fun onSignOut() {
                 HomeState.homePageData =
-                    com.metrolist.shared.model
-                        .HomePageData()
+                    HomePageData()
                 HomeState.fetchLibraryData(force = true)
                 HomeState.fetchHomeData()
             }
@@ -878,7 +907,7 @@ fun main() {
 
                         override fun windowDeiconified(e: WindowEvent?) {
                             preMinimizePlacement?.let { targetPlacement ->
-                                javax.swing.SwingUtilities.invokeLater {
+                                SwingUtilities.invokeLater {
                                     windowState.placement = targetPlacement
                                 }
                             }
@@ -892,7 +921,7 @@ fun main() {
                 val windowStateListener =
                     java.awt.event.WindowStateListener { _ ->
                         if (OsUtil.isMac) {
-                            javax.swing.SwingUtilities.invokeLater {
+                            SwingUtilities.invokeLater {
                                 val isFs = windowState.placement == WindowPlacement.Fullscreen
                                 UiState.isNativeFullscreen = isFs
                                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized ||
@@ -961,7 +990,7 @@ fun main() {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
                     shutdownApp(windowState, lastNormalPlacement.value) {
-                        com.metrolist.desktop.backup.DesktopBackupRestoreManager
+                        DesktopBackupRestoreManager
                             .restart()
                             .getOrElse { exitProcess(1) }
                     }

@@ -2474,6 +2474,7 @@ private fun ActiveLyricsLine(
                                 isBackground = false,
                                 focusedAlpha = 0.35f,
                                 alignment = TextAlign.Center,
+                                textMeasurer = textMeasurer,
                                 isPlaying = isPlaying,
                                 animationStyle = animStyle,
                                 romanizedWords = line.romanizedWords,

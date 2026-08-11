@@ -646,7 +646,7 @@ class LyricsTranslationClient(
                                     Parameters.build {
                                         append("client", "gtx")
                                         append("sl", "auto")
-                                        append("tl", "en")
+                                        append("tl", "la")
                                         append("dt", "rm")
                                         append("q", batchText)
                                     },

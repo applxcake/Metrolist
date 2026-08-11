@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +24,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.your_playlists
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
@@ -64,12 +73,15 @@ import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
+import com.metrolist.shared.viewmodels.UserPlaylist
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LibraryScreen(
@@ -120,8 +132,15 @@ fun LibraryScreen(
         }
 
     Box(Modifier.fillMaxSize()) {
-        LibraryContent(
-            text = desktopLibraryContentText,
+        Column(Modifier.fillMaxSize()) {
+            UserPlaylistsHeader(
+                playlists = HomeState.userPlaylists,
+                onPlaylistClick = { userPlaylist ->
+                    PlaylistAlbumState.fetchPlaylistData(userPlaylist.id, userPlaylist.thumbnailUrl)
+                },
+            )
+            LibraryContent(
+                text = desktopLibraryContentText,
             items = sections.values.flatten(),
             autoPlaylists = autoPlaylists,
             hiddenItemKeys = hiddenItemKeys,
@@ -251,7 +270,8 @@ fun LibraryScreen(
                     }
                 }
             },
-        )
+            )
+        }
         if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
@@ -408,4 +428,74 @@ private fun PlaylistNameDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun UserPlaylistsHeader(
+    playlists: List<UserPlaylist>,
+    onPlaylistClick: (UserPlaylist) -> Unit,
+) {
+    if (playlists.isEmpty()) return
+    val title = stringResource(Res.string.your_playlists)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            items(playlists, key = { it.id }) { playlist ->
+                UserPlaylistChip(playlist, onPlaylistClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserPlaylistChip(
+    playlist: UserPlaylist,
+    onClick: (UserPlaylist) -> Unit,
+) {
+    Surface(
+        onClick = { onClick(playlist) },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.width(140.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+        ) {
+            AsyncImage(
+                url = playlist.thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .size(width = 124.dp, height = 70.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+            Text(
+                text = playlist.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            val songCount = playlist.songCount
+            if (songCount != null) {
+                Text(
+                    text = songCount.toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }

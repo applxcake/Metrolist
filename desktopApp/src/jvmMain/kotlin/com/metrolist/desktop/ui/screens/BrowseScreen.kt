@@ -36,17 +36,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.util.horizontalWheelScroll
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -288,6 +293,9 @@ private fun openBrowseItem(
 ) {
     when (item) {
         is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
+        is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+        is ArtistItem -> ArtistState.fetchArtistData(item.id)
+        is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
         is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
         is PodcastItem -> PodcastState.fetch(item.id)
         is EpisodeItem -> PlayerState.playTrack(item.toSongItem())

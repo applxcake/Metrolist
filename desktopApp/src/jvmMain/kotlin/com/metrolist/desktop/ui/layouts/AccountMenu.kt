@@ -606,9 +606,9 @@ fun AccountMenu(
                             .find(cookieString)
                             ?.groupValues
                             ?.get(1)
-                            ?.let(::sanitizeAuthUser) ?: "0"
+                            ?.let(::sanitizeAuthUser)
 
-                    AuthState.updateAuth(cookieString, visitorData, dataSyncId, authUser)
+                    AuthState.updateAuth(cookieString, visitorData.orEmpty(), dataSyncId.orEmpty(), authUser.orEmpty())
                     showLoginDialog = false
                     onDismiss()
                 }) { Text("Login") }

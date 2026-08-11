@@ -6,9 +6,14 @@
 package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,8 +37,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,14 +63,28 @@ import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.new_releases
 import com.metrolist.desktop.generated.resources.your_youtube_library
-import com.metrolist.desktop.generated.resources.most_played_songs
-import com.metrolist.desktop.generated.resources.quick_picks
 import com.metrolist.desktop.generated.resources.most_viewed_videos
-import com.metrolist.desktop.generated.resources.artist_playlists
 import com.metrolist.desktop.generated.resources.moods_and_genres
+import com.metrolist.desktop.generated.resources.listen_again
+import com.metrolist.desktop.generated.resources.forgotten_favorites
 import com.metrolist.desktop.generated.resources.new_releases
+import com.metrolist.desktop.generated.resources.similar_to
+import com.metrolist.desktop.generated.resources.podcasts_for_you
+import com.metrolist.desktop.generated.resources.charts
+import com.metrolist.desktop.generated.resources.album_charts
+import com.metrolist.desktop.generated.resources.editorial_playlists
+import com.metrolist.desktop.generated.resources.recap_playlists
+import com.metrolist.desktop.generated.resources.quick_picks
+import com.metrolist.desktop.generated.resources.your_playlists
+import com.metrolist.desktop.generated.resources.move_earlier
+import com.metrolist.desktop.generated.resources.move_later
+import com.metrolist.desktop.generated.resources.item_options
+import com.metrolist.desktop.generated.resources.home_unavailable
+import com.metrolist.desktop.generated.resources.pinned_to_video_picks
+import com.metrolist.desktop.generated.resources.try_again
+import com.metrolist.desktop.generated.resources.previous
+import com.metrolist.desktop.generated.resources.next
 import org.jetbrains.compose.resources.stringResource
 import coil3.request.ImageRequest
 import com.metrolist.desktop.state.ArtistState
@@ -94,7 +112,9 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.filterLocalizedAudioReleases
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.trackDedupKey
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -102,6 +122,8 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import com.metrolist.shared.viewmodels.UserPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -118,6 +140,9 @@ private enum class HomeShelfStyle {
     SONG_GRID,
     SPEED_DIAL,
     MOOD_AND_GENRES,
+    SONG_LIST,
+    ALBUM_CAROUSEL,
+    SIMILAR_TO,
 }
 
 private data class HomeShelf(
@@ -135,18 +160,35 @@ fun HomeScreen(colorScheme: ColorScheme) {
     val uiState = HomeState.uiState
     val lazyListState = rememberLazyListState()
     val libraryTitle = stringResource(Res.string.your_youtube_library)
-    val mostPlayedSongsTitle = stringResource(Res.string.most_played_songs)
-    val quickPicksTitle = stringResource(Res.string.quick_picks)
     val mostViewedVideosTitle = stringResource(Res.string.most_viewed_videos)
-    val artistPlaylistsTitle = stringResource(Res.string.artist_playlists)
     val moodsAndGenresTitle = stringResource(Res.string.moods_and_genres)
-    val albumsTitle = stringResource(Res.string.new_releases)
-    
+    val listenAgainTitle = stringResource(Res.string.listen_again)
+    val forgottenFavoritesTitle = stringResource(Res.string.forgotten_favorites)
+    val newReleasesTitle = stringResource(Res.string.new_releases)
+    val similarToTitle = stringResource(Res.string.similar_to)
+    val podcastsForYouTitle = stringResource(Res.string.podcasts_for_you)
+
+    val chartsTitle = stringResource(Res.string.charts)
+    val albumChartsTitle = stringResource(Res.string.album_charts)
+    val editorialPlaylistsTitle = stringResource(Res.string.editorial_playlists)
+    val recapPlaylistsTitle = stringResource(Res.string.recap_playlists)
+    val quickPicksTitle = stringResource(Res.string.quick_picks)
     val mostPlayedSongs = HomeState.mostPlayedSongsItems
     val mostViewedVideos = HomeState.mostViewedVideosItems
-    
-    val shelves = remember(uiState, libraryTitle, mostPlayedSongsTitle, quickPicksTitle, mostViewedVideosTitle, artistPlaylistsTitle, moodsAndGenresTitle, albumsTitle, mostPlayedSongs, mostViewedVideos) {
-        buildHomeShelves(uiState, libraryTitle, mostPlayedSongsTitle, quickPicksTitle, mostViewedVideosTitle, artistPlaylistsTitle, moodsAndGenresTitle, albumsTitle)
+
+    val shelves = remember(
+        uiState, libraryTitle, mostViewedVideosTitle,
+        moodsAndGenresTitle, listenAgainTitle,
+        forgottenFavoritesTitle, newReleasesTitle, similarToTitle, podcastsForYouTitle,
+        chartsTitle, albumChartsTitle, editorialPlaylistsTitle, recapPlaylistsTitle, quickPicksTitle,
+        mostPlayedSongs, mostViewedVideos,
+    ) {
+        buildHomeShelves(
+            uiState, libraryTitle, mostViewedVideosTitle,
+            moodsAndGenresTitle, listenAgainTitle,
+            forgottenFavoritesTitle, newReleasesTitle, similarToTitle, podcastsForYouTitle,
+            chartsTitle, albumChartsTitle, editorialPlaylistsTitle, recapPlaylistsTitle, quickPicksTitle,
+        )
     }
 
     when {
@@ -203,6 +245,9 @@ fun HomeScreen(colorScheme: ColorScheme) {
                         HomeShelfStyle.SONG_GRID -> SongsGridSection(shelf, colorScheme, index)
                         HomeShelfStyle.SPEED_DIAL -> SpeedDialSection(shelf.title, shelf.items, shelf.key, colorScheme, shelf.rows ?: 1)
                         HomeShelfStyle.MOOD_AND_GENRES -> MoodAndGenresSection(shelf, colorScheme, index)
+                        HomeShelfStyle.SONG_LIST -> SongListSection(shelf, colorScheme, index)
+                        HomeShelfStyle.ALBUM_CAROUSEL -> AlbumCarouselSection(shelf, colorScheme, index)
+                        HomeShelfStyle.SIMILAR_TO -> CarouselSection(shelf, colorScheme, index)
                     }
                 }
 
@@ -231,26 +276,30 @@ private fun HomeError(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Home is unavailable", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.home_unavailable), style = MaterialTheme.typography.headlineSmall)
             Text(message.orEmpty(), color = colorScheme.onSurfaceVariant)
-            FilledTonalButton(onClick = HomeState::refresh) { Text("Try again") }
+            FilledTonalButton(onClick = HomeState::refresh) { Text(stringResource(Res.string.try_again)) }
         }
     }
 }
 
 private fun buildHomeShelves(
-    state: com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState,
+    state: HomeUiState,
     libraryTitle: String,
-    mostPlayedSongsTitle: String,
-    quickPicksTitle: String,
     mostViewedVideosTitle: String,
-    artistPlaylistsTitle: String,
     moodsAndGenresTitle: String,
-    albumsTitle: String
+    listenAgainTitle: String,
+    forgottenFavoritesTitle: String,
+    newReleasesTitle: String,
+    similarToTitle: String,
+    podcastsForYouTitle: String,
+    chartsTitle: String,
+    albumChartsTitle: String,
+    editorialPlaylistsTitle: String,
+    recapPlaylistsTitle: String,
+    quickPicksTitle: String,
 ): List<HomeShelf> =
     buildList {
-        fun browse(prefix: String): HomeSection? = state.data?.firstOrNull { it.browseId?.startsWith(prefix) == true }
-
         fun addShelf(
             key: String,
             title: String,
@@ -259,136 +308,231 @@ private fun buildHomeShelves(
             rows: Int? = null,
             section: HomeSection? = null,
         ) {
-            if (items.isNotEmpty()) {
-                val distinctItems = items.distinctBy { it.id + (it as? BrowseItem)?.params.orEmpty() }
-                add(HomeShelf(key, title, distinctItems, style, rows, section?.browseId, section?.params))
+            val freshItems = items.distinctBy { it.homeDedupKey() }
+            if (freshItems.isNotEmpty()) {
+                add(HomeShelf(key, title, freshItems, style, rows, section?.browseId, section?.params))
             }
         }
 
-        // user_library shelf has been moved further down
+        val sections = state.data?.filterNot { it.isCommunityPlaylistsSection() }.orEmpty()
 
-        val allSongsFromApi = state.data?.flatMap { it.items }?.filterIsInstance<SongItem>()?.distinctBy { it.id }.orEmpty()
+        val allSongsFromApi = sections.flatMap { it.items }.filterIsInstance<SongItem>().distinctBy { it.id }
         val fallbackSongs = allSongsFromApi.filterNot { it.isVideoSong }
         val fallbackVideos = allSongsFromApi.filter { it.isVideoSong }
-        
-        val mostPlayedSongs = HomeState.mostPlayedSongsItems.ifEmpty { fallbackSongs.take(12) }
+
+        val newReleaseSongItems =
+            sections
+                .mapNotNull { section ->
+                    val browseId = section.browseId
+                    if (browseId?.startsWith("FEmusic_new_releases") == true && !browseId.endsWith("_videos")) section else null
+                }
+                .orEmpty()
+                .flatMap { it.items }
+                .filterLocalizedAudioReleases()
+                .filterIsInstance<SongItem>()
 
         addShelf(
-            key = "most_played_songs",
-            title = mostPlayedSongsTitle,
-            items = mostPlayedSongs,
+            key = "keep_listening",
+            title = listenAgainTitle,
+            items = state.keepListening,
             style = HomeShelfStyle.SPEED_DIAL,
-            rows = 1,
+            rows = 2,
         )
 
-        val quickPicksItemsTemp = state.quickPicks.filter { it.id !in mostPlayedSongs.map { song -> song.id } }
-        val quickPicksItems = quickPicksItemsTemp.ifEmpty { 
-            fallbackSongs.filter { it.id !in mostPlayedSongs.map { song -> song.id } }.take(12) 
+        addShelf(
+            key = "forgotten_favorites",
+            title = forgottenFavoritesTitle,
+            items = state.forgottenFavorites,
+            style = HomeShelfStyle.SPEED_DIAL,
+            rows = 2,
+        )
+
+        if (state.quickPicks.isNotEmpty()) {
+            addShelf(
+                key = "quick_picks",
+                title = quickPicksTitle,
+                items = state.quickPicks,
+                style = HomeShelfStyle.SPEED_DIAL,
+                rows = 1,
+            )
         }
-        
-        addShelf(
-            key = "quick_picks",
-            title = quickPicksTitle,
-            items = quickPicksItems,
-            style = HomeShelfStyle.SPEED_DIAL,
-            rows = 1,
-        )
+
+        if (newReleaseSongItems.isNotEmpty()) {
+            add(
+                HomeShelf(
+                    key = "new_releases",
+                    title = newReleasesTitle,
+                    items = newReleaseSongItems,
+                    style = HomeShelfStyle.CAROUSEL,
+                ),
+            )
+        }
 
         addShelf(
             key = "most_viewed_videos",
             title = mostViewedVideosTitle,
             items = HomeState.mostViewedVideosItems.ifEmpty { fallbackVideos },
             style = HomeShelfStyle.SPEED_DIAL,
+            rows = 2,
         )
 
-        val communitySections = state.data?.filter { it.browseId?.startsWith("FEmusic_community") == true }.orEmpty()
-        val userPlaylistItems = if (com.metrolist.desktop.state.AuthState.isSignedIn) {
-            state.userPlaylists.map {
-                PlaylistItem(id = it.id, title = it.name, thumbnail = it.thumbnailUrl, author = it.author, songCount = it.songCount?.toString())
+        val chartsSections = sections.filter { it.browseId?.startsWith("FEmusic_charts") == true }
+        chartsSections.forEach { chartSection ->
+            val chartItems = chartSection.items
+            if (chartItems.isNotEmpty()) {
+                addShelf(
+                    key = "charts_${chartSection.browseId ?: chartSection.title}",
+                    title = chartSection.title,
+                    items = chartItems,
+                    style = HomeShelfStyle.CAROUSEL,
+                    rows = 1,
+                    section = chartSection,
+                )
             }
-        } else {
-            emptyList()
         }
-        val extraPlaylists = state.recapPlaylists + userPlaylistItems
-        val nonCommunitySections = state.data?.filterNot { it.browseId?.startsWith("FEmusic_community") == true }.orEmpty()
-        val allPlaylists: List<YTItem> = (nonCommunitySections.flatMap { it.items }.filterIsInstance<PlaylistItem>() + extraPlaylists)
-            .distinctBy { it.id }
-            .take(8)
 
-        if (allPlaylists.isNotEmpty()) {
+        if (chartsSections.isEmpty() && state.trending.isNotEmpty()) {
             addShelf(
-                key = "artist_playlists_all",
-                title = artistPlaylistsTitle,
-                items = allPlaylists,
+                key = "charts_trending",
+                title = chartsTitle,
+                items = state.trending,
                 style = HomeShelfStyle.CAROUSEL,
                 rows = 1,
             )
         }
 
-        val allAlbumItems = (state.data?.flatMap { it.items }?.filterIsInstance<AlbumItem>().orEmpty() + state.newReleases)
-            .distinctBy { it.id }
-
-        if (allAlbumItems.isNotEmpty()) {
+        if (state.albumCharts.isNotEmpty()) {
             addShelf(
-                key = "albums_all",
-                title = albumsTitle,
-                items = allAlbumItems,
+                key = "album_charts",
+                title = albumChartsTitle,
+                items = state.albumCharts,
+                style = HomeShelfStyle.ALBUM_CAROUSEL,
+            )
+        }
+
+        if (state.communityPlaylist.isNotEmpty()) {
+            addShelf(
+                key = "editorial_playlists",
+                title = editorialPlaylistsTitle,
+                items = state.communityPlaylist,
                 style = HomeShelfStyle.CAROUSEL,
-                rows = 1,
             )
         }
 
-        val moodSections = state.data?.filter { it.browseId?.startsWith("FEmusic_moods_and_genres") == true }.orEmpty()
-        val allMoodItems = moodSections.flatMap { it.items }.distinctBy { it.id + (it as? BrowseItem)?.params.orEmpty() }
-        val excludeBrowseIds = (communitySections + moodSections).mapNotNull { it.browseId }.toSet()
-        val allUsedItems = (mostPlayedSongs + quickPicksItems + HomeState.mostViewedVideosItems + allPlaylists + allAlbumItems + allMoodItems).toSet()
-
-        if (com.metrolist.desktop.state.AuthState.isSignedIn) {
+        if (state.recapPlaylists.isNotEmpty()) {
             addShelf(
-                "user_library",
-                libraryTitle,
-                userPlaylistItems,
-                HomeShelfStyle.CAROUSEL,
-                null,
-                browse("FEmusic_library_landing"),
+                key = "recap_playlists",
+                title = recapPlaylistsTitle,
+                items = state.recapPlaylists,
+                style = HomeShelfStyle.CAROUSEL,
             )
         }
 
-        if (allMoodItems.isNotEmpty()) {
-            addShelf(
-                key = "moods_all",
-                title = moodSections.firstOrNull()?.title ?: moodsAndGenresTitle,
-                items = allMoodItems,
-                style = HomeShelfStyle.MOOD_AND_GENRES,
-                rows = null,
-                section = moodSections.firstOrNull(),
-            )
-        }
-
-        state.data
-            ?.filter { Settings.shared.shouldShowHomeSection(it.title) }
-            ?.filter { it.browseId !in excludeBrowseIds }
-            ?.filterNot { section -> 
-                (section.items.isNotEmpty() && section.items.all { it in allUsedItems }) ||
-                (section.title.contains("video", ignoreCase = true))
+        val liveSections = sections.filter { it.browseId?.startsWith("FEmusic_live") == true }
+        liveSections.forEach { liveSection ->
+            val liveItems = liveSection.items
+            if (liveItems.isNotEmpty()) {
+                addShelf(
+                    key = "live_${liveSection.browseId ?: liveSection.title}",
+                    title = liveSection.title,
+                    items = liveItems,
+                    style = HomeShelfStyle.SONG_GRID,
+                    rows = 1,
+                    section = liveSection,
+                )
             }
-            ?.forEachIndexed { index, section ->
+        }
+
+        if (state.similarRecommendations.isNotEmpty()) {
+            state.similarRecommendations.forEachIndexed { index, recommendation ->
+                val artistLabel = "$similarToTitle ${recommendation.artist.title}"
+                addShelf(
+                    key = "similar_${recommendation.artist.id}_$index",
+                    title = artistLabel,
+                    items = recommendation.items,
+                    style = HomeShelfStyle.SONG_GRID,
+                )
+            }
+        }
+
+        if (state.podcasts.isNotEmpty()) {
+            addShelf(
+                key = "podcasts",
+                title = podcastsForYouTitle,
+                items = state.podcasts,
+                style = HomeShelfStyle.SONG_GRID,
+            )
+        }
+
+        state.sections
+            .filter { Settings.shared.shouldShowHomeSection(it.title) }
+            .filterNot { section ->
+                section.browseId?.startsWith("FEmusic_charts") == true ||
+                    section.browseId?.startsWith("FEmusic_moods_and_genres") == true ||
+                    section.browseId?.startsWith("FEmusic_new_releases") == true ||
+                    section.browseId?.startsWith("FEmusic_live") == true ||
+                    section.browseId?.startsWith("FEmusic_trending") == true ||
+                    section.browseId?.startsWith("FEmusic_community") == true ||
+                    section.browseId?.startsWith("FEmusic_immersive") == true ||
+                    section.browseId?.startsWith("FEmusic_listening_review") == true ||
+                    section.browseId?.startsWith("FEmusic_library") == true ||
+                    section.browseId?.startsWith("FEmusic_quickpicks") == true ||
+                    section.browseId?.startsWith("FEmusic_listen_again") == true ||
+                    section.browseId?.startsWith("FEmusic_forgotten_favorites") == true ||
+                    section.browseId?.startsWith("FEmusic_similar") == true ||
+                    section.items.all { it is PlaylistItem } ||
+                    section.title.isBlank() ||
+                    section.title.equals("Tracks", ignoreCase = true)
+            }
+            .forEachIndexed { index, section ->
                 addShelf(
                     key = "section_${section.browseId ?: section.title}_$index",
-                    title = section.title,
+                    title = localizedHomeSectionTitle(section, libraryTitle),
                     items = section.items,
-                    style =
-                        if (section.browseId?.startsWith("FEmusic_moods_and_genres") == true && section.items.any { it is BrowseItem }) {
-                            HomeShelfStyle.MOOD_AND_GENRES
-                        } else if (section.isListStyle || section.items.all { it is SongItem }) {
-                            HomeShelfStyle.SONG_GRID
-                        } else {
-                            HomeShelfStyle.CAROUSEL
-                        },
+                    style = HomeShelfStyle.SONG_GRID,
                     rows = null,
                     section = section,
                 )
             }
+
+        val allMoodItems = state.moodsAndGenres.map { genre ->
+            BrowseItem(id = genre.id, title = genre.name, thumbnail = genre.thumbnail, params = genre.params)
+        }
+        if (allMoodItems.isNotEmpty()) {
+            addShelf(
+                key = "moods_all",
+                title = moodsAndGenresTitle,
+                items = allMoodItems,
+                style = HomeShelfStyle.MOOD_AND_GENRES,
+                rows = null,
+                section = sections.firstOrNull { it.browseId?.startsWith("FEmusic_moods_and_genres") == true },
+            )
+        }
+    }
+
+private fun localizedHomeSectionTitle(
+    section: HomeSection,
+    libraryTitle: String,
+): String =
+    when {
+        section.browseId?.startsWith("FEmusic_library_landing") == true -> libraryTitle
+        else -> section.title
+    }
+
+/**
+ * The home "community playlists" carousel carries no browseId (unlike every other home section),
+ * so it is recognized structurally: a section of only user-created (VLPL) playlists.
+ */
+private fun HomeSection.isCommunityPlaylistsSection(): Boolean =
+    browseId == null &&
+        items.isNotEmpty() &&
+        items.all { it is PlaylistItem && it.id.startsWith("VLPL") }
+
+private fun YTItem.homeDedupKey(): String =
+    when (this) {
+        is SongItem -> trackDedupKey()
+        is BrowseItem -> "browse:${id}:${params.orEmpty()}"
+        else -> "item:$id"
     }
 
 @Composable
@@ -401,15 +545,14 @@ private fun SpeedDialSection(
 ) {
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val gridState = HomeState.rememberGridState(gridKey)
-    val scope = rememberCoroutineScope()
     NavigationTitleWithCarousel(
         title = title,
         onPrevious = {
-            scope.launch { gridState.animateScrollToItem((gridState.firstVisibleItemIndex - rows * 2).coerceAtLeast(0)) }
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex - rows * 2).coerceAtLeast(0))
         },
         onNext = {
-            scope.launch { gridState.animateScrollToItem((gridState.firstVisibleItemIndex + rows * 2).coerceAtMost(items.lastIndex)) }
-        }
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex + rows * 2).coerceAtMost(items.lastIndex))
+        },
     )
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
@@ -442,12 +585,15 @@ private fun SpeedDialItem(
                 (item is AlbumItem && item.id == PlaylistAlbumState.selectedAlbumId)
         }
 
+    val moveEarlierLabel = stringResource(Res.string.move_earlier)
+    val moveLaterLabel = stringResource(Res.string.move_later)
+    val itemOptionsLabel = stringResource(Res.string.item_options)
     val reorderActions =
         if (pinnedIndex >= 0) {
             listOf(
                 PlayerMenuAction(
                     MetrolistIcons.Default.ChevronLeft,
-                    "Move earlier",
+                    moveEarlierLabel,
                     enabled = pinnedIndex > 0,
                 ) {
                     HomeState.moveSpeedDialItemEarlier(item.id)
@@ -455,7 +601,7 @@ private fun SpeedDialItem(
                 },
                 PlayerMenuAction(
                     MetrolistIcons.Default.ChevronRight,
-                    "Move later",
+                    moveLaterLabel,
                     enabled = pinnedIndex < pinnedIds.lastIndex,
                 ) {
                     HomeState.moveSpeedDialItemLater(item.id)
@@ -524,7 +670,7 @@ private fun SpeedDialItem(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = "Video picks options",
+                        contentDescription = itemOptionsLabel,
                         tint = Color.White,
                     )
                 }
@@ -608,7 +754,7 @@ private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 MetrolistIcons.Filled.PushPin,
-                contentDescription = "Pinned to Video picks",
+                contentDescription = stringResource(Res.string.pinned_to_video_picks),
                 modifier = Modifier.size(15.dp),
             )
         }
@@ -621,8 +767,7 @@ private fun CarouselSection(
     colorScheme: ColorScheme,
     index: Int,
 ) {
-    val scope = rememberCoroutineScope()
-    val rowsCount = shelf.rows ?: 1
+    val rowsCount = shelf.rows ?: 2
     val gridState = HomeState.rememberGridState("carousel_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
@@ -633,10 +778,10 @@ private fun CarouselSection(
                 { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
             },
         onPrevious = {
-            scope.launch { gridState.animateScrollToItem((gridState.firstVisibleItemIndex - rowsCount * 2).coerceAtLeast(0)) }
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex - rowsCount * 2).coerceAtLeast(0))
         },
         onNext = {
-            scope.launch { gridState.animateScrollToItem((gridState.firstVisibleItemIndex + rowsCount * 2).coerceAtMost(shelf.items.lastIndex)) }
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex + rowsCount * 2).coerceAtMost(shelf.items.lastIndex))
         },
     )
 
@@ -657,7 +802,7 @@ private fun CarouselSection(
                     Modifier
                         .width(160.dp)
                         .bringIntoViewRequester(bringIntoViewRequester)
-                        .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
+                        .onFocusChanged { if (it.hasFocus) {} },
                 imageShape = RoundedCornerShape(12.dp),
             ) { openHomeItem(item, songs) }
         }
@@ -675,7 +820,6 @@ private fun SongsGridSection(
     val state = HomeState.rememberGridState("grid_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
-    val scope = rememberCoroutineScope()
     NavigationTitleWithCarousel(
         title = shelf.title,
         onClick =
@@ -683,10 +827,10 @@ private fun SongsGridSection(
                 { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
             },
         onPrevious = {
-            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex - rows * 2).coerceAtLeast(0)) }
+            state.animateScrollToItem((state.firstVisibleItemIndex - rows * 2).coerceAtLeast(0))
         },
         onNext = {
-            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex + rows * 2).coerceAtMost(shelf.items.lastIndex)) }
+            state.animateScrollToItem((state.firstVisibleItemIndex + rows * 2).coerceAtMost(shelf.items.lastIndex))
         },
     )
     LazyHorizontalGrid(
@@ -715,7 +859,6 @@ private fun MoodAndGenresSection(
     val browseItems = remember(shelf.items) { shelf.items.filterIsInstance<BrowseItem>() }
     val state = HomeState.rememberGridState("mood_${shelf.key}_$index")
 
-    val scope = rememberCoroutineScope()
     NavigationTitleWithCarousel(
         title = shelf.title,
         onClick =
@@ -723,10 +866,10 @@ private fun MoodAndGenresSection(
                 { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
             },
         onPrevious = {
-            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex - 8).coerceAtLeast(0)) }
+            state.animateScrollToItem((state.firstVisibleItemIndex - 8).coerceAtLeast(0))
         },
         onNext = {
-            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex + 8).coerceAtMost(browseItems.lastIndex)) }
+            state.animateScrollToItem((state.firstVisibleItemIndex + 8).coerceAtMost(browseItems.lastIndex))
         },
     )
 
@@ -789,6 +932,75 @@ private fun MoodAndGenresSection(
                     )
                 }
             }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun SongListSection(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
+    val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
+
+    NavigationTitle(title = shelf.title)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        shelf.items.take(10).forEach { item ->
+            Box(Modifier.fillMaxWidth()) {
+                YTListItem(item, colorScheme) { openHomeItem(item, songs) }
+            }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun AlbumCarouselSection(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
+    val gridState = HomeState.rememberGridState("album_${shelf.key}_$index")
+
+    NavigationTitleWithCarousel(
+        title = shelf.title,
+        onClick =
+            shelf.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
+            },
+        onPrevious = {
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex - 2).coerceAtLeast(0))
+        },
+        onNext = {
+            gridState.animateScrollToItem((gridState.firstVisibleItemIndex + 2).coerceAtMost(shelf.items.lastIndex))
+        },
+    )
+
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(2),
+        state = gridState,
+        modifier = Modifier.fillMaxWidth().height(328.dp).horizontalWheelScroll(gridState),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = 32.dp),
+    ) {
+        gridItemsIndexed(shelf.items, key = { itemIndex, item -> "${shelf.key}_${item.id}_$itemIndex" }) { _, item ->
+            val bringIntoViewRequester = remember { BringIntoViewRequester() }
+            YTGridItem(
+                item = item,
+                colorScheme = colorScheme,
+                modifier =
+                    Modifier
+                        .width(160.dp)
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .onFocusChanged { if (it.hasFocus) {} },
+                imageShape = RoundedCornerShape(12.dp),
+            ) { openHomeItem(item, emptyList()) }
         }
     }
     Spacer(Modifier.height(24.dp))

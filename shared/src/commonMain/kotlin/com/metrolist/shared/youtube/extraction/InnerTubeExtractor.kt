@@ -946,7 +946,7 @@ class InnerTubeExtractor(
         val headers = linkedMapOf<String, String>()
         headers["User-Agent"] = userAgent
         headers["Accept"] = "*/*"
-        headers["Accept-Language"] = "en-US,en;q=0.9"
+        headers["Accept-Language"] = "${innerTube.locale.hl}-${innerTube.locale.gl},${innerTube.locale.hl};q=0.9"
 
         when (clientName) {
             "WEB_REMIX" -> {

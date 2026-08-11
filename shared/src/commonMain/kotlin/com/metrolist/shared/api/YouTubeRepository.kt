@@ -65,8 +65,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-private val YEAR_REGEX = Regex("\\d{4}")
-
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
     artistName: String,
@@ -177,6 +175,7 @@ class YouTubeRepository(
         private const val MAX_UPLOAD_BYTES = 314_572_800
         private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
         private const val PLAYLIST_EDIT_THROTTLE_MS = 500L
+        private const val MAX_PLAYLIST_SHELF_CONTINUATION_PAGES = 50
     }
 
     class PlaybackTrackingSession internal constructor(
@@ -441,6 +440,12 @@ class YouTubeRepository(
                 ?.get("sectionListRenderer")
                 ?.jsonObject
             ?: contents?.sectionListRenderer
+            ?: contents
+                ?.twoColumnBrowseResultsRenderer
+                ?.get("secondaryContents")
+                ?.jsonObject
+                ?.get("sectionListRenderer")
+                ?.jsonObject
             ?: continuationContents?.sectionListContinuation
     }
 
@@ -917,13 +922,44 @@ class YouTubeRepository(
                     ).body<BrowseResponse>()
 
             val sections = mutableListOf<HomeSection>()
-            val sectionList = response.sectionListRenderer()
-            sectionList?.get("contents")?.jsonArray?.forEach { processShelfToSections(it.jsonObject, sections) }
+            val contents = response.contents
+            val primarySectionList =
+                contents
+                    ?.singleColumnBrowseResultsRenderer
+                    ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
+                    ?.get("tabRenderer")
+                    ?.jsonObject
+                    ?.get("content")
+                    ?.jsonObject
+                    ?.get("sectionListRenderer")
+                    ?.jsonObject
+                    ?: contents
+                        ?.twoColumnBrowseResultsRenderer
+                        ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
+                        ?.get("tabRenderer")
+                        ?.jsonObject
+                        ?.get("content")
+                        ?.jsonObject
+                        ?.get("sectionListRenderer")
+                        ?.jsonObject
+                    ?: contents?.sectionListRenderer
+            val secondarySectionList =
+                contents
+                    ?.twoColumnBrowseResultsRenderer
+                    ?.get("secondaryContents")
+                    ?.jsonObject
+                    ?.get("sectionListRenderer")
+                    ?.jsonObject
+            listOfNotNull(primarySectionList, secondarySectionList)
+                .distinct()
+                .forEach { sectionList ->
+                    sectionList["contents"]?.jsonArray?.forEach { processBrowseSection(it.jsonObject, sections) }
+                }
 
             BrowsePageData(
                 title = title ?: response.pageTitle(),
                 sections = BlockedContent.filterSections(sections),
-                continuation = sectionList?.continuationToken(),
+                continuation = primarySectionList?.continuationToken() ?: secondarySectionList?.continuationToken(),
             )
         } catch (e: CancellationException) {
             throw e
@@ -931,6 +967,116 @@ class YouTubeRepository(
             YtLogger.e(TAG, "getBrowsePageData failed for $browseId: ${e.message}", e)
             BrowsePageData(title = title)
         }
+
+    /**
+     * Processes one top-level browse section. List-style shelves (playlist/song lists) follow their own
+     * continuation so mixes whose first page holds no tracks still get populated.
+     */
+    private suspend fun processBrowseSection(
+        sectionElement: JsonObject,
+        sections: MutableList<HomeSection>,
+    ) {
+        val itemSection = sectionElement["itemSectionRenderer"]?.jsonObject
+        if (itemSection != null) {
+            itemSection["contents"]?.jsonArray?.forEach { processBrowseSection(it.jsonObject, sections) }
+            return
+        }
+
+        val isListStyle = sectionElement.containsKey("musicShelfRenderer") || sectionElement.containsKey("musicPlaylistShelfRenderer")
+        if (!isListStyle) {
+            processShelfToSections(sectionElement, sections)
+            return
+        }
+
+        val shelf =
+            sectionElement["musicShelfRenderer"]?.jsonObject
+                ?: sectionElement["musicPlaylistShelfRenderer"]?.jsonObject
+                ?: return
+
+        val title = shelf["title"]?.jsonObject.runText() ?: "Tracks"
+        val subtitle =
+            shelf["header"]
+                ?.jsonObject
+                ?.get("musicCarouselShelfBasicHeaderRenderer")
+                ?.jsonObject
+                ?.get("strapline")
+                ?.jsonObject
+                .runText()
+        val endpoint = shelf.shelfNavigationEndpoint()
+        val browseId = endpoint.browseId()
+        val sectionParams = endpoint.browseParams()
+
+        val items = mutableListOf<YTItem>()
+        (shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray)?.forEach { element ->
+            val itemObj = element.jsonObject
+            parseItem(
+                itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                    ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                    ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
+                    ?: itemObj,
+            )?.let(items::add)
+        }
+        items += loadListShelfContinuationItems(shelf.continuationToken())
+
+        if (items.isNotEmpty()) {
+            sections.add(HomeSection(title, items, subtitle, browseId, sectionParams, isListStyle = true))
+        }
+    }
+
+    /**
+     * Follows a list shelf's pagination so playlists served with empty first pages (tracks behind a
+     * continuation) are fully populated.
+     */
+    private suspend fun loadListShelfContinuationItems(initialToken: String?): List<YTItem> {
+        val allItems = mutableListOf<YTItem>()
+        var token = initialToken.normalizedContinuation()
+        val seen = mutableSetOf<String>()
+        var requests = 0
+        while (token != null && seen.add(token) && requests < MAX_PLAYLIST_SHELF_CONTINUATION_PAGES) {
+            requests++
+            val nextToken =
+                runCatching {
+                    val contResponse =
+                        innerTube
+                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = false)
+                            .body<BrowseResponse>()
+                    val pageItems = mutableListOf<YTItem>()
+                    var next: String? = null
+                    contResponse.continuationContents?.let { cont ->
+                        val contShelf =
+                            cont.musicPlaylistShelfContinuation
+                                ?: cont.musicShelfContinuation
+                                ?: cont.gridContinuation
+                        if (contShelf != null) {
+                            (contShelf["contents"]?.jsonArray ?: contShelf["items"]?.jsonArray)?.forEach { element ->
+                                parseItem(element.jsonObject)?.let(pageItems::add)
+                            }
+                            next = contShelf.continuationToken()
+                        } else {
+                            next = cont.sectionListContinuation?.findContinuationToken()
+                        }
+                    }
+                    listOfNotNull(contResponse.onResponseReceivedActions, contResponse.onResponseReceivedCommands, contResponse.onResponseReceivedEndpoints)
+                        .forEach { actions ->
+                            actions.forEach { element ->
+                                val action = element.jsonObject
+                                val continuationItems =
+                                    action["appendContinuationItemsAction"]?.jsonObject?.get("continuationItems")?.jsonArray
+                                        ?: action["reloadContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
+                                        ?: action["appendContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
+                                if (continuationItems != null) {
+                                    continuationItems.forEach { item -> parseItem(item.jsonObject)?.let(pageItems::add) }
+                                    next = continuationItems.findContinuationToken() ?: next
+                                }
+                            }
+                        }
+                    allItems += pageItems
+                    next
+                }.getOrNull()
+            token = nextToken
+        }
+        return allItems
+    }
 
     suspend fun getHomeSectionsContinuation(token: String): Pair<List<HomeSection>, String?> =
         try {
@@ -952,12 +1098,80 @@ class YouTubeRepository(
                     ?.get("continuation")
                     ?.jsonPrimitive
                     ?.contentOrNull
-            BlockedContent.filterSections(sections) to next
+
+            sections.map { section ->
+                if (section.continuation != null) {
+                    val extraItems = loadShelfContinuationItems(section.continuation)
+                    if (extraItems.isNotEmpty()) {
+                        section.copy(items = section.items + extraItems, continuation = null)
+                    } else {
+                        section.copy(continuation = null)
+                    }
+                } else {
+                    section
+                }
+            }.let { filledSections ->
+                BlockedContent.filterSections(filledSections) to next
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             emptyList<HomeSection>() to null
         }
+
+    private suspend fun loadShelfContinuationItems(initialToken: String): List<YTItem> {
+        val allItems = mutableListOf<YTItem>()
+        var token = initialToken.normalizedContinuation()
+        val seen = mutableSetOf<String>()
+        var requests = 0
+        while (token != null && seen.add(token) && requests < 4) {
+            requests++
+            val nextToken =
+                runCatching {
+                    val contResponse =
+                        innerTube
+                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = true)
+                            .body<BrowseResponse>()
+                    val pageItems = mutableListOf<YTItem>()
+                    var next: String? = null
+                    contResponse.continuationContents?.let { cont ->
+                        val contShelf =
+                            cont.musicPlaylistShelfContinuation
+                                ?: cont.musicShelfContinuation
+                                ?: cont.gridContinuation
+                        if (contShelf != null) {
+                            (contShelf["contents"]?.jsonArray ?: contShelf["items"]?.jsonArray)?.forEach { element ->
+                                parseItem(element.jsonObject)?.let(pageItems::add)
+                            }
+                            next = contShelf.continuationToken()
+                        } else {
+                            next = cont.sectionListContinuation?.findContinuationToken()
+                        }
+                    }
+                    listOfNotNull(
+                        contResponse.onResponseReceivedActions,
+                        contResponse.onResponseReceivedCommands,
+                        contResponse.onResponseReceivedEndpoints,
+                    ).forEach { actions ->
+                        actions.forEach { element ->
+                            val action = element.jsonObject
+                            val continuationItems =
+                                action["appendContinuationItemsAction"]?.jsonObject?.get("continuationItems")?.jsonArray
+                                    ?: action["reloadContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
+                                    ?: action["appendContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
+                            if (continuationItems != null) {
+                                continuationItems.forEach { item -> parseItem(item.jsonObject)?.let(pageItems::add) }
+                                next = continuationItems.findContinuationToken() ?: next
+                            }
+                        }
+                    }
+                    allItems += pageItems
+                    next
+                }.getOrNull()
+            token = nextToken
+        }
+        return allItems
+    }
 
     private fun processShelfToSections(
         shelfObj: JsonObject,
@@ -1015,6 +1229,7 @@ class YouTubeRepository(
             val sectionParams = endpoint.browseParams()
 
             val itemsArray = shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray
+            val shelfContinuation = itemsArray?.findContinuationToken()
             val items =
                 itemsArray?.mapNotNull { item ->
                     val itemObj = item.jsonObject
@@ -1043,6 +1258,7 @@ class YouTubeRepository(
                                 ?.contentOrNull
                                 ?.toIntOrNull()
                                 ?.let { it > 1 } == true,
+                        continuation = shelfContinuation,
                     ),
                 )
             }
@@ -1759,7 +1975,9 @@ class YouTubeRepository(
                         }
                     BranchingParsedPage(listOf(normalizedParsed), nextBranches)
                 }
-            check(continuationPages.complete) { "Playlist pagination ended before the final page" }
+            if (!continuationPages.complete) {
+                YtLogger.w(TAG, "Playlist pagination ended before the final page for $playlistId; returning ${continuationPages.items.size} partial items")
+            }
             continuationPages.items.forEach { continuationPage ->
                 continuationPage.sections.forEach { (key, items) ->
                     if (items.isNotEmpty()) {
@@ -2725,7 +2943,7 @@ class YouTubeRepository(
                                     ?: itemObj,
                             )?.let { items.add(it) }
                         }
-                        if (items.isNotEmpty()) {
+                        if (items.isNotEmpty() && !title.equals("Profiles", ignoreCase = true)) {
                             mergeSummary(summaries, title, items)
                         }
                         return@forEach
@@ -2757,7 +2975,9 @@ class YouTubeRepository(
                                 ?: contentObj,
                         )
                     if (ytItem != null) {
-                        allItems.add(ytItem to typeLabel)
+                        if (typeLabel != "Profile") {
+                            allItems.add(ytItem to typeLabel)
+                        }
                     }
                 }
             }
@@ -2780,7 +3000,7 @@ class YouTubeRepository(
             if (unlabeledItems.isNotEmpty()) {
                 groupItemsByType(unlabeledItems).forEach { mergeSummary(summaries, it.title, it.items) }
             }
-            val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast", "Profile")
+            val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast")
             val categoryTitles =
                 mapOf(
                     "Song" to "Songs",
@@ -2789,7 +3009,6 @@ class YouTubeRepository(
                     "Artist" to "Artists",
                     "Playlist" to "Playlists",
                     "Podcast" to "Podcasts",
-                    "Profile" to "Profiles",
                 )
             for (type in categoryOrder) {
                 val items = categoryItems.remove(type)

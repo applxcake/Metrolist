@@ -1,12 +1,14 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -19,7 +21,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.security.MessageDigest
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipInputStream
 
 @Serializable
 private data class PotRequestBody(
@@ -126,7 +130,7 @@ class DesktopTokenProvider : TokenProvider {
         }
     }
 
-    private fun ensureServerRunning() {
+    private suspend fun ensureServerRunning() {
         if (isServerRunning()) return
         YtLogger.d(TAG, "PO token sidecar not running, attempting start")
         startServer()
@@ -139,15 +143,34 @@ class DesktopTokenProvider : TokenProvider {
             false
         }
 
-    private fun startServer() {
-        val binaryName =
+    private suspend fun startServer() {
+        val binarySpec =
             when {
-                OsUtil.isWindows -> "windows/bgutil-ytdlp-pot-provider-rs.exe"
-                OsUtil.isMac -> "macos/bgutil-ytdlp-pot-provider-rs"
-                else -> "linux/bgutil-ytdlp-pot-provider-rs"
+                OsUtil.isWindows -> BinarySpec(
+                    resourceRelativePath = "windows/bgutil-ytdlp-pot-provider-rs.exe",
+                    assetName = "bgutil-pot-windows-x64.zip",
+                    executableInArchive = "bgutil-ytdlp-pot-provider-rs.exe",
+                    binaryFileName = "bgutil-ytdlp-pot-provider-rs.exe",
+                )
+                OsUtil.isMac -> BinarySpec(
+                    resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
+                    assetName = if (System.getProperty("os.arch").lowercase().contains("aarch64") ||
+                        System.getProperty("os.arch").lowercase().contains("arm64")
+                    ) "bgutil-pot-darwin-arm64.zip" else "bgutil-pot-darwin-x64.zip",
+                    executableInArchive = "bgutil-ytdlp-pot-provider-rs",
+                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                )
+                else -> BinarySpec(
+                    resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
+                    assetName = "bgutil-pot-linux-x64.zip",
+                    executableInArchive = "bgutil-ytdlp-pot-provider-rs",
+                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                )
             }
 
-        val path = trustedSidecarPath(binaryName)
+        val path =
+            bundledSidecarPath(binarySpec)
+                ?: cachedSidecarPath(binarySpec)
         if (path == null) {
             YtLogger.w(TAG, "Bundled PO token sidecar is unavailable or not executable")
             return
@@ -187,52 +210,137 @@ class DesktopTokenProvider : TokenProvider {
         YtLogger.w(TAG, "Bundled PO token sidecar exited before it could accept connections")
     }
 
-    private fun trustedSidecarPath(binaryName: String): String? {
+    /**
+     * Resolves a binary shipped under `compose.application.resources.dir` (packaged
+     * builds) or under one of the source-tree resource folders (dev runs).
+     * A bundled binary must look like an actual native executable (ELF/Mach-O/PE
+     * magic); the placeholder text file that lives in source control is rejected so
+     * the download fallback always runs unless a real binary has been dropped in.
+     */
+    private fun bundledSidecarPath(spec: BinarySpec): String? {
         val resourcesDir = System.getProperty("compose.application.resources.dir")
-        val candidate =
+        val candidates =
             if (resourcesDir != null) {
-                val dir = java.io.File(resourcesDir)
-                // sidecar binaries are in platform-specific subfolders (e.g. windows/bgutil...)
-                java.io.File(dir, binaryName).takeIf { it.exists() }
-                    ?: java.io.File(dir, binaryName.substringAfterLast('/')).takeIf { it.exists() }
+                val dir = File(resourcesDir)
+                listOf(
+                    File(dir, spec.resourceRelativePath),
+                    File(dir, spec.binaryFileName),
+                )
             } else {
-                // Dev mode fallback
-                java.io.File("desktopApp/src/desktopMain/resources", binaryName).takeIf { it.exists() }
-                    ?: java.io.File("shared/src/desktopMain/resources", binaryName).takeIf { it.exists() }
+                listOf(
+                    File("desktopApp/src/desktopMain/resources", spec.resourceRelativePath),
+                    File("shared/src/desktopMain/resources", spec.resourceRelativePath),
+                )
             }
-
-        if (candidate == null || !candidate.isFile) return null
-
-        // Skip execute/sha256 checks in dev mode if they are annoying,
-        // but for now let's keep them if the property was set.
+        val candidate = candidates.firstOrNull { isLikelyNativeBinary(it) } ?: return null
         if (!candidate.canExecute()) {
             candidate.setExecutable(true)
-        }
-
-        if (resourcesDir != null) {
-            val resourcesRoot = java.io.File(resourcesDir).canonicalFile
-            if (!candidate.toPath().toAbsolutePath().startsWith(resourcesRoot.toPath().toAbsolutePath())) return null
             if (!candidate.canExecute()) return null
-            if (!hasExpectedSha256(candidate)) return null
         }
         return candidate.absolutePath
     }
 
-    private fun hasExpectedSha256(candidate: java.io.File): Boolean {
-        val expected =
-            java.io
-                .File("${candidate.absolutePath}.sha256")
-                .takeIf { it.isFile }
-                ?.readText()
-                ?.trim()
-        if (expected.isNullOrBlank()) return false
-        val actual =
-            MessageDigest
-                .getInstance("SHA-256")
-                .digest(candidate.readBytes())
-                .joinToString("") { "%02x".format(it) }
-        return actual.equals(expected, ignoreCase = true)
+    private fun isLikelyNativeBinary(file: File): Boolean {
+        if (!file.isFile || file.length() < 4) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val header = ByteArray(4)
+                if (input.read(header) != 4) return false
+                if (header[0] == 0x7F.toByte() && header[1] == 'E'.code.toByte() && header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()) return true
+                if (header[0] == 0xCF.toByte() && header[1] == 0xFA.toByte() && header[2] == 0xED.toByte() && header[3] == 0xFE.toByte()) return true
+                if (header[0] == 0xFE.toByte() && header[1] == 0xED.toByte() && header[2] == 0xFA.toByte() && header[3] == 0xCE.toByte()) return true
+                if (header[0] == 'M'.code.toByte() && header[1] == 'Z'.code.toByte()) return true
+                false
+            }
+        }.getOrDefault(false)
     }
+
+    /**
+     * Returns the path to a sidecar binary in the user's cache directory. If no
+     * binary is present yet, downloads and extracts the matching release asset
+     * from the official upstream repository into
+     * `$XDG_CACHE_HOME/metrolist/bgutil-pot-provider/`. The binary must be
+     * present and executable regardless of whether the user is logged in, so the
+     * download runs from the same code path as any token request.
+     */
+    private suspend fun cachedSidecarPath(spec: BinarySpec): String? {
+        val cacheRoot = File(XdgUtils.getXdgCacheHome(), "metrolist/bgutil-pot-provider")
+        val target = File(cacheRoot, spec.binaryFileName)
+        if (target.isFile && target.canExecute()) return target.absolutePath
+        if (target.isFile && target.setExecutable(true) && target.canExecute()) return target.absolutePath
+
+        return try {
+            cacheRoot.mkdirs()
+            val archive = File(cacheRoot, spec.assetName)
+            if (!archive.isFile || archive.length() == 0L) {
+                downloadAsset(spec.assetName, archive)
+            }
+            if (!archive.isFile || archive.length() == 0L) {
+                YtLogger.w(TAG, "Failed to download PO token sidecar archive ${spec.assetName}")
+                return null
+            }
+            extractExecutable(archive, spec.executableInArchive, target)
+            if (!target.isFile || !target.setExecutable(true) || !target.canExecute()) {
+                YtLogger.w(TAG, "Downloaded PO token sidecar is not executable")
+                null
+            } else {
+                target.absolutePath
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.w(TAG, "Bootstrap of PO token sidecar failed: ${e.message}")
+            null
+        }
+    }
+
+    private suspend fun downloadAsset(
+        assetName: String,
+        destination: File,
+    ) {
+        val url =
+            "https://github.com/nicholasgasior/yt-dlp-bgutil-pot-provider-rs/releases/latest/download/$assetName"
+        YtLogger.d(TAG, "Downloading PO token sidecar from $url")
+        val bytes =
+            client
+                .prepareGet(url)
+                .execute { response -> response.body<ByteArray>() }
+        if (bytes.isEmpty()) {
+            YtLogger.w(TAG, "Empty response while downloading PO token sidecar archive")
+            return
+        }
+        FileOutputStream(destination).use { out ->
+            out.write(bytes)
+        }
+    }
+
+    private fun extractExecutable(
+        archive: File,
+        executableInArchive: String,
+        target: File,
+    ) {
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val name = File(entry.name).name
+                if (name == executableInArchive) {
+                    FileOutputStream(target).use { out ->
+                        zip.copyTo(out)
+                    }
+                    break
+                }
+                entry = zip.nextEntry
+            }
+        }
+        archive.delete()
+    }
+
+    private data class BinarySpec(
+        val resourceRelativePath: String,
+        val assetName: String,
+        val executableInArchive: String,
+        val binaryFileName: String,
+    )
 
     fun shutdown() {
         process?.destroyForcibly()

@@ -5,7 +5,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondOk
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,8 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InnerTubeSessionTest {
@@ -191,6 +195,66 @@ class InnerTubeSessionTest {
                 }
             jobs.awaitAll()
         }
+    }
+
+    @Test
+    fun browseSendsVisitorDataWhenRegionOverrideInactive() =
+        runBlocking {
+            val engine = MockEngine { respondOk() }
+            val innerTube = clientWithContentNegotiation(engine).also { it.visitorData = "visitor-data" }
+
+            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_new_releases")
+
+            val request = engine.requestHistory.single()
+            assertEquals("visitor-data", request.headers["X-Goog-Visitor-Id"])
+            val body = (request.body as io.ktor.http.content.TextContent).text
+            assertTrue(body.contains("\"visitorData\":\"visitor-data\""))
+        }
+
+    @Test
+    fun browseSuppressesVisitorDataWhenRegionOverrideActive() =
+        runBlocking {
+            val engine = MockEngine { respondOk() }
+            val innerTube =
+                clientWithContentNegotiation(engine).also {
+                    it.visitorData = "visitor-data"
+                    it.regionOverrideActive = true
+                }
+
+            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_new_releases")
+
+            val request = engine.requestHistory.single()
+            assertNull(request.headers["X-Goog-Visitor-Id"])
+            val body = (request.body as io.ktor.http.content.TextContent).text
+            assertTrue(body.contains("\"visitorData\":null"))
+            assertFalse(body.contains("visitor-data"))
+        }
+
+    @Test
+    fun searchSuppressesVisitorDataWhenRegionOverrideActive() =
+        runBlocking {
+            val engine = MockEngine { respondOk() }
+            val innerTube =
+                clientWithContentNegotiation(engine).also {
+                    it.visitorData = "visitor-data"
+                    it.regionOverrideActive = true
+                }
+
+            innerTube.search(YouTubeClient.WEB_REMIX, query = "test")
+
+            val request = engine.requestHistory.single()
+            assertNull(request.headers["X-Goog-Visitor-Id"])
+            val body = (request.body as io.ktor.http.content.TextContent).text
+            assertTrue(body.contains("\"visitorData\":null"))
+            assertFalse(body.contains("visitor-data"))
+        }
+
+    private fun clientWithContentNegotiation(engine: MockEngine): InnerTube {
+        val httpClient =
+            HttpClient(engine) {
+                install(ContentNegotiation) { json() }
+            }
+        return InnerTube(httpClient)
     }
 
     private fun serviceWorkerResponse(visitorData: String): String {

@@ -1,10 +1,8 @@
 package com.metrolist.desktop.state
 
-const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
-
 val LanguageCodeToName =
     mapOf(
-        "SYSTEM_DEFAULT" to "System Default",
+        "SYSTEM" to "System Default",
         "af" to "Afrikaans",
         "ar" to "العربية",
         "as" to "অসমীয়া",
@@ -74,7 +72,7 @@ val LanguageCodeToName =
 
 val CountryCodeToName =
     mapOf(
-        "SYSTEM_DEFAULT" to "System Default",
+        "SYSTEM" to "System Default",
         "AE" to "United Arab Emirates",
         "AR" to "Argentina",
         "AT" to "Austria",

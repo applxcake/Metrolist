@@ -3,6 +3,7 @@ package com.metrolist.shared.api.innertube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.withTimeout
@@ -60,6 +61,16 @@ class LiveYouTubeRepositorySmokeTest {
                 check("accountInfo") { !repository.getAccountInfo()?.name.isNullOrBlank() }
                 check("homePage") { repository.getHomePageData().sections.any { it.items.isNotEmpty() } }
                 check("browseMoodsAndGenres") { repository.getBrowsePageData("FEmusic_moods_and_genres").sections.isNotEmpty() }
+                check("browseMoodMix") {
+                    val moods = repository.getBrowsePageData("FEmusic_moods_and_genres")
+                    val mix =
+                        moods.sections
+                            .flatMap { it.items }
+                            .filterIsInstance<BrowseItem>()
+                            .firstOrNull()
+                            ?: return@check false
+                    repository.getBrowsePageData(mix.id, mix.params).sections.any { it.items.isNotEmpty() }
+                }
                 check("searchSummary") { repository.getSearchSummary(LiveInnerTubeSuite.SEARCH_QUERY).summaries.isNotEmpty() }
                 check("searchSuggestions") { repository.getSearchSuggestions("never gonna").queries.isNotEmpty() }
                 check("filteredSongSearch") {

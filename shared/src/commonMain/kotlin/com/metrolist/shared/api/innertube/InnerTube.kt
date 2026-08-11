@@ -2,6 +2,7 @@ package com.metrolist.shared.api.innertube
 
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
+import java.util.Locale
 import com.metrolist.shared.api.innertube.models.body.AccountMenuBody
 import com.metrolist.shared.api.innertube.models.body.AccountsListBody
 import com.metrolist.shared.api.innertube.models.body.Action
@@ -93,13 +94,14 @@ class InnerTube(
     }
 
     internal data class SessionSnapshot(
-        val locale: YouTubeLocale = YouTubeLocale(gl = "US", hl = "en"),
+        val locale: YouTubeLocale = systemYouTubeLocale(),
         val visitorData: String? = null,
         val dataSyncId: String? = null,
         val authUser: String = "0",
         val cookie: String? = null,
         val sapisid: String? = null,
         val useLoginForBrowse: Boolean = false,
+        val regionOverrideActive: Boolean = false,
         val generation: Long = 0,
     )
 
@@ -145,6 +147,10 @@ class InnerTube(
     var useLoginForBrowse: Boolean
         get() = session.load().useLoginForBrowse
         set(value) = updateSession { it.copy(useLoginForBrowse = value) }
+
+    var regionOverrideActive: Boolean
+        get() = session.load().regionOverrideActive
+        set(value) = updateSession { it.copy(regionOverrideActive = value) }
 
     private inline fun updateSession(transform: (SessionSnapshot) -> SessionSnapshot) {
         while (true) {
@@ -282,7 +288,8 @@ class InnerTube(
             append("X-Goog-AuthUser", session.authUser)
             append("Accept-Language", "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9")
             session.visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            session.cookie?.let { append(HttpHeaders.Cookie, it) }
+            val effectiveCookie = injectPrefCookie(session.cookie, session.locale.hl, session.locale.gl)
+            effectiveCookie?.let { append(HttpHeaders.Cookie, it) }
             sapisidAuthHeader(ORIGIN_MUSIC, session.sapisid)?.let { append(HttpHeaders.Authorization, it) }
         }
     }
@@ -315,16 +322,17 @@ class InnerTube(
                 "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9",
             )
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            if (setLogin && client.loginSupported) {
+            val effectiveCookie = injectPrefCookie(session.cookie, session.locale.hl, session.locale.gl)
+            effectiveCookie?.let { cookieValue ->
+                append(HttpHeaders.Cookie, cookieValue)
+            }
+            if (setLogin && client.loginSupported && !session.cookie.isNullOrBlank()) {
                 append("X-Goog-AuthUser", session.authUser)
-                session.cookie?.let { cookieValue ->
-                    append(HttpHeaders.Cookie, cookieValue)
-                    val sapisid = session.sapisid
-                    if (!sapisid.isNullOrBlank()) {
-                        val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
-                        val sapisidHash = sha1("$currentTime $sapisid $origin")
-                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
-                    }
+                val sapisid = session.sapisid
+                if (!sapisid.isNullOrBlank()) {
+                    val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
+                    val sapisidHash = sha1("$currentTime $sapisid $origin")
+                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                 }
             }
         }
@@ -406,15 +414,16 @@ class InnerTube(
     ): HttpResponse {
         val requestSession = sessionSnapshot()
         val setLoginForRequest = setLogin || requestSession.useLoginForBrowse
+        val visitorDataForRequest = requestSession.visitorData.takeUnless { requestSession.regionOverrideActive }
         return executeRequest(operation = "browse") {
             httpClient.post("browse") {
-                ytClient(client, requestSession, setLogin = setLoginForRequest)
+                ytClient(client, requestSession, setLogin = setLoginForRequest, visitorData = visitorDataForRequest)
                 setBody(
                     BrowseBody(
                         context =
                             client.toContext(
                                 requestSession.locale,
-                                requestSession.visitorData,
+                                visitorDataForRequest,
                                 if (setLoginForRequest) requestSession.dataSyncId else null,
                             ),
                         browseId = browseId,
@@ -632,15 +641,16 @@ class InnerTube(
         continuation: String? = null,
     ): HttpResponse {
         val requestSession = sessionSnapshot()
+        val visitorDataForRequest = requestSession.visitorData.takeUnless { requestSession.regionOverrideActive }
         return executeRequest(operation = "search") {
             httpClient.post("search") {
-                ytClient(client, requestSession, setLogin = requestSession.useLoginForBrowse)
+                ytClient(client, requestSession, setLogin = requestSession.useLoginForBrowse, visitorData = visitorDataForRequest)
                 setBody(
                     SearchBody(
                         context =
                             client.toContext(
                                 requestSession.locale,
-                                requestSession.visitorData,
+                                visitorDataForRequest,
                                 if (requestSession.useLoginForBrowse) requestSession.dataSyncId else null,
                             ),
                         query = query,
@@ -1191,3 +1201,32 @@ class InnerTubeHttpException(
     val operation: String,
     val status: HttpStatusCode,
 ) : IllegalStateException("$operation failed with HTTP ${status.value}")
+
+private fun systemYouTubeLocale(): YouTubeLocale {
+    val tag = Locale.getDefault().toLanguageTag()
+    val parts = tag.split("-")
+    val hl = parts.getOrElse(0) { "" }
+    val gl = parts.getOrElse(1) { "" }.uppercase()
+    return YouTubeLocale(gl = gl, hl = hl)
+}
+
+private fun injectPrefCookie(cookie: String?, hl: String, gl: String): String {
+    if (cookie.isNullOrBlank()) return "PREF=hl=$hl&gl=$gl"
+    val parts = cookie.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+    val prefParts = mutableListOf<String>()
+    val otherParts = mutableListOf<String>()
+    var foundPref = false
+    for (part in parts) {
+        if (part.startsWith("PREF=", ignoreCase = true)) {
+            foundPref = true
+            val prefValue = part.substringAfter("=")
+            prefValue.split("&").filterTo(prefParts) { !it.startsWith("hl=") && !it.startsWith("gl=") }
+        } else {
+            otherParts.add(part)
+        }
+    }
+    prefParts.add(0, "hl=$hl")
+    prefParts.add(1, "gl=$gl")
+    val newPref = "PREF=${prefParts.joinToString("&")}"
+    return (otherParts + newPref).joinToString("; ")
+}

@@ -457,7 +457,7 @@ class AnimatedArtworkService(
                         parameter("term", query)
                         parameter("entity", "song")
                         parameter("limit", 50)
-                        parameter("country", "US")
+                        parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
             val body = response.bodyAsText()
@@ -491,7 +491,7 @@ class AnimatedArtworkService(
                         parameter("id", artistId)
                         parameter("entity", "song")
                         parameter("limit", 200)
-                        parameter("country", "US")
+                        parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
             val body = response.bodyAsText()
@@ -523,7 +523,7 @@ class AnimatedArtworkService(
                         parameter("entity", "musicArtist")
                         parameter("attribute", "artistTerm")
                         parameter("limit", 3)
-                        parameter("country", "US")
+                        parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
             val body = response.bodyAsText()

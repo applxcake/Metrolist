@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.request.get
@@ -91,7 +92,7 @@ class PaxsenixLyricsProvider(
                 parameter("term", query)
                 parameter("types", "songs")
                 parameter("limit", 25)
-                parameter("l", "en-US")
+                parameter("l", "${GlobalYouTube.innerTube.locale.hl}-${GlobalYouTube.innerTube.locale.gl}")
                 parameter("platform", "web")
                 parameter("format[resources]", "map")
                 parameter("include[songs]", "artists")

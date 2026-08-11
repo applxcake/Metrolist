@@ -15,22 +15,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
-import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.trackDedupKey
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
+import com.metrolist.shared.viewmodels.UserPlaylist
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
@@ -43,13 +42,10 @@ import org.koin.core.context.GlobalContext
 
 object HomeState {
     private const val MAX_SCROLL_STATES = 32
-    private const val VIDEO_PICK_CANDIDATES = 20
-    private const val VIDEO_PICKS_LIMIT = 18
     private const val MOST_PLAYED_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
     private val homeViewModel = HomeViewModel(database, AppState.scope)
     private val libraryViewModel = LibraryViewModel(AppState.scope, database)
-    private val musicVideoResolver = MusicVideoResolver()
     private var mostPlayedSongsJob: Job? = null
     private var lastMostPlayedSongsSignature: String? = null
     var uiState by mutableStateOf(HomeViewModel.HomeUiState())
@@ -64,6 +60,8 @@ object HomeState {
     var homePageData by mutableStateOf(HomePageData())
     var selectedChip by mutableStateOf<Chip?>(null)
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+    var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())
+        private set
     private var unfilteredLibraryItems: List<YTItem> = emptyList()
     var isLibraryLoading by mutableStateOf(true)
         private set
@@ -76,6 +74,7 @@ object HomeState {
         AppState.scope.launch {
             homeViewModel.uiState.collect { state ->
                 uiState = state
+                userPlaylists = state.userPlaylists
                 homePageData =
                     HomePageData(
                         chips = state.chips,
@@ -87,7 +86,7 @@ object HomeState {
                 isLoadingMore = state.isLoadingMore
                 homeError = state.error
                 if (state.data != null) {
-                    val signature = state.speedDialItems.joinToString(",") { it.id }
+                    val signature = state.data.orEmpty().joinToString(",") { it.title }
                     if (signature != lastMostPlayedSongsSignature) {
                         lastMostPlayedSongsSignature = signature
                         refreshMostPlayedSongs()
@@ -136,51 +135,53 @@ object HomeState {
         mostPlayedSongsJob?.cancel()
         mostPlayedSongsJob =
             AppState.scope.launch {
-                val apiSongs = uiState.speedDialItems.filterIsInstance<SongItem>()
+                val sections = uiState.data.orEmpty()
+                val audioApiSongs = sections
+                    .filterNot { isVideoSection(it.browseId) }
+                    .flatMap { it.items }
+                    .filterIsInstance<SongItem>()
+                    .filterNot { it.isVideoSong }
+                    .distinctBy { it.id }
+                val videoApiSongs = sections
+                    .filter { isVideoSection(it.browseId) }
+                    .flatMap { it.items }
+                    .filterIsInstance<SongItem>()
+                    .filter { it.isVideoSong }
+                    .distinctBy { it.id }
                 val now = Clock.System.now().toEpochMilliseconds()
-                
+
                 database
                     .dao()
-                    .mostPlayedSongs(fromTimeStamp = now - MOST_PLAYED_WINDOW_MS, limit = VIDEO_PICK_CANDIDATES)
+                    .mostPlayedSongs(fromTimeStamp = now - MOST_PLAYED_WINDOW_MS, limit = Int.MAX_VALUE)
                     .collect { mostPlayed ->
                         val localSongs = BlockedContent.filterSongs(
                             mostPlayed.map { it.toSongItem() } + PlayerState.likedSongs
                         )
-                        
-                        val candidates = (apiSongs + localSongs)
-                            .filterNot { it.isPodcast }
-                            .distinctBy { it.id }
-                            .take(VIDEO_PICK_CANDIDATES)
-                            
-                        mostPlayedSongsItems = candidates.filterNot { it.isVideoSong }.take(VIDEO_PICKS_LIMIT)
+                        val localAudio = localSongs.filterNot { it.isVideoSong }
 
-                        val videoCandidates = candidates.filter { it.isVideoSong }.toMutableList()
-                        if (videoCandidates.size < VIDEO_PICKS_LIMIT) {
-                            val needed = VIDEO_PICKS_LIMIT - videoCandidates.size
-                            val extraVideos = candidates
-                                .filterNot { it.isVideoSong }
-                                .mapNotNull { resolveVideoForPick(it) }
-                                .take(needed)
-                            videoCandidates.addAll(extraVideos)
-                        }
-                        mostViewedVideosItems = videoCandidates.take(VIDEO_PICKS_LIMIT)
+                        val audioSongs = (localAudio + audioApiSongs)
+                            .distinctBy { it.id }
+                            .filterNot { it.isPodcast }
+
+                        mostPlayedSongsItems = audioSongs
+
+                        val audioKeys = audioSongs.mapTo(mutableSetOf()) { it.trackDedupKey() }
+                        val videoSongs = videoApiSongs
+                            .filterNot { it.trackDedupKey() in audioKeys }
+                            .toMutableList()
+                        videoSongs.addAll(
+                            localSongs
+                                .filter { it.isVideoSong }
+                                .filterNot { it.trackDedupKey() in audioKeys }
+                        )
+                        mostViewedVideosItems = videoSongs.distinctBy { it.id }
                     }
             }
     }
 
-    private suspend fun resolveVideoForPick(song: SongItem): SongItem? {
-        if (song.isVideoSong) return song
-        return when (val result = musicVideoResolver.resolveMusicVideo(song)) {
-            is MusicVideoResult.Found ->
-                song.copy(
-                    id = result.videoId,
-                    musicVideoType = MUSIC_VIDEO_TYPE_VIDEO,
-                    thumbnail = song.thumbnail,
-                )
-
-            else -> null
-        }
-    }
+    private fun isVideoSection(browseId: String?): Boolean =
+        browseId?.endsWith("_videos") == true ||
+            browseId?.startsWith("FEmusic_charts") == true
 
     @Composable
     fun rememberListState(key: String): LazyListState {

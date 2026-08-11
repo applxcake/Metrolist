@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,12 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +68,24 @@ import com.metrolist.shared.settings.catalog.CatalogTextResolver
 import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 import kotlin.math.roundToInt
+
+private fun applyContentChangeAndRefresh(
+    language: String? = null,
+    country: String? = null,
+) {
+    if (language != null) Settings.shared.contentLanguage = language
+    if (country != null) Settings.shared.contentCountry = country
+    val systemLocale = Locale.getDefault()
+    com.metrolist.shared.state.GlobalYouTube.applyContentRegion(
+        contentCountry = country ?: Settings.shared.contentCountry,
+        contentLanguage = language ?: Settings.shared.contentLanguage,
+        systemCountry = systemLocale.country,
+        systemLanguage = systemLocale.language,
+    )
+    HomeState.fetchHomeData()
+}
 
 @Composable
 fun ContentSettingsScreen(colorScheme: ColorScheme) {
@@ -105,7 +119,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     LanguageDialog(
                         onDismiss = { showLanguageDialog = false },
                         onSelect = {
-                            Settings.shared.contentLanguage = it
+                            applyContentChangeAndRefresh(language = it)
                             showLanguageDialog = false
                         },
                         title = "Default Content Language",
@@ -117,7 +131,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 var countryExpanded by remember { mutableStateOf(false) }
                 SettingsExpandableActionRow(
                     title = "Default content country",
-                    subtitle = if (Settings.shared.contentCountry == "SYSTEM") "System Default" else CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
+                    subtitle = if (Settings.shared.contentCountry == com.metrolist.shared.state.GlobalYouTube.SYSTEM) "System Default" else CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
                     colorScheme = colorScheme,
                     expanded = countryExpanded,
                     onToggle = { countryExpanded = !countryExpanded },
@@ -132,7 +146,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                 .semantics { selectableGroup() },
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val sortedCountries = listOf("SYSTEM" to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
+                        val sortedCountries = listOf(com.metrolist.shared.state.GlobalYouTube.SYSTEM to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
                         sortedCountries.forEach { (code, name) ->
                             Row(
                                 modifier =
@@ -140,30 +154,13 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
                                         .selectable(
-                                            selected = Settings.shared.contentCountry == code,
-                                            role = Role.RadioButton,
-                                            onClick = {
-                                                Settings.shared.contentCountry = code
-                                                val systemCountry = java.util.Locale.getDefault().country.takeIf { it.isNotBlank() } ?: "US"
-                                                val systemLanguage = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
-                                                
-                                                val resolvedGl = if (code == "SYSTEM") systemCountry else code
-                                                if (resolvedGl != Settings.shared.lastResolvedContentCountry) {
-                                                    Settings.shared.lastResolvedContentCountry = resolvedGl
-                                                    Settings.shared.visitorData = ""
-                                                    Settings.shared.lastHomePageJson = ""
-                                                    com.metrolist.shared.state.GlobalYouTube.innerTube.visitorData = ""
-                                                }
-
-                                                com.metrolist.shared.state.GlobalYouTube.updateLocale(
-                                                    com.metrolist.shared.api.innertube.models.YouTubeLocale(
-                                                        gl = resolvedGl,
-                                                        hl = if (Settings.shared.contentLanguage == "SYSTEM") systemLanguage else Settings.shared.contentLanguage,
-                                                    )
-                                                )
-                                                countryExpanded = false
-                                            },
-                                        ).padding(12.dp),
+                                        selected = Settings.shared.contentCountry == code,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            applyContentChangeAndRefresh(country = code)
+                                            countryExpanded = false
+                                        },
+                                    ).padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(

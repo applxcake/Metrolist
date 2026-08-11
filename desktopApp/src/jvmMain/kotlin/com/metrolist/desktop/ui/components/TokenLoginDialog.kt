@@ -77,6 +77,9 @@ fun TokenLoginDialog(
                 savedVisitorData,
                 savedDataSyncId,
                 savedAuthUser,
+                accountName = "",
+                accountEmail = "",
+                accountChannelHandle = "",
             )
         showToken = false
     }
@@ -106,9 +109,9 @@ fun TokenLoginDialog(
                         val parsedToken = parseToken(newValue)
                         val parsedCookie = parsedToken.cookie
                         cookie = parsedCookie
-                        visitorData = parsedToken.visitorData
-                        dataSyncId = parsedToken.dataSyncId
-                        authUser = parsedToken.authUser
+                        visitorData = parsedToken.visitorData.orEmpty()
+                        dataSyncId = parsedToken.dataSyncId.orEmpty()
+                        authUser = parsedToken.authUser.orEmpty()
 
                         if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                             errorMessage = Strings.token_login_error_parsed_missing_auth

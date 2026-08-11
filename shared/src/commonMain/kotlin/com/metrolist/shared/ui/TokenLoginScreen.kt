@@ -79,9 +79,9 @@ val AUTH_USER_REGEX =
 
 data class ParsedToken(
     val cookie: String,
-    val visitorData: String,
-    val dataSyncId: String,
-    val authUser: String,
+    val visitorData: String?,
+    val dataSyncId: String?,
+    val authUser: String?,
 )
 
 data class TokenLoginText(
@@ -218,19 +218,19 @@ fun parseToken(token: String): ParsedToken {
             .find(token)
             ?.groupValues
             ?.get(1)
-            ?.let(::sanitizeVisitorData) ?: ""
+            ?.let(::sanitizeVisitorData)
     val dataSyncId =
         DATASYNC_ID_REGEX
             .find(token)
             ?.groupValues
             ?.get(1)
-            ?.let(::sanitizeDataSyncId) ?: ""
+            ?.let(::sanitizeDataSyncId)
     val authUser =
         AUTH_USER_REGEX
             .find(token)
             ?.groupValues
             ?.get(1)
-            ?.let(::sanitizeAuthUser) ?: "0"
+            ?.let(::sanitizeAuthUser)
     return ParsedToken(cookie, visitorData, dataSyncId, authUser)
 }
 
@@ -238,10 +238,10 @@ fun buildTokenText(
     cookie: String,
     visitorData: String,
     dataSyncId: String,
-    authUser: String = "0",
-    accountName: String = "",
-    accountEmail: String = "",
-    accountChannelHandle: String = "",
+    authUser: String,
+    accountName: String,
+    accountEmail: String,
+    accountChannelHandle: String,
 ): String =
     buildList {
         val sanitizedCookie = sanitizeCookie(cookie)
@@ -366,9 +366,9 @@ fun TokenLoginScreen(
                             val parsedToken = parseToken(newValue)
                             val parsedCookie = parsedToken.cookie
                             cookie = parsedCookie
-                            visitorData = parsedToken.visitorData
-                            dataSyncId = parsedToken.dataSyncId
-                            authUser = parsedToken.authUser
+                            visitorData = parsedToken.visitorData.orEmpty()
+                            dataSyncId = parsedToken.dataSyncId.orEmpty()
+                            authUser = parsedToken.authUser.orEmpty()
 
                             if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                                 errorMessage = text.parsedCookieMissingAuthError

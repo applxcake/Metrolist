@@ -140,6 +140,7 @@ data class HomeSection(
     val isListStyle: Boolean = false,
     val isCategoryComponent: Boolean = false,
     val isMultiRow: Boolean = false,
+    val continuation: String? = null,
 )
 
 @Serializable
@@ -240,6 +241,10 @@ val SongItem.isVideoSong: Boolean
 val SongItem.isOfficialMusicVideo: Boolean
     get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
 
+/** Stable identity shared by an audio track and its music video (same title and artists). */
+fun SongItem.trackDedupKey(): String =
+    "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
+
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
     get() = if (isVideoSong && id.isNotBlank()) "https://i.ytimg.com/vi/$id/hqdefault.jpg" else thumbnail
@@ -298,6 +303,15 @@ fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
         this
     } else {
         this.filter { it !is SongItem || !it.isVideoSong }
+    }
+
+fun List<YTItem>.filterLocalizedAudioReleases(): List<YTItem> =
+    filter { item ->
+        when (item) {
+            is SongItem -> !item.isVideoSong
+            is AlbumItem -> true
+            else -> false
+        }
     }
 
 fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
