@@ -37,6 +37,7 @@ import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
+import com.metrolist.shared.constants.RememberWindowPositionKey
 import com.metrolist.shared.constants.SeekDurationSecondsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
@@ -395,6 +396,7 @@ class Settings(
 
     // Desktop-specific settings
     var enableSystemWindowFrame by preference(false)
+    var rememberWindowPosition by preference(RememberWindowPositionKey.name, true)
     var waylandDefaultFrameApplied by preference(false)
     var macDefaultFrameApplied by preference(false)
     var windowPlacement by preference("Floating")

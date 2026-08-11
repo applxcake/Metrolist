@@ -434,6 +434,7 @@ private fun saveWindowState(
     state: WindowState,
     placementBeforeFullscreen: WindowPlacement? = null,
 ) {
+    if (!Settings.shared.rememberWindowPosition) return
     val placement =
         if (state.placement == WindowPlacement.Fullscreen) {
             placementBeforeFullscreen ?: WindowPlacement.Floating
@@ -709,25 +710,30 @@ fun main() {
     }
 
     application {
+        val rememberPosition = Settings.shared.rememberWindowPosition
         val savedX = Settings.shared.windowX
         val savedY = Settings.shared.windowY
         val savedWidth = maxOf(1024, Settings.shared.savedWidth)
         val savedHeight = maxOf(680, Settings.shared.savedHeight)
 
         val targetScreenBounds: Rectangle? =
-            try {
-                val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                val screens = ge.screenDevices
-                var bounds: Rectangle? = null
-                for (screen in screens) {
-                    val b = screen.defaultConfiguration.bounds
-                    if (b.contains(savedX, savedY)) {
-                        bounds = b
-                        break
+            if (rememberPosition) {
+                try {
+                    val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    val screens = ge.screenDevices
+                    var bounds: Rectangle? = null
+                    for (screen in screens) {
+                        val b = screen.defaultConfiguration.bounds
+                        if (b.contains(savedX, savedY)) {
+                            bounds = b
+                            break
+                        }
                     }
+                    bounds
+                } catch (_: Exception) {
+                    null
                 }
-                bounds
-            } catch (_: Exception) {
+            } else {
                 null
             }
 
@@ -735,18 +741,32 @@ fun main() {
         val finalY = targetScreenBounds?.let { savedY } ?: 100
 
         val windowPlacement =
-            when (Settings.shared.windowPlacement) {
-                WindowPlacement.Floating.name -> WindowPlacement.Floating
-                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
-                else -> WindowPlacement.Maximized
+            if (rememberPosition) {
+                when (Settings.shared.windowPlacement) {
+                    WindowPlacement.Floating.name -> WindowPlacement.Floating
+                    WindowPlacement.Maximized.name -> WindowPlacement.Maximized
+                    else -> WindowPlacement.Maximized
+                }
+            } else {
+                WindowPlacement.Floating
             }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
 
         val windowState =
             rememberWindowState(
                 placement = windowPlacement,
-                position = WindowPosition(finalX.dp, finalY.dp),
-                size = DpSize(savedWidth.dp, savedHeight.dp),
+                position =
+                    if (rememberPosition && targetScreenBounds != null) {
+                        WindowPosition(finalX.dp, finalY.dp)
+                    } else {
+                        WindowPosition.PlatformDefault
+                    },
+                size =
+                    if (rememberPosition) {
+                        DpSize(savedWidth.dp, savedHeight.dp)
+                    } else {
+                        DpSize(1200.dp, 800.dp)
+                    },
             )
 
         val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
