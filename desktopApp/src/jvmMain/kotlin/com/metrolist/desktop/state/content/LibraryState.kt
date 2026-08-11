@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -95,9 +94,6 @@ object LibraryState {
     var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
     var isEditingSidebar by mutableStateOf(false)
 
-    // Sidebar playlist order/visibility
-    var playlistOrder by mutableStateOf(emptyList<String>())
-    var hiddenPlaylistIds by mutableStateOf(emptyList<String>())
     var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
         private set
 
@@ -135,36 +131,6 @@ object LibraryState {
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
         Settings.shared.sidebarNavItems = stringValue
-    }
-
-    // TODO: use room for these
-    private fun loadPlaylistOrder(): List<String> {
-        // val saved = Settings.shared.settings.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
-        // return saved.split(",").filter { it.isNotBlank() }
-        return emptyList()
-    }
-
-    private fun loadHiddenPlaylistIds(): Set<String> {
-        // val saved = Settings.shared.settings.getStringOrNull("HIDDEN_PLAYLIST_IDS") ?: return emptySet()
-        // return saved.split(",").filter { it.isNotBlank() }.toSet()
-        return emptySet()
-    }
-
-    fun savePlaylistOrder(ids: List<String>) {
-        // playlistOrder = ids
-        // Settings.shared.settings.putString("PLAYLIST_ORDER", ids.joinToString(","))
-    }
-
-    fun togglePlaylistVisibility(playlistId: String) {
-        val newSet = hiddenPlaylistIds.toMutableSet()
-        if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
-        hiddenPlaylistIds = newSet.toList()
-    }
-
-    fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {
-        if (playlistOrder.isEmpty()) return playlists
-        val orderMap = playlistOrder.withIndex().associate { (i, id) -> id to i }
-        return playlists.sortedWith(compareBy { orderMap[it.id] ?: Int.MAX_VALUE })
     }
 
     fun navigateToAutoPlaylist(type: String) {
