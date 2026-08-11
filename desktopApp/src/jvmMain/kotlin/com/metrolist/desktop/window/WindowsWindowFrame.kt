@@ -655,7 +655,7 @@ fun CaptionButton(
     modifier: Modifier = Modifier,
     isCloseButton: Boolean,
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = !MaterialTheme.colorScheme.isLight(),
 ) {
     var hovering by remember { mutableStateOf(false) }
     var pressing by remember { mutableStateOf(false) }
