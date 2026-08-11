@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class SignedOutPlaybackProbePlanTest {
     private val plans =
         SignedOutPlaybackProbePlanner.create(
-            providerKinds = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+            providerKinds = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
         )
 
     @Test
@@ -31,15 +31,7 @@ class SignedOutPlaybackProbePlanTest {
     }
 
     @Test
-    fun neverSubstitutesWebTokensForNativeAttestation() {
-        assertEquals(
-            SignedOutTokenStrategy.UNAVAILABLE_REQUIRED_PROVIDER,
-            plan("ANDROID_SABR").tokenStrategy,
-        )
-        assertEquals(
-            SignedOutTokenStrategy.UNAVAILABLE_REQUIRED_PROVIDER,
-            plan("IOS_SABR").tokenStrategy,
-        )
+    fun keepsAndroidVrTokenlessWhenNoNativeProviderExists() {
         assertEquals(
             SignedOutTokenStrategy.TOKENLESS,
             plan("ANDROID_VR_SABR").tokenStrategy,
@@ -53,10 +45,6 @@ class SignedOutPlaybackProbePlanTest {
         assertEquals(PoTokenBinding.VISITOR_DATA, simply.playerBinding)
         assertEquals(PoTokenBinding.VIDEO_ID, simply.gvsBinding)
 
-        val tv = plan("TVHTML5_SABR")
-        assertEquals(SignedOutTokenStrategy.OPTIONAL_FALLBACK, tv.tokenStrategy)
-        assertEquals(PoTokenBinding.VIDEO_ID, tv.playerBinding)
-        assertEquals(PoTokenBinding.VIDEO_ID, tv.gvsBinding)
     }
 
     private fun plan(id: String): SignedOutClientProbePlan = plans.single { it.manifest.id == id }

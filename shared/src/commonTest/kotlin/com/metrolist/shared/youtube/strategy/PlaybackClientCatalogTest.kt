@@ -33,7 +33,7 @@ class PlaybackClientCatalogTest {
         )
         assertTrue(PlaybackClientCatalog.manifests.any { it.lifecycle == ClientLifecycle.CANARY })
         assertTrue(PlaybackClientCatalog.manifests.any { it.lifecycle == ClientLifecycle.UNRELEASED })
-        assertTrue(PlaybackClientCatalog.options.count { it.client.useSabr } >= 8)
+        assertEquals(7, PlaybackClientCatalog.options.count { it.client.useSabr })
     }
 
     @Test
@@ -57,13 +57,22 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
+    fun webSabrReservesVideoBoundTokenForGvs() {
+        val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_SABR"))
+
+        assertEquals(PoTokenRequirement.NONE, manifest.poTokens.player.requirement)
+        assertEquals(PoTokenRequirement.REQUIRED, manifest.poTokens.gvs.requirement)
+        assertEquals(setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION), manifest.poTokens.gvs.providers)
+    }
+
+    @Test
     fun overrideSelectsOnlyRequestedClient() {
         val clients =
             ContentAwareFallbackStrategy().resolveClients(
-                ContentHints(playbackClientOverrideId = "ANDROID_SABR"),
+                ContentHints(playbackClientOverrideId = "ANDROID_VR_SABR"),
             )
 
-        assertEquals(listOf(YouTubeClient.ANDROID_SABR), clients)
+        assertEquals(listOf(YouTubeClient.ANDROID_VR_SABR), clients)
         assertTrue(clients.single().useSabr)
     }
 
@@ -83,23 +92,13 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun webBotGuardNeverUnlocksAndroidAttestationProfiles() {
-        val selection =
-            ContentAwareFallbackStrategy().selectClients(
-                ClientSelectionRequest(
-                    hints = ContentHints(playbackClientOverrideId = "ANDROID_SABR"),
-                    authenticated = false,
-                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD),
-                ),
-            )
+    fun catalogOmitsSabrProfilesBlockedByUnavailableNativeAttestation() {
+        val ids = PlaybackClientCatalog.manifests.map { it.id }.toSet()
 
-        assertTrue(selection.candidates.isEmpty())
-        assertTrue(
-            selection.rejected
-                .single()
-                .reasons
-                .any { "PO-token provider unavailable" in it },
-        )
+        assertTrue("ANDROID_SABR" !in ids)
+        assertTrue("ANDROID_NO_SDK_SABR" !in ids)
+        assertTrue("IOS_SABR" !in ids)
+        assertTrue("TVHTML5_SABR" !in ids)
     }
 
     @Test
@@ -239,5 +238,24 @@ class PlaybackClientCatalogTest {
         assertFalse(normalWithWebToken.candidates.any { it.manifest?.id == "MWEB_SABR" })
         assertFalse(normalWithWebToken.candidates.any { it.manifest?.id == "WEB_SABR" })
         assertFalse(normalWithWebToken.candidates.any { it.manifest?.id == "WEB_REMIX_SABR" })
+    }
+
+    @Test
+    fun webpageAttestationUnlocksValidatedWebSabrProfiles() {
+        val selection =
+            ContentAwareFallbackStrategy().selectClients(
+                ClientSelectionRequest(
+                    ContentHints(),
+                    authenticated = true,
+                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                ),
+            )
+        val ids = selection.candidates.mapNotNull { it.manifest?.id }.toSet()
+
+        assertTrue("WEB_REMIX_SABR" in ids)
+        assertTrue("WEB_SABR" in ids)
+        assertTrue("MWEB_SABR" in ids)
+        assertTrue("WEB_SAFARI_SABR" in ids)
+        assertTrue("TVHTML5_SIMPLY_SABR" in ids)
     }
 }

@@ -7,12 +7,19 @@ import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +30,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
-import java.util.zip.ZipInputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
 
 @Serializable
 private data class PotRequestBody(
@@ -36,26 +47,29 @@ private data class PotResponse(
     val contentBinding: String,
 )
 
-class DesktopTokenProvider : TokenProvider {
-    override val capabilities =
-        TokenProviderCapabilities(
-            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
-            usesWebView = false,
-        )
+class DesktopTokenProvider internal constructor(
+    private val client: HttpClient,
+    providerUrl: String? = configuredProviderUrl(),
+    externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
+) : TokenProvider {
+    constructor() : this(createTokenHttpClient())
 
     companion object {
         private const val TAG = "DesktopTokenProvider"
+        private const val POT_PROVIDER_REPOSITORY = "jim60105/bgutil-ytdlp-pot-provider-rs"
+        private const val POT_PROVIDER_VERSION = "v0.8.1"
+        private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
+        private const val PROCESS_STOP_TIMEOUT_SECONDS = 1L
     }
 
     private val mutex = Mutex()
+    private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
+    override val capabilities =
+        TokenProviderCapabilities(
+            providers = endpoint.providerKinds(externalProviderKinds),
+            usesWebView = false,
+        )
     private var process: Process? = null
-    private val client =
-        HttpClient(OkHttp) {
-            install(ContentNegotiation) {
-                json(Json { ignoreUnknownKeys = true })
-            }
-        }
-
     override suspend fun getPoToken(
         videoId: String,
         visitorData: String,
@@ -64,10 +78,10 @@ class DesktopTokenProvider : TokenProvider {
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime =
-                    kotlin.time.Clock.System
+                    Clock.System
                         .now()
                         .toEpochMilliseconds()
-                ensureServerRunning()
+                if (!ensureServerRunning()) return@withLock null
                 try {
                     val playerToken = requestToken(visitorData)
                     val streamingToken = requestToken(videoId)
@@ -77,7 +91,7 @@ class DesktopTokenProvider : TokenProvider {
                     }
                     YtLogger.d(
                         TAG,
-                        "getPoToken target=visitor+video elapsed=${kotlin.time.Clock.System
+                        "getPoToken target=visitor+video elapsed=${Clock.System
                             .now()
                             .toEpochMilliseconds() - startTime}ms",
                     )
@@ -89,7 +103,7 @@ class DesktopTokenProvider : TokenProvider {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    YtLogger.e(TAG, "getPoToken failed target=visitor+video", e)
+                    YtLogger.w(TAG, "getPoToken failed target=visitor+video type=${e::class.simpleName}")
                     null
                 }
             }
@@ -97,7 +111,7 @@ class DesktopTokenProvider : TokenProvider {
 
     private suspend fun requestToken(contentBinding: String): PotResponse =
         client
-            .post("http://127.0.0.1:4416/get_pot") {
+            .post("${endpoint.baseUrl}/get_pot") {
                 contentType(ContentType.Application.Json)
                 setBody(PotRequestBody(contentBinding))
             }.body()
@@ -106,7 +120,7 @@ class DesktopTokenProvider : TokenProvider {
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime = System.currentTimeMillis()
-                ensureServerRunning()
+                if (!ensureServerRunning()) return@withLock
                 if (isServerRunning()) {
                     try {
                         requestToken("prewarm")
@@ -130,61 +144,88 @@ class DesktopTokenProvider : TokenProvider {
         }
     }
 
-    private suspend fun ensureServerRunning() {
-        if (isServerRunning()) return
+    private suspend fun ensureServerRunning(): Boolean {
+        if (isServerRunning()) return true
+        if (!endpoint.managed) {
+            YtLogger.w(TAG, "Configured external PO token provider is unavailable")
+            return false
+        }
         YtLogger.d(TAG, "PO token sidecar not running, attempting start")
-        startServer()
+        return startServer()
     }
 
     private fun isServerRunning(): Boolean =
         try {
-            java.net.Socket("127.0.0.1", 4416).use { it.isConnected }
+            java.net.Socket(endpoint.host, endpoint.port).use { it.isConnected }
         } catch (_: Exception) {
             false
         }
 
-    private suspend fun startServer() {
+    private suspend fun startServer(): Boolean {
+        val architecture = System.getProperty("os.arch").lowercase()
+        val isArm64 = architecture.contains("aarch64") || architecture.contains("arm64")
+        val isX64 = architecture.contains("amd64") || architecture.contains("x86_64") || architecture == "x64"
         val binarySpec =
             when {
-                OsUtil.isWindows -> BinarySpec(
+                OsUtil.isWindows && isX64 -> BinarySpec(
                     resourceRelativePath = "windows/bgutil-ytdlp-pot-provider-rs.exe",
-                    assetName = "bgutil-pot-windows-x64.zip",
-                    executableInArchive = "bgutil-ytdlp-pot-provider-rs.exe",
+                    assetName = "bgutil-pot-windows-x86_64.exe",
+                    assetSha256 = "25d6b05c79176aa792454c3d1727922ca47e56cf11cb1e866615d751819b14a0",
                     binaryFileName = "bgutil-ytdlp-pot-provider-rs.exe",
                 )
-                OsUtil.isMac -> BinarySpec(
+                OsUtil.isMac && isArm64 -> BinarySpec(
                     resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
-                    assetName = if (System.getProperty("os.arch").lowercase().contains("aarch64") ||
-                        System.getProperty("os.arch").lowercase().contains("arm64")
-                    ) "bgutil-pot-darwin-arm64.zip" else "bgutil-pot-darwin-x64.zip",
-                    executableInArchive = "bgutil-ytdlp-pot-provider-rs",
+                    assetName = "bgutil-pot-macos-aarch64",
+                    assetSha256 = "34b83baf0a557fecaa6d67a8177e53e169c2ccf987182883a4bae289a7176883",
                     binaryFileName = "bgutil-ytdlp-pot-provider-rs",
                 )
-                else -> BinarySpec(
+                OsUtil.isMac && isX64 -> BinarySpec(
+                    resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
+                    assetName = "bgutil-pot-macos-x86_64",
+                    assetSha256 = "0391175fa938c7fabbb8b40a40bd43182ef75af97e1dd3fab56eb23b4ac3e113",
+                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                )
+                OsUtil.isLinux && isArm64 -> BinarySpec(
                     resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
-                    assetName = "bgutil-pot-linux-x64.zip",
-                    executableInArchive = "bgutil-ytdlp-pot-provider-rs",
+                    assetName = "bgutil-pot-linux-aarch64",
+                    assetSha256 = "4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b",
                     binaryFileName = "bgutil-ytdlp-pot-provider-rs",
                 )
+                OsUtil.isLinux && isX64 -> BinarySpec(
+                    resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
+                    assetName = "bgutil-pot-linux-x86_64",
+                    assetSha256 = "e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87",
+                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                )
+                else -> null
             }
+        if (binarySpec == null) {
+            YtLogger.w(TAG, "PO token sidecar is unavailable for os=${OsUtil.name} architecture=$architecture")
+            return false
+        }
 
         val path =
             bundledSidecarPath(binarySpec)
                 ?: cachedSidecarPath(binarySpec)
         if (path == null) {
             YtLogger.w(TAG, "Bundled PO token sidecar is unavailable or not executable")
-            return
+            return false
         }
 
+        var launchedProcess: Process? = null
         try {
             val pb =
                 ProcessBuilder(
                     path,
                     "server",
+                    "--host",
+                    "127.0.0.1",
                     "--port",
-                    "4416",
+                    endpoint.port.toString(),
                 ).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             val p = pb.start()
+            launchedProcess = p
             process = p
             val deadlineMs = 5_000L
             val pollIntervalMs = 100L
@@ -192,6 +233,7 @@ class DesktopTokenProvider : TokenProvider {
             var started = false
             while (System.currentTimeMillis() - startMs < deadlineMs) {
                 Thread.sleep(pollIntervalMs)
+                if (!p.isAlive) break
                 if (isServerRunning()) {
                     started = true
                     break
@@ -199,15 +241,20 @@ class DesktopTokenProvider : TokenProvider {
             }
             if (started) {
                 YtLogger.d(TAG, "PO token sidecar started")
-                return
+                return true
             } else {
-                p.destroyForcibly()
+                stopProcess(p)
+                process = null
             }
         } catch (e: Exception) {
+            launchedProcess?.let(::stopProcess)
+            process = null
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             YtLogger.w(TAG, "Failed to start bundled PO token sidecar: ${e.message}")
-            return
+            return false
         }
         YtLogger.w(TAG, "Bundled PO token sidecar exited before it could accept connections")
+        return false
     }
 
     /**
@@ -266,21 +313,33 @@ class DesktopTokenProvider : TokenProvider {
     private suspend fun cachedSidecarPath(spec: BinarySpec): String? {
         val cacheRoot = File(XdgUtils.getXdgCacheHome(), "metrolist/bgutil-pot-provider")
         val target = File(cacheRoot, spec.binaryFileName)
-        if (target.isFile && target.canExecute()) return target.absolutePath
-        if (target.isFile && target.setExecutable(true) && target.canExecute()) return target.absolutePath
+        if (isLikelyNativeBinary(target)) {
+            if (sha256(target) == spec.assetSha256) {
+                if (target.canExecute()) return target.absolutePath
+                if (target.setExecutable(true) && target.canExecute()) return target.absolutePath
+            } else {
+                YtLogger.w(TAG, "Cached PO token sidecar failed its pinned SHA-256 check")
+            }
+        }
 
         return try {
             cacheRoot.mkdirs()
-            val archive = File(cacheRoot, spec.assetName)
-            if (!archive.isFile || archive.length() == 0L) {
-                downloadAsset(spec.assetName, archive)
+            val download = File(cacheRoot, "${spec.assetName}.download")
+            download.delete()
+            downloadAsset(spec.assetName, download)
+            check(sha256(download) == spec.assetSha256) { "Downloaded PO token sidecar failed its SHA-256 check" }
+            check(isLikelyNativeBinary(download)) { "Downloaded PO token sidecar is not a native executable" }
+            runCatching {
+                Files.move(
+                    download.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }.getOrElse {
+                Files.move(download.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
-            if (!archive.isFile || archive.length() == 0L) {
-                YtLogger.w(TAG, "Failed to download PO token sidecar archive ${spec.assetName}")
-                return null
-            }
-            extractExecutable(archive, spec.executableInArchive, target)
-            if (!target.isFile || !target.setExecutable(true) || !target.canExecute()) {
+            if (!target.setExecutable(true) || !target.canExecute()) {
                 YtLogger.w(TAG, "Downloaded PO token sidecar is not executable")
                 null
             } else {
@@ -299,52 +358,134 @@ class DesktopTokenProvider : TokenProvider {
         destination: File,
     ) {
         val url =
-            "https://github.com/nicholasgasior/yt-dlp-bgutil-pot-provider-rs/releases/latest/download/$assetName"
-        YtLogger.d(TAG, "Downloading PO token sidecar from $url")
-        val bytes =
-            client
-                .prepareGet(url)
-                .execute { response -> response.body<ByteArray>() }
-        if (bytes.isEmpty()) {
-            YtLogger.w(TAG, "Empty response while downloading PO token sidecar archive")
-            return
-        }
-        FileOutputStream(destination).use { out ->
-            out.write(bytes)
+            "https://github.com/$POT_PROVIDER_REPOSITORY/releases/download/$POT_PROVIDER_VERSION/$assetName"
+        YtLogger.d(TAG, "Downloading pinned PO token sidecar asset=$assetName version=$POT_PROVIDER_VERSION")
+        client.prepareGet(url).execute { response ->
+            check(response.status.isSuccess()) { "PO token sidecar download returned HTTP ${response.status.value}" }
+            val expectedLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            var downloadedLength = 0L
+            val channel = response.bodyAsChannel()
+            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+            FileOutputStream(destination).use { output ->
+                while (true) {
+                    val count = channel.readAvailable(buffer, 0, buffer.size)
+                    if (count == -1) break
+                    if (count == 0) continue
+                    output.write(buffer, 0, count)
+                    downloadedLength += count
+                }
+            }
+            check(downloadedLength > 0L) { "PO token sidecar download was empty" }
+            check(expectedLength == null || downloadedLength == expectedLength) {
+                "PO token sidecar download was incomplete"
+            }
         }
     }
 
-    private fun extractExecutable(
-        archive: File,
-        executableInArchive: String,
-        target: File,
-    ) {
-        ZipInputStream(archive.inputStream().buffered()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                val name = File(entry.name).name
-                if (name == executableInArchive) {
-                    FileOutputStream(target).use { out ->
-                        zip.copyTo(out)
-                    }
-                    break
-                }
-                entry = zip.nextEntry
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count == -1) break
+                digest.update(buffer, 0, count)
             }
         }
-        archive.delete()
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
     }
 
     private data class BinarySpec(
         val resourceRelativePath: String,
         val assetName: String,
-        val executableInArchive: String,
+        val assetSha256: String,
         val binaryFileName: String,
     )
 
     fun shutdown() {
-        process?.destroyForcibly()
+        process?.let(::stopProcess)
         process = null
         runCatching { client.close() }
     }
+
+    private fun stopProcess(activeProcess: Process) {
+        activeProcess.destroyForcibly()
+        val stopped =
+            runCatching {
+                activeProcess.waitFor(PROCESS_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            }.getOrDefault(false)
+        if (!stopped && activeProcess.isAlive) YtLogger.w(TAG, "PO token sidecar did not stop within the cleanup timeout")
+    }
 }
+
+internal data class DesktopPoTokenEndpoint(
+    val baseUrl: String,
+    val host: String,
+    val port: Int,
+    val managed: Boolean,
+) {
+    companion object {
+        private const val DEFAULT_URL = "http://127.0.0.1:4416"
+
+        fun parse(configuredUrl: String?): DesktopPoTokenEndpoint {
+            val managed = configuredUrl.isNullOrBlank()
+            val url = Url(if (managed) DEFAULT_URL else configuredUrl.trim())
+            require(url.protocol == URLProtocol.HTTP) { "PO token provider must use loopback HTTP" }
+            require(url.host == "127.0.0.1" || url.host == "::1") { "PO token provider must use a loopback address" }
+            require((url.encodedPath.isEmpty() || url.encodedPath == "/") && url.parameters.isEmpty()) {
+                "PO token provider URL must not contain a path or query"
+            }
+            return DesktopPoTokenEndpoint(
+                baseUrl = url.toString().trimEnd('/'),
+                host = url.host,
+                port = url.port,
+                managed = managed,
+            )
+        }
+    }
+}
+
+private fun configuredProviderUrl(): String? =
+    System.getProperty("innerTubePoTokenProviderUrl")
+        ?.takeIf(String::isNotBlank)
+        ?: System.getenv("INNERTUBE_PO_TOKEN_PROVIDER_URL")?.takeIf(String::isNotBlank)
+
+private fun configuredExternalProviderKinds(): Set<PoTokenProviderKind> {
+    val configured =
+        System.getProperty("innerTubePoTokenProviderCapabilities")
+            ?.takeIf(String::isNotBlank)
+            ?: System.getenv("INNERTUBE_PO_TOKEN_PROVIDER_CAPABILITIES")?.takeIf(String::isNotBlank)
+            ?: return setOf(PoTokenProviderKind.WEB_BOTGUARD)
+    val supported = setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION)
+    return configured
+        .split(',')
+        .map { value ->
+            val kind = PoTokenProviderKind.valueOf(value.trim().uppercase())
+            require(kind in supported) { "Unsupported desktop PO token provider capability: $kind" }
+            kind
+        }.toSet()
+        .also { require(it.isNotEmpty()) { "At least one desktop PO token provider capability is required" } }
+}
+
+internal fun DesktopPoTokenEndpoint.providerKinds(externalProviderKinds: Set<PoTokenProviderKind>): Set<PoTokenProviderKind> {
+    if (managed) return setOf(PoTokenProviderKind.WEB_BOTGUARD)
+    require(externalProviderKinds.isNotEmpty()) { "At least one external PO token provider capability is required" }
+    require(
+        externalProviderKinds.all {
+            it == PoTokenProviderKind.WEB_BOTGUARD || it == PoTokenProviderKind.WEBPAGE_ATTESTATION
+        },
+    ) { "Desktop external PO token providers may declare only Web capabilities" }
+    return externalProviderKinds
+}
+
+private fun createTokenHttpClient(): HttpClient =
+    HttpClient(OkHttp) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 5 * 60 * 1_000L
+            connectTimeoutMillis = 30_000L
+            socketTimeoutMillis = 60_000L
+        }
+        install(ContentNegotiation) {
+            json(Json { ignoreUnknownKeys = true })
+        }
+    }

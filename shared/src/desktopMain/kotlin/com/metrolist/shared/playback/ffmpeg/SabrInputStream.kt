@@ -64,6 +64,7 @@ internal class SabrInputStream(
     private var availableBytes = 0L
     private var readPosition = 0L
     private var completed = false
+    private var failureReported = false
 
     init {
         scope.launch {
@@ -114,7 +115,13 @@ internal class SabrInputStream(
                     throw InterruptedIOException("SABR read interrupted").apply { initCause(error) }
                 }
             }
-            failure?.let { throw IOException("SABR stream failed", it) }
+            failure?.let { error ->
+                if (!failureReported) {
+                    failureReported = true
+                    throw IOException("SABR stream failed", error)
+                }
+                return -1
+            }
             if (closed || readPosition >= availableBytes) return -1
 
             position = readPosition

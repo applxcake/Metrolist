@@ -1,0 +1,58 @@
+package com.metrolist.shared.playback.ffmpeg
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+
+class LiveHttpRangeInputStreamTest {
+    @Test
+    fun readsAndSeeksThroughBoundedHttpRanges() {
+        val source = ByteArray(32) { it.toByte() }
+        val observedRanges = mutableListOf<String>()
+        val client =
+            HttpClient(
+                MockEngine { request ->
+                    val range = checkNotNull(request.headers[HttpHeaders.Range])
+                    observedRanges += range
+                    val (start, end) =
+                        range
+                            .removePrefix("bytes=")
+                            .split('-')
+                            .map(String::toInt)
+                    respond(
+                        content = source.copyOfRange(start, end + 1),
+                        status = HttpStatusCode.PartialContent,
+                        headers = headersOf(HttpHeaders.ContentRange, "bytes $start-$end/${source.size}"),
+                    )
+                },
+            )
+        try {
+            LiveHttpRangeInputStream(
+                httpClient = client,
+                url = "https://rr1.googlevideo.com/videoplayback",
+                requestHeaders = mapOf(HttpHeaders.UserAgent to "test"),
+                mediaSize = source.size.toLong(),
+                chunkSize = 8,
+            ).use { input ->
+                assertContentEquals(source.copyOfRange(0, 4), input.readNBytes(4))
+                assertEquals(18L, input.seekToMediaPosition(18))
+                assertContentEquals(source.copyOfRange(18, 22), input.readNBytes(4))
+                assertEquals(2L, input.seekToMediaPosition(2))
+                assertContentEquals(source.copyOfRange(2, 6), input.readNBytes(4))
+            }
+        } finally {
+            client.close()
+        }
+
+        assertEquals(
+            listOf("bytes=0-7", "bytes=16-23", "bytes=0-7"),
+            observedRanges,
+        )
+    }
+}

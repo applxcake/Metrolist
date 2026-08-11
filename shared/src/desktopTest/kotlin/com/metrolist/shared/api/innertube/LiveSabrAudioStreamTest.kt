@@ -8,7 +8,6 @@ import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import com.metrolist.shared.youtube.strategy.PoTokenRequirement
 import io.ktor.client.call.body
 import kotlinx.coroutines.flow.collect
@@ -62,13 +61,13 @@ class LiveSabrAudioStreamTest {
                             )
                             return@forEachIndexed
                         }
-                        val canMintWebToken =
+                        val canMintPoToken =
                             listOf(manifest.poTokens.player, manifest.poTokens.gvs).any { rule ->
                                 rule.requirement != PoTokenRequirement.NONE &&
-                                    PoTokenProviderKind.WEB_BOTGUARD in rule.providers
+                                    rule.providers.any { it in tokenProvider.capabilities.providers }
                             }
                         val clientPoToken =
-                            if (canMintWebToken) {
+                            if (canMintPoToken) {
                                 poToken ?: tokenProvider
                                     .getPoToken(videoId, visitorData, innerTube.cookie)
                                     ?.also { poToken = it }

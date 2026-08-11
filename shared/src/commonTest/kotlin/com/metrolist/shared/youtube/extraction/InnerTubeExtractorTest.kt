@@ -194,7 +194,7 @@ class InnerTubeExtractorTest {
             val stream =
                 extractor.extract(
                     videoId = "video-1",
-                    hints = ContentHints(playbackClientOverrideId = "ANDROID_SABR"),
+                    hints = ContentHints(playbackClientOverrideId = "WEB_SABR"),
                     excludedClients = emptySet(),
                     audioQuality = AudioQuality.AUTO,
                 )
@@ -455,7 +455,7 @@ class InnerTubeExtractorTest {
     private object TestTokenProvider : TokenProvider {
         override val capabilities =
             TokenProviderCapabilities(
-                providers = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD),
+                providers = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION),
             )
 
         override suspend fun getPoToken(
@@ -494,15 +494,15 @@ class InnerTubeExtractorTest {
     }
 
     private object SabrClientFallbackStrategy : ClientFallbackStrategy {
-        override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.ANDROID_SABR)
+        override fun resolveClients(hints: ContentHints): List<YouTubeClient> = listOf(YouTubeClient.WEB_SABR)
 
         override fun selectClients(request: ClientSelectionRequest): ClientSelectionResult =
             ClientSelectionResult(
                 candidates =
                     listOf(
                         SelectedClient(
-                            client = YouTubeClient.ANDROID_SABR,
-                            manifest = checkNotNull(PlaybackClientCatalog.findManifest("ANDROID_SABR")),
+                            client = YouTubeClient.WEB_SABR,
+                            manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_SABR")),
                         ),
                     ),
             )

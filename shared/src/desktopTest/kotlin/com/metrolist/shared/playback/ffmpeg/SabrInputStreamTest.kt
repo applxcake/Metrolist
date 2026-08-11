@@ -94,6 +94,7 @@ class SabrInputStreamTest {
             val error = assertFailsWith<IOException> { input.read() }
             assertEquals("transport failed", error.cause?.message)
             assertNotNull(input.streamFailure)
+            assertEquals(-1, input.read())
         } finally {
             input.close()
         }

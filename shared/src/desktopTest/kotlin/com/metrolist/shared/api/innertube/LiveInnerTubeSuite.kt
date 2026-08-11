@@ -12,11 +12,14 @@ import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -42,6 +45,8 @@ internal object LiveInnerTubeSuite {
     private const val BENCHMARK_ENV = "RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"
     private const val SIGNED_OUT_MATRIX_FLAG = "runLiveSignedOutPlaybackMatrix"
     private const val SIGNED_OUT_MATRIX_ENV = "RUN_LIVE_SIGNED_OUT_PLAYBACK_MATRIX"
+    private const val PLAYBACK_MATRIX_FLAG = "runLiveInnerTubePlaybackMatrix"
+    private const val PLAYBACK_MATRIX_ENV = "RUN_LIVE_INNERTUBE_PLAYBACK_MATRIX"
     private const val TOKEN_PROPERTY = "innerTubeTokenBase64"
     private const val TOKEN_ENV = "INNERTUBE_TOKEN_BASE64"
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
@@ -50,6 +55,7 @@ internal object LiveInnerTubeSuite {
     private const val SIGNED_OUT_ENV = "INNERTUBE_SIGNED_OUT"
     private const val MIN_STREAM_DELAY_SECONDS = 10L
     private const val MIN_GROUP_DELAY_SECONDS = 20L
+    private const val MIN_PLAYBACK_CASE_DELAY_SECONDS = 20L
     private const val FINAL_STREAM_PROBE_TIMEOUT_MS = 15_000L
     private const val FINAL_STREAM_PROBE_CHUNK_BYTES = 262_144L
     private const val FINAL_STREAM_PROBE_TARGET_BYTES = 2_097_152L
@@ -217,6 +223,8 @@ internal object LiveInnerTubeSuite {
 
     fun signedOutPlaybackMatrixEnabled(): Boolean = flagEnabled(SIGNED_OUT_MATRIX_FLAG, SIGNED_OUT_MATRIX_ENV)
 
+    fun playbackMatrixEnabled(): Boolean = flagEnabled(PLAYBACK_MATRIX_FLAG, PLAYBACK_MATRIX_ENV)
+
     fun failOnClientFailures(): Boolean = flagEnabled("failLiveInnerTubeClientFailures", "FAIL_LIVE_INNERTUBE_CLIENT_FAILURES")
 
     fun streamDelayMs(): Long =
@@ -231,6 +239,13 @@ internal object LiveInnerTubeSuite {
             propertyName = "innerTubeGroupDelaySeconds",
             envName = "INNERTUBE_GROUP_DELAY_SECONDS",
             minSeconds = MIN_GROUP_DELAY_SECONDS,
+        )
+
+    fun playbackCaseDelayMs(): Long =
+        configuredDelayMs(
+            propertyName = "innerTubePlaybackCaseDelaySeconds",
+            envName = "INNERTUBE_PLAYBACK_CASE_DELAY_SECONDS",
+            minSeconds = MIN_PLAYBACK_CASE_DELAY_SECONDS,
         )
 
     fun benchmarkIterations(): Int =
@@ -333,6 +348,85 @@ internal object LiveInnerTubeSuite {
                 }.filter { it.streams.isNotEmpty() }
         require(selected.isNotEmpty()) { "InnerTube content/stream filters selected no streams." }
         return selected
+    }
+
+    fun playbackStreamCases(): List<StreamCase> {
+        val configuredUrls =
+            firstNonBlank(
+                System.getProperty("innerTubePlaybackUrls"),
+                System.getenv("INNERTUBE_PLAYBACK_URLS"),
+                readLocalProperty("innerTubePlaybackUrls"),
+                readLocalProperty("INNERTUBE_PLAYBACK_URLS"),
+            )?.split(',')
+                ?.map(String::trim)
+                ?.filter(String::isNotEmpty)
+        val defaults = contentTypes.map { it.streams.first().url }
+        val urls = configuredUrls ?: defaults
+        require(urls.size == 3) {
+            "The playback matrix requires exactly three comma-separated YouTube URLs; received ${urls.size}."
+        }
+        val streams = urls.mapIndexed { index, url ->
+            val parsed = runCatching { Url(url) }.getOrElse { error("Invalid playback URL #${index + 1}") }
+            val host = parsed.host.lowercase()
+            require(
+                parsed.protocol == URLProtocol.HTTPS &&
+                    (host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")),
+            ) { "Playback URL #${index + 1} must be an HTTPS YouTube URL." }
+            val videoId =
+                if (host == "youtu.be") {
+                    parsed.encodedPath.trim('/').substringBefore('/')
+                } else {
+                    parsed.parameters["v"].orEmpty()
+                }
+            require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                "Playback URL #${index + 1} does not contain a valid YouTube video ID."
+            }
+            val contentType = contentTypes[index]
+            StreamCase(
+                typeName = contentType.name,
+                ordinal = index + 1,
+                videoId = videoId,
+                url = url,
+                hints = contentType.hints,
+            )
+        }
+        require(streams.map(StreamCase::videoId).distinct().size == streams.size) {
+            "The playback matrix requires three distinct YouTube videos."
+        }
+        val ordinalFilter =
+            firstNonBlank(
+                System.getProperty("innerTubePlaybackStreamOrdinalFilter"),
+                System.getenv("INNERTUBE_PLAYBACK_STREAM_ORDINAL_FILTER"),
+            )?.split(',')
+                ?.map { value ->
+                    value.trim().toIntOrNull()
+                        ?: error("Invalid InnerTube playback stream ordinal filter: $value")
+                }?.toSet()
+                .orEmpty()
+        require(ordinalFilter.all { it in 1..streams.size }) {
+            "InnerTube playback stream ordinals must be between 1 and ${streams.size}."
+        }
+        return streams.filter { ordinalFilter.isEmpty() || it.ordinal in ordinalFilter }
+    }
+
+    fun playbackClientFilterIds(): Set<String> {
+        val filter =
+            firstNonBlank(
+                System.getProperty("innerTubePlaybackClientFilter"),
+                System.getenv("INNERTUBE_PLAYBACK_CLIENT_FILTER"),
+                readLocalProperty("innerTubePlaybackClientFilter"),
+                readLocalProperty("INNERTUBE_PLAYBACK_CLIENT_FILTER"),
+            )?.split(',')
+                ?.map { it.trim().uppercase() }
+                ?.filter(String::isNotEmpty)
+                ?.toSet()
+                .orEmpty()
+        val knownNames = PlaybackClientCatalog.options.map { it.id.uppercase() }.toSet()
+        val unknownNames = filter - knownNames
+        require(unknownNames.isEmpty()) {
+            "Unknown InnerTube playback client filter: ${unknownNames.sorted().joinToString()}"
+        }
+        return filter
     }
 
     fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
@@ -563,7 +657,28 @@ internal object LiveInnerTubeSuite {
         ).also(::logProbeResult)
 
     fun log(message: String) {
-        println("[${Clock.System.now()}] [live-innertube] $message")
+        val color =
+            when {
+                message.contains("CAPABILITY", ignoreCase = true) -> ANSI_YELLOW
+                FAILURE_LOG_PATTERN.containsMatchIn(message) -> ANSI_RED
+                message.contains("PASS", ignoreCase = true) || message.contains("complete", ignoreCase = true) -> ANSI_GREEN
+                message.contains("PAUSE", ignoreCase = true) ||
+                    message.contains("SKIP", ignoreCase = true) -> ANSI_YELLOW
+                message.contains("CLIENT", ignoreCase = true) ||
+                    message.contains("SESSION", ignoreCase = true) ||
+                    message.contains("START", ignoreCase = true) ||
+                    message.contains("TYPE", ignoreCase = true) -> ANSI_CYAN
+                else -> ANSI_DEFAULT
+            }
+        val colorsEnabled = System.getenv("NO_COLOR") == null
+        if (colorsEnabled) {
+            println(
+                "$ANSI_DIM[${Clock.System.now()}]$ANSI_RESET " +
+                    "$ANSI_BLUE[live-innertube]$ANSI_RESET $color$message$ANSI_RESET",
+            )
+        } else {
+            println("[${Clock.System.now()}] [live-innertube] $message")
+        }
         System.out.flush()
     }
 
@@ -573,6 +688,10 @@ internal object LiveInnerTubeSuite {
 
     suspend fun pauseBetweenGroups(reason: String) {
         pause("group", groupDelayMs(), reason)
+    }
+
+    suspend fun pauseBetweenPlaybackCases(reason: String) {
+        pause("playback case", playbackCaseDelayMs(), reason)
     }
 
     fun probeTable(results: List<PlayerProbeResult>): String =
@@ -660,7 +779,7 @@ internal object LiveInnerTubeSuite {
                 System.getenv(envName),
                 readLocalProperty(propertyName),
                 readLocalProperty(envName),
-            )?.toLongOrNull()?.coerceAtLeast(minSeconds) ?: minSeconds
+            )?.toLongOrNull()?.coerceIn(minSeconds, Long.MAX_VALUE / 1000L) ?: minSeconds
         return seconds * 1000L
     }
 
@@ -726,7 +845,7 @@ internal object LiveInnerTubeSuite {
         }
     }
 
-    private fun io.ktor.client.request.HttpRequestBuilder.applyPlaybackOriginHeaders(clientName: String) {
+    private fun HttpRequestBuilder.applyPlaybackOriginHeaders(clientName: String) {
         when (clientName) {
             "WEB_REMIX" -> {
                 header("Referer", "https://music.youtube.com/")
@@ -849,6 +968,16 @@ internal object LiveInnerTubeSuite {
     }
 
     private fun firstNonBlank(vararg values: String?): String? = values.firstOrNull { !it.isNullOrBlank() }?.trim()
+
+    private const val ANSI_RESET = "\u001B[0m"
+    private const val ANSI_DIM = "\u001B[2m"
+    private const val ANSI_RED = "\u001B[31m"
+    private const val ANSI_GREEN = "\u001B[32m"
+    private const val ANSI_YELLOW = "\u001B[33m"
+    private const val ANSI_BLUE = "\u001B[34m"
+    private const val ANSI_CYAN = "\u001B[36m"
+    private const val ANSI_DEFAULT = "\u001B[39m"
+    private val FAILURE_LOG_PATTERN = Regex("\\b(?:fail|failure|error)\\b", RegexOption.IGNORE_CASE)
 }
 
 internal suspend fun withLiveInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {

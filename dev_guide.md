@@ -143,9 +143,18 @@ The client matrix and benchmark test two normal, two explicit, and two kids musi
 
 # Per-client player request benchmark; failed first probes are reported once and skip remaining iterations
 ./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientBenchmarkTest -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
+
+# Actual audio playback matrix; every catalog client plays three URLs for 90 seconds with forward/backward seeks
+./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubePlaybackMatrixTest -DrunLiveInnerTubePlaybackMatrix=true
 ```
 
 Benchmark reports are written under `shared/build/reports/live-innertube/`.
+
+The playback matrix runs SABR clients first, waits at least 20 seconds between every client/URL case, and writes a sanitized HAR-compatible trace to `shared/build/reports/live-innertube/client-playback-matrix.har.json`. It uses the suite's normal, explicit, and kids URLs by default. Supply exactly three distinct YouTube URLs with `-DinnerTubePlaybackUrls=<url1>,<url2>,<url3>`, or scope a follow-up run with `-DinnerTubePlaybackClientFilter=<client1>,<client2>` and `-DinnerTubePlaybackStreamOrdinalFilter=<1,2,3>`. Per-client playback failures are reported without stopping the matrix unless `-DfailLiveInnerTubeClientFailures=true` is set.
+
+Web SABR needs a video-bound GVS token minted from a current webpage attestation challenge. The bundled Rust provider currently produces tokens that remain attestation-pending after 60 seconds and is not advertised as SABR-capable. For provider development, run a compatible BgUtils HTTP provider on loopback and pass both `-DinnerTubePoTokenProviderUrl=http://127.0.0.1:<port>` and `-DinnerTubePoTokenProviderCapabilities=WEBPAGE_ATTESTATION` (or the corresponding `INNERTUBE_PO_TOKEN_PROVIDER_URL` and `INNERTUBE_PO_TOKEN_PROVIDER_CAPABILITIES` environment variables). An external endpoint without the explicit capability remains generic `WEB_BOTGUARD` and cannot unlock SABR profiles. Metrolist accepts only declared Web capabilities and rejects non-loopback and HTTPS override URLs. The video-bound GVS token is used only in the SABR streamer context; profiles that require player attestation mint a separate visitor-bound token.
+
+The retained SABR catalog contains seven live-validated profiles: `VISIONOS_SABR`, `ANDROID_VR_SABR`, `WEB_REMIX_SABR`, `WEB_SABR`, `TVHTML5_SIMPLY_SABR`, `MWEB_SABR`, and `WEB_SAFARI_SABR`. The four Web-family profiles pass normal, explicit, and made-for-kids playback with both seeks when webpage attestation is available. TV HTML5 Simply passes normal and made-for-kids media but does not support explicit media. visionOS and Android VR pass normal media but their client identities reject the explicit and made-for-kids samples. `ANDROID_SABR`, `ANDROID_NO_SDK_SABR`, `IOS_SABR`, and the segment-6-capped `TVHTML5_SABR` are intentionally absent.
 
 ## Project Structure
 

@@ -17,12 +17,13 @@ object PlaybackClientCatalog {
     private const val SOURCE_YTDLP = "yt-dlp client inventory"
     private const val SOURCE_YOUTUBE_JS = "YouTube.js client constants"
 
-    private val webProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.EXTERNAL)
-    private val androidProviders = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD, PoTokenProviderKind.EXTERNAL)
-    private val iosProviders = setOf(PoTokenProviderKind.IOS_ATTESTATION, PoTokenProviderKind.EXTERNAL)
+    private val webProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION)
+    private val webSabrProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION)
+    private val androidProviders = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD)
+    private val iosProviders = setOf(PoTokenProviderKind.IOS_ATTESTATION)
 
-    private val webPlayerOptional =
-        PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VIDEO_ID, webProviders)
+    // Current Web enforcement is GVS-only. A video-bound GVS token must not be reused by the player request.
+    private val webPlayerNotRequired = PoTokenRule()
     private val webSessionPlayerRequired =
         PoTokenRule(PoTokenRequirement.REQUIRED, PoTokenBinding.VISITOR_DATA, webProviders)
     private val webGvsRequired =
@@ -34,6 +35,15 @@ object PlaybackClientCatalog {
         )
     private val webGvsOptional =
         PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VIDEO_ID, webProviders)
+    private val webSabrSessionPlayerRequired =
+        PoTokenRule(PoTokenRequirement.REQUIRED, PoTokenBinding.VISITOR_DATA, webSabrProviders)
+    private val webSabrGvsRequired =
+        PoTokenRule(
+            PoTokenRequirement.REQUIRED,
+            PoTokenBinding.VIDEO_ID,
+            webSabrProviders,
+            premiumMayBypass = true,
+        )
     private val androidPlayerOptional =
         PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VISITOR_DATA, androidProviders)
     private val androidGvsOptional =
@@ -76,7 +86,7 @@ object PlaybackClientCatalog {
                 transports = setOf(PlaybackTransport.DIRECT),
                 content =
                     ClientContentCapabilities(
-                        explicit = CapabilitySupport.LIMITED,
+                        explicit = CapabilitySupport.UNSUPPORTED,
                         kids = CapabilitySupport.UNSUPPORTED,
                         ageRestricted = CapabilitySupport.LIMITED,
                         live = CapabilitySupport.UNKNOWN,
@@ -141,7 +151,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsOptional),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 75,
@@ -176,7 +186,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 70,
@@ -190,7 +200,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.REQUIRED,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 55,
@@ -229,7 +239,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 48,
@@ -281,6 +291,7 @@ object PlaybackClientCatalog {
                     ),
                 priority = 78,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes = "Normal playback is validated; explicit requires login and made-for-kids media is unplayable.",
             ),
             manifest(
                 id = "ANDROID_VR_SABR",
@@ -295,61 +306,48 @@ object PlaybackClientCatalog {
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
             ),
             manifest(
-                id = "TVHTML5_SABR",
-                client = YouTubeClient.TVHTML5_SABR,
-                displayName = "TV HTML5 (SABR)",
-                lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
-                authentication = AuthenticationPolicy.OPTIONAL,
-                transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsOptional),
-                request = webRequest,
-                content = normalWebContent,
-                priority = 58,
-                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
-            ),
-            manifest(
                 id = "WEB_REMIX_SABR",
                 client = YouTubeClient.WEB_REMIX_SABR,
                 displayName = "Web Remix (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = webSabrGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = normalWebContent,
                 priority = 52,
                 evidence = setOf(SOURCE_METROLIST),
-                notes = "The current Web Music SABR endpoint rejects media requests with HTTP 403.",
+                notes = "Validated with separate visitor-bound player and video-bound GVS tokens.",
             ),
             manifest(
                 id = "WEB_SABR",
                 client = YouTubeClient.WEB_SABR,
                 displayName = "Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = normalWebContent,
                 priority = 44,
                 evidence = setOf(SOURCE_YTDLP),
-                notes = "Plain Web remains unplayable for SABR with the available Web PO-token provider.",
+                notes = "SABR requires a webpage-attested Web GVS token used only in the streamer context.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_SABR",
                 client = YouTubeClient.TVHTML5_SIMPLY_SABR,
                 displayName = "TV HTML5 Simply (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.MANUAL_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = webSabrGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false),
                 content = ClientContentCapabilities(explicit = CapabilitySupport.UNSUPPORTED, kids = CapabilitySupport.SUPPORTED),
                 priority = 36,
                 evidence = setOf(SOURCE_METROLIST),
+                notes = "Normal and made-for-kids playback are validated; explicit media is unsupported.",
             ),
             manifest(
                 id = "ANDROID",
@@ -365,31 +363,6 @@ object PlaybackClientCatalog {
                 notes = "Not automatic until a DroidGuard-compatible provider is available.",
             ),
             manifest(
-                id = "ANDROID_SABR",
-                client = YouTubeClient.ANDROID_SABR,
-                displayName = "Android 21.26.364 (SABR)",
-                lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
-                transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
-                content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
-                priority = 30,
-                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
-                notes = "Not automatic until a DroidGuard-compatible provider is available.",
-            ),
-            manifest(
-                id = "ANDROID_NO_SDK_SABR",
-                client = YouTubeClient.ANDROID_NO_SDK_SABR,
-                displayName = "Android 21.26.364, no SDK (SABR)",
-                lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.MANUAL_ONLY,
-                transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerRequired, gvs = androidGvsRequired),
-                content = ClientContentCapabilities(),
-                priority = 20,
-                evidence = setOf(SOURCE_METROLIST),
-            ),
-            manifest(
                 id = "MWEB",
                 client = YouTubeClient.MWEB,
                 displayName = "Mobile Web",
@@ -397,7 +370,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 38,
@@ -408,29 +381,30 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.MWEB_SABR,
                 displayName = "Mobile Web (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = normalWebContent,
                 priority = 32,
                 evidence = setOf(SOURCE_YTDLP),
-                notes = "The current Mobile Web SABR endpoint rejects media requests with HTTP 403.",
+                notes = "Validated with a webpage-attested video-bound GVS token.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",
                 client = YouTubeClient.WEB_SAFARI_SABR,
                 displayName = "Web Safari (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = normalWebContent,
                 priority = 28,
                 evidence = setOf(SOURCE_YTDLP),
+                notes = "Normal, explicit, and made-for-kids playback are validated.",
             ),
             manifest(
                 id = "IOS",
@@ -444,18 +418,6 @@ object PlaybackClientCatalog {
                 priority = 35,
                 evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Not automatic until an iOS attestation provider is available.",
-            ),
-            manifest(
-                id = "IOS_SABR",
-                client = YouTubeClient.IOS_SABR,
-                displayName = "iOS 21.26.4 (SABR)",
-                lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
-                transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
-                content = ClientContentCapabilities(),
-                priority = 25,
-                evidence = setOf(SOURCE_YTDLP),
             ),
             manifest(
                 id = "IPADOS",
@@ -542,7 +504,7 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.API_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = emptySet(),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerOptional, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
                 priority = 0,
