@@ -8,6 +8,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
+import androidx.compose.material3.MaterialTheme
+import com.materialkolor.ktx.isLight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -655,7 +657,7 @@ fun CaptionButton(
     modifier: Modifier = Modifier,
     isCloseButton: Boolean,
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
-    darkTheme: Boolean = !MaterialTheme.colorScheme.isLight(),
+    darkTheme: Boolean = !MaterialTheme.colorScheme.background.isLight(),
 ) {
     var hovering by remember { mutableStateOf(false) }
     var pressing by remember { mutableStateOf(false) }

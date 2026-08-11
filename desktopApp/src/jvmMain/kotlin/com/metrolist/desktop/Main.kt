@@ -155,7 +155,7 @@ fun WindowScope.App(
                 UiState.seedColor
             },
     ) {
-        checkDarkTheme(!MaterialTheme.colorScheme.isLight())
+        checkDarkMode(!MaterialTheme.colorScheme.background.isLight())
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
             DesktopOnboarding { sendCrashReports, openLogin ->
@@ -985,14 +985,14 @@ fun main() {
             WindowFrame(
                 onCloseRequest = { onClose() },
                 lastNormalPlacement = lastNormalPlacement.value,
-                darkTheme = areWeInDarkMode,
+                darkTheme = areWeInDarkMode.value,
                 state = windowState,
             ) { windowInset, contentInset, onMaximized, toggleFullscreen ->
                 WaylandDensityProvider {
                     App(
                         onMaximized = { onMaximized() },
                         toggleWindowFullscreen = toggleFullscreen,
-                        checkIfDarkMode = { areWeInDarkMode.value = it }
+                        checkDarkMode = { areWeInDarkMode.value = it },
                         isLinux = isLinux,
                     )
                 }
