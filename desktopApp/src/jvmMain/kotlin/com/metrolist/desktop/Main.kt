@@ -747,14 +747,10 @@ fun main() {
         val finalY = targetScreenBounds?.let { savedY } ?: 100
 
         val windowPlacement =
-            if (rememberPosition) {
-                when (Settings.shared.windowPlacement) {
-                    WindowPlacement.Floating.name -> WindowPlacement.Floating
-                    WindowPlacement.Maximized.name -> WindowPlacement.Maximized
-                    else -> WindowPlacement.Maximized
-                }
-            } else {
-                WindowPlacement.Floating
+            when (Settings.shared.windowPlacement) {
+                WindowPlacement.Floating.name -> WindowPlacement.Floating
+                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
+                else -> WindowPlacement.Maximized
             }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
 

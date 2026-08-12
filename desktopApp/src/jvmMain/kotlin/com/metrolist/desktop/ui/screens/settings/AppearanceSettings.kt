@@ -343,14 +343,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                 },
                 colorScheme = colorScheme,
             )
-
-            SettingsToggle(
-                title = "Remember window position and size",
-                subtitle = "Restore the last used window size and position when opening Metrolist",
-                checked = Settings.shared.rememberWindowPosition,
-                onCheckedChange = { Settings.shared.rememberWindowPosition = it },
-                colorScheme = colorScheme,
-            )
         }
 
         SettingsSectionHeader(
