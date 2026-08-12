@@ -1,0 +1,70 @@
+#!/bin/bash
+set -eu
+export LC_ALL=C
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+ZERO="0000000000000000000000000000000000000000"
+
+# Files to check/format = this branch's own contribution vs origin/main, i.e. the
+# commits in the pushed ref that are NOT already in origin/main. Using origin/main
+# (not the remote ref) as the base keeps this correct for both fast-forward and
+# force/rebased pushes: a rebase does not suddenly flag all of main's files.
+CHANGED=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$local_sha" = "$ZERO" ] && continue
+    base="$(git merge-base origin/main "$local_sha" 2>/dev/null || echo "$local_sha")"
+    range="$base..$local_sha"
+    CHANGED+="$(git show --name-only --format= --no-merges "$range" 2>/dev/null || true)"$'\n'
+done
+
+CHANGED="$(printf '%s\n' "$CHANGED" | sort -u | grep -v '^$')"
+
+changed_kotlin="$(printf '%s\n' "$CHANGED" | grep -E '\.(kt|kts)$' || true)"
+if [ -n "$changed_kotlin" ]; then
+    echo "pre-push: running ktlint format on changed Kotlin files..."
+    ./gradlew ktlintFormat --no-daemon || true
+
+    # Revert any file ktlint reformatted that is not one of our changed Kotlin files.
+    while IFS= read -r f; do
+        [ -z "$f" ] && continue
+        if printf '%s\n' "$changed_kotlin" | grep -qx -- "$f"; then
+            :
+        else
+            git checkout -- "$f" 2>/dev/null || true
+        fi
+    done <<< "$(git diff --name-only)"
+
+    remaining="$(git diff --name-only)"
+    if [ -n "$remaining" ]; then
+        echo "pre-push: ktlint reformatted changed files, amending commit..."
+        git add $remaining
+        git commit --amend --no-edit
+    fi
+fi
+
+need_android=false
+need_desktop=false
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in
+        androidApp/*) need_android=true ;;
+        desktopApp/*) need_desktop=true ;;
+        shared/*|listenTogetherProto/*|metroproto/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|.gitmodules|scripts/gen_icons.py)
+            need_android=true
+            need_desktop=true
+            ;;
+    esac
+done <<< "$CHANGED"
+
+if [ "$need_android" = true ]; then
+    echo "pre-push: building Android..."
+    ./gradlew :androidApp:assembleDebug :androidApp:lintDebug :androidApp:testDebugUnitTest :shared:testAndroidHostTest --no-daemon --no-build-cache
+fi
+if [ "$need_desktop" = true ]; then
+    echo "pre-push: building Desktop..."
+    ./gradlew :desktopApp:build --no-daemon --no-build-cache
+fi
+
+echo "pre-push: checks passed."
