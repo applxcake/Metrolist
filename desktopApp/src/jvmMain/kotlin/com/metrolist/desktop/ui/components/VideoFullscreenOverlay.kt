@@ -75,6 +75,8 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -82,6 +84,9 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
+import java.awt.Point
+import java.awt.Toolkit
+import java.awt.image.BufferedImage
 import kotlinx.coroutines.delay
 
 @Composable
@@ -325,9 +330,22 @@ private fun VideoPlayerArea(
         }
     }
 
+    val blankCursor = remember {
+        try {
+            val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
+            val cursor = Toolkit.getDefaultToolkit().createCustomCursor(img, Point(0, 0), "blank_cursor")
+            PointerIcon(cursor)
+        } catch (_: Exception) {
+            PointerIcon.Default
+        }
+    }
+
+    val currentPointerIcon = if (!isControlsVisible && PlayerState.isPlaying && !isDraggingSeekbar) blankCursor else PointerIcon.Default
+
     Box(
         modifier =
             modifier
+                .pointerHoverIcon(currentPointerIcon)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
