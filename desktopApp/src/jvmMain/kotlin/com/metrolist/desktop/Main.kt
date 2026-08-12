@@ -166,6 +166,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
+import sun.misc.Signal
+import sun.misc.SignalHandler
 import java.awt.Color as AwtColor
 
 @Composable
@@ -540,8 +542,31 @@ private fun shutdownApp(
     }
 }
 
+private fun installGracefulShutdownSignals() {
+    val handler =
+        SignalHandler { signal ->
+            AppLogger.info("Main", "Received ${signal.name} signal, shutting down")
+            if (isShuttingDown.compareAndSet(false, true)) {
+                Thread({
+                    runCatching { shutdownApp(null, null) { exitProcess(0) } }
+                    // Guarantee termination even if the shutdown path stalls.
+                    Thread.sleep(2000)
+                    exitProcess(0)
+                }, "GracefulShutdown").apply {
+                    priority = Thread.MAX_PRIORITY
+                    start()
+                }
+            } else {
+                exitProcess(0)
+            }
+        }
+    runCatching { Signal.handle(Signal("TERM"), handler) }
+    runCatching { Signal.handle(Signal("INT"), handler) }
+}
+
 fun main() {
     if (!startupRuntimeAvailable()) return
+    installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
     val settings = Settings.shared

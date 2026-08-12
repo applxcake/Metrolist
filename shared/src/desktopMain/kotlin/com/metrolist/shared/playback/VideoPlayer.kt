@@ -208,6 +208,7 @@ class VideoPlayer(
             }.apply {
                 priority = Thread.MAX_PRIORITY
                 name = "VideoDecode-Thread"
+                isDaemon = true
                 start()
             }
     }

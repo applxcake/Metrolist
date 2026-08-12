@@ -88,6 +88,7 @@ object PlayerState {
         persistPlaybackState(force = true)
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
+        runCatching { videoPlayer.close() }
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
