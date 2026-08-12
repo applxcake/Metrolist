@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.cd_playback_position
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.WaylandDensityProvider
@@ -77,6 +79,7 @@ import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MiniplayerWindow() {
@@ -132,6 +135,7 @@ private fun StandardMiniplayer(
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
     var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
+    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
@@ -341,7 +345,7 @@ private fun StandardMiniplayer(
                             .fillMaxSize()
                             .onFocusChanged { progressFocused = it.isFocused }
                             .semantics {
-                                contentDescription = "Playback position"
+                                contentDescription = playbackPositionDescription
                                 progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
                                 setProgress { target ->
                                     PlayerState.seekTo(target.coerceIn(0f, 1f))
@@ -360,6 +364,7 @@ private fun FocusModeMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
+    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
     val playerPosition by PlayerState.player.currentPosition.collectAsState()
     val playerDuration by PlayerState.player.duration.collectAsState()
     val interactionSource = remember { MutableInteractionSource() }
@@ -580,7 +585,7 @@ private fun FocusModeMiniplayer(
                                 .fillMaxWidth()
                                 .height(24.dp)
                                 .semantics {
-                                    contentDescription = "Playback position"
+                                    contentDescription = playbackPositionDescription
                                     progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
                                     setProgress { target ->
                                         PlayerState.seekTo(target.coerceIn(0f, 1f))

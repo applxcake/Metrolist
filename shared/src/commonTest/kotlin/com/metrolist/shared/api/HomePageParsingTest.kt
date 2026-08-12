@@ -19,7 +19,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class HomePageParsingTest {
     @BeforeTest
@@ -60,8 +62,21 @@ class HomePageParsingTest {
             assertEquals(listOf("song-1"), sections.first().items.map { it.id })
             assertEquals(true, sections.first().isMultiRow)
             assertEquals(false, sections.last().isMultiRow)
+            assertFalse(sections.any { it.isPersonal })
             assertIs<SongItem>(sections.first().items.single())
             Unit
+        }
+
+    @Test
+    fun browseContinuationMarksListShelvesAsPersonalOnlyWhenRequested() =
+        runBlocking {
+            val repository = repository(LIST_CONTINUATION_RESPONSE)
+
+            val (homeSections) = repository.getHomeSectionsContinuation("page-1")
+            val (browseSections) = repository.getHomeSectionsContinuation("page-1", isPersonal = true)
+
+            assertFalse(homeSections.single().isPersonal)
+            assertTrue(browseSections.single().isPersonal)
         }
 
     @Test
@@ -72,6 +87,17 @@ class HomePageParsingTest {
             val playlists = repository.getUserPlaylists()
 
             assertEquals(listOf("VLLM", "VLRDPN", "VLPL_user", "VLSE"), playlists.map { it.id })
+        }
+
+    @Test
+    fun homeMarksPlaylistShelvesAsPersonalWithoutDependingOnLocalizedTitle() =
+        runBlocking {
+            val page = repository(HOME_PLAYLIST_SHELF_RESPONSE).getHomePageData()
+
+            assertEquals(listOf("Titres", "Pistes", "Selection editoriale"), page.sections.map { it.title })
+            assertTrue(page.sections.first().isPersonal)
+            assertTrue(page.sections[1].isPersonal)
+            assertFalse(page.sections.last().isPersonal)
         }
 
     private fun repository(response: String): YouTubeRepository {
@@ -179,6 +205,60 @@ class HomePageParsingTest {
                     "navigationEndpoint": {"browseEndpoint": {"browseId": "VLSE"}}
                   }}
                 ]}}]}
+              }}}]}}
+            }
+            """
+
+        const val LIST_CONTINUATION_RESPONSE =
+            """
+            {
+              "continuationContents": {"sectionListContinuation": {
+                "contents": [{"musicShelfRenderer": {
+                  "title": {"runs": [{"text": "Discovery list"}]},
+                  "contents": [{"musicResponsiveListItemRenderer": {
+                    "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                      "text": {"runs": [{"text": "Recommended song"}]}
+                    }}],
+                    "playlistItemData": {"videoId": "recommended-song"}
+                  }}]
+                }}]
+              }}
+            }
+            """
+
+        const val HOME_PLAYLIST_SHELF_RESPONSE =
+            """
+            {
+              "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
+                "sectionListRenderer": {"contents": [
+                  {"musicPlaylistShelfRenderer": {
+                    "title": {"runs": [{"text": "Titres"}]},
+                    "contents": [{"musicResponsiveListItemRenderer": {
+                      "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {"runs": [{"text": "Personal song"}]}
+                      }}],
+                      "playlistItemData": {"videoId": "personal-song"}
+                    }}]
+                  }},
+                  {"musicShelfRenderer": {
+                    "title": {"runs": [{"text": "Pistes"}]},
+                    "contents": [{"musicResponsiveListItemRenderer": {
+                      "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {"runs": [{"text": "Personal list song"}]}
+                      }}],
+                      "playlistItemData": {"videoId": "personal-list-song"}
+                    }}]
+                  }},
+                  {"musicCarouselShelfRenderer": {
+                    "header": {"musicCarouselShelfBasicHeaderRenderer": {
+                      "title": {"runs": [{"text": "Selection editoriale"}]}
+                    }},
+                    "contents": [{"musicTwoRowItemRenderer": {
+                      "title": {"runs": [{"text": "Editorial playlist"}]},
+                      "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPL_editorial"}}
+                    }}]
+                  }}
+                ]}
               }}}]}}
             }
             """

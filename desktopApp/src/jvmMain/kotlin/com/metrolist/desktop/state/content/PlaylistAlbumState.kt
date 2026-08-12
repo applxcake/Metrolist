@@ -8,6 +8,7 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumPage
@@ -159,7 +160,7 @@ object PlaylistAlbumState {
             if (result.isSuccess) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail)
-                HomeState.fetchLibraryData()
+                LibraryContentState.fetchLibraryData()
             }
             onResult(result)
         }
@@ -222,7 +223,7 @@ object PlaylistAlbumState {
             if (refreshNeeded) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail, addToHistory = false)
-                HomeState.fetchLibraryData()
+                LibraryContentState.fetchLibraryData()
             }
             onResult(result)
         }
@@ -241,7 +242,7 @@ object PlaylistAlbumState {
                 selectedPlaylistId = null
                 unfilteredPlaylistData = emptyMap()
                 playlistData = emptyMap()
-                HomeState.fetchLibraryData()
+                LibraryContentState.fetchLibraryData()
             }
             onResult(result)
         }

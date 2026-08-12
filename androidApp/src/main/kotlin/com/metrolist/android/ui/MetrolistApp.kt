@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -190,7 +191,6 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import java.util.Locale
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
@@ -240,7 +240,7 @@ fun MetrolistApp(
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
     }
 
-    val systemJvmLocale = Locale.getDefault()
+    val systemJvmLocale = LocalLocale.current.platformLocale
     val systemCountry = systemJvmLocale.country
     val systemLanguage = systemJvmLocale.language
 

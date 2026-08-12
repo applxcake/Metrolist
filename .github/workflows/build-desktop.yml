@@ -13,10 +13,12 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - '.gitmodules'
       - 'shared/**'
       - 'desktopApp/**'
       - 'metroproto'
       - 'metroproto/**'
+      - 'listenTogetherProto/**'
       - 'scripts/gen_icons.py'
   pull_request:
     branches: [ main ]
@@ -30,10 +32,12 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - '.gitmodules'
       - 'shared/**'
       - 'desktopApp/**'
       - 'metroproto'
       - 'metroproto/**'
+      - 'listenTogetherProto/**'
       - 'scripts/gen_icons.py'
 
 concurrency:

@@ -15,9 +15,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -36,7 +33,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -70,20 +66,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -105,7 +95,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -129,7 +118,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -174,7 +162,6 @@ import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.LiquidBackground
-import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
@@ -184,16 +171,12 @@ import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -1071,7 +1054,6 @@ fun PlayerScreen(
                             viewModel = viewModel,
                             duration = duration,
                             isPlaying = isPlaying,
-                            playerBackground = playerBackground,
                             textBackgroundColor = textBackgroundColor,
                             reduceVisualEffects = reduceVisualEffects,
                             canSeek = !isListenTogetherGuest,
@@ -1176,7 +1158,7 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 if (!useLandscapeLayout) {
-                    BottomControlButtons(
+                    PlayerBottomControls(
                         sleepTimerState = sleepTimerState,
                         onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                         isShuffleOn = isShuffleOn,
@@ -1489,7 +1471,12 @@ private fun TabletPlayerContent(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                                modifier =
+                                    Modifier.fillMaxWidth().basicMarquee(
+                                        iterations = 1,
+                                        initialDelayMillis = 3000,
+                                        velocity = 30.dp,
+                                    ),
                             )
 
                             Spacer(modifier = Modifier.height(6.dp))
@@ -1529,7 +1516,6 @@ private fun TabletPlayerContent(
                                     viewModel = viewModel,
                                     duration = duration,
                                     isPlaying = isPlaying,
-                                    playerBackground = playerBackground,
                                     textBackgroundColor = textBackgroundColor,
                                     reduceVisualEffects = reduceVisualEffects,
                                     canSeek = !isListenTogetherGuest,
@@ -1614,7 +1600,7 @@ private fun TabletPlayerContent(
                                     Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                                 }
 
-                                BottomControlButtons(
+                                PlayerBottomControls(
                                     sleepTimerState = sleepTimerState,
                                     onShowSleepTimerChange = onShowSleepTimerChange,
                                     isShuffleOn = isShuffleOn,
@@ -1834,7 +1820,6 @@ private fun LandscapePlayerContent(
                     viewModel = viewModel,
                     duration = duration,
                     isPlaying = isPlaying,
-                    playerBackground = playerBackground,
                     textBackgroundColor = textBackgroundColor,
                     reduceVisualEffects = reduceVisualEffects,
                     canSeek = !isListenTogetherGuest,
@@ -1919,7 +1904,7 @@ private fun LandscapePlayerContent(
                             Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                         }
 
-                        BottomControlButtons(
+                        PlayerBottomControls(
                             sleepTimerState = sleepTimerState,
                             onShowSleepTimerChange = onShowSleepTimerChange,
                             isShuffleOn = isShuffleOn,
@@ -2021,6 +2006,9 @@ private fun PlayerActionRow(
     modifier: Modifier = Modifier,
 ) {
     if (isLyricsVisible) {
+        val expandDescription = stringResource(R.string.expand)
+        val collapseDescription = stringResource(R.string.collapse)
+        val moreLyricsOptionsDescription = stringResource(R.string.more_lyrics_options)
         val expandInteractionSource = remember { MutableInteractionSource() }
         val menuInteractionSource = remember { MutableInteractionSource() }
 
@@ -2043,7 +2031,9 @@ private fun PlayerActionRow(
                         modifier =
                             Modifier
                                 .size(width = 48.dp, height = 40.dp)
-                                .semantics { contentDescription = "Expand" },
+                                .semantics {
+                                    contentDescription = if (isLyricsExpanded) collapseDescription else expandDescription
+                                },
                     ) {
                         Icon(
                             if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
@@ -2060,7 +2050,7 @@ private fun PlayerActionRow(
                                 contentDescription = null,
                             )
                         },
-                        text = { Text(if (isLyricsExpanded) "Collapse" else "Expand") },
+                        text = { Text(stringResource(if (isLyricsExpanded) R.string.collapse else R.string.expand)) },
                         onClick = {
                             onToggleLyricsExpanded()
                             menuState.dismiss()
@@ -2080,7 +2070,7 @@ private fun PlayerActionRow(
                         modifier =
                             Modifier
                                 .size(width = 48.dp, height = 40.dp)
-                                .semantics { contentDescription = "More lyrics options" },
+                                .semantics { contentDescription = moreLyricsOptionsDescription },
                     ) {
                         Icon(
                             MetrolistIcons.Default.MoreHoriz,
@@ -2092,7 +2082,7 @@ private fun PlayerActionRow(
                 menuContent = { menuState ->
                     DropdownMenuItem(
                         leadingIcon = { Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null) },
-                        text = { Text("Lyrics options") },
+                        text = { Text(moreLyricsOptionsDescription) },
                         onClick = {
                             onShowLyricsMenu()
                             menuState.dismiss()
@@ -2112,226 +2102,6 @@ private fun PlayerActionRow(
             modifier = modifier,
         )
     }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun BottomControlButtons(
-    sleepTimerState: SleepTimerState,
-    onShowSleepTimerChange: (Boolean) -> Unit,
-    isShuffleOn: Boolean,
-    onToggleShuffle: () -> Unit,
-    repeatMode: Int,
-    onToggleRepeat: () -> Unit,
-    navigationBarBottomPadding: Dp,
-    onOpenQueue: () -> Unit,
-    onShowPlayerMenu: () -> Unit,
-    isLyricsVisible: Boolean,
-    onIsLyricsVisibleChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    isListenTogetherGuest: Boolean = false,
-    playerType: PlayerType = Settings.shared.playerType,
-    controlHeight: Dp = QueuePeekHeight,
-    touchTarget: Dp = 40.dp,
-) {
-    val hapticManager = rememberHapticManager()
-    val playerConnection = LocalPlayerConnection.current
-    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
-    var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val btnSize = touchTarget
-    val groupHeight = touchTarget
-    val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
-    val showRepeat = playerType != PlayerType.VINTAGE
-
-    LaunchedEffect(volume) {
-        if (volume > 0.01f) lastAudibleVolume = volume
-    }
-
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(controlHeight + navigationBarBottomPadding),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .clickable(onClick = onOpenQueue),
-        )
-        Row(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = navigationBarBottomPadding),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val sleepTimerProgress =
-                if (sleepTimerState.isActive) {
-                    val totalMs = sleepTimerState.totalDurationMs
-                    val remainingMs = sleepTimerState.remainingMs
-                    if (totalMs != null && totalMs > 0L && remainingMs != null) {
-                        remainingMs.toFloat() / totalMs
-                    } else {
-                        null
-                    }
-                } else {
-                    null
-                }
-
-            PlayerConnectedButtonGroup(
-                onQueueClick = onOpenQueue,
-                onLyricsClick = {
-                    Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onIsLyricsVisibleChange(!isLyricsVisible)
-                },
-                isLyricsActive = isLyricsVisible,
-                isQueueActive = false, // Always false for the strip icon
-                modifier = Modifier,
-                compact = false,
-                volume = volume,
-                onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
-                onShuffleClick =
-                    if (showShuffle) {
-                        {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onToggleShuffle()
-                        }
-                    } else {
-                        null
-                    },
-                isShuffled = isShuffleOn,
-                onRepeatClick =
-                    if (showRepeat) {
-                        {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onToggleRepeat()
-                        }
-                    } else {
-                        null
-                    },
-                repeatMode =
-                    when (repeatMode) {
-                        1 -> RepeatMode.ONE
-                        2 -> RepeatMode.ALL
-                        else -> RepeatMode.OFF
-                    },
-                onSleepTimerClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onShowSleepTimerChange(true)
-                        }
-                    } else {
-                        null
-                    },
-                isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerProgress = sleepTimerProgress,
-                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                touchTarget = touchTarget,
-            )
-
-            if (isListenTogetherGuest) {
-                Button(
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger PlayerScreen guest mute click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        if (volume > 0.01f) {
-                            playerConnection?.setVolume(0f)
-                        } else {
-                            playerConnection?.setVolume(lastAudibleVolume.coerceAtLeast(0.25f))
-                        }
-                    },
-                    shape = RoundedCornerShape(100.dp),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    modifier =
-                        Modifier
-                            .height(groupHeight)
-                            .focusedPlayerBorder(RoundedCornerShape(100.dp)),
-                ) {
-                    Icon(
-                        imageVector =
-                            if (volume >
-                                0.01f
-                            ) {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                            } else {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                            },
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(if (volume > 0.01f) R.string.mute else R.string.unmute))
-                }
-            }
-
-            FilledTonalIconButton(
-                onClick = {
-                    Timber.tag("Haptics").d("Trigger PlayerScreen more menu click")
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onShowPlayerMenu()
-                },
-                shape = CircleShape,
-                modifier =
-                    Modifier
-                        .size(btnSize)
-                        .focusedPlayerBorder(CircleShape),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.more_options),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun sleepTimerContentDescription(state: SleepTimerState): String {
-    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(R.string.sleep_timer)
-    val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
-    val hours = totalMinutes / 60L
-    val minutes = totalMinutes % 60L
-    val duration =
-        when {
-            hours > 0L && minutes > 0L -> {
-                stringResource(
-                    R.string.hours_and_minutes,
-                    pluralStringResource(R.plurals.hours, hours.toInt(), hours),
-                    pluralStringResource(R.plurals.minutes, minutes.toInt(), minutes),
-                )
-            }
-
-            hours > 0L -> {
-                pluralStringResource(R.plurals.hours, hours.toInt(), hours)
-            }
-
-            totalMinutes > 0L -> {
-                pluralStringResource(R.plurals.minutes, totalMinutes.toInt(), totalMinutes)
-            }
-
-            else -> {
-                stringResource(R.string.less_than_one_minute)
-            }
-        }
-    return stringResource(R.string.sleep_timer_remaining, duration)
 }
 
 @Composable
@@ -2515,197 +2285,6 @@ private fun vintagePlayerControlsText() =
         repeatOne = stringResource(R.string.repeat_mode_one),
         repeatAll = stringResource(R.string.repeat_mode_all),
     )
-
-private const val SeekAnimationThreshold = 0.01f
-private const val SeekAnimationMinMillis = 140
-private const val SeekAnimationMaxMillis = 340
-private const val SeekAnimationDurationPerFraction = 420f
-private val SeekEasing: Easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
-
-@Composable
-private fun PlayerProgressSlider(
-    viewModel: PlayerViewModel,
-    duration: Long,
-    isPlaying: Boolean,
-    playerBackground: PlayerBackgroundStyle,
-    textBackgroundColor: Color,
-    reduceVisualEffects: Boolean,
-    canSeek: Boolean,
-) {
-    val progress by viewModel.progress.collectAsState()
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-    var isDraggingSlider by remember { mutableStateOf(false) }
-    var displayedProgress by remember { mutableFloatStateOf(0f) }
-    val hapticManager = rememberHapticManager()
-
-    // Animatable.value isn't observable in composition, so we mirror it into
-    // displayedProgress each frame to actually drive the Slider.
-    val animatedProgress = remember { Animatable(0f) }
-
-    LaunchedEffect(progress) {
-        if (isDraggingSlider) return@LaunchedEffect
-        if (abs(progress - sliderValue) <= SeekAnimationThreshold) {
-            animatedProgress.snapTo(progress)
-            displayedProgress = progress
-            return@LaunchedEffect
-        }
-        val delta = abs(progress - animatedProgress.value)
-        if (delta > SeekAnimationThreshold) {
-            val duration =
-                (SeekAnimationMinMillis + delta * SeekAnimationDurationPerFraction)
-                    .toInt()
-                    .coerceIn(SeekAnimationMinMillis, SeekAnimationMaxMillis)
-            animatedProgress.animateTo(progress, tween(duration, easing = SeekEasing)) {
-                displayedProgress = animatedProgress.value
-            }
-        } else {
-            animatedProgress.snapTo(progress)
-            displayedProgress = progress
-        }
-    }
-
-    val sliderDisplayValue = if (isDraggingSlider) sliderValue else displayedProgress
-
-    val requestedSliderStyle = Settings.shared.sliderStyle
-    val sliderStyle =
-        if (reduceVisualEffects) {
-            when (requestedSliderStyle) {
-                SliderStyle.WAVY, SliderStyle.LINEAR_WAVY, SliderStyle.SQUIGGLY -> SliderStyle.SLIM
-                else -> requestedSliderStyle
-            }
-        } else {
-            requestedSliderStyle
-        }
-    val sliderColors =
-        SliderDefaults.colors(
-            thumbColor = MaterialTheme.colorScheme.primary,
-            activeTrackColor = MaterialTheme.colorScheme.primary,
-            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-        )
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
-    val onValueChange: (Float) -> Unit = { newValue ->
-        if (canSeek) {
-            if (!isDraggingSlider) isDraggingSlider = true
-            sliderValue = newValue
-        }
-    }
-    val onValueChangeFinished = {
-        if (canSeek) {
-            Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-            hapticManager.performHapticFeedback(HapticType.SELECTION)
-            viewModel.seekTo(sliderValue)
-            isDraggingSlider = false
-        }
-    }
-
-    LaunchedEffect(isDraggingSlider) {
-        if (!isDraggingSlider) {
-            animatedProgress.snapTo(sliderValue)
-            displayedProgress = sliderValue
-        }
-    }
-
-    when (sliderStyle) {
-        SliderStyle.LINEAR, SliderStyle.SLIM -> {
-            Slider(
-                value = sliderDisplayValue,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = canSeek,
-                modifier = Modifier.fillMaxWidth(),
-                colors = sliderColors,
-                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = sliderColors,
-                        trackHeight = trackThickness,
-                    )
-                },
-            )
-        }
-
-        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
-            WavySlider(
-                value = sliderDisplayValue,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = canSeek,
-                colors = sliderColors,
-                modifier = Modifier.fillMaxWidth(),
-                isPlaying = isPlaying,
-                strokeWidth = trackThickness,
-            )
-        }
-
-        SliderStyle.SQUIGGLY -> {
-            SquigglySlider(
-                value = sliderDisplayValue,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = canSeek,
-                isPlaying = isPlaying,
-                strokeWidth = trackThickness,
-                colors = sliderColors,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            val defaultSliderColors =
-                SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-            Slider(
-                value = sliderDisplayValue,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = canSeek,
-                modifier = Modifier.fillMaxWidth(),
-                colors = defaultSliderColors,
-            )
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = formatTime((sliderDisplayValue * duration).toLong()),
-            style = MaterialTheme.typography.labelMedium,
-            color = textBackgroundColor,
-        )
-        Text(
-            text = formatTime(duration),
-            style = MaterialTheme.typography.labelMedium,
-            color = textBackgroundColor,
-        )
-    }
-}
-
-private fun formatTime(timeMs: Long): String {
-    val totalSeconds = (timeMs / 1000).toInt()
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
-}
-
-@Composable
-private fun Modifier.focusedPlayerBorder(shape: Shape): Modifier {
-    var isFocused by remember { mutableStateOf(false) }
-    return onFocusChanged { isFocused = it.isFocused }
-        .border(
-            width = if (isFocused) 2.dp else 0.dp,
-            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-            shape = shape,
-        )
-}
 
 private fun lerp(
     start: Float,

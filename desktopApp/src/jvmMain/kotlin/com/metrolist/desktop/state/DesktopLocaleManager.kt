@@ -1,12 +1,13 @@
 package com.metrolist.desktop.state
 
 import java.io.File
+import java.net.JarURLConnection
 import java.util.Locale
 import java.util.jar.JarFile
 
 data class DesktopLanguage(
     val tag: String,
-    val displayName: String,
+    val displayName: String? = null,
     val isSystem: Boolean = false,
 )
 
@@ -23,12 +24,12 @@ object DesktopLocaleManager {
     }
 
     fun apply(value: String?) {
-        val normalized = normalize(value)
-        Locale.setDefault(if (normalized == SYSTEM) systemLocale else Locale.forLanguageTag(normalized))
+        val selectedTag = selectionTag(value)
+        Locale.setDefault(if (selectedTag == SYSTEM) systemLocale else Locale.forLanguageTag(selectedTag))
     }
 
     fun languages(system: Locale = Locale.getDefault()): List<DesktopLanguage> =
-        listOf(DesktopLanguage(SYSTEM, "System Default", true)) +
+        listOf(DesktopLanguage(SYSTEM, isSystem = true)) +
             bundledTags.mapNotNull { tag ->
                 val locale = Locale.forLanguageTag(tag)
                 DesktopLanguage(tag, locale.getDisplayName(system))
@@ -38,22 +39,26 @@ object DesktopLocaleManager {
         value: String?,
         system: Locale = Locale.getDefault(),
     ): String {
-        val normalized = normalize(value)
-        if (normalized == SYSTEM) return "System Default"
-        val displayName = Locale.forLanguageTag(normalized).getDisplayName(system).ifBlank { normalized }
-        return if (isBundled(normalized)) displayName else displayName
+        val selected = selectionTag(value)
+        require(selected != SYSTEM) { "System locale labels must come from localized UI resources" }
+        return Locale.forLanguageTag(selected).getDisplayName(system).ifBlank { selected }
     }
 
     fun isBundled(value: String?): Boolean {
         val normalized = normalize(value)
-        return normalized != SYSTEM && Locale.forLanguageTag(normalized).language in bundledTags
+        return normalized != SYSTEM && matchingBundledTag(normalized) != null
     }
 
     fun selectionTag(value: String?): String {
         val normalized = normalize(value)
         if (normalized == SYSTEM) return SYSTEM
+        return matchingBundledTag(normalized) ?: SYSTEM
+    }
+
+    private fun matchingBundledTag(normalized: String): String? {
+        bundledTags.firstOrNull { it.equals(normalized, ignoreCase = true) }?.let { return it }
         val language = Locale.forLanguageTag(normalized).language
-        return language.takeIf { it in bundledTags } ?: normalized
+        return bundledTags.firstOrNull { it.equals(language, ignoreCase = true) }
     }
 
     /**
@@ -76,11 +81,12 @@ object DesktopLocaleManager {
                     val basePath = File(resourceUrl.toURI())
                     collectFromDirectory(basePath, langs)
                 }
+
                 "jar" -> {
-                    val jarPath = resourceUrl.path.removePrefix("file:").substringBefore("!")
-                    val jarFile = File(jarPath)
-                    if (jarFile.isFile) {
-                        collectFromJar(jarFile, langs)
+                    val connection = resourceUrl.openConnection() as? JarURLConnection
+                    if (connection != null) {
+                        connection.useCaches = false
+                        connection.jarFile.use { jar -> collectFromJar(jar, langs) }
                     }
                 }
             }
@@ -95,41 +101,52 @@ object DesktopLocaleManager {
      * `<package>.generated.resources`, so we walk into every subdirectory and
      * collect matches at any depth.
      */
-    private fun collectFromDirectory(basePath: File, langs: MutableSet<String>) {
+    private fun collectFromDirectory(
+        basePath: File,
+        langs: MutableSet<String>,
+    ) {
         if (!basePath.isDirectory) return
         basePath.listFiles()?.forEach { child ->
             when {
-                !child.isDirectory -> return@forEach
-                child.name == "values-xml" -> return@forEach
-                child.name == "values" -> {
-                    langs.add("en")
+                !child.isDirectory -> {
                     return@forEach
                 }
+
+                child.name == "values-xml" -> {
+                    return@forEach
+                }
+
+                child.name == "values" -> {
+                    return@forEach
+                }
+
                 child.name.startsWith("values-") -> {
                     val tag = child.name.removePrefix("values-")
                     if (tag.isNotBlank()) langs.add(tag)
                     return@forEach
                 }
-                else -> collectFromDirectory(child, langs)
+
+                else -> {
+                    collectFromDirectory(child, langs)
+                }
             }
         }
     }
 
-    private fun collectFromJar(jarFile: File, langs: MutableSet<String>) {
-        JarFile(jarFile).use { jar ->
-            val seenDirs = mutableSetOf<String>()
-            val entries = jar.entries()
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
-                val valuesDir = valuesDirectory(entry.name) ?: continue
-                if (!seenDirs.add(valuesDir)) continue
-                if (valuesDir == "values-xml") continue
-                if (valuesDir == "values") {
-                    langs.add("en")
-                } else {
-                    val tag = valuesDir.removePrefix("values-")
-                    if (tag.isNotBlank()) langs.add(tag)
-                }
+    private fun collectFromJar(
+        jar: JarFile,
+        langs: MutableSet<String>,
+    ) {
+        val seenDirs = mutableSetOf<String>()
+        val entries = jar.entries()
+        while (entries.hasMoreElements()) {
+            val entry = entries.nextElement()
+            val valuesDir = valuesDirectory(entry.name) ?: continue
+            if (!seenDirs.add(valuesDir)) continue
+            if (valuesDir == "values-xml") continue
+            if (valuesDir != "values") {
+                val tag = valuesDir.removePrefix("values-")
+                if (tag.isNotBlank()) langs.add(tag)
             }
         }
     }

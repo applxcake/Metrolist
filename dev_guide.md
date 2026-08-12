@@ -45,8 +45,7 @@ Metrolist-KMP/
 │   └── src/commonMain/      # Shared Kotlin code
 │       └── kotlin/          # Shared business logic, models, etc.
 │
-├── listenTogetherCodec/     # Shared JVM protobuf codec module
-│   └── src/main/kotlin/     # Listen Together message codec
+├── listenTogetherProto/     # JVM protobuf generation module
 │
 └── metroproto/              # Protobuf definitions
     └── listentogether.proto # ListenTogether protocol definitions
@@ -57,7 +56,8 @@ Metrolist-KMP/
 - **androidApp**: Android UI, platform-specific features, Android lifecycle management
 - **desktopApp**: Desktop UI, desktop-specific features, window management
 - **shared**: Business logic, data models, API clients, database (shared between platforms)
-- **listenTogetherCodec**: Protobuf generation and wire codec shared by Android and desktop
+- **listenTogetherProto**: Protobuf generation for the shared JVM source sets
+- **shared**: Listen Together protocol models and wire codec in `jvmSharedMain`
 - **metroproto**: Protocol Buffer definitions for network communication
 
 ## Development Setup
@@ -121,6 +121,9 @@ chmod +x gradlew scripts/build_appimage.sh && ./scripts/build_appimage.sh
 
 ```bash
 ./gradlew check
+
+# Unit tests and Kotlin style checks used by CI
+./gradlew :androidApp:testDebugUnitTest :shared:testAndroidHostTest :shared:desktopTest :androidApp:ktlintCheck :shared:ktlintCheck :desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck
 ```
 
 ### Optional Live InnerTube Client Tests
@@ -231,8 +234,7 @@ shared/src/commonMain/
 ```
 androidApp ──depends on──► shared
 desktopApp   ──depends on──► shared
-androidApp ──depends on──► listenTogetherCodec ──depends on──► shared
-desktopApp ──depends on──► listenTogetherCodec
+shared       ──depends on──► listenTogetherProto
 ```
 
 Both platform modules depend on the shared module for common business logic and data models.
@@ -264,12 +266,12 @@ The proto file defines:
 
 #### Generated Code
 
-The `listenTogetherCodec` module uses the protobuf Gradle plugin to generate Java classes and compile the shared codec.
+The `listenTogetherProto` module uses the protobuf Gradle plugin to generate Java classes consumed by the codec in `shared`.
 
 Generated files are placed in:
 
 ```
-listenTogetherCodec/build/generated/sources/proto/main/java/
+listenTogetherProto/build/generated/sources/proto/main/java/
 ```
 
 #### Protocol Classes (Kotlin)
@@ -416,7 +418,7 @@ This code must be platform-agnostic and compile for both Android and Desktop tar
 1. **Update proto file** in `metroproto/listentogether.proto`
 2. **Regenerate classes**: The build will automatically regenerate Java classes
 3. **Update Kotlin data classes** in `shared/.../listentogether/network/Protocol.kt`
-4. **Update MessageCodec** in `listenTogetherCodec` if message mapping changes
+4. **Update MessageCodec** in `shared/src/jvmSharedMain` if message mapping changes
 
 ## Troubleshooting
 
@@ -430,7 +432,7 @@ This code must be platform-agnostic and compile for both Android and Desktop tar
 #### Protobuf compilation errors
 
 - Check that proto file syntax is valid
-- Run `./gradlew :listenTogetherCodec:test` to regenerate, compile, and verify the protocol codec
+- Run `./gradlew :shared:desktopTest` to regenerate, compile, and verify the protocol codec
 
 #### Import resolution issues
 
@@ -461,10 +463,11 @@ This code must be platform-agnostic and compile for both Android and Desktop tar
 
 ```bash
 # Check what's wrong
-./gradlew ktlintCheck
+./gradlew :androidApp:ktlintCheck :shared:ktlintCheck :desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck
 
-# Auto-fix
-./gradlew ktlintFormat
+# Formatting is intentionally not auto-applied by CI. Review and run the formatter locally only
+# after deciding that the changes are appropriate.
+./gradlew :androidApp:ktlintFormat :shared:ktlintFormat :desktopApp:ktlintFormat :listenTogetherProto:ktlintFormat
 ```
 
 ### Getting Help

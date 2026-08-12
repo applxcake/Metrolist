@@ -117,14 +117,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-data class SleepTimerState(
-    val isActive: Boolean = false,
-    val remainingMs: Long? = null,
-    val totalDurationMs: Long? = null,
-    val stopAfterCurrentSong: Boolean = false,
-    val fadeOut: Boolean = false,
-)
-
 data class RemovedQueueItem(
     val index: Int,
     val song: SongItem,
@@ -165,8 +157,6 @@ class MusicService :
         private const val YOUTUBE_HISTORY_QUEUE_LIMIT = 100
         private const val PLAYBACK_PERSIST_INTERVAL_MS = 5_000L
         private const val PLAYBACK_CACHE_DELAY_MS = 10_000L
-        private const val SLEEP_TIMER_FADE_DURATION_MS = 60_000L
-        private const val SLEEP_TIMER_UPDATE_INTERVAL_MS = 500L
         const val ACTION_PLAY = "action_play"
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
@@ -230,7 +220,7 @@ class MusicService :
     private var youtubeHistoryMediaId: String? = null
     private var lastReadyMediaId: String? = null
     private var queuedYouTubeHistoryRetryJob: Job? = null
-    private var sleepTimerJob: Job? = null
+    private lateinit var sleepTimerController: SleepTimerController
     private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
 
     private val queuedSongIds = linkedSetOf<String>()
@@ -264,10 +254,11 @@ class MusicService :
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
 
-    private val _sleepTimerState = MutableStateFlow(SleepTimerState())
-    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
+    val sleepTimerState: StateFlow<SleepTimerState>
+        get() = sleepTimerController.state
 
     private lateinit var scrobbleManager: ScrobbleManager
+    private lateinit var widgetPlaybackMapper: WidgetPlaybackMapper
 
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
@@ -280,12 +271,6 @@ class MusicService :
         val song: SongItem,
         val resource: PlaybackResource,
         val originalIndex: Int,
-    )
-
-    private data class WidgetPlaybackState(
-        val song: SongItem?,
-        val isPlaying: Boolean,
-        val duration: Long,
     )
 
     inner class MusicBinder : Binder() {
@@ -328,9 +313,15 @@ class MusicService :
         val playerInitStart = SystemClock.elapsedRealtime()
         player = ExoMusicPlayer()
         player.initialize(this)
-        player.shouldCrossfade = { !_sleepTimerState.value.stopAfterCurrentSong }
+        sleepTimerController = SleepTimerController(serviceScope, ExoSleepTimerPlayer(player))
+        player.shouldCrossfade = { !sleepTimerController.isStopAfterCurrentSong }
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
+        widgetPlaybackMapper =
+            WidgetPlaybackMapper(
+                notPlayingLabel = getString(R.string.not_playing),
+                tapToPlayLabel = getString(R.string.tap_to_play),
+            )
         Timber.tag(TAG).d("onCreate player init complete elapsed=%dms", SystemClock.elapsedRealtime() - playerInitStart)
 
         val lastFmStart = SystemClock.elapsedRealtime()
@@ -1763,7 +1754,7 @@ class MusicService :
         _isQueueLoading.value = false
         _queueTitle.value = null
         cleanupDiscord()
-        cancelSleepTimer()
+        sleepTimerController.onDestroy()
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         discordScope.cancel()
         serviceScope.cancel()
@@ -1786,95 +1777,19 @@ class MusicService :
         durationMs: Long,
         fadeOut: Boolean,
     ) {
-        if (durationMs <= 0L) return
-        cancelSleepTimer()
-        val deadline = SystemClock.elapsedRealtime() + durationMs
-        _sleepTimerState.value =
-            SleepTimerState(
-                isActive = true,
-                remainingMs = durationMs,
-                totalDurationMs = durationMs,
-                fadeOut = fadeOut,
-            )
-        sleepTimerJob =
-            serviceScope.launch {
-                while (isActive) {
-                    val remainingMs = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                    _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
-                    updateSleepTimerFade(remainingMs)
-                    if (remainingMs == 0L) {
-                        player.pause()
-                        finishSleepTimer()
-                        break
-                    }
-                    delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs).milliseconds)
-                }
-            }
+        sleepTimerController.start(durationMs, fadeOut)
     }
 
     fun stopAfterCurrentSong(fadeOut: Boolean) {
-        cancelSleepTimer()
-        player.cancelCrossfadeTransition()
-        val exoPlayer = player.exoPlayerInstance ?: return
-        val remainingMs = currentTrackRemainingMs()
-        exoPlayer.pauseAtEndOfMediaItems = true
-        _sleepTimerState.value =
-            SleepTimerState(
-                isActive = true,
-                remainingMs = remainingMs,
-                totalDurationMs = remainingMs,
-                stopAfterCurrentSong = true,
-                fadeOut = fadeOut,
-            )
-        sleepTimerJob =
-            serviceScope.launch {
-                while (isActive && _sleepTimerState.value.stopAfterCurrentSong) {
-                    val remainingMs = currentTrackRemainingMs()
-                    _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
-                    updateSleepTimerFade(remainingMs)
-                    delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.milliseconds)
-                }
-            }
+        sleepTimerController.stopAfterCurrentSong(fadeOut)
     }
 
     fun cancelSleepTimer() {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        player.exoPlayerInstance?.pauseAtEndOfMediaItems = false
-        restoreSleepTimerVolume()
-        _sleepTimerState.value = SleepTimerState()
+        sleepTimerController.cancel()
     }
 
     fun applyAudioPreferences() {
         player.applyAudioPreferences()
-    }
-
-    private fun finishSleepTimer() {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        player.exoPlayerInstance?.pauseAtEndOfMediaItems = false
-        restoreSleepTimerVolume()
-        _sleepTimerState.value = SleepTimerState()
-    }
-
-    private fun currentTrackRemainingMs(): Long? {
-        val durationMs = player.duration.value
-        if (durationMs <= 0L) return null
-        return (durationMs - player.currentPosition.value).coerceAtLeast(0L)
-    }
-
-    private fun updateSleepTimerFade(remainingMs: Long?) {
-        val gain =
-            if (_sleepTimerState.value.fadeOut && remainingMs != null && remainingMs <= SLEEP_TIMER_FADE_DURATION_MS) {
-                remainingMs.toFloat() / SLEEP_TIMER_FADE_DURATION_MS
-            } else {
-                1f
-            }
-        player.setSleepTimerGain(gain)
-    }
-
-    private fun restoreSleepTimerVolume() {
-        player.setSleepTimerGain(1f)
     }
 
     private fun toggleWidgetPlayback() {
@@ -1959,7 +1874,7 @@ class MusicService :
     private fun startWidgetUpdates() {
         serviceScope.launch {
             combine(player.currentSong, player.isPlaying, player.duration) { song, isPlaying, duration ->
-                WidgetPlaybackState(song, isPlaying, duration)
+                Triple(song, isPlaying, duration)
             }.distinctUntilChanged()
                 .collectLatest { updateWidgetsSnapshot() }
         }
@@ -1979,21 +1894,25 @@ class MusicService :
 
     private suspend fun updateWidgetsSnapshot() {
         val song = player.currentSong.value
-        val duration = player.duration.value.takeIf { it > 0 } ?: song?.duration?.times(1000L) ?: 0L
-        val artist =
-            song
-                ?.artists
-                ?.joinToString { it.name }
-                ?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.tap_to_play)
+        val presentation =
+            widgetPlaybackMapper.map(
+                WidgetPlaybackSnapshot(
+                    song = song,
+                    isPlaying = player.isPlaying.value,
+                    duration = player.duration.value,
+                    currentPosition = player.currentPosition.value,
+                    artworkUrl = player.effectiveArtworkUrl.value,
+                    isLiked = song?.id?.let { SongLikeState.isLiked(it) } == true,
+                ),
+            )
         widgetManager.updateWidgets(
-            title = song?.title ?: getString(R.string.not_playing),
-            artist = artist,
-            artworkUri = player.effectiveArtworkUrl.value ?: song?.thumbnail,
-            isPlaying = player.isPlaying.value,
-            isLiked = song?.id?.let { SongLikeState.isLiked(it) } == true,
-            duration = duration,
-            currentPosition = player.currentPosition.value,
+            title = presentation.title,
+            artist = presentation.artist,
+            artworkUri = presentation.artworkUri,
+            isPlaying = presentation.isPlaying,
+            isLiked = presentation.isLiked,
+            duration = presentation.duration,
+            currentPosition = presentation.currentPosition,
         )
     }
 
@@ -2761,9 +2680,9 @@ class MusicService :
                         reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     if (!playWhenReady &&
                         reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
-                        _sleepTimerState.value.stopAfterCurrentSong
+                        sleepTimerController.isStopAfterCurrentSong
                     ) {
-                        finishSleepTimer()
+                        sleepTimerController.onEndOfMediaItem()
                     }
                     savePersistedPlaybackSnapshot()
                 }

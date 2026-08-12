@@ -183,6 +183,8 @@ private val commonWords: Map<String, String> =
                 "او" to "aw",
                 "ثم" to "thumma",
                 "كل" to "kull",
+                "السلام" to "as-salam",
+                "عليكم" to "alaykum",
                 "كمان" to "kaman",
                 "برضو" to "bardo",
                 "برضه" to "bardoh",
@@ -193,6 +195,7 @@ private val commonWords: Map<String, String> =
                 "معاك" to "maak",
                 "معاكي" to "maaki",
                 "معانا" to "maana",
+                "فيش" to "fish",
             ),
         )
         // Love / relationships
@@ -228,6 +231,7 @@ private val commonWords: Map<String, String> =
                 "روحي" to "ruhi",
                 "حياتي" to "hayati",
                 "حياة" to "hayat",
+                "مدينة" to "madinat",
                 "نور عيني" to "nur ayni",
                 "نور" to "nur",
                 "ناري" to "nari",
@@ -328,6 +332,7 @@ private val commonWords: Map<String, String> =
                 "قلت" to "qult",
                 "قال" to "qal",
                 "تقول" to "taqul",
+                "تعمل" to "ta'mal",
                 "بقول" to "ba-ul",
                 "شفت" to "shuft",
                 "أشوف" to "ashuf",
@@ -363,6 +368,8 @@ private val commonWords: Map<String, String> =
                 "يلا" to "yalla",
                 "ماشاء الله" to "masha-allah",
                 "إن شاء الله" to "in-sha-allah",
+                "شاء" to "sha",
+                "عبد" to "abd",
             ),
         )
         // Misc common adjectives / nouns
@@ -388,6 +395,15 @@ private val commonWords: Map<String, String> =
                 "تاني" to "tani",
                 "بس" to "bas",
                 "خلاص" to "khalas",
+                "مكتوب" to "maktub",
+                "كاتب" to "katib",
+                "قلوب" to "qulub",
+                "مشكلة" to "mushkilah",
+                "إزيك" to "ezzayyak",
+                "محمد" to "Muhammad",
+                "أحمد" to "Ahmad",
+                "وأحمد" to "wa-Ahmad",
+                "علي" to "Ali",
             ),
         )
     }

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Keeps the base English catalog discoverable through the packaged values-* directories. -->
+    <string name="app_language">App language</string>
+</resources>

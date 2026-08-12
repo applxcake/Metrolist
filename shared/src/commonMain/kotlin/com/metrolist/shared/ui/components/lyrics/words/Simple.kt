@@ -65,16 +65,17 @@ internal fun SimpleWordAnimation(
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
 
-        val formattedMainText = rememberFormattedMainText(
-            mainText = mainText,
-            words = words,
-            romanizedWords = romanizedWords,
-            romanizedText = romanizedText,
-            showSyllableRomanization = showSyllableRomanization,
-            lyricStyle = lyricStyle,
-            textMeasurer = textMeasurer,
-            widthPx = widthPx,
-        )
+        val formattedMainText =
+            rememberFormattedMainText(
+                mainText = mainText,
+                words = words,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
+                lyricStyle = lyricStyle,
+                textMeasurer = textMeasurer,
+                widthPx = widthPx,
+            )
 
         val textLayoutResult =
             remember(formattedMainText, lyricStyle, widthPx) {
@@ -162,16 +163,17 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        val romanClusters = rememberRomanClusters(
-            showSyllableRomanization = showSyllableRomanization,
-            alignedSyllables = alignedSyllables,
-            romanizedWords = romanizedWords,
-            romanizedText = romanizedText,
-            mainText = formattedMainText,
-            textLayoutResult = textLayoutResult,
-            textMeasurer = textMeasurer,
-            lyricStyle = lyricStyle,
-        )
+        val romanClusters =
+            rememberRomanClusters(
+                showSyllableRomanization = showSyllableRomanization,
+                alignedSyllables = alignedSyllables,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                textMeasurer = textMeasurer,
+                lyricStyle = lyricStyle,
+            )
 
         val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
 
@@ -215,26 +217,24 @@ internal fun SimpleWordAnimation(
                 result
             }
 
-
-        val charXMap = rememberCharXMap(
-            mainText = formattedMainText,
-            textLayoutResult = textLayoutResult,
-            lineCount = lineCount,
-            lineIsRtl = lineIsRtl,
-            lineStarts = lineStarts,
-            alignedSyllables = alignedSyllables,
-            romanClusters = romanClusters,
-            alignment = alignment,
-            fontSizePx = fontSizePx,
-        )
+        val charXMap =
+            rememberCharXMap(
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                lineCount = lineCount,
+                lineIsRtl = lineIsRtl,
+                lineStarts = lineStarts,
+                alignedSyllables = alignedSyllables,
+                romanClusters = romanClusters,
+                alignment = alignment,
+                fontSizePx = fontSizePx,
+            )
 
         fun globalX(offset: Int): Float {
             if (offset < 0) return 0f
             if (offset >= charXMap.size) return totalWidth
             return charXMap[offset]
         }
-
-
 
         fun measureRun(text: String): TextLayoutResult {
             val annotated =
@@ -318,7 +318,13 @@ internal fun SimpleWordAnimation(
                     val runLeft = runMetas.minOf { it.x }
                     val runRight = runMetas.maxOf { it.x + it.width }
                     val last = metaList[j]
-                    val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), last.end.coerceIn(0, formattedMainText.length)))
+                    val subLayout =
+                        measureRun(
+                            formattedMainText.substring(
+                                m.start.coerceIn(0, formattedMainText.length),
+                                last.end.coerceIn(0, formattedMainText.length),
+                            ),
+                        )
                     val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                     list.add(
                         VisualCluster(
@@ -483,15 +489,16 @@ internal fun SimpleWordAnimation(
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val gapShift = calculateGapShift(
-                    vcStart = vc.start,
-                    lineIdx = vc.lineIdx,
-                    vcX = vc.x,
-                    charXMap = charXMap,
-                    romanClusters = romanClusters,
-                    lineStarts = lineStarts,
-                    lineLefts = lineLefts,
-                )
+                val gapShift =
+                    calculateGapShift(
+                        vcStart = vc.start,
+                        lineIdx = vc.lineIdx,
+                        vcX = vc.x,
+                        charXMap = charXMap,
+                        romanClusters = romanClusters,
+                        lineStarts = lineStarts,
+                        lineLefts = lineLefts,
+                    )
                 val cdDrawX = vc.x + gapShift
                 val cdDrawY = vc.y + vc.lineIdx * lineExtraHeight
                 val isRtlLine = lineIsRtl[vc.lineIdx]

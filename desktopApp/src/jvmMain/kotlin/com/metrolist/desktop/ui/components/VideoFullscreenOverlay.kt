@@ -59,6 +59,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -75,8 +77,6 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -84,10 +84,10 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.delay
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
-import kotlinx.coroutines.delay
 
 @Composable
 fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
@@ -309,12 +309,13 @@ private fun VideoPlayerArea(
     var lastActivityTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isDraggingSeekbar by remember { mutableStateOf(false) }
 
-    val resetInactivity = remember {
-        {
-            isControlsVisible = true
-            lastActivityTime = System.currentTimeMillis()
+    val resetInactivity =
+        remember {
+            {
+                isControlsVisible = true
+                lastActivityTime = System.currentTimeMillis()
+            }
         }
-    }
 
     LaunchedEffect(Unit) {
         resetInactivity()
@@ -330,15 +331,16 @@ private fun VideoPlayerArea(
         }
     }
 
-    val blankCursor = remember {
-        try {
-            val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
-            val cursor = Toolkit.getDefaultToolkit().createCustomCursor(img, Point(0, 0), "blank_cursor")
-            PointerIcon(cursor)
-        } catch (_: Exception) {
-            PointerIcon.Default
+    val blankCursor =
+        remember {
+            try {
+                val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
+                val cursor = Toolkit.getDefaultToolkit().createCustomCursor(img, Point(0, 0), "blank_cursor")
+                PointerIcon(cursor)
+            } catch (_: Exception) {
+                PointerIcon.Default
+            }
         }
-    }
 
     val currentPointerIcon = if (!isControlsVisible && PlayerState.isPlaying && !isDraggingSeekbar) blankCursor else PointerIcon.Default
 
@@ -355,7 +357,8 @@ private fun VideoPlayerArea(
                                 PointerEventType.Enter,
                                 PointerEventType.Press,
                                 PointerEventType.Release,
-                                PointerEventType.Scroll -> {
+                                PointerEventType.Scroll,
+                                -> {
                                     resetInactivity()
                                 }
 
@@ -519,8 +522,7 @@ private fun FullscreenVideoControls(
                             Color.Black.copy(alpha = 0.9f),
                         ),
                     ),
-                )
-                .padding(top = 48.dp),
+                ).padding(top = 48.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp),

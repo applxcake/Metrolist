@@ -9,6 +9,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
@@ -65,6 +66,32 @@ class BrowsePageSectionsTest {
         }
 
     @Test
+    fun accountBrowseShelfContinuationKeepsLoginContext() =
+        runBlocking {
+            val responses = ArrayDeque(listOf(EMPTY_FIRST_PAGE_PLAYLIST_BROWSE, PLAYLIST_SHELF_CONTINUATION))
+            val engine = responseEngine(responses)
+            val innerTube = InnerTube(client(engine)).also { it.dataSyncId = "account-sync-id" }
+
+            YouTubeRepository(innerTube).getBrowsePageData("FEmusic_library_landing")
+
+            assertTrue(requestBody(engine, 0).contains("account-sync-id"))
+            assertTrue(requestBody(engine, 1).contains("account-sync-id"))
+        }
+
+    @Test
+    fun publicBrowseShelfContinuationStaysAnonymous() =
+        runBlocking {
+            val responses = ArrayDeque(listOf(EMPTY_FIRST_PAGE_PLAYLIST_BROWSE, PLAYLIST_SHELF_CONTINUATION))
+            val engine = responseEngine(responses)
+            val innerTube = InnerTube(client(engine)).also { it.dataSyncId = "account-sync-id" }
+
+            YouTubeRepository(innerTube).getBrowsePageData("RDAMPLmoodmix")
+
+            assertTrue(!requestBody(engine, 0).contains("account-sync-id"))
+            assertTrue(!requestBody(engine, 1).contains("account-sync-id"))
+        }
+
+    @Test
     fun browsePageParsesListShelfDirectlyWhenContentsPresent() =
         runBlocking {
             val client =
@@ -116,7 +143,13 @@ class BrowsePageSectionsTest {
 
             val pageData = YouTubeRepository(InnerTube(client)).getBrowsePageData("RDAMPLmoodmix")
 
-            assertEquals(listOf("action-track"), pageData.sections.single().items.map { it.id })
+            assertEquals(
+                listOf("action-track"),
+                pageData.sections
+                    .single()
+                    .items
+                    .map { it.id },
+            )
             client.close()
         }
 
@@ -174,6 +207,27 @@ class BrowsePageSectionsTest {
             assertEquals(listOf("track"), pageData.sections[0].items.map { it.id })
             client.close()
         }
+
+    private fun responseEngine(responses: ArrayDeque<String>) =
+        MockEngine {
+            respond(
+                content = responses.removeFirst(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+
+    private fun client(engine: MockEngine) =
+        HttpClient(engine) {
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
+        }
+
+    private fun requestBody(
+        engine: MockEngine,
+        index: Int,
+    ): String = (engine.requestHistory[index].body as TextContent).text
 
     private companion object {
         const val EMPTY_FIRST_PAGE_PLAYLIST_BROWSE =

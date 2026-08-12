@@ -141,6 +141,8 @@ data class HomeSection(
     val isCategoryComponent: Boolean = false,
     val isMultiRow: Boolean = false,
     val continuation: String? = null,
+    val hasTitle: Boolean = true,
+    val isPersonal: Boolean = false,
 )
 
 @Serializable
@@ -246,8 +248,7 @@ val SongItem.isNonMusicalVideo: Boolean
     get() = isVideoSong && !isOfficialMusicVideo
 
 /** Stable identity shared by an audio track and its music video (same title and artists). */
-fun SongItem.trackDedupKey(): String =
-    "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
+fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
 
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?

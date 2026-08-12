@@ -50,6 +50,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.cd_more
+import com.metrolist.desktop.generated.resources.cd_playback_position
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.RepeatMode
@@ -63,6 +66,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlayerContentColumn(
@@ -238,7 +242,7 @@ fun PlayerCoreContent(
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.MoreVert,
-                                    contentDescription = "More",
+                                    contentDescription = stringResource(Res.string.cd_more),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -274,6 +278,7 @@ fun PlayerProgressSection() {
     val duration by PlayerState.player.duration.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
+    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
 
     val smoothPosition = rememberSmoothLyricsPosition(position, isPlaying, currentSongId)
     val progress = if (duration > 0) smoothPosition.toFloat() / duration.toFloat() else 0f
@@ -330,7 +335,7 @@ fun PlayerProgressSection() {
                     .height(48.dp)
                     .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
-                        contentDescription = "Playback position"
+                        contentDescription = playbackPositionDescription
                         progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
                         setProgress { target ->
                             sliderValue = target.coerceIn(0f, 1f)

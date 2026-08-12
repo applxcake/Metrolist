@@ -113,7 +113,9 @@ class App :
                 .build()
         AndroidNetworkInspector.install(NetworkInspectorBypassInterceptor(chuckerInterceptor))
 
-        Timber.plant(Timber.DebugTree())
+        if (BuildConfig.DEBUG) {
+            Timber.plant(Timber.DebugTree())
+        }
 
         DiscordTokenStore.init(this)
         DiscordRpcManager.init(GlobalYouTube.client)

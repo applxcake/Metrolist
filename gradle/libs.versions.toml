@@ -51,6 +51,7 @@ chucker = "4.3.1"
 markdownRenderer = "0.43.0"
 androidxComposeUiTest = "1.12.0-rc01"
 junit4 = "4.13.2"
+ktlintGradle = "14.2.0"
 
 [libraries]
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
@@ -153,6 +154,7 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidGradlePlugin" }
 kotlin-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
 sentry-android = { id = "io.sentry.android.gradle", version = "6.17.0" }
 sentry-jvm = { id = "io.sentry.jvm.gradle", version = "6.17.0" }

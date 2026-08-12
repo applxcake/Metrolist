@@ -73,16 +73,17 @@ internal fun ExpressiveWordAnimation(
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
 
-        val formattedMainText = rememberFormattedMainText(
-            mainText = mainText,
-            words = words,
-            romanizedWords = romanizedWords,
-            romanizedText = romanizedText,
-            showSyllableRomanization = showSyllableRomanization,
-            lyricStyle = lyricStyle,
-            textMeasurer = textMeasurer,
-            widthPx = widthPx,
-        )
+        val formattedMainText =
+            rememberFormattedMainText(
+                mainText = mainText,
+                words = words,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
+                lyricStyle = lyricStyle,
+                textMeasurer = textMeasurer,
+                widthPx = widthPx,
+            )
 
         val textLayoutResult =
             remember(formattedMainText, lyricStyle, widthPx) {
@@ -170,16 +171,17 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        val romanClusters = rememberRomanClusters(
-            showSyllableRomanization = showSyllableRomanization,
-            alignedSyllables = alignedSyllables,
-            romanizedWords = romanizedWords,
-            romanizedText = romanizedText,
-            mainText = formattedMainText,
-            textLayoutResult = textLayoutResult,
-            textMeasurer = textMeasurer,
-            lyricStyle = lyricStyle,
-        )
+        val romanClusters =
+            rememberRomanClusters(
+                showSyllableRomanization = showSyllableRomanization,
+                alignedSyllables = alignedSyllables,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                textMeasurer = textMeasurer,
+                lyricStyle = lyricStyle,
+            )
 
         val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
 
@@ -223,18 +225,18 @@ internal fun ExpressiveWordAnimation(
                 result
             }
 
-
-        val charXMap = rememberCharXMap(
-            mainText = formattedMainText,
-            textLayoutResult = textLayoutResult,
-            lineCount = lineCount,
-            lineIsRtl = lineIsRtl,
-            lineStarts = lineStarts,
-            alignedSyllables = alignedSyllables,
-            romanClusters = romanClusters,
-            alignment = alignment,
-            fontSizePx = fontSizePx,
-        )
+        val charXMap =
+            rememberCharXMap(
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                lineCount = lineCount,
+                lineIsRtl = lineIsRtl,
+                lineStarts = lineStarts,
+                alignedSyllables = alignedSyllables,
+                romanClusters = romanClusters,
+                alignment = alignment,
+                fontSizePx = fontSizePx,
+            )
 
         fun globalX(offset: Int): Float {
             if (offset < 0) return 0f
@@ -243,8 +245,6 @@ internal fun ExpressiveWordAnimation(
             if (safeOff >= charXMap.size) return totalWidth
             return charXMap[safeOff]
         }
-
-
 
         val sylGroupPos = remember(alignedSyllables, reconstructedWords) { IntArray(alignedSyllables.size) }
         val sylGroupSize = remember(alignedSyllables, reconstructedWords) { IntArray(alignedSyllables.size) { 1 } }
@@ -439,7 +439,13 @@ internal fun ExpressiveWordAnimation(
                 while (idx < metaList.size) {
                     val m = metaList[idx]
                     if (m.isHeavy && !m.isJoiningScript) {
-                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), m.end.coerceIn(0, formattedMainText.length)))
+                        val subLayout =
+                            measureRun(
+                                formattedMainText.substring(
+                                    m.start.coerceIn(0, formattedMainText.length),
+                                    m.end.coerceIn(0, formattedMainText.length),
+                                ),
+                            )
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -479,7 +485,13 @@ internal fun ExpressiveWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
-                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), last.end.coerceIn(0, formattedMainText.length)))
+                        val subLayout =
+                            measureRun(
+                                formattedMainText.substring(
+                                    m.start.coerceIn(0, formattedMainText.length),
+                                    last.end.coerceIn(0, formattedMainText.length),
+                                ),
+                            )
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -519,7 +531,13 @@ internal fun ExpressiveWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
-                        val subLayout = measureRun(formattedMainText.substring(m.start.coerceIn(0, formattedMainText.length), last.end.coerceIn(0, formattedMainText.length)))
+                        val subLayout =
+                            measureRun(
+                                formattedMainText.substring(
+                                    m.start.coerceIn(0, formattedMainText.length),
+                                    last.end.coerceIn(0, formattedMainText.length),
+                                ),
+                            )
                         val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                         list.add(
                             VisualCluster(
@@ -675,7 +693,6 @@ internal fun ExpressiveWordAnimation(
                 }
             }
         }
-
 
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
@@ -914,15 +931,16 @@ internal fun ExpressiveWordAnimation(
                         TextAlign.Right, TextAlign.End -> -lineTotalPushScratch[lineIdx]
                         else -> 0f
                     }
-                val gapShift = calculateGapShift(
-                    vcStart = vc.start,
-                    lineIdx = vc.lineIdx,
-                    vcX = vc.x,
-                    charXMap = charXMap,
-                    romanClusters = romanClusters,
-                    lineStarts = lineStarts,
-                    lineLefts = lineLefts,
-                )
+                val gapShift =
+                    calculateGapShift(
+                        vcStart = vc.start,
+                        lineIdx = vc.lineIdx,
+                        vcX = vc.x,
+                        charXMap = charXMap,
+                        romanClusters = romanClusters,
+                        lineStarts = lineStarts,
+                        lineLefts = lineLefts,
+                    )
                 val drawX = vc.x + gapShift + alignShift + lineCurrentPushScratch[lineIdx]
                 val drawY = vc.y + vc.lineIdx * lineExtraHeight
                 clusterDrawX[idx] = drawX

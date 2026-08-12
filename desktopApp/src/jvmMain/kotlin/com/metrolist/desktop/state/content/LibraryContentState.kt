@@ -1,0 +1,179 @@
+package com.metrolist.desktop.state.content
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.AppState
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.viewmodels.LibraryViewModel
+import com.metrolist.shared.viewmodels.UserPlaylist
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
+
+object LibraryContentState {
+    private val database: MusicDatabase by lazy { GlobalContext.get().get() }
+    private val libraryViewModel = LibraryViewModel(AppState.scope, database)
+    var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+        private set
+    var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())
+        private set
+    var isLibraryLoading by mutableStateOf(true)
+        private set
+    private var unfilteredLibraryItems: List<YTItem> = emptyList()
+    private var playlistRefreshJob: Job? = null
+    private var playlistRefreshGeneration = 0L
+
+    init {
+        refreshUserPlaylists()
+        AppState.scope.launch {
+            libraryViewModel.uiState.collect { state ->
+                unfilteredLibraryItems = state.items
+                librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
+                isLibraryLoading = state.isLoading || state.isRefreshing
+            }
+        }
+        AppState.scope.launch {
+            BlockedContent.version.drop(1).collect { applyBlockedContentFilter() }
+        }
+    }
+
+    fun fetchLibraryData(force: Boolean = false) {
+        libraryViewModel.refresh(force)
+        refreshUserPlaylists()
+    }
+
+    fun createPlaylist(
+        name: String,
+        onResult: (Result<String>) -> Unit,
+    ) {
+        AppState.scope.launch {
+            val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.createPlaylist(name) }
+            result.onSuccess { playlistId ->
+                withContext(Dispatchers.IO) {
+                    database.dao().insert(
+                        PlaylistEntity(
+                            name = name.trim(),
+                            browseId = playlistId.removePrefix("VL"),
+                            isEditable = true,
+                            isAutoSync = true,
+                        ),
+                    )
+                }
+                fetchLibraryData(force = true)
+            }
+            onResult(result)
+        }
+    }
+
+    fun renamePlaylist(
+        playlist: PlaylistItem,
+        name: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        AppState.scope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
+                        mutation.onSuccess {
+                            database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
+                                database.dao().update(entity.copy(name = name.trim()))
+                            }
+                        }
+                    }
+                }
+            if (result.isSuccess) fetchLibraryData(force = true)
+            onResult(result)
+        }
+    }
+
+    fun deletePlaylist(
+        playlist: PlaylistItem,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        AppState.scope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
+                        mutation.onSuccess {
+                            database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
+                        }
+                    }
+                }
+            if (result.isSuccess) fetchLibraryData(force = true)
+            onResult(result)
+        }
+    }
+
+    private fun applyBlockedContentFilter() {
+        librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
+    }
+
+    private fun refreshUserPlaylists() {
+        val generation = ++playlistRefreshGeneration
+        val accountKey = currentPlaylistAccountKey()
+        playlistRefreshJob?.cancel()
+        playlistRefreshJob =
+            AppState.scope.launch {
+                val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
+                val remotePlaylists =
+                    if (canManageRemote) {
+                        runCatching { GlobalYouTubeRepository.instance.getUserPlaylists() }.getOrDefault(emptyList())
+                    } else {
+                        emptyList()
+                    }
+                val playlists = mutableListOf<UserPlaylist>()
+                val likedPlaylist = remotePlaylists.firstOrNull { it.isLikedMusicPlaylist() }
+                likedPlaylist?.let { playlists += it.toUserPlaylist(isAutoPlaylist = true) }
+                remotePlaylists.filterNot { it.isLikedMusicPlaylist() }.forEach { playlist ->
+                    if (playlists.none { it.id.removePrefix("VL") == playlist.id.removePrefix("VL") }) {
+                        playlists += playlist.toUserPlaylist(isAutoPlaylist = false)
+                    }
+                }
+                database
+                    .dao()
+                    .allPlaylists()
+                    .first()
+                    .filter { it.id != "LM" && it.browseId != "LM" }
+                    .forEach { playlist ->
+                        val id = playlist.browseId ?: playlist.id
+                        if (playlists.none { it.id.removePrefix("VL") == id.removePrefix("VL") }) {
+                            playlists +=
+                                UserPlaylist(
+                                    id = playlist.id,
+                                    name = playlist.name,
+                                    thumbnailUrl = playlist.thumbnailUrl,
+                                    songCount = playlist.remoteSongCount,
+                                    isAutoPlaylist = playlist.remoteSongCount == null,
+                                )
+                        }
+                    }
+                if (generation == playlistRefreshGeneration && accountKey == currentPlaylistAccountKey()) {
+                    userPlaylists = playlists
+                }
+            }
+    }
+
+    private fun currentPlaylistAccountKey(): String =
+        Settings.shared.dataSyncId.ifBlank {
+            Settings.shared.accountEmail.ifBlank { "signed-out" }
+        }
+
+    private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
+        id.equals("LM", ignoreCase = true) ||
+            id.equals("VLLM", ignoreCase = true) ||
+            id.startsWith("LM:")
+
+    private fun PlaylistItem.toUserPlaylist(isAutoPlaylist: Boolean): UserPlaylist =
+        UserPlaylist(id, title, thumbnail, null, author, isAutoPlaylist)
+}

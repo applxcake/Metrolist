@@ -54,6 +54,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
 import com.metrolist.desktop.ui.components.FloatingAccountPanel
@@ -130,7 +131,7 @@ private fun refreshActionFor(pageKey: String): (() -> Unit)? =
         }
 
         LayoutConstants.NavIds.LIBRARY -> {
-            { HomeState.fetchLibraryData(force = true) }
+            { LibraryContentState.fetchLibraryData(force = true) }
         }
 
         LayoutConstants.NavIds.HISTORY,

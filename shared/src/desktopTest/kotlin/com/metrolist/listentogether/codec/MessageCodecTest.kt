@@ -1,12 +1,44 @@
 package com.metrolist.listentogether.codec
 
 import com.metrolist.music.listentogether.proto.Listentogether
+import com.metrolist.shared.listentogether.network.ApproveJoinPayload
+import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
+import com.metrolist.shared.listentogether.network.BufferCompletePayload
+import com.metrolist.shared.listentogether.network.BufferReadyPayload
+import com.metrolist.shared.listentogether.network.BufferWaitPayload
+import com.metrolist.shared.listentogether.network.ClientCapabilities
+import com.metrolist.shared.listentogether.network.CreateRoomPayload
+import com.metrolist.shared.listentogether.network.ErrorPayload
+import com.metrolist.shared.listentogether.network.HostChangedPayload
 import com.metrolist.shared.listentogether.network.JoinApprovedPayload
+import com.metrolist.shared.listentogether.network.JoinRejectedPayload
+import com.metrolist.shared.listentogether.network.JoinRequestPayload
+import com.metrolist.shared.listentogether.network.JoinRoomPayload
+import com.metrolist.shared.listentogether.network.KickUserPayload
+import com.metrolist.shared.listentogether.network.KickedPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PingPayload
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
+import com.metrolist.shared.listentogether.network.PongPayload
+import com.metrolist.shared.listentogether.network.ReconnectPayload
+import com.metrolist.shared.listentogether.network.ReconnectedPayload
+import com.metrolist.shared.listentogether.network.RejectJoinPayload
+import com.metrolist.shared.listentogether.network.RejectSuggestionPayload
+import com.metrolist.shared.listentogether.network.RoomCreatedPayload
+import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.ServerCapabilities
+import com.metrolist.shared.listentogether.network.SuggestTrackPayload
+import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
+import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
+import com.metrolist.shared.listentogether.network.SuggestionRejectedPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.listentogether.network.TransferHostPayload
+import com.metrolist.shared.listentogether.network.UserDisconnectedPayload
+import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.listentogether.network.UserJoinedPayload
+import com.metrolist.shared.listentogether.network.UserLeftPayload
+import com.metrolist.shared.listentogether.network.UserReconnectedPayload
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
@@ -47,6 +79,159 @@ class MessageCodecTest {
 
         assertEquals(321L, ping.clientTime)
         assertEquals(7L, ping.sequence)
+    }
+
+    @Test
+    fun capabilitiesRoundTripUsesSchemaFields() {
+        val client =
+            ClientCapabilities(
+                supportsProtobuf = true,
+                supportsCompression = false,
+                clientVersion = "client",
+            )
+        val encoded = codec.encode(MessageTypes.CLIENT_CAPABILITIES, client)
+        val (type, bytes) = codec.decode(encoded)
+
+        assertEquals(MessageTypes.CLIENT_CAPABILITIES, type)
+        assertEquals(client, codec.decodePayload(type, bytes))
+
+        val server =
+            ServerCapabilities(
+                supportsProtobuf = true,
+                supportsCompression = true,
+                serverVersion = "server",
+            )
+        val serverEncoded = codec.encode(MessageTypes.SERVER_CAPABILITIES, server)
+        val (serverType, serverBytes) = codec.decode(serverEncoded)
+        assertEquals(server, codec.decodePayload(serverType, serverBytes))
+    }
+
+    @Test
+    fun unknownMessageTypeFailsExplicitly() {
+        assertFailsWith<IllegalArgumentException> {
+            codec.decodePayload("unknown", byteArrayOf())
+        }
+
+        val envelope =
+            Listentogether.Envelope
+                .newBuilder()
+                .setType("unknown")
+                .build()
+                .toByteArray()
+        assertFailsWith<IllegalArgumentException> {
+            codec.decode(envelope)
+        }
+    }
+
+    @Test
+    fun rejectsPayloadWrappedUnderWrongMessageType() {
+        assertFailsWith<IllegalArgumentException> {
+            codec.encode(MessageTypes.CREATE_ROOM, PingPayload(1L, 2L))
+        }
+    }
+
+    @Test
+    fun allClientAndServerMessagesRoundTripSymmetrically() {
+        val track = TrackInfo("track", "Track", "Artist", "Album", 180_000L, "artwork", "guest")
+        val room =
+            RoomState(
+                roomCode = "ROOM",
+                hostId = "host-id",
+                users = listOf(UserInfo("host-id", "Host", true, false)),
+                currentTrack = track,
+                isPlaying = true,
+                position = 12_345L,
+                lastUpdate = 67_890L,
+                volume = 0.5f,
+                queue = listOf(track),
+                revision = 4L,
+            )
+        val playback =
+            PlaybackActionPayload(
+                action = "sync_queue",
+                trackId = "track",
+                position = 12_345L,
+                trackInfo = track,
+                insertNext = true,
+                queue = listOf(track),
+                queueTitle = "Queue",
+                volume = 0.5f,
+                serverTime = 67_890L,
+                revision = 4L,
+                capturedAtServerTime = 67_800L,
+            )
+        val cases =
+            listOf(
+                MessageTypes.CREATE_ROOM to CreateRoomPayload("Host"),
+                MessageTypes.JOIN_ROOM to JoinRoomPayload("ROOM", "Guest"),
+                MessageTypes.LEAVE_ROOM to null,
+                MessageTypes.APPROVE_JOIN to ApproveJoinPayload("guest-id"),
+                MessageTypes.REJECT_JOIN to RejectJoinPayload("guest-id", "reason"),
+                MessageTypes.PLAYBACK_ACTION to playback,
+                MessageTypes.BUFFER_READY to BufferReadyPayload("track"),
+                MessageTypes.KICK_USER to KickUserPayload("guest-id", "reason"),
+                MessageTypes.TRANSFER_HOST to TransferHostPayload("guest-id"),
+                MessageTypes.PING to PingPayload(123L, 7L),
+                MessageTypes.REQUEST_SYNC to null,
+                MessageTypes.RECONNECT to ReconnectPayload("session"),
+                MessageTypes.SUGGEST_TRACK to SuggestTrackPayload(track),
+                MessageTypes.APPROVE_SUGGESTION to ApproveSuggestionPayload("suggestion"),
+                MessageTypes.REJECT_SUGGESTION to RejectSuggestionPayload("suggestion", "reason"),
+                MessageTypes.CLIENT_CAPABILITIES to ClientCapabilities(true, true, "client"),
+                MessageTypes.ROOM_CREATED to RoomCreatedPayload("ROOM", "host-id", "session"),
+                MessageTypes.JOIN_REQUEST to JoinRequestPayload("guest-id", "Guest"),
+                MessageTypes.JOIN_APPROVED to JoinApprovedPayload("ROOM", "guest-id", "session", room),
+                MessageTypes.JOIN_REJECTED to JoinRejectedPayload("reason"),
+                MessageTypes.USER_JOINED to UserJoinedPayload("guest-id", "Guest"),
+                MessageTypes.USER_LEFT to UserLeftPayload("guest-id", "Guest"),
+                MessageTypes.SYNC_PLAYBACK to playback,
+                MessageTypes.BUFFER_WAIT to BufferWaitPayload("track", listOf("guest-id")),
+                MessageTypes.BUFFER_COMPLETE to BufferCompletePayload("track"),
+                MessageTypes.ERROR to ErrorPayload("code", "message"),
+                MessageTypes.PONG to PongPayload(123L, 124L, 125L, 7L),
+                MessageTypes.HOST_CHANGED to HostChangedPayload("guest-id", "Guest"),
+                MessageTypes.KICKED to KickedPayload("reason"),
+                MessageTypes.SYNC_STATE to SyncStatePayload(track, true, 12_345L, 67_890L, listOf(track), 0.5f, 4L),
+                MessageTypes.RECONNECTED to ReconnectedPayload("ROOM", "guest-id", room, false),
+                MessageTypes.USER_RECONNECTED to UserReconnectedPayload("guest-id", "Guest"),
+                MessageTypes.USER_DISCONNECTED to UserDisconnectedPayload("guest-id", "Guest"),
+                MessageTypes.SUGGESTION_RECEIVED to SuggestionReceivedPayload("suggestion", "guest-id", "Guest", track),
+                MessageTypes.SUGGESTION_APPROVED to SuggestionApprovedPayload("suggestion", track),
+                MessageTypes.SUGGESTION_REJECTED to SuggestionRejectedPayload("suggestion", "reason"),
+                MessageTypes.SERVER_CAPABILITIES to ServerCapabilities(true, true, "server"),
+            )
+
+        cases.forEach { (messageType, payload) ->
+            val (decodedType, payloadBytes) = codec.decode(codec.encode(messageType, payload))
+            assertEquals(messageType, decodedType)
+            assertEquals(payload, codec.decodePayload(decodedType, payloadBytes), messageType)
+        }
+    }
+
+    @Test
+    fun playbackDefaultsFollowProto3WireDefaults() {
+        val play = roundTrip(MessageTypes.PLAYBACK_ACTION, PlaybackActionPayload(action = "play")) as PlaybackActionPayload
+        assertEquals(0L, play.position)
+        assertNull(play.insertNext)
+        assertEquals(emptyList(), play.queue)
+        assertEquals(1f, play.volume)
+
+        val seek = roundTrip(MessageTypes.PLAYBACK_ACTION, PlaybackActionPayload(action = "seek", position = 0L)) as PlaybackActionPayload
+        assertEquals(0L, seek.position)
+
+        val mute =
+            roundTrip(
+                MessageTypes.PLAYBACK_ACTION,
+                PlaybackActionPayload(action = "set_volume", volume = 0f),
+            ) as PlaybackActionPayload
+        assertEquals(0f, mute.volume)
+
+        val syncQueue =
+            roundTrip(
+                MessageTypes.PLAYBACK_ACTION,
+                PlaybackActionPayload(action = "sync_queue", queue = emptyList()),
+            ) as PlaybackActionPayload
+        assertEquals(emptyList(), syncQueue.queue)
     }
 
     @Test
@@ -120,6 +305,13 @@ class MessageCodecTest {
     }
 
     @Test
+    fun rejectsOversizedDirectPayloadDecode() {
+        assertFailsWith<IllegalArgumentException> {
+            codec.decodePayload(MessageTypes.SYNC_PLAYBACK, ByteArray(2 * 1024 * 1024 + 1))
+        }
+    }
+
+    @Test
     fun rejectsCompressedPayloadBomb() {
         val compressed =
             ByteArrayOutputStream().use { output ->
@@ -142,5 +334,13 @@ class MessageCodecTest {
         assertFailsWith<IllegalArgumentException> {
             codec.decode(envelope)
         }
+    }
+
+    private fun roundTrip(
+        messageType: String,
+        payload: Any?,
+    ): Any? {
+        val (decodedType, payloadBytes) = codec.decode(codec.encode(messageType, payload))
+        return codec.decodePayload(decodedType, payloadBytes)
     }
 }

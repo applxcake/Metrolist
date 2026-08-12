@@ -2,6 +2,8 @@ package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -10,20 +12,17 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.unit.Constraints
-import com.metrolist.shared.model.WordTimestamp
-
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.model.WordTimestamp
 
 internal data class RomanizedWordCluster(
     val wordIndex: Int,
@@ -94,27 +93,30 @@ internal fun buildFormattedMainText(
     val alignedSyllables = alignSyllablesForFormatting(words, mainText)
     if (alignedSyllables.isEmpty()) return mainText
 
-    val romStyle = lyricStyle.copy(
-        fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
-        fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
-        letterSpacing = 0.sp,
-    )
+    val romStyle =
+        lyricStyle.copy(
+            fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
+            fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
+            letterSpacing = 0.sp,
+        )
 
-    val unconstrainedResult = textMeasurer.measure(
-        text = AnnotatedString(mainText),
-        style = lyricStyle,
-        constraints = Constraints(),
-    )
+    val unconstrainedResult =
+        textMeasurer.measure(
+            text = AnnotatedString(mainText),
+            style = lyricStyle,
+            constraints = Constraints(),
+        )
 
-    val romanClusters = buildRomanizedWordClusters(
-        alignedSyllables = alignedSyllables,
-        romanizedWords = romanizedWords,
-        romanizedText = romanizedText,
-        mainText = mainText,
-        textLayoutResult = unconstrainedResult,
-        textMeasurer = textMeasurer,
-        romStyle = romStyle,
-    )
+    val romanClusters =
+        buildRomanizedWordClusters(
+            alignedSyllables = alignedSyllables,
+            romanizedWords = romanizedWords,
+            romanizedText = romanizedText,
+            mainText = mainText,
+            textLayoutResult = unconstrainedResult,
+            textMeasurer = textMeasurer,
+            romStyle = romStyle,
+        )
 
     if (romanClusters.isEmpty()) return mainText
 
@@ -126,7 +128,12 @@ internal fun buildFormattedMainText(
         val startX = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
         val endX = unconstrainedResult.getHorizontalPosition(syl.endOffset.coerceIn(0, mainText.length), true)
         val mainWidth = maxOf(1f, endX - startX)
-        val romWidth = cluster?.subLayout?.size?.width?.toFloat() ?: 0f
+        val romWidth =
+            cluster
+                ?.subLayout
+                ?.size
+                ?.width
+                ?.toFloat() ?: 0f
         sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth + fontSizePx * 0.15f)
     }
 
@@ -231,7 +238,9 @@ private fun isProhibitedLineStart(c: Char): Boolean =
     when (c) {
         '、', '。', '！', '？', ')', ']', '}', '”', '’', '…', '—',
         ' ', ' ', '』', '」', '≫', ' ', ' ', '＞', '›', '〕', '〛',
-        ',', '.', '!', '?', ':', ';' -> true
+        ',', '.', '!', '?', ':', ';',
+        -> true
+
         else -> false
     }
 
@@ -246,14 +255,24 @@ internal fun rememberRomanClusters(
     textMeasurer: TextMeasurer,
     lyricStyle: TextStyle,
 ): List<RomanizedWordCluster> {
-    val romStyle = remember(lyricStyle) {
-        lyricStyle.copy(
-            fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
-            fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
-            letterSpacing = 0.sp,
-        )
-    }
-    return remember(alignedSyllables, romanizedWords, romanizedText, mainText, textLayoutResult, textMeasurer, romStyle, showSyllableRomanization) {
+    val romStyle =
+        remember(lyricStyle) {
+            lyricStyle.copy(
+                fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
+                fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
+                letterSpacing = 0.sp,
+            )
+        }
+    return remember(
+        alignedSyllables,
+        romanizedWords,
+        romanizedText,
+        mainText,
+        textLayoutResult,
+        textMeasurer,
+        romStyle,
+        showSyllableRomanization,
+    ) {
         if (showSyllableRomanization && !isRtlText(mainText)) {
             buildRomanizedWordClusters(
                 alignedSyllables = alignedSyllables,
@@ -281,8 +300,8 @@ internal fun rememberCharXMap(
     romanClusters: List<RomanizedWordCluster>,
     alignment: TextAlign,
     fontSizePx: Float,
-): FloatArray {
-    return remember(
+): FloatArray =
+    remember(
         mainText,
         textLayoutResult,
         lineCount,
@@ -305,7 +324,6 @@ internal fun rememberCharXMap(
             fontSizePx = fontSizePx,
         )
     }
-}
 
 internal fun buildCharXMap(
     mainText: String,
@@ -318,13 +336,14 @@ internal fun buildCharXMap(
     alignment: TextAlign,
     fontSizePx: Float,
 ): FloatArray {
-    val map = FloatArray(mainText.length + 1) { i ->
-        val idx = minOf(i, mainText.length - 1)
-        val li = textLayoutResult.getLineForOffset(idx)
-        val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-        val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
-        lineStarts[li] + local
-    }
+    val map =
+        FloatArray(mainText.length + 1) { i ->
+            val idx = minOf(i, mainText.length - 1)
+            val li = textLayoutResult.getLineForOffset(idx)
+            val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
+            val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
+            lineStarts[li] + local
+        }
 
     if (romanClusters.isNotEmpty()) {
         val shiftPerOffset = FloatArray(mainText.length + 1)
@@ -340,7 +359,9 @@ internal fun buildCharXMap(
             val startX = map[syl.startOffset]
             val endX = if (sylStartLine == sylEndLine) map[minOf(syl.endOffset, mainText.length)] else map[lineEndOff]
             val mainWidth = maxOf(1f, endX - startX)
-            val romWidth = cluster.subLayout.size.width.toFloat()
+            val romWidth =
+                cluster.subLayout.size.width
+                    .toFloat()
 
             if (romWidth > mainWidth) {
                 val extra = romWidth - mainWidth + fontSizePx * 0.15f
@@ -398,29 +419,30 @@ internal fun buildRomanizedWordClusters(
 
     if (!hasRomanWords && !hasRomanText) return emptyList()
 
-    val sylRomanData: List<Triple<String, Long, Long>> = if (hasRomanWords && romanizedWords != null) {
-        val rWords = romanizedWords.filter { !it.isBackground }
-        alignedSyllables.mapIndexed { i, syl ->
-            val rw = rWords.getOrNull(i)
-            if (rw != null) {
-                val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
-                val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
-                Triple(rw.text.stripBidiControls().trim(), sMs, eMs)
-            } else {
+    val sylRomanData: List<Triple<String, Long, Long>> =
+        if (hasRomanWords && romanizedWords != null) {
+            val rWords = romanizedWords.filter { !it.isBackground }
+            alignedSyllables.mapIndexed { i, syl ->
+                val rw = rWords.getOrNull(i)
+                if (rw != null) {
+                    val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
+                    val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
+                    Triple(rw.text.stripBidiControls().trim(), sMs, eMs)
+                } else {
+                    val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
+                    val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
+                    Triple("", sMs, eMs)
+                }
+            }
+        } else {
+            val romanTokens = cleanRomanText!!.split(Regex("\\s+")).filter { it.isNotBlank() }
+            alignedSyllables.mapIndexed { i, syl ->
+                val propIdx = if (romanTokens.size > 1) (i * romanTokens.size) / alignedSyllables.size else 0
                 val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
                 val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-                Triple("", sMs, eMs)
+                Triple(romanTokens.getOrNull(propIdx).orEmpty(), sMs, eMs)
             }
         }
-    } else {
-        val romanTokens = cleanRomanText!!.split(Regex("\\s+")).filter { it.isNotBlank() }
-        alignedSyllables.mapIndexed { i, syl ->
-            val propIdx = if (romanTokens.size > 1) (i * romanTokens.size) / alignedSyllables.size else 0
-            val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
-            val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-            Triple(romanTokens.getOrNull(propIdx).orEmpty(), sMs, eMs)
-        }
-    }
 
     val assembledRoman = sylRomanData.joinToString("") { it.first }.stripBidiControls().trim()
     if (assembledRoman.isBlank() || assembledRoman.equals(cleanMainText, ignoreCase = true)) {
@@ -433,12 +455,13 @@ internal fun buildRomanizedWordClusters(
         val text = item.first
         if (text.isNotBlank()) {
             val li = textLayoutResult.getLineForOffset(syl.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
-            val subLayout = textMeasurer.measure(
-                text = AnnotatedString(text),
-                style = romStyle,
-                constraints = Constraints(),
-                skipCache = false,
-            )
+            val subLayout =
+                textMeasurer.measure(
+                    text = AnnotatedString(text),
+                    style = romStyle,
+                    constraints = Constraints(),
+                    skipCache = false,
+                )
             result.add(
                 RomanizedWordCluster(
                     wordIndex = idx,
@@ -450,7 +473,7 @@ internal fun buildRomanizedWordClusters(
                     wordEndMs = item.third,
                     originalCanvasX = textLayoutResult.getHorizontalPosition(syl.startOffset, true),
                     subLayout = subLayout,
-                )
+                ),
             )
         }
     }
@@ -510,23 +533,26 @@ internal fun DrawScope.drawRomanizedWordClusters(
         for (i in lineClusters.indices) {
             val cluster = lineClusters[i]
             val romX = romXs[i]
-            val romWidth = cluster.subLayout.size.width.toFloat()
+            val romWidth =
+                cluster.subLayout.size.width
+                    .toFloat()
             val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
             val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
             val topLeft = Offset(romX + extraPaddingPx, romY + extraPaddingPx)
 
-            val romVc = VisualCluster(
-                start = cluster.startIndex,
-                end = cluster.endIndex,
-                lineIdx = cluster.lineIdx,
-                x = romX,
-                y = romY,
-                width = romWidth,
-                isHeavy = false,
-                isRtl = false,
-                subLayout = cluster.subLayout,
-                syllableIndex = cluster.wordIndex,
-            )
+            val romVc =
+                VisualCluster(
+                    start = cluster.startIndex,
+                    end = cluster.endIndex,
+                    lineIdx = cluster.lineIdx,
+                    x = romX,
+                    y = romY,
+                    width = romWidth,
+                    isHeavy = false,
+                    isRtl = false,
+                    subLayout = cluster.subLayout,
+                    syllableIndex = cluster.wordIndex,
+                )
 
             drawWipeText(
                 vc = romVc,

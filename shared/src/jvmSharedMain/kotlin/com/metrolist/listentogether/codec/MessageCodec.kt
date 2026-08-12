@@ -6,7 +6,44 @@
 package com.metrolist.listentogether.codec
 
 import com.metrolist.music.listentogether.proto.Listentogether
-import com.metrolist.shared.listentogether.network.*
+import com.metrolist.shared.listentogether.network.ApproveJoinPayload
+import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
+import com.metrolist.shared.listentogether.network.BufferCompletePayload
+import com.metrolist.shared.listentogether.network.BufferReadyPayload
+import com.metrolist.shared.listentogether.network.BufferWaitPayload
+import com.metrolist.shared.listentogether.network.ClientCapabilities
+import com.metrolist.shared.listentogether.network.CreateRoomPayload
+import com.metrolist.shared.listentogether.network.ErrorPayload
+import com.metrolist.shared.listentogether.network.HostChangedPayload
+import com.metrolist.shared.listentogether.network.JoinApprovedPayload
+import com.metrolist.shared.listentogether.network.JoinRejectedPayload
+import com.metrolist.shared.listentogether.network.JoinRequestPayload
+import com.metrolist.shared.listentogether.network.JoinRoomPayload
+import com.metrolist.shared.listentogether.network.KickUserPayload
+import com.metrolist.shared.listentogether.network.KickedPayload
+import com.metrolist.shared.listentogether.network.MessageTypes
+import com.metrolist.shared.listentogether.network.PingPayload
+import com.metrolist.shared.listentogether.network.PlaybackActionPayload
+import com.metrolist.shared.listentogether.network.PongPayload
+import com.metrolist.shared.listentogether.network.ReconnectPayload
+import com.metrolist.shared.listentogether.network.ReconnectedPayload
+import com.metrolist.shared.listentogether.network.RejectJoinPayload
+import com.metrolist.shared.listentogether.network.RejectSuggestionPayload
+import com.metrolist.shared.listentogether.network.RoomCreatedPayload
+import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.ServerCapabilities
+import com.metrolist.shared.listentogether.network.SuggestTrackPayload
+import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
+import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
+import com.metrolist.shared.listentogether.network.SuggestionRejectedPayload
+import com.metrolist.shared.listentogether.network.SyncStatePayload
+import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.listentogether.network.TransferHostPayload
+import com.metrolist.shared.listentogether.network.UserDisconnectedPayload
+import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.listentogether.network.UserJoinedPayload
+import com.metrolist.shared.listentogether.network.UserLeftPayload
+import com.metrolist.shared.listentogether.network.UserReconnectedPayload
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
@@ -44,6 +81,8 @@ class MessageCodec(
         msgType: String,
         payload: Any?,
     ): ByteArray {
+        require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
+        require(payloadMatchesMessageType(msgType, payload)) { "Invalid payload for Listen Together message type: $msgType" }
         var payloadBytes = byteArrayOf()
         var compressed = false
 
@@ -83,6 +122,7 @@ class MessageCodec(
     private fun decodeProtobuf(data: ByteArray): Pair<String, ByteArray> {
         require(data.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
         val envelope = Listentogether.Envelope.parseFrom(data)
+        require(envelope.type in knownMessageTypes) { "Unsupported Listen Together message type: ${envelope.type}" }
 
         var payloadBytes = envelope.payload.toByteArray()
 
@@ -236,10 +276,192 @@ class MessageCodec(
                     .build()
             }
 
+            is ClientCapabilities -> {
+                Listentogether.ClientCapabilities
+                    .newBuilder()
+                    .setSupportsProtobuf(payload.supportsProtobuf)
+                    .setSupportsCompression(payload.supportsCompression)
+                    .setClientVersion(payload.clientVersion)
+                    .build()
+            }
+
+            is ServerCapabilities -> {
+                Listentogether.ServerCapabilities
+                    .newBuilder()
+                    .setSupportsProtobuf(payload.supportsProtobuf)
+                    .setSupportsCompression(payload.supportsCompression)
+                    .setServerVersion(payload.serverVersion)
+                    .build()
+            }
+
             is TransferHostPayload -> {
                 Listentogether.TransferHostPayload
                     .newBuilder()
                     .setNewHostId(payload.newHostId)
+                    .build()
+            }
+
+            is RoomCreatedPayload -> {
+                Listentogether.RoomCreatedPayload
+                    .newBuilder()
+                    .setRoomCode(payload.roomCode)
+                    .setUserId(payload.userId)
+                    .setSessionToken(payload.sessionToken)
+                    .build()
+            }
+
+            is JoinRequestPayload -> {
+                Listentogether.JoinRequestPayload
+                    .newBuilder()
+                    .setUserId(payload.userId)
+                    .setUsername(payload.username)
+                    .build()
+            }
+
+            is JoinApprovedPayload -> {
+                Listentogether.JoinApprovedPayload
+                    .newBuilder()
+                    .setRoomCode(payload.roomCode)
+                    .setUserId(payload.userId)
+                    .setSessionToken(payload.sessionToken)
+                    .setState(roomStateToProto(payload.state))
+                    .build()
+            }
+
+            is JoinRejectedPayload -> {
+                Listentogether.JoinRejectedPayload
+                    .newBuilder()
+                    .setReason(payload.reason)
+                    .build()
+            }
+
+            is UserJoinedPayload -> {
+                Listentogether.UserJoinedPayload
+                    .newBuilder()
+                    .setUserId(payload.userId)
+                    .setUsername(payload.username)
+                    .build()
+            }
+
+            is UserLeftPayload -> {
+                Listentogether.UserLeftPayload
+                    .newBuilder()
+                    .setUserId(payload.userId)
+                    .setUsername(payload.username)
+                    .build()
+            }
+
+            is BufferWaitPayload -> {
+                Listentogether.BufferWaitPayload
+                    .newBuilder()
+                    .setTrackId(payload.trackId)
+                    .addAllWaitingFor(payload.waitingFor)
+                    .build()
+            }
+
+            is BufferCompletePayload -> {
+                Listentogether.BufferCompletePayload
+                    .newBuilder()
+                    .setTrackId(payload.trackId)
+                    .build()
+            }
+
+            is ErrorPayload -> {
+                Listentogether.ErrorPayload
+                    .newBuilder()
+                    .setCode(payload.code)
+                    .setMessage(payload.message)
+                    .build()
+            }
+
+            is PongPayload -> {
+                Listentogether.PongPayload
+                    .newBuilder()
+                    .setClientTime(payload.clientTime)
+                    .setServerReceiveTime(payload.serverReceiveTime)
+                    .setServerSendTime(payload.serverSendTime)
+                    .setSequence(payload.sequence)
+                    .build()
+            }
+
+            is HostChangedPayload -> {
+                Listentogether.HostChangedPayload
+                    .newBuilder()
+                    .setNewHostId(payload.newHostId)
+                    .setNewHostName(payload.newHostName)
+                    .build()
+            }
+
+            is KickedPayload -> {
+                Listentogether.KickedPayload
+                    .newBuilder()
+                    .setReason(payload.reason)
+                    .build()
+            }
+
+            is SyncStatePayload -> {
+                val builder =
+                    Listentogether.SyncStatePayload
+                        .newBuilder()
+                        .setIsPlaying(payload.isPlaying)
+                        .setPosition(payload.position)
+                        .setLastUpdate(payload.lastUpdate)
+                        .setRevision(payload.revision)
+                payload.currentTrack?.let { builder.setCurrentTrack(trackInfoToProto(it)) }
+                payload.queue?.forEach { builder.addQueue(trackInfoToProto(it)) }
+                payload.volume?.let { builder.setVolume(it) }
+                builder.build()
+            }
+
+            is ReconnectedPayload -> {
+                Listentogether.ReconnectedPayload
+                    .newBuilder()
+                    .setRoomCode(payload.roomCode)
+                    .setUserId(payload.userId)
+                    .setState(roomStateToProto(payload.state))
+                    .setIsHost(payload.isHost)
+                    .build()
+            }
+
+            is UserReconnectedPayload -> {
+                Listentogether.UserReconnectedPayload
+                    .newBuilder()
+                    .setUserId(payload.userId)
+                    .setUsername(payload.username)
+                    .build()
+            }
+
+            is UserDisconnectedPayload -> {
+                Listentogether.UserDisconnectedPayload
+                    .newBuilder()
+                    .setUserId(payload.userId)
+                    .setUsername(payload.username)
+                    .build()
+            }
+
+            is SuggestionReceivedPayload -> {
+                Listentogether.SuggestionReceivedPayload
+                    .newBuilder()
+                    .setSuggestionId(payload.suggestionId)
+                    .setFromUserId(payload.fromUserId)
+                    .setFromUsername(payload.fromUsername)
+                    .setTrackInfo(trackInfoToProto(payload.trackInfo))
+                    .build()
+            }
+
+            is SuggestionApprovedPayload -> {
+                Listentogether.SuggestionApprovedPayload
+                    .newBuilder()
+                    .setSuggestionId(payload.suggestionId)
+                    .setTrackInfo(trackInfoToProto(payload.trackInfo))
+                    .build()
+            }
+
+            is SuggestionRejectedPayload -> {
+                Listentogether.SuggestionRejectedPayload
+                    .newBuilder()
+                    .setSuggestionId(payload.suggestionId)
+                    .setReason(payload.reason.orEmpty())
                     .build()
             }
 
@@ -255,7 +477,14 @@ class MessageCodec(
         msgType: String,
         payloadBytes: ByteArray,
     ): Any? {
-        if (payloadBytes.isEmpty()) return null
+        require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
+        require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
+        if (payloadBytes.isEmpty()) {
+            require(msgType == MessageTypes.LEAVE_ROOM || msgType == MessageTypes.REQUEST_SYNC) {
+                "Payload is required for Listen Together message type: $msgType"
+            }
+            return null
+        }
 
         return decodeProtobufPayload(msgType, payloadBytes)
     }
@@ -268,6 +497,70 @@ class MessageCodec(
         payloadBytes: ByteArray,
     ): Any? =
         when (msgType) {
+            MessageTypes.CREATE_ROOM -> {
+                val pb = Listentogether.CreateRoomPayload.parseFrom(payloadBytes)
+                CreateRoomPayload(pb.username)
+            }
+
+            MessageTypes.JOIN_ROOM -> {
+                val pb = Listentogether.JoinRoomPayload.parseFrom(payloadBytes)
+                JoinRoomPayload(pb.roomCode, pb.username)
+            }
+
+            MessageTypes.APPROVE_JOIN -> {
+                val pb = Listentogether.ApproveJoinPayload.parseFrom(payloadBytes)
+                ApproveJoinPayload(pb.userId)
+            }
+
+            MessageTypes.REJECT_JOIN -> {
+                val pb = Listentogether.RejectJoinPayload.parseFrom(payloadBytes)
+                RejectJoinPayload(pb.userId, pb.reason.takeIf { it.isNotEmpty() })
+            }
+
+            MessageTypes.PLAYBACK_ACTION -> {
+                decodePlaybackAction(payloadBytes)
+            }
+
+            MessageTypes.BUFFER_READY -> {
+                val pb = Listentogether.BufferReadyPayload.parseFrom(payloadBytes)
+                BufferReadyPayload(pb.trackId)
+            }
+
+            MessageTypes.KICK_USER -> {
+                val pb = Listentogether.KickUserPayload.parseFrom(payloadBytes)
+                KickUserPayload(pb.userId, pb.reason.takeIf { it.isNotEmpty() })
+            }
+
+            MessageTypes.TRANSFER_HOST -> {
+                val pb = Listentogether.TransferHostPayload.parseFrom(payloadBytes)
+                TransferHostPayload(pb.newHostId)
+            }
+
+            MessageTypes.PING -> {
+                val pb = Listentogether.PingPayload.parseFrom(payloadBytes)
+                PingPayload(pb.clientTime, pb.sequence)
+            }
+
+            MessageTypes.RECONNECT -> {
+                val pb = Listentogether.ReconnectPayload.parseFrom(payloadBytes)
+                ReconnectPayload(pb.sessionToken)
+            }
+
+            MessageTypes.SUGGEST_TRACK -> {
+                val pb = Listentogether.SuggestTrackPayload.parseFrom(payloadBytes)
+                SuggestTrackPayload(protoToTrackInfo(pb.trackInfo))
+            }
+
+            MessageTypes.APPROVE_SUGGESTION -> {
+                val pb = Listentogether.ApproveSuggestionPayload.parseFrom(payloadBytes)
+                ApproveSuggestionPayload(pb.suggestionId)
+            }
+
+            MessageTypes.REJECT_SUGGESTION -> {
+                val pb = Listentogether.RejectSuggestionPayload.parseFrom(payloadBytes)
+                RejectSuggestionPayload(pb.suggestionId, pb.reason.takeIf { it.isNotEmpty() })
+            }
+
             MessageTypes.ROOM_CREATED -> {
                 val pb = Listentogether.RoomCreatedPayload.parseFrom(payloadBytes)
                 RoomCreatedPayload(pb.roomCode, pb.userId, pb.sessionToken)
@@ -304,20 +597,7 @@ class MessageCodec(
             }
 
             MessageTypes.SYNC_PLAYBACK -> {
-                val pb = Listentogether.PlaybackActionPayload.parseFrom(payloadBytes)
-                PlaybackActionPayload(
-                    action = pb.action,
-                    trackId = pb.trackId.takeIf { it.isNotEmpty() },
-                    position = pb.position,
-                    trackInfo = if (pb.hasTrackInfo()) protoToTrackInfo(pb.trackInfo) else null,
-                    insertNext = pb.insertNext.takeIf { it },
-                    queue = pb.queueList?.map { protoToTrackInfo(it) },
-                    queueTitle = pb.queueTitle.takeIf { it.isNotEmpty() },
-                    volume = pb.volume,
-                    serverTime = pb.serverTime.takeIf { it > 0 },
-                    revision = pb.revision,
-                    capturedAtServerTime = pb.capturedAtServerTime.takeIf { it > 0 },
-                )
+                decodePlaybackAction(payloadBytes)
             }
 
             MessageTypes.PONG -> {
@@ -357,7 +637,7 @@ class MessageCodec(
                     isPlaying = pb.isPlaying,
                     position = pb.position,
                     lastUpdate = pb.lastUpdate,
-                    queue = pb.queueList?.map { protoToTrackInfo(it) },
+                    queue = pb.queueList.map { protoToTrackInfo(it) },
                     volume = pb.volume,
                     revision = pb.revision,
                 )
@@ -406,10 +686,121 @@ class MessageCodec(
                 SuggestionRejectedPayload(pb.suggestionId, pb.reason.takeIf { it.isNotEmpty() })
             }
 
+            MessageTypes.CLIENT_CAPABILITIES -> {
+                val pb = Listentogether.ClientCapabilities.parseFrom(payloadBytes)
+                ClientCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.clientVersion)
+            }
+
+            MessageTypes.SERVER_CAPABILITIES -> {
+                val pb = Listentogether.ServerCapabilities.parseFrom(payloadBytes)
+                ServerCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.serverVersion)
+            }
+
             else -> {
-                null
+                throw IllegalArgumentException("Unsupported Listen Together message type: $msgType")
             }
         }
+
+    private fun decodePlaybackAction(payloadBytes: ByteArray): PlaybackActionPayload {
+        val pb = Listentogether.PlaybackActionPayload.parseFrom(payloadBytes)
+        return PlaybackActionPayload(
+            action = pb.action,
+            trackId = pb.trackId.takeIf { it.isNotEmpty() },
+            position = pb.position,
+            trackInfo = if (pb.hasTrackInfo()) protoToTrackInfo(pb.trackInfo) else null,
+            insertNext = pb.insertNext.takeIf { it },
+            queue = pb.queueList.map(::protoToTrackInfo),
+            queueTitle = pb.queueTitle.takeIf { it.isNotEmpty() },
+            volume = pb.volume,
+            serverTime = pb.serverTime.takeIf { it > 0 },
+            revision = pb.revision,
+            capturedAtServerTime = pb.capturedAtServerTime.takeIf { it > 0 },
+        )
+    }
+
+    private fun payloadMatchesMessageType(
+        msgType: String,
+        payload: Any?,
+    ): Boolean =
+        when (msgType) {
+            MessageTypes.LEAVE_ROOM, MessageTypes.REQUEST_SYNC -> payload == null
+            MessageTypes.CREATE_ROOM -> payload is CreateRoomPayload
+            MessageTypes.JOIN_ROOM -> payload is JoinRoomPayload
+            MessageTypes.APPROVE_JOIN -> payload is ApproveJoinPayload
+            MessageTypes.REJECT_JOIN -> payload is RejectJoinPayload
+            MessageTypes.PLAYBACK_ACTION, MessageTypes.SYNC_PLAYBACK -> payload is PlaybackActionPayload
+            MessageTypes.BUFFER_READY -> payload is BufferReadyPayload
+            MessageTypes.KICK_USER -> payload is KickUserPayload
+            MessageTypes.TRANSFER_HOST -> payload is TransferHostPayload
+            MessageTypes.PING -> payload is PingPayload
+            MessageTypes.RECONNECT -> payload is ReconnectPayload
+            MessageTypes.SUGGEST_TRACK -> payload is SuggestTrackPayload
+            MessageTypes.APPROVE_SUGGESTION -> payload is ApproveSuggestionPayload
+            MessageTypes.REJECT_SUGGESTION -> payload is RejectSuggestionPayload
+            MessageTypes.CLIENT_CAPABILITIES -> payload is ClientCapabilities
+            MessageTypes.ROOM_CREATED -> payload is RoomCreatedPayload
+            MessageTypes.JOIN_REQUEST -> payload is JoinRequestPayload
+            MessageTypes.JOIN_APPROVED -> payload is JoinApprovedPayload
+            MessageTypes.JOIN_REJECTED -> payload is JoinRejectedPayload
+            MessageTypes.USER_JOINED -> payload is UserJoinedPayload
+            MessageTypes.USER_LEFT -> payload is UserLeftPayload
+            MessageTypes.BUFFER_WAIT -> payload is BufferWaitPayload
+            MessageTypes.BUFFER_COMPLETE -> payload is BufferCompletePayload
+            MessageTypes.ERROR -> payload is ErrorPayload
+            MessageTypes.PONG -> payload is PongPayload
+            MessageTypes.HOST_CHANGED -> payload is HostChangedPayload
+            MessageTypes.KICKED -> payload is KickedPayload
+            MessageTypes.SYNC_STATE -> payload is SyncStatePayload
+            MessageTypes.RECONNECTED -> payload is ReconnectedPayload
+            MessageTypes.USER_RECONNECTED -> payload is UserReconnectedPayload
+            MessageTypes.USER_DISCONNECTED -> payload is UserDisconnectedPayload
+            MessageTypes.SUGGESTION_RECEIVED -> payload is SuggestionReceivedPayload
+            MessageTypes.SUGGESTION_APPROVED -> payload is SuggestionApprovedPayload
+            MessageTypes.SUGGESTION_REJECTED -> payload is SuggestionRejectedPayload
+            MessageTypes.SERVER_CAPABILITIES -> payload is ServerCapabilities
+            else -> false
+        }
+
+    private val knownMessageTypes =
+        setOf(
+            MessageTypes.CREATE_ROOM,
+            MessageTypes.JOIN_ROOM,
+            MessageTypes.LEAVE_ROOM,
+            MessageTypes.APPROVE_JOIN,
+            MessageTypes.REJECT_JOIN,
+            MessageTypes.PLAYBACK_ACTION,
+            MessageTypes.BUFFER_READY,
+            MessageTypes.KICK_USER,
+            MessageTypes.TRANSFER_HOST,
+            MessageTypes.PING,
+            MessageTypes.REQUEST_SYNC,
+            MessageTypes.RECONNECT,
+            MessageTypes.SUGGEST_TRACK,
+            MessageTypes.APPROVE_SUGGESTION,
+            MessageTypes.REJECT_SUGGESTION,
+            MessageTypes.ROOM_CREATED,
+            MessageTypes.JOIN_REQUEST,
+            MessageTypes.JOIN_APPROVED,
+            MessageTypes.JOIN_REJECTED,
+            MessageTypes.USER_JOINED,
+            MessageTypes.USER_LEFT,
+            MessageTypes.SYNC_PLAYBACK,
+            MessageTypes.BUFFER_WAIT,
+            MessageTypes.BUFFER_COMPLETE,
+            MessageTypes.ERROR,
+            MessageTypes.PONG,
+            MessageTypes.HOST_CHANGED,
+            MessageTypes.KICKED,
+            MessageTypes.SYNC_STATE,
+            MessageTypes.RECONNECTED,
+            MessageTypes.USER_RECONNECTED,
+            MessageTypes.USER_DISCONNECTED,
+            MessageTypes.SUGGESTION_RECEIVED,
+            MessageTypes.SUGGESTION_APPROVED,
+            MessageTypes.SUGGESTION_REJECTED,
+            MessageTypes.CLIENT_CAPABILITIES,
+            MessageTypes.SERVER_CAPABILITIES,
+        )
 
     // Helper conversion functions
 
@@ -423,6 +814,32 @@ class MessageCodec(
             .setDuration(track.duration)
             .setThumbnail(track.thumbnail ?: "")
             .setSuggestedBy(track.suggestedBy ?: "")
+            .build()
+
+    private fun roomStateToProto(state: RoomState): Listentogether.RoomState {
+        val builder =
+            Listentogether.RoomState
+                .newBuilder()
+                .setRoomCode(state.roomCode)
+                .setHostId(state.hostId)
+                .addAllUsers(state.users.map(::userInfoToProto))
+                .setIsPlaying(state.isPlaying)
+                .setPosition(state.position)
+                .setLastUpdate(state.lastUpdate)
+                .setVolume(state.volume)
+                .addAllQueue(state.queue.map(::trackInfoToProto))
+                .setRevision(state.revision)
+        state.currentTrack?.let { builder.setCurrentTrack(trackInfoToProto(it)) }
+        return builder.build()
+    }
+
+    private fun userInfoToProto(user: UserInfo): Listentogether.UserInfo =
+        Listentogether.UserInfo
+            .newBuilder()
+            .setUserId(user.userId)
+            .setUsername(user.username)
+            .setIsHost(user.isHost)
+            .setIsConnected(user.isConnected)
             .build()
 
     private fun protoToTrackInfo(proto: Listentogether.TrackInfo): TrackInfo =

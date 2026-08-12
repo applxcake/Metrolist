@@ -47,10 +47,37 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.action_cancel
+import com.metrolist.desktop.generated.resources.action_import
+import com.metrolist.desktop.generated.resources.library_playlist_name
+import com.metrolist.desktop.generated.resources.spotify_import_back
+import com.metrolist.desktop.generated.resources.spotify_import_choose_destination
+import com.metrolist.desktop.generated.resources.spotify_import_clear_selection
+import com.metrolist.desktop.generated.resources.spotify_import_create_new_playlist
+import com.metrolist.desktop.generated.resources.spotify_import_destination_description
+import com.metrolist.desktop.generated.resources.spotify_import_destination_title
+import com.metrolist.desktop.generated.resources.spotify_import_existing_playlists
+import com.metrolist.desktop.generated.resources.spotify_import_import_playlists
+import com.metrolist.desktop.generated.resources.spotify_import_limit_warning
+import com.metrolist.desktop.generated.resources.spotify_import_picker_description
+import com.metrolist.desktop.generated.resources.spotify_import_picker_title
+import com.metrolist.desktop.generated.resources.spotify_import_playlist_count
+import com.metrolist.desktop.generated.resources.spotify_import_playlist_count_plural
+import com.metrolist.desktop.generated.resources.spotify_import_playlist_label
+import com.metrolist.desktop.generated.resources.spotify_import_playlist_progress
+import com.metrolist.desktop.generated.resources.spotify_import_review
+import com.metrolist.desktop.generated.resources.spotify_import_review_title
+import com.metrolist.desktop.generated.resources.spotify_import_select_all
+import com.metrolist.desktop.generated.resources.spotify_import_selected_count
+import com.metrolist.desktop.generated.resources.spotify_import_song_count
+import com.metrolist.desktop.generated.resources.spotify_import_song_count_plural
+import com.metrolist.desktop.generated.resources.spotify_import_songs_progress
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import meow.nyx.spotlib.PlaylistMeta
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SpotifyPlaylistPickerDialog(
@@ -62,7 +89,7 @@ internal fun SpotifyPlaylistPickerDialog(
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = "Choose Spotify playlists",
+        title = stringResource(Res.string.spotify_import_picker_title),
         state = rememberDialogState(width = 760.dp, height = 720.dp),
         visible = true,
     ) {
@@ -72,9 +99,13 @@ internal fun SpotifyPlaylistPickerDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Choose Spotify playlists", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Select one playlist to add it to an existing destination, or select several to create them separately.",
+                        stringResource(Res.string.spotify_import_picker_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(Res.string.spotify_import_picker_description),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
@@ -82,7 +113,7 @@ internal fun SpotifyPlaylistPickerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${selectedUris.size} selected",
+                            stringResource(Res.string.spotify_import_selected_count, selectedUris.size),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
@@ -100,7 +131,17 @@ internal fun SpotifyPlaylistPickerDialog(
                                 )
                             },
                         ) {
-                            Text(if (selectedUris.size == playlists.size) "Clear selection" else "Select all")
+                            Text(
+                                stringResource(
+                                    if (selectedUris.size ==
+                                        playlists.size
+                                    ) {
+                                        Res.string.spotify_import_clear_selection
+                                    } else {
+                                        Res.string.spotify_import_select_all
+                                    },
+                                ),
+                            )
                         }
                     }
                 }
@@ -151,8 +192,19 @@ internal fun SpotifyPlaylistPickerDialog(
                                     Text(
                                         listOfNotNull(
                                             playlist.owner?.takeIf(String::isNotBlank),
-                                            playlist.trackCount.takeIf { it > 0 }?.let { "$it songs" },
-                                        ).joinToString(" / ").ifBlank { "Spotify playlist" },
+                                            playlist.trackCount.takeIf { it > 0 }?.let {
+                                                stringResource(
+                                                    if (it ==
+                                                        1
+                                                    ) {
+                                                        Res.string.spotify_import_song_count
+                                                    } else {
+                                                        Res.string.spotify_import_song_count_plural
+                                                    },
+                                                    it,
+                                                )
+                                            },
+                                        ).joinToString(" / ").ifBlank { stringResource(Res.string.spotify_import_playlist_label) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -170,10 +222,10 @@ internal fun SpotifyPlaylistPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) { Text("Cancel") }
+                    TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.action_cancel)) }
                     Spacer(Modifier.width(12.dp))
                     Button(enabled = selectedUris.isNotEmpty(), onClick = onReview) {
-                        Text("Review${selectedUris.size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()}")
+                        Text(stringResource(Res.string.spotify_import_review, selectedUris.size))
                     }
                 }
             }
@@ -193,7 +245,7 @@ internal fun SpotifyPlaylistPreviewDialog(
     val selectedPlaylist = playlists.firstOrNull { it.uri == selectedUri } ?: playlists.first()
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = "Review Spotify playlists",
+        title = stringResource(Res.string.spotify_import_review_title),
         state = rememberDialogState(width = 980.dp, height = 760.dp),
         visible = true,
     ) {
@@ -203,10 +255,23 @@ internal fun SpotifyPlaylistPreviewDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text("Review Spotify playlists", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "${playlists.size} ${if (playlists.size == 1) "playlist" else "playlists"} / " +
-                            "${playlists.sumOf { it.tracks.size }} songs",
+                        stringResource(Res.string.spotify_import_review_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(
+                            if (playlists.size ==
+                                1
+                            ) {
+                                Res.string.spotify_import_playlist_count
+                            } else {
+                                Res.string.spotify_import_playlist_count_plural
+                            },
+                            playlists.size,
+                            playlists.sumOf { it.tracks.size },
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -241,7 +306,16 @@ internal fun SpotifyPlaylistPreviewDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        "${playlist.tracks.size} ${if (playlist.tracks.size == 1) "song" else "songs"}",
+                                        stringResource(
+                                            if (playlist.tracks.size ==
+                                                1
+                                            ) {
+                                                Res.string.spotify_import_song_count
+                                            } else {
+                                                Res.string.spotify_import_song_count_plural
+                                            },
+                                            playlist.tracks.size,
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -266,14 +340,23 @@ internal fun SpotifyPlaylistPreviewDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    "${selectedPlaylist.tracks.size} ${if (selectedPlaylist.tracks.size == 1) "song" else "songs"}",
+                                    stringResource(
+                                        if (selectedPlaylist.tracks.size ==
+                                            1
+                                        ) {
+                                            Res.string.spotify_import_song_count
+                                        } else {
+                                            Res.string.spotify_import_song_count_plural
+                                        },
+                                        selectedPlaylist.tracks.size,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         if (selectedPlaylist.reachedTrackLimit) {
                             Text(
-                                "Spotify imports are limited to the first 5,000 items in each playlist.",
+                                stringResource(Res.string.spotify_import_limit_warning),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -323,9 +406,21 @@ internal fun SpotifyPlaylistPreviewDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text("Back") }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.spotify_import_back)) }
                     Spacer(Modifier.width(12.dp))
-                    Button(onClick = onContinue) { Text(if (playlists.size == 1) "Choose destination" else "Import playlists") }
+                    Button(onClick = onContinue) {
+                        Text(
+                            stringResource(
+                                if (playlists.size ==
+                                    1
+                                ) {
+                                    Res.string.spotify_import_choose_destination
+                                } else {
+                                    Res.string.spotify_import_import_playlists
+                                },
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -345,7 +440,7 @@ internal fun SpotifyDestinationDialog(
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = "Choose destination",
+        title = stringResource(Res.string.spotify_import_destination_title),
         state = rememberDialogState(width = 620.dp, height = 680.dp),
         visible = true,
     ) {
@@ -355,9 +450,13 @@ internal fun SpotifyDestinationDialog(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Choose destination", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Create a synced YouTube Music playlist or add these songs to one you can edit.",
+                        stringResource(Res.string.spotify_import_destination_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(Res.string.spotify_import_destination_description),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
@@ -373,7 +472,7 @@ internal fun SpotifyDestinationDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = selectedPlaylist == null, onClick = null)
-                        Text("Create a new YouTube Music playlist", modifier = Modifier.padding(start = 10.dp))
+                        Text(stringResource(Res.string.spotify_import_create_new_playlist), modifier = Modifier.padding(start = 10.dp))
                     }
                     if (selectedPlaylist == null) {
                         OutlinedTextField(
@@ -381,11 +480,15 @@ internal fun SpotifyDestinationDialog(
                             onValueChange = onNameChange,
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Playlist name") },
+                            label = { Text(stringResource(Res.string.library_playlist_name)) },
                         )
                     }
                     if (existingPlaylists.isNotEmpty()) {
-                        Text("Existing playlists", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stringResource(Res.string.spotify_import_existing_playlists),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 LazyColumn(
@@ -417,9 +520,11 @@ internal fun SpotifyDestinationDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text("Back") }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.spotify_import_back)) }
                     Spacer(Modifier.width(12.dp))
-                    Button(enabled = selectedPlaylist != null || playlistName.isNotBlank(), onClick = onImport) { Text("Import") }
+                    Button(enabled = selectedPlaylist != null || playlistName.isNotBlank(), onClick = onImport) {
+                        Text(stringResource(Res.string.action_import))
+                    }
                 }
             }
         }
@@ -456,7 +561,7 @@ internal fun SpotifyProgressDialog(
                 Text(progress.status, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 if (progress.playlistCount != null && progress.playlistCount > 1) {
                     Text(
-                        "Playlist ${progress.playlistPosition ?: 0} of ${progress.playlistCount}",
+                        stringResource(Res.string.spotify_import_playlist_progress, progress.playlistPosition ?: 0, progress.playlistCount),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -467,12 +572,18 @@ internal fun SpotifyProgressDialog(
                         progress = { current.toFloat() / songCount },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("$current of $songCount songs", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(Res.string.spotify_import_songs_progress, current, songCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 if (canCancel) {
-                    TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+                    TextButton(
+                        onClick = onCancel,
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text(stringResource(Res.string.action_cancel)) }
                 }
             }
         }

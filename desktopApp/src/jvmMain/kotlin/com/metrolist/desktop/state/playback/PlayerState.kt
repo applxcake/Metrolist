@@ -81,13 +81,8 @@ object PlayerState {
     private var playbackTransitionJob: Job? = null
     private var automaticCacheJob: Job? = null
     private const val PERSISTENCE_INTERVAL_MS = 5000L
-    private val persistenceJson =
-        Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
     private var restoringPersistedPlayback = false
-    private var lastPersistedPlaybackState: String? = null
+    private val playbackStatePersistence = PlaybackStatePersistence()
 
     suspend fun release() {
         persistPlaybackState(force = true)
@@ -748,57 +743,18 @@ object PlayerState {
 
     private fun persistPlaybackState(force: Boolean = false) {
         if (restoringPersistedPlayback && !force) return
-        if (!Settings.shared.persistentQueue) {
-            if (Settings.shared.persistentPlaybackState.isNotEmpty()) Settings.shared.persistentPlaybackState = ""
-            lastPersistedPlaybackState = null
-            return
-        }
-        val snapshot = queue.snapshot()
-        if (snapshot.displayedItems.isEmpty() || snapshot.currentIndex !in snapshot.displayedItems.indices) {
-            if (Settings.shared.persistentPlaybackState.isNotEmpty()) Settings.shared.persistentPlaybackState = ""
-            lastPersistedPlaybackState = null
-            return
-        }
-        val encoded =
-            runCatching {
-                persistenceJson.encodeToString(
-                    PersistedPlaybackState.serializer(),
-                    PersistedPlaybackState(snapshot, player.currentPosition.value, repeatMode),
-                )
-            }.getOrNull() ?: return
-        if (force || encoded != lastPersistedPlaybackState) {
-            Settings.shared.persistentPlaybackState = encoded
-            lastPersistedPlaybackState = encoded
-        }
+        playbackStatePersistence.persist(queue.snapshot(), player.currentPosition.value, repeatMode, force)
     }
 
     private fun restorePersistedPlayback() {
-        if (!Settings.shared.persistentQueue) {
-            Settings.shared.persistentPlaybackState = ""
-            return
-        }
-        val raw =
-            Settings.shared.persistentPlaybackState.takeIf(String::isNotBlank) ?: run {
-                Settings.shared.persistentPlaybackState = ""
-                return
-            }
-        val state =
-            runCatching { persistenceJson.decodeFromString(PersistedPlaybackState.serializer(), raw) }
-                .getOrElse {
-                    Settings.shared.persistentPlaybackState = ""
-                    return
-                }
-        if (state.queue.displayedItems.isEmpty() || state.queue.currentIndex !in state.queue.displayedItems.indices) {
-            Settings.shared.persistentPlaybackState = ""
-            return
-        }
+        val state = playbackStatePersistence.restore() ?: return
 
         val generation = playbackTransitionGeneration
         restoringPersistedPlayback = true
-        val restoreQueue = state.queue.forRestore(Settings.shared.rememberShuffleAndRepeat)
+        val restoreQueue = state.queue
         queue.restore(restoreQueue)
         shuffleEnabled = restoreQueue.isShuffled
-        repeatMode = if (Settings.shared.rememberShuffleAndRepeat) state.repeatMode else RepeatMode.OFF
+        repeatMode = state.repeatMode
         rebuildQueuedSongIds()
         currentTrack = queue.currentItem()
 
@@ -1475,28 +1431,43 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
-                // Handle repeat one mode: replay current song when it ends naturally
                 val track = currentTrack
-                if (repeatMode == RepeatMode.ONE && fromEOF && track != null) {
-                    val resource = fetchPlaybackResource(track, showError = true)
+                var decision =
+                    decidePlaybackQueueTransition(
+                        repeatMode = repeatMode,
+                        fromEof = fromEOF,
+                        currentTrack = track,
+                        queueItems = queue.items.value,
+                        currentIndex = queue.currentIndex.value,
+                    )
+                if (decision.action == PlaybackQueueAction.REPLAY_CURRENT) {
+                    val replaySong = decision.song ?: return@launch
+                    val resource = fetchPlaybackResource(replaySong, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        player.play(track, resource)
-                        if (!resource.hasVideo) attachBackgroundVideoResource(track, generation)
-                        scrobbleManager.onPlaybackInstanceStart(track)
+                        player.play(replaySong, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(replaySong, generation)
+                        scrobbleManager.onPlaybackInstanceStart(replaySong)
                         return@launch
                     }
-                    println("[PlayerState] RepeatMode.ONE: fallback to autoplay for track=${track.id}")
+                    decision =
+                        decidePlaybackQueueTransition(
+                            repeatMode = repeatMode,
+                            fromEof = fromEOF,
+                            currentTrack = track,
+                            queueItems = queue.items.value,
+                            currentIndex = queue.currentIndex.value,
+                            repeatCurrentAttempted = true,
+                        )
                 }
 
-                val nextPeek = queue.peekNext()
-                if (nextPeek != null) {
-                    val resource = fetchPlaybackResource(nextPeek)
+                if (decision.action == PlaybackQueueAction.PLAY_NEXT && decision.song != null) {
+                    val resource = fetchPlaybackResource(decision.song)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         queue.getNext()
-                        player.play(nextPeek, resource)
-                        if (!resource.hasVideo) attachBackgroundVideoResource(nextPeek, generation)
+                        player.play(decision.song, resource)
+                        if (!resource.hasVideo) attachBackgroundVideoResource(decision.song, generation)
                     }
-                } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
+                } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
                     val first = queue.currentItem()
                     if (first != null) {
@@ -1506,7 +1477,7 @@ object PlayerState {
                             if (!resource.hasVideo) attachBackgroundVideoResource(first, generation)
                         }
                     }
-                } else if (fromEOF) {
+                } else if (decision.action == PlaybackQueueAction.AUTOPLAY) {
                     tryLoadAndQueueRecommendations()
                 }
             }

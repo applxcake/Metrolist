@@ -102,7 +102,11 @@ fun BrowseScreen(
             val total = gridState.layoutInfo.totalItemsCount
             if (!isLoadingMore && lastVisibleIndex != null && lastVisibleIndex >= total - 6) {
                 isLoadingMore = true
-                val (newSections, next) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(token)
+                val (newSections, next) =
+                    GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                        token,
+                        isPersonal = true,
+                    )
                 sections = sections + BlockedContent.filterSections(newSections)
                 continuation = next
                 isLoadingMore = false

@@ -3,13 +3,11 @@ package com.metrolist.shared.api
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
 import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
 import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.CreatePlaylistResponse
 import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
-import com.metrolist.shared.api.innertube.models.response.parseAccountsListFallback
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
@@ -175,7 +173,6 @@ class YouTubeRepository(
         private const val MAX_UPLOAD_BYTES = 314_572_800
         private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
         private const val PLAYLIST_EDIT_THROTTLE_MS = 500L
-        private const val MAX_PLAYLIST_SHELF_CONTINUATION_PAGES = 50
     }
 
     class PlaybackTrackingSession internal constructor(
@@ -654,112 +651,14 @@ class YouTubeRepository(
                 }
                 return null
             }
-            val response = httpResponse.body<AccountMenuResponse>()
-            val info =
-                response.actions
-                    .firstOrNull()
-                    ?.openPopupAction
-                    ?.popup
-                    ?.multiPageMenuRenderer
-                    ?.header
-                    ?.activeAccountHeaderRenderer
-                    ?.toAccountInfo()
+            val info = parseAccountInfoResponse(httpResponse.bodyAsText())
             if (info != null) lastAccountInfo = info
+            if (info == null) YtLogger.w(TAG, "getAccountInfo: active account details unavailable")
             info
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger
-                .e(TAG, "getAccountInfo typed parse failed: ${e.message}", e)
-            try {
-                val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
-                if (httpResponse.status.value == 401) {
-                    if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
-                        invalidateExpiredSession()
-                    }
-                    return null
-                }
-                val rawBody = httpResponse.bodyAsText()
-                YtLogger
-                    .d(TAG, "getAccountInfo raw response (first 500 chars): ${rawBody.take(500)}")
-                val json =
-                    Json
-                        .parseToJsonElement(rawBody)
-                        .jsonObject
-                val header =
-                    json["actions"]
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("openPopupAction")
-                        ?.jsonObject
-                        ?.get("popup")
-                        ?.jsonObject
-                        ?.get("multiPageMenuRenderer")
-                        ?.jsonObject
-                        ?.get("header")
-                        ?.jsonObject
-                        ?.get("activeAccountHeaderRenderer")
-                        ?.jsonObject
-                if (header != null) {
-                    val name =
-                        header["accountName"]
-                            ?.jsonObject
-                            ?.get("runs")
-                            ?.jsonArray
-                            ?.getOrNull(0)
-                            ?.jsonObject
-                            ?.get("text")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    val thumbnailUrl =
-                        header["accountPhoto"]
-                            ?.jsonObject
-                            ?.get("thumbnails")
-                            ?.jsonArray
-                            ?.lastOrNull()
-                            ?.jsonObject
-                            ?.get("url")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    if (name != null) {
-                        val info =
-                            AccountInfo(
-                                name = name,
-                                email =
-                                    header["email"]
-                                        ?.jsonObject
-                                        ?.get("runs")
-                                        ?.jsonArray
-                                        ?.getOrNull(0)
-                                        ?.jsonObject
-                                        ?.get("text")
-                                        ?.jsonPrimitive
-                                        ?.contentOrNull,
-                                channelHandle =
-                                    header["channelHandle"]
-                                        ?.jsonObject
-                                        ?.get("runs")
-                                        ?.jsonArray
-                                        ?.getOrNull(0)
-                                        ?.jsonObject
-                                        ?.get("text")
-                                        ?.jsonPrimitive
-                                        ?.contentOrNull,
-                                thumbnailUrl = thumbnailUrl,
-                            )
-                        lastAccountInfo = info
-                        return info
-                    }
-                }
-                YtLogger
-                    .w(TAG, "getAccountInfo: no activeAccountHeaderRenderer in response")
-            } catch (e2: CancellationException) {
-                throw e2
-            } catch (e2: Exception) {
-                YtLogger
-                    .e(TAG, "getAccountInfo raw parse also failed: ${e2.message}", e2)
-            }
+            YtLogger.e(TAG, "getAccountInfo parse failed")
             null
         }
 
@@ -772,29 +671,12 @@ class YouTubeRepository(
                 }
                 return emptyList()
             }
-            val response = httpResponse.body<AccountsListResponse>()
-            response.extractAccounts()
+            parseAccountsListResponse(httpResponse.bodyAsText())
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            YtLogger.e(TAG, "getAccountsList typed parse failed: ${e.message}", e)
-            try {
-                val httpResponse = innerTube.accountsList(YouTubeClient.WEB_REMIX)
-                if (httpResponse.status.value == 401) {
-                    if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
-                        invalidateExpiredSession()
-                    }
-                    return emptyList()
-                }
-                val rawBody = httpResponse.bodyAsText()
-                YtLogger.d(TAG, "getAccountsList raw response (first 500 chars): ${rawBody.take(500)}")
-                Json.parseToJsonElement(rawBody).jsonObject.parseAccountsListFallback()
-            } catch (e2: CancellationException) {
-                throw e2
-            } catch (e2: Exception) {
-                YtLogger.e(TAG, "getAccountsList raw parse also failed: ${e2.message}", e2)
-                emptyList()
-            }
+        } catch (_: Exception) {
+            YtLogger.e(TAG, "getAccountsList parse failed")
+            emptyList()
         }
 
     private fun invalidateExpiredSession(expectedSession: InnerTube.SessionSnapshot? = null) {
@@ -881,7 +763,7 @@ class YouTubeRepository(
 
             sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
                 val shelfObj = sectionElement.jsonObject
-                processShelfToSections(shelfObj, sections)
+                processShelfToSections(shelfObj, sections, isPersonal = browseId == "FEmusic_home")
             }
 
             val continuationToken = sectionList?.continuationToken()
@@ -912,13 +794,14 @@ class YouTubeRepository(
         title: String? = null,
     ): BrowsePageData =
         try {
+            val setLogin = browseId.startsWith("FEmusic_library") || browseId == "VLSE" || browseId == "VLRDPN"
             val response =
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         params = params,
-                        setLogin = browseId.startsWith("FEmusic_library") || browseId == "VLSE" || browseId == "VLRDPN",
+                        setLogin = setLogin,
                     ).body<BrowseResponse>()
 
             val sections = mutableListOf<HomeSection>()
@@ -953,7 +836,14 @@ class YouTubeRepository(
             listOfNotNull(primarySectionList, secondarySectionList)
                 .distinct()
                 .forEach { sectionList ->
-                    sectionList["contents"]?.jsonArray?.forEach { processBrowseSection(it.jsonObject, sections) }
+                    sectionList["contents"]?.jsonArray?.forEach {
+                        processBrowseSection(
+                            it.jsonObject,
+                            sections,
+                            isPersonal = true,
+                            setLogin = setLogin,
+                        )
+                    }
                 }
 
             BrowsePageData(
@@ -975,16 +865,20 @@ class YouTubeRepository(
     private suspend fun processBrowseSection(
         sectionElement: JsonObject,
         sections: MutableList<HomeSection>,
+        isPersonal: Boolean = false,
+        setLogin: Boolean = false,
     ) {
         val itemSection = sectionElement["itemSectionRenderer"]?.jsonObject
         if (itemSection != null) {
-            itemSection["contents"]?.jsonArray?.forEach { processBrowseSection(it.jsonObject, sections) }
+            itemSection["contents"]?.jsonArray?.forEach {
+                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin)
+            }
             return
         }
 
         val isListStyle = sectionElement.containsKey("musicShelfRenderer") || sectionElement.containsKey("musicPlaylistShelfRenderer")
         if (!isListStyle) {
-            processShelfToSections(sectionElement, sections)
+            processShelfToSections(sectionElement, sections, isPersonal)
             return
         }
 
@@ -993,7 +887,7 @@ class YouTubeRepository(
                 ?: sectionElement["musicPlaylistShelfRenderer"]?.jsonObject
                 ?: return
 
-        val title = shelf["title"]?.jsonObject.runText() ?: "Tracks"
+        val title = shelf["title"]?.jsonObject.runText()
         val subtitle =
             shelf["header"]
                 ?.jsonObject
@@ -1016,10 +910,28 @@ class YouTubeRepository(
                     ?: itemObj,
             )?.let(items::add)
         }
-        items += loadListShelfContinuationItems(shelf.continuationToken())
+        items +=
+            BrowseContinuationPager(
+                pageSource =
+                    BrowseContinuationPageSource { token, setLogin ->
+                        innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin).body()
+                    },
+                itemParser = ::parseItem,
+            ).collect(shelf.continuationToken(), maxPages = 50, setLogin = setLogin)
 
         if (items.isNotEmpty()) {
-            sections.add(HomeSection(title, items, subtitle, browseId, sectionParams, isListStyle = true))
+            sections.add(
+                HomeSection(
+                    title.orEmpty(),
+                    items,
+                    subtitle,
+                    browseId,
+                    sectionParams,
+                    isListStyle = true,
+                    hasTitle = title != null,
+                    isPersonal = isPersonal,
+                ),
+            )
         }
     }
 
@@ -1027,66 +939,21 @@ class YouTubeRepository(
      * Follows a list shelf's pagination so playlists served with empty first pages (tracks behind a
      * continuation) are fully populated.
      */
-    private suspend fun loadListShelfContinuationItems(initialToken: String?): List<YTItem> {
-        val allItems = mutableListOf<YTItem>()
-        var token = initialToken.normalizedContinuation()
-        val seen = mutableSetOf<String>()
-        var requests = 0
-        while (token != null && seen.add(token) && requests < MAX_PLAYLIST_SHELF_CONTINUATION_PAGES) {
-            requests++
-            val nextToken =
-                runCatching {
-                    val contResponse =
-                        innerTube
-                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = false)
-                            .body<BrowseResponse>()
-                    val pageItems = mutableListOf<YTItem>()
-                    var next: String? = null
-                    contResponse.continuationContents?.let { cont ->
-                        val contShelf =
-                            cont.musicPlaylistShelfContinuation
-                                ?: cont.musicShelfContinuation
-                                ?: cont.gridContinuation
-                        if (contShelf != null) {
-                            (contShelf["contents"]?.jsonArray ?: contShelf["items"]?.jsonArray)?.forEach { element ->
-                                parseItem(element.jsonObject)?.let(pageItems::add)
-                            }
-                            next = contShelf.continuationToken()
-                        } else {
-                            next = cont.sectionListContinuation?.findContinuationToken()
-                        }
-                    }
-                    listOfNotNull(contResponse.onResponseReceivedActions, contResponse.onResponseReceivedCommands, contResponse.onResponseReceivedEndpoints)
-                        .forEach { actions ->
-                            actions.forEach { element ->
-                                val action = element.jsonObject
-                                val continuationItems =
-                                    action["appendContinuationItemsAction"]?.jsonObject?.get("continuationItems")?.jsonArray
-                                        ?: action["reloadContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
-                                        ?: action["appendContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
-                                if (continuationItems != null) {
-                                    continuationItems.forEach { item -> parseItem(item.jsonObject)?.let(pageItems::add) }
-                                    next = continuationItems.findContinuationToken() ?: next
-                                }
-                            }
-                        }
-                    allItems += pageItems
-                    next
-                }.getOrNull()
-            token = nextToken
-        }
-        return allItems
-    }
-
-    suspend fun getHomeSectionsContinuation(token: String): Pair<List<HomeSection>, String?> =
+    suspend fun getHomeSectionsContinuation(
+        token: String,
+        isPersonal: Boolean = false,
+    ): Pair<List<HomeSection>, String?> =
         try {
+            val setLogin = isPersonal || !innerTube.regionOverrideActive
             val response =
                 innerTube
-                    .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = true)
+                    .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
                     .body<BrowseResponse>()
             val sections = mutableListOf<HomeSection>()
             val cont = response.continuationContents?.sectionListContinuation
-            cont?.get("contents")?.jsonArray?.forEach { processShelfToSections(it.jsonObject, sections) }
+            cont?.get("contents")?.jsonArray?.forEach {
+                processShelfToSections(it.jsonObject, sections, isPersonal)
+            }
             val next =
                 cont
                     ?.get("continuations")
@@ -1099,85 +966,44 @@ class YouTubeRepository(
                     ?.jsonPrimitive
                     ?.contentOrNull
 
-            sections.map { section ->
-                if (section.continuation != null) {
-                    val extraItems = loadShelfContinuationItems(section.continuation)
-                    if (extraItems.isNotEmpty()) {
-                        section.copy(items = section.items + extraItems, continuation = null)
+            sections
+                .map { section ->
+                    if (section.continuation != null) {
+                        val extraItems =
+                            BrowseContinuationPager(
+                                pageSource =
+                                    BrowseContinuationPageSource { token, setLogin ->
+                                        innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin).body()
+                                    },
+                                itemParser = ::parseItem,
+                            ).collect(section.continuation, maxPages = 4, setLogin = setLogin)
+                        if (extraItems.isNotEmpty()) {
+                            section.copy(items = section.items + extraItems, continuation = null)
+                        } else {
+                            section.copy(continuation = null)
+                        }
                     } else {
-                        section.copy(continuation = null)
+                        section
                     }
-                } else {
-                    section
+                }.let { filledSections ->
+                    BlockedContent.filterSections(filledSections) to next
                 }
-            }.let { filledSections ->
-                BlockedContent.filterSections(filledSections) to next
-            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             emptyList<HomeSection>() to null
         }
 
-    private suspend fun loadShelfContinuationItems(initialToken: String): List<YTItem> {
-        val allItems = mutableListOf<YTItem>()
-        var token = initialToken.normalizedContinuation()
-        val seen = mutableSetOf<String>()
-        while (token != null && seen.add(token)) {
-            val nextToken =
-                runCatching {
-                    val contResponse =
-                        innerTube
-                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = true)
-                            .body<BrowseResponse>()
-                    val pageItems = mutableListOf<YTItem>()
-                    var next: String? = null
-                    contResponse.continuationContents?.let { cont ->
-                        val contShelf =
-                            cont.musicPlaylistShelfContinuation
-                                ?: cont.musicShelfContinuation
-                                ?: cont.gridContinuation
-                        if (contShelf != null) {
-                            (contShelf["contents"]?.jsonArray ?: contShelf["items"]?.jsonArray)?.forEach { element ->
-                                parseItem(element.jsonObject)?.let(pageItems::add)
-                            }
-                            next = contShelf.continuationToken()
-                        } else {
-                            next = cont.sectionListContinuation?.findContinuationToken()
-                        }
-                    }
-                    listOfNotNull(
-                        contResponse.onResponseReceivedActions,
-                        contResponse.onResponseReceivedCommands,
-                        contResponse.onResponseReceivedEndpoints,
-                    ).forEach { actions ->
-                        actions.forEach { element ->
-                            val action = element.jsonObject
-                            val continuationItems =
-                                action["appendContinuationItemsAction"]?.jsonObject?.get("continuationItems")?.jsonArray
-                                    ?: action["reloadContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
-                                    ?: action["appendContinuationItemsCommand"]?.jsonObject?.get("continuationItems")?.jsonArray
-                            if (continuationItems != null) {
-                                continuationItems.forEach { item -> parseItem(item.jsonObject)?.let(pageItems::add) }
-                                next = continuationItems.findContinuationToken() ?: next
-                            }
-                        }
-                    }
-                    allItems += pageItems
-                    next
-                }.getOrNull()
-            token = nextToken
-        }
-        return allItems
-    }
-
     private fun processShelfToSections(
         shelfObj: JsonObject,
         sections: MutableList<HomeSection>,
+        isPersonal: Boolean = false,
     ) {
         val itemSection = shelfObj["itemSectionRenderer"]?.jsonObject
         if (itemSection != null) {
-            itemSection["contents"]?.jsonArray?.forEach { processShelfToSections(it.jsonObject, sections) }
+            itemSection["contents"]?.jsonArray?.forEach {
+                processShelfToSections(it.jsonObject, sections, isPersonal)
+            }
             return
         }
 
@@ -1208,7 +1034,6 @@ class YouTubeRepository(
                         ?.get("title")
                         ?.jsonObject
                         .runText()
-                    ?: "Tracks"
 
             val subtitle =
                 shelf["header"]
@@ -1243,7 +1068,7 @@ class YouTubeRepository(
             if (items.isNotEmpty()) {
                 sections.add(
                     HomeSection(
-                        title,
+                        title.orEmpty(),
                         items,
                         subtitle,
                         browseId,
@@ -1257,6 +1082,8 @@ class YouTubeRepository(
                                 ?.toIntOrNull()
                                 ?.let { it > 1 } == true,
                         continuation = shelfContinuation,
+                        hasTitle = title != null,
+                        isPersonal = isPersonal && isListStyle,
                     ),
                 )
             }
@@ -1974,7 +1801,10 @@ class YouTubeRepository(
                     BranchingParsedPage(listOf(normalizedParsed), nextBranches)
                 }
             if (!continuationPages.complete) {
-                YtLogger.w(TAG, "Playlist pagination ended before the final page for $playlistId; returning ${continuationPages.items.size} partial items")
+                YtLogger.w(
+                    TAG,
+                    "Playlist pagination ended before the final page for $playlistId; returning ${continuationPages.items.size} partial items",
+                )
             }
             continuationPages.items.forEach { continuationPage ->
                 continuationPage.sections.forEach { (key, items) ->
@@ -2840,7 +2670,6 @@ class YouTubeRepository(
     suspend fun getSearchSummary(query: String): SearchSummaryPage =
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
-            // YtLogger.d("SearchResponse", "Full response: $response") // whoever added this should be executed
             // Keyed by title so the API shelves and the inferred categories don't produce
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is
@@ -3425,7 +3254,7 @@ class YouTubeRepository(
             if (response.status.value in 200..299) {
                 UploadSongResult(true)
             } else {
-                UploadSongResult(false, "Upload failed (${response.status.value}): ${response.bodyAsText().take(200)}")
+                UploadSongResult(false, "Upload failed (${response.status.value}).")
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

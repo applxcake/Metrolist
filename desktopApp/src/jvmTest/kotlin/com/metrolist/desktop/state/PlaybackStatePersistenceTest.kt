@@ -1,0 +1,99 @@
+package com.metrolist.desktop.state
+
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+
+class PlaybackStatePersistenceTest {
+    @Test
+    fun unchangedStateIsWrittenOnlyOnce() {
+        val store = InMemoryPlaybackStateStore()
+        val persistence = PlaybackStatePersistence(store)
+        val snapshot = snapshot()
+
+        persistence.persist(snapshot, positionMs = 1200L, repeatMode = RepeatMode.ALL)
+        persistence.persist(snapshot, positionMs = 1200L, repeatMode = RepeatMode.ALL)
+
+        assertEquals(1, store.writeCount)
+    }
+
+    @Test
+    fun disabledPersistenceClearsStoredState() {
+        val store = InMemoryPlaybackStateStore(storedState = "old")
+        val persistence = PlaybackStatePersistence(store)
+        store.persistentQueue = false
+
+        persistence.persist(snapshot(), positionMs = 0L, repeatMode = RepeatMode.OFF)
+
+        assertEquals("", store.persistentPlaybackState)
+        assertNull(persistence.restore())
+    }
+
+    @Test
+    fun invalidAndEmptyStatesAreCleared() {
+        val store = InMemoryPlaybackStateStore(storedState = "not json")
+        val persistence = PlaybackStatePersistence(store)
+
+        assertNull(persistence.restore())
+        assertEquals("", store.persistentPlaybackState)
+
+        store.persistentPlaybackState = "{\"queue\":{}}"
+        assertNull(persistence.restore())
+        assertEquals("", store.persistentPlaybackState)
+    }
+
+    @Test
+    fun restoreNormalizesQueueAndRememberedMetadata() {
+        val store = InMemoryPlaybackStateStore(rememberShuffleAndRepeat = false)
+        val persistence = PlaybackStatePersistence(store)
+        val first = song("first")
+        val second = song("second")
+        persistence.persist(
+            MusicQueueSnapshot(
+                displayedItems = listOf(second, first),
+                originalItems = listOf(first, second),
+                currentIndex = 0,
+                isShuffled = true,
+            ),
+            positionMs = 1234L,
+            repeatMode = RepeatMode.ALL,
+        )
+
+        val restored = persistence.restore()!!
+
+        assertFalse(restored.queue.isShuffled)
+        assertEquals(listOf("first", "second"), restored.queue.displayedItems.map { it.id })
+        assertEquals("second", restored.queue.displayedItems[restored.queue.currentIndex].id)
+        assertEquals(RepeatMode.OFF, restored.repeatMode)
+        assertEquals(1234L, restored.positionMs)
+    }
+
+    private fun snapshot() =
+        MusicQueueSnapshot(
+            displayedItems = listOf(song("song")),
+            originalItems = listOf(song("song")),
+            currentIndex = 0,
+            isShuffled = false,
+        )
+
+    private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
+}
+
+private class InMemoryPlaybackStateStore(
+    override var persistentQueue: Boolean = true,
+    private var storedState: String = "",
+    override var rememberShuffleAndRepeat: Boolean = true,
+) : PlaybackStateStore {
+    var writeCount = 0
+
+    override var persistentPlaybackState: String
+        get() = storedState
+        set(value) {
+            writeCount++
+            storedState = value
+        }
+}

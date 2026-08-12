@@ -23,7 +23,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContentRegionLocaleTest {
-
     private fun freshSettings(): Settings = Settings(MapSettings())
 
     @Test
@@ -72,7 +71,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun explicitLanguageWithoutCountryFallsBackToSystemCountry() {
+    fun explicitLanguageDoesNotChangeSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -87,7 +86,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun explicitCountryOverridesLanguageCountryMap() {
+    fun explicitCountryOverridesSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "JP",
@@ -102,7 +101,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun explicitLanguageWithoutCountryUsesSystemCountry() {
+    fun ptLanguageDoesNotChangeSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -116,7 +115,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun unknownLanguageFallsBackToSystemCountry() {
+    fun unknownLanguageDoesNotChangeSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -269,13 +268,14 @@ class ContentRegionLocaleTest {
     @Test
     fun differentLanguagesProduceDifferentAcceptLanguageHeaders() =
         runBlocking {
-            val locales = listOf(
-                YouTubeLocale(gl = "US", hl = "en") to "en-US,en;q=0.9",
-                YouTubeLocale(gl = "DE", hl = "de") to "de-DE,de;q=0.9",
-                YouTubeLocale(gl = "JP", hl = "ja") to "ja-JP,ja;q=0.9",
-                YouTubeLocale(gl = "BR", hl = "pt") to "pt-BR,pt;q=0.9",
-                YouTubeLocale(gl = "IT", hl = "it") to "it-IT,it;q=0.9",
-            )
+            val locales =
+                listOf(
+                    YouTubeLocale(gl = "US", hl = "en") to "en-US,en;q=0.9",
+                    YouTubeLocale(gl = "DE", hl = "de") to "de-DE,de;q=0.9",
+                    YouTubeLocale(gl = "JP", hl = "ja") to "ja-JP,ja;q=0.9",
+                    YouTubeLocale(gl = "BR", hl = "pt") to "pt-BR,pt;q=0.9",
+                    YouTubeLocale(gl = "IT", hl = "it") to "it-IT,it;q=0.9",
+                )
 
             for ((locale, expected) in locales) {
                 val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
@@ -310,19 +310,19 @@ class ContentRegionLocaleTest {
         }
 
     @Test
-    fun systemDefaultLocaleUsesJvmSystemLocale() {
+    fun systemLocaleValuesAreAppliedIndependently() {
         val jvmLocale = java.util.Locale.getDefault()
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
             contentLanguage = "SYSTEM",
-            systemCountry = jvmLocale.country.ifBlank { "US" },
-            systemLanguage = jvmLocale.language.ifBlank { "en" },
+            systemCountry = jvmLocale.country,
+            systemLanguage = jvmLocale.language,
             settings = settings,
         )
         val locale = GlobalYouTube.innerTube.locale
         assertEquals(jvmLocale.language, locale.hl)
-        assertEquals(jvmLocale.country.ifBlank { "US" }, locale.gl)
+        assertEquals(jvmLocale.country, locale.gl)
     }
 
     @Test

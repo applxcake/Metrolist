@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<baseline version="1.0">
+    <file name="src/main/kotlin/com/metrolist/android/data/PlayHistoryRepository.kt">
+        <error line="100" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/eq/audio/BiquadFilter.kt">
+        <error line="75" column="13" source="standard:property-naming" />
+        <error line="103" column="13" source="standard:property-naming" />
+        <error line="107" column="13" source="standard:property-naming" />
+        <error line="137" column="13" source="standard:property-naming" />
+        <error line="141" column="13" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/playback/PlaybackErrorReporter.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/playback/PlayerConnection.kt">
+        <error line="74" column="17" source="standard:backing-property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/recognition/ShazamRecognitionClient.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="123" column="61" source="standard:string-template" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt">
+        <error line="804" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/component/BottomSheet.kt">
+        <error line="383" column="11" source="standard:property-naming" />
+        <error line="384" column="11" source="standard:property-naming" />
+        <error line="385" column="11" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/components/MiniPlayer.kt">
+        <error line="131" column="19" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/menu/SpeedDialMenu.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/player/PlayerScreen.kt">
+        <error line="2990" column="19" source="standard:property-naming" />
+        <error line="2991" column="19" source="standard:property-naming" />
+        <error line="2995" column="19" source="standard:property-naming" />
+        <error line="2996" column="19" source="standard:property-naming" />
+        <error line="2997" column="19" source="standard:property-naming" />
+        <error line="2998" column="19" source="standard:property-naming" />
+        <error line="2999" column="19" source="standard:property-naming" />
+        <error line="3003" column="19" source="standard:property-naming" />
+        <error line="3004" column="19" source="standard:property-naming" />
+        <error line="3005" column="19" source="standard:property-naming" />
+        <error line="3040" column="19" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/player/ThumbnailSnapUtils.kt">
+        <error line="29" column="5" source="standard:function-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/screens/PlaylistScreen.kt">
+        <error line="1396" column="19" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/screens/SettingsSearch.kt">
+        <error line="103" column="9" source="standard:mixed-condition-operators" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/ui/theme/Shape.kt">
+        <error line="1" column="1" source="standard:no-empty-file" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/utils/AppImageLoader.kt">
+        <error line="30" column="19" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/utils/ComposeToImage.kt">
+        <error line="8" column="1" source="standard:import-ordering" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/utils/DevicePerformance.kt">
+        <error line="11" column="19" source="standard:property-naming" />
+    </file>
+    <file name="src/main/kotlin/com/metrolist/android/viewmodels/PlaylistViewModel.kt">
+        <error line="40" column="17" source="standard:backing-property-naming" />
+    </file>
+</baseline>

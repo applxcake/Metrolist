@@ -73,7 +73,11 @@ object BrowseState {
                             val allSections = result.sections.toMutableList()
                             var continuation = result.continuation
                             while (continuation != null) {
-                                val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
+                                val (moreSections, nextToken) =
+                                    GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                                        continuation,
+                                        isPersonal = true,
+                                    )
                                 allSections.addAll(moreSections)
                                 continuation = nextToken
                             }

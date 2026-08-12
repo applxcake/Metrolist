@@ -22,10 +22,12 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
+import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.screens.AlbumScreen
 import com.metrolist.desktop.ui.screens.ArtistScreen
 import com.metrolist.desktop.ui.screens.BrowseScreen
@@ -130,7 +132,7 @@ fun AppContentHost(
                     }
 
                     "library" -> {
-                        LibraryScreen(HomeState.librarySections, colorScheme)
+                        LibraryScreen(LibraryContentState.librarySections, colorScheme)
                     }
 
                     "history" -> {

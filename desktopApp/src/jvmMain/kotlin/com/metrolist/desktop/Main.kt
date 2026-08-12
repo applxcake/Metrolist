@@ -25,8 +25,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.runtime.key
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -44,9 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -71,10 +71,19 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import coil3.compose.setSingletonImageLoaderFactory
 import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
+import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.di.composeStateModule
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.action_log_in
+import com.metrolist.desktop.generated.resources.action_not_now
+import com.metrolist.desktop.generated.resources.action_ok
+import com.metrolist.desktop.generated.resources.playback_error
+import com.metrolist.desktop.generated.resources.youtube_signed_out_message
+import com.metrolist.desktop.generated.resources.youtube_signed_out_title
 import com.metrolist.desktop.input.DesktopShortcutLayer
-import coil3.compose.setSingletonImageLoaderFactory
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
 import com.metrolist.desktop.state.AuthState
@@ -82,28 +91,18 @@ import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
-import com.metrolist.desktop.ui.layouts.LayoutUtils
-import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.settings.AppLayout
-import com.metrolist.shared.ui.components.LoadingScreen
-import io.sentry.Sentry
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import java.awt.EventQueue
-import java.awt.Color as AwtColor
-import java.nio.file.Path
-import javax.swing.JOptionPane
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
+import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
 import com.metrolist.desktop.ui.screens.DesktopOnboarding
 import com.metrolist.desktop.ui.screens.LoginDialog
@@ -116,8 +115,6 @@ import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MemoryMonitor
-import com.metrolist.desktop.backup.DesktopBackupRestoreManager
-import com.metrolist.desktop.di.composeStateModule
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -126,21 +123,24 @@ import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.discord.DiscordRpcManager
-import com.metrolist.shared.state.coreModule
-import com.metrolist.shared.utils.ScrobbleSessions
-import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
-import java.util.Locale
-import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
+import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -148,16 +148,25 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.Path
 import java.sql.DriverManager
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
+import java.awt.Color as AwtColor
 
 @Composable
 fun WindowScope.App(
@@ -264,7 +273,7 @@ fun WindowScope.App(
                     onSaved = {
                         UiState.showTokenLogin = false
                         UiState.isRefreshingApp = true
-                        HomeState.fetchLibraryData(force = true)
+                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
                         HomeState.fetchHomeData {
                             UiState.isRefreshingApp = false
@@ -284,7 +293,7 @@ fun WindowScope.App(
                         UiState.showSignIn = false
                         UiState.showSwitchChannel = false
                         UiState.isRefreshingApp = true
-                        HomeState.fetchLibraryData(force = true)
+                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
                         HomeState.fetchHomeData {
                             UiState.isRefreshingApp = false
@@ -296,11 +305,10 @@ fun WindowScope.App(
             if (YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
-                    title = { Text("You may have been signed out") },
+                    title = { Text(stringResource(Res.string.youtube_signed_out_title)) },
                     text = {
                         Text(
-                            "Sign in again to restore YouTube account features. " +
-                                "You can continue using downloaded and cached content offline.",
+                            stringResource(Res.string.youtube_signed_out_message),
                         )
                     },
                     confirmButton = {
@@ -311,12 +319,12 @@ fun WindowScope.App(
                                 UiState.showSwitchChannel = false
                             },
                         ) {
-                            Text("Log in")
+                            Text(stringResource(Res.string.action_log_in))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
-                            Text("Not now")
+                            Text(stringResource(Res.string.action_not_now))
                         }
                     },
                 )
@@ -324,11 +332,11 @@ fun WindowScope.App(
             if (PlayerState.showPlayerError) {
                 AlertDialog(
                     onDismissRequest = { PlayerState.showPlayerError = false },
-                    title = { Text("Playback Error") },
+                    title = { Text(stringResource(Res.string.playback_error)) },
                     text = { Text(PlayerState.playerErrorMessage) },
                     confirmButton = {
                         TextButton(onClick = { PlayerState.showPlayerError = false }) {
-                            Text("OK")
+                            Text(stringResource(Res.string.action_ok))
                         }
                     },
                 )
@@ -581,6 +589,8 @@ fun main() {
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
 
+    // Content region and language are resolved and applied by applyContentRegion below.
+
     DiscordRpcManager
         .init(GlobalYouTube.client)
 
@@ -628,7 +638,7 @@ fun main() {
                 val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
                 if (!freshVisitorData.isNullOrBlank()) {
                     settings.visitorData = freshVisitorData
-                    AppLogger.info("Main", "Visitor data fetched: ${freshVisitorData.take(20)}...")
+                    AppLogger.info("Main", "Visitor data fetched")
                 } else {
                     AppLogger.warning("Main", "Visitor data fetch returned null/blank")
                 }
@@ -653,13 +663,13 @@ fun main() {
             }
 
             override fun onLibraryDataRefreshNeeded() {
-                HomeState.fetchLibraryData(force = true)
+                LibraryContentState.fetchLibraryData(force = true)
             }
 
             override fun onSignOut() {
                 HomeState.homePageData =
                     HomePageData()
-                HomeState.fetchLibraryData(force = true)
+                LibraryContentState.fetchLibraryData(force = true)
                 HomeState.fetchHomeData()
             }
         }

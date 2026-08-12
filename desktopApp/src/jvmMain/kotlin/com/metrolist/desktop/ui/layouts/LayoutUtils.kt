@@ -22,6 +22,7 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.state.NavigationState
 
@@ -66,7 +67,7 @@ object LayoutUtils {
             }
 
             LayoutConstants.NavIds.LIBRARY -> {
-                HomeState.fetchLibraryData()
+                LibraryContentState.fetchLibraryData()
             }
 
             LayoutConstants.NavIds.HISTORY -> {

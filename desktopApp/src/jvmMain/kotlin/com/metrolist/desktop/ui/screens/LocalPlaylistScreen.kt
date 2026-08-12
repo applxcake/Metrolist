@@ -32,6 +32,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.CollectionContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongMetadataRow
@@ -85,7 +86,7 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
         val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
         if (canManageRemote) {
             val ytmPlaylist =
-                HomeState.librarySections["Library"]
+                LibraryContentState.librarySections["Library"]
                     ?.filterIsInstance<PlaylistItem>()
                     ?.find { (it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true)) && it.id != "liked" }
 

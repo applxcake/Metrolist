@@ -1,0 +1,44 @@
+package com.metrolist.desktop.state
+
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
+
+internal enum class PlaybackQueueAction {
+    REPLAY_CURRENT,
+    PLAY_NEXT,
+    RESTART_QUEUE,
+    AUTOPLAY,
+    STOP,
+}
+
+internal data class PlaybackQueueDecision(
+    val action: PlaybackQueueAction,
+    val song: SongItem? = null,
+)
+
+internal fun decidePlaybackQueueTransition(
+    repeatMode: RepeatMode,
+    fromEof: Boolean,
+    currentTrack: SongItem?,
+    queueItems: List<SongItem>,
+    currentIndex: Int,
+    repeatCurrentAttempted: Boolean = false,
+): PlaybackQueueDecision {
+    if (repeatMode == RepeatMode.ONE && fromEof && currentTrack != null && !repeatCurrentAttempted) {
+        return PlaybackQueueDecision(PlaybackQueueAction.REPLAY_CURRENT, currentTrack)
+    }
+
+    queueItems.getOrNull(currentIndex + 1)?.let { next ->
+        return PlaybackQueueDecision(PlaybackQueueAction.PLAY_NEXT, next)
+    }
+
+    if (repeatMode == RepeatMode.ALL && queueItems.isNotEmpty()) {
+        return PlaybackQueueDecision(PlaybackQueueAction.RESTART_QUEUE, queueItems.first())
+    }
+
+    return if (fromEof) {
+        PlaybackQueueDecision(PlaybackQueueAction.AUTOPLAY)
+    } else {
+        PlaybackQueueDecision(PlaybackQueueAction.STOP)
+    }
+}

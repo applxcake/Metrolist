@@ -1,11 +1,13 @@
 package com.metrolist.shared.listentogether
 
 import com.metrolist.listentogether.codec.MessageCodec
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
 import com.metrolist.shared.listentogether.network.BufferCompletePayload
 import com.metrolist.shared.listentogether.network.BufferReadyPayload
 import com.metrolist.shared.listentogether.network.BufferWaitPayload
+import com.metrolist.shared.listentogether.network.ClientCapabilities
 import com.metrolist.shared.listentogether.network.CreateRoomPayload
 import com.metrolist.shared.listentogether.network.ErrorPayload
 import com.metrolist.shared.listentogether.network.HostChangedPayload
@@ -27,6 +29,7 @@ import com.metrolist.shared.listentogether.network.RejectSuggestionPayload
 import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.ServerCapabilities
 import com.metrolist.shared.listentogether.network.ServerClock
 import com.metrolist.shared.listentogether.network.SuggestTrackPayload
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
@@ -93,6 +96,7 @@ class ListenTogetherManager(
         const val INITIAL_PING_INTERVAL_MS = 2_000L
         const val STEADY_PING_INTERVAL_MS = 15_000L
         const val INITIAL_CLOCK_SAMPLE_COUNT = 5
+        const val CAPABILITY_TIMEOUT_MS = 5_000L
         const val PLAYER_OBSERVER_INTERVAL_MS = 800L
         const val READY_TIMEOUT_MS = 5_000L
         const val BARRIER_TIMEOUT_MS = 25_000L
@@ -124,7 +128,7 @@ class ListenTogetherManager(
 
     private val managerJob = SupervisorJob(callerScope.coroutineContext[Job])
     private val scope = CoroutineScope(callerScope.coroutineContext + managerJob)
-    private val codec = MessageCodec(compressionEnabled = true)
+    private val codec = MessageCodec()
     private val serverClock = ServerClock(monotonicClockMs)
     private val revisionFilter = PlaybackRevisionFilter()
     private val outgoing = Channel<OutgoingMessage>(OUTGOING_CAPACITY)
@@ -244,12 +248,38 @@ class ListenTogetherManager(
             }
         connectJob =
             scope.launch {
+                var protocolRejected = false
                 try {
                     val session = httpClient.webSocketSession { url(_serverUrl.value) }
                     if (closed || generation != connectionGeneration) {
                         session.close()
                         return@launch
                     }
+                    codec.compressionEnabled = false
+                    val capabilities =
+                        codec.encode(
+                            MessageTypes.CLIENT_CAPABILITIES,
+                            ClientCapabilities(
+                                supportsProtobuf = true,
+                                supportsCompression = true,
+                                clientVersion = BuildConfig.APP_VERSION,
+                            ),
+                        )
+                    session.send(Frame.Binary(true, capabilities))
+                    val serverCapabilities =
+                        withTimeoutOrNull(CAPABILITY_TIMEOUT_MS) {
+                            val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
+                            runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull()
+                        }
+                    if (serverCapabilities?.supportsProtobuf != true) {
+                        protocolRejected = true
+                        log(ListenTogetherLogLevel.ERROR, "Server protocol is incompatible")
+                        _connectionState.value = ListenTogetherConnectionState.ERROR
+                        emitFailure(ListenTogetherText.CONNECTION_FAILED)
+                        session.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Capability negotiation failed"))
+                        return@launch
+                    }
+                    codec.compressionEnabled = serverCapabilities.supportsCompression
                     socket = session
                     reconnectJob?.cancel()
                     reconnectJob = null
@@ -269,7 +299,7 @@ class ListenTogetherManager(
                 } catch (_: Exception) {
                     log(ListenTogetherLogLevel.ERROR, "Transport connection failed")
                 } finally {
-                    if (generation == connectionGeneration) handleDisconnect(generation)
+                    if (!protocolRejected && generation == connectionGeneration) handleDisconnect(generation)
                     connectJob = null
                 }
             }
@@ -775,6 +805,24 @@ class ListenTogetherManager(
 
             MessageTypes.ERROR -> {
                 emitFailure(ListenTogetherText.SERVER_ERROR, (payload as? ErrorPayload)?.message)
+            }
+
+            MessageTypes.SERVER_CAPABILITIES -> {
+                val capabilities = payload as? ServerCapabilities ?: return
+                if (capabilities.supportsProtobuf) {
+                    codec.compressionEnabled = capabilities.supportsCompression
+                } else {
+                    log(ListenTogetherLogLevel.ERROR, "Server protocol became incompatible")
+                    val session = socket
+                    socket = null
+                    ++connectionGeneration
+                    pingJob?.cancel()
+                    _connectionState.value = ListenTogetherConnectionState.ERROR
+                    emitFailure(ListenTogetherText.CONNECTION_FAILED)
+                    runCatching {
+                        session?.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Protobuf support required"))
+                    }
+                }
             }
         }
     }
@@ -1404,4 +1452,10 @@ class ListenTogetherManager(
             .toSet()
 
     private fun persistSet(values: Set<String>): String = values.sorted().joinToString(LIST_SEPARATOR)
+}
+
+internal fun MessageCodec.decodeServerCapabilities(data: ByteArray): ServerCapabilities? {
+    val (type, payloadBytes) = decode(data)
+    if (type != MessageTypes.SERVER_CAPABILITIES) return null
+    return decodePayload(type, payloadBytes) as? ServerCapabilities
 }

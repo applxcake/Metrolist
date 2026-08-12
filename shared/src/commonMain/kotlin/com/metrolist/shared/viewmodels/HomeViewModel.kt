@@ -125,7 +125,7 @@ class HomeViewModel(
     private var contentLoadGeneration = 0L
     private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
-    private var _isLoadingMore = false
+    private var paginationInProgress = false
 
     init {
         val restoredState = loadLastHomePage()
@@ -309,8 +309,7 @@ class HomeViewModel(
                                 findSectionsByBrowseId(homePageData.sections, "FEmusic_community")
                                     .flatMap { it.items.filterIsInstance<PlaylistItem>() }
                             }
-                        )
-                        .distinctBy { it.id }
+                    ).distinctBy { it.id }
                 val userPlaylists = userPlaylistsDeferred.await()
                 val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
                 val localForgottenFavorites = BlockedContent.filterSongs(forgottenFavoritesDeferred.await().map { it.toSongItem() })
@@ -334,16 +333,14 @@ class HomeViewModel(
                                     browseId == null || seenBrowseIds.add(browseId)
                                 }
                             }
-                        }
-                        .map { section ->
+                        }.map { section ->
                             section.copy(
                                 items =
                                     section.items.map { item ->
                                         if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
                                     },
                             )
-                        }
-                        .withoutNonMusicalVideos()
+                        }.withoutNonMusicalVideos()
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
@@ -458,9 +455,9 @@ class HomeViewModel(
 
     fun loadMoreSections() {
         val continuation = _uiState.value.continuation
-        if (continuation == null || _isLoadingMore) return
+        if (continuation == null || paginationInProgress) return
         val generation = contentLoadGeneration
-        _isLoadingMore = true
+        paginationInProgress = true
         _uiState.update { it.copy(isLoadingMore = true) }
 
         paginationJob =
@@ -478,7 +475,7 @@ class HomeViewModel(
                     }
                 } finally {
                     if (generation == contentLoadGeneration) {
-                        _isLoadingMore = false
+                        paginationInProgress = false
                         _uiState.update { it.copy(isLoadingMore = false) }
                     }
                 }
@@ -488,9 +485,9 @@ class HomeViewModel(
     private fun preloadMoreSections() {
         val selectedChip = _uiState.value.selectedChip
         if (isFilteredHome(selectedChip?.params, selectedChip?.browseId ?: "FEmusic_home")) return
-        if (_isLoadingMore) return
+        if (paginationInProgress) return
         val generation = contentLoadGeneration
-        _isLoadingMore = true
+        paginationInProgress = true
         paginationJob?.cancel()
         paginationJob =
             scope.launch {
@@ -510,7 +507,7 @@ class HomeViewModel(
                 } catch (_: Exception) {
                 } finally {
                     if (generation == contentLoadGeneration) {
-                        _isLoadingMore = false
+                        paginationInProgress = false
                         _uiState.update { it.copy(isLoadingMore = false) }
                     }
                 }
@@ -571,7 +568,7 @@ class HomeViewModel(
     private fun cancelPagination() {
         paginationJob?.cancel()
         paginationJob = null
-        _isLoadingMore = false
+        paginationInProgress = false
     }
 
     private fun List<HomeSection>.withoutNonMusicalVideos(): List<HomeSection> =
@@ -864,7 +861,7 @@ class HomeViewModel(
                                     .flatMap { it.items.filterIsInstance<AlbumItem>() }
                                     .distinctBy { it.id },
                             quickPicks = quickPicks,
-                        newReleases = newReleasesFrom(sections),
+                            newReleases = newReleasesFrom(sections),
                             keepListening = keepListening,
                             forgottenFavorites = forgottenFavorites,
                             speedDialItems = speedDialItems,

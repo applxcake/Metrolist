@@ -69,6 +69,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.cd_collapse
+import com.metrolist.desktop.generated.resources.cd_expand
 import com.metrolist.desktop.state.LanguageCodeToName
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
@@ -77,6 +80,7 @@ import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SettingsToggle(
@@ -324,9 +328,7 @@ fun SliderStyleOption(
 
 /** Lampcord-style settings layout: a centered content column capped at 850dp with generous spacing. */
 @Composable
-fun SettingsLayout(
-    content: @Composable ColumnScope.() -> Unit,
-) {
+fun SettingsLayout(content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isCompact = maxWidth < 600.dp
 
@@ -638,7 +640,7 @@ fun SettingsChevron(
     val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
     Icon(
         imageVector = MetrolistIcons.Default.ChevronRight,
-        contentDescription = if (expanded) "Collapse" else "Expand",
+        contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
         modifier = Modifier.graphicsLayer { rotationZ = rotation },
         tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
     )

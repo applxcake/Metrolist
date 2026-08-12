@@ -44,11 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.generated.resources.app_language
-import com.metrolist.desktop.generated.resources.app_language_fallback
 import com.metrolist.desktop.generated.resources.app_language_group
 import com.metrolist.desktop.generated.resources.app_language_system
 import com.metrolist.desktop.generated.resources.cancel
 import com.metrolist.desktop.generated.resources.settings_content_artist_display
+import com.metrolist.desktop.generated.resources.settings_content_hide_non_musical_videos
+import com.metrolist.desktop.generated.resources.settings_content_hide_non_musical_videos_description
 import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners
 import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners_description
 import com.metrolist.desktop.generated.resources.settings_content_show_subscriber_count
@@ -114,7 +115,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                         add(
                             Material3SettingsItem(
                                 title = { Text("Default content language") },
-                                description = { Text(LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage) },
+                                description = {
+                                    Text(LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage)
+                                },
                                 onClick = { showLanguageDialog = true },
                             ),
                         )
@@ -149,7 +152,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                                     .semantics { selectableGroup() },
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            val sortedCountries = listOf(GlobalYouTube.SYSTEM to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
+                                            val sortedCountries =
+                                                listOf(GlobalYouTube.SYSTEM to "System Default") +
+                                                    CountryCodeToName.toList().sortedBy { it.second }
                                             sortedCountries.forEach { (code, name) ->
                                                 Row(
                                                     modifier =
@@ -320,8 +325,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
                         add(
                             Material3SettingsItem(
-                                title = { Text("Hide non-musical videos") },
-                                description = { Text("Keeps official music videos but hides other video content such as vlogs and trailers") },
+                                title = { Text(stringResource(Res.string.settings_content_hide_non_musical_videos)) },
+                                description = {
+                                    Text(stringResource(Res.string.settings_content_hide_non_musical_videos_description))
+                                },
                                 checked = Settings.shared.hideNonMusicalVideos,
                                 onClick = {
                                     Settings.shared.hideNonMusicalVideos = !Settings.shared.hideNonMusicalVideos
@@ -577,13 +584,12 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 @Composable
 private fun DesktopLanguageSetting(colorScheme: ColorScheme) {
     var showDialog by remember { mutableStateOf(false) }
-    val current = DesktopLocaleManager.normalize(Settings.shared.appLanguage)
-    val selectedTag = DesktopLocaleManager.selectionTag(current)
+    val selectedTag = DesktopLocaleManager.selectionTag(Settings.shared.appLanguage)
     val currentDisplayName =
-        if (current == DesktopLocaleManager.SYSTEM) {
+        if (selectedTag == DesktopLocaleManager.SYSTEM) {
             stringResource(Res.string.app_language_system)
         } else {
-            DesktopLocaleManager.displayName(current)
+            DesktopLocaleManager.displayName(selectedTag)
         }
     Material3SettingsGroup(
         title = stringResource(Res.string.app_language_group),
@@ -622,15 +628,14 @@ private fun DesktopLanguageSetting(colorScheme: ColorScheme) {
                         ) {
                             RadioButton(selected = language.tag == selectedTag, onClick = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (language.isSystem) stringResource(Res.string.app_language_system) else language.displayName)
+                            Text(
+                                if (language.isSystem) {
+                                    stringResource(Res.string.app_language_system)
+                                } else {
+                                    requireNotNull(language.displayName)
+                                },
+                            )
                         }
-                    }
-                    if (current != DesktopLocaleManager.SYSTEM && !DesktopLocaleManager.isBundled(current)) {
-                        Text(
-                            stringResource(Res.string.app_language_fallback, current),
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp),
-                        )
                     }
                 }
             },

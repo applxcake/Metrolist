@@ -23,12 +23,12 @@ object MessageTypes {
     const val KICK_USER = "kick_user"
     const val TRANSFER_HOST = "transfer_host"
     const val PING = "ping"
-    const val CHAT = "chat"
     const val REQUEST_SYNC = "request_sync"
     const val RECONNECT = "reconnect"
     const val SUGGEST_TRACK = "suggest_track"
     const val APPROVE_SUGGESTION = "approve_suggestion"
     const val REJECT_SUGGESTION = "reject_suggestion"
+    const val CLIENT_CAPABILITIES = "client_capabilities"
 
     // Server -> Client
     const val ROOM_CREATED = "room_created"
@@ -51,6 +51,7 @@ object MessageTypes {
     const val SUGGESTION_RECEIVED = "suggestion_received"
     const val SUGGESTION_APPROVED = "suggestion_approved"
     const val SUGGESTION_REJECTED = "suggestion_rejected"
+    const val SERVER_CAPABILITIES = "server_capabilities"
 }
 
 object RejectionReasons {
@@ -186,11 +187,6 @@ data class TransferHostPayload(
     @SerialName("new_host_id") val newHostId: String,
 )
 
-@Serializable
-data class ChatPayload(
-    val message: String,
-)
-
 // Suggestions payloads
 
 @Serializable
@@ -287,14 +283,6 @@ data class ErrorPayload(
 )
 
 @Serializable
-data class ChatMessagePayload(
-    @SerialName("user_id") val userId: String,
-    val username: String,
-    val message: String,
-    val timestamp: Long,
-)
-
-@Serializable
 data class HostChangedPayload(
     @SerialName("new_host_id") val newHostId: String,
     @SerialName("new_host_name") val newHostName: String,
@@ -344,6 +332,20 @@ data class UserReconnectedPayload(
 data class UserDisconnectedPayload(
     @SerialName("user_id") val userId: String,
     val username: String,
+)
+
+@Serializable
+data class ClientCapabilities(
+    @SerialName("supports_protobuf") val supportsProtobuf: Boolean,
+    @SerialName("supports_compression") val supportsCompression: Boolean,
+    @SerialName("client_version") val clientVersion: String,
+)
+
+@Serializable
+data class ServerCapabilities(
+    @SerialName("supports_protobuf") val supportsProtobuf: Boolean,
+    @SerialName("supports_compression") val supportsCompression: Boolean,
+    @SerialName("server_version") val serverVersion: String,
 )
 
 /**

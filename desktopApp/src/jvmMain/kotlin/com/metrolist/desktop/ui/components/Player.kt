@@ -106,6 +106,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.cd_more
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
@@ -133,6 +135,7 @@ import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -1215,7 +1218,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = "More",
+                                        contentDescription = stringResource(Res.string.cd_more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier
@@ -1463,7 +1466,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = "More",
+                                        contentDescription = stringResource(Res.string.cd_more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier

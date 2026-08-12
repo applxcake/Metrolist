@@ -7,6 +7,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.w3c.dom.Element
@@ -44,6 +45,8 @@ class BetterLyricsProvider(
             } else {
                 null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -85,26 +88,12 @@ internal fun parseTtmlToMlx(
     try {
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
-        try {
-            factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        } catch (_: Exception) {
-        }
-        try {
-            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        } catch (_: Exception) {
-        }
-        try {
-            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-        } catch (_: Exception) {
-        }
-        try {
-            factory.isXIncludeAware = false
-        } catch (_: Exception) {
-        }
-        try {
-            factory.isExpandEntityReferences = false
-        } catch (_: Exception) {
-        }
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        factory.isXIncludeAware = false
+        factory.isExpandEntityReferences = false
 
         val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement
 
@@ -573,6 +562,8 @@ class UnisonProvider(
                 "lrc" -> parseLrcToMlx(lyrics, title, artist)
                 else -> parsePlainToMlx(lyrics, title, artist)
             }.takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }

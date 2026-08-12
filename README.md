@@ -377,5 +377,5 @@ All trademarks, service marks, and intellectual property rights referenced in th
 ## Build and protobuf setup
 
 - Initialize submodules with `git submodule update --init --recursive`.
-- Gradle generates Listen Together protobuf Java sources in `listenTogetherCodec`; no system `protoc` installation is required.
+- Gradle generates Listen Together protobuf Java sources in `listenTogetherProto`; the JVM wire codec is part of `shared`, and no system `protoc` installation is required.
 - Linux CI uploads one portable zip instead of distro installers.

@@ -16,55 +16,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
-import com.metrolist.shared.model.trackDedupKey
-import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.HomeViewModel
-import com.metrolist.shared.viewmodels.LibraryViewModel
-import com.metrolist.shared.viewmodels.UserPlaylist
-import com.metrolist.shared.viewmodels.toSongItem
-import kotlin.time.Clock
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 object HomeState {
     private const val MAX_SCROLL_STATES = 32
-    private const val MOST_PLAYED_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
     private val homeViewModel = HomeViewModel(database, AppState.scope)
-    private val libraryViewModel = LibraryViewModel(AppState.scope, database)
-    private var mostPlayedSongsJob: Job? = null
-    private var lastMostPlayedSongsSignature: String? = null
     var uiState by mutableStateOf(HomeViewModel.HomeUiState())
-        private set
-    var mostPlayedSongsItems by mutableStateOf<List<SongItem>>(emptyList())
-        private set
-    var mostViewedVideosItems by mutableStateOf<List<SongItem>>(emptyList())
         private set
     var isHomeLoading by mutableStateOf(false)
     var isLoadingMore by mutableStateOf(false)
     var homeError by mutableStateOf<String?>(null)
     var homePageData by mutableStateOf(HomePageData())
     var selectedChip by mutableStateOf<Chip?>(null)
-    var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
-    var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())
-        private set
-    private var unfilteredLibraryItems: List<YTItem> = emptyList()
-    var isLibraryLoading by mutableStateOf(true)
-        private set
 
     // Scroll position cache stores only necessary instead of full state
     private val listScrollPositions = boundedStateCache<Pair<Int, Int>>()
@@ -74,7 +43,6 @@ object HomeState {
         AppState.scope.launch {
             homeViewModel.uiState.collect { state ->
                 uiState = state
-                userPlaylists = state.userPlaylists
                 homePageData =
                     HomePageData(
                         chips = state.chips,
@@ -85,28 +53,6 @@ object HomeState {
                 isHomeLoading = state.isLoading || state.isRefreshing
                 isLoadingMore = state.isLoadingMore
                 homeError = state.error
-                if (state.data != null) {
-                    val signature = state.data.orEmpty().joinToString(",") { it.title }
-                    if (signature != lastMostPlayedSongsSignature) {
-                        lastMostPlayedSongsSignature = signature
-                        refreshMostPlayedSongs()
-                    }
-                }
-            }
-        }
-        AppState.scope.launch {
-            refreshMostPlayedSongs()
-        }
-        AppState.scope.launch {
-            BlockedContent.version.drop(1).collect {
-                applyBlockedContentFilter()
-            }
-        }
-        AppState.scope.launch {
-            libraryViewModel.uiState.collect { state ->
-                unfilteredLibraryItems = state.items
-                librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
-                isLibraryLoading = state.isLoading || state.isRefreshing
             }
         }
     }
@@ -130,58 +76,6 @@ object HomeState {
     fun restoreListScroll(key: String): Pair<Int, Int> = listScrollPositions.getOrPut(key) { 0 to 0 }
 
     fun restoreGridScroll(key: String): Pair<Int, Int> = gridScrollPositions.getOrPut(key) { 0 to 0 }
-
-    fun refreshMostPlayedSongs() {
-        mostPlayedSongsJob?.cancel()
-        mostPlayedSongsJob =
-            AppState.scope.launch {
-                val sections = uiState.data.orEmpty()
-                val audioApiSongs = sections
-                    .filterNot { isVideoSection(it.browseId) }
-                    .flatMap { it.items }
-                    .filterIsInstance<SongItem>()
-                    .filterNot { it.isVideoSong }
-                    .distinctBy { it.id }
-                val videoApiSongs = sections
-                    .filter { isVideoSection(it.browseId) }
-                    .flatMap { it.items }
-                    .filterIsInstance<SongItem>()
-                    .filter { it.isVideoSong }
-                    .distinctBy { it.id }
-                val now = Clock.System.now().toEpochMilliseconds()
-
-                database
-                    .dao()
-                    .mostPlayedSongs(fromTimeStamp = now - MOST_PLAYED_WINDOW_MS, limit = Int.MAX_VALUE)
-                    .collect { mostPlayed ->
-                        val localSongs = BlockedContent.filterSongs(
-                            mostPlayed.map { it.toSongItem() } + PlayerState.likedSongs
-                        )
-                        val localAudio = localSongs.filterNot { it.isVideoSong }
-
-                        val audioSongs = (localAudio + audioApiSongs)
-                            .distinctBy { it.id }
-                            .filterNot { it.isPodcast }
-
-                        mostPlayedSongsItems = audioSongs
-
-                        val audioKeys = audioSongs.mapTo(mutableSetOf()) { it.trackDedupKey() }
-                        val videoSongs = videoApiSongs
-                            .filterNot { it.trackDedupKey() in audioKeys }
-                            .toMutableList()
-                        videoSongs.addAll(
-                            localSongs
-                                .filter { it.isVideoSong }
-                                .filterNot { it.trackDedupKey() in audioKeys }
-                        )
-                        mostViewedVideosItems = videoSongs.distinctBy { it.id }
-                    }
-            }
-    }
-
-    private fun isVideoSection(browseId: String?): Boolean =
-        browseId?.endsWith("_videos") == true ||
-            browseId?.startsWith("FEmusic_charts") == true
 
     @Composable
     fun rememberListState(key: String): LazyListState {
@@ -260,72 +154,4 @@ object HomeState {
     fun moveSpeedDialItemLater(id: String) = homeViewModel.moveSpeedDialItemLater(id)
 
     fun setSpeedDialSurprisePinned(pinned: Boolean) = homeViewModel.setSpeedDialSurprisePinned(pinned)
-
-    fun fetchLibraryData(force: Boolean = false) = libraryViewModel.refresh(force)
-
-    fun createPlaylist(
-        name: String,
-        onResult: (Result<String>) -> Unit,
-    ) {
-        AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.createPlaylist(name) }
-            result.onSuccess { playlistId ->
-                withContext(Dispatchers.IO) {
-                    database.dao().insert(
-                        PlaylistEntity(
-                            name = name.trim(),
-                            browseId = playlistId.removePrefix("VL"),
-                            isEditable = true,
-                            isAutoSync = true,
-                        ),
-                    )
-                }
-                fetchLibraryData(force = true)
-            }
-            onResult(result)
-        }
-    }
-
-    fun renamePlaylist(
-        playlist: PlaylistItem,
-        name: String,
-        onResult: (Result<Unit>) -> Unit,
-    ) {
-        AppState.scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
-                        mutation.onSuccess {
-                            database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
-                                database.dao().update(entity.copy(name = name.trim()))
-                            }
-                        }
-                    }
-                }
-            if (result.isSuccess) fetchLibraryData(force = true)
-            onResult(result)
-        }
-    }
-
-    fun deletePlaylist(
-        playlist: PlaylistItem,
-        onResult: (Result<Unit>) -> Unit,
-    ) {
-        AppState.scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
-                        mutation.onSuccess {
-                            database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
-                        }
-                    }
-                }
-            if (result.isSuccess) fetchLibraryData(force = true)
-            onResult(result)
-        }
-    }
-
-    private fun applyBlockedContentFilter() {
-        librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
-    }
 }
