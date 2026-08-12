@@ -340,6 +340,7 @@ compose.desktop {
                 "-XX:NativeMemoryTracking=summary",
                 "-XX:MaxDirectMemorySize=256m",
                 "-Xmx512m",
+                "-Dorg.bytedeco.javacpp.maxPhysicalBytes=4g",
             )
 
         // Keep enough headroom for Compose while bounding total process growth on memory-constrained systems.
@@ -406,6 +407,7 @@ compose.desktop {
                     "-XX:NativeMemoryTracking=summary",
                     "-XX:MaxDirectMemorySize=256m",
                     "-Xmx512m",
+                    "-Dorg.bytedeco.javacpp.maxPhysicalBytes=4g",
                 )
 
             windows {
