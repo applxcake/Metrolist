@@ -9,8 +9,10 @@ import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
+import java.util.concurrent.locks.LockSupport
 import javax.sound.sampled.AudioFormat
 import kotlin.math.roundToInt
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
@@ -95,6 +97,7 @@ class VideoPlayer(
                         options["analyzeduration"] = "2000000" // 2 seconds
                     }
                     sampleFormat = AV_SAMPLE_FMT_S16
+                    pixelFormat = AV_PIX_FMT_RGBA
                     imageMode = FrameGrabber.ImageMode.COLOR
                     start()
                 }
@@ -177,7 +180,7 @@ class VideoPlayer(
                             discardAudioUntilMs = seekTarget
                             initialVideoFrameRendered = false
                         }
-                        val frame = g.grabFrame(true, true, true, false, false)
+                        val frame = g.grabFrame(audioRenderer != null, true, true, false, false)
                         if (frame == null) {
                             break
                         }
@@ -237,21 +240,37 @@ class VideoPlayer(
     fun close() {
         isRunning = false
         isPaused = false
-        decodeThread?.interrupt()
-        try {
-            decodeThread?.join(300)
-        } catch (e: InterruptedException) {
-            // Ignored
-        }
+        val activeDecodeThread = decodeThread?.also { it.interrupt() }
         decodeThread = null
-        runCatching { audioRenderer?.close() }
+        val activeRenderer = audioRenderer
         audioRenderer = null
-        val g = grabber
+        val activeGrabber = grabber
         grabber = null
-        runCatching { g?.release() }
+        currentSkiaImage?.close()
+        currentSkiaImage = null
         pendingSeekMs = null
         pixelBuffer = null
-        srcBuffer = null
+
+        try {
+            activeDecodeThread?.join(300)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+
+        if (activeDecodeThread?.isAlive == true) {
+            Thread {
+                runCatching { activeDecodeThread.join() }
+                runCatching { activeRenderer?.close() }
+                runCatching { activeGrabber?.release() }
+            }.apply {
+                name = "VideoCleanup-Thread"
+                isDaemon = true
+                start()
+            }
+        } else {
+            runCatching { activeRenderer?.close() }
+            runCatching { activeGrabber?.release() }
+        }
     }
 
     private fun writeAudio(frame: Frame) {
@@ -311,18 +330,19 @@ class VideoPlayer(
     }
 
     private fun waitForAudioClock(frameMs: Long): Boolean {
-        var waited = 0L
         while (isRunning && !isPaused) {
             if (pendingSeekMs != null) return false
-            if (audioClock() >= frameMs - SYNC_AHEAD_ALLOWANCE_MS) return true
-            if (waited >= MAX_WAIT_MS) return true
-            Thread.sleep(1)
-            waited += 1
+            val clock = audioClock()
+            val remainingMs = frameMs - clock
+            if (remainingMs <= 0) return true
+            if (remainingMs > MAX_WAIT_MS) return true
+            val parkNanos = (remainingMs * 1_000_000L).coerceAtMost(10_000_000L)
+            LockSupport.parkNanos(parkNanos)
         }
         return isRunning
     }
 
-    private var srcBuffer: ByteArray? = null
+    private var currentSkiaImage: Image? = null
     private var pixelBuffer: ByteArray? = null
 
     private fun toBitmap(frame: Frame): ImageBitmap? {
@@ -331,42 +351,27 @@ class VideoPlayer(
         val height = frame.imageHeight
         val stride = frame.imageStride
         if (width <= 0 || height <= 0 || stride <= 0) return null
-        
-        val requiredPixelSize = width * height * 4
+
+        val requiredPixelSize = stride * height
         if (pixelBuffer?.size != requiredPixelSize) {
             pixelBuffer = ByteArray(requiredPixelSize)
         }
         val pixels = pixelBuffer!!
-        
-        buffer.clear()
-        val requiredSrcSize = buffer.remaining()
-        if (srcBuffer == null || srcBuffer!!.size < requiredSrcSize) {
-            srcBuffer = ByteArray(requiredSrcSize)
-        }
-        val srcBytes = srcBuffer!!
-        buffer.get(srcBytes, 0, requiredSrcSize)
-        
-        var dst = 0
-        for (y in 0 until height) {
-            var src = y * stride
-            for (x in 0 until width) {
-                val b = srcBytes[src].toInt() and 0xFF
-                val g = srcBytes[src + 1].toInt() and 0xFF
-                val r = srcBytes[src + 2].toInt() and 0xFF
-                pixels[dst++] = b.toByte()
-                pixels[dst++] = g.toByte()
-                pixels[dst++] = r.toByte()
-                pixels[dst++] = 0xFF.toByte()
-                src += 3
-            }
-        }
-        val image =
+
+        buffer.position(0)
+        val readBytes = buffer.remaining().coerceAtMost(requiredPixelSize)
+        buffer.get(pixels, 0, readBytes)
+
+        val newImage =
             Image.makeRaster(
-                ImageInfo(width, height, ColorType.N32, ColorAlphaType.PREMUL, ColorSpace.sRGB),
+                ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB),
                 pixels,
-                width * 4,
+                stride,
             )
-        return image.toComposeImageBitmap()
+        val composeBitmap = newImage.toComposeImageBitmap()
+        currentSkiaImage?.close()
+        currentSkiaImage = newImage
+        return composeBitmap
     }
 
     private companion object {

@@ -199,6 +199,7 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var samples_buf_out: kotlin.Array<Buffer?>? = null
     private var plane_ptr: PointerPointer<Pointer>? = null
     private var plane_ptr2: PointerPointer<Pointer>? = null
+    private var hardware_picture: AVFrame? = null
     private var pkt: AVPacket? = null
     private var img_convert_ctx: SwsContext? = null
     private var samples_convert_ctx: SwrContext? = null
@@ -273,6 +274,9 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         picture?.let { av_frame_free(it) }
         picture = null
+
+        hardware_picture?.let { av_frame_free(it) }
+        hardware_picture = null
 
         video_c?.let { avcodec_free_context(it) }
         video_c = null
@@ -733,6 +737,28 @@ class FFmpegFrameGrabber : FrameGrabber {
                 val vOptions = AVDictionary(null)
                 for ((key, value) in videoOptions) av_dict_set(vOptions, key, value, 0)
                 video_c!!.thread_count(0)
+                video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+                val hwaccelOpt = this.options["hwaccel"]
+                if (!hwaccelOpt.isNullOrEmpty()) {
+                    val targetHwName = when (hwaccelOpt) {
+                        "auto" -> {
+                            val osName = System.getProperty("os.name")?.lowercase() ?: ""
+                            when {
+                                osName.contains("mac") -> "videotoolbox"
+                                osName.contains("win") -> "d3d11va"
+                                else -> "vaapi"
+                            }
+                        }
+                        else -> hwaccelOpt
+                    }
+                    val hwType = av_hwdevice_find_type_by_name(targetHwName)
+                    if (hwType != AV_HWDEVICE_TYPE_NONE) {
+                        val hwCtx = AVBufferRef()
+                        if (av_hwdevice_ctx_create(hwCtx, hwType, null as String?, null as AVDictionary?, 0) >= 0) {
+                            video_c!!.hw_device_ctx(hwCtx)
+                        }
+                    }
+                }
                 if (avcodec_open2(video_c, codec, vOptions) < 0) throw Exception("avcodec_open2() error: Could not open video codec.")
                 FFmpegLogCallback.logRejectedOptions(vOptions, "avcodec_open2")
                 av_dict_free(vOptions)
@@ -847,14 +873,29 @@ class FFmpegFrameGrabber : FrameGrabber {
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
                 if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
+                val isHardwareFrame = (picture!!.hw_frames_ctx() != null && !picture!!.hw_frames_ctx().isNull) ||
+                    picture!!.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
+                    picture!!.format() == AV_PIX_FMT_D3D11 ||
+                    picture!!.format() == AV_PIX_FMT_VAAPI ||
+                    picture!!.format() == AV_PIX_FMT_CUDA
+
+                val sourceFrame = if (isHardwareFrame) {
+                    if (hardware_picture == null) hardware_picture = av_frame_alloc()
+                    av_hwframe_transfer_data(hardware_picture, picture, 0)
+                    av_frame_copy_props(hardware_picture, picture)
+                    hardware_picture!!
+                } else {
+                    picture!!
+                }
+
                 if (frame!!.imageWidth != picture_rgb!!.width() || frame!!.imageHeight != picture_rgb!!.height()) initPictureRGB()
-                av_frame_copy_props(picture_rgb, picture)
+                av_frame_copy_props(picture_rgb, sourceFrame)
                 img_convert_ctx =
                     sws_getCachedContext(
                         img_convert_ctx,
-                        video_c!!.width(),
-                        video_c!!.height(),
-                        video_c!!.pix_fmt(),
+                        sourceFrame.width(),
+                        sourceFrame.height(),
+                        sourceFrame.format(),
                         frame!!.imageWidth,
                         frame!!.imageHeight,
                         pixelFormat,
@@ -863,7 +904,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                         ) {
                             imageScalingFlags
                         } else {
-                            SWS_BILINEAR
+                            SWS_FAST_BILINEAR
                         },
                         null,
                         null,
@@ -872,10 +913,10 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (img_convert_ctx == null) throw Exception("sws_getCachedContext() error: Cannot initialize the conversion context.")
                 sws_scale(
                     img_convert_ctx,
-                    PointerPointer<Pointer>(picture),
-                    picture!!.linesize(),
+                    PointerPointer<Pointer>(sourceFrame),
+                    sourceFrame.linesize(),
                     0,
-                    video_c!!.height(),
+                    sourceFrame.height(),
                     PointerPointer<Pointer>(picture_rgb),
                     picture_rgb!!.linesize(),
                 )
@@ -993,21 +1034,19 @@ class FFmpegFrameGrabber : FrameGrabber {
             frame!!.audioChannels = audioChannels
             frame!!.samples = samples_buf_out
 
-            PointerScope().use { _ ->
-                val ptrOut = PointerPointer<Pointer>(planes_out.toLong())
-                for (i in 0 until planes_out) ptrOut.put(i.toLong(), samples_ptr_out!![i])
-                val ptrIn = PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
-                for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
+            val ptrOut = plane_ptr ?: PointerPointer<Pointer>(planes_out.toLong())
+            for (i in 0 until planes_out) ptrOut.put(i.toLong(), samples_ptr_out!![i])
+            val ptrIn = plane_ptr2 ?: PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
+            for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
 
-                val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
-                if (ret < 0) {
-                    throw Exception("swr_convert() error: Cannot convert audio samples.")
-                }
-                val outLimit = ret * (if (planes_out > 1) 1 else audioChannels)
-                for (i in 0 until planes_out) {
-                    samples_ptr_out!![i]!!.position(0L).limit(outLimit.toLong())
-                    samples_buf_out!![i]!!.position(0).limit(outLimit)
-                }
+            val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
+            if (ret < 0) {
+                throw Exception("swr_convert() error: Cannot convert audio samples.")
+            }
+            val outLimit = ret * (if (planes_out > 1) 1 else audioChannels)
+            for (i in 0 until planes_out) {
+                samples_ptr_out!![i]!!.position(0L).limit(outLimit.toLong())
+                samples_buf_out!![i]!!.position(0).limit(outLimit)
             }
         }
     }

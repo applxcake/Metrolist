@@ -77,6 +77,10 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -376,18 +380,31 @@ private fun VideoPlayerArea(
             val frame = PlayerState.videoFrame
             when {
                 frame != null -> {
-                    Image(
-                        bitmap = frame,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
+                    Canvas(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .clickable {
                                     resetInactivity()
                                     PlayerState.togglePlay()
-                                },
-                    )
+                                }
+                    ) {
+                        val srcW = frame.width.toFloat()
+                        val srcH = frame.height.toFloat()
+                        if (srcW > 0f && srcH > 0f) {
+                            val scale = minOf(size.width / srcW, size.height / srcH)
+                            val dstW = (srcW * scale).roundToInt()
+                            val dstH = (srcH * scale).roundToInt()
+                            val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                            val offsetY = ((size.height - dstH) / 2f).roundToInt()
+
+                            drawImage(
+                                image = frame,
+                                dstOffset = IntOffset(offsetX, offsetY),
+                                dstSize = IntSize(dstW, dstH),
+                            )
+                        }
+                    }
                 }
 
                 PlayerState.isVideoResolving -> {
