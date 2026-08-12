@@ -16,9 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,8 +43,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +57,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +82,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.delay
 
 @Composable
 fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
@@ -98,53 +102,14 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
             val availableWidth = maxWidth
 
             Row(modifier = Modifier.fillMaxSize()) {
-                // Video Area is now on the left (weight 1f)
-                val interactionSource = remember { MutableInteractionSource() }
-                val isHovered by interactionSource.collectIsHoveredAsState()
-
-                Box(modifier = Modifier.weight(1f).fillMaxHeight().hoverable(interactionSource)) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val frame = PlayerState.videoFrame
-                        when {
-                            frame != null -> {
-                                Image(
-                                    bitmap = frame,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .clickable { PlayerState.togglePlay() },
-                                )
-                            }
-
-                            PlayerState.isVideoResolving -> {
-                                CircularProgressIndicator(color = Color.White)
-                            }
-
-                            else -> {
-                                AsyncImage(
-                                    url = PlayerState.currentTrack?.previewThumbnailUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-
-                        // Play controls over the video, visible only on hover
-                        HoverablePlayControls(isHovered = isHovered)
-                    }
-
-                    FullscreenVideoControls(
-                        colorScheme = colorScheme,
-                        showQueue = showQueue,
-                        onQueueClick = { showQueue = !showQueue },
-                        showLyrics = showLyrics,
-                        onLyricsClick = { showLyrics = !showLyrics },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
+                VideoPlayerArea(
+                    colorScheme = colorScheme,
+                    showQueue = showQueue,
+                    onQueueClick = { showQueue = !showQueue },
+                    showLyrics = showLyrics,
+                    onLyricsClick = { showLyrics = !showLyrics },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
 
                 // Right-side Drawers
                 val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
@@ -327,9 +292,159 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
 }
 
 @Composable
-private fun HoverablePlayControls(isHovered: Boolean) {
+private fun VideoPlayerArea(
+    colorScheme: androidx.compose.material3.ColorScheme,
+    showQueue: Boolean,
+    onQueueClick: () -> Unit,
+    showLyrics: Boolean,
+    onLyricsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isControlsVisible by remember { mutableStateOf(true) }
+    var lastActivityTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var isDraggingSeekbar by remember { mutableStateOf(false) }
+
+    val resetInactivity = remember {
+        {
+            isControlsVisible = true
+            lastActivityTime = System.currentTimeMillis()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        resetInactivity()
+    }
+
+    LaunchedEffect(isControlsVisible, PlayerState.isPlaying, isDraggingSeekbar) {
+        while (true) {
+            delay(250)
+            val elapsed = System.currentTimeMillis() - lastActivityTime
+            if (elapsed >= 2500L && PlayerState.isPlaying && !isDraggingSeekbar && isControlsVisible) {
+                isControlsVisible = false
+            }
+        }
+    }
+
+    Box(
+        modifier =
+            modifier
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            when (event.type) {
+                                PointerEventType.Move,
+                                PointerEventType.Enter,
+                                PointerEventType.Press,
+                                PointerEventType.Release,
+                                PointerEventType.Scroll -> {
+                                    resetInactivity()
+                                }
+
+                                PointerEventType.Exit -> {
+                                    if (PlayerState.isPlaying && !isDraggingSeekbar) {
+                                        isControlsVisible = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val frame = PlayerState.videoFrame
+            when {
+                frame != null -> {
+                    Image(
+                        bitmap = frame,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clickable {
+                                    resetInactivity()
+                                    PlayerState.togglePlay()
+                                },
+                    )
+                }
+
+                PlayerState.isVideoResolving -> {
+                    CircularProgressIndicator(color = Color.White)
+                }
+
+                else -> {
+                    AsyncImage(
+                        url = PlayerState.currentTrack?.previewThumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            // Play controls over the video, visible on mouse move / interaction
+            OverlayPlayControls(
+                isVisible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
+                onUserInteract = resetInactivity,
+            )
+        }
+
+        // Top-left Close button overlay
+        AnimatedVisibility(
+            visible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
+            modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(200)),
+        ) {
+            IconButton(
+                onClick = { UiState.showVideoFullscreen = false },
+                modifier =
+                    Modifier
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                        .size(40.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Close video fullscreen",
+                    tint = Color.White,
+                )
+            }
+        }
+
+        // Bottom video controls bar (shows on mouse move, stays visible when paused or dragging)
+        AnimatedVisibility(
+            visible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(200)),
+        ) {
+            FullscreenVideoControls(
+                colorScheme = colorScheme,
+                showQueue = showQueue,
+                onQueueClick = {
+                    resetInactivity()
+                    onQueueClick()
+                },
+                showLyrics = showLyrics,
+                onLyricsClick = {
+                    resetInactivity()
+                    onLyricsClick()
+                },
+                onDraggingChange = { isDraggingSeekbar = it },
+                onUserInteract = resetInactivity,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverlayPlayControls(
+    isVisible: Boolean,
+    onUserInteract: () -> Unit,
+) {
     AnimatedVisibility(
-        visible = isHovered,
+        visible = isVisible,
         enter = fadeIn(tween(200)),
         exit = fadeOut(tween(200)),
     ) {
@@ -338,9 +453,18 @@ private fun HoverablePlayControls(isHovered: Boolean) {
                 isPlaying = PlayerState.isPlaying,
                 playText = "Play",
                 pauseText = "Pause",
-                onSkipPrevious = { PlayerState.skipPrevious() },
-                onTogglePlay = { PlayerState.togglePlay() },
-                onSkipNext = { PlayerState.skipNext() },
+                onSkipPrevious = {
+                    onUserInteract()
+                    PlayerState.skipPrevious()
+                },
+                onTogglePlay = {
+                    onUserInteract()
+                    PlayerState.togglePlay()
+                },
+                onSkipNext = {
+                    onUserInteract()
+                    PlayerState.skipNext()
+                },
                 modifier = Modifier.widthIn(max = 280.dp),
                 buttonHeight = 64.dp,
                 showLabels = false,
@@ -357,6 +481,8 @@ private fun FullscreenVideoControls(
     onQueueClick: () -> Unit,
     showLyrics: Boolean,
     onLyricsClick: () -> Unit,
+    onDraggingChange: (Boolean) -> Unit,
+    onUserInteract: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isDragging by remember { mutableStateOf(false) }
@@ -398,11 +524,15 @@ private fun FullscreenVideoControls(
                     value = currentProgress,
                     onValueChange = {
                         isDragging = true
+                        onDraggingChange(true)
                         dragProgress = it
+                        onUserInteract()
                     },
                     onValueChangeFinished = {
                         isDragging = false
+                        onDraggingChange(false)
                         PlayerState.seekTo(dragProgress)
+                        onUserInteract()
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -462,6 +592,7 @@ private fun FullscreenVideoControls(
                                                 indication = null,
                                                 interactionSource = remember { MutableInteractionSource() },
                                             ) {
+                                                onUserInteract()
                                                 artist.id?.let {
                                                     UiState.showVideoFullscreen = false
                                                     com.metrolist.desktop.state.ArtistState
@@ -484,8 +615,12 @@ private fun FullscreenVideoControls(
                         val isLiked = PlayerState.isLiked(track.id)
                         PlayerLikeShareButtons(
                             isLiked = isLiked,
-                            onLikeClick = { PlayerState.toggleLike(track) },
+                            onLikeClick = {
+                                onUserInteract()
+                                PlayerState.toggleLike(track)
+                            },
                             onShareClick = {
+                                onUserInteract()
                                 AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                             },
                             groupHeight = 40.dp,
@@ -494,7 +629,7 @@ private fun FullscreenVideoControls(
                     }
                 }
 
-                // Center: Empty (controls are now over the video)
+                // Center: Empty (controls are over the video)
                 Spacer(modifier = Modifier.weight(1f))
 
                 // Right: Actions
@@ -503,21 +638,40 @@ private fun FullscreenVideoControls(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     PlayerConnectedButtonGroup(
-                        onQueueClick = onQueueClick,
-                        onLyricsClick = onLyricsClick,
+                        onQueueClick = {
+                            onUserInteract()
+                            onQueueClick()
+                        },
+                        onLyricsClick = {
+                            onUserInteract()
+                            onLyricsClick()
+                        },
                         isLyricsActive = showLyrics,
                         isQueueActive = showQueue,
                         modifier = Modifier,
                         compact = false,
                         volume = PlayerState.volume,
-                        onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                        onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
+                        onVolumeChange = {
+                            onUserInteract()
+                            PlayerState.setVolumeLevel(it)
+                        },
+                        onMiniplayerClick = {
+                            onUserInteract()
+                            PlayerState.showMiniplayer = !PlayerState.showMiniplayer
+                        },
                         showMiniplayer = PlayerState.showMiniplayer,
-                        onFullscreenClick = { UiState.showVideoFullscreen = false },
+                        onFullscreenClick = {
+                            onUserInteract()
+                            UiState.showVideoFullscreen = false
+                        },
                         isFullscreen = true,
-                        onShuffleClick = { PlayerState.toggleShuffle() },
+                        onShuffleClick = {
+                            onUserInteract()
+                            PlayerState.toggleShuffle()
+                        },
                         isShuffled = PlayerState.shuffleEnabled,
                         onRepeatClick = {
+                            onUserInteract()
                             PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
                         },
                         repeatMode = PlayerState.repeatMode,
