@@ -14,15 +14,44 @@ fi
 
 printf '%s\n' "pre-commit: running ktlint format on staged Kotlin files..."
 
-./gradlew ktlintFormat --no-daemon
+# Format only the Gradle subprojects that contain staged files.
+PROJECTS=""
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in
+        androidApp/*) PROJECTS="$PROJECTS :androidApp" ;;
+        desktopApp/*) PROJECTS="$PROJECTS :desktopApp" ;;
+        shared/*) PROJECTS="$PROJECTS :shared" ;;
+        listenTogetherProto/*) PROJECTS="$PROJECTS :listenTogetherProto" ;;
+    esac
+done <<< "$STAGED"
 
-# ktlintFormat touches the whole project; keep only the staged Kotlin files.
+if ! PROJECTS="$(printf '%s\n' "$PROJECTS" | tr ' ' '\n' | sort -u | grep -v '^$')"; then
+    PROJECTS=""
+fi
+
+TASKS=""
+while IFS= read -r p; do
+    [ -z "$p" ] && continue
+    TASKS="$TASKS $p:ktlintFormat"
+done <<< "$PROJECTS"
+
+# ktlintFormat can report pre-existing (baseline-suppressed) violations and exit
+# non-zero; that must not abort the hook before the cleanup below runs.
+if [ -n "$TASKS" ]; then
+    if ! ./gradlew $TASKS; then
+        printf '%s\n' "pre-commit: ktlint format reported issues it could not auto-fix; continuing."
+    fi
+fi
+
+# ktlintFormat touched whole subprojects; restore everything except the staged Kotlin files.
 while IFS= read -r f; do
     [ -z "$f" ] && continue
     if printf '%s\n' "$STAGED" | grep -qx -- "$f"; then
+        continue
+    fi
+    if ! git checkout -- "$f" >/dev/null 2>&1; then
         :
-    else
-        git checkout -- "$f" 2>/dev/null
     fi
 done <<< "$(git diff --name-only)"
 
