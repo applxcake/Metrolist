@@ -993,19 +993,21 @@ class FFmpegFrameGrabber : FrameGrabber {
             frame!!.audioChannels = audioChannels
             frame!!.samples = samples_buf_out
 
-            val ptrOut = PointerPointer<Pointer>(planes_out.toLong())
-            for (i in 0 until planes_out) ptrOut.put(i.toLong(), samples_ptr_out!![i])
-            val ptrIn = PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
-            for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
+            PointerScope().use { _ ->
+                val ptrOut = PointerPointer<Pointer>(planes_out.toLong())
+                for (i in 0 until planes_out) ptrOut.put(i.toLong(), samples_ptr_out!![i])
+                val ptrIn = PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
+                for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
 
-            val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
-            if (ret < 0) {
-                throw Exception("swr_convert() error: Cannot convert audio samples.")
-            }
-            for (i in 0 until planes_out) {
-                val limit = ret * (if (planes_out > 1) 1 else audioChannels)
-                samples_ptr_out!![i]!!.position(0L).limit(limit.toLong())
-                samples_buf_out!![i]!!.position(0).limit(limit)
+                val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
+                if (ret < 0) {
+                    throw Exception("swr_convert() error: Cannot convert audio samples.")
+                }
+                val outLimit = ret * (if (planes_out > 1) 1 else audioChannels)
+                for (i in 0 until planes_out) {
+                    samples_ptr_out!![i]!!.position(0L).limit(outLimit.toLong())
+                    samples_buf_out!![i]!!.position(0).limit(outLimit)
+                }
             }
         }
     }
