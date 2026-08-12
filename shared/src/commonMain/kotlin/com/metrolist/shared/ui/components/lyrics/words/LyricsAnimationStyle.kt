@@ -118,8 +118,6 @@ fun WordLevelLyrics(
             )
         }
 
-        LyricsAnimationStyle.NONE -> {
-            // Handled directly in Lines.kt, but if invoked falls back safely
-        }
+        LyricsAnimationStyle.NONE -> Unit
     }
 }

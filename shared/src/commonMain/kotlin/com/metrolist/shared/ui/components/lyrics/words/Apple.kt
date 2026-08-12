@@ -92,6 +92,7 @@ internal fun AppleWordAnimation(
                 textMeasurer.measure(
                     text = AnnotatedString(formattedMainText),
                     style = lyricStyle,
+                    softWrap = true,
                     constraints = Constraints(minWidth = widthPx, maxWidth = widthPx),
                 )
             }
@@ -189,7 +190,7 @@ internal fun AppleWordAnimation(
 
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
-                if (hasSyllableRomanization) (fontSizePx * 0.75f) else 0f
+                if (hasSyllableRomanization) (fontSizePx * 1.05f) else 0f
             }
 
         val reconstructedWords =
@@ -227,7 +228,7 @@ internal fun AppleWordAnimation(
                 result
             }
 
-        val charXMap =
+        val charPositionMaps =
             rememberCharXMap(
                 mainText = formattedMainText,
                 textLayoutResult = textLayoutResult,
@@ -239,12 +240,12 @@ internal fun AppleWordAnimation(
                 alignment = alignment,
                 fontSizePx = fontSizePx,
             )
+        val charXMap = charPositionMaps.charXMap
+        val romanStartShift = charPositionMaps.romanStartShift
 
         fun globalX(offset: Int): Float {
             if (offset < 0) return 0f
-            var safeOff = offset
-            while (safeOff > 0 && safeOff < formattedMainText.length && formattedMainText[safeOff] == '\n') safeOff--
-            if (safeOff >= charXMap.size) return totalWidth
+            val safeOff = offset.coerceIn(0, charXMap.size - 1)
             return charXMap[safeOff]
         }
 
@@ -570,14 +571,28 @@ internal fun AppleWordAnimation(
                 }
             }
         val isActiveSylLastOfLine =
-            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult) {
+            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult, formattedMainText) {
                 if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
-                    activeSylIdx == alignedSyllables.lastIndex || (
-                        activeSylIdx < alignedSyllables.lastIndex &&
+                    if (activeSylIdx == alignedSyllables.lastIndex) {
+                        true
+                    } else {
+                        val currentSyl = alignedSyllables[activeSylIdx]
+                        val nextSyl = alignedSyllables[activeSylIdx + 1]
+                        val nextLineIdx =
                             textLayoutResult.getLineForOffset(
-                                alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
-                            ) > activeLineIdx
-                    )
+                                nextSyl.startOffset.coerceIn(
+                                    0,
+                                    maxOf(
+                                        0,
+                                        formattedMainText.length - 1,
+                                    ),
+                                ),
+                            )
+                        val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                        val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                        val hasNewlineBetween = formattedMainText.substring(sOffset, eOffset).contains('\n')
+                        nextLineIdx > activeLineIdx || hasNewlineBetween
+                    }
                 } else {
                     false
                 }
@@ -596,7 +611,6 @@ internal fun AppleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-        val lastAnimatedSylIdx = remember { mutableStateOf(-2) }
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
@@ -619,12 +633,10 @@ internal fun AppleWordAnimation(
                 val progress = elapsed.toFloat() / dur.toFloat()
                 val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val realSeek = kotlin.math.abs(activeSylIdx - lastAnimatedSylIdx.value) > 1
-                val jumpedFar = realSeek && kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
                 if (animState.isFirstRun || jumpedFar) {
                     animState.globalX.snapTo(startValue)
                 }
-                lastAnimatedSylIdx.value = activeSylIdx
 
                 val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
@@ -859,13 +871,8 @@ internal fun AppleWordAnimation(
 
                 val gapShift =
                     calculateGapShift(
-                        vcStart = vc.start,
-                        lineIdx = vc.lineIdx,
-                        vcX = vc.x,
-                        charXMap = charXMap,
-                        romanClusters = romanClusters,
-                        lineStarts = lineStarts,
-                        lineLefts = lineLefts,
+                        syllableIndex = vc.syllableIndex,
+                        romanStartShift = romanStartShift,
                     )
                 val drawX = vc.x + gapShift + shift
                 val drawY = vc.y + elevValue + translateY + vc.lineIdx * lineExtraHeight
@@ -876,7 +883,7 @@ internal fun AppleWordAnimation(
                 clusterIsGlowing[idx] = isGlowing
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
-                clusterGapShifts[idx] = gapShift
+                clusterGapShifts[idx] = gapShift + shift
                 if (isGlowing) anyGlow = true
             }
             anyGlowPossible = anyGlow
@@ -910,7 +917,7 @@ internal fun AppleWordAnimation(
                             drawText(
                                 textLayoutResult = vc.subLayout,
                                 topLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx),
-                                color = transparentAccent,
+                                brush = SolidColor(transparentAccent),
                                 shadow = shadow,
                                 blendMode = BlendMode.Lighten,
                             )
@@ -937,7 +944,7 @@ internal fun AppleWordAnimation(
                 fun drawClusterBody() {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c, shadow = clearShadow)
+                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = SolidColor(c), shadow = clearShadow)
                     } else {
                         drawWipeText(
                             vc = vc,
@@ -951,6 +958,7 @@ internal fun AppleWordAnimation(
                             activeSylIdx = activeSylIdx,
                             activeLineIdx = activeLineIdx,
                             curGX = curGX,
+                            charXMap = charXMap,
                             isActiveSylLastOfLine = isActiveSylLastOfLine,
                             activeSylProgress = activeSylProgress,
                             gradientWidth = gradientWidth,
@@ -979,6 +987,7 @@ internal fun AppleWordAnimation(
                 drawRomanizedWordClusters(
                     romanClusters = romanClusters,
                     charXMap = charXMap,
+                    romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,
                     lineRights = lineRights,
@@ -1000,6 +1009,9 @@ internal fun AppleWordAnimation(
                     unlitBrush = unlitBrush,
                     litColor = litColor,
                     unlitColor = unlitColor,
+                    lineColor = lineColor,
+                    curSimpleState = curSimpleState,
+                    expressiveAccent = expressiveAccent,
                     totalWidth = totalWidth,
                     extraPaddingPx = extraPaddingPx,
                 )
