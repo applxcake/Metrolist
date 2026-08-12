@@ -1,18 +1,26 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -71,6 +79,7 @@ fun NavigationTitle(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NavigationTitleWithCarousel(
     title: String,
@@ -113,25 +122,72 @@ fun NavigationTitleWithCarousel(
 
         Spacer(Modifier.weight(1f))
 
-        FilledTonalIconButton(
-            onClick = { scope.launch { onPrevious() } },
-            modifier = Modifier.size(32.dp),
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(32.dp),
         ) {
-            Icon(
-                MetrolistIcons.Default.ChevronLeft,
-                contentDescription = stringResource(Res.string.previous),
-                modifier = Modifier.size(20.dp),
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = false,
+                        onCheckedChange = { scope.launch { onPrevious() } },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.ChevronLeft,
+                            contentDescription = stringResource(Res.string.previous),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = null)
+                        },
+                        text = { Text(stringResource(Res.string.previous)) },
+                        onClick = {
+                            scope.launch { onPrevious() }
+                            menuState.dismiss()
+                        },
+                    )
+                },
             )
-        }
-        Spacer(Modifier.width(4.dp))
-        FilledTonalIconButton(
-            onClick = { scope.launch { onNext() } },
-            modifier = Modifier.size(32.dp),
-        ) {
-            Icon(
-                MetrolistIcons.Default.ChevronRight,
-                contentDescription = stringResource(Res.string.next),
-                modifier = Modifier.size(20.dp),
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = false,
+                        onCheckedChange = { scope.launch { onNext() } },
+                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.ChevronRight,
+                            contentDescription = stringResource(Res.string.next),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(MetrolistIcons.Default.ChevronRight, contentDescription = null)
+                        },
+                        text = { Text(stringResource(Res.string.next)) },
+                        onClick = {
+                            scope.launch { onNext() }
+                            menuState.dismiss()
+                        },
+                    )
+                },
             )
         }
         Spacer(Modifier.width(16.dp))

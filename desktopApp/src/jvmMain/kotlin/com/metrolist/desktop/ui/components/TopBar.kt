@@ -50,10 +50,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -62,6 +65,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +121,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 
@@ -144,33 +150,19 @@ fun WindowScope.CustomTitleBar(
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                IconButton(
-                    onClick = { showAccountPanel = !showAccountPanel },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Filled.MoreHoriz,
-                        contentDescription = "Menu",
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
+        ConnectedTopBarNavButtons(
+            showAccountPanel = showAccountPanel,
+            onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
+            accountMenu = {
                 if (showAccountPanel) {
                     AccountMenu(
                         colorScheme = colorScheme,
                         onDismiss = { showAccountPanel = false },
                     )
                 }
-            }
-
-            NavigationButtons(colorScheme)
-        }
+            },
+            onRefresh = onRefresh,
+        )
     }
 
     val sidebarItems: @Composable () -> Unit = {
@@ -226,16 +218,6 @@ fun WindowScope.CustomTitleBar(
                     Spacer(Modifier.width(12.dp))
                 } else {
                     navItems()
-                }
-                onRefresh?.let { refresh ->
-                    IconButton(onClick = refresh, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            MetrolistIcons.Outlined.Refresh,
-                            contentDescription = "Refresh $title",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
                 }
             }
 
@@ -333,24 +315,11 @@ fun WindowScope.TopBarWithPlayer(
     val swapControls = PlayerState.swapPlayerControls
     val isMacOS = OsUtil.isMac
     val navItems: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onShowAccountPanel,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Filled.MoreHoriz,
-                    contentDescription = "Menu",
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            NavigationButtons(colorScheme)
-        }
+        ConnectedTopBarNavButtons(
+            showAccountPanel = showAccountPanel,
+            onToggleAccountPanel = onShowAccountPanel,
+            onRefresh = onRefresh,
+        )
     }
 
     val backInteractionSource = remember { MutableInteractionSource() }
@@ -413,16 +382,6 @@ fun WindowScope.TopBarWithPlayer(
             ) {
                 if (!isMacOS) {
                     navItems()
-                }
-                onRefresh?.let { refresh ->
-                    IconButton(onClick = refresh, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            MetrolistIcons.Outlined.Refresh,
-                            contentDescription = "Refresh Home",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
                 }
             }
 
@@ -711,88 +670,146 @@ fun WindowScope.TopBarWithPlayer(
     }
 }
 
-@Composable
-fun NavigationButtons(colorScheme: ColorScheme) {
-    IconButton(
-        onClick = {
-            NavigationState.goBack()?.let { entry ->
-                PlayerState.exitFullscreen()
-                UiState.showSignIn = false
-                UiState.showSwitchChannel = false
-                UiState.showSettings = false
-                UiState.showIntegrations = false
-                entry.browseId?.let { browseId ->
-                    BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
-                } ?: BrowseState.clear()
-                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                ArtistState.selectedArtistId = entry.artistId
-                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
-                // Restore sidebar/nav tab for pure tab-destination entries.
-                entry.mainTabIndex?.let { idx ->
-                    if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
-                        entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
-                    ) {
-                        UiState.pendingNavTabIndex = idx
-                    }
-                }
-            }
-        },
-        enabled = NavigationState.canGoBack,
-        modifier = Modifier.size(40.dp),
-    ) {
-        Icon(
-            MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = "Go back",
-            tint =
-                if (NavigationState.canGoBack) {
-                    colorScheme.onSurfaceVariant
-                } else {
-                    colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                },
-            modifier = Modifier.size(20.dp),
-        )
+private fun restoreNavigationEntry(entry: NavigationState.NavEntry?) {
+    if (entry == null) return
+    PlayerState.exitFullscreen()
+    UiState.showSignIn = false
+    UiState.showSwitchChannel = false
+    UiState.showSettings = false
+    UiState.showIntegrations = false
+    entry.browseId?.let { browseId ->
+        BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
+    } ?: BrowseState.clear()
+    PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
+    ArtistState.selectedArtistId = entry.artistId
+    PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+    PlaylistAlbumState.selectedAlbumId = entry.albumId
+    entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
+    // Restore sidebar/nav tab for pure tab-destination entries.
+    entry.mainTabIndex?.let { idx ->
+        if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
+            entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
+        ) {
+            UiState.pendingNavTabIndex = idx
+        }
     }
-    IconButton(
-        onClick = {
-            NavigationState.goForward()?.let { entry ->
-                PlayerState.exitFullscreen()
-                UiState.showSignIn = false
-                UiState.showSwitchChannel = false
-                UiState.showSettings = false
-                UiState.showIntegrations = false
-                entry.browseId?.let { browseId ->
-                    BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
-                } ?: BrowseState.clear()
-                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                ArtistState.selectedArtistId = entry.artistId
-                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
-                // Restore sidebar/nav tab for pure tab-destination entries.
-                entry.mainTabIndex?.let { idx ->
-                    if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
-                        entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
-                    ) {
-                        UiState.pendingNavTabIndex = idx
-                    }
-                }
-            }
-        },
-        enabled = NavigationState.canGoForward,
-    ) {
-        Icon(
-            MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = "Go forward",
-            tint =
-                if (NavigationState.canGoForward) {
-                    colorScheme.onSurfaceVariant
-                } else {
-                    colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                },
-            modifier = Modifier.size(20.dp),
+}
+
+private fun navigateBack() {
+    restoreNavigationEntry(NavigationState.goBack())
+}
+
+private fun navigateForward() {
+    restoreNavigationEntry(NavigationState.goForward())
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ConnectedTopBarNavButtons(
+    showAccountPanel: Boolean,
+    onToggleAccountPanel: () -> Unit,
+    accountMenu: (@Composable () -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+) {
+    val groupHeight = 36.dp
+    val iconSize = 18.dp
+
+    val navActions =
+        listOfNotNull(
+            PlayerControlAction(
+                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
+                "Go back",
+                ::navigateBack,
+                enabled = NavigationState.canGoBack,
+            ),
+            PlayerControlAction(
+                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+                "Go forward",
+                ::navigateForward,
+                enabled = NavigationState.canGoForward,
+            ),
+            onRefresh?.let {
+                PlayerControlAction(MetrolistIcons.Outlined.Refresh, "Refresh", it)
+            },
         )
+
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(groupHeight),
+    ) {
+        customItem(
+            buttonGroupContent = {
+                Box(Modifier.fillMaxSize()) {
+                    ToggleButton(
+                        checked = showAccountPanel,
+                        onCheckedChange = { onToggleAccountPanel() },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Filled.MoreHoriz,
+                            contentDescription = "Menu",
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                    accountMenu?.invoke()
+                }
+            },
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    text = { Text("Menu") },
+                    onClick = {
+                        onToggleAccountPanel()
+                        menuState.dismiss()
+                    },
+                )
+            },
+        )
+
+        navActions.forEachIndexed { index, action ->
+            customItem(
+                buttonGroupContent = {
+                    val shapes =
+                        if (index == navActions.lastIndex) {
+                            ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        } else {
+                            ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                    ToggleButton(
+                        checked = action.checked == true,
+                        onCheckedChange = { action.onClick() },
+                        enabled = action.enabled,
+                        shapes = shapes,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            action.icon,
+                            contentDescription = action.contentDescription,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(action.icon, contentDescription = null)
+                        },
+                        text = { Text(action.contentDescription) },
+                        onClick = {
+                            action.onClick()
+                            menuState.dismiss()
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 
