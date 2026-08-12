@@ -1,8 +1,11 @@
 package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.WindowPlacement
@@ -75,12 +78,48 @@ object ComposeTrayManager {
     }
 
     @Composable
+    private fun rememberMacOsMenuBarIsDark(): Boolean {
+        var isDark by remember {
+            mutableStateOf(
+                runCatching<Boolean> {
+                    com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
+                        .isDark()
+                }.getOrDefault(true),
+            )
+        }
+        DisposableEffect(Unit) {
+            val listener =
+                java.util.function.Consumer<Boolean> { dark ->
+                    isDark = dark
+                }
+            runCatching {
+                com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
+                    .registerListener(listener)
+            }
+            onDispose {
+                runCatching {
+                    com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
+                        .removeListener(listener)
+                }
+            }
+        }
+        return isDark
+    }
+
+    @Composable
     fun ApplicationScope.TrayIcon() {
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
 
         // File icons bypass ComposeNativeTray's renderer, which is incompatible with the current Skia ABI.
-        val iconPath = remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.png")).toExternalForm() }
+        val isMac = remember { System.getProperty("os.name").contains("Mac", ignoreCase = true) }
+        val isMacDarkMenu = if (isMac) rememberMacOsMenuBarIsDark() else true
+
+        val iconPath =
+            remember(isMac, isMacDarkMenu) {
+                val resourceName = if (isMac && !isMacDarkMenu) "/logo_dark.png" else "/logo.png"
+                requireNotNull(ComposeTrayManager::class.java.getResource(resourceName)).toExternalForm()
+            }
         val windowsIconPath =
             remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.ico")).toExternalForm() }
 
