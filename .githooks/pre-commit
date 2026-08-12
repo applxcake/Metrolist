@@ -1,0 +1,34 @@
+#!/bin/bash
+set -eu
+export LC_ALL=C
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+if ! STAGED="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(kt|kts)$')"; then
+    STAGED=""
+fi
+if [ -z "$STAGED" ]; then
+    exit 0
+fi
+
+printf '%s\n' "pre-commit: running ktlint format on staged Kotlin files..."
+
+./gradlew ktlintFormat --no-daemon
+
+# ktlintFormat touches the whole project; keep only the staged Kotlin files.
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    if printf '%s\n' "$STAGED" | grep -qx -- "$f"; then
+        :
+    else
+        git checkout -- "$f" 2>/dev/null
+    fi
+done <<< "$(git diff --name-only)"
+
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    git add -- "$f"
+done <<< "$(git diff --name-only)"
+
+printf '%s\n' "pre-commit: formatting staged files."
