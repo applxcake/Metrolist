@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
-internal class RomanizedWordCluster(
+internal data class RomanizedWordCluster(
     val wordIndex: Int,
     val startIndex: Int,
     val endIndex: Int,
@@ -282,7 +282,17 @@ internal fun rememberCharXMap(
     alignment: TextAlign,
     fontSizePx: Float,
 ): FloatArray {
-    return remember(textLayoutResult, lineStarts, romanClusters, alignment) {
+    return remember(
+        mainText,
+        textLayoutResult,
+        lineCount,
+        lineIsRtl.contentHashCode(),
+        lineStarts.contentHashCode(),
+        alignedSyllables,
+        romanClusters,
+        alignment,
+        fontSizePx,
+    ) {
         buildCharXMap(
             mainText = mainText,
             textLayoutResult = textLayoutResult,
@@ -518,17 +528,6 @@ internal fun DrawScope.drawRomanizedWordClusters(
                 syllableIndex = cluster.wordIndex,
             )
 
-            val romLocalStart = romX - lineLeft
-            val romCurGX = when {
-                isActiveLine && cluster.wordIndex == activeSylIdx ->
-                    lineStart + romLocalStart + romWidth * activeSylProgress
-                isActiveLine && cluster.wordIndex < activeSylIdx ->
-                    lineStart + romLocalStart + romWidth + gradientWidth * 2f
-                isActiveLine && cluster.wordIndex > activeSylIdx ->
-                    lineStart + romLocalStart - gradientWidth * 2f
-                else -> curGX
-            }
-
             drawWipeText(
                 vc = romVc,
                 topLeft = topLeft,
@@ -540,7 +539,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
                 lineWidth = lineWidths.getOrElse(li) { totalWidth },
                 activeSylIdx = if (isActiveLine) activeSylIdx else -1,
                 activeLineIdx = activeLineIdx,
-                curGX = romCurGX,
+                curGX = curGX,
                 isActiveSylLastOfLine = isActiveSylLastOfLine,
                 activeSylProgress = activeSylProgress,
                 gradientWidth = gradientWidth,
@@ -622,7 +621,7 @@ internal class ClusterMeta(
     var sharedElevationCenter: Float = -1f
 }
 
-internal class AlignedSyllable(
+internal data class AlignedSyllable(
     val syllable: WordTimestamp,
     val startOffset: Int,
     val endOffset: Int,
@@ -729,6 +728,7 @@ internal fun DrawScope.drawWipeText(
     litColor: Color,
     unlitColor: Color,
     shadow: Shadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f),
+    gapShift: Float = 0f,
 ) {
     val halfGradientWidth = gradientWidth / 2f
     val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft

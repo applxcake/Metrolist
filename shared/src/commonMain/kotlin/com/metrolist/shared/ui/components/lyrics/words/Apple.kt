@@ -578,6 +578,7 @@ internal fun AppleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        val lastAnimatedSylIdx = remember { mutableStateOf(-2) }
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
@@ -600,10 +601,12 @@ internal fun AppleWordAnimation(
                 val progress = elapsed.toFloat() / dur.toFloat()
                 val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                val realSeek = kotlin.math.abs(activeSylIdx - lastAnimatedSylIdx.value) > 1
+                val jumpedFar = realSeek && kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
                 if (animState.isFirstRun || jumpedFar) {
                     animState.globalX.snapTo(startValue)
                 }
+                lastAnimatedSylIdx.value = activeSylIdx
 
                 val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
@@ -613,6 +616,7 @@ internal fun AppleWordAnimation(
                 }
             }
         }
+
 
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
@@ -736,6 +740,7 @@ internal fun AppleWordAnimation(
         val clusterIsGlowing = remember(clusters) { BooleanArray(clusters.size) }
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
+        val clusterGapShifts = remember(clusters) { FloatArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
         val isArabicOrRtl = remember(mainText) { isRtlText(mainText) || containsJoiningScript(mainText) }
 
@@ -853,6 +858,7 @@ internal fun AppleWordAnimation(
                 clusterIsGlowing[idx] = isGlowing
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
+                clusterGapShifts[idx] = gapShift
                 if (isGlowing) anyGlow = true
             }
             anyGlowPossible = anyGlow
@@ -935,6 +941,7 @@ internal fun AppleWordAnimation(
                             litColor = litColor,
                             unlitColor = unlitColor,
                             shadow = clearShadow,
+                            gapShift = clusterGapShifts[idx],
                         )
                     }
                 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -394,6 +395,7 @@ internal fun SimpleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        val lastAnimatedSylIdx = remember { mutableStateOf(-2) }
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
@@ -416,10 +418,12 @@ internal fun SimpleWordAnimation(
                 val progress = elapsed.toFloat() / dur.toFloat()
                 val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                val realSeek = kotlin.math.abs(activeSylIdx - lastAnimatedSylIdx.value) > 1
+                val jumpedFar = realSeek && kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
                 if (animState.isFirstRun || jumpedFar) {
                     animState.globalX.snapTo(startValue)
                 }
+                lastAnimatedSylIdx.value = activeSylIdx
 
                 val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
@@ -520,6 +524,7 @@ internal fun SimpleWordAnimation(
                         litColor = litColor,
                         unlitColor = unlitColor,
                         shadow = clearShadow,
+                        gapShift = gapShift,
                     )
                 }
             }

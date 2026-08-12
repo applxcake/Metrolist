@@ -637,6 +637,7 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
+        val lastAnimatedSylIdx = remember { mutableStateOf(-2) }
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
@@ -659,10 +660,12 @@ internal fun ExpressiveWordAnimation(
                 val progress = elapsed.toFloat() / dur.toFloat()
                 val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                val realSeek = kotlin.math.abs(activeSylIdx - lastAnimatedSylIdx.value) > 1
+                val jumpedFar = realSeek && kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
                 if (animState.isFirstRun || jumpedFar) {
                     animState.globalX.snapTo(startValue)
                 }
+                lastAnimatedSylIdx.value = activeSylIdx
 
                 val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
@@ -672,6 +675,7 @@ internal fun ExpressiveWordAnimation(
                 }
             }
         }
+
 
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
@@ -734,6 +738,7 @@ internal fun ExpressiveWordAnimation(
         val clusterIsGlowing = remember(clusters) { BooleanArray(clusters.size) }
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
+        val clusterGapShifts = remember(clusters) { FloatArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
 
         val lineTotalPushScratch = remember(lineCount) { FloatArray(lineCount) }
@@ -922,6 +927,7 @@ internal fun ExpressiveWordAnimation(
                 val drawY = vc.y + vc.lineIdx * lineExtraHeight
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
+                clusterGapShifts[idx] = gapShift
                 lineCurrentPushScratch[lineIdx] += vc.width * (clusterScaleX[idx] - 1f)
             }
 
@@ -1010,6 +1016,7 @@ internal fun ExpressiveWordAnimation(
                             litColor = litColor,
                             unlitColor = unlitColor,
                             shadow = clearShadow,
+                            gapShift = clusterGapShifts[idx],
                         )
                     }
                 }
