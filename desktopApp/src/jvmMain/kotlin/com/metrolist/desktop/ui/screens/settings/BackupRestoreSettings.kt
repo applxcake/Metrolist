@@ -76,53 +76,54 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Backup and restore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        SettingsGroup(
+        Material3SettingsGroup(
             title = "App data",
             colorScheme = colorScheme,
             searchKeywords = listOf("backup", "restore", "export", "import"),
-        ) {
-            SettingsActionRow(
-                title = "Create backup",
-                subtitle = "Export all settings, accounts, credentials, and library data",
-                colorScheme = colorScheme,
-                onClick = { showBackupWarning = true },
-            )
-            SettingsActionRow(
-                title = "Restore backup",
-                subtitle = "Import an Android or desktop Metrolist backup and restart",
-                colorScheme = colorScheme,
-                onClick = {
-                    scope.launch {
-                        runCatching {
-                            FileKit.openFilePicker(
-                                type = FileKitType.File(listOf("zip")),
-                                dialogSettings = FileKitDialogSettings(title = "Restore Metrolist backup"),
-                            )
-                        }.onSuccess { selected -> restoreFile = selected?.file }
-                            .onFailure { status = "Could not open file picker: ${it.message}" }
-                    }
-                },
-            )
-        }
-        SettingsGroup(
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Create backup") },
+                        description = { Text("Export all settings, accounts, credentials, and library data") },
+                        onClick = { showBackupWarning = true },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Restore backup") },
+                        description = { Text("Import an Android or desktop Metrolist backup and restart") },
+                        onClick = {
+                            scope.launch {
+                                runCatching {
+                                    FileKit.openFilePicker(
+                                        type = FileKitType.File(listOf("zip")),
+                                        dialogSettings = FileKitDialogSettings(title = "Restore Metrolist backup"),
+                                    )
+                                }.onSuccess { selected -> restoreFile = selected?.file }
+                                    .onFailure { status = "Could not open file picker: ${it.message}" }
+                            }
+                        },
+                    ),
+                ),
+        )
+        Material3SettingsGroup(
             title = "Playlist imports",
             colorScheme = colorScheme,
             searchKeywords = listOf("spotify", "playlist", "import", "transfer"),
-        ) {
-            SettingsActionRow(
-                title = "Import from Spotify",
-                subtitle = "Choose Spotify playlists, review their songs, and copy them to YouTube Music",
-                colorScheme = colorScheme,
-                onClick = {
-                    if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                        status = null
-                        showSpotifyImport = true
-                    } else {
-                        status = "Sign in to YouTube Music before importing Spotify playlists."
-                    }
-                },
-            )
-        }
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Import from Spotify") },
+                        description = { Text("Choose Spotify playlists, review their songs, and copy them to YouTube Music") },
+                        onClick = {
+                            if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                                status = null
+                                showSpotifyImport = true
+                            } else {
+                                status = "Sign in to YouTube Music before importing Spotify playlists."
+                            }
+                        },
+                    ),
+                ),
+        )
         status?.let {
             Text(
                 it,

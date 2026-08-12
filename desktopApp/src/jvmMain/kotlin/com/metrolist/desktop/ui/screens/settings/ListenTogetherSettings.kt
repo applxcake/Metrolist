@@ -105,28 +105,30 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Account",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("username", "account", "profile", "blocked", "users", "privacy"),
-            ) {
-                SettingsActionRow(
-                    title = "Username",
-                    subtitle = savedUsername.ifBlank { "Not set" },
-                    colorScheme = colorScheme,
-                    onClick = { showUsernameDialog = true },
-                )
-                SettingsActionRow(
-                    title = "Blocked users",
-                    subtitle = blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" } ?: "No blocked users",
-                    colorScheme = colorScheme,
-                    onClick = { showBlockedUsersDialog = true },
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Username") },
+                            description = { Text(savedUsername.ifBlank { "Not set" }) },
+                            enabled = true,
+                            onClick = { showUsernameDialog = true },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Blocked users") },
+                            description = { Text(blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" } ?: "No blocked users") },
+                            enabled = true,
+                            onClick = { showBlockedUsersDialog = true },
+                        ),
+                    ),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "General",
                 colorScheme = colorScheme,
                 searchKeywords =
@@ -142,126 +144,148 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                         "sync",
                         "volume",
                     ),
-            ) {
-                SettingsActionRow(
-                    title = "Server",
-                    subtitle = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
-                    colorScheme = colorScheme,
-                    onClick = { showServerUrlDialog = true },
-                )
-                SettingsToggle(
-                    title = "Auto-approve join requests",
-                    subtitle = "Automatically allow users to join your room without manual approval",
-                    checked = autoApproveJoins,
-                    onCheckedChange = { manager.setAutoApproveJoinRequests(it) },
-                    colorScheme = colorScheme,
-                )
-                SettingsToggle(
-                    title = "Auto-approve song suggestions",
-                    subtitle = "Automatically add suggested tracks to the queue",
-                    checked = autoApproveSuggestions,
-                    onCheckedChange = { manager.setAutoApproveSongSuggestions(it) },
-                    colorScheme = colorScheme,
-                )
-                SettingsToggle(
-                    title = "Sync host volume",
-                    subtitle = "Guests match the host's volume level when the host syncs volume",
-                    checked = syncVolume,
-                    onCheckedChange = { manager.setSyncHostVolume(it) },
-                    colorScheme = colorScheme,
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Server") },
+                            description = { Text(servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl) },
+                            enabled = true,
+                            onClick = { showServerUrlDialog = true },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Auto-approve join requests") },
+                            description = { Text("Automatically allow users to join your room without manual approval") },
+                            enabled = true,
+                            checked = autoApproveJoins,
+                            onClick = { manager.setAutoApproveJoinRequests(!autoApproveJoins) },
+                            trailingContent = { SettingsSwitch(checked = autoApproveJoins, enabled = true) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Auto-approve song suggestions") },
+                            description = { Text("Automatically add suggested tracks to the queue") },
+                            enabled = true,
+                            checked = autoApproveSuggestions,
+                            onClick = { manager.setAutoApproveSongSuggestions(!autoApproveSuggestions) },
+                            trailingContent = { SettingsSwitch(checked = autoApproveSuggestions, enabled = true) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Sync host volume") },
+                            description = { Text("Guests match the host's volume level when the host syncs volume") },
+                            enabled = true,
+                            checked = syncVolume,
+                            onClick = { manager.setSyncHostVolume(!syncVolume) },
+                            trailingContent = { SettingsSwitch(checked = syncVolume, enabled = true) },
+                        ),
+                    ),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Paired devices",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("pair", "paired", "devices", "room", "auto join"),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Save a shared room code so this device can quickly join the same Listen Together session.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = pairedRoomCode,
-                        onValueChange = { manager.setPairedRoomCode(it) },
-                        label = { Text("Shared room code") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SettingsToggle(
-                        title = "Auto-join paired room",
-                        subtitle = "Join the saved room code on startup when a username is set.",
-                        checked = autoJoinPairedRoom,
-                        onCheckedChange = { manager.setAutoJoinPairedRoom(it) },
-                        colorScheme = colorScheme,
-                    )
-                }
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        "Save a shared room code so this device can quickly join the same Listen Together session.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                    OutlinedTextField(
+                                        value = pairedRoomCode,
+                                        onValueChange = { manager.setPairedRoomCode(it) },
+                                        label = { Text("Shared room code") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Auto-join paired room") },
+                            description = { Text("Join the saved room code on startup when a username is set.") },
+                            enabled = true,
+                            checked = autoJoinPairedRoom,
+                            onClick = { manager.setAutoJoinPairedRoom(!autoJoinPairedRoom) },
+                            trailingContent = { SettingsSwitch(checked = autoJoinPairedRoom, enabled = true) },
+                        ),
+                    ),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Logs",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("logs", "debug", "server", "connection"),
-            ) {
-                SettingsActionRow(
-                    title = "Server logs",
-                    subtitle = "Debug and connection logs",
-                    colorScheme = colorScheme,
-                    onClick = { showLogsDialog = true },
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Server logs") },
+                            description = { Text("Debug and connection logs") },
+                            enabled = true,
+                            onClick = { showLogsDialog = true },
+                        ),
+                    ),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "About",
                 colorScheme = colorScheme,
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.Info,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                        )
-                        Text(
-                            "How it works",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
+                searchKeywords = listOf("about", "how it works", "room", "host", "guest", "friends", "sync"),
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.Info,
+                                            contentDescription = null,
+                                            tint = colorScheme.primary,
+                                        )
+                                        Text(
+                                            "How it works",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
 
-                    Text(
-                        "Listen Together allows you to listen to music in sync with friends. " +
-                            "The host controls playback and guests follow along automatically.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                    )
+                                    Text(
+                                        "Listen Together allows you to listen to music in sync with friends. " +
+                                            "The host controls playback and guests follow along automatically.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Text(
-                        "• Create a room to become the host\n" +
-                            "• Share your room code with friends\n" +
-                            "• Guests can join using the room code\n" +
-                            "• Only the host can control playback",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                                    Text(
+                                        "• Create a room to become the host\n" +
+                                            "• Share your room code with friends\n" +
+                                            "• Guests can join using the room code\n" +
+                                            "• Only the host can control playback",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                    ),
+            )
         }
     }
 

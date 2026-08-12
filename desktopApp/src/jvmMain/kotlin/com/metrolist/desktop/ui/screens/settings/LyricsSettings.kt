@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableColumn
 import kotlin.math.roundToInt
@@ -83,117 +83,126 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Lyrics sources",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("lyrics", "providers", "priority", "reorder"),
-            ) {
-                var sourcesExpanded by remember { mutableStateOf(false) }
+                items =
+                    buildList {
+                        var sourcesExpanded by remember { mutableStateOf(false) }
 
-                SettingsExpandableActionRow(
-                    title = "Sources",
-                    subtitle = "Drag to set priority. Toggle to enable or disable each source.",
-                    colorScheme = colorScheme,
-                    expanded = sourcesExpanded,
-                    onToggle = { sourcesExpanded = !sourcesExpanded },
-                ) {
-                    ReorderableColumn(
-                        list = localOrder,
-                        onSettle = { fromIndex, toIndex ->
-                            val newMutableList = localOrder.toMutableList()
-                            val item = newMutableList.removeAt(fromIndex)
-                            newMutableList.add(toIndex, item)
-                            localOrder = newMutableList
-                            LyricsState.updateLyricsProviderOrder(newMutableList)
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { _, provider, isDragging ->
-                        ReorderableItem {
-                            val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
-                            Surface(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .shadow(elevation, RoundedCornerShape(12.dp)),
-                                shape = RoundedCornerShape(12.dp),
-                                color =
-                                    if (isDragging) {
-                                        colorScheme.surfaceContainerHigh
-                                    } else {
-                                        colorScheme.surfaceContainerLow
-                                    },
-                            ) {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.DragIndicator,
-                                        contentDescription = "Drag to reorder",
-                                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        modifier =
-                                            Modifier
-                                                .size(24.dp)
-                                                .draggableHandle(),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = lyricsProviderLabel(provider),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Switch(
-                                        checked = provider in localEnabled,
-                                        onCheckedChange = { enabled ->
-                                            localEnabled =
-                                                if (enabled) {
-                                                    localEnabled + provider
-                                                } else {
-                                                    localEnabled - provider
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Sources") },
+                                description = { Text("Drag to set priority. Toggle to enable or disable each source.") },
+                                trailingContent = { SettingsChevron(expanded = sourcesExpanded, colorScheme = colorScheme) },
+                                onClick = { sourcesExpanded = !sourcesExpanded },
+                            ),
+                        )
+
+                        if (sourcesExpanded) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        ReorderableColumn(
+                                            list = localOrder,
+                                            onSettle = { fromIndex, toIndex ->
+                                                val newMutableList = localOrder.toMutableList()
+                                                val item = newMutableList.removeAt(fromIndex)
+                                                newMutableList.add(toIndex, item)
+                                                localOrder = newMutableList
+                                                LyricsState.updateLyricsProviderOrder(newMutableList)
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) { _, provider, isDragging ->
+                                            ReorderableItem {
+                                                val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
+                                                Surface(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .shadow(elevation, RoundedCornerShape(12.dp)),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color =
+                                                        if (isDragging) {
+                                                            colorScheme.surfaceContainerHigh
+                                                        } else {
+                                                            colorScheme.surfaceContainerLow
+                                                        },
+                                                ) {
+                                                    Row(
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(
+                                                            MetrolistIcons.Default.DragIndicator,
+                                                            contentDescription = "Drag to reorder",
+                                                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(24.dp)
+                                                                    .draggableHandle(),
+                                                        )
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Text(
+                                                            text = lyricsProviderLabel(provider),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Switch(
+                                                            checked = provider in localEnabled,
+                                                            onCheckedChange = { enabled ->
+                                                                localEnabled =
+                                                                    if (enabled) {
+                                                                        localEnabled + provider
+                                                                    } else {
+                                                                        localEnabled - provider
+                                                                    }
+                                                                LyricsState.updateLyricsEnabledProviders(localEnabled.toList())
+                                                            },
+                                                            thumbContent = {
+                                                                Icon(
+                                                                    imageVector =
+                                                                        if (provider in localEnabled) {
+                                                                            MetrolistIcons.Filled.Check
+                                                                        } else {
+                                                                            MetrolistIcons.Filled.Close
+                                                                        },
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                                                )
+                                                            },
+                                                        )
+                                                    }
                                                 }
-                                            LyricsState.updateLyricsEnabledProviders(localEnabled.toList())
-                                        },
-                                        thumbContent = {
-                                            Icon(
-                                                imageVector =
-                                                    if (provider in localEnabled) {
-                                                        MetrolistIcons.Filled.Check
-                                                    } else {
-                                                        MetrolistIcons.Filled.Close
-                                                    },
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
+                                            }
+                                        }
+                                    },
+                                    enabled = true,
+                                    onClick = null,
+                                ),
+                            )
                         }
-                    }
-                }
-            }
+                    },
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Lyrics display",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("lyrics", "display", "show"),
-            ) {
-                LyricsDisplayGroupContent(colorScheme)
-            }
+                items = LyricsDisplayGroupContent(colorScheme),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "AI Translation",
                 colorScheme = colorScheme,
                 searchKeywords =
@@ -211,13 +220,12 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
                         "gemini",
                         "google",
                     ),
-            ) {
-                AiTranslationGroupContent(colorScheme)
-            }
+                items = AiTranslationGroupContent(colorScheme),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Romanization",
                 colorScheme = colorScheme,
                 searchKeywords =
@@ -233,9 +241,8 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
                         "hindi",
                         "cyrillic",
                     ),
-            ) {
-                RomanizationGroupContent(colorScheme)
-            }
+                items = RomanizationGroupContent(colorScheme),
+            )
         }
     }
 }
@@ -399,7 +406,7 @@ private fun localizedAiProvider(provider: String): String =
     }
 
 @Composable
-private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
+private fun AiTranslationGroupContent(colorScheme: ColorScheme): List<Material3SettingsItem> {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsAiTranslationEnabled) }
     var provider by remember { mutableStateOf(Settings.shared.lyricsAiProvider) }
     var activationMode by remember { mutableStateOf(Settings.shared.lyricsAiActivationMode) }
@@ -412,6 +419,17 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
     var deepLApiKey by remember { mutableStateOf(Settings.shared.lyricsDeepLApiKey) }
     var deepLFormality by remember { mutableStateOf(Settings.shared.lyricsDeepLFormality) }
     var systemPrompt by remember { mutableStateOf(Settings.shared.lyricsAiSystemPrompt) }
+
+    var activationExpanded by remember { mutableStateOf(false) }
+    var modeExpanded by remember { mutableStateOf(false) }
+    var providerExpanded by remember { mutableStateOf(false) }
+    var formalityExpanded by remember { mutableStateOf(false) }
+    var languageDialog by remember { mutableStateOf(false) }
+    var apiKeyDialog by remember { mutableStateOf(false) }
+    var baseUrlDialog by remember { mutableStateOf(false) }
+    var modelDialog by remember { mutableStateOf(false) }
+    var detectorModelDialog by remember { mutableStateOf(false) }
+    var systemPromptDialog by remember { mutableStateOf(false) }
 
     fun setProvider(value: String) {
         provider = value
@@ -435,109 +453,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
         }
     }
 
-    // Enable toggle
-    SettingsToggle(
-        title = "Enable AI translation",
-        subtitle = "Translate or romanize lyrics using an AI provider.",
-        checked = enabled,
-        onCheckedChange = {
-            enabled = it
-            Settings.shared.lyricsAiTranslationEnabled = it
-        },
-        colorScheme = colorScheme,
-    )
-
-    // Activation mode
-    var activationExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "Trigger",
-        subtitle =
-            if (activationMode ==
-                "Manual"
-            ) {
-                "Manual – tap the translate button in the lyrics panel"
-            } else {
-                "Automatic – translated when lyrics load"
-            },
-        colorScheme = colorScheme,
-        expanded = activationExpanded,
-        onToggle = { activationExpanded = !activationExpanded },
-        enabled = enabled,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Automatic", "Manual").forEach { value ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                activationMode = value
-                                Settings.shared.lyricsAiActivationMode = value
-                                activationExpanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = activationMode == value, onClick = {
-                        activationMode = value
-                        Settings.shared.lyricsAiActivationMode = value
-                        activationExpanded = false
-                    })
-                    Spacer(Modifier.width(8.dp))
-                    Text(value, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurface)
-                }
-            }
-        }
-    }
-
-    // Translation mode
-    var modeExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "Mode",
-        subtitle =
-            when (mode) {
-                "Transcribed" -> "Transcribed – phonetic transliteration into target script"
-                else -> "Literal – translate meaning into target language"
-            },
-        colorScheme = colorScheme,
-        expanded = modeExpanded,
-        onToggle = { modeExpanded = !modeExpanded },
-        enabled = enabled && !isDirectTranslationProvider(provider),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(
-                "Literal" to "Translate meaning into target language",
-                "Transcribed" to "Phonetically transliterate into target script",
-            ).forEach { (value, desc) ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                mode = value
-                                Settings.shared.lyricsAiTranslationMode = value
-                                modeExpanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = mode == value, onClick = {
-                        mode = value
-                        Settings.shared.lyricsAiTranslationMode = value
-                        modeExpanded = false
-                    })
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(value, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurface)
-                        Text(desc, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-
-    // Target language
-    var languageDialog by remember { mutableStateOf(false) }
     if (languageDialog) {
         AiLanguagePickerDialog(
             current = language,
@@ -550,50 +465,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    SettingsActionRow(
-        title = "Target language",
-        subtitle = localizedLanguageName(language),
-        colorScheme = colorScheme,
-        enabled = enabled,
-        onClick = { if (enabled) languageDialog = true },
-    )
-
-    // Provider
-    var providerExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "AI provider",
-        subtitle = localizedAiProvider(provider),
-        colorScheme = colorScheme,
-        expanded = providerExpanded,
-        onToggle = { providerExpanded = !providerExpanded },
-        enabled = enabled,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            defaultBaseUrls.keys.forEach { value ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                setProvider(value)
-                                providerExpanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = provider == value, onClick = {
-                        setProvider(value)
-                        providerExpanded = false
-                    })
-                    Spacer(Modifier.width(8.dp))
-                    Text(localizedAiProvider(value), style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurface)
-                }
-            }
-        }
-    }
-
-    // API Key
-    var apiKeyDialog by remember { mutableStateOf(false) }
     if (apiKeyDialog) {
         TextInputDialog(
             title = if (provider == "DeepL") "DeepL API key" else "AI API key",
@@ -613,17 +484,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    val currentKey = if (provider == "DeepL") deepLApiKey else apiKey
-    SettingsActionRow(
-        title = if (provider == "DeepL") "DeepL API key" else "AI API key",
-        subtitle = if (currentKey.isBlank()) "Required" else "Configured ✓",
-        colorScheme = colorScheme,
-        enabled = enabled && !isDirectTranslationProvider(provider),
-        onClick = { if (enabled && !isDirectTranslationProvider(provider)) apiKeyDialog = true },
-    )
-
-    // Base URL
-    var baseUrlDialog by remember { mutableStateOf(false) }
     if (baseUrlDialog) {
         TextInputDialog(
             title = "Base URL / endpoint",
@@ -638,16 +498,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    SettingsActionRow(
-        title = "Base URL",
-        subtitle = baseUrl.ifBlank { defaultBaseUrls[provider].orEmpty().ifBlank { "Default" } },
-        colorScheme = colorScheme,
-        enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
-        onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) baseUrlDialog = true },
-    )
-
-    // Translation model
-    var modelDialog by remember { mutableStateOf(false) }
     if (modelDialog) {
         ModelPickerDialog(
             title = "Translation model",
@@ -662,16 +512,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    SettingsActionRow(
-        title = "Translation model",
-        subtitle = model.ifBlank { "Provider default" },
-        colorScheme = colorScheme,
-        enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
-        onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) modelDialog = true },
-    )
-
-    // Detector model
-    var detectorModelDialog by remember { mutableStateOf(false) }
     if (detectorModelDialog) {
         ModelPickerDialog(
             title = "Language detector model",
@@ -686,64 +526,6 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    SettingsActionRow(
-        title = "Language detector model",
-        subtitle =
-            if (activationMode ==
-                "Automatic"
-            ) {
-                detectorModel.ifBlank { "Same as translation model" }
-            } else {
-                "Only used in Automatic mode"
-            },
-        colorScheme = colorScheme,
-        enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
-        onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) detectorModelDialog = true },
-    )
-
-    // DeepL formality
-    var formalityExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "DeepL formality",
-        subtitle =
-            when (deepLFormality) {
-                "prefer_more" -> "More formal"
-                "prefer_less" -> "Less formal"
-                else -> "Default"
-            },
-        colorScheme = colorScheme,
-        expanded = formalityExpanded,
-        onToggle = { formalityExpanded = !formalityExpanded },
-        enabled = enabled && provider == "DeepL",
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("default" to "Default", "prefer_more" to "More formal", "prefer_less" to "Less formal").forEach { (value, label) ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                deepLFormality = value
-                                Settings.shared.lyricsDeepLFormality = value
-                                formalityExpanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = deepLFormality == value, onClick = {
-                        deepLFormality = value
-                        Settings.shared.lyricsDeepLFormality = value
-                        formalityExpanded = false
-                    })
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurface)
-                }
-            }
-        }
-    }
-
-    // System prompt
-    var systemPromptDialog by remember { mutableStateOf(false) }
     if (systemPromptDialog) {
         TextInputDialog(
             title = "System prompt",
@@ -759,13 +541,229 @@ private fun ColumnScope.AiTranslationGroupContent(colorScheme: ColorScheme) {
             },
         )
     }
-    SettingsActionRow(
-        title = "System prompt",
-        subtitle = systemPrompt.ifBlank { "Default – instructs the AI to translate song lyrics line by line" },
-        colorScheme = colorScheme,
-        enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
-        onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) systemPromptDialog = true },
-    )
+
+    val currentKey = if (provider == "DeepL") deepLApiKey else apiKey
+
+    return buildList {
+        // Enable toggle
+        add(
+            Material3SettingsItem(
+                title = { Text("Enable AI translation") },
+                description = { Text("Translate or romanize lyrics using an AI provider.") },
+                checked = enabled,
+                onClick = {
+                    enabled = !enabled
+                    Settings.shared.lyricsAiTranslationEnabled = enabled
+                },
+                trailingContent = { SettingsSwitch(checked = enabled, enabled = true) },
+            ),
+        )
+
+        // Activation mode
+        add(
+            Material3SettingsItem(
+                title = { Text("Trigger") },
+                description = {
+                    Text(
+                        if (activationMode == "Manual") {
+                            "Manual – tap the translate button in the lyrics panel"
+                        } else {
+                            "Automatic – translated when lyrics load"
+                        },
+                    )
+                },
+                enabled = enabled,
+                trailingContent = { SettingsChevron(expanded = activationExpanded, enabled = enabled, colorScheme = colorScheme) },
+                onClick = { activationExpanded = !activationExpanded },
+            ),
+        )
+        if (activationExpanded) {
+            listOf("Automatic", "Manual").forEach { value ->
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = activationMode == value, onClick = null) },
+                        title = { Text(value) },
+                        enabled = enabled,
+                        onClick = {
+                            activationMode = value
+                            Settings.shared.lyricsAiActivationMode = value
+                            activationExpanded = false
+                        },
+                    ),
+                )
+            }
+        }
+
+        // Translation mode
+        add(
+            Material3SettingsItem(
+                title = { Text("Mode") },
+                description = {
+                    Text(
+                        if (mode == "Transcribed") {
+                            "Transcribed – phonetic transliteration into target script"
+                        } else {
+                            "Literal – translate meaning into target language"
+                        },
+                    )
+                },
+                enabled = enabled && !isDirectTranslationProvider(provider),
+                trailingContent = {
+                    SettingsChevron(expanded = modeExpanded, enabled = enabled && !isDirectTranslationProvider(provider), colorScheme = colorScheme)
+                },
+                onClick = { modeExpanded = !modeExpanded },
+            ),
+        )
+        if (modeExpanded) {
+            listOf(
+                "Literal" to "Translate meaning into target language",
+                "Transcribed" to "Phonetically transliterate into target script",
+            ).forEach { (value, desc) ->
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = mode == value, onClick = null) },
+                        title = { Text(value) },
+                        description = { Text(desc) },
+                        enabled = enabled && !isDirectTranslationProvider(provider),
+                        onClick = {
+                            mode = value
+                            Settings.shared.lyricsAiTranslationMode = value
+                            modeExpanded = false
+                        },
+                    ),
+                )
+            }
+        }
+
+        // Target language
+        add(
+            Material3SettingsItem(
+                title = { Text("Target language") },
+                description = { Text(localizedLanguageName(language)) },
+                enabled = enabled,
+                onClick = { if (enabled) languageDialog = true },
+            ),
+        )
+
+        // Provider
+        add(
+            Material3SettingsItem(
+                title = { Text("AI provider") },
+                description = { Text(localizedAiProvider(provider)) },
+                enabled = enabled,
+                trailingContent = { SettingsChevron(expanded = providerExpanded, enabled = enabled, colorScheme = colorScheme) },
+                onClick = { providerExpanded = !providerExpanded },
+            ),
+        )
+        if (providerExpanded) {
+            defaultBaseUrls.keys.forEach { value ->
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = provider == value, onClick = null) },
+                        title = { Text(localizedAiProvider(value)) },
+                        enabled = enabled,
+                        onClick = {
+                            setProvider(value)
+                            providerExpanded = false
+                        },
+                    ),
+                )
+            }
+        }
+
+        // API Key
+        add(
+            Material3SettingsItem(
+                title = { Text(if (provider == "DeepL") "DeepL API key" else "AI API key") },
+                description = { Text(if (currentKey.isBlank()) "Required" else "Configured ✓") },
+                enabled = enabled && !isDirectTranslationProvider(provider),
+                onClick = { if (enabled && !isDirectTranslationProvider(provider)) apiKeyDialog = true },
+            ),
+        )
+
+        // Base URL
+        add(
+            Material3SettingsItem(
+                title = { Text("Base URL") },
+                description = { Text(baseUrl.ifBlank { defaultBaseUrls[provider].orEmpty().ifBlank { "Default" } }) },
+                enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
+                onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) baseUrlDialog = true },
+            ),
+        )
+
+        // Translation model
+        add(
+            Material3SettingsItem(
+                title = { Text("Translation model") },
+                description = { Text(model.ifBlank { "Provider default" }) },
+                enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
+                onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) modelDialog = true },
+            ),
+        )
+
+        // Detector model
+        add(
+            Material3SettingsItem(
+                title = { Text("Language detector model") },
+                description = {
+                    Text(
+                        if (activationMode == "Automatic") {
+                            detectorModel.ifBlank { "Same as translation model" }
+                        } else {
+                            "Only used in Automatic mode"
+                        },
+                    )
+                },
+                enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
+                onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) detectorModelDialog = true },
+            ),
+        )
+
+        // DeepL formality
+        add(
+            Material3SettingsItem(
+                title = { Text("DeepL formality") },
+                description = {
+                    Text(
+                        when (deepLFormality) {
+                            "prefer_more" -> "More formal"
+                            "prefer_less" -> "Less formal"
+                            else -> "Default"
+                        },
+                    )
+                },
+                enabled = enabled && provider == "DeepL",
+                trailingContent = { SettingsChevron(expanded = formalityExpanded, enabled = enabled && provider == "DeepL", colorScheme = colorScheme) },
+                onClick = { formalityExpanded = !formalityExpanded },
+            ),
+        )
+        if (formalityExpanded) {
+            listOf("default" to "Default", "prefer_more" to "More formal", "prefer_less" to "Less formal").forEach { (value, label) ->
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = deepLFormality == value, onClick = null) },
+                        title = { Text(label) },
+                        enabled = enabled && provider == "DeepL",
+                        onClick = {
+                            deepLFormality = value
+                            Settings.shared.lyricsDeepLFormality = value
+                            formalityExpanded = false
+                        },
+                    ),
+                )
+            }
+        }
+
+        // System prompt
+        add(
+            Material3SettingsItem(
+                title = { Text("System prompt") },
+                description = { Text(systemPrompt.ifBlank { "Default – instructs the AI to translate song lyrics line by line" }) },
+                enabled = enabled && provider != "DeepL" && !isDirectTranslationProvider(provider),
+                onClick = { if (enabled && provider != "DeepL" && !isDirectTranslationProvider(provider)) systemPromptDialog = true },
+            ),
+        )
+    }
 }
 
 // ──────────────────────────────────────────
@@ -803,104 +801,92 @@ private fun parseRomanizationLanguages(value: String): Map<String, Boolean> {
 }
 
 @Composable
-private fun ColumnScope.RomanizationGroupContent(colorScheme: ColorScheme) {
+private fun RomanizationGroupContent(colorScheme: ColorScheme): List<Material3SettingsItem> {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
     var syllableRomanization by remember { mutableStateOf(Settings.shared.lyricsSyllableRomanizationEnabled) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
+    var languagesExpanded by remember { mutableStateOf(false) }
 
     fun persistLanguages(value: Map<String, Boolean>) {
         languages = value
         Settings.shared.lyricsRomanizeLanguages = value.entries.joinToString(",") { (lang, checked) -> "$lang:$checked" }
     }
 
-    SettingsToggle(
-        title = "Enable romanization",
-        subtitle = "Transcribe non-Latin lyrics to Latin script using local algorithms.",
-        checked = enabled,
-        onCheckedChange = {
-            enabled = it
-            Settings.shared.lyricsRomanizationEnabled = it
-        },
-        colorScheme = colorScheme,
-    )
-    SettingsToggle(
-        title = "Show romanization as main lyrics",
-        subtitle = "Display romanized text in place of the original lyrics instead of below them.",
-        checked = asMain,
-        onCheckedChange = {
-            asMain = it
-            Settings.shared.lyricsRomanizeAsMain = it
-        },
-        colorScheme = colorScheme,
-        enabled = enabled,
-    )
-    SettingsToggle(
-        title = "Syllable romanization under words",
-        subtitle = "Show romanization directly underneath each word in word-synced lyrics (Apple Music style).",
-        checked = syllableRomanization,
-        onCheckedChange = {
-            syllableRomanization = it
-            Settings.shared.lyricsSyllableRomanizationEnabled = it
-        },
-        colorScheme = colorScheme,
-        enabled = enabled,
-    )
-    SettingsToggle(
-        title = "Detect Cyrillic per line",
-        subtitle = "Detect the language of each line independently for mixed-language songs.",
-        checked = cyrillicByLine,
-        onCheckedChange = {
-            cyrillicByLine = it
-            Settings.shared.lyricsRomanizeCyrillicByLine = it
-        },
-        colorScheme = colorScheme,
-        enabled = enabled,
-    )
+    return buildList {
+        add(
+            Material3SettingsItem(
+                title = { Text("Enable romanization") },
+                description = { Text("Transcribe non-Latin lyrics to Latin script using local algorithms.") },
+                checked = enabled,
+                onClick = {
+                    enabled = !enabled
+                    Settings.shared.lyricsRomanizationEnabled = enabled
+                },
+                trailingContent = { SettingsSwitch(checked = enabled, enabled = true) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Show romanization as main lyrics") },
+                description = { Text("Display romanized text in place of the original lyrics instead of below them.") },
+                checked = asMain,
+                enabled = enabled,
+                onClick = {
+                    asMain = !asMain
+                    Settings.shared.lyricsRomanizeAsMain = asMain
+                },
+                trailingContent = { SettingsSwitch(checked = asMain, enabled = enabled) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Syllable romanization under words") },
+                description = { Text("Show romanization directly underneath each word in word-synced lyrics (Apple Music style).") },
+                checked = syllableRomanization,
+                enabled = enabled,
+                onClick = {
+                    syllableRomanization = !syllableRomanization
+                    Settings.shared.lyricsSyllableRomanizationEnabled = syllableRomanization
+                },
+                trailingContent = { SettingsSwitch(checked = syllableRomanization, enabled = enabled) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Detect Cyrillic per line") },
+                description = { Text("Detect the language of each line independently for mixed-language songs.") },
+                checked = cyrillicByLine,
+                enabled = enabled,
+                onClick = {
+                    cyrillicByLine = !cyrillicByLine
+                    Settings.shared.lyricsRomanizeCyrillicByLine = cyrillicByLine
+                },
+                trailingContent = { SettingsSwitch(checked = cyrillicByLine, enabled = enabled) },
+            ),
+        )
 
-    var languagesExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "Languages",
-        subtitle = "${languages.values.count { it }} of ${languages.size} enabled",
-        colorScheme = colorScheme,
-        expanded = languagesExpanded,
-        onToggle = { languagesExpanded = !languagesExpanded },
-        enabled = enabled,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        add(
+            Material3SettingsItem(
+                title = { Text("Languages") },
+                description = { Text("${languages.values.count { it }} of ${languages.size} enabled") },
+                enabled = enabled,
+                trailingContent = { SettingsChevron(expanded = languagesExpanded, enabled = enabled, colorScheme = colorScheme) },
+                onClick = { languagesExpanded = !languagesExpanded },
+            ),
+        )
+        if (languagesExpanded) {
             languages.forEach { (language, checked) ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                persistLanguages(languages + (language to !checked))
-                            }.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        language,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
+                add(
+                    Material3SettingsItem(
+                        title = { Text(language) },
                         checked = checked,
-                        onCheckedChange = { persistLanguages(languages + (language to it)) },
-                        thumbContent = {
-                            Icon(
-                                imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
+                        enabled = enabled,
+                        onClick = { persistLanguages(languages + (language to !checked)) },
+                        trailingContent = { SettingsSwitch(checked = checked, enabled = enabled) },
+                    ),
+                )
             }
         }
     }
@@ -1028,24 +1014,26 @@ private fun TextInputDialog(
 // ──────────────────────────────────────────
 
 @Composable
-private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
+private fun LyricsDisplayGroupContent(colorScheme: ColorScheme): List<Material3SettingsItem> {
     var textPositionExpanded by remember { mutableStateOf(false) }
-    SettingsExpandableActionRow(
-        title = "Lyrics text position",
-        subtitle =
-            when (Settings.shared.lyricsTextPosition.uppercase()) {
-                "LEFT" -> "Left"
-                "RIGHT" -> "Right"
-                else -> "Center"
-            },
-        colorScheme = colorScheme,
-        expanded = textPositionExpanded,
-        onToggle = { textPositionExpanded = !textPositionExpanded },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    return buildList {
+        add(
+            Material3SettingsItem(
+                title = { Text("Lyrics text position") },
+                description = {
+                    Text(
+                        when (Settings.shared.lyricsTextPosition.uppercase()) {
+                            "LEFT" -> "Left"
+                            "RIGHT" -> "Right"
+                            else -> "Center"
+                        },
+                    )
+                },
+                trailingContent = { SettingsChevron(expanded = textPositionExpanded, colorScheme = colorScheme) },
+                onClick = { textPositionExpanded = !textPositionExpanded },
+            ),
+        )
+        if (textPositionExpanded) {
             listOf("LEFT", "CENTER", "RIGHT").forEach { value ->
                 val label =
                     when (value) {
@@ -1053,75 +1041,65 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
                         "RIGHT" -> "Right"
                         else -> "Center"
                     }
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                Settings.shared.lyricsTextPosition = value
-                                textPositionExpanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = Settings.shared.lyricsTextPosition.uppercase() == value,
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = Settings.shared.lyricsTextPosition.uppercase() == value, onClick = null) },
+                        title = { Text(label) },
                         onClick = {
                             Settings.shared.lyricsTextPosition = value
                             textPositionExpanded = false
                         },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurface,
-                    )
-                }
+                    ),
+                )
             }
         }
+        add(
+            Material3SettingsItem(
+                title = { Text("Respect agent positioning") },
+                description = { Text("When on, first agent is left and second is right. When off, both agents follow the lyrics text position.") },
+                checked = Settings.shared.respectAgentPositioning,
+                onClick = { Settings.shared.respectAgentPositioning = !Settings.shared.respectAgentPositioning },
+                trailingContent = { SettingsSwitch(checked = Settings.shared.respectAgentPositioning, enabled = true) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Change lyrics on tap") },
+                description = { Text("When on, tapping a line seeks to the start of that line. When off, taps do nothing.") },
+                checked = Settings.shared.lyricsClickToSeek,
+                onClick = { Settings.shared.lyricsClickToSeek = !Settings.shared.lyricsClickToSeek },
+                trailingContent = { SettingsSwitch(checked = Settings.shared.lyricsClickToSeek, enabled = true) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Auto-scroll lyrics") },
+                description = { Text("Scroll synced lyrics automatically with playback.") },
+                checked = Settings.shared.lyricsAutoScroll,
+                onClick = { Settings.shared.lyricsAutoScroll = !Settings.shared.lyricsAutoScroll },
+                trailingContent = { SettingsSwitch(checked = Settings.shared.lyricsAutoScroll, enabled = true) },
+            ),
+        )
+        add(
+            Material3SettingsItem(
+                title = { Text("Show lyrics on player") },
+                description = { Text("Show the active lyric line below the album art.") },
+                checked = Settings.shared.showLyricsOnPlayer,
+                onClick = { Settings.shared.showLyricsOnPlayer = !Settings.shared.showLyricsOnPlayer },
+                trailingContent = { SettingsSwitch(checked = Settings.shared.showLyricsOnPlayer, enabled = true) },
+            ),
+        )
+        addAll(AnimationStyleSelector(colorScheme))
+        add(TextSizeSelector(colorScheme))
+        add(LineSpacingSelector(colorScheme))
     }
-    SettingsToggle(
-        title = "Respect agent positioning",
-        subtitle =
-            "When on, first agent is left and second is right. When off, both agents follow the lyrics text position.",
-        checked = Settings.shared.respectAgentPositioning,
-        onCheckedChange = { Settings.shared.respectAgentPositioning = it },
-        colorScheme = colorScheme,
-    )
-    SettingsToggle(
-        title = "Change lyrics on tap",
-        subtitle = "When on, tapping a line seeks to the start of that line. When off, taps do nothing.",
-        checked = Settings.shared.lyricsClickToSeek,
-        onCheckedChange = { Settings.shared.lyricsClickToSeek = it },
-        colorScheme = colorScheme,
-    )
-    SettingsToggle(
-        title = "Auto-scroll lyrics",
-        subtitle = "Scroll synced lyrics automatically with playback.",
-        checked = Settings.shared.lyricsAutoScroll,
-        onCheckedChange = { Settings.shared.lyricsAutoScroll = it },
-        colorScheme = colorScheme,
-    )
-    SettingsToggle(
-        title = "Show lyrics on player",
-        subtitle = "Show the active lyric line below the album art.",
-        checked = Settings.shared.showLyricsOnPlayer,
-        onCheckedChange = { Settings.shared.showLyricsOnPlayer = it },
-        colorScheme = colorScheme,
-    )
-    AnimationStyleSelector(colorScheme)
-    TextSizeSelector(colorScheme)
-    LineSpacingSelector(colorScheme)
 }
 
 @Composable
-private fun AnimationStyleSelector(colorScheme: ColorScheme) {
+private fun AnimationStyleSelector(colorScheme: ColorScheme): List<Material3SettingsItem> {
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("Apple", "Expressive", "Simple", "None")
-    val currentStyle =
-        com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
-            .fromString(Settings.shared.lyricsAnimationStyle)
+    val currentStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
     val labels =
         mapOf(
             "Apple" to "Apple Music",
@@ -1130,50 +1108,34 @@ private fun AnimationStyleSelector(colorScheme: ColorScheme) {
             "None" to "None",
         )
 
-    SettingsExpandableActionRow(
-        title = "Word-by-word animation style",
-        subtitle = labels[currentStyle.id] ?: currentStyle.id,
-        colorScheme = colorScheme,
-        expanded = expanded,
-        onToggle = { expanded = !expanded },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    return buildList {
+        add(
+            Material3SettingsItem(
+                title = { Text("Word-by-word animation style") },
+                description = { Text(labels[currentStyle.id] ?: currentStyle.id) },
+                trailingContent = { SettingsChevron(expanded = expanded, colorScheme = colorScheme) },
+                onClick = { expanded = !expanded },
+            ),
+        )
+        if (expanded) {
             options.forEach { value ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                Settings.shared.lyricsAnimationStyle = value
-                                expanded = false
-                            }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = currentStyle.id == value,
+                add(
+                    Material3SettingsItem(
+                        leadingContent = { RadioButton(selected = currentStyle.id == value, onClick = null) },
+                        title = { Text(labels[value] ?: value) },
                         onClick = {
                             Settings.shared.lyricsAnimationStyle = value
                             expanded = false
                         },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        labels[value] ?: value,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurface,
-                    )
-                }
+                    ),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TextSizeSelector(colorScheme: ColorScheme) {
+private fun TextSizeSelector(colorScheme: ColorScheme): Material3SettingsItem {
     var showDialog by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsTextSize) }
 
@@ -1221,28 +1183,15 @@ private fun TextSizeSelector(colorScheme: ColorScheme) {
         )
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "Lyrics text size",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                "${Settings.shared.lyricsTextSize.roundToInt()}sp",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    return Material3SettingsItem(
+        title = { Text("Lyrics text size") },
+        description = { Text("${Settings.shared.lyricsTextSize.roundToInt()}sp") },
+        onClick = { showDialog = true },
+    )
 }
 
 @Composable
-private fun LineSpacingSelector(colorScheme: ColorScheme) {
+private fun LineSpacingSelector(colorScheme: ColorScheme): Material3SettingsItem {
     var showDialog by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsLineSpacing * 10f) }
 
@@ -1290,22 +1239,9 @@ private fun LineSpacingSelector(colorScheme: ColorScheme) {
         )
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "Lyrics line spacing",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                "%.1fx".format(Settings.shared.lyricsLineSpacing),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    return Material3SettingsItem(
+        title = { Text("Lyrics line spacing") },
+        description = { Text("%.1fx".format(Settings.shared.lyricsLineSpacing)) },
+        onClick = { showDialog = true },
+    )
 }

@@ -51,6 +51,9 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
         remember(blocklistVersion, Settings.shared.blockedArtistsJson, Settings.shared.blockedArtistIds) {
             BlockedContent.artists()
         }
+    var historyDelayExpanded by remember { mutableStateOf(false) }
+    var dislikedSongsExpanded by remember { mutableStateOf(false) }
+    var blockedArtistsExpanded by remember { mutableStateOf(false) }
 
     if (showClearSearchConfirm) {
         androidx.compose.material3.AlertDialog(
@@ -89,176 +92,213 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "History & Data",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("history", "data", "privacy", "cache", "analytics"),
-            ) {
-                SettingsToggle(
-                    title = "Sentry error reporting",
-                    subtitle = "Send crashes and playback diagnostics including track metadata, stream clients, and user agents",
-                    checked = Settings.shared.sentryEnabled,
-                    onCheckedChange = SentryManager::setEnabled,
-                    colorScheme = colorScheme,
-                )
+                items =
+                    buildList {
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Sentry error reporting") },
+                                description = { Text("Send crashes and playback diagnostics including track metadata, stream clients, and user agents") },
+                                checked = Settings.shared.sentryEnabled,
+                                onClick = { SentryManager.setEnabled(!Settings.shared.sentryEnabled) },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.sentryEnabled, enabled = true) },
+                            ),
+                        )
 
-                SettingsToggle(
-                    title = "Pause listen history",
-                    subtitle = "Stops recording played songs to your local history",
-                    checked = Settings.shared.pauseListenHistory,
-                    onCheckedChange = { Settings.shared.pauseListenHistory = it },
-                    colorScheme = colorScheme,
-                )
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Pause listen history") },
+                                description = { Text("Stops recording played songs to your local history") },
+                                checked = Settings.shared.pauseListenHistory,
+                                onClick = { Settings.shared.pauseListenHistory = !Settings.shared.pauseListenHistory },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.pauseListenHistory, enabled = true) },
+                            ),
+                        )
 
-                var historyDelayExpanded by remember { mutableStateOf(false) }
-                SettingsExpandableActionRow(
-                    title = "History save delay",
-                    subtitle = "${Settings.shared.historyDuration.toInt()} seconds",
-                    colorScheme = colorScheme,
-                    expanded = historyDelayExpanded,
-                    onToggle = { historyDelayExpanded = !historyDelayExpanded },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val options = listOf(5f, 10f, 15f, 30f, 60f)
-                        options.forEach { option ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            Settings.shared.historyDuration = option
-                                            historyDelayExpanded = false
-                                        }.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = Settings.shared.historyDuration == option,
-                                    onClick = {
-                                        Settings.shared.historyDuration = option
-                                        historyDelayExpanded = false
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("History save delay") },
+                                description = { Text("${Settings.shared.historyDuration.toInt()} seconds") },
+                                trailingContent = { SettingsChevron(expanded = historyDelayExpanded, colorScheme = colorScheme) },
+                                onClick = { historyDelayExpanded = !historyDelayExpanded },
+                            ),
+                        )
+
+                        if (historyDelayExpanded) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            val options = listOf(5f, 10f, 15f, 30f, 60f)
+                                            options.forEach { option ->
+                                                Row(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                Settings.shared.historyDuration = option
+                                                                historyDelayExpanded = false
+                                                            }.padding(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    RadioButton(
+                                                        selected = Settings.shared.historyDuration == option,
+                                                        onClick = {
+                                                            Settings.shared.historyDuration = option
+                                                            historyDelayExpanded = false
+                                                        },
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        "${option.toInt()} seconds",
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        color = colorScheme.onSurface,
+                                                    )
+                                                }
+                                            }
+                                        }
                                     },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    "${option.toInt()} seconds",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colorScheme.onSurface,
-                                )
-                            }
+                                    enabled = true,
+                                    onClick = null,
+                                ),
+                            )
                         }
-                    }
-                }
 
-                SettingsToggle(
-                    title = "Pause search history",
-                    subtitle = "Stops saving your search queries",
-                    checked = Settings.shared.pauseSearchHistory,
-                    onCheckedChange = { Settings.shared.pauseSearchHistory = it },
-                    colorScheme = colorScheme,
-                )
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Pause search history") },
+                                description = { Text("Stops saving your search queries") },
+                                checked = Settings.shared.pauseSearchHistory,
+                                onClick = { Settings.shared.pauseSearchHistory = !Settings.shared.pauseSearchHistory },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.pauseSearchHistory, enabled = true) },
+                            ),
+                        )
 
-                SettingsActionRow(
-                    title = "Clear search history",
-                    subtitle = "Removes all saved search queries",
-                    colorScheme = colorScheme,
-                    onClick = { showClearSearchConfirm = true },
-                )
-            }
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Clear search history") },
+                                description = { Text("Removes all saved search queries") },
+                                onClick = { showClearSearchConfirm = true },
+                            ),
+                        )
+                    },
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Logs & Debugging",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("logs", "debug", "export", "crash"),
-            ) {
-                SettingsToggle(
-                    title = "Enable application logging",
-                    subtitle = "Save app logs to disk for debugging (disabled by default)",
-                    checked = Settings.shared.enableLogging,
-                    onCheckedChange = {
-                        Settings.shared.enableLogging = it
-                        AppLogger.setEnabled(it)
-                    },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsActionRow(
-                    title = "View application logs",
-                    subtitle = "View and export app logs for debugging",
-                    colorScheme = colorScheme,
-                    onClick = {
-                        UiState.showLogViewer = true
-                    },
-                )
-
-                SettingsActionRow(
-                    title = "Open log folder",
-                    subtitle = "Open the directory containing log files",
-                    colorScheme = colorScheme,
-                    onClick = {
-                        try {
-                            java.awt.Desktop
-                                .getDesktop()
-                                .open(AppLogger.getLogDirectory())
-                        } catch (e: Exception) {
-                            AppLogger.warning("PrivacySettings", "Could not open log directory", e)
-                        }
-                    },
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Enable application logging") },
+                            description = { Text("Save app logs to disk for debugging (disabled by default)") },
+                            checked = Settings.shared.enableLogging,
+                            onClick = {
+                                Settings.shared.enableLogging = !Settings.shared.enableLogging
+                                AppLogger.setEnabled(Settings.shared.enableLogging)
+                            },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.enableLogging, enabled = true) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("View application logs") },
+                            description = { Text("View and export app logs for debugging") },
+                            onClick = { UiState.showLogViewer = true },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Open log folder") },
+                            description = { Text("Open the directory containing log files") },
+                            onClick = {
+                                try {
+                                    java.awt.Desktop
+                                        .getDesktop()
+                                        .open(AppLogger.getLogDirectory())
+                                } catch (e: Exception) {
+                                    AppLogger.warning("PrivacySettings", "Could not open log directory", e)
+                                }
+                            },
+                        ),
+                    ),
+            )
         }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Blocklists",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("blocked", "blocklist", "songs", "artists", "recommendations", "queue", "stats"),
-            ) {
-                var dislikedSongsExpanded by remember { mutableStateOf(false) }
-                SettingsExpandableActionRow(
-                    title = "Disliked songs",
-                    subtitle = "${dislikedSongs.size} songs disliked",
-                    colorScheme = colorScheme,
-                    expanded = dislikedSongsExpanded,
-                    onToggle = { dislikedSongsExpanded = !dislikedSongsExpanded },
-                ) {
-                    BlocklistItems(
-                        emptyTitle = "No disliked songs",
-                        items = dislikedSongs.map { song -> song.title to song.artistNames.joinToString(", ").ifBlank { song.id } },
-                        onRemove = { index ->
-                            if (!SongLikeState.removeDislike(dislikedSongs[index].id)) {
-                                BlockedContent.unblockSong(dislikedSongs[index].id)
-                            }
-                            blocklistVersion++
-                        },
-                        colorScheme = colorScheme,
-                    )
-                }
+                items =
+                    buildList {
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Disliked songs") },
+                                description = { Text("${dislikedSongs.size} songs disliked") },
+                                trailingContent = { SettingsChevron(expanded = dislikedSongsExpanded, colorScheme = colorScheme) },
+                                onClick = { dislikedSongsExpanded = !dislikedSongsExpanded },
+                            ),
+                        )
 
-                var blockedArtistsExpanded by remember { mutableStateOf(false) }
-                SettingsExpandableActionRow(
-                    title = "Blocked artists",
-                    subtitle = "${blockedArtists.size} artists blocked",
-                    colorScheme = colorScheme,
-                    expanded = blockedArtistsExpanded,
-                    onToggle = { blockedArtistsExpanded = !blockedArtistsExpanded },
-                ) {
-                    BlocklistItems(
-                        emptyTitle = "No blocked artists",
-                        items = blockedArtists.map { artist -> artist.name to artist.id },
-                        onRemove = { index ->
-                            BlockedContent.unblockArtist(blockedArtists[index].id)
-                            blocklistVersion++
-                        },
-                        colorScheme = colorScheme,
-                    )
-                }
-            }
+                        if (dislikedSongsExpanded) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        BlocklistItems(
+                                            emptyTitle = "No disliked songs",
+                                            items = dislikedSongs.map { song -> song.title to song.artistNames.joinToString(", ").ifBlank { song.id } },
+                                            onRemove = { index ->
+                                                if (!SongLikeState.removeDislike(dislikedSongs[index].id)) {
+                                                    BlockedContent.unblockSong(dislikedSongs[index].id)
+                                                }
+                                                blocklistVersion++
+                                            },
+                                            colorScheme = colorScheme,
+                                        )
+                                    },
+                                    enabled = true,
+                                    onClick = null,
+                                ),
+                            )
+                        }
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Blocked artists") },
+                                description = { Text("${blockedArtists.size} artists blocked") },
+                                trailingContent = { SettingsChevron(expanded = blockedArtistsExpanded, colorScheme = colorScheme) },
+                                onClick = { blockedArtistsExpanded = !blockedArtistsExpanded },
+                            ),
+                        )
+
+                        if (blockedArtistsExpanded) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        BlocklistItems(
+                                            emptyTitle = "No blocked artists",
+                                            items = blockedArtists.map { artist -> artist.name to artist.id },
+                                            onRemove = { index ->
+                                                BlockedContent.unblockArtist(blockedArtists[index].id)
+                                                blocklistVersion++
+                                            },
+                                            colorScheme = colorScheme,
+                                        )
+                                    },
+                                    enabled = true,
+                                    onClick = null,
+                                ),
+                            )
+                        }
+                    },
+            )
         }
     }
 }
@@ -271,7 +311,7 @@ private fun BlocklistItems(
     colorScheme: ColorScheme,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (items.isEmpty()) {

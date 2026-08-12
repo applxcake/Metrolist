@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +65,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.catalog.CatalogTextResolver
 import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
+import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
@@ -78,7 +78,7 @@ private fun applyContentChangeAndRefresh(
     if (language != null) Settings.shared.contentLanguage = language
     if (country != null) Settings.shared.contentCountry = country
     val systemLocale = Locale.getDefault()
-    com.metrolist.shared.state.GlobalYouTube.applyContentRegion(
+    GlobalYouTube.applyContentRegion(
         contentCountry = country ?: Settings.shared.contentCountry,
         contentLanguage = language ?: Settings.shared.contentLanguage,
         systemCountry = systemLocale.country,
@@ -103,207 +103,250 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         }
 
         item {
-            SettingsGroup(
+            var showLanguageDialog by remember { mutableStateOf(false) }
+            var countryExpanded by remember { mutableStateOf(false) }
+            Material3SettingsGroup(
                 title = "Localization",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("language", "country", "local", "region"),
-            ) {
-                var showLanguageDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Default content language",
-                    subtitle = LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage,
-                    colorScheme = colorScheme,
-                    onClick = { showLanguageDialog = true },
-                )
-                if (showLanguageDialog) {
-                    LanguageDialog(
-                        onDismiss = { showLanguageDialog = false },
-                        onSelect = {
-                            applyContentChangeAndRefresh(language = it)
-                            showLanguageDialog = false
-                        },
-                        title = "Default Content Language",
-                        current = Settings.shared.contentLanguage,
-                        colorScheme = colorScheme,
-                    )
-                }
+                items =
+                    buildList {
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Default content language") },
+                                description = { Text(LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage) },
+                                onClick = { showLanguageDialog = true },
+                            ),
+                        )
 
-                var countryExpanded by remember { mutableStateOf(false) }
-                SettingsExpandableActionRow(
-                    title = "Default content country",
-                    subtitle = if (Settings.shared.contentCountry == com.metrolist.shared.state.GlobalYouTube.SYSTEM) "System Default" else CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
-                    colorScheme = colorScheme,
-                    expanded = countryExpanded,
-                    onToggle = { countryExpanded = !countryExpanded },
-                ) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(16.dp)
-                                .semantics { selectableGroup() },
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val sortedCountries = listOf(com.metrolist.shared.state.GlobalYouTube.SYSTEM to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
-                        sortedCountries.forEach { (code, name) ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .selectable(
-                                        selected = Settings.shared.contentCountry == code,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            applyContentChangeAndRefresh(country = code)
-                                            countryExpanded = false
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Default content country") },
+                                description = {
+                                    Text(
+                                        if (Settings.shared.contentCountry == GlobalYouTube.SYSTEM) {
+                                            "System Default"
+                                        } else {
+                                            CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry
                                         },
-                                    ).padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = Settings.shared.contentCountry == code,
+                                    )
+                                },
+                                trailingContent = { SettingsChevron(expanded = countryExpanded, colorScheme = colorScheme) },
+                                onClick = { countryExpanded = !countryExpanded },
+                            ),
+                        )
+
+                        if (countryExpanded) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(max = 360.dp)
+                                                    .verticalScroll(rememberScrollState())
+                                                    .semantics { selectableGroup() },
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            val sortedCountries = listOf(GlobalYouTube.SYSTEM to "System Default") + CountryCodeToName.toList().sortedBy { it.second }
+                                            sortedCountries.forEach { (code, name) ->
+                                                Row(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .selectable(
+                                                                selected = Settings.shared.contentCountry == code,
+                                                                role = Role.RadioButton,
+                                                                onClick = {
+                                                                    applyContentChangeAndRefresh(country = code)
+                                                                    countryExpanded = false
+                                                                },
+                                                            ).padding(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    RadioButton(
+                                                        selected = Settings.shared.contentCountry == code,
+                                                        onClick = null,
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        name,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        color = colorScheme.onSurface,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = true,
                                     onClick = null,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colorScheme.onSurface,
-                                )
-                            }
+                                ),
+                            )
                         }
-                    }
-                }
+                    },
+            )
+            if (showLanguageDialog) {
+                LanguageDialog(
+                    onDismiss = { showLanguageDialog = false },
+                    onSelect = {
+                        applyContentChangeAndRefresh(language = it)
+                        showLanguageDialog = false
+                    },
+                    title = "Default Content Language",
+                    current = Settings.shared.contentLanguage,
+                    colorScheme = colorScheme,
+                )
             }
         }
 
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Content Filtering",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("filter", "content", "explicit", "podcast", "episode", "short", "preview", "blocked", "hidden"),
-            ) {
-                var hideExplicit by remember { mutableStateOf(Settings.shared.hideExplicit) }
-                var explicitOnly by remember { mutableStateOf(Settings.shared.explicitOnly) }
-                var hideShortSongs by remember { mutableStateOf(Settings.shared.hideShortSongs) }
-                var minimumSongDurationSeconds by remember { mutableStateOf(Settings.shared.minimumSongDurationSeconds) }
-                var blockAiSlopArtists by remember { mutableStateOf(Settings.shared.blockAiSlopArtists) }
+                items =
+                    buildList {
+                        var hideExplicit by remember { mutableStateOf(Settings.shared.hideExplicit) }
+                        var explicitOnly by remember { mutableStateOf(Settings.shared.explicitOnly) }
+                        var hideShortSongs by remember { mutableStateOf(Settings.shared.hideShortSongs) }
+                        var minimumSongDurationSeconds by remember { mutableStateOf(Settings.shared.minimumSongDurationSeconds) }
+                        var blockAiSlopArtists by remember { mutableStateOf(Settings.shared.blockAiSlopArtists) }
 
-                SettingsToggle(
-                    title = "Hide explicit content",
-                    subtitle = "Filters songs marked as explicit from search and recommendations",
-                    checked = hideExplicit,
-                    onCheckedChange = {
-                        hideExplicit = it
-                        Settings.shared.hideExplicit = it
-                        if (it) {
-                            explicitOnly = false
-                            Settings.shared.explicitOnly = false
-                        }
-                        BlockedContent.contentFiltersChanged()
-                    },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Show explicit songs only",
-                    subtitle = "Filters songs that are not marked explicit",
-                    checked = explicitOnly,
-                    onCheckedChange = {
-                        explicitOnly = it
-                        Settings.shared.explicitOnly = it
-                        if (it) {
-                            hideExplicit = false
-                            Settings.shared.hideExplicit = false
-                        }
-                        BlockedContent.contentFiltersChanged()
-                    },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Hide video songs",
-                    subtitle = "Hides songs that are music videos rather than audio tracks",
-                    checked = Settings.shared.hideVideoSongs,
-                    onCheckedChange = {
-                        Settings.shared.hideVideoSongs = it
-                        BlockedContent.contentFiltersChanged()
-                    },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Hide short songs",
-                    subtitle = "Filters previews, Shorts audio, and tracks below a duration threshold",
-                    checked = hideShortSongs,
-                    onCheckedChange = {
-                        hideShortSongs = it
-                        Settings.shared.hideShortSongs = it
-                        BlockedContent.contentFiltersChanged()
-                    },
-                    colorScheme = colorScheme,
-                )
-
-                if (hideShortSongs) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(
-                            "Minimum song duration",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Hide explicit content") },
+                                description = { Text("Filters songs marked as explicit from search and recommendations") },
+                                checked = hideExplicit,
+                                onClick = {
+                                    hideExplicit = !hideExplicit
+                                    Settings.shared.hideExplicit = hideExplicit
+                                    if (hideExplicit) {
+                                        explicitOnly = false
+                                        Settings.shared.explicitOnly = false
+                                    }
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = hideExplicit, enabled = true) },
+                            ),
                         )
-                        Slider(
-                            value = minimumSongDurationSeconds.toFloat(),
-                            onValueChange = { minimumSongDurationSeconds = it.roundToInt() },
-                            onValueChangeFinished = {
-                                Settings.shared.minimumSongDurationSeconds = minimumSongDurationSeconds
-                                BlockedContent.contentFiltersChanged()
-                            },
-                            valueRange = 15f..180f,
-                            steps = 10,
-                            colors =
-                                SliderDefaults.colors(
-                                    thumbColor = colorScheme.primary,
-                                    activeTrackColor = colorScheme.primary,
-                                    inactiveTrackColor = colorScheme.outline,
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Show explicit songs only") },
+                                description = { Text("Filters songs that are not marked explicit") },
+                                checked = explicitOnly,
+                                onClick = {
+                                    explicitOnly = !explicitOnly
+                                    Settings.shared.explicitOnly = explicitOnly
+                                    if (explicitOnly) {
+                                        hideExplicit = false
+                                        Settings.shared.hideExplicit = false
+                                    }
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = explicitOnly, enabled = true) },
+                            ),
+                        )
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Hide video songs") },
+                                description = { Text("Hides songs that are music videos rather than audio tracks") },
+                                checked = Settings.shared.hideVideoSongs,
+                                onClick = {
+                                    Settings.shared.hideVideoSongs = !Settings.shared.hideVideoSongs
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.hideVideoSongs, enabled = true) },
+                            ),
+                        )
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Hide short songs") },
+                                description = { Text("Filters previews, Shorts audio, and tracks below a duration threshold") },
+                                checked = hideShortSongs,
+                                onClick = {
+                                    hideShortSongs = !hideShortSongs
+                                    Settings.shared.hideShortSongs = hideShortSongs
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = hideShortSongs, enabled = true) },
+                            ),
+                        )
+
+                        if (hideShortSongs) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        Column {
+                                            Text(
+                                                "Minimum song duration",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colorScheme.onSurfaceVariant,
+                                            )
+                                            Slider(
+                                                value = minimumSongDurationSeconds.toFloat(),
+                                                onValueChange = { minimumSongDurationSeconds = it.roundToInt() },
+                                                onValueChangeFinished = {
+                                                    Settings.shared.minimumSongDurationSeconds = minimumSongDurationSeconds
+                                                    BlockedContent.contentFiltersChanged()
+                                                },
+                                                valueRange = 15f..180f,
+                                                steps = 10,
+                                                colors =
+                                                    SliderDefaults.colors(
+                                                        thumbColor = colorScheme.primary,
+                                                        activeTrackColor = colorScheme.primary,
+                                                        inactiveTrackColor = colorScheme.outline,
+                                                    ),
+                                            )
+                                            Text(
+                                                "Hide songs shorter than $minimumSongDurationSeconds seconds",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                    enabled = true,
+                                    onClick = null,
                                 ),
-                        )
-                        Text(
-                            "Hide songs shorter than $minimumSongDurationSeconds seconds",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.primary,
-                        )
-                    }
-                }
+                            )
+                        }
 
-                SettingsToggle(
-                    title = "Hide podcasts",
-                    subtitle = "Hides podcasts and episodes from browsing, search, and playback",
-                    checked = Settings.shared.hidePodcasts,
-                    onCheckedChange = {
-                        Settings.shared.hidePodcasts = it
-                        BlockedContent.contentFiltersChanged()
-                    },
-                    colorScheme = colorScheme,
-                )
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Hide podcasts") },
+                                description = { Text("Hides podcasts and episodes from browsing, search, and playback") },
+                                checked = Settings.shared.hidePodcasts,
+                                onClick = {
+                                    Settings.shared.hidePodcasts = !Settings.shared.hidePodcasts
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.hidePodcasts, enabled = true) },
+                            ),
+                        )
 
-                SettingsToggle(
-                    title = "Block known AI-generated artists",
-                    subtitle = "Uses Override92/AiSList (CC BY-NC 4.0), refreshed daily and cached offline",
-                    checked = blockAiSlopArtists,
-                    onCheckedChange = {
-                        blockAiSlopArtists = it
-                        Settings.shared.blockAiSlopArtists = it
-                        BlockedContent.contentFiltersChanged()
-                        if (it) scope.launch { BlockedContent.refreshAiSlopBlocklist(force = true) }
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Block known AI-generated artists") },
+                                description = { Text("Uses Override92/AiSList (CC BY-NC 4.0), refreshed daily and cached offline") },
+                                checked = blockAiSlopArtists,
+                                onClick = {
+                                    blockAiSlopArtists = !blockAiSlopArtists
+                                    Settings.shared.blockAiSlopArtists = blockAiSlopArtists
+                                    BlockedContent.contentFiltersChanged()
+                                    if (blockAiSlopArtists) scope.launch { BlockedContent.refreshAiSlopBlocklist(force = true) }
+                                },
+                                trailingContent = { SettingsSwitch(checked = blockAiSlopArtists, enabled = true) },
+                            ),
+                        )
                     },
-                    colorScheme = colorScheme,
-                )
-            }
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
@@ -334,127 +377,155 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Artist Sources",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("artist", "source", "icon", "banner"),
-            ) {
-                var showIconSourceDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Artist icon source",
-                    subtitle =
-                        ArtistState.artistIconSource.name
-                            .lowercase()
-                            .replaceFirstChar { it.uppercase() },
-                    colorScheme = colorScheme,
-                    onClick = { showIconSourceDialog = true },
-                )
-                if (showIconSourceDialog) {
-                    EnumDialog(
-                        onDismiss = { showIconSourceDialog = false },
-                        onSelect = {
-                            ArtistState.updateArtistIconSource(it)
-                            showIconSourceDialog = false
-                        },
-                        title = "Artist Icon Source",
-                        current = ArtistState.artistIconSource,
-                        values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
-                        valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
-                        colorScheme = colorScheme,
-                    )
-                }
+                items =
+                    buildList {
+                        var showIconSourceDialog by remember { mutableStateOf(false) }
+                        var showBannerSourceDialog by remember { mutableStateOf(false) }
 
-                var showBannerSourceDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Artist banner source",
-                    subtitle =
-                        ArtistState.artistBannerSource.name
-                            .lowercase()
-                            .replaceFirstChar { it.uppercase() },
-                    colorScheme = colorScheme,
-                    onClick = { showBannerSourceDialog = true },
-                )
-                if (showBannerSourceDialog) {
-                    EnumDialog(
-                        onDismiss = { showBannerSourceDialog = false },
-                        onSelect = {
-                            ArtistState.updateArtistBannerSource(it)
-                            showBannerSourceDialog = false
-                        },
-                        title = "Artist Banner Source",
-                        current = ArtistState.artistBannerSource,
-                        values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
-                        valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
-                        colorScheme = colorScheme,
-                    )
-                }
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Artist icon source") },
+                                description = {
+                                    Text(
+                                        ArtistState.artistIconSource.name
+                                            .lowercase()
+                                            .replaceFirstChar { it.uppercase() },
+                                    )
+                                },
+                                onClick = { showIconSourceDialog = true },
+                            ),
+                        )
 
-                if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
-                    SettingsToggle(
-                        title = "Auto-cycle Last.fm photos",
-                        subtitle =
-                            "Automatically cycles through Last.fm artist photos every " +
-                                "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
-                        checked = ArtistState.lastFmPhotoAutoCycle,
-                        onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
-                        colorScheme = colorScheme,
-                    )
-
-                    if (ArtistState.lastFmPhotoAutoCycle) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text(
-                                "Auto-cycle interval",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    "2s",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                                Slider(
-                                    value = ArtistState.lastFmPhotoCycleInterval,
-                                    onValueChange = { ArtistState.updateLastFmPhotoCycleInterval(it) },
-                                    valueRange = 2f..15f,
-                                    steps = 12,
-                                    modifier = Modifier.weight(1f),
-                                    colors =
-                                        SliderDefaults.colors(
-                                            thumbColor = colorScheme.primary,
-                                            activeTrackColor = colorScheme.primary,
-                                            inactiveTrackColor = colorScheme.outline,
-                                        ),
-                                )
-                                Text(
-                                    "15s",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                        if (showIconSourceDialog) {
+                            EnumDialog(
+                                onDismiss = { showIconSourceDialog = false },
+                                onSelect = {
+                                    ArtistState.updateArtistIconSource(it)
+                                    showIconSourceDialog = false
+                                },
+                                title = "Artist Icon Source",
+                                current = ArtistState.artistIconSource,
+                                values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
+                                valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                                colorScheme = colorScheme,
                             )
                         }
-                    }
-                }
 
-                SettingsToggle(
-                    title = "Show artist photos",
-                    subtitle = "Shows the photo section in artist pages",
-                    checked = Settings.shared.showArtistPhotos,
-                    onCheckedChange = { Settings.shared.showArtistPhotos = it },
-                    colorScheme = colorScheme,
-                )
-            }
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Artist banner source") },
+                                description = {
+                                    Text(
+                                        ArtistState.artistBannerSource.name
+                                            .lowercase()
+                                            .replaceFirstChar { it.uppercase() },
+                                    )
+                                },
+                                onClick = { showBannerSourceDialog = true },
+                            ),
+                        )
+
+                        if (showBannerSourceDialog) {
+                            EnumDialog(
+                                onDismiss = { showBannerSourceDialog = false },
+                                onSelect = {
+                                    ArtistState.updateArtistBannerSource(it)
+                                    showBannerSourceDialog = false
+                                },
+                                title = "Artist Banner Source",
+                                current = ArtistState.artistBannerSource,
+                                values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
+                                valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                                colorScheme = colorScheme,
+                            )
+                        }
+
+                        if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text("Auto-cycle Last.fm photos") },
+                                    description = {
+                                        Text(
+                                            "Automatically cycles through Last.fm artist photos every " +
+                                                "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
+                                        )
+                                    },
+                                    checked = ArtistState.lastFmPhotoAutoCycle,
+                                    onClick = { ArtistState.toggleLastFmAutoCycle() },
+                                    trailingContent = { SettingsSwitch(checked = ArtistState.lastFmPhotoAutoCycle, enabled = true) },
+                                ),
+                            )
+
+                            if (ArtistState.lastFmPhotoAutoCycle) {
+                                add(
+                                    Material3SettingsItem(
+                                        title = {
+                                            Column {
+                                                Text(
+                                                    "Auto-cycle interval",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(bottom = 8.dp),
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                ) {
+                                                    Text(
+                                                        "2s",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Slider(
+                                                        value = ArtistState.lastFmPhotoCycleInterval,
+                                                        onValueChange = { ArtistState.updateLastFmPhotoCycleInterval(it) },
+                                                        valueRange = 2f..15f,
+                                                        steps = 12,
+                                                        modifier = Modifier.weight(1f),
+                                                        colors =
+                                                            SliderDefaults.colors(
+                                                                thumbColor = colorScheme.primary,
+                                                                activeTrackColor = colorScheme.primary,
+                                                                inactiveTrackColor = colorScheme.outline,
+                                                            ),
+                                                    )
+                                                    Text(
+                                                        "15s",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                                Text(
+                                                    "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = colorScheme.primary,
+                                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                                                )
+                                            }
+                                        },
+                                        enabled = true,
+                                        onClick = null,
+                                    ),
+                                )
+                            }
+                        }
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Show artist photos") },
+                                description = { Text("Shows the photo section in artist pages") },
+                                checked = Settings.shared.showArtistPhotos,
+                                onClick = { Settings.shared.showArtistPhotos = !Settings.shared.showArtistPhotos },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.showArtistPhotos, enabled = true) },
+                            ),
+                        )
+                    },
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
@@ -464,25 +535,28 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Home Page",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("home", "page", "sections"),
-            ) {
-                var showSectionVisibilityDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Section visibility",
-                    subtitle = "Show or hide home page sections",
-                    colorScheme = colorScheme,
-                    onClick = { showSectionVisibilityDialog = true },
-                )
-                if (showSectionVisibilityDialog) {
-                    SectionVisibilityDialog(
-                        onDismiss = { showSectionVisibilityDialog = false },
-                        colorScheme = colorScheme,
-                    )
-                }
-            }
+                items =
+                    buildList {
+                        var showSectionVisibilityDialog by remember { mutableStateOf(false) }
+                        add(
+                            Material3SettingsItem(
+                                title = { Text("Section visibility") },
+                                description = { Text("Show or hide home page sections") },
+                                onClick = { showSectionVisibilityDialog = true },
+                            ),
+                        )
+                        if (showSectionVisibilityDialog) {
+                            SectionVisibilityDialog(
+                                onDismiss = { showSectionVisibilityDialog = false },
+                                colorScheme = colorScheme,
+                            )
+                        }
+                    },
+            )
         }
     }
 }
@@ -498,14 +572,19 @@ private fun DesktopLanguageSetting(colorScheme: ColorScheme) {
         } else {
             DesktopLocaleManager.displayName(current)
         }
-    SettingsGroup(stringResource(Res.string.app_language_group), colorScheme, listOf("language", "locale", "translation")) {
-        SettingsActionRow(
-            title = stringResource(Res.string.app_language),
-            subtitle = currentDisplayName,
-            colorScheme = colorScheme,
-            onClick = { showDialog = true },
-        )
-    }
+    Material3SettingsGroup(
+        title = stringResource(Res.string.app_language_group),
+        colorScheme = colorScheme,
+        searchKeywords = listOf("language", "locale", "translation"),
+        items =
+            listOf(
+                Material3SettingsItem(
+                    title = { Text(stringResource(Res.string.app_language)) },
+                    description = { Text(currentDisplayName) },
+                    onClick = { showDialog = true },
+                ),
+            ),
+    )
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -596,22 +675,29 @@ fun SectionVisibilityDialog(
                     )
                 }
 
-                items(sections) { section ->
-                    val isVisible = Settings.shared.shouldShowHomeSection(section.title)
-
-                    SettingsToggle(
-                        title = section.title,
-                        subtitle =
-                            when {
-                                section.subtitle != null -> section.subtitle
-                                section.items.isNotEmpty() -> "${section.items.size} items"
-                                else -> "Dynamic section from home page"
-                            },
-                        checked = isVisible,
-                        onCheckedChange = { visible ->
-                            Settings.shared.toggleHomeSectionVisibility(section.title, visible)
-                        },
+                item {
+                    Material3SettingsGroup(
                         colorScheme = colorScheme,
+                        items =
+                            sections.map { section ->
+                                val subtitle = section.subtitle
+                                val isVisible = Settings.shared.shouldShowHomeSection(section.title)
+                                Material3SettingsItem(
+                                    title = { Text(section.title) },
+                                    description = {
+                                        Text(
+                                            when {
+                                                subtitle != null -> subtitle
+                                                section.items.isNotEmpty() -> "${section.items.size} items"
+                                                else -> "Dynamic section from home page"
+                                            },
+                                        )
+                                    },
+                                    checked = isVisible,
+                                    onClick = { Settings.shared.toggleHomeSectionVisibility(section.title, !isVisible) },
+                                    trailingContent = { SettingsSwitch(checked = isVisible, enabled = true) },
+                                )
+                            },
                     )
                 }
             }

@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -47,175 +48,202 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
         }
 
         item {
-            SettingsGroup(
+            var showQualityDialog by remember { mutableStateOf(false) }
+            Material3SettingsGroup(
                 title = "Audio Quality",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("audio", "quality", "streaming", "download"),
-            ) {
-                var showQualityDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = "Audio quality",
-                    subtitle =
-                        when (Settings.shared.audioQuality) {
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Audio quality") },
+                            description = {
+                                Text(
+                                    when (Settings.shared.audioQuality) {
+                                        "HIGH" -> "High quality"
+                                        "LOW" -> "Low quality"
+                                        else -> "Auto"
+                                    },
+                                )
+                            },
+                            onClick = { showQualityDialog = true },
+                        ),
+                    ),
+            )
+
+            if (showQualityDialog) {
+                EnumDialog(
+                    onDismiss = { showQualityDialog = false },
+                    onSelect = {
+                        Settings.shared.audioQuality = it
+                        showQualityDialog = false
+                    },
+                    title = "Audio Quality",
+                    current = Settings.shared.audioQuality,
+                    values = listOf("LOW", "AUTO", "HIGH"),
+                    valueText = { quality ->
+                        when (quality) {
                             "HIGH" -> "High quality"
                             "LOW" -> "Low quality"
                             else -> "Auto"
-                        },
+                        }
+                    },
                     colorScheme = colorScheme,
-                    onClick = { showQualityDialog = true },
                 )
-
-                if (showQualityDialog) {
-                    EnumDialog(
-                        onDismiss = { showQualityDialog = false },
-                        onSelect = {
-                            Settings.shared.audioQuality = it
-                            showQualityDialog = false
-                        },
-                        title = "Audio Quality",
-                        current = Settings.shared.audioQuality,
-                        values = listOf("LOW", "AUTO", "HIGH"),
-                        valueText = { quality ->
-                            when (quality) {
-                                "HIGH" -> "High quality"
-                                "LOW" -> "Low quality"
-                                else -> "Auto"
-                            }
-                        },
-                        colorScheme = colorScheme,
-                    )
-                }
             }
         }
 
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Crossfade",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("crossfade", "fade", "transition", "duration", "playback speed", "speed", "gapless"),
-            ) {
-                Text(
-                    text =
-                        if (isInListenTogetherRoom) {
-                            "Playback speed: 1.00x (fixed during Listen Together)"
-                        } else {
-                            "Playback speed: %.2fx".format(Settings.shared.playbackSpeed)
-                        },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                if (!isInListenTogetherRoom) {
-                    Slider(
-                        value = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f),
-                        onValueChange = { PlayerState.setPlaybackSpeed((it * 20).toInt() / 20f) },
-                        valueRange = 0.5f..2f,
-                        steps = 29,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-                SettingsToggle(
-                    title = "Crossfade",
-                    subtitle = "Smoothly fades between the current and next track",
-                    checked = Settings.shared.crossfadeEnabled,
-                    onCheckedChange = { Settings.shared.crossfadeEnabled = it },
-                    colorScheme = colorScheme,
-                )
-                CrossfadePreview(
-                    durationText = "${Settings.shared.crossfadeDuration.roundToInt().coerceAtLeast(1)} seconds",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                Slider(
-                    value = Settings.shared.crossfadeDuration.coerceIn(1f, 15f),
-                    onValueChange = { Settings.shared.crossfadeDuration = it.roundToInt().toFloat() },
-                    enabled = Settings.shared.crossfadeEnabled,
-                    valueRange = 1f..15f,
-                    steps = 13,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                SettingsToggle(
-                    title = "Disable for gapless albums",
-                    subtitle = "Don't crossfade if the album is gapless",
-                    checked = Settings.shared.crossfadeGapless,
-                    onCheckedChange = { Settings.shared.crossfadeGapless = it },
-                    colorScheme = colorScheme,
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column {
+                                    Text(
+                                        text =
+                                            if (isInListenTogetherRoom) {
+                                                "Playback speed: 1.00x (fixed during Listen Together)"
+                                            } else {
+                                                "Playback speed: %.2fx".format(Settings.shared.playbackSpeed)
+                                            },
+                                    )
+                                    if (!isInListenTogetherRoom) {
+                                        Slider(
+                                            value = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f),
+                                            onValueChange = { PlayerState.setPlaybackSpeed((it * 20).toInt() / 20f) },
+                                            valueRange = 0.5f..2f,
+                                            steps = 29,
+                                        )
+                                    }
+                                }
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Crossfade") },
+                            description = { Text("Smoothly fades between the current and next track") },
+                            checked = Settings.shared.crossfadeEnabled,
+                            onClick = { Settings.shared.crossfadeEnabled = !Settings.shared.crossfadeEnabled },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.crossfadeEnabled) },
+                        ),
+                        Material3SettingsItem(
+                            title = {
+                                Column {
+                                    CrossfadePreview(
+                                        durationText = "${Settings.shared.crossfadeDuration.roundToInt().coerceAtLeast(1)} seconds",
+                                    )
+                                    Slider(
+                                        value = Settings.shared.crossfadeDuration.coerceIn(1f, 15f),
+                                        onValueChange = { Settings.shared.crossfadeDuration = it.roundToInt().toFloat() },
+                                        enabled = Settings.shared.crossfadeEnabled,
+                                        valueRange = 1f..15f,
+                                        steps = 13,
+                                    )
+                                }
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Disable for gapless albums") },
+                            description = { Text("Don't crossfade if the album is gapless") },
+                            checked = Settings.shared.crossfadeGapless,
+                            onClick = { Settings.shared.crossfadeGapless = !Settings.shared.crossfadeGapless },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.crossfadeGapless) },
+                        ),
+                    ),
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Playback Behavior",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("playback", "repeat", "shuffle", "crossfade", "gapless", "behavior"),
-            ) {
-                SettingsToggle(
-                    title = "Persistent queue",
-                    subtitle = "Remembers queue between app sessions",
-                    checked = Settings.shared.persistentQueue,
-                    onCheckedChange = { Settings.shared.persistentQueue = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Persistent shuffle across queues",
-                    subtitle = "Maintains shuffle state when switching between queues",
-                    checked = Settings.shared.persistentShuffleAcrossQueues,
-                    onCheckedChange = { Settings.shared.persistentShuffleAcrossQueues = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Prevent duplicate tracks in queue",
-                    subtitle = "Moves an already queued track to the new position",
-                    checked = Settings.shared.preventDuplicateTracksInQueue,
-                    onCheckedChange = { Settings.shared.preventDuplicateTracksInQueue = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Remember shuffle and repeat",
-                    subtitle = "Remembers shuffle and repeat mode between sessions",
-                    checked = Settings.shared.rememberShuffleAndRepeat,
-                    onCheckedChange = { Settings.shared.rememberShuffleAndRepeat = it },
-                    colorScheme = colorScheme,
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Persistent queue") },
+                            description = { Text("Remembers queue between app sessions") },
+                            checked = Settings.shared.persistentQueue,
+                            onClick = { Settings.shared.persistentQueue = !Settings.shared.persistentQueue },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.persistentQueue) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Persistent shuffle across queues") },
+                            description = { Text("Maintains shuffle state when switching between queues") },
+                            checked = Settings.shared.persistentShuffleAcrossQueues,
+                            onClick = { Settings.shared.persistentShuffleAcrossQueues = !Settings.shared.persistentShuffleAcrossQueues },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.persistentShuffleAcrossQueues) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Prevent duplicate tracks in queue") },
+                            description = { Text("Moves an already queued track to the new position") },
+                            checked = Settings.shared.preventDuplicateTracksInQueue,
+                            onClick = { Settings.shared.preventDuplicateTracksInQueue = !Settings.shared.preventDuplicateTracksInQueue },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.preventDuplicateTracksInQueue) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Remember shuffle and repeat") },
+                            description = { Text("Remembers shuffle and repeat mode between sessions") },
+                            checked = Settings.shared.rememberShuffleAndRepeat,
+                            onClick = { Settings.shared.rememberShuffleAndRepeat = !Settings.shared.rememberShuffleAndRepeat },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.rememberShuffleAndRepeat) },
+                        ),
+                    ),
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Player Interface",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("interface", "player", "visualizer", "waveform", "progress"),
-            ) {
-                SettingsToggle(
-                    title = "Rounded rectangle play button",
-                    subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
-                    checked = Settings.shared.useRoundedRectPlayButton,
-                    onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
-                    colorScheme = colorScheme,
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Rounded rectangle play button") },
+                            description = { Text("Uses a rounded rectangle shape for the main play/pause button instead of pill") },
+                            checked = Settings.shared.useRoundedRectPlayButton,
+                            onClick = { Settings.shared.useRoundedRectPlayButton = !Settings.shared.useRoundedRectPlayButton },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.useRoundedRectPlayButton) },
+                        ),
+                    ),
+            )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(
+            Material3SettingsGroup(
                 title = "Advanced",
                 colorScheme = colorScheme,
                 searchKeywords = listOf("advanced", "cache", "buffer", "audio", "codec"),
-            ) {
-                SeekDurationSelector(
-                    value = Settings.shared.seekDurationSeconds,
-                    onValueChange = { Settings.shared.seekDurationSeconds = it },
-                )
-            }
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                SeekDurationSelector(
+                                    value = Settings.shared.seekDurationSeconds,
+                                    onValueChange = { Settings.shared.seekDurationSeconds = it },
+                                )
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                    ),
+            )
         }
     }
 }
