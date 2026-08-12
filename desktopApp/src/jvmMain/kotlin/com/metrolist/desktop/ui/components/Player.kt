@@ -621,10 +621,8 @@ internal fun QueueListItem(
                     url = song.previewThumbnailUrl ?: "",
                     modifier =
                         Modifier
-                            .size(
-                                if (song.isVideoSong) 48.dp * (16f / 9f) else 48.dp,
-                                48.dp,
-                            ).clip(RoundedCornerShape(8.dp)),
+                            .songThumbSize(song, 48.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                 )
 
                 Spacer(Modifier.width(12.dp))

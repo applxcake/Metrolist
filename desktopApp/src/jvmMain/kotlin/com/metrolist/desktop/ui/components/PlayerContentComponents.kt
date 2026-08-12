@@ -58,6 +58,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -108,10 +109,13 @@ fun PlayerCoreContent(
         ) {
             Box(
                 modifier =
-                    if (currentTrack?.isVideoSong == true) {
-                        Modifier.width(artworkSize).aspectRatio(16f / 9f)
-                    } else {
-                        Modifier.size(artworkSize)
+                    run {
+                        val ratio = currentTrack?.previewAspectRatio ?: 1f
+                        if (ratio > 1f) {
+                            Modifier.width(artworkSize).aspectRatio(ratio)
+                        } else {
+                            Modifier.size(artworkSize)
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {

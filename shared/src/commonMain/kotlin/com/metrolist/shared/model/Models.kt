@@ -252,11 +252,21 @@ fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${arti
 
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
-    get() = if (isVideoSong && id.isNotBlank()) "https://i.ytimg.com/vi/$id/hqdefault.jpg" else thumbnail
+    get() =
+        if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
+            "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+        } else {
+            thumbnail
+        }
 
 /** Aspect ratio for preview cards/lists: 16:9 for video songs, 1:1 otherwise. */
 val SongItem.previewAspectRatio: Float
-    get() = if (isVideoSong) 16f / 9f else 1f
+    get() =
+        if (isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
+            16f / 9f
+        } else {
+            1f
+        }
 
 val YTItem.isPodcast: Boolean
     get() =

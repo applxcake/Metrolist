@@ -79,7 +79,6 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.YTItem
@@ -90,8 +89,13 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 
 /** Square list/card thumbnail size, or 16:9 for video songs. */
-fun Modifier.songThumbSize(song: SongItem?, squareSize: Dp): Modifier =
-    if (song?.isVideoSong == true) size(squareSize * 16f / 9f, squareSize) else size(squareSize)
+fun Modifier.songThumbSize(
+    song: SongItem?,
+    squareSize: Dp,
+): Modifier {
+    val ratio = song?.previewAspectRatio ?: 1f
+    return if (ratio > 1f) size(squareSize * ratio, squareSize) else size(squareSize)
+}
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -603,12 +607,7 @@ fun YTListItem(
 
     val song = item as? SongItem
     val previewThumbnail = song?.previewThumbnailUrl ?: thumbnail
-    val listThumbnailModifier =
-        if (song?.isVideoSong == true) {
-            Modifier.size(ListThumbnailSize * (16f / 9f), ListThumbnailSize)
-        } else {
-            Modifier.size(ListThumbnailSize)
-        }
+    val listThumbnailModifier = Modifier.songThumbSize(song, ListThumbnailSize)
 
     if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, ArtistState.artistIconSource) {

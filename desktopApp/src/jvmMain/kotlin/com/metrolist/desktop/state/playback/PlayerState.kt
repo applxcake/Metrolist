@@ -206,8 +206,8 @@ object PlayerState {
         }
     }
 
-    private fun startVideo() {
-        if (isVideoActive) return
+    private fun startVideo(force: Boolean = false) {
+        if (isVideoActive && !force) return
         videoPlaybackJob?.cancel()
         videoPlaybackJob =
             scope.launch {
@@ -493,6 +493,22 @@ object PlayerState {
                 song?.let {
                     isVideoAvailable = true
                     startVideo()
+
+                    if (it.isVideoSong) {
+                        scope.launch {
+                            val resolved = musicVideoResolver.resolveSong(it)
+                            if (resolved is MusicVideoResult.Found && currentTrack?.id == it.id) {
+                                val s = resolved.song
+                                currentTrack =
+                                    currentTrack?.copy(
+                                        thumbnail = s.thumbnail ?: it.thumbnail,
+                                        album = s.album ?: it.album,
+                                    )
+                                DiscordRpcState.updateDiscordRpc()
+                            }
+                        }
+                    }
+
                     PlaybackErrorReporter.setActivePlayback(
                         song = it,
                         resource = player.currentPlaybackResource?.takeIf { resource -> resource.videoId == it.id },
@@ -1389,13 +1405,37 @@ object PlayerState {
         if (song.id.startsWith("local_")) return
         scope.launch {
             val hints = song.toContentHints().copy(wantVideo = true)
-            val resource = runCatching { fetchPlaybackResource(song.id, hints, showError = false, song = song) }.getOrNull()
+            var resource: PlaybackResource? = null
+
+            // If it's a regular song, try to find an actual music video first.
+            if (!song.isVideoSong) {
+                val resolved = musicVideoResolver.resolveMusicVideo(song)
+                if (resolved is MusicVideoResult.Found) {
+                    val videoHints = hints.copy(wantVideo = true)
+                    resource =
+                        runCatching {
+                            fetchPlaybackResource(resolved.song.id, videoHints, showError = false, song = song)
+                        }.getOrNull()
+                }
+            }
+
+            // Fallback to the track's own video (which may just be a static image for audio tracks)
+            if (resource?.hasVideo != true) {
+                resource =
+                    runCatching {
+                        fetchPlaybackResource(song.id, hints, showError = false, song = song)
+                    }.getOrNull()
+            }
+
             if (isCurrentPlaybackTransition(generation) && currentTrack?.id == song.id) {
                 if (resource != null) {
+                    val wasVideoAvailable = isVideoAvailable
+                    val oldUrl = player.currentPlaybackResource?.videoUrl
                     player.attachPlaybackResource(resource)
-                    isVideoAvailable = player.currentPlaybackResource?.hasVideo == true
+                    isVideoAvailable = resource.hasVideo
                     if (isVideoAvailable) {
-                        startVideo()
+                        // Reload if URL changed or if we weren't showing video before
+                        startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
                     } else {
                         markVideoUnavailable()
                     }
