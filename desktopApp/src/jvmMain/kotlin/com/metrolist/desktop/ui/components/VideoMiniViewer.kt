@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,15 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MovieIcon
+import kotlin.math.roundToInt
 
 /**
  * Compact picture-in-picture style player pinned to the bottom-right corner.
@@ -89,9 +90,7 @@ private fun VideoOnlyCard(colorScheme: androidx.compose.material3.ColorScheme) {
 }
 
 @Composable
-private fun VideoPreview(
-    modifier: Modifier = Modifier,
-) {
+private fun VideoPreview(modifier: Modifier = Modifier) {
     val frame = PlayerState.videoFrame
     Box(
         modifier = modifier,
@@ -100,7 +99,7 @@ private fun VideoPreview(
         when {
             frame != null -> {
                 Canvas(
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     val srcW = frame.width.toFloat()
                     val srcH = frame.height.toFloat()
@@ -129,11 +128,11 @@ private fun VideoPreview(
             }
 
             else -> {
-                com.metrolist.shared.ui.components.images.AsyncImage(
+                AsyncImage(
                     url = PlayerState.currentTrack?.previewThumbnailUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
