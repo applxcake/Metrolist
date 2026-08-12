@@ -727,6 +727,8 @@
     <string name="content_filters_filtering">Filtering</string>
     <string name="hide_video_songs">Hide video songs</string>
     <string name="hide_video_songs_desc">Hide video versions of songs in search and playlists</string>
+    <string name="hide_non_musical_videos">Hide non-musical videos</string>
+    <string name="hide_non_musical_videos_desc">Keep official music videos but hide other video content such as vlogs and trailers</string>
     <string name="hide_podcasts">Hide podcasts</string>
     <string name="hide_podcasts_desc">Hide podcasts and episodes from browsing, search, and playback</string>
     <string name="hide_short_songs">Hide short songs</string>

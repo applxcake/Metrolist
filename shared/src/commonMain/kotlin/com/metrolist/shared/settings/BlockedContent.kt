@@ -8,6 +8,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,7 @@ object BlockedContent {
             (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && song.isExplicit) ||
             (Settings.shared.explicitOnly && !song.isExplicit) ||
             (Settings.shared.hideVideoSongs && song.isVideoSong) ||
+            (Settings.shared.hideNonMusicalVideos && song.isNonMusicalVideo) ||
             (Settings.shared.hidePodcasts && song.isPodcast) ||
             (
                 Settings.shared.hideShortSongs &&

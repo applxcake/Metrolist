@@ -57,21 +57,6 @@ object GlobalYouTube {
         innerTube.replaceSession(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse)
     }
 
-    private val languageToCountry =
-        mapOf(
-            "ar" to "SA", "bg" to "BG", "ca" to "ES", "cs" to "CZ",
-            "da" to "DK", "de" to "DE", "el" to "GR", "en" to "US",
-            "es" to "ES", "et" to "EE", "fa" to "IR", "fi" to "FI",
-            "fr" to "FR", "he" to "IL", "hi" to "IN", "hr" to "HR",
-            "hu" to "HU", "id" to "ID", "is" to "IS", "it" to "IT",
-            "ja" to "JP", "ko" to "KR", "lt" to "LT", "lv" to "LV",
-            "mk" to "MK", "ms" to "MY", "nl" to "NL", "no" to "NO",
-            "pl" to "PL", "pt" to "BR", "ro" to "RO", "ru" to "RU",
-            "sk" to "SK", "sl" to "SI", "sq" to "AL", "sr" to "RS",
-            "sv" to "SE", "th" to "TH", "tl" to "PH", "tr" to "TR",
-            "uk" to "UA", "vi" to "VN", "zh" to "CN",
-        )
-
     fun applyContentRegion(
         contentCountry: String,
         contentLanguage: String,
@@ -80,14 +65,7 @@ object GlobalYouTube {
         settings: Settings = Settings.shared,
     ) {
         val resolvedHl = if (contentLanguage == SYSTEM) systemLanguage else contentLanguage
-        val resolvedGl =
-            if (contentCountry != SYSTEM) {
-                contentCountry
-            } else if (contentLanguage != SYSTEM) {
-                languageToCountry[resolvedHl.lowercase()] ?: systemCountry
-            } else {
-                systemCountry
-            }
+        val resolvedGl = if (contentCountry != SYSTEM) contentCountry else systemCountry
 
         if (resolvedGl != settings.lastResolvedContentCountry) {
             settings.lastResolvedContentCountry = resolvedGl

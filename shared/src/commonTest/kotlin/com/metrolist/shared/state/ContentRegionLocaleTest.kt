@@ -42,7 +42,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun explicitLanguageOverridesSystemLanguage() {
+    fun explicitLanguageOnlySetsLocaleNotRegion() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -53,7 +53,7 @@ class ContentRegionLocaleTest {
         )
         val locale = GlobalYouTube.innerTube.locale
         assertEquals("ja", locale.hl)
-        assertEquals("JP", locale.gl)
+        assertEquals("IT", locale.gl)
     }
 
     @Test
@@ -72,7 +72,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun explicitLanguageWithoutCountryFallsBackToLanguageCountryMap() {
+    fun explicitLanguageWithoutCountryFallsBackToSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -83,7 +83,7 @@ class ContentRegionLocaleTest {
         )
         val locale = GlobalYouTube.innerTube.locale
         assertEquals("de", locale.hl)
-        assertEquals("DE", locale.gl)
+        assertEquals("US", locale.gl)
     }
 
     @Test
@@ -102,7 +102,7 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun ptLanguageDefaultsToBrazilCountry() {
+    fun explicitLanguageWithoutCountryUsesSystemCountry() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -112,7 +112,7 @@ class ContentRegionLocaleTest {
             settings = settings,
         )
         assertEquals("pt", GlobalYouTube.innerTube.locale.hl)
-        assertEquals("BR", GlobalYouTube.innerTube.locale.gl)
+        assertEquals("US", GlobalYouTube.innerTube.locale.gl)
     }
 
     @Test
@@ -337,7 +337,7 @@ class ContentRegionLocaleTest {
         )
         val snapshot = GlobalYouTube.innerTube.sessionSnapshot()
         assertEquals("ko", snapshot.locale.hl)
-        assertEquals("KR", snapshot.locale.gl)
+        assertEquals("US", snapshot.locale.gl)
     }
 
     private fun clientWithContentNegotiation(engine: MockEngine): InnerTube {

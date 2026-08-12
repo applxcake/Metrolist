@@ -241,6 +241,10 @@ val SongItem.isVideoSong: Boolean
 val SongItem.isOfficialMusicVideo: Boolean
     get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
 
+/** Video items that are not official music videos (e.g. UGC clips, regular videos). */
+val SongItem.isNonMusicalVideo: Boolean
+    get() = isVideoSong && !isOfficialMusicVideo
+
 /** Stable identity shared by an audio track and its music video (same title and artists). */
 fun SongItem.trackDedupKey(): String =
     "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"

@@ -537,7 +537,6 @@ fun main() {
     if (!startupRuntimeAvailable()) return
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
-    // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
     if (!settings.desktopOnboardingInitialized) {
         settings.desktopOnboardingComplete = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db").isFile
@@ -547,7 +546,6 @@ fun main() {
         settings.sentryEnabled = consent.toBooleanStrict()
         settings.desktopPendingOnboardingSentryConsent = ""
     }
-    // Locale must be selected before Compose resources are initialized.
     DesktopLocaleManager.apply(settings.appLanguage)
     val isLinux = OsUtil.isLinux
 
@@ -582,8 +580,6 @@ fun main() {
 
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
-
-    /* Content region and language are resolved and applied by applyContentRegion below. */
 
     DiscordRpcManager
         .init(GlobalYouTube.client)

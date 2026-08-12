@@ -69,10 +69,15 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun isVideoSongIsCaseInsensitive() {
-        val lowerCase = SongItem("lower", "Lower", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_omv")
+    fun isNonMusicalVideoExcludesOfficialMusicVideos() {
+        val ugcVideo = SongItem("ugc", "UGC", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
+        val plainVideo = SongItem("plain", "Plain", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_VIDEO")
 
-        assertTrue(lowerCase.isVideoSong)
+        assertTrue(ugcVideo.isNonMusicalVideo)
+        assertTrue(plainVideo.isNonMusicalVideo)
+        assertFalse(musicVideo.isNonMusicalVideo)
+        assertFalse(cleanSong.isNonMusicalVideo)
+        assertFalse(podcastEpisode.isNonMusicalVideo)
     }
 
     @Test

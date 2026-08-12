@@ -114,6 +114,7 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.filterLocalizedAudioReleases
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.trackDedupKey
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -300,6 +301,7 @@ private fun buildHomeShelves(
     quickPicksTitle: String,
 ): List<HomeShelf> =
     buildList {
+        val seenItemKeys = mutableSetOf<String>()
         fun addShelf(
             key: String,
             title: String,
@@ -308,7 +310,10 @@ private fun buildHomeShelves(
             rows: Int? = null,
             section: HomeSection? = null,
         ) {
-            val freshItems = items.distinctBy { it.homeDedupKey() }
+            val freshItems =
+                items
+                    .filter { seenItemKeys.add(it.homeDedupKey()) }
+                    .distinctBy { it.homeDedupKey() }
             if (freshItems.isNotEmpty()) {
                 add(HomeShelf(key, title, freshItems, style, rows, section?.browseId, section?.params))
             }
@@ -318,7 +323,9 @@ private fun buildHomeShelves(
 
         val allSongsFromApi = sections.flatMap { it.items }.filterIsInstance<SongItem>().distinctBy { it.id }
         val fallbackSongs = allSongsFromApi.filterNot { it.isVideoSong }
-        val fallbackVideos = allSongsFromApi.filter { it.isVideoSong }
+        val fallbackVideos = allSongsFromApi.filter { it.isVideoSong }.let {
+            if (Settings.shared.hideNonMusicalVideos) it.filterNot { song -> song.isNonMusicalVideo } else it
+        }
 
         val newReleaseSongItems =
             sections
@@ -347,38 +354,45 @@ private fun buildHomeShelves(
             rows = 2,
         )
 
-        if (state.quickPicks.isNotEmpty()) {
-            addShelf(
-                key = "quick_picks",
-                title = quickPicksTitle,
-                items = state.quickPicks,
-                style = HomeShelfStyle.SPEED_DIAL,
-                rows = 1,
-            )
+        if (state.quickPicks.isNotEmpty() || state.trending.isNotEmpty()) {
+            val mergedItems = (state.quickPicks + state.trending).distinctBy { it.id }
+            if (mergedItems.isNotEmpty()) {
+                addShelf(
+                    key = "quick_picks_trending",
+                    title = quickPicksTitle,
+                    items = mergedItems,
+                    style = HomeShelfStyle.SPEED_DIAL,
+                    rows = 1,
+                )
+            }
         }
 
         if (newReleaseSongItems.isNotEmpty()) {
-            add(
-                HomeShelf(
-                    key = "new_releases",
-                    title = newReleasesTitle,
-                    items = newReleaseSongItems,
-                    style = HomeShelfStyle.CAROUSEL,
-                ),
-            )
+            val freshNewReleases = newReleaseSongItems.filter { seenItemKeys.add(it.homeDedupKey()) }
+            if (freshNewReleases.isNotEmpty()) {
+                add(
+                    HomeShelf(
+                        key = "new_releases",
+                        title = newReleasesTitle,
+                        items = freshNewReleases,
+                        style = HomeShelfStyle.CAROUSEL,
+                    ),
+                )
+            }
         }
 
         addShelf(
             key = "most_viewed_videos",
             title = mostViewedVideosTitle,
             items = HomeState.mostViewedVideosItems.ifEmpty { fallbackVideos },
-            style = HomeShelfStyle.SPEED_DIAL,
-            rows = 2,
+            style = HomeShelfStyle.CAROUSEL,
+            rows = 1,
         )
 
         val chartsSections = sections.filter { it.browseId?.startsWith("FEmusic_charts") == true }
         chartsSections.forEach { chartSection ->
             val chartItems = chartSection.items
+            if (chartItems.filterIsInstance<SongItem>().all { it.isVideoSong }) return@forEach
             if (chartItems.isNotEmpty()) {
                 addShelf(
                     key = "charts_${chartSection.browseId ?: chartSection.title}",
@@ -391,7 +405,7 @@ private fun buildHomeShelves(
             }
         }
 
-        if (chartsSections.isEmpty() && state.trending.isNotEmpty()) {
+        if (chartsSections.isEmpty() && state.trending.isNotEmpty() && !Settings.shared.hideNonMusicalVideos) {
             addShelf(
                 key = "charts_trending",
                 title = chartsTitle,
@@ -410,7 +424,7 @@ private fun buildHomeShelves(
             )
         }
 
-        if (state.communityPlaylist.isNotEmpty()) {
+        if (state.communityPlaylist.isNotEmpty() && !Settings.shared.hideNonMusicalVideos) {
             addShelf(
                 key = "editorial_playlists",
                 title = editorialPlaylistsTitle,
@@ -419,7 +433,7 @@ private fun buildHomeShelves(
             )
         }
 
-        if (state.recapPlaylists.isNotEmpty()) {
+        if (state.recapPlaylists.isNotEmpty() && !Settings.shared.hideNonMusicalVideos) {
             addShelf(
                 key = "recap_playlists",
                 title = recapPlaylistsTitle,
@@ -455,7 +469,7 @@ private fun buildHomeShelves(
             }
         }
 
-        if (state.podcasts.isNotEmpty()) {
+        if (state.podcasts.isNotEmpty() && !Settings.shared.hideNonMusicalVideos) {
             addShelf(
                 key = "podcasts",
                 title = podcastsForYouTitle,

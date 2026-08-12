@@ -18,6 +18,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -342,6 +343,7 @@ class HomeViewModel(
                                     },
                             )
                         }
+                        .withoutNonMusicalVideos()
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
@@ -483,7 +485,7 @@ class HomeViewModel(
             }
     }
 
-    private fun preloadMoreSections(maxPages: Int = 50) {
+    private fun preloadMoreSections() {
         val selectedChip = _uiState.value.selectedChip
         if (isFilteredHome(selectedChip?.params, selectedChip?.browseId ?: "FEmusic_home")) return
         if (_isLoadingMore) return
@@ -493,8 +495,7 @@ class HomeViewModel(
         paginationJob =
             scope.launch {
                 try {
-                    var pages = 0
-                    while (pages < maxPages && generation == contentLoadGeneration) {
+                    while (generation == contentLoadGeneration) {
                         val continuation = _uiState.value.continuation ?: return@launch
                         val (newSections, nextContinuation) =
                             GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
@@ -502,8 +503,7 @@ class HomeViewModel(
                         val filteredNewSections = BlockedContent.filterSections(newSections)
                         _uiState.update { state -> state.withMergedSections(filteredNewSections, nextContinuation) }
                         cacheAllContentState()
-                        pages++
-                        if (nextContinuation == null) return@launch
+                        if (nextContinuation == null || nextContinuation == continuation) return@launch
                     }
                 } catch (error: CancellationException) {
                     throw error
@@ -521,7 +521,7 @@ class HomeViewModel(
         newSections: List<HomeSection>,
         nextContinuation: String?,
     ): HomeUiState {
-        val allSections = data.orEmpty() + newSections
+        val allSections = data.orEmpty() + newSections.withoutNonMusicalVideos()
         val apiQuickPicks = findSectionSongs(allSections, "FEmusic_quickpicks")
         val apiKeepListening = findSectionSongs(allSections, "FEmusic_listen_again")
         val apiForgottenFavorites = findSectionSongs(allSections, "FEmusic_forgotten_favorites")
@@ -573,6 +573,12 @@ class HomeViewModel(
         paginationJob = null
         _isLoadingMore = false
     }
+
+    private fun List<HomeSection>.withoutNonMusicalVideos(): List<HomeSection> =
+        mapNotNull { section ->
+            val filtered = section.items.filterNot { it is SongItem && it.isNonMusicalVideo }
+            section.copy(items = filtered).takeIf { filtered.isNotEmpty() }
+        }
 
     private suspend fun fetchUserPlaylists(): List<UserPlaylist> {
         val playlists = mutableListOf<UserPlaylist>()
@@ -781,7 +787,7 @@ class HomeViewModel(
                             params = chip.params,
                             browseId = chip.browseId ?: "FEmusic_home",
                         )
-                    val sections = BlockedContent.filterSections(homePageData.sections)
+                    val sections = BlockedContent.filterSections(homePageData.sections).withoutNonMusicalVideos()
 
                     // Fetch local data for personalized sections
                     val localQuickPicks =
@@ -1004,7 +1010,6 @@ class HomeViewModel(
         findSectionsByBrowseId(sections, browseIdPrefix)
             .flatMap { section -> section.items.filterIsInstance<SongItem>() }
 
-    // Helper functions to categorize sections by browseId (locale-independent)
     private fun findSectionsByBrowseId(
         sections: List<HomeSection>,
         browseIdPrefix: String,

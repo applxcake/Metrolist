@@ -823,7 +823,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         params = params,
-                        setLogin = true,
+                        setLogin = !innerTube.regionOverrideActive,
                     ).body<BrowseResponse>()
 
             val chips = mutableListOf<Chip>()
@@ -1123,9 +1123,7 @@ class YouTubeRepository(
         val allItems = mutableListOf<YTItem>()
         var token = initialToken.normalizedContinuation()
         val seen = mutableSetOf<String>()
-        var requests = 0
-        while (token != null && seen.add(token) && requests < 4) {
-            requests++
+        while (token != null && seen.add(token)) {
             val nextToken =
                 runCatching {
                     val contResponse =

@@ -320,6 +320,19 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
                         add(
                             Material3SettingsItem(
+                                title = { Text("Hide non-musical videos") },
+                                description = { Text("Keeps official music videos but hides other video content such as vlogs and trailers") },
+                                checked = Settings.shared.hideNonMusicalVideos,
+                                onClick = {
+                                    Settings.shared.hideNonMusicalVideos = !Settings.shared.hideNonMusicalVideos
+                                    BlockedContent.contentFiltersChanged()
+                                },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.hideNonMusicalVideos, enabled = true) },
+                            ),
+                        )
+
+                        add(
+                            Material3SettingsItem(
                                 title = { Text("Hide podcasts") },
                                 description = { Text("Hides podcasts and episodes from browsing, search, and playback") },
                                 checked = Settings.shared.hidePodcasts,

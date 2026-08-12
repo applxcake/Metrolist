@@ -212,6 +212,20 @@ class InnerTubeSessionTest {
         }
 
     @Test
+    fun searchSendsVisitorData() =
+        runBlocking {
+            val engine = MockEngine { respondOk() }
+            val innerTube = clientWithContentNegotiation(engine).also { it.visitorData = "visitor-data" }
+
+            innerTube.search(YouTubeClient.WEB_REMIX, query = "test")
+
+            val request = engine.requestHistory.single()
+            assertEquals("visitor-data", request.headers["X-Goog-Visitor-Id"])
+            val body = (request.body as io.ktor.http.content.TextContent).text
+            assertTrue(body.contains("\"visitorData\":\"visitor-data\""))
+        }
+
+    @Test
     fun browseSuppressesVisitorDataWhenRegionOverrideActive() =
         runBlocking {
             val engine = MockEngine { respondOk() }
