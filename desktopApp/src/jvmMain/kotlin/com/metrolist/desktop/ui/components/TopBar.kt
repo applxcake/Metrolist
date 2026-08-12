@@ -609,7 +609,12 @@ fun WindowScope.TopBarWithPlayer(
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(
-                                    if (UiState.isPlayerFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                                    imageVector =
+                                        if (UiState.isPlayerFullscreen) {
+                                            MetrolistIcons.Outlined.FullscreenExit
+                                        } else {
+                                            MetrolistIcons.Outlined.Fullscreen
+                                        },
                                     contentDescription = if (UiState.isPlayerFullscreen) "Exit fullscreen" else "Fullscreen",
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),

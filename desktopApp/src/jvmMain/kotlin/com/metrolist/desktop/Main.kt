@@ -152,6 +152,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import sun.misc.Signal
+import sun.misc.SignalHandler
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
@@ -166,8 +168,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
-import sun.misc.Signal
-import sun.misc.SignalHandler
 import java.awt.Color as AwtColor
 
 @Composable
