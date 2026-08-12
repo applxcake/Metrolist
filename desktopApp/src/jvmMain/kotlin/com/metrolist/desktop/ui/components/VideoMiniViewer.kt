@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -95,12 +99,25 @@ private fun VideoPreview(
     ) {
         when {
             frame != null -> {
-                Image(
-                    bitmap = frame,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Canvas(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val srcW = frame.width.toFloat()
+                    val srcH = frame.height.toFloat()
+                    if (srcW > 0f && srcH > 0f) {
+                        val scale = maxOf(size.width / srcW, size.height / srcH)
+                        val dstW = (srcW * scale).roundToInt()
+                        val dstH = (srcH * scale).roundToInt()
+                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
+
+                        drawImage(
+                            image = frame,
+                            dstOffset = IntOffset(offsetX, offsetY),
+                            dstSize = IntSize(dstW, dstH),
+                        )
+                    }
+                }
             }
 
             PlayerState.isVideoResolving -> {
