@@ -33,7 +33,8 @@ class PlaybackClientCatalogTest {
         )
         assertTrue(PlaybackClientCatalog.manifests.any { it.lifecycle == ClientLifecycle.CANARY })
         assertTrue(PlaybackClientCatalog.manifests.any { it.lifecycle == ClientLifecycle.UNRELEASED })
-        assertTrue(PlaybackClientCatalog.options.count { it.client.useSabr } >= 8)
+        assertTrue(PlaybackClientCatalog.options.count { it.client.useSabr } >= 6)
+        assertTrue(PlaybackClientCatalog.options.all { "2026-08-13" in it.manifest.evidence.joinToString() })
     }
 
     @Test
@@ -45,7 +46,7 @@ class PlaybackClientCatalogTest {
         assertEquals(ClientSelectionMode.AUTOMATIC, manifest.selectionMode)
         assertEquals(CapabilitySupport.SUPPORTED, manifest.content.normal)
         assertEquals(CapabilitySupport.SUPPORTED, manifest.content.kids)
-        assertEquals(CapabilitySupport.UNKNOWN, manifest.content.ageRestricted)
+        assertEquals(CapabilitySupport.SUPPORTED, manifest.content.ageRestricted)
     }
 
     @Test
@@ -61,13 +62,25 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun directSafariIsProbeOnlyBecauseItsValidatedTransportIsSabr() {
-        val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_SAFARI"))
+    fun zeroPassBenchmarkProfilesAreDisabled() {
+        val disabledIds =
+            setOf(
+                "TVHTML5",
+                "WEB_SAFARI",
+                "VISIONOS_SABR",
+                "TVHTML5_SABR",
+                "ANDROID",
+                "ANDROID_SABR",
+                "IOS",
+                "IOS_SABR",
+                "IPADOS",
+                "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                "ANDROID_MUSIC",
+                "ANDROID_CREATOR",
+            )
 
-        assertEquals(ClientLifecycle.EXPERIMENTAL, manifest.lifecycle)
-        assertEquals(ClientSelectionMode.PROBE_ONLY, manifest.selectionMode)
-        assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.normal)
-        assertTrue("SABR" in checkNotNull(manifest.notes))
+        assertTrue(disabledIds.none { PlaybackClientCatalog.findManifest(it) != null })
+        assertTrue(disabledIds.none { PlaybackClientCatalog.find(it) != null })
     }
 
     @Test
@@ -88,19 +101,6 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun nativeDirectProfilesRecordSabrOnlyProbeResults() {
-        setOf("ANDROID", "IOS", "IPADOS").forEach { id ->
-            val manifest = checkNotNull(PlaybackClientCatalog.findManifest(id))
-            assertEquals(ClientLifecycle.BROKEN, manifest.lifecycle)
-            assertEquals(ClientSelectionMode.PROBE_ONLY, manifest.selectionMode)
-            assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.normal)
-            assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.kids)
-            assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.ageRestricted)
-        }
-        assertEquals(ClientLifecycle.BROKEN, checkNotNull(PlaybackClientCatalog.findManifest("ANDROID_MUSIC")).lifecycle)
-    }
-
-    @Test
     fun webSabrReservesVideoBoundTokenForGvs() {
         val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_SABR"))
 
@@ -110,13 +110,12 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun protectionGatedWebSabrProfilesAreProbeOnly() {
+    fun protectionGatedWebSabrProfilesAreAutomaticOnlyWithCompatibleAttestation() {
         val gatedIds = setOf("WEB_SABR", "TVHTML5_SIMPLY_SABR", "MWEB_SABR", "WEB_SAFARI_SABR")
 
         gatedIds.forEach { id ->
             val manifest = checkNotNull(PlaybackClientCatalog.findManifest(id))
-            assertEquals(ClientSelectionMode.PROBE_ONLY, manifest.selectionMode)
-            assertTrue("one minute" in checkNotNull(manifest.notes))
+            assertEquals(ClientSelectionMode.AUTOMATIC, manifest.selectionMode)
             assertEquals(PoTokenRequirement.REQUIRED, manifest.poTokens.gvs.requirement)
             assertEquals(
                 setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION, PoTokenProviderKind.EXTERNAL),
@@ -124,13 +123,51 @@ class PlaybackClientCatalogTest {
             )
             assertFalse(manifest.poTokens.gvs.premiumMayBypass)
         }
-        assertTrue(PlaybackClientCatalog.automaticManifests.none { it.id in gatedIds })
-        assertTrue(PlaybackClientCatalog.options.map { it.id }.containsAll(gatedIds))
+        assertTrue(PlaybackClientCatalog.automaticManifests.map { it.id }.containsAll(gatedIds))
+
+        val withoutAttestation =
+            ContentAwareFallbackStrategy().selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(),
+                    authenticated = true,
+                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                ),
+            )
+        assertTrue(withoutAttestation.candidates.none { it.manifest?.id in gatedIds })
+    }
+
+    @Test
+    fun everyEnabledSabrProfileIsAnAutomaticFallbackBehindDirectClients() {
+        val sabrManifests = PlaybackClientCatalog.options.map { it.manifest }.filter { it.client.useSabr }
+
+        assertEquals(6, sabrManifests.size)
+        assertTrue(sabrManifests.all { it.selectionMode == ClientSelectionMode.AUTOMATIC })
+
+        val candidates =
+            ContentAwareFallbackStrategy().selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(),
+                    authenticated = true,
+                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                    webViewAvailable = true,
+                ),
+            ).candidates
+        val firstSabr = candidates.indexOfFirst { it.client.useSabr }
+
+        assertTrue(firstSabr > 0)
+        assertTrue(candidates.take(firstSabr).all { !it.client.useSabr })
+        assertEquals(
+            sabrManifests.map { it.id }.toSet(),
+            candidates
+                .filter { it.client.useSabr }
+                .mapNotNull { it.manifest?.id }
+                .toSet(),
+        )
     }
 
     @Test
     fun automaticNativeSabrProfilesSupportOnlyNormalSongs() {
-        setOf("VISIONOS_SABR", "ANDROID_VR_SABR").forEach { id ->
+        setOf("ANDROID_VR_SABR").forEach { id ->
             val manifest = checkNotNull(PlaybackClientCatalog.findManifest(id))
             assertEquals(AuthenticationPolicy.UNSUPPORTED, manifest.authentication)
             assertEquals(CapabilitySupport.SUPPORTED, manifest.content.normal)
@@ -159,19 +196,19 @@ class PlaybackClientCatalogTest {
         setOf("WEB_SABR", "MWEB", "MWEB_SABR", "WEB_SAFARI_SABR").forEach { id ->
             val manifest = checkNotNull(PlaybackClientCatalog.findManifest(id))
             assertEquals(CapabilitySupport.UNKNOWN, manifest.content.live)
-            assertEquals(CapabilitySupport.UNKNOWN, manifest.content.uploads)
+            assertEquals(CapabilitySupport.SUPPORTED, manifest.content.uploads)
         }
     }
 
     @Test
-    fun webRemixSabrIsAnAutomaticNormalSongFallback() {
+    fun webRemixSabrIsAnAutomaticAuthenticatedWebFallback() {
         val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_REMIX_SABR"))
 
         assertEquals(ClientSelectionMode.AUTOMATIC, manifest.selectionMode)
         assertEquals(PoTokenRequirement.OPTIONAL, manifest.poTokens.gvs.requirement)
         assertEquals(CapabilitySupport.SUPPORTED, manifest.content.normal)
-        assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.explicit)
-        assertEquals(CapabilitySupport.UNSUPPORTED, manifest.content.kids)
+        assertEquals(CapabilitySupport.SUPPORTED, manifest.content.kids)
+        assertEquals(CapabilitySupport.SUPPORTED, manifest.content.ageRestricted)
     }
 
     @Test
@@ -292,7 +329,7 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun brokenOverrideCanBeForced() {
+    fun disabledOverrideFallsBackToAutomaticClients() {
         val selection =
             ContentAwareFallbackStrategy().selectClients(
                 ClientSelectionRequest(
@@ -303,13 +340,8 @@ class PlaybackClientCatalogTest {
                 ),
             )
 
-        assertEquals(listOf("ANDROID_CREATOR"), selection.candidates.mapNotNull { it.manifest?.id })
-        assertTrue(
-            selection.candidates
-                .single()
-                .reasons
-                .any { "client marked broken" in it },
-        )
+        assertTrue(selection.candidates.isNotEmpty())
+        assertTrue(selection.candidates.none { it.manifest?.id == "ANDROID_CREATOR" })
     }
 
     @Test
@@ -328,26 +360,6 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun webBotGuardCannotSatisfyAndroidAttestationForManualProbe() {
-        val selection =
-            ContentAwareFallbackStrategy().selectClients(
-                ClientSelectionRequest(
-                    hints = ContentHints(playbackClientOverrideId = "ANDROID_SABR"),
-                    authenticated = false,
-                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD),
-                ),
-            )
-
-        assertEquals(listOf("ANDROID_SABR"), selection.candidates.mapNotNull { it.manifest?.id })
-        assertTrue(
-            selection.candidates
-                .single()
-                .reasons
-                .any { "PO-token provider unavailable" in it },
-        )
-    }
-
-    @Test
     fun signedOutWithoutTokenProviderRetainsTokenlessFallbacks() {
         val selection =
             ContentAwareFallbackStrategy().selectClients(
@@ -360,7 +372,8 @@ class PlaybackClientCatalogTest {
 
         assertTrue("VISIONOS" in ids)
         assertTrue("ANDROID_VR_1_65_10" in ids)
-        assertTrue("TVHTML5" in ids)
+        assertFalse("TVHTML5" in ids)
+        assertTrue("TVHTML5_DOWNGRADED" in ids)
         assertFalse("WEB_REMIX" in ids)
         assertFalse("WEB_SABR" in ids)
     }
@@ -493,48 +506,37 @@ class PlaybackClientCatalogTest {
                 "VISIONOS",
                 "ANDROID_VR_1_65_10",
                 "ANDROID_VR_1_43_32",
-                "TVHTML5",
                 "TVHTML5_DOWNGRADED",
                 "WEB_REMIX",
                 "WEB_CREATOR",
                 "TVHTML5_SIMPLY",
                 "WEB_KIDS",
-                "VISIONOS_SABR",
                 "ANDROID_VR_SABR",
                 "WEB_REMIX_SABR",
+                "WEB_SABR",
+                "TVHTML5_SIMPLY_SABR",
+                "MWEB_SABR",
+                "WEB_SAFARI_SABR",
             ),
             PlaybackClientCatalog.automaticManifests.mapTo(mutableSetOf()) { it.id },
         )
         assertEquals(
             setOf(
-                "WEB_SAFARI",
                 "WEB_EMBEDDED_PLAYER",
-                "TVHTML5_SABR",
-                "WEB_SABR",
-                "TVHTML5_SIMPLY_SABR",
-                "ANDROID",
-                "ANDROID_SABR",
                 "MWEB",
-                "MWEB_SABR",
-                "WEB_SAFARI_SABR",
-                "IOS",
-                "IOS_SABR",
-                "IPADOS",
-                "ANDROID_MUSIC",
-                "ANDROID_CREATOR",
             ),
             PlaybackClientCatalog.manifests
                 .filter { it.selectionMode == ClientSelectionMode.PROBE_ONLY }
                 .mapTo(mutableSetOf()) { it.id },
         )
         assertEquals(
-            setOf("ANDROID_VR_NO_AUTH", "ANDROID_VR_1_61_48", "TVHTML5_SIMPLY_EMBEDDED_PLAYER"),
+            setOf("ANDROID_VR_NO_AUTH", "ANDROID_VR_1_61_48"),
             PlaybackClientCatalog.manifests
                 .filter { it.selectionMode == ClientSelectionMode.MANUAL_ONLY }
                 .mapTo(mutableSetOf()) { it.id },
         )
         assertEquals(
-            setOf("ANDROID", "IOS", "IPADOS", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "ANDROID_MUSIC", "ANDROID_CREATOR"),
+            emptySet(),
             PlaybackClientCatalog.manifests
                 .filter { it.lifecycle == ClientLifecycle.BROKEN }
                 .mapTo(mutableSetOf()) { it.id },
@@ -548,7 +550,7 @@ class PlaybackClientCatalogTest {
     }
 
     @Test
-    fun webpageAttestationDoesNotAutomaticallyEnableProbeOnlyWebSabrProfiles() {
+    fun webpageAttestationEnablesAllWorkingWebSabrFallbacks() {
         val selection =
             ContentAwareFallbackStrategy().selectClients(
                 ClientSelectionRequest(
@@ -560,14 +562,14 @@ class PlaybackClientCatalogTest {
         val ids = selection.candidates.mapNotNull { it.manifest?.id }.toSet()
 
         assertTrue("WEB_REMIX_SABR" in ids)
-        assertFalse("WEB_SABR" in ids)
-        assertFalse("MWEB_SABR" in ids)
-        assertFalse("WEB_SAFARI_SABR" in ids)
-        assertFalse("TVHTML5_SIMPLY_SABR" in ids)
+        assertTrue("WEB_SABR" in ids)
+        assertTrue("MWEB_SABR" in ids)
+        assertTrue("WEB_SAFARI_SABR" in ids)
+        assertTrue("TVHTML5_SIMPLY_SABR" in ids)
     }
 
     @Test
-    fun restrictedContentExcludesNormalOnlyAutomaticSabrProfiles() {
+    fun restrictedContentExcludesNativeNormalOnlySabrProfile() {
         val strategy = ContentAwareFallbackStrategy()
         val restrictedHints =
             listOf(
@@ -585,7 +587,14 @@ class PlaybackClientCatalogTest {
                     .toSet()
             assertFalse("VISIONOS_SABR" in ids)
             assertFalse("ANDROID_VR_SABR" in ids)
-            assertFalse("WEB_REMIX_SABR" in ids)
         }
+    }
+
+    @Test
+    fun authenticatedWebRemixSabrSupportsUploadsButLeavesLiveUnmeasured() {
+        val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_REMIX_SABR"))
+
+        assertEquals(CapabilitySupport.SUPPORTED, manifest.content.uploads)
+        assertEquals(CapabilitySupport.UNKNOWN, manifest.content.live)
     }
 }

@@ -19,10 +19,10 @@ class PlaybackClientBenchmarkPlanTest {
 
     @Test
     fun selectionRoundTripUsesCatalogOrderAndDropsUnknownIds() {
-        val selection = parsePlaybackClientBenchmarkSelection("VISIONOS_SABR,unknown,WEB_REMIX,VISIONOS_SABR")
+        val selection = parsePlaybackClientBenchmarkSelection("ANDROID_VR_SABR,unknown,WEB_REMIX,ANDROID_VR_SABR")
 
-        assertEquals(setOf("VISIONOS_SABR", "WEB_REMIX"), selection)
-        assertEquals("WEB_REMIX,VISIONOS_SABR", serializePlaybackClientBenchmarkSelection(selection))
+        assertEquals(setOf("ANDROID_VR_SABR", "WEB_REMIX"), selection)
+        assertEquals("WEB_REMIX,ANDROID_VR_SABR", serializePlaybackClientBenchmarkSelection(selection))
         assertEquals(6, playbackClientBenchmarkCaseCount(selection))
         assertEquals(4, playbackClientBenchmarkNotTestedCaseCount(totalCases = 6, completedCases = 2))
         assertEquals(0, playbackClientBenchmarkNotTestedCaseCount(totalCases = 6, completedCases = 8))
@@ -41,7 +41,7 @@ class PlaybackClientBenchmarkPlanTest {
     fun resultPassesOnlyAfterEveryStageWithoutObservedFailures() {
         val clean =
             PlaybackClientBenchmarkResult(
-                clientId = "VISIONOS_SABR",
+                clientId = "ANDROID_VR_SABR",
                 videoId = "p44RM_ZQGgE",
                 ready = true,
                 playedFor70Seconds = true,

@@ -31,15 +31,9 @@ class SignedOutPlaybackProbePlanTest {
     }
 
     @Test
-    fun neverSubstitutesWebTokensForNativeAttestation() {
-        assertEquals(
-            SignedOutTokenStrategy.UNAVAILABLE_REQUIRED_PROVIDER,
-            plan("ANDROID_SABR").tokenStrategy,
-        )
-        assertEquals(
-            SignedOutTokenStrategy.UNAVAILABLE_REQUIRED_PROVIDER,
-            plan("IOS_SABR").tokenStrategy,
-        )
+    fun disabledNativeAttestationProfilesAreNotPlanned() {
+        assertTrue(plans.none { it.manifest.id == "ANDROID_SABR" })
+        assertTrue(plans.none { it.manifest.id == "IOS_SABR" })
         assertEquals(
             SignedOutTokenStrategy.TOKENLESS,
             plan("ANDROID_VR_SABR").tokenStrategy,
@@ -52,11 +46,6 @@ class SignedOutPlaybackProbePlanTest {
         assertEquals(SignedOutTokenStrategy.REQUIRED, simply.tokenStrategy)
         assertEquals(PoTokenBinding.VISITOR_DATA, simply.playerBinding)
         assertEquals(PoTokenBinding.VIDEO_ID, simply.gvsBinding)
-
-        val tv = plan("TVHTML5_SABR")
-        assertEquals(SignedOutTokenStrategy.OPTIONAL_FALLBACK, tv.tokenStrategy)
-        assertEquals(null, tv.playerBinding)
-        assertEquals(PoTokenBinding.VIDEO_ID, tv.gvsBinding)
     }
 
     private fun plan(id: String): SignedOutClientProbePlan = plans.single { it.manifest.id == id }

@@ -309,7 +309,7 @@ class InnerTubeExtractorTest {
         }
 
     @Test
-    fun brokenManualEmbeddedProfileUsesEmbeddedConfig() =
+    fun manualEmbeddedProfileUsesEmbeddedConfig() =
         runBlocking {
             val requestedClientIds = mutableListOf<String?>()
             val httpClient =
@@ -344,14 +344,14 @@ class InnerTubeExtractorTest {
             val stream =
                 extractor.extract(
                     videoId = "embedded-video",
-                    hints = ContentHints(playbackClientOverrideId = "TVHTML5_SIMPLY_EMBEDDED_PLAYER"),
+                    hints = ContentHints(playbackClientOverrideId = "WEB_EMBEDDED_PLAYER"),
                     excludedClients = emptySet(),
                     audioQuality = AudioQuality.AUTO,
                 )
 
             assertNotNull(stream)
-            assertEquals("TVHTML5_SIMPLY_EMBEDDED_PLAYER__po", stream.profileId)
-            assertEquals(YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER.clientId, requestedClientIds.single())
+            assertEquals("WEB_EMBEDDED_PLAYER__nopo", stream.profileId)
+            assertEquals(YouTubeClient.WEB_EMBEDDED_PLAYER.clientId, requestedClientIds.single())
             assertEquals(1, configParser.embeddedCalls)
             assertEquals(0, configParser.regularCalls)
             httpClient.close()
