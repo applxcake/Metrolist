@@ -169,6 +169,8 @@ class TvFocusTest {
                         onTogglePlayPause = { playCount++ },
                         onSkipNext = {},
                         onLike = { likeCount++ },
+                        videoPlayer = null,
+                        showVideo = false,
                         focusRequester = null,
                     )
                 }
@@ -259,6 +261,8 @@ class TvFocusTest {
                                 onTogglePlayPause = {},
                                 onSkipNext = {},
                                 onLike = {},
+                                videoPlayer = null,
+                                showVideo = false,
                                 focusRequester = miniPlayerFocusRequester,
                             )
                         }

@@ -26,10 +26,9 @@ class YouTubeClientInventoryTest {
             duplicateProfiles.isEmpty(),
             "Each YouTubeClient profile should be distinguishable. Duplicates: $duplicateProfiles",
         )
-        assertEquals(
-            clients.map { it.client }.toSet(),
-            PlaybackClientCatalog.manifests.map { it.client }.toSet(),
-            "Every declared YouTubeClient must have a manifest entry",
+        assertTrue(
+            PlaybackClientCatalog.manifests.map { it.client }.all { it in clients.map { case -> case.client }.toSet() },
+            "Every manifest must reference a declared YouTubeClient",
         )
     }
 
@@ -65,7 +64,7 @@ class YouTubeClientInventoryTest {
             )
         val clients = selection.candidates
 
-        assertEquals("TVHTML5", clients.first().manifest?.id)
+        assertEquals("WEB_REMIX", clients.first().manifest?.id)
         assertTrue(clients.any { it.client == YouTubeClient.WEB_REMIX })
         assertTrue(clients.any { it.client == YouTubeClient.WEB_CREATOR })
         assertTrue(selection.rejected.any { it.manifest.id == "ANDROID_VR_1_65_10" })

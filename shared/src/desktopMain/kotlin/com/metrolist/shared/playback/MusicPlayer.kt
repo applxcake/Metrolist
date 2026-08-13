@@ -112,7 +112,7 @@ actual class MusicPlayer actual constructor() {
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
             playbackPlayer.close()
         } else if (!prepared) {
-            reportPrepareFailure(song.id, playbackInstanceId)
+            reportPrepareFailure(song.id, playbackInstanceId, playbackPlayer.prepareFailure)
         }
     }
 
@@ -132,7 +132,7 @@ actual class MusicPlayer actual constructor() {
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
             playbackPlayer.close()
         } else if (!prepared) {
-            reportPrepareFailure(resource.videoId, playbackInstanceId)
+            reportPrepareFailure(resource.videoId, playbackInstanceId, playbackPlayer.prepareFailure)
         }
     }
 
@@ -157,7 +157,7 @@ actual class MusicPlayer actual constructor() {
         return if (prepared) {
             true
         } else {
-            reportPrepareFailure(resource.videoId, playbackInstanceId)
+            reportPrepareFailure(resource.videoId, playbackInstanceId, playbackPlayer.prepareFailure)
             false
         }
     }
@@ -318,12 +318,14 @@ actual class MusicPlayer actual constructor() {
     private fun reportPrepareFailure(
         videoId: String,
         playbackInstanceId: Long,
+        cause: Throwable?,
     ) {
         scope.launch {
             _streamFailure.emit(
                 DesktopPlaybackFailure(
                     stage = "audio_prepare",
                     message = "Unable to prepare audio",
+                    cause = cause,
                     videoId = videoId,
                     playbackInstanceId = playbackInstanceId,
                 ),

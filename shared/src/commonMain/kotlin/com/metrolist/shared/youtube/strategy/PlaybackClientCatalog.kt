@@ -92,7 +92,7 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.VISIONOS,
                 displayName = "visionOS 1.02",
                 lifecycle = ClientLifecycle.UNRELEASED,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content =
                     ClientContentCapabilities(
@@ -105,8 +105,9 @@ object PlaybackClientCatalog {
                 priority = 100,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Passed normal playback with backward and forward seeks. Internal/unreleased; made-for-kids " +
-                        "and age-restricted media were rejected.",
+                    "Passed normal playback with backward and forward seeks on an authenticated device, but clean " +
+                        "Android sessions can stall before receiving media. Internal/unreleased; made-for-kids and " +
+                        "age-restricted media were rejected.",
             ),
             manifest(
                 id = "ANDROID_VR_1_65_10",

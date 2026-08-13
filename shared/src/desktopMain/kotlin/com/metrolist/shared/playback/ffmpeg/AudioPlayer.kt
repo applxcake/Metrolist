@@ -38,8 +38,14 @@ class AudioPlayer(
     private var currentVolume = 1.0f
     private val playbackFailed = AtomicBoolean(false)
 
+    @Volatile
+    private var lastPrepareFailure: Throwable? = null
+
     internal val hasFailed: Boolean
         get() = playbackFailed.get()
+
+    internal val prepareFailure: Throwable?
+        get() = lastPrepareFailure
 
     fun loadFile(
         path: String,
@@ -77,6 +83,7 @@ class AudioPlayer(
     ): Boolean {
         close()
         playbackFailed.set(false)
+        lastPrepareFailure = null
         var candidateDecoder: AudioDecoder? = null
         var candidateRenderer: AudioRenderer? = null
         return try {
@@ -88,10 +95,11 @@ class AudioPlayer(
             isPaused = startPaused
             isRunning = false
             true
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             runCatching { candidateRenderer?.close() }
             runCatching { candidateDecoder?.close() }
             isRunning = false
+            lastPrepareFailure = error
             false
         }
     }

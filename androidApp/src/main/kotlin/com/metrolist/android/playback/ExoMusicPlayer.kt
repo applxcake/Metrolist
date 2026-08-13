@@ -62,6 +62,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
@@ -130,6 +131,26 @@ internal fun playbackTargetMatches(
     actualIndex == expected.index &&
         actualResourceKey == expected.resourceKey &&
         songIdAtIndex == expectedSongId
+
+internal fun isUnresolvedPlaybackUri(uriScheme: String?): Boolean = uriScheme == "metrolist"
+
+internal data class QueueTimelineItem(
+    val mediaId: String,
+    val resourceKey: String?,
+)
+
+internal fun synchronizeQueueSongsById(
+    currentSongs: List<SongItem>,
+    externalSongsByResourceKey: Map<String, SongItem>,
+    timelineItems: List<QueueTimelineItem>,
+): List<SongItem>? {
+    val currentSongsById = currentSongs.groupByTo(HashMap(), SongItem::id).mapValues { (_, songs) -> ArrayDeque(songs) }
+    return timelineItems.map { item ->
+        item.resourceKey?.let(externalSongsByResourceKey::get)
+            ?: currentSongsById[item.mediaId]?.removeFirstOrNull()
+            ?: return null
+    }
+}
 
 @OptIn(ExperimentalSabrApi::class)
 @UnstableApi
@@ -206,7 +227,7 @@ class ExoMusicPlayer {
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
     private val resourcesByKey = ConcurrentHashMap<String, PlaybackResource>()
     private val nextResourceKey = AtomicLong()
-    private val knownSongsByVideoId = ConcurrentHashMap<String, SongItem>()
+    private val pendingExternalQueueSongsByResourceKey = ConcurrentHashMap<String, SongItem>()
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
     private var queueListenerAdded = false
@@ -258,7 +279,12 @@ class ExoMusicPlayer {
             DataSource.Factory {
                 val httpDataSource = defaultHttpDataSourceFactory.createDataSource()
                 object : DataSource by httpDataSource {
-                    override fun open(dataSpec: DataSpec): Long = httpDataSource.open(dataSpec)
+                    override fun open(dataSpec: DataSpec): Long {
+                        if (isUnresolvedPlaybackUri(dataSpec.uri.scheme)) {
+                            throw IOException("Unresolved playback queue item reached the HTTP data source")
+                        }
+                        return httpDataSource.open(dataSpec)
+                    }
                 }
             }
 
@@ -625,7 +651,6 @@ class ExoMusicPlayer {
         _effectiveArtworkSongId = null
         _currentSong.value = song
         _songQueue.value = listOf(song)
-        knownSongsByVideoId[song.id] = song
         exoPlayer?.let(::ensureQueueListener)
 
         exoPlayer?.let { player ->
@@ -668,15 +693,21 @@ class ExoMusicPlayer {
     ) {
         if (songs.isEmpty()) return
         _songQueue.value = songs
-        songs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = songs.getOrNull(startIndex)
         exoPlayer?.let(::ensureQueueListener)
     }
 
-    fun rememberExternalQueueSongs(songs: List<SongItem>) {
-        songs.forEach { knownSongsByVideoId[it.id] = it }
+    fun rememberExternalQueueSongs(
+        songs: List<SongItem>,
+        items: List<MediaItem>,
+    ) {
+        songs.zip(items).forEach { (song, item) ->
+            playbackResourceKey(item.localConfiguration?.uri?.toString())?.let { resourceKey ->
+                pendingExternalQueueSongsByResourceKey[resourceKey] = song
+            }
+        }
     }
 
     fun showPendingPlayback(
@@ -685,7 +716,6 @@ class ExoMusicPlayer {
     ) {
         if (songs.isEmpty()) return
         _songQueue.value = songs
-        songs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))
@@ -706,7 +736,6 @@ class ExoMusicPlayer {
         val updated = current.copy(duration = (resolvedDurationMs + 500L) / 1_000L)
         val songs = _songQueue.value.toMutableList()
         songs[index] = updated
-        knownSongsByVideoId[updated.id] = updated
         _songQueue.value = songs
         if (_currentSong.value?.id == updated.id) _currentSong.value = updated
     }
@@ -743,7 +772,7 @@ class ExoMusicPlayer {
         _duration.value = 0L
         _currentPlaybackResource.value = null
         PlaybackErrorReporter.clearActivePlayback()
-        knownSongsByVideoId.clear()
+        pendingExternalQueueSongsByResourceKey.clear()
         lastResolvedRangeHeader = null
         lastRangeRecoveryKey = null
     }
@@ -916,6 +945,7 @@ class ExoMusicPlayer {
         outgoing?.release()
         primary?.release()
         resourcesByKey.clear()
+        pendingExternalQueueSongsByResourceKey.clear()
         queueListenerAdded = false
     }
 
@@ -934,7 +964,6 @@ class ExoMusicPlayer {
         val adjustedStart = startIndex.coerceAtMost(queueSongs.lastIndex)
 
         _songQueue.value = queueSongs
-        queueSongs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = queueSongs.getOrNull(adjustedStart)
@@ -967,7 +996,6 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItem(item)
             mutableSongs.add(song)
         }
-        knownSongsByVideoId[song.id] = song
         _songQueue.value = mutableSongs
     }
 
@@ -993,7 +1021,6 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItems(cappedItems)
             mutableSongs.addAll(cappedSongs)
         }
-        cappedSongs.forEach { knownSongsByVideoId[it.id] = it }
         _songQueue.value = mutableSongs
     }
 
@@ -1029,15 +1056,27 @@ class ExoMusicPlayer {
                     timeline: Timeline,
                     reason: Int,
                 ) {
-                    val synchronizedSongs =
-                        (0 until timeline.windowCount).mapNotNull { index ->
-                            val mediaId = player.getMediaItemAt(index).mediaId
-                            knownSongsByVideoId[mediaId] ?: _songQueue.value.firstOrNull { it.id == mediaId }
+                    if (pendingExternalQueueSongsByResourceKey.isEmpty()) return
+                    val externalSongsByResourceKey = pendingExternalQueueSongsByResourceKey.toMap()
+                    val timelineItems =
+                        List(timeline.windowCount) { index ->
+                            val item = player.getMediaItemAt(index)
+                            QueueTimelineItem(
+                                mediaId = item.mediaId,
+                                resourceKey = playbackResourceKey(item.localConfiguration?.uri?.toString()),
+                            )
                         }
-                    if (synchronizedSongs.size == timeline.windowCount) {
-                        _songQueue.value = synchronizedSongs
-                        syncCurrentSongFromPlayer()
+                    val synchronizedSongs =
+                        synchronizeQueueSongsById(
+                            currentSongs = _songQueue.value,
+                            externalSongsByResourceKey = externalSongsByResourceKey,
+                            timelineItems = timelineItems,
+                        ) ?: return
+                    _songQueue.value = synchronizedSongs
+                    externalSongsByResourceKey.forEach { (resourceKey, song) ->
+                        pendingExternalQueueSongsByResourceKey.remove(resourceKey, song)
                     }
+                    syncCurrentSongFromPlayer()
                 }
             },
         )
@@ -1048,7 +1087,7 @@ class ExoMusicPlayer {
         playbackGeneration++
         exoPlayer?.clearMediaItems()
         _songQueue.value = emptyList()
-        knownSongsByVideoId.clear()
+        pendingExternalQueueSongsByResourceKey.clear()
         _currentPlaybackResource.value = null
         PlaybackErrorReporter.clearActivePlayback()
     }
@@ -1090,7 +1129,6 @@ class ExoMusicPlayer {
         if (crossfadeQueueMutationTouchesActivePair(index, activeCrossfadeIncomingIndex)) {
             cancelCrossfade("queue replacement at active pair index=$index")
         }
-        knownSongsByVideoId[song.id] = song
         exoPlayer?.replaceMediaItem(index, item)
         if (index == exoPlayer?.currentMediaItemIndex) {
             _currentPlaybackResource.value = resourceForMediaItem(item)

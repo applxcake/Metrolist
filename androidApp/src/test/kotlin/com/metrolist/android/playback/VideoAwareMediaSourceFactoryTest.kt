@@ -41,6 +41,14 @@ class VideoAwareMediaSourceFactoryTest {
         assertFalse(shouldCacheVideoRequest("metrolist", configuredCacheLimitMb = 512, currentCacheLimitMb = 512))
     }
 
+    @Test
+    fun recognizesOnlyUnresolvedQueueUris() {
+        assertTrue(isUnresolvedPlaybackUri("metrolist"))
+        assertFalse(isUnresolvedPlaybackUri("metrolistvideo"))
+        assertFalse(isUnresolvedPlaybackUri("https"))
+        assertFalse(isUnresolvedPlaybackUri(null))
+    }
+
     private fun resource(
         url: String = "https://example.test/audio",
         videoUrl: String? = null,

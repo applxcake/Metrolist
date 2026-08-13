@@ -144,14 +144,15 @@ class PlaybackClientCatalogTest {
         assertTrue(sabrManifests.all { it.selectionMode == ClientSelectionMode.AUTOMATIC })
 
         val candidates =
-            ContentAwareFallbackStrategy().selectClients(
-                ClientSelectionRequest(
-                    hints = ContentHints(),
-                    authenticated = true,
-                    availablePoTokenProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
-                    webViewAvailable = true,
-                ),
-            ).candidates
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = ContentHints(),
+                        authenticated = true,
+                        availablePoTokenProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                        webViewAvailable = true,
+                    ),
+                ).candidates
         val firstSabr = candidates.indexOfFirst { it.client.useSabr }
 
         assertTrue(firstSabr > 0)
@@ -370,7 +371,7 @@ class PlaybackClientCatalogTest {
             )
         val ids = selection.candidates.mapNotNull { it.manifest?.id }
 
-        assertTrue("VISIONOS" in ids)
+        assertFalse("VISIONOS" in ids)
         assertTrue("ANDROID_VR_1_65_10" in ids)
         assertFalse("TVHTML5" in ids)
         assertTrue("TVHTML5_DOWNGRADED" in ids)
@@ -503,7 +504,6 @@ class PlaybackClientCatalogTest {
     fun productionAndProbeInventoryMatchesLiveEvidence() {
         assertEquals(
             setOf(
-                "VISIONOS",
                 "ANDROID_VR_1_65_10",
                 "ANDROID_VR_1_43_32",
                 "TVHTML5_DOWNGRADED",
@@ -524,6 +524,7 @@ class PlaybackClientCatalogTest {
             setOf(
                 "WEB_EMBEDDED_PLAYER",
                 "MWEB",
+                "VISIONOS",
             ),
             PlaybackClientCatalog.manifests
                 .filter { it.selectionMode == ClientSelectionMode.PROBE_ONLY }

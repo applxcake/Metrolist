@@ -5,6 +5,7 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AudioPlayerTest {
@@ -34,6 +35,7 @@ class AudioPlayerTest {
         assertFalse(player.prepareFile("/path/that/does/not/exist.wav", startPaused = true))
         assertFalse(player.isPrepared)
         assertFalse(player.workersActive)
+        assertNotNull(player.prepareFailure)
     }
 
     private fun silentWav(

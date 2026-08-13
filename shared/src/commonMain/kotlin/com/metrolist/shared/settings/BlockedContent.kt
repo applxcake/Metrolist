@@ -76,20 +76,7 @@ object BlockedContent {
 
     fun isArtistBlocked(artistId: String?): Boolean = !artistId.isNullOrBlank() && artistId in artistIds()
 
-    fun isBlocked(song: SongItem): Boolean =
-        isSongBlocked(song.id) ||
-            song.artists.any { artist -> isArtistBlocked(artist.id) } ||
-            (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && song.isExplicit) ||
-            (Settings.shared.explicitOnly && !song.isExplicit) ||
-            (Settings.shared.hideVideoSongs && song.isVideoSong) ||
-            (Settings.shared.hideNonMusicalVideos && song.isNonMusicalVideo) ||
-            (Settings.shared.hidePodcasts && song.isPodcast) ||
-            (
-                Settings.shared.hideShortSongs &&
-                    song.duration?.let { duration ->
-                        duration > 0L && duration < Settings.shared.minimumSongDurationSeconds.toLong()
-                    } == true
-            ) || AiSlopBlocklist.matches(song)
+    fun isBlocked(song: SongItem): Boolean = snapshot().isBlocked(song)
 
     fun isBlocked(item: YTItem): Boolean =
         when (item) {
@@ -113,7 +100,10 @@ object BlockedContent {
             }
         }
 
-    fun filterSongs(songs: List<SongItem>): List<SongItem> = songs.filterNot(::isBlocked)
+    fun filterSongs(songs: List<SongItem>): List<SongItem> {
+        val snapshot = snapshot()
+        return songs.filterNot(snapshot::isBlocked)
+    }
 
     fun filterItems(items: List<YTItem>): List<YTItem> = items.filterNot(::isBlocked)
 
@@ -208,6 +198,48 @@ object BlockedContent {
         Settings.shared.blockedArtistIds = distinct.joinToString(",") { it.id }
         _version.value += 1
     }
+
+    fun snapshot(): SongBlockSnapshot =
+        SongBlockSnapshot(
+            songIds = songIds(),
+            artistIds = artistIds(),
+            explicitOnly = Settings.shared.explicitOnly,
+            hideExplicit = Settings.shared.hideExplicit,
+            hideVideoSongs = Settings.shared.hideVideoSongs,
+            hideNonMusicalVideos = Settings.shared.hideNonMusicalVideos,
+            hidePodcasts = Settings.shared.hidePodcasts,
+            hideShortSongs = Settings.shared.hideShortSongs,
+            minimumSongDurationSeconds = Settings.shared.minimumSongDurationSeconds.toLong(),
+            aiSlopBlocklist = AiSlopBlocklist.snapshot(),
+        )
+}
+
+class SongBlockSnapshot internal constructor(
+    private val songIds: Set<String>,
+    private val artistIds: Set<String>,
+    private val explicitOnly: Boolean,
+    private val hideExplicit: Boolean,
+    private val hideVideoSongs: Boolean,
+    private val hideNonMusicalVideos: Boolean,
+    private val hidePodcasts: Boolean,
+    private val hideShortSongs: Boolean,
+    private val minimumSongDurationSeconds: Long,
+    private val aiSlopBlocklist: AiSlopBlockSnapshot,
+) {
+    fun isBlocked(song: SongItem): Boolean =
+        song.id in songIds ||
+            song.artists.any { artist -> artist.id?.let(artistIds::contains) == true } ||
+            (!explicitOnly && hideExplicit && song.isExplicit) ||
+            (explicitOnly && !song.isExplicit) ||
+            (hideVideoSongs && song.isVideoSong) ||
+            (hideNonMusicalVideos && song.isNonMusicalVideo) ||
+            (hidePodcasts && song.isPodcast) ||
+            (
+                hideShortSongs &&
+                    song.duration?.let { duration ->
+                        duration > 0L && duration < minimumSongDurationSeconds
+                    } == true
+            ) || aiSlopBlocklist.matches(song)
 }
 
 @Serializable

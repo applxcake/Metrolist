@@ -52,6 +52,12 @@ object AiSlopBlocklist {
         }
     }
 
+    internal fun snapshot(): AiSlopBlockSnapshot =
+        AiSlopBlockSnapshot(
+            enabled = Settings.shared.blockAiSlopArtists,
+            entries = entries,
+        )
+
     private fun matches(
         channelId: String?,
         name: String?,
@@ -68,4 +74,20 @@ object AiSlopBlocklist {
     internal fun replaceForTest(values: Set<String>) {
         entries = values.map(String::lowercase).toSet()
     }
+}
+
+internal class AiSlopBlockSnapshot(
+    private val enabled: Boolean,
+    private val entries: Set<String>,
+) {
+    fun matches(song: SongItem): Boolean =
+        enabled &&
+            entries.isNotEmpty() &&
+            song.artists.any { artist ->
+                artist.id?.lowercase() in entries ||
+                    artist.name
+                        .trim()
+                        .lowercase()
+                        .let { "@$it" } in entries
+            }
 }

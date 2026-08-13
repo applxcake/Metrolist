@@ -130,8 +130,8 @@ data class YouTubeClient(
 
         /**
          * Internal YT client for an unreleased YT client. May stop working at any time.
-         * Currently, kept first in normal playback because it returns direct audio URLs quickly.
-         * Validated for normal content. Current explicit and kids probes are rejected.
+         * Retained for explicit probing because it can return direct audio URLs quickly.
+         * Clean Android sessions may stall, and current explicit and kids probes are rejected.
          */
         val VISIONOS =
             YouTubeClient(

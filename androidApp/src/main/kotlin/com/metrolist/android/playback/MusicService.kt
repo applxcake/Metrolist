@@ -122,6 +122,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -174,6 +175,7 @@ class MusicService :
         private const val PLAYBACK_CLIENT_BENCHMARK_TAG = "PlaybackClientBenchmark"
         private const val NOTIFICATION_ID = 1
         private const val QUEUE_APPEND_BATCH_SIZE = 8
+        private const val RESTORE_QUEUE_APPEND_BATCH_SIZE = 256
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
         private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
         private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
@@ -239,6 +241,7 @@ class MusicService :
     private var recommendationPrefetchJob: Job? = null
     private var endOfQueueRecoveryJob: Job? = null
     private var sessionSkipJob: Job? = null
+    private var currentQueueResolutionJob: Job? = null
     private var playbackPersistenceJob: Job? = null
     private var playbackCacheJob: Job? = null
     private var youtubeHistoryRegistrationJob: Job? = null
@@ -256,6 +259,7 @@ class MusicService :
     private var recommendationCursor = 0
     private var recommendationSeedSongId: String? = null
     private var queueSessionId = 0L
+    private var queuePlaceholderId = 0L
     private var mediaSessionQueueRequestId = 0L
     private var isPopulatingInitialQueue = false
     private var isFiniteQueue = false
@@ -1536,7 +1540,10 @@ class MusicService :
                 prepared += song to buildStreamMediaItem(song, resource)
             }
         }
-        player.rememberExternalQueueSongs(prepared.map { it.first })
+        player.rememberExternalQueueSongs(
+            songs = prepared.map { it.first },
+            items = prepared.map { it.second },
+        )
         prepared.forEach { registerQueuedSong(it.first.id) }
         return prepared.map { it.second }
     }
@@ -3208,7 +3215,7 @@ class MusicService :
         return null
     }
 
-    private fun appendRemainingQueueItems(
+    private suspend fun appendRemainingQueueItems(
         songs: List<SongItem>,
         seedOriginalIndex: Int,
         queueStartTimeMs: Long,
@@ -3225,37 +3232,35 @@ class MusicService :
             return
         }
 
+        val blockSnapshot = BlockedContent.snapshot()
         var appendedCount = 0
-        val pendingItems = mutableListOf<MediaItem>()
-        val pendingSongs = mutableListOf<SongItem>()
-
-        fun flushPending() {
-            if (pendingItems.isEmpty()) return
-            player.addToQueue(
-                items = pendingItems.toList(),
-                songs = pendingSongs.toList(),
-            )
-            pendingItems.clear()
-            pendingSongs.clear()
-        }
-
+        var batch = ArrayList<SongItem>(RESTORE_QUEUE_APPEND_BATCH_SIZE)
         for (offset in 1 until songs.size) {
             if (sessionId != queueSessionId) return
-            val index = (seedOriginalIndex + offset) % songs.size
-            val song = songs[index]
-            if (isSongBlocked(song)) {
+            val song = songs[(seedOriginalIndex + offset) % songs.size]
+            if (blockSnapshot.isBlocked(song)) {
                 Timber.tag(TAG).d("playQueue append skip songId=%s reason=blocked", song.id)
                 continue
             }
-            pendingItems += buildQueuePlaceholderMediaItem(song)
-            pendingSongs += song
-            registerQueuedSong(song.id)
-            appendedCount += 1
-            if (pendingItems.size >= QUEUE_APPEND_BATCH_SIZE) {
-                flushPending()
-            }
+            batch += song
+            if (batch.size < RESTORE_QUEUE_APPEND_BATCH_SIZE) continue
+            player.addToQueue(
+                items = batch.map(::buildQueuePlaceholderMediaItem),
+                songs = batch,
+            )
+            batch.forEach { registerQueuedSong(it.id) }
+            appendedCount += batch.size
+            batch = ArrayList(RESTORE_QUEUE_APPEND_BATCH_SIZE)
+            yield()
         }
-        flushPending()
+        if (batch.isNotEmpty() && sessionId == queueSessionId) {
+            player.addToQueue(
+                items = batch.map(::buildQueuePlaceholderMediaItem),
+                songs = batch,
+            )
+            batch.forEach { registerQueuedSong(it.id) }
+            appendedCount += batch.size
+        }
 
         Timber.tag(TAG).d(
             "playQueue append complete appended=%d/%d elapsed=%dms",
@@ -3368,6 +3373,7 @@ class MusicService :
                         exoPlayer.mediaItemCount,
                     )
                     handleVideoModeMediaTransition(mediaItem?.mediaId)
+                    resolveCurrentQueuePlaceholder(mediaItem)
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         player.currentSong.value?.let(scrobbleManager::onPlaybackInstanceStart)
                     }
@@ -3461,6 +3467,44 @@ class MusicService :
             }
         }
         triggerQueuePrefetch(reason)
+    }
+
+    private fun resolveCurrentQueuePlaceholder(mediaItem: MediaItem?) {
+        val currentItem = mediaItem ?: return
+        if (!isUnresolvedPlaybackUri(currentItem.localConfiguration?.uri?.scheme)) return
+        val placeholderUri = currentItem.localConfiguration?.uri ?: return
+        val exoPlayer = player.exoPlayerInstance ?: return
+        val index = exoPlayer.currentMediaItemIndex
+        val mediaId = currentItem.mediaId
+        if (index !in 0 until exoPlayer.mediaItemCount) return
+
+        currentQueueResolutionJob?.cancel()
+        val sessionId = queueSessionId
+        val shouldResume = exoPlayer.playWhenReady
+        currentQueueResolutionJob =
+            serviceScope.launch {
+                val resolved = ensureQueueItemResolved(index, showError = true)
+                val activePlayer = player.exoPlayerInstance ?: return@launch
+                if (
+                    sessionId != queueSessionId ||
+                    activePlayer.currentMediaItemIndex != index ||
+                    activePlayer.currentMediaItem?.mediaId != mediaId ||
+                    (!resolved && activePlayer.currentMediaItem?.localConfiguration?.uri != placeholderUri)
+                ) {
+                    return@launch
+                }
+                if (resolved) {
+                    player.skipToQueueItem(index)
+                    activePlayer.prepare()
+                    if (shouldResume) player.resume()
+                } else if (Settings.shared.autoSkipNextOnError) {
+                    player.removeQueueItem(index)
+                    queuedSongIds.remove(mediaId)
+                    playFirstResolvableQueueItemFrom(index)
+                } else {
+                    player.pause()
+                }
+            }
     }
 
     private suspend fun persistCurrentEpisodePosition() {
@@ -3813,6 +3857,7 @@ class MusicService :
         recommendationPrefetchJob?.cancel()
         endOfQueueRecoveryJob?.cancel()
         sessionSkipJob?.cancel()
+        currentQueueResolutionJob?.cancel()
         playbackCacheJob?.cancel()
         manualVideoResolutionJob?.cancel()
         smartVideoUpgradeJob?.cancel()
@@ -4249,7 +4294,7 @@ class MusicService :
         MediaItem
             .Builder()
             .setMediaId(song.id)
-            .setUri("metrolist://${song.id}")
+            .setUri("metrolist://${song.id}/${++queuePlaceholderId}")
             .setMediaMetadata(song.toPlatformMediaMetadata())
             .build()
 
@@ -4258,6 +4303,7 @@ class MusicService :
         showError: Boolean,
     ): Boolean {
         val song = player.songQueue.value.getOrNull(index) ?: return false
+        val expectedMediaUri = player.getMediaItemAt(index)?.localConfiguration?.uri ?: return false
         if (isSongBlocked(song)) {
             Timber.tag(TAG).d("queue item resolve skip index=%d songId=%s reason=blocked", index, song.id)
             player.removeQueueItem(index)
@@ -4304,7 +4350,8 @@ class MusicService :
         if (player.songQueue.value
                 .getOrNull(index)
                 ?.id != song.id ||
-            player.getMediaItemAt(index)?.mediaId != song.id
+            player.getMediaItemAt(index)?.mediaId != song.id ||
+            player.getMediaItemAt(index)?.localConfiguration?.uri != expectedMediaUri
         ) {
             Timber.tag(TAG).d("discarding resolved resource after queue changed songId=%s index=%d", song.id, index)
             return false

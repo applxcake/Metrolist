@@ -38,9 +38,9 @@ class LiveInnerTubePlaybackConfigurationTest {
 
     @Test
     fun playbackClientFilterIsDedicatedAndValidated() {
-        withSystemProperty("innerTubePlaybackClientFilter", "VISIONOS_SABR,TVHTML5_SIMPLY_SABR") {
+        withSystemProperty("innerTubePlaybackClientFilter", "VISIONOS,TVHTML5_SIMPLY_SABR") {
             assertEquals(
-                setOf("VISIONOS_SABR", "TVHTML5_SIMPLY_SABR"),
+                setOf("VISIONOS", "TVHTML5_SIMPLY_SABR"),
                 LiveInnerTubeSuite.playbackClientFilterIds(),
             )
         }
