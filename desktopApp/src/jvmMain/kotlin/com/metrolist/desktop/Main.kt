@@ -440,38 +440,6 @@ fun WindowScope.App(
     }
 }
 
-private fun saveWindowState(
-    state: WindowState,
-    placementBeforeFullscreen: WindowPlacement? = null,
-) {
-    val placement =
-        if (state.placement == WindowPlacement.Fullscreen) {
-            placementBeforeFullscreen ?: WindowPlacement.Floating
-        } else {
-            state.placement
-        }
-    Settings.shared.windowPlacement = placement.name
-
-    if (state.placement == WindowPlacement.Floating && state.position is WindowPosition.Absolute) {
-        Settings.shared.windowX =
-            state.position.x.value
-                .toInt()
-        Settings.shared.windowY =
-            state.position.y.value
-                .toInt()
-        if (state.size.width.value >= 800) {
-            Settings.shared.savedWidth =
-                state.size.width.value
-                    .toInt()
-        }
-        if (state.size.height.value >= 600) {
-            Settings.shared.savedHeight =
-                state.size.height.value
-                    .toInt()
-        }
-    }
-}
-
 private fun Color.toAwtColor(): AwtColor = AwtColor(red, green, blue, alpha)
 
 private val isShuttingDown = AtomicBoolean(false)
@@ -513,12 +481,9 @@ private fun startupRuntimeAvailable(): Boolean {
 }
 
 private fun shutdownApp(
-    windowState: WindowState?,
-    placementBeforeFullscreen: WindowPlacement? = null,
     onComplete: () -> Unit,
 ) {
     if (!isShuttingDown.compareAndSet(false, true)) return
-    if (windowState != null) saveWindowState(windowState, placementBeforeFullscreen)
     persistDesktopLayoutState()
     shutdownScope.launch {
         try {
@@ -548,7 +513,9 @@ private fun installGracefulShutdownSignals() {
             AppLogger.info("Main", "Received ${signal.name} signal, shutting down")
             if (isShuttingDown.compareAndSet(false, true)) {
                 Thread({
-                    runCatching { shutdownApp(null, null) { exitProcess(0) } }
+                    runCatching {
+                shutdownApp { exitProcess(0) }
+            }
                     // Guarantee termination even if the shutdown path stalls.
                     Thread.sleep(2000)
                     exitProcess(0)
@@ -596,7 +563,7 @@ fun main() {
         MprisManager.initialize()
         MprisManager.onQuit = {
             AppLogger.info("Main", "MPRIS quit requested, shutting down")
-            shutdownApp(null, onComplete = { exitProcess(0) })
+            shutdownApp { exitProcess(0) }
         }
     }
 
@@ -740,48 +707,16 @@ fun main() {
     }
 
     application {
-        val savedX = Settings.shared.windowX
-        val savedY = Settings.shared.windowY
-        val savedWidth = maxOf(1024, Settings.shared.savedWidth)
-        val savedHeight = maxOf(680, Settings.shared.savedHeight)
+        val savedWidth = 1200
+        val savedHeight = 800
 
-        val targetScreenBounds: Rectangle? =
-            try {
-                val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                val screens = ge.screenDevices
-                var bounds: Rectangle? = null
-                for (screen in screens) {
-                    val b = screen.defaultConfiguration.bounds
-                    if (b.contains(savedX, savedY)) {
-                        bounds = b
-                        break
-                    }
-                }
-                bounds
-            } catch (_: Exception) {
-                null
-            }
-
-        val finalX = targetScreenBounds?.let { savedX } ?: 100
-        val finalY = targetScreenBounds?.let { savedY } ?: 100
-
-        val windowPlacement =
-            when (Settings.shared.windowPlacement) {
-                WindowPlacement.Floating.name -> WindowPlacement.Floating
-                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
-                else -> WindowPlacement.Maximized
-            }
-        UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
+        val windowPlacement = WindowPlacement.Floating
+        UiState.isMaximized = false
 
         val windowState =
             rememberWindowState(
                 placement = windowPlacement,
-                position =
-                    if (targetScreenBounds != null) {
-                        WindowPosition(finalX.dp, finalY.dp)
-                    } else {
-                        WindowPosition.PlatformDefault
-                    },
+                position = WindowPosition.PlatformDefault,
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
@@ -876,7 +811,7 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                shutdownApp { exitProcess(0) }
             },
             title = "Metrolist",
             state = windowState,
@@ -1018,14 +953,14 @@ fun main() {
 
             LaunchedEffect(window) {
                 ComposeTrayManager.initialize(windowState) {
-                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                    shutdownApp { exitProcess(0) }
                 }
             }
 
             LaunchedEffect(UiState.restartRequested) {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
-                    shutdownApp(windowState, lastNormalPlacement.value) {
+                    shutdownApp {
                         DesktopBackupRestoreManager
                             .restart()
                             .getOrElse { exitProcess(1) }
@@ -1036,13 +971,13 @@ fun main() {
             LaunchedEffect(UiState.updateManagerStarted) {
                 if (UiState.updateManagerStarted) {
                     AppLogger.info("Main", "Update manager started, shutting down")
-                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                    shutdownApp { exitProcess(0) }
                 }
             }
 
             fun onClose() {
                 AppLogger.info("Main", "Application shutting down")
-                shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                shutdownApp { exitProcess(0) }
             }
 
             val areWeInDarkMode = remember { mutableStateOf(false) }

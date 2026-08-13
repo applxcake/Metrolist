@@ -269,11 +269,6 @@ private fun migrateLegacyPreferences(
             "accountThumbnail",
             "themeMode",
             "appLayout",
-            "windowPlacement",
-            "windowX",
-            "windowY",
-            "savedWidth",
-            "savedHeight",
             "enableSystemWindowFrame",
             "enableHapticFeedback",
         )

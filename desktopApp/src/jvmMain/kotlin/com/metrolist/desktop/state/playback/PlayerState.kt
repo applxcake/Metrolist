@@ -20,6 +20,7 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
@@ -496,8 +497,8 @@ object PlayerState {
 
                     if (it.isVideoSong) {
                         scope.launch {
-                            val resolved = musicVideoResolver.resolveSong(it)
-                            if (resolved is MusicVideoResult.Found && currentTrack?.id == it.id) {
+                            val resolved = musicVideoResolver.resolveMusicTrack(it)
+                            if (resolved is MusicTrackResult.Found && currentTrack?.id == it.id) {
                                 val s = resolved.song
                                 currentTrack =
                                     currentTrack?.copy(
@@ -1414,7 +1415,7 @@ object PlayerState {
                     val videoHints = hints.copy(wantVideo = true)
                     resource =
                         runCatching {
-                            fetchPlaybackResource(resolved.song.id, videoHints, showError = false, song = song)
+                            fetchPlaybackResource(resolved.videoId, videoHints, showError = false, song = song)
                         }.getOrNull()
                 }
             }
