@@ -303,7 +303,7 @@ jobs:
           app="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
           test -d "$app"
           test -x "$app/Contents/MacOS/Metrolist"
-          lipo -verify_arch "$NATIVE_ARCH" "$app/Contents/MacOS/Metrolist"
+          lipo "$app/Contents/MacOS/Metrolist" -verify_arch "$NATIVE_ARCH"
 
       - name: Collect macOS DMG
         id: package
