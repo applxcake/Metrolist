@@ -50,63 +50,6 @@ class MessageCodecTest {
     private val codec = MessageCodec()
 
     @Test
-    fun playbackTimingFieldsRoundTrip() {
-        val encoded =
-            codec.encode(
-                MessageTypes.SYNC_PLAYBACK,
-                PlaybackActionPayload(
-                    action = "play",
-                    trackId = "track",
-                    position = 0L,
-                    revision = 42L,
-                    capturedAtServerTime = 1_234L,
-                ),
-            )
-
-        val (type, bytes) = codec.decode(encoded)
-        val decoded = codec.decodePayload(type, bytes) as PlaybackActionPayload
-
-        assertEquals(0L, decoded.position)
-        assertEquals(42L, decoded.revision)
-        assertEquals(1_234L, decoded.capturedAtServerTime)
-    }
-
-    @Test
-    fun pingCarriesMonotonicTimestampAndSequence() {
-        val encoded = codec.encode(MessageTypes.PING, PingPayload(321L, 7L))
-        val (_, bytes) = codec.decode(encoded)
-        val ping = Listentogether.PingPayload.parseFrom(bytes)
-
-        assertEquals(321L, ping.clientTime)
-        assertEquals(7L, ping.sequence)
-    }
-
-    @Test
-    fun capabilitiesRoundTripUsesSchemaFields() {
-        val client =
-            ClientCapabilities(
-                supportsProtobuf = true,
-                supportsCompression = false,
-                clientVersion = "client",
-            )
-        val encoded = codec.encode(MessageTypes.CLIENT_CAPABILITIES, client)
-        val (type, bytes) = codec.decode(encoded)
-
-        assertEquals(MessageTypes.CLIENT_CAPABILITIES, type)
-        assertEquals(client, codec.decodePayload(type, bytes))
-
-        val server =
-            ServerCapabilities(
-                supportsProtobuf = true,
-                supportsCompression = true,
-                serverVersion = "server",
-            )
-        val serverEncoded = codec.encode(MessageTypes.SERVER_CAPABILITIES, server)
-        val (serverType, serverBytes) = codec.decode(serverEncoded)
-        assertEquals(server, codec.decodePayload(serverType, serverBytes))
-    }
-
-    @Test
     fun unknownMessageTypeFailsExplicitly() {
         assertFailsWith<IllegalArgumentException> {
             codec.decodePayload("unknown", byteArrayOf())

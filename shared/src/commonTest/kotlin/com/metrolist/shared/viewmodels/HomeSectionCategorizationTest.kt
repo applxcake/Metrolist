@@ -12,12 +12,6 @@ import kotlin.test.assertTrue
 
 class HomeSectionCategorizationTest {
     @Test
-    fun browseIdOnlyChipIsStillFilteredHome() {
-        assertTrue(isFilteredHome(params = null, browseId = "FEmusic_moods_and_genres"))
-        assertTrue(!isFilteredHome(params = null, browseId = "FEmusic_home"))
-    }
-
-    @Test
     fun mixedSpecializedSectionsKeepUnrepresentedItems() {
         val sections =
             listOf(

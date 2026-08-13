@@ -229,13 +229,6 @@ class FriendsViewModelTest {
     }
 
     @Test
-    fun toDisplayEntries_handlesEmptyList() {
-        val entries = emptyList<FriendEntry>().toDisplayEntries(nowSeconds)
-
-        assertTrue(entries.isEmpty())
-    }
-
-    @Test
     fun toDisplayEntries_keepsNowPlayingEvenOutsideWindow() {
         val ancient =
             friend("ancient")

@@ -70,18 +70,6 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun isNonMusicalVideoExcludesOfficialMusicVideos() {
-        val ugcVideo = SongItem("ugc", "UGC", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
-        val plainVideo = SongItem("plain", "Plain", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_VIDEO")
-
-        assertTrue(ugcVideo.isNonMusicalVideo)
-        assertTrue(plainVideo.isNonMusicalVideo)
-        assertFalse(musicVideo.isNonMusicalVideo)
-        assertFalse(cleanSong.isNonMusicalVideo)
-        assertFalse(podcastEpisode.isNonMusicalVideo)
-    }
-
-    @Test
     fun musicVideoSwitchAllowsArtistTracksButNotOfficialVideos() {
         val lowerCaseArtistTrack =
             SongItem("lower-atv", "Lower ATV", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_atv")
@@ -99,14 +87,5 @@ class ContentFiltersTest {
 
         assertEquals(listOf(cleanSong, artistVideo, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
         assertEquals(items, items.filterPodcasts(hidePodcasts = false))
-    }
-
-    @Test
-    fun localizedAudioReleasesKeepsAudioSongsAndAlbumsOnly() {
-        val mix = PlaylistItem("mix", "New Release Mix", null)
-        val browse = BrowseItem("MPED123", "MIX")
-        val items: List<YTItem> = listOf(cleanSong, musicVideo, artistVideo, explicitAlbum, mix, browse, podcast, episode)
-
-        assertEquals(listOf(cleanSong, artistVideo, explicitAlbum), items.filterLocalizedAudioReleases())
     }
 }

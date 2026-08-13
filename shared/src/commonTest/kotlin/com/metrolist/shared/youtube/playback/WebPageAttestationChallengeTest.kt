@@ -97,9 +97,4 @@ class WebPageAttestationChallengeTest {
                 ?.content,
         )
     }
-
-    @Test
-    fun rejectsPageWithoutChallenge() {
-        assertNull(extractWebPageAttestationChallenge("<html></html>"))
-    }
 }

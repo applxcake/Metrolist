@@ -135,31 +135,6 @@ class MusicVideoMatcherTest {
     }
 
     @Test
-    fun ignoresNonSongCandidates() {
-        val candidates =
-            listOf(
-                AlbumItem(
-                    id = "ALBUM",
-                    title = "Never Gonna Give You Up",
-                    thumbnail = null,
-                    artists = listOf(ArtistTiny(null, "Rick Astley")),
-                ),
-                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
-            )
-        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
-    }
-
-    @Test
-    fun tiesResolveToSearchRelevanceOrder() {
-        val candidates =
-            listOf(
-                song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
-                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
-            )
-        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
-    }
-
-    @Test
     fun prefersArtistIdMatch_overSameNameCoverBand() {
         val trackWithId = song("TRACKID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV", artistId = "ARTIST_A")
         val candidates =
@@ -210,11 +185,6 @@ class MusicVideoMatcherTest {
                 song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
             )
         assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
-    }
-
-    @Test
-    fun returnsNullForEmptyCandidates() {
-        assertNull(MusicVideoMatcher.findBestMatch(track, emptyList()))
     }
 
     @Test

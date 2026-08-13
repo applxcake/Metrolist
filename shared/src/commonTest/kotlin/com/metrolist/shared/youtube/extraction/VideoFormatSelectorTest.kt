@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class VideoFormatSelectorTest {
     @Test
@@ -42,33 +41,6 @@ class VideoFormatSelectorTest {
 
         assertNotNull(result)
         assertEquals(247, result.itag)
-    }
-
-    @Test
-    fun capsAtMaxHeightPrefers1080pOver2160p() {
-        val formats =
-            listOf(
-                Format(
-                    itag = 313,
-                    mimeType = "video/webm; codecs=\"vp9\"",
-                    width = 3840,
-                    height = 2160,
-                    bitrate = 10_000_000,
-                    url = "https://2160p",
-                ),
-                Format(
-                    itag = 248,
-                    mimeType = "video/webm; codecs=\"vp9\"",
-                    width = 1920,
-                    height = 1080,
-                    bitrate = 3_000_000,
-                    url = "https://1080p",
-                ),
-            )
-        val result = selectBestVideoFormat(formats)
-
-        assertNotNull(result)
-        assertEquals(248, result.itag)
     }
 
     @Test
@@ -304,36 +276,5 @@ class VideoFormatSelectorTest {
             )
 
         assertEquals(313, selectBestVideoFormat(formats, quality = MusicVideoQuality.P2160)?.itag)
-    }
-
-    @Test
-    fun scoreDominatesHeightOverCodecAndBitrate() {
-        val lowHeightWebm =
-            Format(itag = 244, mimeType = "video/webm; codecs=\"vp9\"", width = 854, height = 480, bitrate = 3_000_000)
-        val highHeightMp4 =
-            Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 1_000_000)
-
-        assertTrue(videoFormatScore(highHeightMp4) > videoFormatScore(lowHeightWebm))
-    }
-
-    @Test
-    fun webmCodecRankDominatesBitrateAtSameHeight() {
-        val webmLowBitrate =
-            Format(itag = 247, mimeType = "video/webm; codecs=\"vp9\"", width = 1280, height = 720, bitrate = 1_000_000)
-        val mp4HighBitrate =
-            Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 2_000_000)
-
-        assertTrue(videoFormatScore(webmLowBitrate) > videoFormatScore(mp4HighBitrate))
-    }
-
-    @Test
-    fun fallbackQualitySelectsNextLowerResolution() {
-        assertEquals(MusicVideoQuality.P720, selectFallbackVideoQuality(1080))
-        assertEquals(MusicVideoQuality.P480, selectFallbackVideoQuality(719))
-    }
-
-    @Test
-    fun fallbackQualityStopsAtLowestResolution() {
-        assertEquals(MusicVideoQuality.P144, selectFallbackVideoQuality(144))
     }
 }

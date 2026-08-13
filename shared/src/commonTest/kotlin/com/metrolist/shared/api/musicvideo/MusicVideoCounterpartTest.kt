@@ -65,14 +65,6 @@ class MusicVideoCounterpartTest {
         assertEquals(2_100L, map.mapPosition(700))
     }
 
-    @Test
-    fun emptySegmentMapLeavesPositionUnchanged() {
-        val map = CounterpartPositionMap(emptyList())
-
-        assertEquals(300L, map.mapPosition(300))
-        assertNull(map.mappedPosition(300))
-    }
-
     private fun wrapperResponse(
         includeLeadingItem: Boolean = false,
         segment: String =

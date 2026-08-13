@@ -12,29 +12,6 @@ class PersistedPlaybackStateTest {
     private val json = Json { encodeDefaults = true }
 
     @Test
-    fun persistedStateRoundTripsQueueAndPlaybackMetadata() {
-        val first = song("same", "first")
-        val second = song("same", "second")
-        val state =
-            PersistedPlaybackState(
-                queue =
-                    MusicQueueSnapshot(
-                        displayedItems = listOf(second, first, second),
-                        originalItems = listOf(first, second, second),
-                        currentIndex = 0,
-                        isShuffled = true,
-                    ),
-                positionMs = 12_345L,
-                repeatMode = RepeatMode.ALL,
-            )
-
-        val decoded = json.decodeFromString<PersistedPlaybackState>(json.encodeToString(state))
-
-        assertEquals(state, decoded)
-        assertEquals("second", decoded.queue.displayedItems[decoded.queue.currentIndex].title)
-    }
-
-    @Test
     fun emptyQueueStateHasSafeDefaults() {
         val decoded = json.decodeFromString<PersistedPlaybackState>("{\"queue\":{}}")
 

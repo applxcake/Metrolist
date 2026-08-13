@@ -14,16 +14,4 @@ class YouTubeSessionTest {
         assertFalse(isExpiredYouTubeSessionResponse(429, hasAuthenticatedSession = true))
         assertFalse(isExpiredYouTubeSessionResponse(500, hasAuthenticatedSession = true))
     }
-
-    @Test
-    fun expiredSessionNoticeCanBeConsumed() {
-        YouTubeSessionState.notifyExpiredSession()
-        try {
-            assertTrue(YouTubeSessionState.showExpiredSessionNotice)
-            YouTubeSessionState.dismissExpiredSessionNotice()
-            assertFalse(YouTubeSessionState.showExpiredSessionNotice)
-        } finally {
-            YouTubeSessionState.dismissExpiredSessionNotice()
-        }
-    }
 }

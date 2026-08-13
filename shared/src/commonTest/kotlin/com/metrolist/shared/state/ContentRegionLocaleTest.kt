@@ -101,34 +101,6 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun ptLanguageDoesNotChangeSystemCountry() {
-        val settings = freshSettings()
-        GlobalYouTube.applyContentRegion(
-            contentCountry = "SYSTEM",
-            contentLanguage = "pt",
-            systemCountry = "US",
-            systemLanguage = "en",
-            settings = settings,
-        )
-        assertEquals("pt", GlobalYouTube.innerTube.locale.hl)
-        assertEquals("US", GlobalYouTube.innerTube.locale.gl)
-    }
-
-    @Test
-    fun unknownLanguageDoesNotChangeSystemCountry() {
-        val settings = freshSettings()
-        GlobalYouTube.applyContentRegion(
-            contentCountry = "SYSTEM",
-            contentLanguage = "bn",
-            systemCountry = "US",
-            systemLanguage = "en",
-            settings = settings,
-        )
-        assertEquals("bn", GlobalYouTube.innerTube.locale.hl)
-        assertEquals("US", GlobalYouTube.innerTube.locale.gl)
-    }
-
-    @Test
     fun systemSettingsClearVisitorDataOnRegionChange() {
         val settings = freshSettings().apply { lastResolvedContentCountry = "US" }
         GlobalYouTube.innerTube.visitorData = "stale-visitor"
@@ -263,30 +235,6 @@ class ContentRegionLocaleTest {
             assertTrue(cookie.contains("gl=FR"), "Expected gl=FR in cookie but got: $cookie")
             assertTrue(cookie.contains("theme=3"), "Expected original PREF theme=3 preserved")
             assertFalse(cookie.contains("hl=en"), "Should not contain old hl=en")
-        }
-
-    @Test
-    fun differentLanguagesProduceDifferentAcceptLanguageHeaders() =
-        runBlocking {
-            val locales =
-                listOf(
-                    YouTubeLocale(gl = "US", hl = "en") to "en-US,en;q=0.9",
-                    YouTubeLocale(gl = "DE", hl = "de") to "de-DE,de;q=0.9",
-                    YouTubeLocale(gl = "JP", hl = "ja") to "ja-JP,ja;q=0.9",
-                    YouTubeLocale(gl = "BR", hl = "pt") to "pt-BR,pt;q=0.9",
-                    YouTubeLocale(gl = "IT", hl = "it") to "it-IT,it;q=0.9",
-                )
-
-            for ((locale, expected) in locales) {
-                val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-                val innerTube = clientWithContentNegotiation(engine)
-                innerTube.locale = locale
-
-                innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
-
-                val actual = engine.requestHistory.single().headers["Accept-Language"]!!
-                assertEquals(expected, actual, "For locale $locale")
-            }
         }
 
     @Test

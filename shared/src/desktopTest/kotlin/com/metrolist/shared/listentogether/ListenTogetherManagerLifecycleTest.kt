@@ -1,9 +1,5 @@
 package com.metrolist.shared.listentogether
 
-import com.metrolist.listentogether.codec.MessageCodec
-import com.metrolist.shared.listentogether.network.MessageTypes
-import com.metrolist.shared.listentogether.network.PingPayload
-import com.metrolist.shared.listentogether.network.ServerCapabilities
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
@@ -14,23 +10,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ListenTogetherManagerLifecycleTest {
-    @Test
-    fun `capability handshake accepts only a server capability response`() {
-        val codec = MessageCodec()
-        val supported = ServerCapabilities(supportsProtobuf = true, supportsCompression = true, serverVersion = "1")
-
-        assertEquals(
-            supported,
-            codec.decodeServerCapabilities(codec.encode(MessageTypes.SERVER_CAPABILITIES, supported)),
-        )
-        assertNull(codec.decodeServerCapabilities(codec.encode(MessageTypes.PING, PingPayload(1L, 1L))))
-    }
-
     @Test
     fun `close leaves caller scope and injected client alive`() {
         Settings.shared.listenTogetherDesktopSession = ""

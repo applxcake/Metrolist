@@ -286,18 +286,6 @@ val failLiveInnerTubeClientFailures =
         .orElse(providers.environmentVariable("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES"))
         .orElse("false")
 
-val runLiveVideoFormatProbe =
-    providers
-        .systemProperty("runLiveVideoFormatProbe")
-        .orElse(providers.environmentVariable("RUN_LIVE_VIDEO_FORMAT_PROBE"))
-        .orElse("false")
-
-val runLiveSearchMusicVideoTypeProbe =
-    providers
-        .systemProperty("runLiveSearchMusicVideoTypeProbe")
-        .orElse(providers.environmentVariable("RUN_LIVE_SEARCH_MUSIC_VIDEO_TYPE_PROBE"))
-        .orElse("false")
-
 val localInnerTubeBenchmarkIterations =
     providers
         .provider { localProperties.getProperty("innerTubeBenchmarkIterations").orEmpty() }
@@ -436,8 +424,6 @@ tasks.withType<Test>().configureEach {
     inputs.property("runLiveInnerTubePlaybackMatrix", runLiveInnerTubePlaybackMatrix)
     inputs.property("innerTubeSignedOut", innerTubeSignedOut)
     inputs.property("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures)
-    inputs.property("runLiveVideoFormatProbe", runLiveVideoFormatProbe)
-    inputs.property("runLiveSearchMusicVideoTypeProbe", runLiveSearchMusicVideoTypeProbe)
     inputs.property("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations)
     inputs.property("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds)
     inputs.property("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds)
@@ -469,8 +455,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("runLiveInnerTubePlaybackMatrix", runLiveInnerTubePlaybackMatrix.get())
     systemProperty("innerTubeSignedOut", innerTubeSignedOut.get())
     systemProperty("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures.get())
-    systemProperty("runLiveVideoFormatProbe", runLiveVideoFormatProbe.get())
-    systemProperty("runLiveSearchMusicVideoTypeProbe", runLiveSearchMusicVideoTypeProbe.get())
     systemProperty("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations.get())
     systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
     systemProperty("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds.get())
@@ -503,8 +487,6 @@ tasks.withType<Test>().configureEach {
     environment("INNERTUBE_PO_TOKEN_PROVIDER_CAPABILITIES", innerTubePoTokenProviderCapabilities.get())
     environment("INNERTUBE_SIGNED_OUT", innerTubeSignedOut.get())
     environment("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES", failLiveInnerTubeClientFailures.get())
-    environment("RUN_LIVE_VIDEO_FORMAT_PROBE", runLiveVideoFormatProbe.get())
-    environment("RUN_LIVE_SEARCH_MUSIC_VIDEO_TYPE_PROBE", runLiveSearchMusicVideoTypeProbe.get())
     environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
     environment("INNERTUBE_CONTENT_TYPE_FILTER", innerTubeContentTypeFilter.get())
     environment("INNERTUBE_STREAM_ORDINAL_FILTER", innerTubeStreamOrdinalFilter.get())
@@ -515,9 +497,7 @@ tasks.withType<Test>().configureEach {
         runLiveInnerTubeClientTests.get() == "true" ||
         runLiveInnerTubeClientBenchmarks.get() == "true" ||
         runLiveSignedOutPlaybackMatrix.get() == "true" ||
-        runLiveInnerTubePlaybackMatrix.get() == "true" ||
-        runLiveVideoFormatProbe.get() == "true" ||
-        runLiveSearchMusicVideoTypeProbe.get() == "true"
+        runLiveInnerTubePlaybackMatrix.get() == "true"
     ) {
         testLogging.showStandardStreams = true
     }

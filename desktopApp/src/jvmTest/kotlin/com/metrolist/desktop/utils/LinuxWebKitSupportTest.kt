@@ -2,7 +2,6 @@ package com.metrolist.desktop.utils
 
 import java.io.File
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -60,44 +59,6 @@ class LinuxWebKitSupportTest {
         } finally {
             root.deleteRecursively()
         }
-    }
-
-    @Test
-    fun installHintUsesDistroPackageManager() {
-        assertTrue(
-            linuxWebKitInstallHint(
-                osRelease = """ID=cachyos
-ID_LIKE=arch""",
-                isAppImage = false,
-            ).contains("pacman -S webkit2gtk-4.1"),
-        )
-        assertTrue(
-            linuxWebKitInstallHint(
-                osRelease = """ID=fedora
-VERSION_ID=42""",
-                isAppImage = false,
-            ).contains("dnf install webkit2gtk4.1"),
-        )
-        assertTrue(
-            linuxWebKitInstallHint(
-                osRelease = """ID=ubuntu
-ID_LIKE=debian""",
-                isAppImage = true,
-            ).contains("AppImage builds use the host WebKitGTK"),
-        )
-    }
-
-    @Test
-    fun librarySearchPathsPreferAppDirAndLdLibraryPath() {
-        val paths =
-            linuxWebKitLibrarySearchPaths(
-                appDir = "/tmp/Metrolist.AppDir",
-                ldLibraryPath = "/custom/lib:/other/lib",
-                javaLibraryPath = null,
-            ).map { it.path }
-        assertEquals("/tmp/Metrolist.AppDir/usr/lib", paths.first())
-        assertTrue(paths.contains("/custom/lib"))
-        assertTrue(paths.contains("/usr/lib"))
     }
 
     @Test

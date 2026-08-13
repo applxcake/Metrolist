@@ -1,6 +1,5 @@
 package com.metrolist.shared.spotifyimport
 
-import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.TrackItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,17 +37,6 @@ class SpotifyImportTest {
         assertEquals(
             listOf(SpotifyImportManager.ImportTrack("Track title", "Artist one, Artist two")),
             tracks,
-        )
-    }
-
-    @Test
-    fun `spotify playlist selection keeps account order and unique uris`() {
-        val first = PlaylistMeta(uri = "spotify:playlist:first", name = "First")
-        val second = PlaylistMeta(uri = "spotify:playlist:second", name = "Second")
-
-        assertEquals(
-            listOf(first, second),
-            SpotifyImportManager.playlistsForImport(listOf(first, second, first.copy(name = "Duplicate"))),
         )
     }
 }

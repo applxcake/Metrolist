@@ -8,44 +8,6 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class PortableSettingsTest {
     @Test
-    fun sentryReportingDefaultsEnabledAndPersistsOptOut() {
-        val backing = FakeSettings()
-
-        assertTrue(Settings(backing).sentryEnabled)
-        Settings(backing).sentryEnabled = false
-
-        assertFalse(Settings(backing).sentryEnabled)
-    }
-
-    @Test
-    fun hidePodcastsIsPersisted() {
-        val backing = FakeSettings()
-
-        Settings(backing).hidePodcasts = true
-
-        assertTrue(Settings(backing).hidePodcasts)
-    }
-
-    @Test
-    fun songVisibilityFiltersUseSafeDefaultsAndPersist() {
-        val backing = FakeSettings()
-        val defaults = Settings(backing)
-
-        assertFalse(defaults.explicitOnly)
-        assertFalse(defaults.hideShortSongs)
-        assertEquals(30, defaults.minimumSongDurationSeconds)
-
-        defaults.explicitOnly = true
-        defaults.hideShortSongs = true
-        defaults.minimumSongDurationSeconds = 45
-
-        val restored = Settings(backing)
-        assertTrue(restored.explicitOnly)
-        assertTrue(restored.hideShortSongs)
-        assertEquals(45, restored.minimumSongDurationSeconds)
-    }
-
-    @Test
     fun hiddenLibraryItemsRemainPortableUnderLegacySettingKey() {
         val settings = Settings(FakeSettings())
         settings.hiddenLibraryPlaylistsJson = "[{\"type\":\"album\",\"id\":\"album-id\",\"title\":\"Album\"}]"

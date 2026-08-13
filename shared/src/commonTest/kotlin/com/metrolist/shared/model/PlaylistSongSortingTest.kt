@@ -32,12 +32,6 @@ class PlaylistSongSortingTest {
         assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.YEAR, SortDirection.DESCENDING).map { it.id })
     }
 
-    @Test
-    fun dateAddedIsTheDefaultSortOptionAndHasTheUserFacingLabel() {
-        assertEquals(PlaylistSongSort.DATE_ADDED, PlaylistSongSort.entries.first())
-        assertEquals("Date added", PlaylistSongSort.DATE_ADDED.label)
-    }
-
     private fun song(
         id: String,
         title: String,

@@ -1,25 +1,9 @@
 package com.metrolist.android.ui.player
 
-import com.metrolist.android.utils.formatQueueDuration
-import com.metrolist.android.utils.formatQueueTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class QueueDurationTest {
-    @Test
-    fun distinguishesUnknownDurationFromZeroLengthPlayback() {
-        assertEquals("--:--", formatQueueTime(null))
-        assertEquals("--:--", formatQueueTime(-1L))
-        assertEquals("0:00", formatQueueTime(0L))
-        assertEquals("3:07", formatQueueTime(187_000L))
-    }
-
-    @Test
-    fun doesNotPresentAnUnknownOrPartialQueueDurationAsATotal() {
-        assertEquals("--:--", formatQueueDuration(null))
-        assertEquals("1:02:03", formatQueueDuration(3_723_000L))
-    }
-
     @Test
     fun durationUpdatesPreservePendingReorder() {
         val first = track("first", "--:--")

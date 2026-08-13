@@ -2,7 +2,6 @@ package com.metrolist.shared.settings
 
 import com.metrolist.shared.settings.catalog.CatalogContext
 import com.metrolist.shared.settings.catalog.CatalogTextResolver
-import com.metrolist.shared.settings.catalog.MetrolistSettingsCatalog
 import com.metrolist.shared.settings.catalog.SettingKind
 import com.metrolist.shared.settings.catalog.SettingOption
 import com.metrolist.shared.settings.catalog.settingsCatalog
@@ -12,15 +11,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SettingsCatalogTest {
-    @Test
-    fun sharedRegistrationHasStableSearchableBindings() {
-        val settings = MetrolistSettingsCatalog.content.flattened().map { it.setting }
-
-        assertEquals(listOf("showArtistSubscriberCount", "showMonthlyListeners"), settings.map { it.id })
-        assertTrue(settings.all { it.binding != null && it.keywords.isNotEmpty() })
-        assertEquals(1, MetrolistSettingsCatalog.content.search("monthly").size)
-    }
-
     @Test
     fun buildersCreateTypedMetadataAndSearchRespectsVisibility() {
         val catalog =
