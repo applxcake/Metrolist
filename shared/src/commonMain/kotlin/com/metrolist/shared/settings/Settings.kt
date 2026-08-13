@@ -114,6 +114,7 @@ class Settings(
     var androidActiveFontId by preference(AndroidActiveFontIdKey.name, "")
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey.name, "ORIGINAL")
+    var nowPlayingPresence by preference(NowPlayingPresence.NOTIFICATIONS)
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
     var pinnedAppItemIds by preference(PinnedAppItemIdsKey.name, "")

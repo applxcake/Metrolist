@@ -113,3 +113,8 @@ enum class MiniPlayerType {
     MODERN,
     VINTAGE,
 }
+
+enum class NowPlayingPresence {
+    TRAY,
+    NOTIFICATIONS,
+}

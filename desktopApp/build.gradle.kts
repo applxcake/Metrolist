@@ -119,7 +119,9 @@ kotlin {
                 // System theme detection
                 implementation(libs.jsystemthemedetector)
 
-                // Better Linux system tray support with ComposeNativeTray
+                // Native OS notifications (fallback when no system tray is available)
+                implementation(libs.knotify.jvm)
+                // System tray (used only when the OS provides one; never together with notifications)
                 implementation(libs.composenativetray)
             }
         }

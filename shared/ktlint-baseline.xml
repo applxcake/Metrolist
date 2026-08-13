@@ -155,177 +155,9 @@
         <error line="804" column="126" source="standard:binary-expression-wrapping" />
         <error line="804" column="141" source="standard:max-line-length" />
     </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/words/Apple.kt">
-        <error line="78" column="33" source="standard:multiline-expression-wrapping" />
-        <error line="175" column="29" source="standard:multiline-expression-wrapping" />
-        <error line="228" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="229" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="249" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="418" column="40" source="standard:property-wrapping" />
-        <error line="418" column="52" source="standard:argument-list-wrapping" />
-        <error line="418" column="69" source="standard:chain-method-continuation" />
-        <error line="418" column="80" source="standard:argument-list-wrapping" />
-        <error line="418" column="97" source="standard:argument-list-wrapping" />
-        <error line="418" column="100" source="standard:argument-list-wrapping" />
-        <error line="418" column="124" source="standard:argument-list-wrapping" />
-        <error line="418" column="127" source="standard:argument-list-wrapping" />
-        <error line="418" column="132" source="standard:chain-method-continuation" />
-        <error line="418" column="141" source="standard:max-line-length" />
-        <error line="418" column="142" source="standard:argument-list-wrapping" />
-        <error line="418" column="145" source="standard:argument-list-wrapping" />
-        <error line="418" column="169" source="standard:argument-list-wrapping" />
-        <error line="418" column="170" source="standard:argument-list-wrapping" />
-        <error line="418" column="171" source="standard:argument-list-wrapping" />
-        <error line="458" column="40" source="standard:property-wrapping" />
-        <error line="458" column="52" source="standard:argument-list-wrapping" />
-        <error line="458" column="69" source="standard:chain-method-continuation" />
-        <error line="458" column="80" source="standard:argument-list-wrapping" />
-        <error line="458" column="97" source="standard:argument-list-wrapping" />
-        <error line="458" column="100" source="standard:argument-list-wrapping" />
-        <error line="458" column="124" source="standard:argument-list-wrapping" />
-        <error line="458" column="127" source="standard:argument-list-wrapping" />
-        <error line="458" column="135" source="standard:chain-method-continuation" />
-        <error line="458" column="141" source="standard:max-line-length" />
-        <error line="458" column="145" source="standard:argument-list-wrapping" />
-        <error line="458" column="148" source="standard:argument-list-wrapping" />
-        <error line="458" column="172" source="standard:argument-list-wrapping" />
-        <error line="458" column="173" source="standard:argument-list-wrapping" />
-        <error line="458" column="174" source="standard:argument-list-wrapping" />
-        <error line="498" column="40" source="standard:property-wrapping" />
-        <error line="498" column="52" source="standard:argument-list-wrapping" />
-        <error line="498" column="69" source="standard:chain-method-continuation" />
-        <error line="498" column="80" source="standard:argument-list-wrapping" />
-        <error line="498" column="97" source="standard:argument-list-wrapping" />
-        <error line="498" column="100" source="standard:argument-list-wrapping" />
-        <error line="498" column="124" source="standard:argument-list-wrapping" />
-        <error line="498" column="127" source="standard:argument-list-wrapping" />
-        <error line="498" column="135" source="standard:chain-method-continuation" />
-        <error line="498" column="141" source="standard:max-line-length" />
-        <error line="498" column="145" source="standard:argument-list-wrapping" />
-        <error line="498" column="148" source="standard:argument-list-wrapping" />
-        <error line="498" column="172" source="standard:argument-list-wrapping" />
-        <error line="498" column="173" source="standard:argument-list-wrapping" />
-        <error line="498" column="174" source="standard:argument-list-wrapping" />
-        <error line="838" column="32" source="standard:multiline-expression-wrapping" />
-    </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/words/Expressive.kt">
-        <error line="76" column="33" source="standard:multiline-expression-wrapping" />
-        <error line="173" column="29" source="standard:multiline-expression-wrapping" />
-        <error line="226" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="227" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="247" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="442" column="40" source="standard:property-wrapping" />
-        <error line="442" column="52" source="standard:argument-list-wrapping" />
-        <error line="442" column="69" source="standard:chain-method-continuation" />
-        <error line="442" column="80" source="standard:argument-list-wrapping" />
-        <error line="442" column="97" source="standard:argument-list-wrapping" />
-        <error line="442" column="100" source="standard:argument-list-wrapping" />
-        <error line="442" column="124" source="standard:argument-list-wrapping" />
-        <error line="442" column="127" source="standard:argument-list-wrapping" />
-        <error line="442" column="132" source="standard:chain-method-continuation" />
-        <error line="442" column="141" source="standard:max-line-length" />
-        <error line="442" column="142" source="standard:argument-list-wrapping" />
-        <error line="442" column="145" source="standard:argument-list-wrapping" />
-        <error line="442" column="169" source="standard:argument-list-wrapping" />
-        <error line="442" column="170" source="standard:argument-list-wrapping" />
-        <error line="442" column="171" source="standard:argument-list-wrapping" />
-        <error line="482" column="40" source="standard:property-wrapping" />
-        <error line="482" column="52" source="standard:argument-list-wrapping" />
-        <error line="482" column="69" source="standard:chain-method-continuation" />
-        <error line="482" column="80" source="standard:argument-list-wrapping" />
-        <error line="482" column="97" source="standard:argument-list-wrapping" />
-        <error line="482" column="100" source="standard:argument-list-wrapping" />
-        <error line="482" column="124" source="standard:argument-list-wrapping" />
-        <error line="482" column="127" source="standard:argument-list-wrapping" />
-        <error line="482" column="135" source="standard:chain-method-continuation" />
-        <error line="482" column="141" source="standard:max-line-length" />
-        <error line="482" column="145" source="standard:argument-list-wrapping" />
-        <error line="482" column="148" source="standard:argument-list-wrapping" />
-        <error line="482" column="172" source="standard:argument-list-wrapping" />
-        <error line="482" column="173" source="standard:argument-list-wrapping" />
-        <error line="482" column="174" source="standard:argument-list-wrapping" />
-        <error line="522" column="40" source="standard:property-wrapping" />
-        <error line="522" column="52" source="standard:argument-list-wrapping" />
-        <error line="522" column="69" source="standard:chain-method-continuation" />
-        <error line="522" column="80" source="standard:argument-list-wrapping" />
-        <error line="522" column="97" source="standard:argument-list-wrapping" />
-        <error line="522" column="100" source="standard:argument-list-wrapping" />
-        <error line="522" column="124" source="standard:argument-list-wrapping" />
-        <error line="522" column="127" source="standard:argument-list-wrapping" />
-        <error line="522" column="135" source="standard:chain-method-continuation" />
-        <error line="522" column="141" source="standard:max-line-length" />
-        <error line="522" column="145" source="standard:argument-list-wrapping" />
-        <error line="522" column="148" source="standard:argument-list-wrapping" />
-        <error line="522" column="172" source="standard:argument-list-wrapping" />
-        <error line="522" column="173" source="standard:argument-list-wrapping" />
-        <error line="522" column="174" source="standard:argument-list-wrapping" />
-        <error line="912" column="32" source="standard:multiline-expression-wrapping" />
-    </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/words/LyricsAnimationStyle.kt">
         <error line="53" column="126" source="standard:binary-expression-wrapping" />
         <error line="53" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/words/Simple.kt">
-        <error line="67" column="33" source="standard:multiline-expression-wrapping" />
-        <error line="164" column="29" source="standard:multiline-expression-wrapping" />
-        <error line="217" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="218" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="236" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="320" column="36" source="standard:property-wrapping" />
-        <error line="320" column="48" source="standard:argument-list-wrapping" />
-        <error line="320" column="65" source="standard:chain-method-continuation" />
-        <error line="320" column="76" source="standard:argument-list-wrapping" />
-        <error line="320" column="93" source="standard:argument-list-wrapping" />
-        <error line="320" column="96" source="standard:argument-list-wrapping" />
-        <error line="320" column="120" source="standard:argument-list-wrapping" />
-        <error line="320" column="123" source="standard:argument-list-wrapping" />
-        <error line="320" column="131" source="standard:chain-method-continuation" />
-        <error line="320" column="141" source="standard:argument-list-wrapping" />
-        <error line="320" column="141" source="standard:max-line-length" />
-        <error line="320" column="144" source="standard:argument-list-wrapping" />
-        <error line="320" column="168" source="standard:argument-list-wrapping" />
-        <error line="320" column="169" source="standard:argument-list-wrapping" />
-        <error line="320" column="170" source="standard:argument-list-wrapping" />
-        <error line="482" column="32" source="standard:multiline-expression-wrapping" />
-    </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/words/WordAnimationUtils.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="97" column="20" source="standard:multiline-expression-wrapping" />
-        <error line="103" column="31" source="standard:multiline-expression-wrapping" />
-        <error line="109" column="25" source="standard:multiline-expression-wrapping" />
-        <error line="129" column="31" source="standard:chain-method-continuation" />
-        <error line="129" column="42" source="standard:chain-method-continuation" />
-        <error line="129" column="48" source="standard:chain-method-continuation" />
-        <error line="129" column="55" source="standard:chain-method-continuation" />
-        <error line="234" column="37" source="standard:trailing-comma-on-declaration-site" />
-        <error line="235" column="1" source="standard:blank-line-between-when-conditions" />
-        <error line="249" column="20" source="standard:multiline-expression-wrapping" />
-        <error line="256" column="21" source="standard:argument-list-wrapping" />
-        <error line="256" column="39" source="standard:argument-list-wrapping" />
-        <error line="256" column="55" source="standard:argument-list-wrapping" />
-        <error line="256" column="70" source="standard:argument-list-wrapping" />
-        <error line="256" column="80" source="standard:argument-list-wrapping" />
-        <error line="256" column="98" source="standard:argument-list-wrapping" />
-        <error line="256" column="112" source="standard:argument-list-wrapping" />
-        <error line="256" column="122" source="standard:argument-list-wrapping" />
-        <error line="256" column="141" source="standard:max-line-length" />
-        <error line="256" column="146" source="standard:argument-list-wrapping" />
-        <error line="284" column="15" source="standard:function-expression-body" />
-        <error line="311" column="15" source="standard:multiline-expression-wrapping" />
-        <error line="333" column="56" source="standard:chain-method-continuation" />
-        <error line="391" column="58" source="standard:multiline-expression-wrapping" />
-        <error line="426" column="29" source="standard:multiline-expression-wrapping" />
-        <error line="443" column="18" source="standard:trailing-comma-on-call-site" />
-        <error line="503" column="56" source="standard:chain-method-continuation" />
-        <error line="508" column="25" source="standard:multiline-expression-wrapping" />
-        <error line="522" column="28" source="standard:multiline-expression-wrapping" />
-        <error line="524" column="21" source="standard:when-entry-bracing" />
-        <error line="525" column="1" source="standard:blank-line-between-when-conditions" />
-        <error line="526" column="21" source="standard:when-entry-bracing" />
-        <error line="527" column="1" source="standard:blank-line-between-when-conditions" />
-        <error line="528" column="21" source="standard:when-entry-bracing" />
-        <error line="529" column="1" source="standard:blank-line-between-when-conditions" />
-        <error line="529" column="25" source="standard:when-entry-bracing" />
     </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/sliders/index.kt">
         <error line="1" column="1" source="standard:filename" />
@@ -353,20 +185,8 @@
     <file name="src/commonMain/kotlin/com/metrolist/shared/viewmodels/AlbumViewModel.kt">
         <error line="20" column="17" source="standard:backing-property-naming" />
     </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt">
-        <error line="127" column="17" source="standard:backing-property-naming" />
-        <error line="311" column="1" source="standard:indent" />
-        <error line="312" column="25" source="standard:chain-method-continuation" />
-        <error line="337" column="25" source="standard:chain-method-continuation" />
-        <error line="861" column="1" source="standard:indent" />
-    </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlatformTokenProvider.kt">
         <error line="3" column="12" source="standard:function-naming" />
-    </file>
-    <file name="src/commonTest/kotlin/com/metrolist/shared/api/BrowsePageSectionsTest.kt">
-        <error line="119" column="67" source="standard:chain-method-continuation" />
-        <error line="119" column="76" source="standard:chain-method-continuation" />
-        <error line="119" column="82" source="standard:chain-method-continuation" />
     </file>
     <file name="src/commonTest/kotlin/com/metrolist/shared/api/artwork/AnimatedArtworkServiceTest.kt">
         <error line="641" column="25" source="standard:when-entry-bracing" />
@@ -547,22 +367,19 @@
     </file>
     <file name="src/desktopMain/kotlin/com/metrolist/shared/playback/VideoPlayer.kt">
         <error line="3" column="1" source="standard:import-ordering" />
-        <error line="58" column="1" source="standard:no-trailing-spaces" />
-        <error line="93" column="1" source="standard:no-trailing-spaces" />
-        <error line="188" column="1" source="standard:blank-line-between-when-conditions" />
-        <error line="270" column="27" source="standard:chain-method-continuation" />
-        <error line="270" column="43" source="standard:chain-method-continuation" />
-        <error line="270" column="74" source="standard:chain-method-continuation" />
-        <error line="270" column="90" source="standard:chain-method-continuation" />
-        <error line="280" column="21" source="standard:when-entry-bracing" />
-        <error line="284" column="29" source="standard:function-signature" />
-        <error line="284" column="43" source="standard:function-signature" />
-        <error line="284" column="73" source="standard:function-signature" />
-        <error line="284" column="104" source="standard:function-signature" />
-        <error line="334" column="1" source="standard:no-trailing-spaces" />
-        <error line="340" column="1" source="standard:no-trailing-spaces" />
-        <error line="348" column="1" source="standard:no-trailing-spaces" />
-        <error line="380" column="1" source="standard:final-newline" />
+        <error line="60" column="1" source="standard:no-trailing-spaces" />
+        <error line="95" column="1" source="standard:no-trailing-spaces" />
+        <error line="191" column="1" source="standard:blank-line-between-when-conditions" />
+        <error line="290" column="27" source="standard:chain-method-continuation" />
+        <error line="290" column="43" source="standard:chain-method-continuation" />
+        <error line="290" column="74" source="standard:chain-method-continuation" />
+        <error line="290" column="90" source="standard:chain-method-continuation" />
+        <error line="300" column="21" source="standard:when-entry-bracing" />
+        <error line="304" column="29" source="standard:function-signature" />
+        <error line="304" column="43" source="standard:function-signature" />
+        <error line="304" column="73" source="standard:function-signature" />
+        <error line="304" column="104" source="standard:function-signature" />
+        <error line="386" column="1" source="standard:final-newline" />
     </file>
     <file name="src/desktopMain/kotlin/com/metrolist/shared/playback/ffmpeg/AudioRenderer.kt">
         <error line="117" column="41" source="standard:try-catch-finally-spacing" />
@@ -601,26 +418,32 @@
         <error line="199" column="17" source="standard:property-naming" />
         <error line="200" column="17" source="standard:property-naming" />
         <error line="201" column="17" source="standard:property-naming" />
-        <error line="203" column="17" source="standard:property-naming" />
+        <error line="202" column="17" source="standard:property-naming" />
         <error line="204" column="17" source="standard:property-naming" />
         <error line="205" column="17" source="standard:property-naming" />
         <error line="206" column="17" source="standard:property-naming" />
         <error line="207" column="17" source="standard:property-naming" />
-        <error line="211" column="17" source="standard:property-naming" />
-        <error line="216" column="19" source="standard:backing-property-naming" />
+        <error line="208" column="17" source="standard:property-naming" />
+        <error line="212" column="17" source="standard:property-naming" />
         <error line="217" column="19" source="standard:backing-property-naming" />
-        <error line="673" column="17" source="standard:property-naming" />
-        <error line="686" column="17" source="standard:property-naming" />
-        <error line="687" column="17" source="standard:property-naming" />
-        <error line="903" column="13" source="standard:property-naming" />
-        <error line="905" column="13" source="standard:property-naming" />
-        <error line="921" column="13" source="standard:property-naming" />
-        <error line="967" column="17" source="standard:property-naming" />
-        <error line="968" column="17" source="standard:property-naming" />
-        <error line="969" column="17" source="standard:property-naming" />
-        <error line="970" column="17" source="standard:property-naming" />
-        <error line="971" column="17" source="standard:property-naming" />
-        <error line="1233" column="21" source="standard:property-naming" />
+        <error line="218" column="19" source="standard:backing-property-naming" />
+        <error line="677" column="17" source="standard:property-naming" />
+        <error line="690" column="17" source="standard:property-naming" />
+        <error line="691" column="17" source="standard:property-naming" />
+        <error line="743" column="40" source="standard:multiline-expression-wrapping" />
+        <error line="752" column="1" source="standard:blank-line-between-when-conditions" />
+        <error line="752" column="33" source="standard:when-entry-bracing" />
+        <error line="876" column="39" source="standard:multiline-expression-wrapping" />
+        <error line="882" column="35" source="standard:multiline-expression-wrapping" />
+        <error line="944" column="13" source="standard:property-naming" />
+        <error line="946" column="13" source="standard:property-naming" />
+        <error line="962" column="13" source="standard:property-naming" />
+        <error line="1008" column="17" source="standard:property-naming" />
+        <error line="1009" column="17" source="standard:property-naming" />
+        <error line="1010" column="17" source="standard:property-naming" />
+        <error line="1011" column="17" source="standard:property-naming" />
+        <error line="1012" column="17" source="standard:property-naming" />
+        <error line="1274" column="21" source="standard:property-naming" />
     </file>
     <file name="src/desktopMain/kotlin/com/metrolist/shared/playback/ffmpeg/FFmpegLogCallback.kt">
         <error line="6" column="1" source="standard:no-wildcard-imports" />

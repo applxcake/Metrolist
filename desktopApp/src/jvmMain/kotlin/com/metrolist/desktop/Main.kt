@@ -46,6 +46,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,6 +113,7 @@ import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
+import com.metrolist.desktop.utils.DesktopNotificationManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MemoryMonitor
@@ -130,6 +132,7 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.NowPlayingPresence
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
@@ -147,6 +150,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -227,7 +231,9 @@ fun WindowScope.App(
                 val fg = colorScheme.onSurface.toArgb()
                 val border = colorScheme.outline.toArgb()
                 val dark = colorScheme.background.luminance() < 0.5f
-                ComposeTrayManager.setThemeColors(bg, fg, border, dark)
+                if (useSystemTray) {
+                    ComposeTrayManager.setThemeColors(bg, fg, border, dark)
+                }
                 if (!isLinux) {
                     window.background = colorScheme.background.toAwtColor()
                 }
@@ -235,6 +241,14 @@ fun WindowScope.App(
             }
         }
         LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
+        if (!useSystemTray) {
+            LaunchedEffect(Unit) {
+                snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying }
+                    .collect { (track, isPlaying) ->
+                        DesktopNotificationManager.showNowPlaying(track, isPlaying)
+                    }
+            }
+        }
         val windowCornerRadius =
             if (OsUtil.isMac && !UiState.isMaximized) {
                 10.dp
@@ -449,6 +463,8 @@ private val isShuttingDown = AtomicBoolean(false)
 private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 private val shutdownScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+private var useSystemTray = false
+
 private fun startupRuntimeAvailable(): Boolean {
     var probe: Path? = null
     return try {
@@ -489,7 +505,9 @@ private fun shutdownApp(onComplete: () -> Unit) {
     shutdownScope.launch {
         try {
             runCatching { PlayerState.release() }
-            runCatching { ComposeTrayManager.cleanup() }
+            runCatching {
+                if (useSystemTray) ComposeTrayManager.cleanup() else DesktopNotificationManager.cleanup()
+            }
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
             runCatching { AppState.release() }
@@ -706,6 +724,9 @@ fun main() {
         System.err.println("Exiting.")
         return
     }
+
+    useSystemTray = Settings.shared.nowPlayingPresence == NowPlayingPresence.TRAY
+    AppLogger.info("Main", "System tray enabled: $useSystemTray")
 
     application {
         val savedWidth = 1200
@@ -953,8 +974,23 @@ fun main() {
             }
 
             LaunchedEffect(window) {
-                ComposeTrayManager.initialize(windowState) {
+                val onQuit = {
                     shutdownApp { exitProcess(0) }
+                }
+                if (useSystemTray) {
+                    ComposeTrayManager.initialize(windowState, onQuit)
+                } else {
+                    DesktopNotificationManager.initialize(
+                        onShowWindow = {
+                            try {
+                                window.toFront()
+                                window.requestFocus()
+                                if (windowState.isMinimized) windowState.isMinimized = false
+                            } catch (_: Exception) {
+                            }
+                        },
+                        onQuit = onQuit,
+                    )
                 }
             }
 
@@ -1002,9 +1038,10 @@ fun main() {
             MiniplayerWindow()
         }
 
-        // ComposeNativeTray is a composable that handles its own state
-        with(ComposeTrayManager) {
-            TrayIcon()
+        if (useSystemTray) {
+            with(ComposeTrayManager) {
+                TrayIcon()
+            }
         }
     }
 }

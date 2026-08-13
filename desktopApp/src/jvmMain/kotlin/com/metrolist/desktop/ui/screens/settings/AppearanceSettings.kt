@@ -47,6 +47,7 @@ import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.FontOption
+import com.metrolist.shared.settings.NowPlayingPresence
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -350,6 +351,28 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                     UiState.restartRequested = true
                 },
                 colorScheme = colorScheme,
+            )
+
+            Text(
+                text = "Now playing presence",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onSurface,
+            )
+
+            SettingsButtonGroup(
+                options = listOf(NowPlayingPresence.TRAY, NowPlayingPresence.NOTIFICATIONS),
+                selectedOption = Settings.shared.nowPlayingPresence,
+                onOptionSelected = {
+                    Settings.shared.nowPlayingPresence = it
+                    UiState.restartRequested = true
+                },
+                labelProvider = { presence ->
+                    when (presence) {
+                        NowPlayingPresence.TRAY -> "System tray"
+                        NowPlayingPresence.NOTIFICATIONS -> "Notifications"
+                    }
+                },
             )
         }
 
