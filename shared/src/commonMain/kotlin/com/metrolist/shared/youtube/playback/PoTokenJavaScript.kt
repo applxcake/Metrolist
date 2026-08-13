@@ -123,9 +123,9 @@ internal fun parseAttestationChallengeData(
     )
 }
 
-internal fun parseWebPageAttestationChallenge(webPage: String): String =
-    extractWebPageAttestationChallenge(webPage)
-        ?: throw PoTokenException("Web page has no BotGuard challenge")
+internal fun parseWebPageAttestationContext(webPage: String): WebPageAttestationContext =
+    extractWebPageAttestationContext(webPage)
+        ?: throw PoTokenException("Web page has no paired BotGuard challenge and event ID")
 
 internal fun stringToU8(identifier: String): String = newUint8Array(identifier.encodeToByteArray())
 

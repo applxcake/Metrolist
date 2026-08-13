@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
 package com.metrolist.desktop.window
 
 import androidx.compose.animation.core.animateDpAsState
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material3.MaterialTheme
-import com.materialkolor.ktx.isLight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
+import com.materialkolor.ktx.isLight
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
@@ -343,14 +345,6 @@ fun FrameWindowScope.WindowsWindowFrame(
     LaunchedEffect(window) {
         window.findSkiaLayer()?.transparency = true
     }
-    // Won't need mica, since Material
-    /*WindowStyle(
-        isDarkTheme = FluentTheme.colors.darkMode,
-        backdropType = when {
-            isWindows11OrLater() -> WindowBackdrop.Mica
-            else -> WindowBackdrop.Solid(FluentTheme.colors.background.mica.baseAlt)
-        }
-    )*/
 
     val paddingInset = remember { MutableWindowInsets() }
     val maxButtonRect = remember { mutableStateOf(Rect.Zero) }

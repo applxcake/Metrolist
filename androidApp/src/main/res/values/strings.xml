@@ -6,7 +6,7 @@
 <!-- "InnerTune" is replaced with "Metrolist" -->
 <!-- Translators: Do not modify this file for translations; use Metrolist's Weblate project instead. -->
 
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <string name="app_name" translatable="false">Metrolist</string>
     <string name="home">Home</string>
@@ -238,14 +238,14 @@
 
     <!-- Translators: Settings-home destination for cache and download storage. -->
     <string name="storage">Storage</string>
-    <string name="music_video_quality">Music video quality</string>
-    <string name="music_video_quality_desc">Default resolution used for music videos</string>
-    <string name="music_video_quality_auto">Auto</string>
-    <string name="music_video_quality_smart">Smart</string>
-    <string name="music_video_quality_resolution">%1$sp</string>
-    <string name="music_video_resolution">Video resolution</string>
-    <string name="music_video_resolution_desc">Change the resolution for this music video</string>
-    <string name="music_video_resolution_current">Currently playing</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Music video quality</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution used for music videos</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolution</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change the resolution for this music video</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Currently playing</string>
 
     <string name="image_cache">Image Cache</string>
     <string name="song_cache">Song Cache</string>
@@ -416,6 +416,32 @@
     <string name="devtools_playback_client_automatic_description">Use Metrolist’s content-aware fallback order</string>
     <string name="devtools_playback_transport_direct">Direct URL</string>
     <string name="devtools_playback_transport_sabr">SABR</string>
+    <string name="devtools_playback_direct_clients" tools:ignore="MissingTranslation">Direct URL clients</string>
+    <string name="devtools_playback_direct_clients_description" tools:ignore="MissingTranslation">Automatic selection and clients that return playable media URLs.</string>
+    <string name="devtools_playback_sabr_clients" tools:ignore="MissingTranslation">SABR clients</string>
+    <string name="devtools_playback_sabr_clients_description" tools:ignore="MissingTranslation">Clients that stream through YouTube’s SABR protocol.</string>
+    <string name="devtools_benchmark_title" tools:ignore="MissingTranslation">Client benchmark</string>
+    <string name="devtools_benchmark_description" tools:ignore="MissingTranslation">Tests each selected client with Rain Capsule, Baby Shark, and fuckmarrykill. Every case plays for 70 seconds, seeks back 30 seconds, then seeks forward 40 seconds. Playback errors, fallback, stalls, and seek failures are reported.</string>
+    <string name="devtools_benchmark_direct_clients" tools:ignore="MissingTranslation">Direct URL clients to test</string>
+    <string name="devtools_benchmark_sabr_clients" tools:ignore="MissingTranslation">SABR clients to test</string>
+    <string name="devtools_benchmark_run" tools:ignore="MissingTranslation">Run benchmark</string>
+    <string name="devtools_benchmark_cancel" tools:ignore="MissingTranslation">Cancel benchmark</string>
+    <string name="devtools_benchmark_select_client" tools:ignore="MissingTranslation">Select at least one available client.</string>
+    <string name="devtools_benchmark_running" tools:ignore="MissingTranslation">Case %1$d of %2$d · %3$s · %4$s</string>
+    <string name="devtools_benchmark_result_summary" tools:ignore="MissingTranslation">%1$d passed · %2$d failed · %3$d not tested</string>
+    <string name="devtools_benchmark_pass" tools:ignore="MissingTranslation">PASS</string>
+    <string name="devtools_benchmark_fail" tools:ignore="MissingTranslation">FAIL</string>
+    <string name="devtools_benchmark_result_detail" tools:ignore="MissingTranslation">Profile: %1$s · Failures: %2$d · Terminal: %3$s</string>
+    <string name="devtools_benchmark_sabr_telemetry" tools:ignore="MissingTranslation">Token: %1$s · Refreshes: %2$d · Protection: %3$s · UMP: %4$d · Segments: %5$d · Bytes: %6$d</string>
+    <string name="devtools_benchmark_seek_telemetry" tools:ignore="MissingTranslation">Seek startup: back %1$d ms · forward %2$d ms</string>
+    <string name="devtools_benchmark_none" tools:ignore="MissingTranslation">none</string>
+    <string name="devtools_benchmark_stage_resolving" tools:ignore="MissingTranslation">Resolving</string>
+    <string name="devtools_benchmark_stage_starting" tools:ignore="MissingTranslation">Starting playback</string>
+    <string name="devtools_benchmark_stage_playing" tools:ignore="MissingTranslation">70-second playback</string>
+    <string name="devtools_benchmark_stage_seeking_back" tools:ignore="MissingTranslation">Seeking back 30 seconds</string>
+    <string name="devtools_benchmark_stage_seeking_forward" tools:ignore="MissingTranslation">Seeking forward 40 seconds</string>
+    <string name="devtools_benchmark_stage_complete" tools:ignore="MissingTranslation">Complete</string>
+    <string name="devtools_benchmark_stage_waiting" tools:ignore="MissingTranslation">Waiting</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>
@@ -491,8 +517,8 @@
     <string name="navigation">Navigation</string>
     <string name="song_gestures">Song gestures</string>
     <string name="appearance_enable_swipe_to_change_track">Swipe artwork to change tracks</string>
-    <string name="appearance_play_videos_in_mini_player">Play videos in mini-player</string>
-    <string name="appearance_play_videos_in_mini_player_desc">Show music videos while the mini-player is collapsed</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Play videos in mini-player</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Show music videos while the mini-player is collapsed</string>
         <string name="appearance_mini_player_swipe_sensitivity">Swipe sensitivity</string>
         <string name="appearance_misc">Misc</string>
     <string name="appearance_default_open_tab">Default open tab</string>
@@ -1063,8 +1089,8 @@
     <string name="export_format_m3u_description">Playlist file with YouTube Music links</string>
     <string name="export_saved">Export saved</string>
     <string name="full_screen">Full screen</string>
-    <string name="enter_pip">Enter Picture-in-Picture</string>
-    <string name="enter_fullscreen">Enter fullscreen</string>
+    <string name="enter_pip" tools:ignore="MissingTranslation">Enter Picture-in-Picture</string>
+    <string name="enter_fullscreen" tools:ignore="MissingTranslation">Enter fullscreen</string>
     <string name="genre">Genre</string>
     <string name="hidden_item_fallback">%1$s - %2$s</string>
     <!-- Translators: Media-type label for a hidden album in Privacy settings. -->
@@ -1224,6 +1250,7 @@
     <string name="play_album">Play album</string>
     <string name="playback_audio_network_error" translatable="false">Network I/O error while loading audio.</string>
     <string name="playback_audio_timeout" translatable="false">Connection timed out while loading audio.</string>
+    <string name="playback_sabr_attestation_required" translatable="false">YouTube rejected the SABR stream attestation.</string>
     <string name="playback_error_code" translatable="false">Code: %1$s (%2$d)</string>
     <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
     <string name="playback_explicit_not_supported" translatable="false">Explicit content is not supported yet.</string>
@@ -1341,14 +1368,14 @@
     <string name="song_artist_short">Artist</string>
     <string name="song_details">Song details</string>
     <!-- Translators: Toggles between playing a track and its official music video. -->
-    <string name="play_music_video">Play music video</string>
-    <string name="play_original_track">Play original track</string>
-    <string name="music_video_looking_up">Looking up music video...</string>
-    <string name="music_video_not_found">No music video found for this track</string>
-    <string name="music_video_lookup_failed">Couldn\'t look up the music video. Check your connection and try again</string>
-    <string name="music_video_unavailable">Couldn\'t play the music video stream</string>
-    <string name="music_track_not_found">No track found for this music video</string>
-    <string name="music_track_lookup_failed">Couldn\'t look up the track. Check your connection and try again</string>
+    <string name="play_music_video" tools:ignore="MissingTranslation">Play music video</string>
+    <string name="play_original_track" tools:ignore="MissingTranslation">Play original track</string>
+    <string name="music_video_looking_up" tools:ignore="MissingTranslation">Looking up music video&#8230;</string>
+    <string name="music_video_not_found" tools:ignore="MissingTranslation">No music video found for this track</string>
+    <string name="music_video_lookup_failed" tools:ignore="MissingTranslation">Couldn\'t look up the music video. Check your connection and try again</string>
+    <string name="music_video_unavailable" tools:ignore="MissingTranslation">Couldn\'t play the music video stream</string>
+    <string name="music_track_not_found" tools:ignore="MissingTranslation">No track found for this music video</string>
+    <string name="music_track_lookup_failed" tools:ignore="MissingTranslation">Couldn\'t look up the track. Check your connection and try again</string>
     <!-- Translators: Accessibility description for a song's explicit-content indicator. -->
     <string name="song_explicit_description">Explicit</string>
     <string name="song_liked">You liked this song</string>

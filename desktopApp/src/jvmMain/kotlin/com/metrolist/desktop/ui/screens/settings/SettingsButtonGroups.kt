@@ -68,26 +68,30 @@ fun <T> SettingsButtonGroup(
                     buttonGroupContent = {
                         val shapes =
                             when {
-                                options.size == 1 ->
+                                options.size == 1 -> {
                                     ButtonDefaults.shapes()
+                                }
 
-                                index == 0 ->
+                                index == 0 -> {
                                     ButtonDefaults.shapes(
                                         shape = ButtonGroupDefaults.connectedLeadingButtonShape,
                                         pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
                                     )
+                                }
 
-                                index == options.lastIndex ->
+                                index == options.lastIndex -> {
                                     ButtonDefaults.shapes(
                                         shape = ButtonGroupDefaults.connectedTrailingButtonShape,
                                         pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
                                     )
+                                }
 
-                                else ->
+                                else -> {
                                     ButtonDefaults.shapes(
                                         shape = MaterialTheme.shapes.small,
                                         pressedShape = ButtonGroupDefaults.connectedMiddleButtonPressShape,
                                     )
+                                }
                             }
 
                         val icon = iconProvider?.invoke(option, isSelected)
@@ -181,26 +185,30 @@ fun <T> SettingsButtonGroupCustomIcon(
                     buttonGroupContent = {
                         val shapes =
                             when {
-                                options.size == 1 ->
+                                options.size == 1 -> {
                                     ButtonDefaults.shapes()
+                                }
 
-                                index == 0 ->
+                                index == 0 -> {
                                     ButtonDefaults.shapes(
                                         shape = ButtonGroupDefaults.connectedLeadingButtonShape,
                                         pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
                                     )
+                                }
 
-                                index == options.lastIndex ->
+                                index == options.lastIndex -> {
                                     ButtonDefaults.shapes(
                                         shape = ButtonGroupDefaults.connectedTrailingButtonShape,
                                         pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
                                     )
+                                }
 
-                                else ->
+                                else -> {
                                     ButtonDefaults.shapes(
                                         shape = MaterialTheme.shapes.small,
                                         pressedShape = ButtonGroupDefaults.connectedMiddleButtonPressShape,
                                     )
+                                }
                             }
 
                         Button(

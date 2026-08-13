@@ -310,19 +310,26 @@ class AnimatedArtworkService(
         val rawTitleNormalized = title.trim().replace(smartQuotePattern, "'").lowercase()
         val key =
             when {
-                !cleanAlbum.isNullOrBlank() && rawTitleNormalized == cleanTitleText(title) ->
+                !cleanAlbum.isNullOrBlank() && rawTitleNormalized == cleanTitleText(title) -> {
                     "$cleanArtist|A|${escapeCacheComponent(cleanAlbum)}"
-                !cleanAlbum.isNullOrBlank() ->
+                }
+
+                !cleanAlbum.isNullOrBlank() -> {
                     "$cleanArtist|A|${escapeCacheComponent(cleanAlbum)}|${escapeCacheComponent(rawTitleNormalized)}"
-                rawTitleNormalized != cleanTitleText(title) ->
+                }
+
+                rawTitleNormalized != cleanTitleText(title) -> {
                     "$cleanArtist|T|${escapeCacheComponent(rawTitleNormalized)}"
-                else -> "$cleanArtist|T|${escapeCacheComponent(cleanTitleText(title))}"
+                }
+
+                else -> {
+                    "$cleanArtist|T|${escapeCacheComponent(cleanTitleText(title))}"
+                }
             }
         return "$CACHE_KEY_VERSION|$key"
     }
 
-    private fun escapeCacheComponent(component: String): String =
-        component.replace("%", "%25").replace("|", "%7c")
+    private fun escapeCacheComponent(component: String): String = component.replace("%", "%25").replace("|", "%7c")
 
     private suspend fun resolveCollectionId(
         title: String,
@@ -566,7 +573,10 @@ class AnimatedArtworkService(
         return false
     }
 
-    private fun isVariantTitle(rawTitle: String, cleanTitle: String): Boolean {
+    private fun isVariantTitle(
+        rawTitle: String,
+        cleanTitle: String,
+    ): Boolean {
         val rawNormalized = rawTitle.trim().replace(smartQuotePattern, "'").lowercase()
         return rawNormalized != cleanTitle
     }
@@ -592,7 +602,10 @@ class AnimatedArtworkService(
         return false
     }
 
-    private fun isSelfTitledRelease(result: AniTunesSearchResult, cleanTitle: String): Boolean {
+    private fun isSelfTitledRelease(
+        result: AniTunesSearchResult,
+        cleanTitle: String,
+    ): Boolean {
         val collectionName = result.collectionName ?: return false
         val base = stripReleaseSuffixes(normalizeAlbum(collectionName))
         return base == cleanTitle

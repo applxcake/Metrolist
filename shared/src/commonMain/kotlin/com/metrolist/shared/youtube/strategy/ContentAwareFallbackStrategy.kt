@@ -17,30 +17,32 @@ class ContentAwareFallbackStrategy(
         ).candidates.map(SelectedClient::client)
 
     override fun selectClients(request: ClientSelectionRequest): ClientSelectionResult {
+        val rejected = mutableListOf<RejectedClient>()
         request.hints.playbackClientOverrideId?.let(PlaybackClientCatalog::find)?.let { option ->
-            val rejectionReasons = hardRejectionReasons(option.manifest, request)
-            if (rejectionReasons.isNotEmpty()) {
+            val rejectionReasons = hardRejectionReasons(option.manifest, request, checkContentSupport = false)
+            if (!option.isExcluded(request.excludedClients, request.availablePoTokenProviders)) {
                 return ClientSelectionResult(
-                    candidates = emptyList(),
-                    rejected = listOf(RejectedClient(option.manifest, rejectionReasons)),
+                    candidates =
+                        listOf(
+                            SelectedClient(
+                                client = option.client,
+                                manifest = option.manifest,
+                                score = Int.MAX_VALUE,
+                                reasons = listOf("manual override") + rejectionReasons.map { "ignored: $it" },
+                            ),
+                        ),
                 )
             }
-            return ClientSelectionResult(
-                candidates =
-                    listOf(
-                        SelectedClient(
-                            client = option.client,
-                            manifest = option.manifest,
-                            score = Int.MAX_VALUE,
-                            reasons = listOf("manual override"),
-                        ),
-                    ),
-            )
+            rejected +=
+                RejectedClient(
+                    option.manifest,
+                    rejectionReasons.ifEmpty { listOf("manual override recently failed") },
+                )
         }
 
         val candidates = mutableListOf<SelectedClient>()
-        val rejected = mutableListOf<RejectedClient>()
         PlaybackClientCatalog.automaticManifests.forEach { manifest ->
+            if (manifest.isExcluded(request.excludedClients, request.availablePoTokenProviders)) return@forEach
             val rejectionReasons = hardRejectionReasons(manifest, request)
             if (rejectionReasons.isNotEmpty()) {
                 rejected += RejectedClient(manifest, rejectionReasons)
@@ -53,15 +55,19 @@ class ContentAwareFallbackStrategy(
 
         return ClientSelectionResult(
             candidates = candidates.sortedWith(compareByDescending<SelectedClient> { it.score }.thenBy { it.manifest?.id }),
-            rejected = rejected.sortedBy { it.manifest.id },
+            rejected = rejected.distinctBy { it.manifest.id }.sortedBy { it.manifest.id },
         )
     }
 
     private fun hardRejectionReasons(
         manifest: PlaybackClientManifest,
         request: ClientSelectionRequest,
+        checkContentSupport: Boolean = true,
     ): List<String> =
         buildList {
+            if (manifest.lifecycle == ClientLifecycle.BROKEN) {
+                add("client marked broken")
+            }
             if (manifest.authentication == AuthenticationPolicy.REQUIRED && !request.authenticated) {
                 add("login required")
             }
@@ -70,7 +76,7 @@ class ContentAwareFallbackStrategy(
             }
 
             val contentSupport = manifest.content.supportFor(request.hints)
-            if (contentSupport == CapabilitySupport.UNSUPPORTED) {
+            if (checkContentSupport && contentSupport == CapabilitySupport.UNSUPPORTED) {
                 add("content type unsupported")
             }
             if (request.hints.wantVideo && PlaybackTransport.DIRECT !in manifest.transports) {
@@ -112,6 +118,32 @@ class ContentAwareFallbackStrategy(
                 }
             }
         }
+
+    private fun PlaybackClientOption.isExcluded(
+        excludedClients: Set<String>,
+        availablePoTokenProviders: Set<PoTokenProviderKind>,
+    ): Boolean = manifest.isExcluded(excludedClients, availablePoTokenProviders)
+
+    private fun PlaybackClientManifest.isExcluded(
+        excludedClients: Set<String>,
+        availablePoTokenProviders: Set<PoTokenProviderKind>,
+    ): Boolean =
+        client.clientName in excludedClients ||
+            id in excludedClients ||
+            run {
+                val noPoExcluded = PlaybackClientCatalog.profileIds(this, usedPoToken = false).any { it in excludedClients }
+                val poExcluded = PlaybackClientCatalog.profileIds(this, usedPoToken = true).any { it in excludedClients }
+                val tokenRules = listOf(poTokens.player, poTokens.gvs)
+                val canUsePoTokens =
+                    tokenRules.any { rule ->
+                        rule.requirement != PoTokenRequirement.NONE &&
+                            rule.providers.any { it in availablePoTokenProviders }
+                    }
+                val requiresPoTokens = tokenRules.any { it.requirement == PoTokenRequirement.REQUIRED }
+                (noPoExcluded && poExcluded) ||
+                    (!canUsePoTokens && noPoExcluded) ||
+                    (requiresPoTokens && poExcluded)
+            }
 
     private fun score(
         manifest: PlaybackClientManifest,

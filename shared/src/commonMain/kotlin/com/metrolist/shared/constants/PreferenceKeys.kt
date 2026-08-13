@@ -62,6 +62,7 @@ val GitHubNTransformConfigUrlKey = stringPreferencesKey("githubNTransformConfigU
 val PlayerConfigRemoteSourceUrlKey = stringPreferencesKey("playerConfigRemoteSourceUrl")
 val DevtoolsUnlockedKey = booleanPreferencesKey("devtoolsUnlocked")
 val DevtoolsPlaybackClientKey = stringPreferencesKey("devtoolsPlaybackClient")
+val DevtoolsBenchmarkClientsKey = stringPreferencesKey("devtoolsBenchmarkClients")
 val QueuedYouTubeHistoryJsonKey = stringPreferencesKey("queuedYouTubeHistoryJson")
 val DownloadQueueJsonKey = stringPreferencesKey("downloadQueueJson")
 val LastLibraryRefreshEpochKey = longPreferencesKey("lastLibraryRefreshEpoch")

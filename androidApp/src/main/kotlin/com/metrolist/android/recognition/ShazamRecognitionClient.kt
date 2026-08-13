@@ -2,9 +2,9 @@ package com.metrolist.android.recognition
 
 import android.content.Context
 import com.metrolist.android.R
-import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.recognition.RecognitionResult
+import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -120,7 +120,7 @@ object ShazamRecognitionClient {
                 .url(
                     "https://amp.shazam.com/discovery/v5/$resolvedHl/$resolvedGl/android/-/tag/${UUID.randomUUID().toString().uppercase()}/${UUID.randomUUID()}?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3",
                 ).header("User-Agent", userAgents.random())
-                .header("Content-Language", "${resolvedHl}_${resolvedGl}")
+                .header("Content-Language", "${resolvedHl}_$resolvedGl")
                 .post(body.toRequestBody(mediaType))
                 .build()
         client.newCall(request).execute().use { response ->

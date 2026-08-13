@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,12 +22,17 @@ import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 @Composable
 fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
     val storedClientId = Settings.shared.devtoolsPlaybackClient
+    val initialClientId =
+        storedClientId.takeIf {
+            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.find(it) != null
+        } ?: PlaybackClientCatalog.AUTOMATIC_ID
     var selectedClientId by remember {
-        mutableStateOf(
-            storedClientId.takeIf {
-                it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.find(it) != null
-            } ?: PlaybackClientCatalog.AUTOMATIC_ID,
-        )
+        mutableStateOf(initialClientId)
+    }
+    LaunchedEffect(initialClientId, storedClientId) {
+        if (initialClientId != storedClientId) {
+            Settings.shared.devtoolsPlaybackClient = initialClientId
+        }
     }
     val options =
         remember {
@@ -43,7 +49,10 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         title = option.displayName,
                         description =
                             "${option.client.clientName} · ${option.client.clientVersion} · " +
-                                if (option.client.useSabr) "SABR" else "Direct",
+                                (if (option.client.useSabr) "SABR" else "Direct") +
+                                option.manifest.notes
+                                    ?.let { " · $it" }
+                                    .orEmpty(),
                     )
                 }
         }
@@ -75,17 +84,25 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                             enabled = true,
                             onClick = null,
                         ),
-                    ) + options.map { option ->
-                        Material3SettingsItem(
-                            leadingContent = { RadioButton(selected = selectedClientId == option.id, onClick = null) },
-                            title = { Text(option.title) },
-                            description = { Text(option.description) },
-                            onClick = {
-                                selectedClientId = option.id
-                                Settings.shared.devtoolsPlaybackClient = option.id
-                            },
-                        )
-                    },
+                    ) +
+                        options.map { option ->
+                            Material3SettingsItem(
+                                leadingContent = {
+                                    RadioButton(
+                                        selected = selectedClientId == option.id,
+                                        enabled = option.enabled,
+                                        onClick = null,
+                                    )
+                                },
+                                title = { Text(option.title) },
+                                description = { Text(option.description) },
+                                enabled = option.enabled,
+                                onClick = {
+                                    selectedClientId = option.id
+                                    Settings.shared.devtoolsPlaybackClient = option.id
+                                },
+                            )
+                        },
             )
         }
     }
@@ -95,4 +112,5 @@ private data class ClientRow(
     val id: String,
     val title: String,
     val description: String,
+    val enabled: Boolean = true,
 )

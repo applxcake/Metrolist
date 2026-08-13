@@ -89,11 +89,12 @@ fun FullscreenPlayerContent(
     onShareSong: () -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
-    val smoothPosition = rememberSmoothLyricsPosition(
-        viewModel.currentPosition.collectAsState().value,
-        isPlaying,
-        currentSong?.id
-    )
+    val smoothPosition =
+        rememberSmoothLyricsPosition(
+            viewModel.currentPosition.collectAsState().value,
+            isPlaying,
+            currentSong?.id,
+        )
 
     Box(
         modifier =
@@ -280,7 +281,7 @@ private fun FullscreenControlsOverlay(
 
                 // Middle: Primary Controls
                 Box(
-                    modifier = Modifier.align(Alignment.Center).widthIn(max = 320.dp).fillMaxWidth()
+                    modifier = Modifier.align(Alignment.Center).widthIn(max = 320.dp).fillMaxWidth(),
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
@@ -356,20 +357,24 @@ private fun FullscreenControlsOverlay(
                                 onShuffleClick = onToggleShuffle,
                                 isShuffled = uiState.isShuffleOn,
                                 onRepeatClick = onToggleRepeat,
-                                repeatMode = when (uiState.repeatMode) {
-                                    1 -> RepeatMode.ONE
-                                    2 -> RepeatMode.ALL
-                                    else -> RepeatMode.OFF
-                                },
-                                onVideoClick = if (uiState.isVideoAvailable || currentSong?.isVideoSong == true) {
-                                    {
-                                        if (currentSong?.isVideoSong == true) {
-                                            playerConnection?.toggleVideoViewer()
-                                        } else {
-                                            playerConnection?.toggleVideoMode()
+                                repeatMode =
+                                    when (uiState.repeatMode) {
+                                        1 -> RepeatMode.ONE
+                                        2 -> RepeatMode.ALL
+                                        else -> RepeatMode.OFF
+                                    },
+                                onVideoClick =
+                                    if (uiState.isVideoAvailable || currentSong?.isVideoSong == true) {
+                                        {
+                                            if (currentSong?.isVideoSong == true) {
+                                                playerConnection?.toggleVideoViewer()
+                                            } else {
+                                                playerConnection?.toggleVideoMode()
+                                            }
                                         }
-                                    }
-                                } else null,
+                                    } else {
+                                        null
+                                    },
                                 isVideoActive = if (currentSong?.isVideoSong == true) isVideoViewerVisible else uiState.isVideoModeActive,
                                 volume = volume,
                                 onVolumeChange = { playerConnection?.setVolume(it) },

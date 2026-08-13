@@ -8,18 +8,21 @@ import com.metrolist.shared.model.isVideoSong
 import kotlin.math.abs
 
 object MusicVideoMatcher {
-
-    fun findBestTrackMatch(video: SongItem, candidates: List<YTItem>): SongItem? {
+    fun findBestTrackMatch(
+        video: SongItem,
+        candidates: List<YTItem>,
+    ): SongItem? {
         val tracks = candidates.filterIsInstance<SongItem>().filterNot { it.isVideoSong }.filter { it.id != video.id }
         val artistIds = video.artists.mapNotNull { it.id }.toSet()
         val artistNames = video.artists.map { normalizeName(it.name) }.toSet()
         val titleMatches = tracks.filter { candidate -> titleMatches(video.title, candidate.title) }
         val eligibleTracks = titleMatches.ifEmpty { return null }
-        val artistMatches = if (artistIds.isNotEmpty()) {
-            eligibleTracks.filter { it.sharesArtistId(artistIds) }.ifEmpty { nameMatching(eligibleTracks, artistNames) }
-        } else {
-            nameMatching(eligibleTracks, artistNames)
-        }
+        val artistMatches =
+            if (artistIds.isNotEmpty()) {
+                eligibleTracks.filter { it.sharesArtistId(artistIds) }.ifEmpty { nameMatching(eligibleTracks, artistNames) }
+            } else {
+                nameMatching(eligibleTracks, artistNames)
+            }
         return artistMatches.ifEmpty { eligibleTracks }.maxByOrNull { candidate ->
             scoreCandidate(video, candidate, artistNames) +
                 if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
@@ -33,6 +36,7 @@ object MusicVideoMatcher {
         val videos =
             candidates
                 .filterIsInstance<SongItem>()
+                .filter { it.isVideoSong }
                 .filter { it.id != track.id }
                 .filter { durationCompatible(track.duration, it.duration) }
 
@@ -59,27 +63,37 @@ object MusicVideoMatcher {
         if (candidates.isEmpty()) return null
 
         val trackArtistIds = track.artists.mapNotNull { it.id }.toSet()
-        val trackArtistNames = track.artists.map { normalizeName(it.name) }.filter { it.isNotBlank() }.toSet()
+        val trackArtistNames =
+            track.artists
+                .map { normalizeName(it.name) }
+                .filter { it.isNotBlank() }
+                .toSet()
 
-        val highConfidence = candidates.filter { candidate ->
-            val titleMatches = titleMatches(candidate.title, track.title)
-            val artistMetadataMatches =
-                if (trackArtistIds.isNotEmpty()) {
-                    candidate.sharesArtistId(trackArtistIds)
-                } else if (trackArtistNames.isNotEmpty()) {
-                    candidateMatchesTrackArtist(candidate.artists, trackArtistNames)
-                } else {
-                    true
-                }
-            val artistInTitle = trackArtistNames.any { artist ->
-                artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
+        val highConfidence =
+            candidates.filter { candidate ->
+                val titleMatches = titleMatches(candidate.title, track.title)
+                val artistMetadataMatches =
+                    if (trackArtistIds.isNotEmpty()) {
+                        candidate.sharesArtistId(trackArtistIds)
+                    } else if (trackArtistNames.isNotEmpty()) {
+                        candidateMatchesTrackArtist(candidate.artists, trackArtistNames)
+                    } else {
+                        true
+                    }
+                val artistInTitle =
+                    trackArtistNames.any { artist ->
+                        artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
+                    }
+                val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
+                titleMatches &&
+                    (
+                        (
+                            artistMetadataMatches &&
+                                (isOfficial || normalizeTitle(candidate.title) == normalizeTitle(track.title))
+                        ) ||
+                            artistInTitle
+                    )
             }
-            val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
-            titleMatches &&
-                ((artistMetadataMatches &&
-                    (isOfficial || normalizeTitle(candidate.title) == normalizeTitle(track.title))) ||
-                    artistInTitle)
-        }
 
         return highConfidence.maxByOrNull { candidate ->
             scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = false)
@@ -102,7 +116,9 @@ object MusicVideoMatcher {
     ): List<SongItem> =
         videos.filter { candidate ->
             candidateMatchesTrackArtist(candidate.artists, trackArtistNames) ||
-                trackArtistNames.any { artist -> artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist) }
+                trackArtistNames.any { artist ->
+                    artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
+                }
         }
 
     private fun candidateMatchesTrackArtist(
@@ -121,8 +137,7 @@ object MusicVideoMatcher {
     private fun SongItem.sharesArtistId(trackArtistIds: Set<String>): Boolean =
         artists.any { artist -> artist.id != null && artist.id in trackArtistIds }
 
-    internal fun normalizeTitle(title: String): String =
-        title.lowercase().replace(NON_WORD_PATTERN, " ").trim()
+    internal fun normalizeTitle(title: String): String = title.lowercase().replace(NON_WORD_PATTERN, " ").trim()
 
     internal fun normalizeName(name: String): String = normalizeTitle(name)
 
@@ -138,23 +153,37 @@ object MusicVideoMatcher {
         val isLookingForVideo = track.isVideoSong == false && candidate.isVideoSong
 
         when {
-            type.contains("OMV") -> score += SCORE_OFFICIAL_VIDEO
+            type.contains("OMV") -> {
+                score += SCORE_OFFICIAL_VIDEO
+            }
+
             type.contains("ATV") -> {
                 // If we're looking for a real music video, a static art track is a poor match.
                 // If we're looking for a "song" release from a video, an art track is perfect.
                 score += if (isLookingForVideo) SCORE_STATIC_ART_TRACK_PENALTY else SCORE_GENERIC_VIDEO
             }
 
-            type == MUSIC_VIDEO_TYPE_VIDEO || type.contains("UGC") -> score += SCORE_GENERIC_VIDEO
+            type == MUSIC_VIDEO_TYPE_VIDEO || type.contains("UGC") -> {
+                score += SCORE_GENERIC_VIDEO
+            }
         }
 
         val trackTitle = normalizeTitle(track.title)
         val candidateTitle = normalizeTitle(candidate.title)
         if (trackTitle.isNotBlank()) {
             when {
-                candidateTitle == trackTitle -> score += SCORE_EXACT_TITLE
-                candidateTitle.contains(trackTitle) -> score += SCORE_TITLE_CONTAINS_TRACK
-                candidateTitle.length >= MIN_TITLE_COMPARE_LENGTH && trackTitle.contains(candidateTitle) -> score += SCORE_TRACK_CONTAINS_TITLE
+                candidateTitle == trackTitle -> {
+                    score += SCORE_EXACT_TITLE
+                }
+
+                candidateTitle.contains(trackTitle) -> {
+                    score += SCORE_TITLE_CONTAINS_TRACK
+                }
+
+                candidateTitle.length >= MIN_TITLE_COMPARE_LENGTH && trackTitle.contains(candidateTitle) -> {
+                    score +=
+                        SCORE_TRACK_CONTAINS_TITLE
+                }
             }
         }
 
@@ -196,6 +225,7 @@ object MusicVideoMatcher {
     private const val DURATION_TOLERANCE_SECONDS = 30L
     private const val MAX_VIDEO_DURATION_RATIO = 3L
     private const val MAX_VIDEO_DURATION_DELTA_SECONDS = 10L * 60L
+
     private fun durationCompatible(
         trackDuration: Long?,
         candidateDuration: Long?,
@@ -209,7 +239,6 @@ object MusicVideoMatcher {
     private const val MIN_ARTIST_NAME_LENGTH = 3
 
     private val NON_WORD_PATTERN = Regex("[^\\p{L}\\p{N}]+")
-
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(

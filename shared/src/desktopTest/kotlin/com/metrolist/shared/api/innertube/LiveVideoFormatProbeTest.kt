@@ -310,7 +310,9 @@ class LiveVideoFormatProbeTest {
     private fun buildReport(results: List<VideoProbeResult>): String =
         buildString {
             appendLine()
-            appendLine("| Video | Client | HTTP | Status | Fmt | Aud | Vid | Video MIME | Direct | Cipher | Proc | Best video | Range | Range err |")
+            appendLine(
+                "| Video | Client | HTTP | Status | Fmt | Aud | Vid | Video MIME | Direct | Cipher | Proc | Best video | Range | Range err |",
+            )
             appendLine("|---|---:|---:|---|---:|---:|---:|---|---:|---:|---:|---|---:|---|")
             results.forEach { result ->
                 appendLine(
@@ -352,8 +354,7 @@ class LiveVideoFormatProbeTest {
             )
         }
 
-    private fun probeEnabled(): Boolean =
-        System.getProperty(PROBE_FLAG) == "true" || System.getenv(PROBE_ENV) == "true"
+    private fun probeEnabled(): Boolean = System.getProperty(PROBE_FLAG) == "true" || System.getenv(PROBE_ENV) == "true"
 
     private fun log(message: String) {
         println("[${Clock.System.now()}] [live-video-probe] $message")

@@ -60,12 +60,13 @@ class LiveDesktopSabrPlaybackTest {
                 val input =
                     SabrInputStream(
                         mediaSize = contentLength,
-                        streamFactory = { playbackPositionMs ->
+                        streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
                             SabrAudioStream(
                                 httpClient = httpClient,
                                 bootstrap = bootstrap,
                                 playbackPositionMs = playbackPositionMs,
-                            ).bytes()
+                                initialPlayerTimeMs = initialPlayerTimeMs,
+                            ).chunks()
                         },
                     )
                 val decoder = AudioDecoder(input, contentLength.coerceAtMost(Int.MAX_VALUE.toLong() - 8L).toInt())

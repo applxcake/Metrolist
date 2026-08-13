@@ -567,12 +567,12 @@ fun PlayerScreen(
                 ) {
                     val start =
                         (
-                            (songTitleTopPx - playerRootHeightPx * FullscreenTitleTransitionOffsetFraction) /
+                            (songTitleTopPx - playerRootHeightPx * FULLSCREEN_TITLE_TRANSITION_OFFSET_FRACTION) /
                                 playerRootHeightPx
                         ).coerceIn(0f, 0.85f)
                     val end =
                         (artistBottomPx / playerRootHeightPx)
-                            .coerceAtLeast(start + FullscreenMinFadeSpanFraction)
+                            .coerceAtLeast(start + FULLSCREEN_MIN_FADE_SPAN_FRACTION)
                             .coerceIn(start, 1f)
                     FullscreenTransitionBounds(
                         bottomTransitionStartFraction = start,
@@ -612,7 +612,7 @@ fun PlayerScreen(
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
-                    if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
+                    if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -633,7 +633,7 @@ fun PlayerScreen(
                                 .nativeBlurCompat(blurRadiusPx, offscreen = true, enabled = nativeBlur)
                                 .drawWithContent {
                                     drawContent()
-                                    drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
+                                    drawRect(Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA))
                                     if (!uiState.isLyricsVisible) {
                                         drawRect(
                                             brush =
@@ -658,7 +658,7 @@ fun PlayerScreen(
                                     Brush.verticalGradient(
                                         colors =
                                             listOf(
-                                                Color.Black.copy(alpha = BlurredArtworkScrimAlpha),
+                                                Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA),
                                                 Color.Black.copy(alpha = if (uiState.isLyricsVisible) 0.22f else 0.48f),
                                             ),
                                     ),
@@ -668,7 +668,7 @@ fun PlayerScreen(
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
-                    if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
+                    if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -686,7 +686,7 @@ fun PlayerScreen(
                             .alpha(backgroundAlphaImmediate)
                             .background(
                                 Color.Black.copy(
-                                    alpha = if (nativeBlur) BlurredArtworkFullScrimAlpha else LegacyBlurFallbackScrimAlpha,
+                                    alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
                                 ),
                             ),
                 )
@@ -899,7 +899,7 @@ fun PlayerScreen(
                                         ) {
                                             val showVideoSurface =
                                                 isVideoViewerVisible &&
-                                                currentSong?.isVideoSong == true &&
+                                                    currentSong?.isVideoSong == true &&
                                                     !bottomSheetState.isCollapsed &&
                                                     playbackResource?.hasVideo == true &&
                                                     !uiState.isLyricsVisible &&
@@ -913,7 +913,9 @@ fun PlayerScreen(
                                                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                                             try {
                                                                 activity?.enterPictureInPictureMode(
-                                                                    android.app.PictureInPictureParams.Builder().build()
+                                                                    android.app.PictureInPictureParams
+                                                                        .Builder()
+                                                                        .build(),
                                                                 )
                                                             } catch (e: Exception) {
                                                                 Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
@@ -934,7 +936,10 @@ fun PlayerScreen(
                                                 !isImmersive &&
                                                 !usesFullscreenThumbnail &&
                                                 currentSong?.displayThumbnail != null &&
-                                                !(currentSong.isVideoSong && playbackResource?.hasVideo == true && !bottomSheetState.isExpanded)
+                                                !(
+                                                    currentSong.isVideoSong && playbackResource?.hasVideo == true &&
+                                                        !bottomSheetState.isExpanded
+                                                )
                                             ) {
                                                 with(sharedTransitionScope) {
                                                     AsyncImage(
@@ -945,7 +950,7 @@ fun PlayerScreen(
                                                                 .sharedElement(
                                                                     sharedContentState =
                                                                         rememberSharedContentState(
-                                                                            AlbumArtSharedKey,
+                                                                            ALBUM_ART_SHARED_KEY,
                                                                         ),
                                                                     animatedVisibilityScope = this@AnimatedContent,
                                                                     boundsTransform = albumArtBoundsTransform,
@@ -1034,7 +1039,7 @@ fun PlayerScreen(
                                                             .sharedElement(
                                                                 sharedContentState =
                                                                     rememberSharedContentState(
-                                                                        AlbumArtSharedKey,
+                                                                        ALBUM_ART_SHARED_KEY,
                                                                     ),
                                                                 animatedVisibilityScope = this@AnimatedVisibility,
                                                                 boundsTransform = albumArtBoundsTransform,
@@ -2489,7 +2494,7 @@ private fun LyricsBlurredArtworkBackground(
     reduceVisualEffects: Boolean,
 ) {
     val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
-    val blurRadiusPx = if (reduceVisualEffects) LyricsBackgroundReducedBlurRadiusPx else LyricsBackgroundBlurRadiusPx
+    val blurRadiusPx = if (reduceVisualEffects) LYRICS_BACKGROUND_REDUCED_BLUR_RADIUS_PX else LYRICS_BACKGROUND_BLUR_RADIUS_PX
     AsyncImage(
         url = thumbnailUrl,
         contentDescription = null,
@@ -2502,7 +2507,7 @@ private fun LyricsBlurredArtworkBackground(
                     drawContent()
                     drawRect(
                         Color.Black.copy(
-                            alpha = if (nativeBlur) BlurredArtworkFullScrimAlpha else LegacyBlurFallbackScrimAlpha,
+                            alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
                         ),
                     )
                     drawRect(
@@ -2628,7 +2633,7 @@ private fun FullscreenThumbnailBackground(
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
                     FullscreenBlurredBackdropCanvas(
                         artwork = artworkBitmap,
-                        scrimAlpha = BlurredArtworkScrimAlpha,
+                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
                         reduceVisualEffects = reduceVisualEffects,
                     )
                 }
@@ -2690,7 +2695,7 @@ private fun FullscreenThumbnailBackground(
                         mirrorRevealMask = mirrorRevealMask,
                         scrimAlpha =
                             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                                BlurredArtworkScrimAlpha
+                                BLURRED_ARTWORK_SCRIM_ALPHA
                             } else {
                                 0f
                             },
@@ -2763,19 +2768,19 @@ private fun LandscapeFullscreenThumbnailBackground(
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     FullscreenBlurredBackdropCanvas(
                         artwork = artworkBitmap,
-                        scrimAlpha = BlurredArtworkFullScrimAlpha,
+                        scrimAlpha = BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
                         reduceVisualEffects = reduceVisualEffects,
                     )
                 } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
                     FullscreenBlurredBackdropCanvas(
                         artwork = artworkBitmap,
-                        scrimAlpha = BlurredArtworkScrimAlpha,
+                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
                         reduceVisualEffects = reduceVisualEffects,
                     )
                 } else {
                     FullscreenArtworkBackdropCanvas(
                         artwork = artworkBitmap,
-                        scrimAlpha = LandscapeFullscreenArtworkBackdropScrimAlpha,
+                        scrimAlpha = LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA,
                     )
                 }
             }
@@ -3078,22 +3083,22 @@ private fun FullscreenSharpArtworkCanvas(
     }
 }
 
-private const val FullscreenTitleTransitionOffsetFraction = 0.08f
-private const val FullscreenMinFadeSpanFraction = 0.18f
+private const val FULLSCREEN_TITLE_TRANSITION_OFFSET_FRACTION = 0.08f
+private const val FULLSCREEN_MIN_FADE_SPAN_FRACTION = 0.18f
 private val LandscapePlayerHorizontalPadding = 28.dp
 private val LandscapePlayerVerticalPadding = 20.dp
 private val LandscapePlayerPaneGap = 56.dp
-private const val LandscapeFullscreenArtworkBackdropScrimAlpha = 0.48f
-private const val PlayerBackgroundBlurRadiusPx = 100f
-private const val PlayerBackgroundReducedBlurRadiusPx = 36f
-private const val LyricsBackgroundBlurRadiusPx = 180f
-private const val LyricsBackgroundReducedBlurRadiusPx = 56f
+private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
+private const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 100f
+private const val PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX = 36f
+private const val LYRICS_BACKGROUND_BLUR_RADIUS_PX = 180f
+private const val LYRICS_BACKGROUND_REDUCED_BLUR_RADIUS_PX = 56f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private val FullscreenReducedBlurRadius = 32.dp
-private const val BlurredArtworkScrimAlpha = 0.12f
-private const val BlurredArtworkFullScrimAlpha = 0.30f
-private const val LegacyBlurFallbackScrimAlpha = 0.56f
+private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
+private const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.30f
+private const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
 
 @Composable
 private fun rememberAnimatedGradientStops(
@@ -3128,4 +3133,4 @@ private fun rememberAnimatedGradientStops(
     )
 }
 
-private const val AlbumArtSharedKey = "player_album_art"
+private const val ALBUM_ART_SHARED_KEY = "player_album_art"

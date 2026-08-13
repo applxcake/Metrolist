@@ -6,12 +6,6 @@ import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.ShortBuffer
-import java.util.concurrent.locks.LockSupport
-import javax.sound.sampled.AudioFormat
-import kotlin.math.roundToInt
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.jetbrains.skia.ColorAlphaType
@@ -19,6 +13,12 @@ import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
+import java.util.concurrent.locks.LockSupport
+import javax.sound.sampled.AudioFormat
+import kotlin.math.roundToInt
 
 /**
  * Decodes a YouTube video stream (video + audio) with FFmpegFrameGrabber on the desktop.
@@ -57,7 +57,7 @@ class VideoPlayer(
 
     private var targetWidth = 0
     private var targetHeight = 0
-    
+
     @Volatile
     private var loadJobId = 0L
 
@@ -92,7 +92,7 @@ class VideoPlayer(
                             ?.entries
                             ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
                             ?.let { options["headers"] = it }
-                        
+
                         options["probesize"] = "2000000" // 2MB
                         options["analyzeduration"] = "2000000" // 2 seconds
                     }
@@ -188,6 +188,7 @@ class VideoPlayer(
                             frame.samples != null && audioRenderer != null -> {
                                 if (!isPaused) writeAudio(frame)
                             }
+
                             frame.image != null -> {
                                 val force = isPaused || !initialVideoFrameRendered
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
@@ -287,7 +288,11 @@ class VideoPlayer(
         when (val buffer = samples[0]) {
             is ShortBuffer -> {
                 val byteArray = ByteArray(buffer.remaining() * 2)
-                ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(buffer)
+                ByteBuffer
+                    .wrap(byteArray)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .asShortBuffer()
+                    .put(buffer)
                 renderer.writePcmData(byteArray)
             }
 
@@ -297,11 +302,17 @@ class VideoPlayer(
                 renderer.writePcmData(byteArray)
             }
 
-            else -> Unit
+            else -> {
+                Unit
+            }
         }
     }
 
-    private fun renderVideo(frame: Frame, forceRender: Boolean = false, isInitialFrame: Boolean = false): Boolean {
+    private fun renderVideo(
+        frame: Frame,
+        forceRender: Boolean = false,
+        isInitialFrame: Boolean = false,
+    ): Boolean {
         val frameMs = frame.timestamp / 1000
         val clock = audioClock()
         if (!forceRender) {

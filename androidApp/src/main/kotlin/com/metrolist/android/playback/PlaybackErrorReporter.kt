@@ -1,10 +1,10 @@
 package com.metrolist.android.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
-import com.metrolist.shared.youtube.playback.PlaybackResource
 
 internal data class PlaybackErrorContext(
     val stage: String,

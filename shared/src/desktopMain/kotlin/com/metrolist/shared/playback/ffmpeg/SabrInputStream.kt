@@ -1,8 +1,10 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.api.innertube.sabr.SabrChunk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +41,7 @@ internal interface PlaybackPositionInput {
 @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
 internal class SabrInputStream(
     override val mediaSize: Long?,
-    streamFactory: (playbackPositionMs: () -> Long) -> Flow<ByteArray>,
+    private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
     tempDirectory: Path = Path.of(System.getProperty("java.io.tmpdir")),
 ) : InputStream(),
     SeekableMediaInput,
@@ -61,28 +63,43 @@ internal class SabrInputStream(
     @Volatile
     private var failure: Throwable? = null
 
-    private var availableBytes = 0L
+    private val cachedRanges = mutableListOf<LongRange>()
     private var readPosition = 0L
     private var completed = false
     private var failureReported = false
+    private var producerGeneration = 0L
+    private var producer: Job? = null
 
     init {
-        scope.launch {
-            try {
-                streamFactory { synchronized(playbackPositionLock) { playbackPositionMs } }.collect(::append)
-                synchronized(stateLock) {
-                    if (!closed && mediaSize != null && availableBytes != mediaSize) {
-                        failure = IOException("SABR stream length was $availableBytes bytes, expected $mediaSize")
-                    }
-                    completed = true
-                    stateLock.notifyAll()
-                }
-            } catch (cancelled: CancellationException) {
-                if (!closed) recordFailure(cancelled)
-            } catch (error: Throwable) {
-                recordFailure(error)
+        startProducer(0L)
+    }
+
+    private fun startProducer(initialPlayerTimeMs: Long) {
+        val generation =
+            synchronized(stateLock) {
+                producerGeneration++
+                completed = false
+                failure = null
+                failureReported = false
+                producerGeneration
             }
-        }
+        producer?.cancel()
+        producer =
+            scope.launch {
+                try {
+                    streamFactory(initialPlayerTimeMs) { synchronized(playbackPositionLock) { playbackPositionMs } }
+                        .collect { append(generation, it) }
+                    synchronized(stateLock) {
+                        if (closed || producerGeneration != generation) return@launch
+                        completed = true
+                        stateLock.notifyAll()
+                    }
+                } catch (cancelled: CancellationException) {
+                    if (!closed && synchronized(stateLock) { producerGeneration == generation }) recordFailure(cancelled)
+                } catch (error: Throwable) {
+                    if (synchronized(stateLock) { producerGeneration == generation }) recordFailure(error)
+                }
+            }
     }
 
     override val mediaPosition: Long
@@ -107,13 +124,15 @@ internal class SabrInputStream(
         val position: Long
         val count: Int
         synchronized(stateLock) {
-            while (!closed && failure == null && !completed && readPosition >= availableBytes) {
+            var availableEnd = cachedEndAt(readPosition)
+            while (!closed && failure == null && !completed && availableEnd == null) {
                 try {
                     stateLock.wait()
                 } catch (error: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw InterruptedIOException("SABR read interrupted").apply { initCause(error) }
                 }
+                availableEnd = cachedEndAt(readPosition)
             }
             failure?.let { error ->
                 if (!failureReported) {
@@ -122,10 +141,10 @@ internal class SabrInputStream(
                 }
                 return -1
             }
-            if (closed || readPosition >= availableBytes) return -1
+            if (closed || availableEnd == null) return -1
 
             position = readPosition
-            count = minOf(length.toLong(), availableBytes - readPosition).toInt()
+            count = minOf(length.toLong(), availableEnd - readPosition).toInt()
             readPosition += count
         }
 
@@ -147,6 +166,13 @@ internal class SabrInputStream(
         synchronized(stateLock) {
             check(!closed) { "SABR stream is closed" }
             readPosition = position
+            if (position < (mediaSize ?: Long.MAX_VALUE) && cachedEndAt(position) == null) {
+                val targetTimeMs =
+                    synchronized(playbackPositionLock) {
+                        (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                    }
+                startProducer(targetTimeMs)
+            }
         }
         return position
     }
@@ -186,29 +212,49 @@ internal class SabrInputStream(
 
     internal fun cacheFileForTest(): Path = cacheFile
 
-    private fun append(chunk: ByteArray) {
-        if (chunk.isEmpty()) return
-        val newLength =
-            synchronized(stateLock) {
-                if (closed) throw CancellationException("SABR stream closed")
-                availableBytes + chunk.size
-            }
-        if (mediaSize != null && newLength > mediaSize) {
+    private fun append(
+        generation: Long,
+        chunk: SabrChunk,
+    ) {
+        if (chunk.data.isEmpty()) return
+        val endRangeExclusive = chunk.endRangeExclusive
+        if (mediaSize != null && endRangeExclusive > mediaSize) {
             throw IOException("SABR stream exceeded its declared media size")
         }
         synchronized(cacheLock) {
-            if (closed) throw CancellationException("SABR stream closed")
-            val source = ByteBuffer.wrap(chunk)
-            var filePosition = newLength - chunk.size
+            if (closed || synchronized(stateLock) { producerGeneration != generation }) {
+                throw CancellationException("SABR stream generation changed")
+            }
+            val source = ByteBuffer.wrap(chunk.data)
+            var filePosition = chunk.startRange
             while (source.hasRemaining()) {
                 filePosition += cacheChannel.write(source, filePosition)
             }
         }
         synchronized(stateLock) {
-            if (closed) return
-            availableBytes = newLength
+            if (closed || producerGeneration != generation) return
+            addCachedRange(chunk.startRange until endRangeExclusive)
             stateLock.notifyAll()
         }
+    }
+
+    private fun cachedEndAt(position: Long): Long? = cachedRanges.firstOrNull { position in it }?.let { it.last + 1L }
+
+    private fun addCachedRange(range: LongRange) {
+        if (range.isEmpty()) return
+        cachedRanges += range
+        cachedRanges.sortBy(LongRange::first)
+        val merged = mutableListOf<LongRange>()
+        cachedRanges.forEach { current ->
+            val previous = merged.lastOrNull()
+            if (previous != null && current.first <= previous.last + 1L) {
+                merged[merged.lastIndex] = previous.first..maxOf(previous.last, current.last)
+            } else {
+                merged += current
+            }
+        }
+        cachedRanges.clear()
+        cachedRanges += merged
     }
 
     private fun recordFailure(error: Throwable) {
@@ -230,6 +276,8 @@ internal class SabrInputStream(
     }
 
     private companion object {
+        const val SEEK_PREROLL_MS = 10_000L
+
         fun createCache(
             tempDirectory: Path,
             mediaSize: Long?,

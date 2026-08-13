@@ -9,14 +9,34 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class VideoFormatSelectorTest {
-
     @Test
     fun prefersHighestHeightWithinCap() {
         val formats =
             listOf(
-                Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 1_000_000, url = "https://720p"),
-                Format(itag = 247, mimeType = "video/webm; codecs=\"vp9\"", width = 1920, height = 1080, bitrate = 2_000_000, url = "https://1080p"),
-                Format(itag = 137, mimeType = "video/mp4; codecs=\"avc1.640828\"", width = 2560, height = 1440, bitrate = 4_000_000, url = "https://1440p"),
+                Format(
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 1_000_000,
+                    url = "https://720p",
+                ),
+                Format(
+                    itag = 247,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 2_000_000,
+                    url = "https://1080p",
+                ),
+                Format(
+                    itag = 137,
+                    mimeType = "video/mp4; codecs=\"avc1.640828\"",
+                    width = 2560,
+                    height = 1440,
+                    bitrate = 4_000_000,
+                    url = "https://1440p",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 
@@ -28,8 +48,22 @@ class VideoFormatSelectorTest {
     fun capsAtMaxHeightPrefers1080pOver2160p() {
         val formats =
             listOf(
-                Format(itag = 313, mimeType = "video/webm; codecs=\"vp9\"", width = 3840, height = 2160, bitrate = 10_000_000, url = "https://2160p"),
-                Format(itag = 248, mimeType = "video/webm; codecs=\"vp9\"", width = 1920, height = 1080, bitrate = 3_000_000, url = "https://1080p"),
+                Format(
+                    itag = 313,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 3840,
+                    height = 2160,
+                    bitrate = 10_000_000,
+                    url = "https://2160p",
+                ),
+                Format(
+                    itag = 248,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 3_000_000,
+                    url = "https://1080p",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 
@@ -41,8 +75,22 @@ class VideoFormatSelectorTest {
     fun aboveCapOnlyDegradesToLowestResolution() {
         val formats =
             listOf(
-                Format(itag = 313, mimeType = "video/webm; codecs=\"vp9\"", width = 3840, height = 2160, bitrate = 10_000_000, url = "https://2160p"),
-                Format(itag = 308, mimeType = "video/webm; codecs=\"vp9\"", width = 7680, height = 4320, bitrate = 20_000_000, url = "https://4320p"),
+                Format(
+                    itag = 313,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 3840,
+                    height = 2160,
+                    bitrate = 10_000_000,
+                    url = "https://2160p",
+                ),
+                Format(
+                    itag = 308,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 7680,
+                    height = 4320,
+                    bitrate = 20_000_000,
+                    url = "https://4320p",
+                ),
             )
         val result = selectBestVideoFormat(formats, maxHeight = 1080)
 
@@ -54,8 +102,22 @@ class VideoFormatSelectorTest {
     fun unavailableManualResolutionUsesLowestAvailableFormat() {
         val formats =
             listOf(
-                Format(itag = 133, mimeType = "video/mp4; codecs=\"avc1.4d400d\"", width = 426, height = 240, bitrate = 300_000, url = "https://240p"),
-                Format(itag = 134, mimeType = "video/mp4; codecs=\"avc1.4d401e\"", width = 640, height = 360, bitrate = 600_000, url = "https://360p"),
+                Format(
+                    itag = 133,
+                    mimeType = "video/mp4; codecs=\"avc1.4d400d\"",
+                    width = 426,
+                    height = 240,
+                    bitrate = 300_000,
+                    url = "https://240p",
+                ),
+                Format(
+                    itag = 134,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401e\"",
+                    width = 640,
+                    height = 360,
+                    bitrate = 600_000,
+                    url = "https://360p",
+                ),
             )
 
         assertEquals(133, selectBestVideoFormat(formats, quality = MusicVideoQuality.P144)?.itag)
@@ -65,8 +127,22 @@ class VideoFormatSelectorTest {
     fun prefersWebmOverMp4AtSameHeight() {
         val formats =
             listOf(
-                Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 2_000_000, url = "https://mp4"),
-                Format(itag = 247, mimeType = "video/webm; codecs=\"vp9\"", width = 1280, height = 720, bitrate = 1_000_000, url = "https://webm"),
+                Format(
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 2_000_000,
+                    url = "https://mp4",
+                ),
+                Format(
+                    itag = 247,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 1_000_000,
+                    url = "https://webm",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 
@@ -78,8 +154,22 @@ class VideoFormatSelectorTest {
     fun prefersHigherBitrateAtSameHeightAndCodec() {
         val formats =
             listOf(
-                Format(itag = 137, mimeType = "video/mp4; codecs=\"avc1.640828\"", width = 1920, height = 1080, bitrate = 3_000_000, url = "https://low"),
-                Format(itag = 299, mimeType = "video/mp4; codecs=\"avc1.640828\"", width = 1920, height = 1080, bitrate = 5_000_000, url = "https://high"),
+                Format(
+                    itag = 137,
+                    mimeType = "video/mp4; codecs=\"avc1.640828\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 3_000_000,
+                    url = "https://low",
+                ),
+                Format(
+                    itag = 299,
+                    mimeType = "video/mp4; codecs=\"avc1.640828\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 5_000_000,
+                    url = "https://high",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 
@@ -92,7 +182,14 @@ class VideoFormatSelectorTest {
         val formats =
             listOf(
                 Format(itag = 247, mimeType = "video/webm; codecs=\"vp9\"", width = 1920, height = 1080, bitrate = 2_000_000),
-                Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 1_000_000, url = "https://720p"),
+                Format(
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 1_000_000,
+                    url = "https://720p",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 
@@ -105,7 +202,14 @@ class VideoFormatSelectorTest {
         val formats =
             listOf(
                 Format(itag = 248, mimeType = "video/webm; codecs=\"vp9\"", width = 1920, height = 1080, bitrate = 2_000_000),
-                Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 1_000_000, url = "https://720p"),
+                Format(
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 1_000_000,
+                    url = "https://720p",
+                ),
             )
         val result = selectBestVideoFormat(formats, requireUrl = false)
 
@@ -118,7 +222,14 @@ class VideoFormatSelectorTest {
         val formats =
             listOf(
                 Format(itag = 247, mimeType = "video/webm; codecs=\"vp9\"", bitrate = 2_000_000, url = "https://nodim"),
-                Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 1_000_000, url = "https://720p"),
+                Format(
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 1_000_000,
+                    url = "https://720p",
+                ),
             )
         val result = selectBestVideoFormat(formats)
 

@@ -26,6 +26,9 @@ class AudioPlayer(
     private var isPaused = false
 
     @Volatile
+    private var playbackWasRequested = false
+
+    @Volatile
     private var isSeeking = false
 
     @Volatile
@@ -101,6 +104,7 @@ class AudioPlayer(
 
         isRunning = true
         isPaused = false
+        playbackWasRequested = true
         val playbackQueue = LinkedBlockingQueue<ByteArray>(15)
         frameQueue = playbackQueue
 
@@ -189,10 +193,12 @@ class AudioPlayer(
 
     fun pause() {
         isPaused = true
+        playbackWasRequested = false
         renderer?.pause()
     }
 
     fun resume() {
+        playbackWasRequested = true
         if (decodeThread?.isAlive != true && renderThread?.isAlive != true) {
             play()
         } else {
@@ -281,6 +287,9 @@ class AudioPlayer(
 
     fun isPlaying(): Boolean = isRunning && !isPaused && (renderer?.isPlaying() ?: false)
 
+    internal val shouldResumeAfterFailure: Boolean
+        get() = playbackWasRequested
+
     internal val isPrepared: Boolean
         get() = decoder != null && renderer != null
 
@@ -290,6 +299,7 @@ class AudioPlayer(
     fun close() {
         isRunning = false
         isPaused = false
+        playbackWasRequested = false
         val activeSeek =
             synchronized(seekLock) {
                 pendingSeek = null

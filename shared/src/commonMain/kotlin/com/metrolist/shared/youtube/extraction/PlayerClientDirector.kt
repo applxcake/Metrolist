@@ -16,6 +16,7 @@ import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ClientHealthScope
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import com.metrolist.shared.youtube.strategy.PlaybackTransportPreference
 import com.metrolist.shared.youtube.strategy.PoTokenRequirement
 import com.metrolist.shared.youtube.strategy.PoTokenRule
@@ -81,6 +82,7 @@ class PlayerClientDirector(
                             hints.wantVideo -> PlaybackTransportPreference.DIRECT
                             else -> PlaybackTransportPreference.AUTO
                         },
+                    excludedClients = excludedClients,
                 ),
             )
         val attempts =
@@ -580,10 +582,8 @@ class PlayerClientDirector(
     }
 
     private fun SelectedClient.profileIds(usedPoToken: Boolean): Set<String> =
-        buildSet {
-            add(profileId(usedPoToken))
-            add(client.legacyProfileId(usedPoToken))
-        }
+        manifest?.let { PlaybackClientCatalog.profileIds(it, usedPoToken) }
+            ?: setOf(client.legacyProfileId(usedPoToken))
 
     private fun SelectedClient.profileId(usedPoToken: Boolean): String =
         manifest?.let { "${it.id}__${if (usedPoToken) "po" else "nopo"}" }
@@ -594,10 +594,11 @@ class PlayerClientDirector(
     private fun SelectedClient.requiresPoTokens(): Boolean = tokenPlan().tokenRequired
 
     private fun SelectedClient.allowsUntokenizedPlayback(authenticated: Boolean): Boolean =
-        manifest?.let {
-            it.poTokens.player.requirement != PoTokenRequirement.REQUIRED &&
-                it.poTokens.gvs.requirement != PoTokenRequirement.REQUIRED
-        } ?: (!client.useWebPoTokens || authenticated)
+        ("manual override" in reasons && !canUsePoTokens()) ||
+            manifest?.let {
+                it.poTokens.player.requirement != PoTokenRequirement.REQUIRED &&
+                    it.poTokens.gvs.requirement != PoTokenRequirement.REQUIRED
+            } ?: (!client.useWebPoTokens || authenticated)
 
     private fun SelectedClient.tokenPlan(): TokenPlan {
         val declaredManifest = manifest

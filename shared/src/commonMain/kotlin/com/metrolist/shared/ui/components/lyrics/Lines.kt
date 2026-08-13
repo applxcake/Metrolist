@@ -410,7 +410,10 @@ internal fun InlineLyricsLine(
                     romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
                 }
 
-            val isSyllableRomanizationActive = isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty() && isRomanizationEnabled && !romanizeAsMainSetting && Settings.shared.lyricsSyllableRomanizationEnabled && !isRtlContent
+            val isSyllableRomanizationActive =
+                isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty() && isRomanizationEnabled && !romanizeAsMainSetting &&
+                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                    !isRtlContent
             val romanMainContent: @Composable () -> Unit = {
                 if (!isSyllableRomanizationActive) {
                     if (romanizeAsMainSetting && roman != null) {
@@ -595,7 +598,9 @@ fun WordLevelLyrics(
     isPlaying: Boolean = true,
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
-    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
+    showSyllableRomanization: Boolean =
+        Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain &&
+            Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     DelegatedWordLevelLyrics(
         mainText = mainText,
@@ -801,7 +806,9 @@ fun WordLevelLyrics(
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
-    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
+    showSyllableRomanization: Boolean =
+        Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain &&
+            Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     DelegatedWordLevelLyrics(
         mainText = mainText,

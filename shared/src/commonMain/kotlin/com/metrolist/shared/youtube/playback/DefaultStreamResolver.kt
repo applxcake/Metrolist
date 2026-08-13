@@ -80,6 +80,19 @@ class DefaultStreamResolver(
         }
     }
 
+    override suspend fun clearPlaybackFailures(videoId: String) {
+        stateMutex.withLock {
+            failedProfiles.keys.removeAll { it.videoId == videoId }
+            resourceCache.keys.removeAll { it.videoId == videoId }
+            videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
+        }
+        YtLogger.d(TAG, "playback failure state cleared videoId=$videoId")
+    }
+
+    override suspend fun invalidateAttestation() {
+        tokenProvider?.invalidateAttestation()
+    }
+
     override suspend fun resolve(
         videoId: String,
         hints: ContentHints,

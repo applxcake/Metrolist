@@ -13,9 +13,9 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
-import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
@@ -35,6 +35,7 @@ import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
+import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
@@ -360,6 +361,7 @@ class Settings(
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
+    var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
 
     // --- Apple Music Artwork ---
     var enableAppleMusicArtwork by preference(false)
@@ -601,6 +603,7 @@ class Settings(
                 "discordRefreshToken",
                 DevtoolsUnlockedKey.name,
                 DevtoolsPlaybackClientKey.name,
+                DevtoolsBenchmarkClientsKey.name,
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

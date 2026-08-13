@@ -2,7 +2,6 @@ package com.metrolist.shared.api.innertube
 
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
-import java.util.Locale
 import com.metrolist.shared.api.innertube.models.body.AccountMenuBody
 import com.metrolist.shared.api.innertube.models.body.AccountsListBody
 import com.metrolist.shared.api.innertube.models.body.Action
@@ -59,6 +58,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.Locale
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.encoding.Base64
@@ -1210,7 +1210,11 @@ private fun systemYouTubeLocale(): YouTubeLocale {
     return YouTubeLocale(gl = gl, hl = hl)
 }
 
-private fun injectPrefCookie(cookie: String?, hl: String, gl: String): String {
+private fun injectPrefCookie(
+    cookie: String?,
+    hl: String,
+    gl: String,
+): String {
     if (cookie.isNullOrBlank()) return "PREF=hl=$hl&gl=$gl"
     val parts = cookie.split(";").map { it.trim() }.filter { it.isNotEmpty() }
     val prefParts = mutableListOf<String>()

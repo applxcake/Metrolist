@@ -211,7 +211,7 @@ class InnerTubeExtractorTest {
         }
 
     @Test
-    fun ageRestrictedPlaybackUsesPerVideoEmbeddedConfigFirst() =
+    fun manualEmbeddedPlaybackUsesPerVideoEmbeddedConfig() =
         runBlocking {
             var requestBody = ""
             val httpClient =
@@ -246,7 +246,11 @@ class InnerTubeExtractorTest {
             val stream =
                 extractor.extract(
                     videoId = "age-video",
-                    hints = ContentHints(isAgeRestricted = true),
+                    hints =
+                        ContentHints(
+                            isAgeRestricted = true,
+                            playbackClientOverrideId = "WEB_EMBEDDED_PLAYER",
+                        ),
                     excludedClients = emptySet(),
                     audioQuality = AudioQuality.AUTO,
                 )
@@ -260,7 +264,52 @@ class InnerTubeExtractorTest {
         }
 
     @Test
-    fun manualEmbeddedProfileKeepsItsSelectedClientWithEmbeddedConfig() =
+    fun ageRestrictedPlaybackDoesNotAutomaticallyUseEmbeddedProfile() =
+        runBlocking {
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = PLAYABLE_PLAYER_RESPONSE,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient)
+            val configParser = RegularAndEmbeddedConfigParser()
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = configParser,
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy =
+                                com.metrolist.shared.youtube.strategy
+                                    .ContentAwareFallbackStrategy(),
+                            tokenProvider = TestTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            val stream =
+                extractor.extract(
+                    videoId = "age-video",
+                    hints = ContentHints(isAgeRestricted = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertTrue(stream.profileId != "WEB_EMBEDDED_PLAYER__nopo")
+            assertEquals(0, configParser.embeddedCalls)
+            httpClient.close()
+        }
+
+    @Test
+    fun brokenManualEmbeddedProfileUsesEmbeddedConfig() =
         runBlocking {
             val requestedClientIds = mutableListOf<String?>()
             val httpClient =
@@ -417,7 +466,7 @@ class InnerTubeExtractorTest {
             useLoginCookies: Boolean,
         ): PlayerConfig {
             regularCalls++
-            error("Regular config should not be fetched for a known age-restricted video")
+            error("Regular config should not be fetched for a manual embedded override")
         }
 
         override suspend fun fetchEmbeddedConfig(
@@ -432,6 +481,32 @@ class InnerTubeExtractorTest {
                 clientVersion = "2.20260807.00.00",
                 encryptedHostFlags = "host-flags",
             )
+        }
+    }
+
+    private class RegularAndEmbeddedConfigParser : YtConfigParser {
+        var regularCalls = 0
+        var embeddedCalls = 0
+
+        override suspend fun fetchConfig(
+            videoId: String,
+            useLoginCookies: Boolean,
+        ): PlayerConfig {
+            regularCalls++
+            return PlayerConfig(
+                playerUrl = "https://example.test/player.js",
+                signatureTimestamp = 123,
+                visitorData = "visitor",
+                clientVersion = "2.20260807.00.00",
+            )
+        }
+
+        override suspend fun fetchEmbeddedConfig(
+            videoId: String,
+            useLoginCookies: Boolean,
+        ): PlayerConfig {
+            embeddedCalls++
+            error("Embedded config must not be fetched automatically")
         }
     }
 

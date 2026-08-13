@@ -365,31 +365,32 @@ internal object LiveInnerTubeSuite {
         require(urls.size == 3) {
             "The playback matrix requires exactly three comma-separated YouTube URLs; received ${urls.size}."
         }
-        val streams = urls.mapIndexed { index, url ->
-            val parsed = runCatching { Url(url) }.getOrElse { error("Invalid playback URL #${index + 1}") }
-            val host = parsed.host.lowercase()
-            require(
-                parsed.protocol == URLProtocol.HTTPS &&
-                    (host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")),
-            ) { "Playback URL #${index + 1} must be an HTTPS YouTube URL." }
-            val videoId =
-                if (host == "youtu.be") {
-                    parsed.encodedPath.trim('/').substringBefore('/')
-                } else {
-                    parsed.parameters["v"].orEmpty()
+        val streams =
+            urls.mapIndexed { index, url ->
+                val parsed = runCatching { Url(url) }.getOrElse { error("Invalid playback URL #${index + 1}") }
+                val host = parsed.host.lowercase()
+                require(
+                    parsed.protocol == URLProtocol.HTTPS &&
+                        (host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")),
+                ) { "Playback URL #${index + 1} must be an HTTPS YouTube URL." }
+                val videoId =
+                    if (host == "youtu.be") {
+                        parsed.encodedPath.trim('/').substringBefore('/')
+                    } else {
+                        parsed.parameters["v"].orEmpty()
+                    }
+                require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                    "Playback URL #${index + 1} does not contain a valid YouTube video ID."
                 }
-            require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
-                "Playback URL #${index + 1} does not contain a valid YouTube video ID."
+                val contentType = contentTypes[index]
+                StreamCase(
+                    typeName = contentType.name,
+                    ordinal = index + 1,
+                    videoId = videoId,
+                    url = url,
+                    hints = contentType.hints,
+                )
             }
-            val contentType = contentTypes[index]
-            StreamCase(
-                typeName = contentType.name,
-                ordinal = index + 1,
-                videoId = videoId,
-                url = url,
-                hints = contentType.hints,
-            )
-        }
         require(streams.map(StreamCase::videoId).distinct().size == streams.size) {
             "The playback matrix requires three distinct YouTube videos."
         }
@@ -660,14 +661,19 @@ internal object LiveInnerTubeSuite {
         val color =
             when {
                 message.contains("CAPABILITY", ignoreCase = true) -> ANSI_YELLOW
+
                 FAILURE_LOG_PATTERN.containsMatchIn(message) -> ANSI_RED
+
                 message.contains("PASS", ignoreCase = true) || message.contains("complete", ignoreCase = true) -> ANSI_GREEN
+
                 message.contains("PAUSE", ignoreCase = true) ||
                     message.contains("SKIP", ignoreCase = true) -> ANSI_YELLOW
+
                 message.contains("CLIENT", ignoreCase = true) ||
                     message.contains("SESSION", ignoreCase = true) ||
                     message.contains("START", ignoreCase = true) ||
                     message.contains("TYPE", ignoreCase = true) -> ANSI_CYAN
+
                 else -> ANSI_DEFAULT
             }
         val colorsEnabled = System.getenv("NO_COLOR") == null

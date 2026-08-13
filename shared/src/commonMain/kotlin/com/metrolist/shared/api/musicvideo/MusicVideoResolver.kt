@@ -18,7 +18,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -27,8 +26,14 @@ import kotlinx.serialization.json.put
 import kotlin.time.Clock
 
 sealed interface MusicVideoResult {
-    data class Found(val song: SongItem) : MusicVideoResult
+    data class Found(
+        val videoId: String,
+        val positionMap: CounterpartPositionMap? = null,
+        val source: CounterpartResolutionSource = CounterpartResolutionSource.HEURISTIC,
+    ) : MusicVideoResult
+
     data object NotFound : MusicVideoResult
+
     data object Error : MusicVideoResult
 }
 
@@ -58,7 +63,7 @@ class MusicVideoResolver(
     private val clock: Clock = Clock.System,
 ) {
     private data class CacheEntry(
-        val song: SongItem?,
+        val videoId: String?,
         val cachedAtMs: Long,
     )
 
@@ -87,22 +92,22 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
-        return resolveMediaLink(song, isVideoLookup = true)
+        lookupAuthoritative(song)?.let { counterpart ->
+            return MusicVideoResult.Found(
+                videoId = counterpart.targetVideoId,
+                positionMap = counterpart.positionMap,
+                source = CounterpartResolutionSource.AUTHORITATIVE,
+            )
+        }
+        return resolveVideoBySearch(song)
     }
 
-    suspend fun resolveSong(video: SongItem): MusicVideoResult {
-        return resolveMediaLink(video, isVideoLookup = false)
-    }
-
-    private suspend fun resolveMediaLink(
-        item: SongItem,
-        isVideoLookup: Boolean,
-    ): MusicVideoResult {
-        val cacheKey = buildCacheKey(item, isVideoLookup)
+    private suspend fun resolveVideoBySearch(item: SongItem): MusicVideoResult {
+        val cacheKey = buildCacheKey(item, isVideoLookup = true)
         val cached = cacheMutex.withLock { cache[cacheKey]?.takeIf { !isExpired(it) } }
         if (cached != null) {
             YtLogger.d(TAG, "media link lookup cache hit key=$cacheKey")
-            return if (cached.song != null) MusicVideoResult.Found(cached.song) else MusicVideoResult.NotFound
+            return if (cached.videoId != null) MusicVideoResult.Found(cached.videoId) else MusicVideoResult.NotFound
         }
 
         val action =
@@ -120,16 +125,18 @@ class MusicVideoResolver(
                     return action.deferred.await()
                 }
 
-                is InFlightAction.Execute -> action.deferred
+                is InFlightAction.Execute -> {
+                    action.deferred
+                }
             }
         try {
-            val result = runLookup(item, isVideoLookup)
+            val result = runLookup(item)
             cacheMutex.withLock {
                 inFlight.remove(cacheKey)
                 if (result !is MusicVideoResult.Error) {
                     cache[cacheKey] =
                         CacheEntry(
-                            song = (result as? MusicVideoResult.Found)?.song,
+                            videoId = (result as? MusicVideoResult.Found)?.videoId,
                             cachedAtMs = clock.nowMs(),
                         )
                     evictExpiredAndOversizedLocked()
@@ -205,28 +212,18 @@ class MusicVideoResolver(
         YtLogger.d(TAG, "media link cache cleared")
     }
 
-    private suspend fun runLookup(
-        item: SongItem,
-        isVideoLookup: Boolean,
-    ): MusicVideoResult {
-        val filter = if (isVideoLookup) SearchFilter.VIDEO else SearchFilter.SONG
-        val query = if (isVideoLookup) buildVideoSearchQuery(item) else buildSongSearchQuery(item)
+    private suspend fun runLookup(item: SongItem): MusicVideoResult {
         val page =
             try {
-                search(query, filter)
+                search(buildVideoSearchQuery(item), SearchFilter.VIDEO)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 YtLogger.w(TAG, "media link search failed (${e::class.simpleName}): ${e.message}")
                 return MusicVideoResult.Error
             }
-        val match =
-            if (isVideoLookup) {
-                MusicVideoMatcher.findBestMatch(item, page.items)
-            } else {
-                MusicVideoMatcher.findBestSongMatch(item, page.items)
-            }
-        return if (match != null) MusicVideoResult.Found(match) else MusicVideoResult.NotFound
+        val match = MusicVideoMatcher.findBestMatch(item, page.items)
+        return if (match != null) MusicVideoResult.Found(match.id) else MusicVideoResult.NotFound
     }
 
     private suspend fun lookupAuthoritative(item: SongItem): MusicVideoCounterpart? {
@@ -245,7 +242,7 @@ class MusicVideoResolver(
     }
 
     private fun isExpired(entry: CacheEntry): Boolean {
-        val ttlMs = if (entry.song != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
+        val ttlMs = if (entry.videoId != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
         return clock.nowMs() - entry.cachedAtMs > ttlMs
     }
 
@@ -254,7 +251,7 @@ class MusicVideoResolver(
         val iterator = cache.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next().value
-            val ttlMs = if (entry.song != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
+            val ttlMs = if (entry.videoId != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
             if (nowMs - entry.cachedAtMs > ttlMs) iterator.remove()
         }
         while (cache.size > CACHE_MAX_ENTRIES) {
@@ -281,9 +278,9 @@ class MusicVideoResolver(
     }
 
     private fun encodeCacheEntry(entry: CacheEntry): JsonElement {
-        val song = entry.song ?: return JsonNull
+        val videoId = entry.videoId ?: return JsonNull
         return buildJsonObject {
-            put("v", json.encodeToJsonElement(SongItem.serializer(), song))
+            put("v", videoId)
             put("t", entry.cachedAtMs)
         }
     }
@@ -304,17 +301,14 @@ class MusicVideoResolver(
     }
 
     private fun decodeCacheEntry(value: JsonElement): CacheEntry {
-        val obj = (value as? JsonObject) ?: return CacheEntry(song = null, cachedAtMs = 0L)
-        val song =
-            obj["v"]?.let {
-                try {
-                    json.decodeFromJsonElement(SongItem.serializer(), it)
-                } catch (_: Exception) {
-                    null
-                }
+        val obj = (value as? JsonObject) ?: return CacheEntry(videoId = null, cachedAtMs = 0L)
+        val videoId =
+            obj["v"]?.let { stored ->
+                (stored as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: runCatching { json.decodeFromJsonElement(SongItem.serializer(), stored).id }.getOrNull()
             }
         val cachedAtMs = obj["t"]?.jsonPrimitive?.longOrNull ?: 0L
-        return CacheEntry(song = song, cachedAtMs = cachedAtMs)
+        return CacheEntry(videoId = videoId, cachedAtMs = cachedAtMs)
     }
 
     private fun buildVideoSearchQuery(song: SongItem): String {
@@ -328,20 +322,15 @@ class MusicVideoResolver(
         return "$base official video"
     }
 
-    private fun buildSongSearchQuery(video: SongItem): String {
-        val artist = video.artists.firstOrNull()?.name
-        return if (artist.isNullOrBlank()) {
-            video.title.trim()
-        } else {
-            "${video.title.trim()} $artist".trim()
-        }
-    }
-
     private fun buildCacheKey(
         item: SongItem,
         isVideoLookup: Boolean,
     ): String {
-        val artists = item.artists.map { MusicVideoMatcher.normalizeName(it.name) }.filter { it.isNotBlank() }.sorted()
+        val artists =
+            item.artists
+                .map { MusicVideoMatcher.normalizeName(it.name) }
+                .filter { it.isNotBlank() }
+                .sorted()
         val artistPart = if (artists.isEmpty()) "" else artists.joinToString(",")
         val prefix = if (isVideoLookup) "v:" else "s:"
         return "$prefix$artistPart|${MusicVideoMatcher.normalizeTitle(item.title)}"

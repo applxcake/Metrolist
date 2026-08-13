@@ -8,7 +8,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class MusicVideoMatcherTest {
-
     private fun song(
         id: String,
         title: String,
@@ -139,7 +138,12 @@ class MusicVideoMatcherTest {
     fun ignoresNonSongCandidates() {
         val candidates =
             listOf(
-                AlbumItem(id = "ALBUM", title = "Never Gonna Give You Up", thumbnail = null, artists = listOf(ArtistTiny(null, "Rick Astley"))),
+                AlbumItem(
+                    id = "ALBUM",
+                    title = "Never Gonna Give You Up",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny(null, "Rick Astley")),
+                ),
                 song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
             )
         assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
@@ -372,6 +376,7 @@ class MusicVideoMatcherTest {
             )
         assertEquals("V1", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
     }
+
     @Test
     fun rejectsTitleMatchFromUnrelatedArtist() {
         val track = song("TRACK", "The Last Page", "Spencer Sanders", "MUSIC_VIDEO_TYPE_ATV")
@@ -383,5 +388,4 @@ class MusicVideoMatcherTest {
 
         assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
     }
-
 }

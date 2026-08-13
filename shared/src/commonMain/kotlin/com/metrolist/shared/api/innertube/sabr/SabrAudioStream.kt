@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 /** Fixed-format, audio-only SABR transport. */
@@ -27,12 +28,15 @@ class SabrAudioStream(
     private val playbackPositionMs: (() -> Long)? = null,
     private val onResponse: ((SabrResponseDiagnostics) -> Unit)? = null,
     private val requestRetryDelay: suspend (Long) -> Unit = { delay(it) },
+    private val initialPlayerTimeMs: Long = 0,
 ) {
-    fun bytes(): Flow<ByteArray> =
+    fun bytes(): Flow<ByteArray> = chunks().map { it.data }
+
+    fun chunks(): Flow<SabrChunk> =
         flow {
             var streamingUrl = requireAllowedSabrUrl(bootstrap.serverAbrStreamingUrl)
             var requestNumber = 0
-            var playerTimeMs = 0L
+            var playerTimeMs = initialPlayerTimeMs.coerceIn(0L, (bootstrap.durationMs - 1L).coerceAtLeast(0L))
             var initialized = false
             var initialization: SabrFormatInitialization? = null
             var initSegmentEmitted = false
@@ -46,6 +50,12 @@ class SabrAudioStream(
             var ended = false
             var lastSequenceNumber: Int? = null
             var consecutiveTransientFailures = 0
+            var transientRetryCount = 0
+            var cumulativeMediaBytes = 0L
+            var cumulativeSegmentCount = 0
+            var protectionPending = false
+            var protectionRetryCount = 0
+            var protectionRetryLimit: Int? = null
             val emittedSequences = mutableSetOf<Int>()
             val contexts = mutableMapOf<Int, SabrContext>()
             val activeContextTypes = mutableSetOf<Int>()
@@ -63,7 +73,6 @@ class SabrAudioStream(
                 }
                 if (backoffTimeMs > 0) delay(backoffTimeMs.coerceAtMost(MAX_BACKOFF_MS))
                 val currentRequestNumber = requestNumber
-                val requestBufferedRanges = bufferedRanges
                 val observedPlaybackPositionMs = playbackPositionMs?.invoke()?.coerceAtLeast(0L)
                 val requestPlayerTimeMs = playerTimeMs
                 val request =
@@ -104,6 +113,7 @@ class SabrAudioStream(
                                     consecutiveTransientFailures < MAX_TRANSIENT_RETRIES
                                 ) {
                                     consecutiveTransientFailures++
+                                    transientRetryCount++
                                     val retryDelayMs =
                                         response.headers[HttpHeaders.RetryAfter]
                                             ?.toLongOrNull()
@@ -133,20 +143,25 @@ class SabrAudioStream(
                                     },
                                 )
                             var responseMediaBytes = 0L
+                            var responseBytes = 0L
                             var responseInitializationReceived = false
                             var responseInitSegmentCount = 0
                             val selectedHeaderSequences = mutableListOf<Int>()
                             val selectedHeaderStartRanges = mutableListOf<Long>()
                             val selectedHeaderContentLengths = mutableListOf<Long>()
                             var unselectedHeaderCount = 0
+                            var responseProtectionStatus: Int? = null
+                            var responseProtectionMaxRetries: Int? = null
                             val pendingMediaBySequence = linkedMapOf<Int, SabrSegment>()
                             val newSegments = mutableListOf<SabrSegment>()
 
                             suspend fun emitMediaSegment(segment: SabrSegment) {
-                                emit(segment.data)
+                                emit(segment.toChunk())
                                 emittedSequences += segment.header.sequenceNumber
                                 lastSequenceNumber = segment.header.sequenceNumber
                                 playerTimeMs = maxOf(playerTimeMs, segment.header.startMs + segment.header.durationMs)
+                                cumulativeMediaBytes += segment.data.size
+                                cumulativeSegmentCount++
                                 newSegments += segment
                             }
 
@@ -197,7 +212,7 @@ class SabrAudioStream(
                                                 throw SabrProtocolException("SABR returned duplicate initialization segments")
                                             }
                                             if (!initSegmentEmitted) {
-                                                emit(segment.data)
+                                                emit(segment.toChunk())
                                                 initSegmentEmitted = true
                                             }
                                         } else {
@@ -251,11 +266,8 @@ class SabrAudioStream(
                                     }
 
                                     is SabrEvent.StreamProtectionStatus -> {
-                                        if (event.status >= PROTECTION_ATTESTATION_REQUIRED) {
-                                            throw SabrProtocolException(
-                                                "SABR stream protection requires attestation (status ${event.status})",
-                                            )
-                                        }
+                                        responseProtectionStatus = event.status
+                                        responseProtectionMaxRetries = event.maxRetries
                                     }
 
                                     is SabrEvent.Error -> {
@@ -263,7 +275,10 @@ class SabrAudioStream(
                                     }
 
                                     SabrEvent.ReloadPlayerResponse -> {
-                                        throw SabrProtocolException("SABR requested a fresh player response")
+                                        throw SabrProtocolException(
+                                            "SABR requested a fresh player response",
+                                            SabrFailureKind.RELOAD_PLAYER,
+                                        )
                                     }
 
                                     SabrEvent.EndOfTrack -> {
@@ -278,6 +293,7 @@ class SabrAudioStream(
                                     val count = channel.readAvailable(readBuffer, 0, readBuffer.size)
                                     if (count == -1) break
                                     if (count == 0) continue
+                                    responseBytes += count
                                     processor.feed(readBuffer.copyOf(count)).forEach { event -> processEvent(event) }
                                 }
                                 processor.finish()
@@ -295,26 +311,6 @@ class SabrAudioStream(
                                 channel.cancel(error)
                                 throw error
                             }
-
-                            onResponse?.invoke(
-                                SabrResponseDiagnostics(
-                                    requestNumber = currentRequestNumber,
-                                    requestPlayerTimeMs = requestPlayerTimeMs,
-                                    observedPlaybackPositionMs = observedPlaybackPositionMs,
-                                    bufferedRanges = requestBufferedRanges,
-                                    receivedSequences = selectedHeaderSequences,
-                                    receivedStartRanges = selectedHeaderStartRanges,
-                                    receivedContentLengths = selectedHeaderContentLengths,
-                                    initializationReceived = responseInitializationReceived,
-                                    playbackCookieSize = playbackCookie?.size ?: 0,
-                                    contextTypes = contexts.keys.toSet(),
-                                    activeContextTypes = activeContextTypes.toSet(),
-                                    targetAudioReadaheadMs = targetAudioReadaheadMs,
-                                    minAudioReadaheadMs = minAudioReadaheadMs,
-                                    maxTimeSinceLastRequestMs = maxTimeSinceLastRequestMs,
-                                    backoffTimeMs = backoffTimeMs,
-                                ),
-                            )
 
                             if (newSegments.isNotEmpty()) {
                                 requestsWithoutProgress = 0
@@ -334,7 +330,70 @@ class SabrAudioStream(
                                             endSegmentIndex = lastBufferedSegment.header.sequenceNumber,
                                         ),
                                     )
-                            } else if (!ended) {
+                            }
+
+                            when {
+                                responseProtectionStatus?.let { it >= PROTECTION_ATTESTATION_REQUIRED } == true -> {
+                                    protectionPending = true
+                                }
+
+                                responseProtectionStatus == PROTECTION_ATTESTATION_PENDING -> {
+                                    protectionPending = true
+                                    protectionRetryCount++
+                                    responseProtectionMaxRetries
+                                        ?.let { protectionRetryLimit = it }
+                                }
+
+                                responseProtectionStatus != null -> {
+                                    protectionPending = false
+                                    protectionRetryCount = 0
+                                    protectionRetryLimit = null
+                                }
+                            }
+
+                            onResponse?.invoke(
+                                SabrResponseDiagnostics(
+                                    requestNumber = currentRequestNumber,
+                                    requestPlayerTimeMs = requestPlayerTimeMs,
+                                    observedPlaybackPositionMs = observedPlaybackPositionMs,
+                                    bufferedRanges = bufferedRanges,
+                                    receivedSequences = selectedHeaderSequences,
+                                    receivedStartRanges = selectedHeaderStartRanges,
+                                    receivedContentLengths = selectedHeaderContentLengths,
+                                    initializationReceived = responseInitializationReceived,
+                                    playbackCookieSize = playbackCookie?.size ?: 0,
+                                    contextTypes = contexts.keys.toSet(),
+                                    activeContextTypes = activeContextTypes.toSet(),
+                                    targetAudioReadaheadMs = targetAudioReadaheadMs,
+                                    minAudioReadaheadMs = minAudioReadaheadMs,
+                                    maxTimeSinceLastRequestMs = maxTimeSinceLastRequestMs,
+                                    backoffTimeMs = backoffTimeMs,
+                                    responseBytes = responseBytes,
+                                    selectedMediaBytes = newSegments.sumOf { it.data.size.toLong() },
+                                    cumulativeMediaBytes = cumulativeMediaBytes,
+                                    selectedSegmentCount = newSegments.size,
+                                    cumulativeSegmentCount = cumulativeSegmentCount,
+                                    transientRetryCount = transientRetryCount,
+                                    noProgressRequestCount = requestsWithoutProgress,
+                                    protectionStatus = responseProtectionStatus,
+                                    protectionMaxRetries = responseProtectionMaxRetries,
+                                ),
+                            )
+
+                            val protectionRetriesExhausted =
+                                protectionRetryLimit?.let { protectionRetryCount > it } == true
+                            val protectionRequired =
+                                responseProtectionStatus?.let { it >= PROTECTION_ATTESTATION_REQUIRED } == true
+                            if (protectionPending && (protectionRequired || newSegments.isEmpty() || protectionRetriesExhausted)) {
+                                throw SabrProtocolException(
+                                    "SABR stream protection requires attestation " +
+                                        "(status ${responseProtectionStatus ?: PROTECTION_ATTESTATION_PENDING}, " +
+                                        "retry=$protectionRetryCount/${protectionRetryLimit ?: "unspecified"})",
+                                    SabrFailureKind.ATTESTATION_REQUIRED,
+                                )
+                            }
+
+                            if (newSegments.isEmpty() && !ended) {
                                 val playbackPosition = playbackPositionMs?.invoke()?.coerceAtLeast(0L)
                                 val hasSafeReadahead = playbackPosition != null && playerTimeMs - playbackPosition > STARVATION_TOLERANCE_MS
                                 if (hasSafeReadahead) {
@@ -437,10 +496,21 @@ class SabrAudioStream(
             .apply { parameters["rn"] = requestNumber.toString() }
             .buildString()
 
+    private fun SabrSegment.toChunk() =
+        SabrChunk(
+            data = data,
+            startRange = header.startRange,
+            isInitialization = header.isInitSegment,
+            sequenceNumber = header.sequenceNumber.takeUnless { header.isInitSegment },
+            startMs = header.startMs.takeUnless { header.isInitSegment },
+            durationMs = header.durationMs.takeUnless { header.isInitSegment },
+        )
+
     private companion object {
         const val CONTENT_TYPE_PROTOBUF = "application/x-protobuf"
         const val CONTENT_TYPE_UMP = "application/vnd.yt-ump"
         const val KEEP_EXISTING = 2
+        const val PROTECTION_ATTESTATION_PENDING = 2
         const val PROTECTION_ATTESTATION_REQUIRED = 3
         const val MAX_REQUEST_COUNT = 10_000
         const val MAX_BACKOFF_MS = 30_000L

@@ -109,13 +109,17 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                     },
                     iconProvider = { mode, isSelected ->
                         when (mode) {
-                            ThemeMode.AUTO ->
+                            ThemeMode.AUTO -> {
                                 if (isSelected) MetrolistIcons.Filled.Sync else MetrolistIcons.Outlined.Sync
+                            }
 
-                            null ->
+                            null -> {
                                 if (isSelected) MetrolistIcons.Filled.Bedtime else MetrolistIcons.Outlined.Bedtime
+                            }
 
-                            else -> null
+                            else -> {
+                                null
+                            }
                         }
                     },
                     labelProvider = { mode -> if (mode == ThemeMode.AUTO) "Auto" else "Pure Black" },
@@ -200,7 +204,11 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                                                 .size(18.dp)
                                                 .clip(RoundedCornerShape(4.dp))
                                                 .background(swatchColor)
-                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(4.dp)),
+                                                .border(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                                    RoundedCornerShape(4.dp),
+                                                ),
                                     )
                                 }
                             }

@@ -33,6 +33,51 @@ class WebPageAttestationChallengeTest {
     }
 
     @Test
+    fun extractsChallengeAndEventIdFromTheSamePage() {
+        val webPage =
+            """
+            <script>
+            ytcfg.set({"EVENT_ID":"page-event","OTHER_VALUE":"ignored"});
+            window.ytAtN({R:'{"bgChallenge":{"program":"paired-program"}}',T:'token',});
+            </script>
+            """.trimIndent()
+
+        val context = requireNotNull(extractWebPageAttestationContext(webPage))
+
+        assertEquals("page-event", context.eventId)
+        assertEquals(
+            "paired-program",
+            Json
+                .parseToJsonElement(context.challenge)
+                .jsonObject["bgChallenge"]
+                ?.jsonObject
+                ?.get("program")
+                ?.jsonPrimitive
+                ?.content,
+        )
+    }
+
+    @Test
+    fun rejectsUnpairedChallengeOrConfig() {
+        assertNull(
+            extractWebPageAttestationContext(
+                "ytcfg.set({\"EVENT_ID\":\"event\"});",
+            ),
+        )
+        assertNull(
+            extractWebPageAttestationContext(
+                "window.ytAtN({R:'{\"bgChallenge\":{\"program\":\"test\"}}'});",
+            ),
+        )
+        assertNull(
+            extractWebPageAttestationContext(
+                "ytcfg.set({\"OTHER_VALUE\":true}); " +
+                    "window.ytAtN({R:'{\"bgChallenge\":{\"program\":\"test\"}}'});",
+            ),
+        )
+    }
+
+    @Test
     fun extractsLegacyAssignment() {
         val webPage =
             """

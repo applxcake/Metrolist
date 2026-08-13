@@ -28,6 +28,8 @@ interface TokenProvider {
 
     suspend fun prewarm(cookie: String? = null) {}
 
+    suspend fun invalidateAttestation() {}
+
     suspend fun close() {}
 }
 

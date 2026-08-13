@@ -170,8 +170,18 @@ class LiveSearchMusicVideoTypeProbeTest {
             is JsonObject -> {
                 val endpoint = element["navigationEndpoint"]?.jsonObject
                 val watchId =
-                    endpoint?.get("watchEndpoint")?.jsonObject?.get("videoId")?.jsonPrimitive?.content
-                        ?: endpoint?.get("watchPlaylistEndpoint")?.jsonObject?.get("videoId")?.jsonPrimitive?.content
+                    endpoint
+                        ?.get("watchEndpoint")
+                        ?.jsonObject
+                        ?.get("videoId")
+                        ?.jsonPrimitive
+                        ?.content
+                        ?: endpoint
+                            ?.get("watchPlaylistEndpoint")
+                            ?.jsonObject
+                            ?.get("videoId")
+                            ?.jsonPrimitive
+                            ?.content
                 watchId ?: element.values.firstNotNullOfOrNull { findWatchVideoId(it) }
             }
 
@@ -179,7 +189,9 @@ class LiveSearchMusicVideoTypeProbeTest {
                 element.firstNotNullOfOrNull { findWatchVideoId(it) }
             }
 
-            else -> null
+            else -> {
+                null
+            }
         }
 
     private fun findMusicVideoType(element: JsonElement?): String? =
@@ -193,11 +205,12 @@ class LiveSearchMusicVideoTypeProbeTest {
                 element.firstNotNullOfOrNull { findMusicVideoType(it) }
             }
 
-            else -> null
+            else -> {
+                null
+            }
         }
 
-    private fun probeEnabled(): Boolean =
-        System.getProperty(PROBE_FLAG) == "true" || System.getenv(PROBE_ENV) == "true"
+    private fun probeEnabled(): Boolean = System.getProperty(PROBE_FLAG) == "true" || System.getenv(PROBE_ENV) == "true"
 
     private fun log(message: String) {
         println("[${Clock.System.now()}] [live-search-type-probe] $message")

@@ -24,8 +24,8 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
-import io.ktor.http.Url
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -265,8 +265,7 @@ class LiveInnerTubePlaybackMatrixTest {
                                 poToken == null -> availableProviders
                                 else -> emptySet()
                             }
-                        }
-                        .map { it.name }
+                        }.map { it.name }
                         .distinct()
                 LiveInnerTubeSuite.log(
                     "SESSION CASE client=${manifest.id} videoId=${stream.videoId} " +
@@ -282,7 +281,9 @@ class LiveInnerTubePlaybackMatrixTest {
                         client = manifest.client,
                         videoId = stream.videoId,
                         signatureTimestamp = playerConfig.signatureTimestamp,
-                        poToken = manifest.poTokens.player.binding?.let { poToken?.tokenFor(it) },
+                        poToken =
+                            manifest.poTokens.player.binding
+                                ?.let { poToken?.tokenFor(it) },
                         requestVisitorData = poToken?.visitorData ?: visitorData,
                         encryptedHostFlags = playerConfig.encryptedHostFlags,
                     )
@@ -298,12 +299,15 @@ class LiveInnerTubePlaybackMatrixTest {
                     "Player status ${response.playabilityStatus.status}"
                 }
                 val formats =
-                    response.streamingData?.let { streamingData ->
-                        streamingData.formats.orEmpty() + streamingData.adaptiveFormats
-                    }.orEmpty()
+                    response.streamingData
+                        ?.let { streamingData ->
+                            streamingData.formats.orEmpty() + streamingData.adaptiveFormats
+                        }.orEmpty()
                 val audioFormats = formats.filter(PlayerResponse.StreamingData.Format::isAudio)
                 check(audioFormats.isNotEmpty()) { "Player response has no audio formats" }
-                val gvsToken = manifest.poTokens.gvs.binding?.let { poToken?.tokenFor(it) }
+                val gvsToken =
+                    manifest.poTokens.gvs.binding
+                        ?.let { poToken?.tokenFor(it) }
 
                 stage = "media_prepare"
                 var media =
@@ -529,16 +533,16 @@ class LiveInnerTubePlaybackMatrixTest {
                     client = if (client.useSabr) client else client.copy(useSabr = true),
                     audioFormat = audioFormat,
                     poToken = poToken,
-                )
-                .copy(serverAbrStreamingUrl = requireAllowedSabrUrl(processedUrl))
+                ).copy(serverAbrStreamingUrl = requireAllowedSabrUrl(processedUrl))
         val input =
             SabrInputStream(
                 mediaSize = bootstrap.contentLengthBytes,
-                streamFactory = { playbackPositionMs ->
+                streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
                     SabrAudioStream(
                         httpClient = innerTube.httpClient,
                         bootstrap = bootstrap,
                         playbackPositionMs = playbackPositionMs,
+                        initialPlayerTimeMs = initialPlayerTimeMs,
                         onResponse = { diagnostics ->
                             responseCount.incrementAndGet()
                             archive.recordSabrDiagnostics(archiveContext, diagnostics)
@@ -553,7 +557,7 @@ class LiveInnerTubePlaybackMatrixTest {
                                     "backoff=${diagnostics.backoffTimeMs}ms",
                             )
                         },
-                    ).bytes()
+                    ).chunks()
                 },
             )
         return PlaybackMedia(
@@ -762,8 +766,7 @@ class LiveInnerTubePlaybackMatrixTest {
                     cause::class.simpleName?.let { type ->
                         if (cause is SabrProtocolException) "$type: ${cause.message}" else type
                     }
-                }
-                .toList()
+                }.toList()
         return buildString {
             append(error::class.simpleName ?: "Playback probe failed")
             message.takeIf(String::isNotBlank)?.let { append(": $it") }

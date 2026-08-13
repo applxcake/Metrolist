@@ -1,5 +1,7 @@
 package com.metrolist.android.ui.player
 
+import com.metrolist.android.utils.formatQueueDuration
+import com.metrolist.android.utils.formatQueueTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -75,7 +75,12 @@ private object ColorMath {
         return floatArrayOf(hue, saturation, max)
     }
 
-    fun hsvToColor(hue: Float, saturation: Float, value: Float, alpha: Float = 1f): Color {
+    fun hsvToColor(
+        hue: Float,
+        saturation: Float,
+        value: Float,
+        alpha: Float = 1f,
+    ): Color {
         val c = value * saturation
         val x = c * (1f - abs(hue / 60f % 2f - 1f))
         val m = value - c
@@ -217,12 +222,13 @@ fun HsvColorPicker(
                         .border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape),
             )
 
-            val hexString = remember(currentColor) {
-                val r = (currentColor.red * 255).toInt().toString(16).padStart(2, '0')
-                val g = (currentColor.green * 255).toInt().toString(16).padStart(2, '0')
-                val b = (currentColor.blue * 255).toInt().toString(16).padStart(2, '0')
-                "#$r$g$b".uppercase()
-            }
+            val hexString =
+                remember(currentColor) {
+                    val r = (currentColor.red * 255).toInt().toString(16).padStart(2, '0')
+                    val g = (currentColor.green * 255).toInt().toString(16).padStart(2, '0')
+                    val b = (currentColor.blue * 255).toInt().toString(16).padStart(2, '0')
+                    "#$r$g$b".uppercase()
+                }
 
             Surface(
                 modifier = Modifier.weight(1f).height(48.dp),

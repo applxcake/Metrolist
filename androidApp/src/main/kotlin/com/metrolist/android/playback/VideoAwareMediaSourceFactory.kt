@@ -13,7 +13,6 @@ internal class VideoAwareMediaSourceFactory(
     private val baseFactory: MediaSource.Factory,
     private val findResource: (resourceKey: String) -> PlaybackResource?,
 ) : MediaSource.Factory by baseFactory {
-
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         val baseSource = baseFactory.createMediaSource(mediaItem)
         val resourceKey = playbackResourceKey(mediaItem.localConfiguration?.uri?.toString()) ?: return baseSource
@@ -30,5 +29,4 @@ internal class VideoAwareMediaSourceFactory(
     }
 }
 
-internal fun shouldMergeSeparateVideoStream(resource: PlaybackResource): Boolean =
-    resource.hasVideo && resource.videoUrl != resource.url
+internal fun shouldMergeSeparateVideoStream(resource: PlaybackResource): Boolean = resource.hasVideo && resource.videoUrl != resource.url

@@ -637,16 +637,26 @@ class AnimatedArtworkServiceTest {
                 val host = request.url.host
                 val path = request.url.encodedPath
                 when {
-                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "song" ->
+                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "song" -> {
                         respond(songSearchJson, HttpStatusCode.OK)
-                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "musicArtist" ->
+                    }
+
+                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "musicArtist" -> {
                         respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
-                    host == "itunes.apple.com" && path == "/lookup" ->
+                    }
+
+                    host == "itunes.apple.com" && path == "/lookup" -> {
                         respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
-                    host == "music.apple.com" && path == "/us/browse" ->
+                    }
+
+                    host == "music.apple.com" && path == "/us/browse" -> {
                         respond(BROWSE_HTML, HttpStatusCode.OK)
-                    host == "music.apple.com" && path == "/assets/index.js" ->
+                    }
+
+                    host == "music.apple.com" && path == "/assets/index.js" -> {
                         respond(JS_BUNDLE, HttpStatusCode.OK)
+                    }
+
                     host == "amp-api.music.apple.com" && path.startsWith("/v1/catalog/us/albums/") -> {
                         val collectionId = path.removePrefix("/v1/catalog/us/albums/").toLong()
                         requestedAmpUrls += "https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId"
@@ -660,7 +670,10 @@ class AnimatedArtworkServiceTest {
                             )
                         }
                     }
-                    else -> respond("", HttpStatusCode.NotFound)
+
+                    else -> {
+                        respond("", HttpStatusCode.NotFound)
+                    }
                 }
             },
         )
@@ -684,14 +697,23 @@ class AnimatedArtworkServiceTest {
                             }
                         respond(json, HttpStatusCode.OK)
                     }
-                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "musicArtist" ->
+
+                    host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "musicArtist" -> {
                         respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
-                    host == "itunes.apple.com" && path == "/lookup" ->
+                    }
+
+                    host == "itunes.apple.com" && path == "/lookup" -> {
                         respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
-                    host == "music.apple.com" && path == "/us/browse" ->
+                    }
+
+                    host == "music.apple.com" && path == "/us/browse" -> {
                         respond(BROWSE_HTML, HttpStatusCode.OK)
-                    host == "music.apple.com" && path == "/assets/index.js" ->
+                    }
+
+                    host == "music.apple.com" && path == "/assets/index.js" -> {
                         respond(JS_BUNDLE, HttpStatusCode.OK)
+                    }
+
                     host == "amp-api.music.apple.com" && path.startsWith("/v1/catalog/us/albums/") -> {
                         val collectionId = path.removePrefix("/v1/catalog/us/albums/").toLong()
                         requestedAmpUrls += "https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId"
@@ -712,13 +734,15 @@ class AnimatedArtworkServiceTest {
                             )
                         }
                     }
-                    else -> respond("", HttpStatusCode.NotFound)
+
+                    else -> {
+                        respond("", HttpStatusCode.NotFound)
+                    }
                 }
             },
         )
 
-    private fun songSearch(vararg results: String): String =
-        """{"resultCount":${results.size},"results":[${results.joinToString(",")}]}"""
+    private fun songSearch(vararg results: String): String = """{"resultCount":${results.size},"results":[${results.joinToString(",")}]}"""
 
     companion object {
         private const val ALBUM_ID = 111L

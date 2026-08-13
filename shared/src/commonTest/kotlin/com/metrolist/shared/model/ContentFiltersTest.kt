@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
 class ContentFiltersTest {
     private val cleanSong = SongItem("clean", "Clean", null, artists = emptyList(), album = null)
     private val explicitSong = SongItem("explicit", "Explicit", null, artists = emptyList(), album = null, isExplicit = true)
-    private val artistVideo = SongItem("atv", "Artist video", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
+    private val artistVideo =
+        SongItem("atv", "Artist video", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
     private val musicVideo = SongItem("omv", "Video", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
     private val podcastEpisode =
         SongItem("episode", "Episode", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")

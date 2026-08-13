@@ -131,8 +131,7 @@ data class YouTubeClient(
         /**
          * Internal YT client for an unreleased YT client. May stop working at any time.
          * Currently, kept first in normal playback because it returns direct audio URLs quickly.
-         * Primarily normal content; some explicit tracks also return direct streams, while stricter
-         * explicit and kids content can still fail.
+         * Validated for normal content. Current explicit and kids probes are rejected.
          */
         val VISIONOS =
             YouTubeClient(
@@ -298,7 +297,7 @@ data class YouTubeClient(
                 useWebPoTokens = true,
             )
 
-        /** Safari-flavoured WEB profile. HLS availability depends on the account/session. */
+        /** Safari-flavoured WEB profile retained for direct/HLS probes; SABR has a dedicated profile. */
         val WEB_SAFARI =
             WEB.copy(
                 userAgent =
@@ -363,7 +362,7 @@ data class YouTubeClient(
                 friendlyName = "iPadOS",
             )
 
-        /** YouTube Kids web identity. Kept in inventory for API and live-probe work. */
+        /** YouTube Kids web identity. Kept in inventory pending full playback validation. */
         val WEB_KIDS =
             YouTubeClient(
                 clientName = "WEB_KIDS",

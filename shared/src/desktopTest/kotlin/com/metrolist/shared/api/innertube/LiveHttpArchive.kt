@@ -346,7 +346,14 @@ internal class LiveHttpArchive(
                 put(
                     "postData",
                     buildJsonObject {
-                        put("mimeType", this@toHarRequest.body?.contentType()?.toString().orEmpty())
+                        put(
+                            "mimeType",
+                            this@toHarRequest
+                                .body
+                                ?.contentType()
+                                ?.toString()
+                                .orEmpty(),
+                        )
                         body.text?.let { put("text", it) }
                         put("_sha256", body.sha256)
                         put("_captureComplete", body.captureComplete)
@@ -366,7 +373,14 @@ internal class LiveHttpArchive(
                 "content",
                 buildJsonObject {
                     put("size", body.size)
-                    put("mimeType", this@toHarResponse.body.contentType()?.toString().orEmpty())
+                    put(
+                        "mimeType",
+                        this@toHarResponse
+                            .body
+                            .contentType()
+                            ?.toString()
+                            .orEmpty(),
+                    )
                     body.text?.let { put("text", it) }
                     put("_sha256", body.sha256)
                     put("_captureComplete", body.captureComplete)
@@ -397,8 +411,7 @@ internal class LiveHttpArchive(
             }
         }
 
-    private fun CaseContext.toJson(): JsonObject =
-        buildJsonObject { putCaseContext(this@toJson) }
+    private fun CaseContext.toJson(): JsonObject = buildJsonObject { putCaseContext(this@toJson) }
 
     private fun JsonObjectBuilder.putCaseContext(context: CaseContext) {
         put("clientId", context.clientId)
@@ -523,7 +536,6 @@ internal class LiveHttpArchive(
                 captureComplete = complete && size <= MAX_CAPTURE_BYTES,
             )
         }
-
     }
 
     private data class CapturedBody(
@@ -608,7 +620,12 @@ internal class LiveHttpArchive(
         fun sanitizeUrl(value: String): String =
             runCatching {
                 val url = value.toHttpUrl()
-                url.newBuilder().query(null).fragment(null).build().toString()
+                url
+                    .newBuilder()
+                    .query(null)
+                    .fragment(null)
+                    .build()
+                    .toString()
             }.getOrElse { "<invalid-url>" }
 
         fun sanitizeBody(
@@ -625,21 +642,25 @@ internal class LiveHttpArchive(
             parentKey: String? = null,
         ): JsonElement =
             when (element) {
-                is JsonObject ->
+                is JsonObject -> {
                     JsonObject(
                         element.mapValues { (key, value) ->
                             if (isSensitiveJsonKey(key)) JsonPrimitive(REDACTED) else sanitizeJson(value, key)
                         },
                     )
+                }
 
-                is JsonArray -> JsonArray(element.map { sanitizeJson(it, parentKey) })
-                is JsonPrimitive ->
+                is JsonArray -> {
+                    JsonArray(element.map { sanitizeJson(it, parentKey) })
+                }
+
+                is JsonPrimitive -> {
                     if (element.isString && parentKey?.lowercase() !in SAFE_STRING_KEYS) {
                         JsonPrimitive(REDACTED)
                     } else {
                         element
                     }
-
+                }
             }
 
         fun isSensitiveHeader(name: String): Boolean {

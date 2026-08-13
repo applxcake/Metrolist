@@ -122,6 +122,8 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.window.WindowFrame
+import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
+import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -263,6 +265,7 @@ fun WindowScope.App(
                     .focusable()
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
+            DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
@@ -480,9 +483,7 @@ private fun startupRuntimeAvailable(): Boolean {
     }
 }
 
-private fun shutdownApp(
-    onComplete: () -> Unit,
-) {
+private fun shutdownApp(onComplete: () -> Unit) {
     if (!isShuttingDown.compareAndSet(false, true)) return
     persistDesktopLayoutState()
     shutdownScope.launch {
@@ -514,8 +515,8 @@ private fun installGracefulShutdownSignals() {
             if (isShuttingDown.compareAndSet(false, true)) {
                 Thread({
                     runCatching {
-                shutdownApp { exitProcess(0) }
-            }
+                        shutdownApp { exitProcess(0) }
+                    }
                     // Guarantee termination even if the shutdown path stalls.
                     Thread.sleep(2000)
                     exitProcess(0)

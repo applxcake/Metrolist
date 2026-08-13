@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
+import com.metrolist.shared.api.innertube.sabr.SabrChunk
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,17 +25,22 @@ import java.io.InterruptedIOException
 @OptIn(ExperimentalSabrApi::class)
 class SabrDataSource(
     private val resourceProvider: (Uri) -> PlaybackResource?,
-    private val streamProvider: (SabrBootstrap) -> Flow<ByteArray>,
+    private val streamProvider: (SabrBootstrap, Long) -> Flow<SabrChunk>,
+    private val initialPlayerTimeMs: (SabrBootstrap, Long) -> Long = { _, _ -> 0L },
+    private val onChunk: (SabrBootstrap, SabrChunk) -> Unit = { _, _ -> },
+    private val onBytesTransferred: (SabrBootstrap, Int) -> Unit = { _, _ -> },
 ) : BaseDataSource(true) {
     private var uri: Uri? = null
     private var opened = false
     private var scope: CoroutineScope? = null
     private var producer: Job? = null
-    private var chunks: Channel<ByteArray>? = null
+    private var chunks: Channel<SabrChunk>? = null
     private var currentChunk: ByteArray? = null
     private var currentOffset = 0
-    private var skipRemaining = 0L
+    private var nextAbsolutePosition = 0L
+    private var initialRangeLocated = false
     private var bytesRemaining: Long? = null
+    private var bootstrap: SabrBootstrap? = null
 
     override fun open(dataSpec: DataSpec): Long {
         check(!opened) { "SABR data source is already open" }
@@ -60,9 +66,12 @@ class SabrDataSource(
             }
 
         uri = dataSpec.uri
-        skipRemaining = dataSpec.position
+        this.bootstrap = bootstrap
+        val protocolStartTimeMs = initialPlayerTimeMs(bootstrap, dataSpec.position)
+        nextAbsolutePosition = dataSpec.position
+        initialRangeLocated = resolvedLength == 0L
         bytesRemaining = resolvedLength
-        val channel = Channel<ByteArray>(capacity = CHANNEL_CAPACITY)
+        val channel = Channel<SabrChunk>(capacity = CHANNEL_CAPACITY)
         chunks = channel
         val producerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = producerScope
@@ -70,7 +79,10 @@ class SabrDataSource(
             producer =
                 producerScope.launch {
                     try {
-                        streamProvider(bootstrap).collect(channel::send)
+                        streamProvider(bootstrap, protocolStartTimeMs).collect { chunk ->
+                            onChunk(bootstrap, chunk)
+                            channel.send(chunk)
+                        }
                         channel.close()
                     } catch (error: Throwable) {
                         channel.close(error)
@@ -101,18 +113,32 @@ class SabrDataSource(
                     throw InterruptedIOException("SABR read interrupted").apply { initCause(error) }
                 }
             result.exceptionOrNull()?.let { throw IOException("SABR stream failed", it) }
-            val chunk = result.getOrNull()
-            if (chunk == null) {
-                if (skipRemaining > 0) throw IOException("SABR stream ended before the requested byte position")
+            val sabrChunk = result.getOrNull()
+            if (sabrChunk == null) {
+                if (!initialRangeLocated) throw IOException("SABR stream ended before the requested byte position")
                 return C.RESULT_END_OF_INPUT
             }
-            if (skipRemaining >= chunk.size) {
-                skipRemaining -= chunk.size
+            if (!initialRangeLocated) {
+                if (sabrChunk.endRangeExclusive <= nextAbsolutePosition) continue
+                if (sabrChunk.startRange > nextAbsolutePosition) {
+                    throw IOException(
+                        "SABR seek started after requested byte position " +
+                            "$nextAbsolutePosition at ${sabrChunk.startRange}",
+                    )
+                }
+                currentChunk = sabrChunk.data
+                currentOffset = (nextAbsolutePosition - sabrChunk.startRange).toInt()
+                initialRangeLocated = true
                 continue
             }
-            currentChunk = chunk
-            currentOffset = skipRemaining.toInt()
-            skipRemaining = 0
+            if (sabrChunk.startRange != nextAbsolutePosition) {
+                throw IOException(
+                    "SABR chunk range is not contiguous: expected $nextAbsolutePosition, " +
+                        "received ${sabrChunk.startRange}..${sabrChunk.endRangeExclusive}",
+                )
+            }
+            currentChunk = sabrChunk.data
+            currentOffset = 0
         }
 
         val chunk = requireNotNull(currentChunk)
@@ -129,8 +155,10 @@ class SabrDataSource(
             endIndex = currentOffset + count,
         )
         currentOffset += count
+        nextAbsolutePosition += count
         bytesRemaining = bytesRemaining?.minus(count)
         bytesTransferred(count)
+        bootstrap?.let { onBytesTransferred(it, count) }
         return count
     }
 
@@ -145,8 +173,10 @@ class SabrDataSource(
         chunks = null
         currentChunk = null
         currentOffset = 0
-        skipRemaining = 0
+        nextAbsolutePosition = 0
+        initialRangeLocated = false
         bytesRemaining = null
+        bootstrap = null
         uri = null
         if (opened) {
             opened = false
@@ -156,9 +186,19 @@ class SabrDataSource(
 
     class Factory(
         private val resourceProvider: (Uri) -> PlaybackResource?,
-        private val streamProvider: (SabrBootstrap) -> Flow<ByteArray>,
+        private val streamProvider: (SabrBootstrap, Long) -> Flow<SabrChunk>,
+        private val initialPlayerTimeMs: (SabrBootstrap, Long) -> Long = { _, _ -> 0L },
+        private val onChunk: (SabrBootstrap, SabrChunk) -> Unit = { _, _ -> },
+        private val onBytesTransferred: (SabrBootstrap, Int) -> Unit = { _, _ -> },
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = SabrDataSource(resourceProvider, streamProvider)
+        override fun createDataSource(): DataSource =
+            SabrDataSource(
+                resourceProvider = resourceProvider,
+                streamProvider = streamProvider,
+                initialPlayerTimeMs = initialPlayerTimeMs,
+                onChunk = onChunk,
+                onBytesTransferred = onBytesTransferred,
+            )
     }
 
     private companion object {

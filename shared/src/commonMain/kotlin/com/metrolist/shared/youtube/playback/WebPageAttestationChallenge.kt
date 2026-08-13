@@ -2,7 +2,20 @@ package com.metrolist.shared.youtube.playback
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+internal data class WebPageAttestationContext(
+    val challenge: String,
+    val eventId: String,
+)
+
+internal fun extractWebPageAttestationContext(webPage: String): WebPageAttestationContext? {
+    val challenge = extractWebPageAttestationChallenge(webPage) ?: return null
+    val eventId = extractYtConfigEventId(webPage) ?: return null
+    return WebPageAttestationContext(challenge = challenge, eventId = eventId)
+}
 
 internal fun extractWebPageAttestationChallenge(webPage: String): String? {
     val rawChallengeData = extractYtAtN(webPage) ?: extractYtAtR(webPage) ?: return null
@@ -14,6 +27,24 @@ internal fun extractWebPageAttestationChallenge(webPage: String): String? {
         JsonObject.serializer(),
         JsonObject(mapOf("bgChallenge" to challenge)),
     )
+}
+
+private fun extractYtConfigEventId(webPage: String): String? {
+    for (call in Regex("ytcfg\\s*\\.\\s*set").findAll(webPage)) {
+        val openParenthesis = webPage.indexOf('(', call.range.last + 1)
+        if (openParenthesis < 0) continue
+        val rawConfig = extractJavaScriptObject(webPage, openParenthesis + 1) ?: continue
+        val eventId =
+            runCatching {
+                Json
+                    .parseToJsonElement(rawConfig)
+                    .jsonObject["EVENT_ID"]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+            }.getOrNull()
+        if (!eventId.isNullOrBlank()) return eventId
+    }
+    return null
 }
 
 private fun extractYtAtN(webPage: String): String? {
@@ -52,12 +83,23 @@ private fun extractYtAtNCall(
         position++
     }
     if (position >= webPage.length || webPage[position] != '{') return null
-    val start = position
+    val wrapper = extractJavaScriptObject(webPage, position) ?: return null
+    return extractYtAtNRawChallenge(wrapper)
+}
+
+private fun extractJavaScriptObject(
+    source: String,
+    start: Int,
+): String? {
+    var position = start
+    while (position < source.length && source[position].isWhitespace()) position++
+    if (position >= source.length || source[position] != '{') return null
+    val objectStart = position
     var depth = 0
     var quote: Char? = null
     var escaped = false
-    while (position < webPage.length) {
-        val char = webPage[position++]
+    while (position < source.length) {
+        val char = source[position++]
         if (quote != null) {
             if (escaped) {
                 escaped = false
@@ -80,7 +122,7 @@ private fun extractYtAtNCall(
             '}' -> {
                 depth--
                 if (depth == 0) {
-                    return extractYtAtNRawChallenge(webPage.substring(start, position))
+                    return source.substring(objectStart, position)
                 }
             }
         }
@@ -92,7 +134,11 @@ private fun extractYtAtNRawChallenge(wrapper: String): String? {
     val key = Regex("(?:[\\\"']R[\\\"']|\\bR)\\s*:").find(wrapper) ?: return null
     var position = key.range.last + 1
     while (position < wrapper.length && wrapper[position].isWhitespace()) position++
-    return decodeJavaScriptString(wrapper, position)
+    return when (wrapper.getOrNull(position)) {
+        '\'', '"' -> decodeJavaScriptString(wrapper, position)
+        '{' -> extractJavaScriptObject(wrapper, position)
+        else -> null
+    }
 }
 
 private fun extractYtAtR(webPage: String): String? {

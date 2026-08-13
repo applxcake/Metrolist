@@ -98,6 +98,37 @@ data class SabrSegment(
     override fun hashCode(): Int = 31 * header.hashCode() + data.contentHashCode()
 }
 
+data class SabrChunk(
+    val data: ByteArray,
+    val startRange: Long,
+    val isInitialization: Boolean,
+    val sequenceNumber: Int?,
+    val startMs: Long?,
+    val durationMs: Long?,
+) {
+    val endRangeExclusive: Long
+        get() = startRange + data.size
+
+    override fun equals(other: Any?): Boolean =
+        other is SabrChunk &&
+            startRange == other.startRange &&
+            isInitialization == other.isInitialization &&
+            sequenceNumber == other.sequenceNumber &&
+            startMs == other.startMs &&
+            durationMs == other.durationMs &&
+            data.contentEquals(other.data)
+
+    override fun hashCode(): Int =
+        listOf(
+            data.contentHashCode(),
+            startRange,
+            isInitialization,
+            sequenceNumber,
+            startMs,
+            durationMs,
+        ).hashCode()
+}
+
 data class SabrBufferedRange(
     val formatId: SabrFormatId,
     val startTimeMs: Long,
@@ -122,6 +153,15 @@ data class SabrResponseDiagnostics(
     val minAudioReadaheadMs: Long,
     val maxTimeSinceLastRequestMs: Long,
     val backoffTimeMs: Long,
+    val responseBytes: Long = 0,
+    val selectedMediaBytes: Long = 0,
+    val cumulativeMediaBytes: Long = 0,
+    val selectedSegmentCount: Int = 0,
+    val cumulativeSegmentCount: Int = 0,
+    val transientRetryCount: Int = 0,
+    val noProgressRequestCount: Int = 0,
+    val protectionStatus: Int? = null,
+    val protectionMaxRetries: Int? = null,
 )
 
 data class SabrContext(
@@ -190,6 +230,38 @@ sealed interface SabrEvent {
     data object EndOfTrack : SabrEvent
 }
 
+enum class SabrFailureKind {
+    PROTOCOL,
+    ATTESTATION_REQUIRED,
+    RELOAD_PLAYER,
+}
+
+enum class SabrRecoveryAction {
+    REFRESH_ATTESTATION,
+    EXCLUDE_PROFILE,
+}
+
+fun sabrRecoveryAction(
+    failureKind: SabrFailureKind?,
+    attestationRefreshAttempted: Boolean,
+): SabrRecoveryAction =
+    if (failureKind == SabrFailureKind.ATTESTATION_REQUIRED && !attestationRefreshAttempted) {
+        SabrRecoveryAction.REFRESH_ATTESTATION
+    } else {
+        SabrRecoveryAction.EXCLUDE_PROFILE
+    }
+
 class SabrProtocolException(
     message: String,
+    val kind: SabrFailureKind = SabrFailureKind.PROTOCOL,
 ) : IllegalStateException(message)
+
+fun Throwable.findSabrProtocolException(): SabrProtocolException? {
+    val visited = mutableSetOf<Throwable>()
+    var current: Throwable? = this
+    while (current != null && visited.add(current)) {
+        if (current is SabrProtocolException) return current
+        current = current.cause
+    }
+    return null
+}

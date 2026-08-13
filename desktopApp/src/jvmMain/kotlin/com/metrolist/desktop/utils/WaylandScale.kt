@@ -30,8 +30,9 @@ object WaylandScale {
         if (applied) return
         if (!isWayland()) return
 
-        val forceScale = System.getProperty("metrolist.forceScale")?.toFloatOrNull()
-            ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
+        val forceScale =
+            System.getProperty("metrolist.forceScale")?.toFloatOrNull()
+                ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
 
         // Wakefield (Native Wayland) support - Experimental
         val useWakefield =
@@ -115,22 +116,33 @@ object WaylandScale {
         return false
     }
 
-    private data class Monitor(val x: Int, val y: Int, val w: Int, val h: Int, val scale: Float)
+    private data class Monitor(
+        val x: Int,
+        val y: Int,
+        val w: Int,
+        val h: Int,
+        val scale: Float,
+    )
 
     /**
      * Instantly returns the scale for the given coordinates from the background cache.
      */
-    fun getWindowScale(windowX: Int, windowY: Int): Float {
-        val forceScale = System.getProperty("metrolist.forceScale")?.toFloatOrNull()
-            ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
+    fun getWindowScale(
+        windowX: Int,
+        windowY: Int,
+    ): Float {
+        val forceScale =
+            System.getProperty("metrolist.forceScale")?.toFloatOrNull()
+                ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
         if (forceScale != null) return forceScale
 
         if (!isWayland()) return 1.0f
 
         val monitors = monitorCache.get()
-        monitors.find { m ->
-            windowX >= m.x && windowX < m.x + m.w && windowY >= m.y && windowY < m.y + m.h
-        }?.let { return it.scale }
+        monitors
+            .find { m ->
+                windowX >= m.x && windowX < m.x + m.w && windowY >= m.y && windowY < m.y + m.h
+            }?.let { return it.scale }
 
         // Fallback to primary detection if not in any known monitor bounds
         return detectScale()
@@ -165,7 +177,9 @@ object WaylandScale {
                 runCommand("hyprctl", "monitors", "-j")
             } else if (desktop.contains("sway")) {
                 runCommand("swaymsg", "-t", "get_outputs")
-            } else null
+            } else {
+                null
+            }
 
         if (json != null) {
             try {
@@ -173,11 +187,36 @@ object WaylandScale {
                 val blocks = json.split("},{", "}, {", "[{", "}]")
                 for (block in blocks) {
                     if (block.isBlank()) continue
-                    val x = Regex(""""x"\s*:\s*(-?\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val y = Regex(""""y"\s*:\s*(-?\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val w = Regex(""""width"\s*:\s*(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val h = Regex(""""height"\s*:\s*(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val scale = Regex(""""scale"\s*:\s*([\d.]+)""").find(block)?.groupValues?.get(1)?.toFloatOrNull() ?: 1.0f
+                    val x =
+                        Regex(""""x"\s*:\s*(-?\d+)""")
+                            .find(block)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toIntOrNull() ?: 0
+                    val y =
+                        Regex(""""y"\s*:\s*(-?\d+)""")
+                            .find(block)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toIntOrNull() ?: 0
+                    val w =
+                        Regex(""""width"\s*:\s*(\d+)""")
+                            .find(block)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toIntOrNull() ?: 0
+                    val h =
+                        Regex(""""height"\s*:\s*(\d+)""")
+                            .find(block)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toIntOrNull() ?: 0
+                    val scale =
+                        Regex(""""scale"\s*:\s*([\d.]+)""")
+                            .find(block)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toFloatOrNull() ?: 1.0f
                     monitors.add(Monitor(x, y, w, h, scale))
                 }
                 if (monitors.isNotEmpty()) {
@@ -265,11 +304,13 @@ object WaylandScale {
                     ?.trim()
                     ?.removePrefix("uint32 ")
                     ?.toFloatOrNull()
-            if (factor != null && factor > 1f) factor
-            else
+            if (factor != null && factor > 1f) {
+                factor
+            } else {
                 runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
                     ?.trim()
                     ?.toFloatOrNull()
+            }
         } catch (_: Exception) {
             null
         }

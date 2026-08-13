@@ -124,11 +124,12 @@ class InnerTubeExtractor(
 
         val embeddedOverrideId =
             hints.playbackClientOverrideId?.takeIf { id ->
-                PlaybackClientCatalog.findManifest(id)?.request?.embedded == true
+                PlaybackClientCatalog.findManifest(id)?.let { manifest ->
+                    manifest.request.embedded
+                } == true
             }
         val embeddedOverride = embeddedOverrideId != null
-        val embeddedFirst = embeddedOverride || (hints.isAgeRestricted == true && hints.playbackClientOverrideId == null)
-        if (embeddedFirst) {
+        if (embeddedOverride) {
             val embeddedStream =
                 extractWithEmbeddedConfig(
                     videoId = videoId,
@@ -139,17 +140,15 @@ class InnerTubeExtractor(
                     diagnostics = diagnostics,
                 )
             if (embeddedStream != null) return embeddedStream
-            if (embeddedOverride) throwExtractionFailure(hints, diagnostics)
+            throwExtractionFailure(hints, diagnostics)
         }
 
-        val regularExcludedClients =
-            if (embeddedFirst) excludedClients + (embeddedOverrideId ?: WEB_EMBEDDED_PLAYER_ID) else excludedClients
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
         val stream =
             extractWithCachedConfig(
                 videoId = videoId,
                 hints = hints,
-                excludedClients = regularExcludedClients,
+                excludedClients = excludedClients,
                 useLoginCookies = cookieFirst,
                 totalStartMs = totalStart,
                 audioQuality = audioQuality,
@@ -166,7 +165,7 @@ class InnerTubeExtractor(
                 extractWithCachedConfig(
                     videoId = videoId,
                     hints = hints,
-                    excludedClients = regularExcludedClients,
+                    excludedClients = excludedClients,
                     useLoginCookies = true,
                     totalStartMs = totalStart,
                     audioQuality = audioQuality,
@@ -176,22 +175,6 @@ class InnerTubeExtractor(
         }
 
         val classifiedFailure = classifyPlayabilityFailures(diagnostics.failures)
-        if (
-            classifiedFailure == StreamResolveException.Reason.AGE_RESTRICTED &&
-            hints.playbackClientOverrideId == null
-        ) {
-            val embeddedStream =
-                extractWithEmbeddedConfig(
-                    videoId = videoId,
-                    hints = hints,
-                    excludedClients = excludedClients,
-                    totalStartMs = totalStart,
-                    audioQuality = audioQuality,
-                    diagnostics = diagnostics,
-                )
-            if (embeddedStream != null) return embeddedStream
-        }
-
         if (shouldTryUnknownKidsFallback(hints, classifiedFailure)) {
             val kidsStream =
                 extractWithWebKidsFallback(

@@ -34,8 +34,8 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.AnimatedCoverResolution
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.theme.DefaultThemeColor

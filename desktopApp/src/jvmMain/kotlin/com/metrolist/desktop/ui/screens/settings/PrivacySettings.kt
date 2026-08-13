@@ -101,7 +101,11 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                         add(
                             Material3SettingsItem(
                                 title = { Text("Sentry error reporting") },
-                                description = { Text("Send crashes and playback diagnostics including track metadata, stream clients, and user agents") },
+                                description = {
+                                    Text(
+                                        "Send crashes and playback diagnostics including track metadata, stream clients, and user agents",
+                                    )
+                                },
                                 checked = Settings.shared.sentryEnabled,
                                 onClick = { SentryManager.setEnabled(!Settings.shared.sentryEnabled) },
                                 trailingContent = { SettingsSwitch(checked = Settings.shared.sentryEnabled, enabled = true) },
@@ -253,7 +257,11 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                                     title = {
                                         BlocklistItems(
                                             emptyTitle = "No disliked songs",
-                                            items = dislikedSongs.map { song -> song.title to song.artistNames.joinToString(", ").ifBlank { song.id } },
+                                            items =
+                                                dislikedSongs.map { song ->
+                                                    song.title to
+                                                        song.artistNames.joinToString(", ").ifBlank { song.id }
+                                                },
                                             onRemove = { index ->
                                                 if (!SongLikeState.removeDislike(dislikedSongs[index].id)) {
                                                     BlockedContent.unblockSong(dislikedSongs[index].id)

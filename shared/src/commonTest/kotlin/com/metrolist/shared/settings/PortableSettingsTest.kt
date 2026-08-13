@@ -128,7 +128,6 @@ class PortableSettingsTest {
         val backing = FakeSettings()
         val settings =
             Settings(backing).apply {
-                windowPlacement = "Floating"
                 androidMiniPlayerVisible = false
             }
 
@@ -138,7 +137,6 @@ class PortableSettingsTest {
 
         val restored = Settings(backing)
         assertEquals("DE", restored.contentCountry)
-        assertEquals("Floating", restored.windowPlacement)
         assertFalse(restored.androidMiniPlayerVisible)
     }
 

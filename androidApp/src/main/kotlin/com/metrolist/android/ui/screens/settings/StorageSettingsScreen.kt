@@ -476,11 +476,14 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
                     items(MusicVideoQuality.entries) { option ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                Settings.shared.musicVideoQuality = option
-                                musicVideoQuality = option
-                                musicVideoQualityDialog = false
-                            }.padding(vertical = 4.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        Settings.shared.musicVideoQuality = option
+                                        musicVideoQuality = option
+                                        musicVideoQualityDialog = false
+                                    }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = musicVideoQuality == option, onClick = null)
@@ -692,15 +695,17 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 title = stringResource(R.string.music_video_quality),
             ) {
                 SettingsSubScreenItemRow(
-                    item = SettingsSubScreenItem(
-                        title = stringResource(R.string.music_video_quality),
-                        description = when (musicVideoQuality) {
-                            MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
-                            MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
-                            else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
-                        },
-                        onClick = { musicVideoQualityDialog = true },
-                    ),
+                    item =
+                        SettingsSubScreenItem(
+                            title = stringResource(R.string.music_video_quality),
+                            description =
+                                when (musicVideoQuality) {
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                                    else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
+                                },
+                            onClick = { musicVideoQualityDialog = true },
+                        ),
                     isFirst = true,
                     isLast = true,
                 )

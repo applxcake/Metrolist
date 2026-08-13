@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.api.innertube.sabr.SabrChunk
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -25,9 +26,9 @@ class SabrInputStreamTest {
         val input =
             SabrInputStream(
                 mediaSize = 6L,
-                streamFactory = { position ->
+                streamFactory = { _, position ->
                     playbackPositionMs = position
-                    flowOf("abc".encodeToByteArray(), "def".encodeToByteArray())
+                    flowOf(chunk("abc", 0), chunk("def", 3))
                 },
                 tempDirectory = directory,
             )
@@ -60,7 +61,7 @@ class SabrInputStreamTest {
         val input =
             SabrInputStream(
                 mediaSize = null,
-                streamFactory = { flow { awaitCancellation() } },
+                streamFactory = { _, _ -> flow { awaitCancellation() } },
                 tempDirectory = directory,
             )
         val cacheFile = input.cacheFileForTest()
@@ -84,7 +85,7 @@ class SabrInputStreamTest {
         val input =
             SabrInputStream(
                 mediaSize = null,
-                streamFactory = {
+                streamFactory = { _, _ ->
                     flow {
                         throw IllegalStateException("transport failed")
                     }
@@ -106,7 +107,12 @@ class SabrInputStreamTest {
         val input =
             SabrInputStream(
                 mediaSize = wav.size.toLong(),
-                streamFactory = { flowOf(wav.copyOfRange(0, 256), wav.copyOfRange(256, wav.size)) },
+                streamFactory = { _, _ ->
+                    flowOf(
+                        chunk(wav.copyOfRange(0, 256), 0),
+                        chunk(wav.copyOfRange(256, wav.size), 256),
+                    )
+                },
             )
         val cacheFile = input.cacheFileForTest()
         val decoder = AudioDecoder(input, wav.size)
@@ -120,6 +126,57 @@ class SabrInputStreamTest {
             assertFalse(Files.exists(cacheFile))
         }
     }
+
+    @Test
+    fun uncachedSeekRestartsProducerAtPlaybackTargetAndWritesAbsoluteRange() {
+        val starts = mutableListOf<Long>()
+        val firstProducer = java.util.concurrent.CountDownLatch(1)
+        val input =
+            SabrInputStream(
+                mediaSize = 12,
+                streamFactory = { initialPlayerTimeMs, _ ->
+                    starts += initialPlayerTimeMs
+                    if (initialPlayerTimeMs == 0L) {
+                        flow {
+                            emit(chunk("abc", 0))
+                            firstProducer.countDown()
+                            awaitCancellation()
+                        }
+                    } else {
+                        flowOf(chunk("XYZ", 6, startMs = 60_000L))
+                    }
+                },
+            )
+        try {
+            assertTrue(firstProducer.await(1, TimeUnit.SECONDS))
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            input.beginPlaybackSeek(70_000L)
+            assertEquals(6, input.seekToMediaPosition(6))
+            assertContentEquals("XYZ".encodeToByteArray(), input.readNBytes(3))
+            assertEquals(listOf(0L, 60_000L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    private fun chunk(
+        value: String,
+        startRange: Long,
+        startMs: Long = 0L,
+    ) = chunk(value.encodeToByteArray(), startRange, startMs)
+
+    private fun chunk(
+        value: ByteArray,
+        startRange: Long,
+        startMs: Long = 0L,
+    ) = SabrChunk(
+        data = value,
+        startRange = startRange,
+        isInitialization = startRange == 0L,
+        sequenceNumber = if (startRange == 0L) null else 1,
+        startMs = if (startRange == 0L) null else startMs,
+        durationMs = if (startRange == 0L) null else 1_000,
+    )
 
     private fun silentWav(
         sampleRate: Int,

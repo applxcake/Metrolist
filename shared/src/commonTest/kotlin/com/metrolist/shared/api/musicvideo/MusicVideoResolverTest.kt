@@ -250,7 +250,7 @@ class MusicVideoResolverTest {
 
         runBlocking {
             val result = resolver.resolveMusicVideo(song("TRACK", "Instrumental Piece", "", "MUSIC_VIDEO_TYPE_ATV"))
-            assertEquals(MusicVideoResult.NotFound, result)
+            assertEquals(MusicVideoResult.Found("MVID"), result)
         }
         assertEquals("Instrumental Piece official video", calls[0].first)
     }

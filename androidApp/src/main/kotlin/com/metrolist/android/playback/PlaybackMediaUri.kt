@@ -8,8 +8,7 @@ internal fun playbackMediaUri(
     videoItag: Int? = null,
 ): String = "metrolist://resource/$resourceKey${if (hasVideo) "?video=1${videoItag?.let { "&itag=$it" }.orEmpty()}" else ""}"
 
-internal fun playbackResourceKey(uri: String?): String? =
-    uri?.let { PLAYBACK_RESOURCE_URI.matchEntire(it)?.groupValues?.get(1) }
+internal fun playbackResourceKey(uri: String?): String? = uri?.let { PLAYBACK_RESOURCE_URI.matchEntire(it)?.groupValues?.get(1) }
 
 internal fun playbackMediaItemNeedsRefresh(
     currentUri: String?,

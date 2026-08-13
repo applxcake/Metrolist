@@ -75,13 +75,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.settings.MusicVideoQuality
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -418,9 +418,11 @@ fun PlayerMenu(
                 // desync the shared playback for every participant.
                 val videoModeAvailable =
                     !isInListenTogetherRoom &&
-                        (uiState.isVideoModeActive ||
-                            currentSong?.toSongItem()?.isOfficialMusicVideo == true ||
-                            currentSong?.toSongItem()?.canSwitchToMusicVideo == true)
+                        (
+                            uiState.isVideoModeActive ||
+                                currentSong?.toSongItem()?.isOfficialMusicVideo == true ||
+                                currentSong?.toSongItem()?.canSwitchToMusicVideo == true
+                        )
                 if (videoModeAvailable) {
                     item {
                         PlayerMenuActionGroup(
@@ -435,10 +437,17 @@ fun PlayerMenu(
                                             },
                                         title =
                                             when {
-                                                uiState.isVideoModeResolving -> stringResource(R.string.music_video_looking_up)
-                                                uiState.isVideoModeActive || currentSong?.toSongItem()?.isOfficialMusicVideo == true ->
+                                                uiState.isVideoModeResolving -> {
+                                                    stringResource(R.string.music_video_looking_up)
+                                                }
+
+                                                uiState.isVideoModeActive || currentSong?.toSongItem()?.isOfficialMusicVideo == true -> {
                                                     stringResource(R.string.play_original_track)
-                                                else -> stringResource(R.string.play_music_video)
+                                                }
+
+                                                else -> {
+                                                    stringResource(R.string.play_music_video)
+                                                }
                                             },
                                         enabled = !uiState.isVideoModeResolving,
                                         onClick = {
@@ -454,14 +463,15 @@ fun PlayerMenu(
                 if (currentSong?.toSongItem()?.isVideoSong == true && !isInListenTogetherRoom) {
                     item {
                         PlayerMenuActionGroup(
-                            actions = listOf(
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Tune,
-                                    title = stringResource(R.string.music_video_resolution),
-                                    description = stringResource(R.string.music_video_resolution_desc),
-                                    onClick = { showVideoResolution = true },
+                            actions =
+                                listOf(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Outlined.Tune,
+                                        title = stringResource(R.string.music_video_resolution),
+                                        description = stringResource(R.string.music_video_resolution_desc),
+                                        onClick = { showVideoResolution = true },
+                                    ),
                                 ),
-                            ),
                         )
                     }
                 }
@@ -671,7 +681,7 @@ private fun VideoResolutionPage(
                             description =
                                 if (
                                     quality == selectedQuality ||
-                                    quality.targetHeight != null && quality.targetHeight == currentHeight
+                                    (quality.targetHeight != null && quality.targetHeight == currentHeight)
                                 ) {
                                     stringResource(R.string.music_video_resolution_current)
                                 } else {

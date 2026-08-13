@@ -12,7 +12,7 @@ class AndroidTokenProvider(
 ) : TokenProvider {
     override val capabilities =
         TokenProviderCapabilities(
-            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION),
             usesWebView = true,
         )
 
@@ -29,6 +29,9 @@ class AndroidTokenProvider(
         cookie: String?,
     ): PoTokenResult? =
         mutex.withLock {
+            if (minter?.let { it.isDead || it.isExpired } == true) {
+                resetMinter()
+            }
             val nowMs = System.currentTimeMillis()
             resultCache[videoId]
                 ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
@@ -73,6 +76,14 @@ class AndroidTokenProvider(
                 null
             }
         }
+
+    override suspend fun close() {
+        mutex.withLock { resetMinter() }
+    }
+
+    override suspend fun invalidateAttestation() {
+        mutex.withLock { resetMinter() }
+    }
 
     private suspend fun getOrCreateMinter(
         visitorData: String,

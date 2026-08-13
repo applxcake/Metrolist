@@ -85,7 +85,13 @@ fun CatalogSettingsGroup(
                                             ?: setting.options.firstOrNull { it.id == value }?.let { option ->
                                                 { Text(resolver.resolve(option.textKey)) }
                                             },
-                                    trailingContent = { SettingsChevron(expanded = expanded, enabled = enabled, colorScheme = colorScheme) },
+                                    trailingContent = {
+                                        SettingsChevron(
+                                            expanded = expanded,
+                                            enabled = enabled,
+                                            colorScheme = colorScheme,
+                                        )
+                                    },
                                     enabled = enabled,
                                     onClick = { expanded = !expanded },
                                 ),

@@ -16,6 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.playback.sabr.SabrPlaybackTelemetry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -77,9 +78,9 @@ class PlayerConnection(
     val queueSongs: StateFlow<List<SongItem>> = _queueSongs
 
     private val _isQueueLoading = MutableStateFlow(false)
-    private val _isRadioLoading = MutableStateFlow(false)
+    private val radioLoadingState = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> =
-        combine(_isQueueLoading, _isRadioLoading) { queueLoading, radioLoading -> queueLoading || radioLoading }
+        combine(_isQueueLoading, radioLoadingState) { queueLoading, radioLoading -> queueLoading || radioLoading }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
@@ -296,7 +297,7 @@ class PlayerConnection(
         if (isGuestPlaybackLocked()) return
         radioJob?.cancel()
         val generation = ++radioGeneration
-        _isRadioLoading.value = true
+        radioLoadingState.value = true
         radioJob =
             scope.launch {
                 try {
@@ -330,7 +331,7 @@ class PlayerConnection(
                         Toast.makeText(context, e.message ?: context.getString(R.string.radio_load_error), Toast.LENGTH_LONG).show()
                     }
                 } finally {
-                    if (generation == radioGeneration) _isRadioLoading.value = false
+                    if (generation == radioGeneration) radioLoadingState.value = false
                 }
             }
     }
@@ -339,7 +340,7 @@ class PlayerConnection(
         radioGeneration++
         radioJob?.cancel()
         radioJob = null
-        _isRadioLoading.value = false
+        radioLoadingState.value = false
     }
 
     fun togglePlayPause() {
@@ -504,6 +505,28 @@ class PlayerConnection(
 
     val videoPlayer: ExoPlayer?
         get() = service?.player?.exoPlayerInstance
+
+    fun exoPlayer(): Player? = service?.player?.exoPlayerInstance
+
+    fun getSabrTelemetry(videoId: String): SabrPlaybackTelemetry? = service?.player?.sabrTelemetry(videoId)
+
+    suspend fun startPlaybackClientBenchmarkCase(
+        probe: PlaybackClientBenchmarkProbe,
+        clientId: String,
+        observer: PlaybackClientBenchmarkObserver,
+    ): PlaybackClientBenchmarkResolved =
+        checkNotNull(service) { "Music service is not connected" }
+            .startPlaybackClientBenchmarkCase(probe, clientId, observer)
+
+    fun beginPlaybackClientBenchmark() {
+        checkNotNull(service) { "Music service is not connected" }.beginPlaybackClientBenchmark()
+    }
+
+    fun finishPlaybackClientBenchmarkCase() {
+        service?.finishPlaybackClientBenchmarkCase()
+    }
+
+    suspend fun finishPlaybackClientBenchmark() = service?.finishPlaybackClientBenchmark()
 
     fun removeQueueItem(index: Int) {
         if (isGuestPlaybackLocked()) return

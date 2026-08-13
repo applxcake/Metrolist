@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -109,12 +110,15 @@ internal class BotGuardPoTokenMinter private constructor(
         requestMusicWebPageChallenge(::runBotGuardChallenge)
     }
 
-    private fun runBotGuardChallenge(attestation: String) {
-        requestInterpreter(parseAttestationInterpreterUrl(attestation)) { interpreterJavascript ->
-            val challengeData = parseAttestationChallengeData(attestation, interpreterJavascript)
+    private fun runBotGuardChallenge(attestation: WebPageAttestationContext) {
+        requestInterpreter(parseAttestationInterpreterUrl(attestation.challenge)) { interpreterJavascript ->
+            val challengeData = parseAttestationChallengeData(attestation.challenge, interpreterJavascript)
+            val eventId = Json.encodeToString(attestation.eventId)
             webView.evaluateJavascript(
                 """
                 try {
+                    globalThis.yt = { config_: { EVENT_ID: $eventId } };
+                    window.yt = globalThis.yt;
                     const data = $challengeData;
                     runBotGuard(data).then(function(result) {
                         globalThis.webPoSignalOutput = result.webPoSignalOutput;
@@ -259,7 +263,7 @@ internal class BotGuardPoTokenMinter private constructor(
         }
     }
 
-    private fun requestMusicWebPageChallenge(onSuccess: (String) -> Unit) {
+    private fun requestMusicWebPageChallenge(onSuccess: (WebPageAttestationContext) -> Unit) {
         scope.launch(exceptionHandler) {
             val request =
                 Request
@@ -285,7 +289,7 @@ internal class BotGuardPoTokenMinter private constructor(
                             ?: throw PoTokenException("BotGuard web page request returned an empty response")
                     }
                 }
-            onSuccess(parseWebPageAttestationChallenge(webPage))
+            onSuccess(parseWebPageAttestationContext(webPage))
         }
     }
 

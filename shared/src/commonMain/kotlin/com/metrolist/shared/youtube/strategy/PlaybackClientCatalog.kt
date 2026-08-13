@@ -17,7 +17,8 @@ object PlaybackClientCatalog {
     private const val SOURCE_YTDLP = "yt-dlp client inventory"
     private const val SOURCE_YOUTUBE_JS = "YouTube.js client constants"
 
-    private val webProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION, PoTokenProviderKind.EXTERNAL)
+    private val webProviders =
+        setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION, PoTokenProviderKind.EXTERNAL)
     private val webSabrProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION, PoTokenProviderKind.EXTERNAL)
     private val androidProviders = setOf(PoTokenProviderKind.ANDROID_DROIDGUARD, PoTokenProviderKind.EXTERNAL)
     private val iosProviders = setOf(PoTokenProviderKind.IOS_ATTESTATION, PoTokenProviderKind.EXTERNAL)
@@ -39,13 +40,10 @@ object PlaybackClientCatalog {
         PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VIDEO_ID, webProviders)
     private val webSabrSessionPlayerRequired =
         PoTokenRule(PoTokenRequirement.REQUIRED, PoTokenBinding.VISITOR_DATA, webSabrProviders)
-    private val webSabrGvsRequired =
-        PoTokenRule(
-            PoTokenRequirement.REQUIRED,
-            PoTokenBinding.VIDEO_ID,
-            webSabrProviders,
-            premiumMayBypass = true,
-        )
+    private val pageBoundGvsRequired =
+        PoTokenRule(PoTokenRequirement.REQUIRED, PoTokenBinding.VIDEO_ID, webSabrProviders)
+    private val webSabrGvsOptional =
+        PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VIDEO_ID, webSabrProviders)
     private val androidPlayerOptional =
         PoTokenRule(PoTokenRequirement.OPTIONAL, PoTokenBinding.VISITOR_DATA, androidProviders)
     private val androidGvsOptional =
@@ -76,6 +74,14 @@ object PlaybackClientCatalog {
             live = CapabilitySupport.SUPPORTED,
             uploads = CapabilitySupport.SUPPORTED,
         )
+    private val validatedRestrictedWebContent =
+        normalWebContent.copy(ageRestricted = CapabilitySupport.SUPPORTED)
+    private val validatedProbeWebContent =
+        ClientContentCapabilities(
+            explicit = CapabilitySupport.SUPPORTED,
+            kids = CapabilitySupport.SUPPORTED,
+            ageRestricted = CapabilitySupport.SUPPORTED,
+        )
 
     val manifests: List<PlaybackClientManifest> =
         listOf(
@@ -90,7 +96,7 @@ object PlaybackClientCatalog {
                     ClientContentCapabilities(
                         explicit = CapabilitySupport.LIMITED,
                         kids = CapabilitySupport.UNSUPPORTED,
-                        ageRestricted = CapabilitySupport.LIMITED,
+                        ageRestricted = CapabilitySupport.UNSUPPORTED,
                         live = CapabilitySupport.UNKNOWN,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
@@ -173,7 +179,7 @@ object PlaybackClientCatalog {
                         cookies = true,
                         nTransform = JavaScriptRequirement.RESPONSE_DEPENDENT,
                     ),
-                content = normalWebContent,
+                content = observedNormalKidsContent(),
                 priority = 70,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
@@ -190,7 +196,7 @@ object PlaybackClientCatalog {
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
-                content = normalWebContent,
+                content = validatedRestrictedWebContent,
                 priority = 70,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
             ),
@@ -204,7 +210,7 @@ object PlaybackClientCatalog {
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
-                content = normalWebContent,
+                content = validatedRestrictedWebContent,
                 priority = 55,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Requires a signed-in account and is primarily a restricted-content fallback.",
@@ -237,23 +243,25 @@ object PlaybackClientCatalog {
                 id = "WEB_SAFARI",
                 client = YouTubeClient.WEB_SAFARI,
                 displayName = "Web Safari",
-                lifecycle = ClientLifecycle.STABLE,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
-                content = normalWebContent,
+                content = globallyUnusableContent(),
                 priority = 48,
-                evidence = setOf(SOURCE_YTDLP),
-                notes = "HLS availability became session-dependent in July 2026.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes =
+                    "Current player responses may contain only SABR-capable data and no direct URL or HLS stream. " +
+                        "Use WEB_SAFARI_SABR for the validated transport path.",
             ),
             manifest(
                 id = "WEB_EMBEDDED_PLAYER",
                 client = YouTubeClient.WEB_EMBEDDED_PLAYER,
                 displayName = "Web Embedded",
                 lifecycle = ClientLifecycle.STABLE,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 request =
@@ -264,17 +272,18 @@ object PlaybackClientCatalog {
                     ),
                 content =
                     ClientContentCapabilities(
-                        normal = CapabilitySupport.UNSUPPORTED,
-                        explicit = CapabilitySupport.UNSUPPORTED,
-                        kids = CapabilitySupport.UNSUPPORTED,
-                        ageRestricted = CapabilitySupport.SUPPORTED,
+                        normal = CapabilitySupport.SUPPORTED,
+                        explicit = CapabilitySupport.UNKNOWN,
+                        kids = CapabilitySupport.SUPPORTED,
+                        ageRestricted = CapabilitySupport.UNSUPPORTED,
                         live = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
                 priority = 65,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
-                    "Signed-out age-gate specialist. Fetches per-video encryptedHostFlags from the embed config.",
+                    "Normal and made-for-kids probes play after fetching per-video encryptedHostFlags, but " +
+                        "YouTube still rejects age-restricted media.",
             ),
             manifest(
                 id = "VISIONOS_SABR",
@@ -283,17 +292,10 @@ object PlaybackClientCatalog {
                 lifecycle = ClientLifecycle.UNRELEASED,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 transports = setOf(PlaybackTransport.SABR),
-                content =
-                    ClientContentCapabilities(
-                        explicit = CapabilitySupport.LIMITED,
-                        kids = CapabilitySupport.UNSUPPORTED,
-                        ageRestricted = CapabilitySupport.LIMITED,
-                        live = CapabilitySupport.UNKNOWN,
-                        uploads = CapabilitySupport.UNSUPPORTED,
-                    ),
+                content = normalSongsOnlyContent(),
                 priority = 78,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
-                notes = "Normal playback is validated; explicit requires login and made-for-kids media is unplayable.",
+                notes = "Signed-out normal songs only; explicit requires login and made-for-kids media is unplayable.",
             ),
             manifest(
                 id = "ANDROID_VR_SABR",
@@ -303,16 +305,17 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
-                content = vrContent(),
+                content = normalSongsOnlyContent(),
                 priority = 68,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes = "Signed-out normal songs only; explicit requires login and made-for-kids media is unplayable.",
             ),
             manifest(
                 id = "TVHTML5_SABR",
                 client = YouTubeClient.TVHTML5_SABR,
                 displayName = "TV HTML5 (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
@@ -320,6 +323,7 @@ object PlaybackClientCatalog {
                 content = normalWebContent,
                 priority = 58,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes = "Probe-only until full playback, protection, and seek behavior are benchmarked.",
             ),
             manifest(
                 id = "WEB_REMIX_SABR",
@@ -329,54 +333,66 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = webSabrGvsRequired),
-                request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
-                content = normalWebContent,
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsOptional),
+                request = webRequest,
+                content = normalSongsOnlyContent(),
                 priority = 52,
                 evidence = setOf(SOURCE_METROLIST),
-                notes = "Validated with separate visitor-bound player and video-bound GVS tokens.",
+                notes = "Normal-song SABR fallback; tokenless playback is session-dependent.",
             ),
             manifest(
                 id = "WEB_SABR",
                 client = YouTubeClient.WEB_SABR,
                 displayName = "Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
-                content = normalWebContent,
+                content = validatedProbeWebContent,
                 priority = 44,
-                evidence = setOf(SOURCE_YTDLP),
-                notes = "SABR requires a webpage-attested Web GVS token used only in the streamer context.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes =
+                    "Probe-only by policy. Page-bound GVS tokens passed normal, made-for-kids, and age-restricted " +
+                        "playback; without them, media stops after about one minute.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_SABR",
                 client = YouTubeClient.TVHTML5_SIMPLY_SABR,
                 displayName = "TV HTML5 Simply (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = webSabrGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false),
-                content = ClientContentCapabilities(explicit = CapabilitySupport.UNSUPPORTED, kids = CapabilitySupport.SUPPORTED),
+                content =
+                    ClientContentCapabilities(
+                        explicit = CapabilitySupport.UNSUPPORTED,
+                        kids = CapabilitySupport.SUPPORTED,
+                        ageRestricted = CapabilitySupport.UNSUPPORTED,
+                        uploads = CapabilitySupport.UNSUPPORTED,
+                    ),
                 priority = 36,
                 evidence = setOf(SOURCE_METROLIST),
-                notes = "Normal and made-for-kids playback are validated; explicit media is unsupported.",
+                notes =
+                    "Probe-only by policy. Page-bound player and GVS tokens passed normal and made-for-kids " +
+                        "playback; explicit media is unsupported, and tokenless media stops after about one minute.",
             ),
             manifest(
                 id = "ANDROID",
                 client = YouTubeClient.ANDROID,
                 displayName = "Android 21.26.364",
-                lifecycle = ClientLifecycle.STABLE,
+                lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
-                content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
+                content = nativeDirectUnusableContent(),
                 priority = 40,
-                evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
-                notes = "Not automatic until a DroidGuard-compatible provider is available.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                notes =
+                    "Normal and made-for-kids requests return SABR-only metadata without direct URLs, while " +
+                        "age-restricted media requires login. This direct profile is not currently usable.",
             ),
             manifest(
                 id = "ANDROID_SABR",
@@ -395,58 +411,67 @@ object PlaybackClientCatalog {
                 id = "MWEB",
                 client = YouTubeClient.MWEB,
                 displayName = "Mobile Web",
-                lifecycle = ClientLifecycle.STABLE,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest,
-                content = normalWebContent,
+                content = validatedProbeWebContent,
                 priority = 38,
-                evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                notes =
+                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. " +
+                        "Fresh tokenized URLs can return several transient HTTP 403 responses before becoming usable.",
             ),
             manifest(
                 id = "MWEB_SABR",
                 client = YouTubeClient.MWEB_SABR,
                 displayName = "Mobile Web (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
-                content = normalWebContent,
+                content = validatedProbeWebContent,
                 priority = 32,
-                evidence = setOf(SOURCE_YTDLP),
-                notes = "Validated with a webpage-attested video-bound GVS token.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes =
+                    "Probe-only by policy. Page-bound GVS tokens passed normal, made-for-kids, and age-restricted " +
+                        "playback; without them, media stops after about one minute.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",
                 client = YouTubeClient.WEB_SAFARI_SABR,
                 displayName = "Web Safari (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsRequired),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
-                content = normalWebContent,
+                content = validatedProbeWebContent,
                 priority = 28,
-                evidence = setOf(SOURCE_YTDLP),
-                notes = "Normal, explicit, and made-for-kids playback are validated.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
+                notes =
+                    "Probe-only by policy. Page-bound GVS tokens passed normal, made-for-kids, and age-restricted " +
+                        "playback; without them, media stops after about one minute.",
             ),
             manifest(
                 id = "IOS",
                 client = YouTubeClient.IOS,
                 displayName = "iOS 21.26.4",
-                lifecycle = ClientLifecycle.STABLE,
+                lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
-                content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
+                content = nativeDirectUnusableContent(),
                 priority = 35,
-                evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
-                notes = "Not automatic until an iOS attestation provider is available.",
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                notes =
+                    "Normal and made-for-kids requests return SABR-only metadata without direct URLs. " +
+                        "Age-restricted media requires login; no iOS attestation provider is available.",
             ),
             manifest(
                 id = "IOS_SABR",
@@ -468,16 +493,18 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
-                content = ClientContentCapabilities(),
+                content = nativeDirectUnusableContent(),
                 priority = 0,
                 evidence = setOf(SOURCE_METROLIST),
-                notes = "Historical probes returned valid formats but failed sequential GVS ranges around 1 MiB.",
+                notes =
+                    "Current normal and made-for-kids responses are SABR-only without direct URLs; age-restricted " +
+                        "media requires login. Historical direct probes failed sequential GVS ranges around 1 MiB.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
                 client = YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
                 displayName = "TV HTML5 Simply Embedded",
-                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.MANUAL_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
@@ -487,9 +514,10 @@ object PlaybackClientCatalog {
                         cookies = false,
                         embedded = true,
                     ),
-                content = ClientContentCapabilities(normal = CapabilitySupport.LIMITED),
+                content = globallyUnusableContent(),
                 priority = 15,
-                evidence = setOf(SOURCE_YOUTUBE_JS),
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
+                notes = "YouTube reports this application and device as no longer supported.",
             ),
             manifest(
                 id = "WEB_KIDS",
@@ -503,26 +531,29 @@ object PlaybackClientCatalog {
                     ClientContentCapabilities(
                         normal = CapabilitySupport.UNSUPPORTED,
                         explicit = CapabilitySupport.UNSUPPORTED,
-                        kids = CapabilitySupport.SUPPORTED,
+                        kids = CapabilitySupport.LIMITED,
                         ageRestricted = CapabilitySupport.UNSUPPORTED,
                         live = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
                 priority = 55,
                 evidence = setOf(SOURCE_YOUTUBE_JS),
-                notes = "Automatic only for made-for-kids media; signed-out live probe returned transformable audio.",
+                notes =
+                    "A signed-out live probe returned transformable audio, but full playback and seek behavior " +
+                        "have not yet been benchmarked.",
             ),
             manifest(
                 id = "ANDROID_MUSIC",
                 client = YouTubeClient.ANDROID_MUSIC,
                 displayName = "Android Music 5.34.51",
-                lifecycle = ClientLifecycle.DEPRECATED,
+                lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerRequired, gvs = androidGvsRequired),
-                content = ClientContentCapabilities(),
+                content = globallyUnusableContent(),
                 priority = 5,
-                evidence = setOf(SOURCE_YOUTUBE_JS),
+                evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
+                notes = "Current player requests return HTTP 400 FAILED_PRECONDITION for every benchmark probe.",
             ),
             manifest(
                 id = "ANDROID_CREATOR",
@@ -532,10 +563,10 @@ object PlaybackClientCatalog {
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.REQUIRED,
                 transports = setOf(PlaybackTransport.DIRECT),
-                content = ClientContentCapabilities(),
+                content = globallyUnusableContent(),
                 priority = 0,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
-                notes = "Metrolist probes currently receive HTTP 400.",
+                notes = "Both 25.03.101 and the YouTube.js 22.43.101 identity return HTTP 400.",
             ),
             manifest(
                 id = "WEB",
@@ -571,6 +602,26 @@ object PlaybackClientCatalog {
         profileId
             ?.substringBefore("__")
             ?.takeIf { candidate -> manifests.any { it.id == candidate } }
+
+    fun profileIds(
+        manifest: PlaybackClientManifest,
+        usedPoToken: Boolean,
+    ): Set<String> =
+        setOf(
+            "${manifest.id}__${if (usedPoToken) "po" else "nopo"}",
+            manifest.client.legacyProfileId(usedPoToken),
+        )
+
+    private fun YouTubeClient.legacyProfileId(usedPoToken: Boolean): String {
+        val base =
+            buildString {
+                append(clientName)
+                append('_')
+                append(friendlyName ?: clientVersion)
+                if (isEmbedded) append("_embedded")
+            }
+        return "${base.replace(Regex("[^A-Za-z0-9_.-]"), "_")}_${if (usedPoToken) "po" else "nopo"}"
+    }
 
     private fun manifest(
         id: String,
@@ -612,6 +663,38 @@ object PlaybackClientCatalog {
             kids = CapabilitySupport.UNSUPPORTED,
             ageRestricted = CapabilitySupport.UNSUPPORTED,
             live = CapabilitySupport.LIMITED,
+            uploads = CapabilitySupport.UNSUPPORTED,
+        )
+
+    private fun normalSongsOnlyContent() =
+        ClientContentCapabilities(
+            explicit = CapabilitySupport.UNSUPPORTED,
+            kids = CapabilitySupport.UNSUPPORTED,
+            ageRestricted = CapabilitySupport.UNSUPPORTED,
+            live = CapabilitySupport.UNSUPPORTED,
+            uploads = CapabilitySupport.UNSUPPORTED,
+        )
+
+    private fun observedNormalKidsContent() =
+        ClientContentCapabilities(
+            explicit = CapabilitySupport.UNKNOWN,
+            kids = CapabilitySupport.SUPPORTED,
+        )
+
+    private fun nativeDirectUnusableContent() =
+        ClientContentCapabilities(
+            normal = CapabilitySupport.UNSUPPORTED,
+            kids = CapabilitySupport.UNSUPPORTED,
+            ageRestricted = CapabilitySupport.UNSUPPORTED,
+        )
+
+    private fun globallyUnusableContent() =
+        ClientContentCapabilities(
+            normal = CapabilitySupport.UNSUPPORTED,
+            explicit = CapabilitySupport.UNSUPPORTED,
+            kids = CapabilitySupport.UNSUPPORTED,
+            ageRestricted = CapabilitySupport.UNSUPPORTED,
+            live = CapabilitySupport.UNSUPPORTED,
             uploads = CapabilitySupport.UNSUPPORTED,
         )
 

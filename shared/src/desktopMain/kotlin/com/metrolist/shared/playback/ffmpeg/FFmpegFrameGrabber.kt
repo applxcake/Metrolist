@@ -1,3 +1,9 @@
+@file:Suppress(
+    "ktlint:standard:backing-property-naming",
+    "ktlint:standard:no-wildcard-imports",
+    "ktlint:standard:property-naming",
+)
+
 package com.metrolist.shared.playback.ffmpeg
 
 import org.bytedeco.ffmpeg.avcodec.*
@@ -740,17 +746,21 @@ class FFmpegFrameGrabber : FrameGrabber {
                 video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
                 val hwaccelOpt = this.options["hwaccel"]
                 if (!hwaccelOpt.isNullOrEmpty()) {
-                    val targetHwName = when (hwaccelOpt) {
-                        "auto" -> {
-                            val osName = System.getProperty("os.name")?.lowercase() ?: ""
-                            when {
-                                osName.contains("mac") -> "videotoolbox"
-                                osName.contains("win") -> "d3d11va"
-                                else -> "vaapi"
+                    val targetHwName =
+                        when (hwaccelOpt) {
+                            "auto" -> {
+                                val osName = System.getProperty("os.name")?.lowercase() ?: ""
+                                when {
+                                    osName.contains("mac") -> "videotoolbox"
+                                    osName.contains("win") -> "d3d11va"
+                                    else -> "vaapi"
+                                }
+                            }
+
+                            else -> {
+                                hwaccelOpt
                             }
                         }
-                        else -> hwaccelOpt
-                    }
                     val hwType = av_hwdevice_find_type_by_name(targetHwName)
                     if (hwType != AV_HWDEVICE_TYPE_NONE) {
                         val hwCtx = AVBufferRef()
@@ -873,20 +883,22 @@ class FFmpegFrameGrabber : FrameGrabber {
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
                 if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
-                val isHardwareFrame = (picture!!.hw_frames_ctx() != null && !picture!!.hw_frames_ctx().isNull) ||
-                    picture!!.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
-                    picture!!.format() == AV_PIX_FMT_D3D11 ||
-                    picture!!.format() == AV_PIX_FMT_VAAPI ||
-                    picture!!.format() == AV_PIX_FMT_CUDA
+                val isHardwareFrame =
+                    (picture!!.hw_frames_ctx() != null && !picture!!.hw_frames_ctx().isNull) ||
+                        picture!!.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
+                        picture!!.format() == AV_PIX_FMT_D3D11 ||
+                        picture!!.format() == AV_PIX_FMT_VAAPI ||
+                        picture!!.format() == AV_PIX_FMT_CUDA
 
-                val sourceFrame = if (isHardwareFrame) {
-                    if (hardware_picture == null) hardware_picture = av_frame_alloc()
-                    av_hwframe_transfer_data(hardware_picture, picture, 0)
-                    av_frame_copy_props(hardware_picture, picture)
-                    hardware_picture!!
-                } else {
-                    picture!!
-                }
+                val sourceFrame =
+                    if (isHardwareFrame) {
+                        if (hardware_picture == null) hardware_picture = av_frame_alloc()
+                        av_hwframe_transfer_data(hardware_picture, picture, 0)
+                        av_frame_copy_props(hardware_picture, picture)
+                        hardware_picture!!
+                    } else {
+                        picture!!
+                    }
 
                 if (frame!!.imageWidth != picture_rgb!!.width() || frame!!.imageHeight != picture_rgb!!.height()) initPictureRGB()
                 av_frame_copy_props(picture_rgb, sourceFrame)

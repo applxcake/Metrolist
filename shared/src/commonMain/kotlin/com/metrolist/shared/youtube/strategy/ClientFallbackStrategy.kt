@@ -19,6 +19,7 @@ data class ClientSelectionRequest(
     val webViewAvailable: Boolean = false,
     val fastPathOnly: Boolean = false,
     val transportPreference: PlaybackTransportPreference = PlaybackTransportPreference.AUTO,
+    val excludedClients: Set<String> = emptySet(),
 )
 
 data class SelectedClient(

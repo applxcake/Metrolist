@@ -95,7 +95,7 @@ fun FrameWindowScope.WindowFrame(
                             icon = CaptionButtonIcon.Minimize,
                             isActive = true,
                             isCloseButton = false,
-                            darkTheme = darkTheme
+                            darkTheme = darkTheme,
                         )
                         CaptionButton(
                             onClick = { onMaximized() },
@@ -107,14 +107,14 @@ fun FrameWindowScope.WindowFrame(
                                 },
                             isActive = true,
                             isCloseButton = false,
-                            darkTheme = darkTheme
+                            darkTheme = darkTheme,
                         )
                         CaptionButton(
                             icon = CaptionButtonIcon.Close,
                             onClick = onCloseRequest,
                             isActive = true,
                             isCloseButton = true,
-                            darkTheme = darkTheme
+                            darkTheme = darkTheme,
                         )
                     }
                 }

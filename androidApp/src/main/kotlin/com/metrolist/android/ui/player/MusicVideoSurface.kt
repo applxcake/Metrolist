@@ -79,6 +79,7 @@ fun MusicVideoSurface(
 
     DisposableEffect(player, playerConnection, lifecycleOwner) {
         var viewerReportedActive = false
+
         fun reportViewerActive(active: Boolean) {
             if (viewerReportedActive == active) return
             viewerReportedActive = active
@@ -97,9 +98,20 @@ fun MusicVideoSurface(
             reportViewerActive(true)
         }
 
-        var activeSourceId = player?.currentMediaItem?.localConfiguration?.uri?.toString()
+        var activeSourceId =
+            player
+                ?.currentMediaItem
+                ?.localConfiguration
+                ?.uri
+                ?.toString()
+
         fun updateSource() {
-            val sourceId = player?.currentMediaItem?.localConfiguration?.uri?.toString()
+            val sourceId =
+                player
+                    ?.currentMediaItem
+                    ?.localConfiguration
+                    ?.uri
+                    ?.toString()
             if (musicVideoSourceChanged(activeSourceId, sourceId)) {
                 hasFrame = false
                 videoAspectRatio = null

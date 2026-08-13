@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
+import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
@@ -161,6 +162,38 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
+    fun playRecovered(
+        song: SongItem,
+        resource: PlaybackResource,
+        positionMs: Long,
+        resumePlayback: Boolean,
+    ): Boolean {
+        cancelNext()
+        val candidate = createAudioPlayer().also { it.setVolume(currentVolume) }
+        if (!candidate.prepareResource(resource, startPaused = true)) {
+            candidate.close()
+            return false
+        }
+        if (positionMs > 0L) candidate.seekTo(positionMs)
+        val previous =
+            synchronized(playerLock) {
+                val old = audioPlayer
+                audioPlayer = candidate
+                currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+                primaryVideoId = resource.videoId
+                old
+            }
+        previous.close()
+        _loadError.value = null
+        _loadFailure.value = null
+        _currentPosition.value = positionMs.coerceAtLeast(0L)
+        _duration.value = candidate.getDuration()
+        currentPlaybackResource = resource
+        _currentSong.value = song
+        if (resumePlayback) candidate.resume()
+        return true
+    }
+
     actual fun pause() {
         audioPlayer.pause()
     }
@@ -316,6 +349,8 @@ actual class MusicPlayer actual constructor() {
             },
             onPlaybackFailed = { failedPlayer, error ->
                 scope.launch {
+                    val failedPositionMs = failedPlayer.getCurrentPosition()
+                    val resumePlayback = failedPlayer.shouldResumeAfterFailure
                     val failedPlayback: Pair<String, Long>? =
                         synchronized(playerLock) {
                             when (failedPlayer) {
@@ -347,6 +382,9 @@ actual class MusicPlayer actual constructor() {
                                 cause = error,
                                 videoId = failedPlayback.first,
                                 playbackInstanceId = failedPlayback.second,
+                                sabrFailureKind = error.findSabrProtocolException()?.kind,
+                                playbackPositionMs = failedPositionMs,
+                                resumePlayback = resumePlayback,
                             ),
                         )
                     }
@@ -388,12 +426,13 @@ actual class MusicPlayer actual constructor() {
         val bootstrap = sabrBootstrap ?: return null
         return SabrInputStream(
             mediaSize = bootstrap.contentLengthBytes ?: contentLengthBytes,
-            streamFactory = { playbackPositionMs ->
+            streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
                 SabrAudioStream(
                     httpClient = GlobalYouTube.client,
                     bootstrap = bootstrap,
                     playbackPositionMs = playbackPositionMs,
-                ).bytes()
+                    initialPlayerTimeMs = initialPlayerTimeMs,
+                ).chunks()
             },
         )
     }

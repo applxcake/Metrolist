@@ -344,13 +344,11 @@ val innerTubePlaybackCaseDelaySeconds =
             providers
                 .provider { localProperties.getProperty("innerTubePlaybackCaseDelaySeconds").orEmpty() }
                 .filter { it.isNotBlank() },
-        )
-        .orElse(
+        ).orElse(
             providers
                 .provider { localProperties.getProperty("INNERTUBE_PLAYBACK_CASE_DELAY_SECONDS").orEmpty() }
                 .filter { it.isNotBlank() },
-        )
-        .orElse("20")
+        ).orElse("20")
 
 val innerTubePlaybackUrls =
     providers

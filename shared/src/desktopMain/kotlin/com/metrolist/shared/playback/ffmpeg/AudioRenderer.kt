@@ -114,7 +114,8 @@ class AudioRenderer(
             if (line.isOpen && line.isActive) {
                 try {
                     line.stop()
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -125,7 +126,8 @@ class AudioRenderer(
             if (line.isOpen && !line.isActive) {
                 try {
                     line.start()
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                }
             }
         }
     }

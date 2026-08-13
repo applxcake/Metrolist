@@ -17,6 +17,10 @@ interface StreamResolver {
 
     suspend fun prewarm() {}
 
+    suspend fun clearPlaybackFailures(videoId: String) {}
+
+    suspend fun invalidateAttestation() {}
+
     suspend fun close() {}
 
     suspend fun reportPlaybackFailure(

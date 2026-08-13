@@ -18,9 +18,13 @@ import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
+import com.metrolist.shared.api.innertube.sabr.SabrRecoveryAction
+import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
+import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
+import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
-import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
@@ -40,6 +44,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
@@ -69,6 +74,7 @@ object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()
+    private val refreshedAttestationProfiles = mutableSetOf<String>()
     private const val MAX_STREAM_RETRIES = 2
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 1_500L
 
@@ -99,6 +105,7 @@ object PlayerState {
         automaticCacheJob?.cancel()
         cancelCrossfadeForManualAction()
         consumeStaleEof = false
+        refreshedAttestationProfiles.clear()
         return ++playbackTransitionGeneration
     }
 
@@ -366,23 +373,86 @@ object PlayerState {
                     println("[PlayerState] Stream error; retrying ($retries/$MAX_STREAM_RETRIES)")
 
                     val currentResource = player.currentPlaybackResource
+                    var refreshAttestation = false
                     if (currentResource != null) {
                         val isForbidden = failure.message.contains("Forbidden", ignoreCase = true) || failure.message.contains("403")
-                        GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
-                            videoId = videoId,
-                            clientName = currentResource.clientName,
-                            responseCode = if (isForbidden) 403 else null,
-                            profileId = currentResource.profileId,
-                            hints = track.toContentHints(),
-                        )
+                        val attestationKey = "$playbackTransitionGeneration:$videoId:${currentResource.profileId}"
+                        val refreshAttempted = attestationKey in refreshedAttestationProfiles
+                        refreshAttestation =
+                            sabrRecoveryAction(failure.sabrFailureKind, refreshAttempted) ==
+                            SabrRecoveryAction.REFRESH_ATTESTATION
+                        if (refreshAttestation) {
+                            refreshedAttestationProfiles += attestationKey
+                            GlobalYouTubeRepository.streamResolver?.invalidateAttestation()
+                        } else {
+                            GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                                videoId = videoId,
+                                clientName = currentResource.clientName,
+                                responseCode = if (isForbidden) 403 else null,
+                                profileId = currentResource.profileId,
+                                hints = track.toContentHints(),
+                            )
+                        }
                     }
 
                     val generation = playbackTransitionGeneration
-                    val retryHints = track.toContentHints().copy(playbackClientOverrideId = forcedPlaybackClientId())
-                    val resolution = resolvePlaybackResource(track.id, retryHints)
+                    val retryHints =
+                        track.toContentHints().copy(
+                            playbackClientOverrideId =
+                                if (refreshAttestation) {
+                                    PlaybackClientCatalog.manifestIdFromProfileId(currentResource?.profileId)
+                                } else {
+                                    null
+                                },
+                        )
+                    var resolution =
+                        try {
+                            PlaybackFetchResult(
+                                resource =
+                                    GlobalYouTubeRepository.streamResolver?.refresh(
+                                        track.id,
+                                        retryHints,
+                                        playbackAudioQuality(),
+                                    ),
+                            )
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            PlaybackFetchResult(failure = error)
+                        }
+                    if (resolution.resource == null && refreshAttestation && currentResource != null) {
+                        GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                            videoId = videoId,
+                            clientName = currentResource.clientName,
+                            responseCode = null,
+                            profileId = currentResource.profileId,
+                            hints = track.toContentHints(),
+                        )
+                        resolution =
+                            try {
+                                PlaybackFetchResult(
+                                    resource =
+                                        GlobalYouTubeRepository.streamResolver?.refresh(
+                                            track.id,
+                                            retryHints,
+                                            playbackAudioQuality(),
+                                        ),
+                                )
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                PlaybackFetchResult(failure = error)
+                            }
+                    }
                     val freshResource = resolution.resource
                     if (freshResource != null && isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
-                        player.play(track, freshResource)
+                        val recovered =
+                            player.playRecovered(
+                                song = track,
+                                resource = freshResource,
+                                positionMs = failure.playbackPositionMs,
+                                resumePlayback = failure.resumePlayback,
+                            )
                         PlaybackErrorReporter.report(
                             failure = failure,
                             context =
@@ -391,10 +461,14 @@ object PlayerState {
                                     videoId = videoId,
                                     clientName = currentResource?.clientName,
                                     profileId = currentResource?.profileId,
-                                    recovered = true,
+                                    recovered = recovered,
                                     retryCount = retries + 1,
                                 ),
                         )
+                        if (!recovered) {
+                            showPlayerError = true
+                            playerErrorMessage = "Failed to prepare refreshed stream"
+                        }
                     } else if (isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
                         val refreshFailure = resolution.failure
                         if (refreshFailure != null) {
@@ -1156,14 +1230,7 @@ object PlayerState {
                 } else {
                     val resolver = GlobalYouTubeRepository.streamResolver
                     if (resolver != null) {
-                        val quality =
-                            try {
-                                com.metrolist.shared.youtube.playback.AudioQuality
-                                    .valueOf(Settings.shared.audioQuality)
-                            } catch (_: Exception) {
-                                com.metrolist.shared.youtube.playback.AudioQuality.AUTO
-                            }
-                        resolver.resolve(videoId, hints, quality)
+                        resolver.resolve(videoId, hints, playbackAudioQuality())
                     } else {
                         val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
                         url?.let {
@@ -1184,47 +1251,59 @@ object PlayerState {
             PlaybackFetchResult(failure = e)
         }
 
+    private fun playbackAudioQuality(): AudioQuality =
+        try {
+            AudioQuality
+                .valueOf(Settings.shared.audioQuality)
+        } catch (_: Exception) {
+            AudioQuality.AUTO
+        }
+
     private fun showPlaybackFetchError(error: Throwable) {
         playerErrorMessage = playbackFetchErrorMessage(error)
         showPlayerError = true
     }
 
     private fun playbackFetchErrorMessage(error: Throwable): String =
-        when (error) {
-            is StreamResolveException -> {
-                when (error.reason) {
-                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> {
-                        if (AuthState.isSignedIn) {
-                            "This explicit track is not playable with the current YouTube session."
-                        } else {
-                            "Sign in to YouTube Music to play this explicit track."
+        if (error.findSabrProtocolException()?.kind == SabrFailureKind.ATTESTATION_REQUIRED) {
+            "YouTube rejected the SABR stream attestation."
+        } else {
+            when (error) {
+                is StreamResolveException -> {
+                    when (error.reason) {
+                        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> {
+                            if (AuthState.isSignedIn) {
+                                "This explicit track is not playable with the current YouTube session."
+                            } else {
+                                "Sign in to YouTube Music to play this explicit track."
+                            }
+                        }
+
+                        StreamResolveException.Reason.NO_PLAYABLE_STREAM -> {
+                            "No playable audio stream was found."
+                        }
+
+                        StreamResolveException.Reason.UNAVAILABLE -> {
+                            "This track is unavailable."
+                        }
+
+                        StreamResolveException.Reason.AGE_RESTRICTED -> {
+                            "This track is age-restricted."
+                        }
+
+                        StreamResolveException.Reason.NETWORK -> {
+                            "Could not reach YouTube to fetch stream data."
+                        }
+
+                        StreamResolveException.Reason.UNKNOWN -> {
+                            "Unknown stream resolution error."
                         }
                     }
-
-                    StreamResolveException.Reason.NO_PLAYABLE_STREAM -> {
-                        "No playable audio stream was found."
-                    }
-
-                    StreamResolveException.Reason.UNAVAILABLE -> {
-                        "This track is unavailable."
-                    }
-
-                    StreamResolveException.Reason.AGE_RESTRICTED -> {
-                        "This track is age-restricted."
-                    }
-
-                    StreamResolveException.Reason.NETWORK -> {
-                        "Could not reach YouTube to fetch stream data."
-                    }
-
-                    StreamResolveException.Reason.UNKNOWN -> {
-                        "Unknown stream resolution error."
-                    }
                 }
-            }
 
-            else -> {
-                error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+                else -> {
+                    error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+                }
             }
         }
 
@@ -1415,7 +1494,7 @@ object PlayerState {
                     val videoHints = hints.copy(wantVideo = true)
                     resource =
                         runCatching {
-                            fetchPlaybackResource(resolved.videoId, videoHints, showError = false, song = song)
+                            fetchPlaybackResource(resolved.videoId, videoHints, showError = false, song = song.copy(id = resolved.videoId))
                         }.getOrNull()
                 }
             }

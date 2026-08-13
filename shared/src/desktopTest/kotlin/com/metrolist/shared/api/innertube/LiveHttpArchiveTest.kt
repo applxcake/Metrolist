@@ -19,7 +19,8 @@ class LiveHttpArchiveTest {
 
             val sanitizedJson =
                 archive.sanitizedJsonForTest(
-                    """{
+                    """
+                    {
                         "videoId":"stable-id",
                         "url":"https://rr1.googlevideo.com/videoplayback?sig=signed-secret",
                         "title":"private-title",
@@ -31,7 +32,8 @@ class LiveHttpArchiveTest {
                             {"text":"nested-song-title"},
                             {"text":"nested-artist-name"}
                         ]
-                    }""".trimIndent(),
+                    }
+                    """.trimIndent(),
                 )
             assertContains(sanitizedJson, "stable-id")
             assertContains(sanitizedJson, "<redacted>")

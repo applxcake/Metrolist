@@ -1095,7 +1095,11 @@ private fun AddSongDialog(
                                     }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AsyncImage(song.previewThumbnailUrl.orEmpty(), Modifier.songThumbSize(song, 44.dp), shape = RoundedCornerShape(8.dp))
+                            AsyncImage(
+                                song.previewThumbnailUrl.orEmpty(),
+                                Modifier.songThumbSize(song, 44.dp),
+                                shape = RoundedCornerShape(8.dp),
+                            )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)

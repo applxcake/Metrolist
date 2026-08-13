@@ -609,7 +609,11 @@ private fun AiTranslationGroupContent(colorScheme: ColorScheme): List<Material3S
                 },
                 enabled = enabled && !isDirectTranslationProvider(provider),
                 trailingContent = {
-                    SettingsChevron(expanded = modeExpanded, enabled = enabled && !isDirectTranslationProvider(provider), colorScheme = colorScheme)
+                    SettingsChevron(
+                        expanded = modeExpanded,
+                        enabled = enabled && !isDirectTranslationProvider(provider),
+                        colorScheme = colorScheme,
+                    )
                 },
                 onClick = { modeExpanded = !modeExpanded },
             ),
@@ -733,7 +737,13 @@ private fun AiTranslationGroupContent(colorScheme: ColorScheme): List<Material3S
                     )
                 },
                 enabled = enabled && provider == "DeepL",
-                trailingContent = { SettingsChevron(expanded = formalityExpanded, enabled = enabled && provider == "DeepL", colorScheme = colorScheme) },
+                trailingContent = {
+                    SettingsChevron(
+                        expanded = formalityExpanded,
+                        enabled = enabled && provider == "DeepL",
+                        colorScheme = colorScheme,
+                    )
+                },
                 onClick = { formalityExpanded = !formalityExpanded },
             ),
         )
@@ -1043,7 +1053,12 @@ private fun LyricsDisplayGroupContent(colorScheme: ColorScheme): List<Material3S
                     }
                 add(
                     Material3SettingsItem(
-                        leadingContent = { RadioButton(selected = Settings.shared.lyricsTextPosition.uppercase() == value, onClick = null) },
+                        leadingContent = {
+                            RadioButton(
+                                selected = Settings.shared.lyricsTextPosition.uppercase() == value,
+                                onClick = null,
+                            )
+                        },
                         title = { Text(label) },
                         onClick = {
                             Settings.shared.lyricsTextPosition = value
@@ -1056,7 +1071,11 @@ private fun LyricsDisplayGroupContent(colorScheme: ColorScheme): List<Material3S
         add(
             Material3SettingsItem(
                 title = { Text("Respect agent positioning") },
-                description = { Text("When on, first agent is left and second is right. When off, both agents follow the lyrics text position.") },
+                description = {
+                    Text(
+                        "When on, first agent is left and second is right. When off, both agents follow the lyrics text position.",
+                    )
+                },
                 checked = Settings.shared.respectAgentPositioning,
                 onClick = { Settings.shared.respectAgentPositioning = !Settings.shared.respectAgentPositioning },
                 trailingContent = { SettingsSwitch(checked = Settings.shared.respectAgentPositioning, enabled = true) },

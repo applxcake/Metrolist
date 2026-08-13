@@ -22,9 +22,7 @@ import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 
 @Composable
-fun WindowScope.WaylandDensityProvider(
-    content: @Composable () -> Unit,
-) {
+fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     // Only override density on Wayland. On X11/Windows/macOS the compositor
     // and skiko.uiScale already handle HiDPI; forcing Density(1f) would shrink the UI.
     if (!WaylandScale.isWayland()) {

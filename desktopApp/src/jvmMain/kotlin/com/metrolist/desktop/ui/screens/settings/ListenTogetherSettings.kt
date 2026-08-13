@@ -148,7 +148,9 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                     listOf(
                         Material3SettingsItem(
                             title = { Text("Server") },
-                            description = { Text(servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl) },
+                            description = {
+                                Text(servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl)
+                            },
                             enabled = true,
                             onClick = { showServerUrlDialog = true },
                         ),

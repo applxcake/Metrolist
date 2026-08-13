@@ -57,6 +57,10 @@ import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
+import com.metrolist.shared.api.innertube.sabr.SabrRecoveryAction
+import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
+import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartResolutionSource
@@ -90,6 +94,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.viewmodels.toSongItem
+import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.extraction.selectFallbackVideoQuality
 import com.metrolist.shared.youtube.playback.AudioQuality
@@ -166,6 +171,7 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
+        private const val PLAYBACK_CLIENT_BENCHMARK_TAG = "PlaybackClientBenchmark"
         private const val NOTIFICATION_ID = 1
         private const val QUEUE_APPEND_BATCH_SIZE = 8
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
@@ -260,6 +266,15 @@ class MusicService :
     private var lastBlockedAutoSkipSongId: String? = null
     private var blockedAutoSkipRunning = false
     private var isRecommendationPrefetchRunning = false
+    private var playbackClientBenchmarkActive = false
+    private var playbackClientBenchmarkObserver: PlaybackClientBenchmarkObserver? = null
+    private var playbackClientBenchmarkOverrideId: String? = null
+    private var playbackClientBenchmarkHints: ContentHints? = null
+    private val streamRecoveriesInFlight = mutableSetOf<String>()
+    private val refreshedAttestationProfiles = mutableSetOf<String>()
+    private var preBenchmarkPlaybackState: PersistPlayerState? = null
+    private var preBenchmarkMiniPlayerVisible = false
+    private var preBenchmarkPendingContinuePlayback = false
     private val discordArtistThumbnailCache = ConcurrentHashMap<String, ThumbnailResult>()
     private val discordArtistThumbnailMisses = ConcurrentHashMap.newKeySet<String>()
     private var isRestoringPlayback = false
@@ -402,14 +417,21 @@ class MusicService :
         player.onPlaybackStatsReady = { eventTime, playbackStats ->
             handlePlaybackStatsReady(eventTime, playbackStats)
         }
-        player.onStreamExpired = { failure ->
+        player.onObservedPlaybackError = { mediaId, error ->
+            playbackClientBenchmarkObserver?.onPlayerError(mediaId, error)
+        }
+        player.onStreamExpired = streamExpired@{ failure ->
+            val recoveryKey = "${failure.videoId}:${failure.playbackGeneration}"
+            val resumePosition = player.currentPositionForRecovery()
+            val resumePlayback = player.exoPlayerInstance?.playWhenReady == true
+            if (!streamRecoveriesInFlight.add(recoveryKey)) return@streamExpired
             serviceScope.launch {
                 try {
                     val song = player.currentSong.value ?: return@launch
                     val target = failure.playbackTarget ?: return@launch
                     if (song.id != failure.videoId || player.currentPlaybackTarget() != target) return@launch
                     val refreshStart = SystemClock.elapsedRealtime()
-                    val hints =
+                    val baseHints =
                         song.playbackContentHints().let { currentHints ->
                             val stalledVideoHeight =
                                 player.currentPlaybackResource.value
@@ -421,39 +443,73 @@ class MusicService :
                                 currentHints.copy(videoQuality = selectFallbackVideoQuality(height))
                             } ?: currentHints
                         }
-                    streamResolver.reportPlaybackFailure(
-                        videoId = failure.videoId,
-                        clientName = failure.clientName,
-                        responseCode = failure.responseCode,
-                        profileId = failure.profileId,
-                        hints = hints,
-                    )
+                    val attestationKey = "$queueSessionId:${failure.videoId}:${failure.profileId}"
+                    val refreshAttempted = attestationKey in refreshedAttestationProfiles
+                    val refreshAttestation =
+                        sabrRecoveryAction(failure.sabrFailureKind, refreshAttempted) ==
+                            SabrRecoveryAction.REFRESH_ATTESTATION
+                    val hints =
+                        baseHints.copy(
+                            playbackClientOverrideId =
+                                if (refreshAttestation) {
+                                    PlaybackClientCatalog.manifestIdFromProfileId(failure.profileId)
+                                } else {
+                                    null
+                                },
+                        )
+                    if (refreshAttestation) {
+                        refreshedAttestationProfiles += attestationKey
+                        player.recordSabrTokenRefresh(failure.videoId)
+                        streamResolver.invalidateAttestation()
+                    } else {
+                        streamResolver.reportPlaybackFailure(
+                            videoId = failure.videoId,
+                            clientName = failure.clientName,
+                            responseCode = failure.responseCode,
+                            profileId = failure.profileId,
+                            hints = hints,
+                        )
+                    }
                     Timber.tag(TAG).w(
-                        "stream expired, refreshing videoId=%s songId=%s client=%s profile=%s host=%s httpCode=%d",
+                        "stream failed, refreshing videoId=%s client=%s profile=%s kind=%s httpCode=%s attestationRefresh=%s",
                         failure.videoId,
-                        song.id,
                         failure.clientName ?: "unknown",
                         failure.profileId ?: "unknown",
-                        failure.urlHost ?: "unknown",
-                        failure.responseCode,
+                        failure.sabrFailureKind?.name ?: "HTTP",
+                        failure.responseCode?.toString() ?: "none",
+                        refreshAttestation,
                     )
-                    val resource = streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
+                    val resource =
+                        try {
+                            streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
+                        } catch (error: kotlinx.coroutines.CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            if (!refreshAttestation) throw error
+                            streamResolver.reportPlaybackFailure(
+                                videoId = failure.videoId,
+                                clientName = failure.clientName,
+                                responseCode = failure.responseCode,
+                                profileId = failure.profileId,
+                                hints = hints,
+                            )
+                            streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
+                        }
                     if (player.currentSong.value?.id != failure.videoId ||
                         player.currentPlaybackTarget() != target ||
                         player.currentPlaybackGeneration != failure.playbackGeneration
                     ) {
                         return@launch
                     }
-                    val currentPos = player.currentPosition.value
                     Timber.tag(TAG).d(
                         "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
                         failure.videoId,
                         SystemClock.elapsedRealtime() - refreshStart,
-                        currentPos,
+                        resumePosition,
                         resource.clientName,
                         resource.profileId,
                     )
-                    if (!player.replaceCurrentResource(target, song, resource)) return@launch
+                    if (!player.replaceCurrentResource(target, song, resource, resumePosition, resumePlayback)) return@launch
                     PlaybackErrorReporter.report(
                         error = failure.error ?: IOException("Playback stalled and was refreshed."),
                         context =
@@ -486,6 +542,8 @@ class MusicService :
                     )
                     showPlaybackErrorToast(reasonFromThrowable(e))
                     skipCurrentAfterPlaybackError(failure.videoId)
+                } finally {
+                    streamRecoveriesInFlight.remove(recoveryKey)
                 }
             }
         }
@@ -1989,6 +2047,105 @@ class MusicService :
         updateWidgetsNow()
     }
 
+    suspend fun startPlaybackClientBenchmarkCase(
+        probe: PlaybackClientBenchmarkProbe,
+        clientId: String,
+        observer: PlaybackClientBenchmarkObserver,
+    ): PlaybackClientBenchmarkResolved {
+        val option = requireNotNull(PlaybackClientCatalog.find(clientId)) { "Unknown playback client" }
+        check(playbackClientBenchmarkActive) { "Playback benchmark was not started" }
+        playbackClientBenchmarkObserver = observer
+        playbackClientBenchmarkOverrideId = option.id
+        Settings.shared.androidMiniPlayerVisible = true
+        resetQueueSession(queueTitle = null, finite = true)
+        player.stop()
+        player.clearSabrTelemetry(probe.song.id)
+        player.showPendingPlayback(listOf(probe.song))
+
+        val hints =
+            probe.song
+                .toContentHints()
+                .copy(
+                    isKidsContent = probe.isKidsContent,
+                    isAgeRestricted = probe.isAgeRestricted,
+                    playbackClientOverrideId = option.id,
+                )
+        playbackClientBenchmarkHints = hints
+        streamResolver.clearPlaybackFailures(probe.song.id)
+        val resource = streamResolver.refresh(probe.song.id, hints, resolveAudioQuality())
+        check(playbackClientBenchmarkActive && playbackClientBenchmarkObserver === observer) {
+            "Playback benchmark was cancelled"
+        }
+        player.play(probe.song, resource)
+        Timber.tag(PLAYBACK_CLIENT_BENCHMARK_TAG).i(
+            "case resolved requested=%s videoId=%s actualClient=%s actualProfile=%s transport=%s",
+            option.id,
+            probe.song.id,
+            resource.clientName,
+            resource.profileId,
+            if (resource.isSabr) "SABR" else "DIRECT",
+        )
+        return PlaybackClientBenchmarkResolved(
+            requestedClientId = option.id,
+            actualClientName = resource.clientName,
+            actualProfileId = resource.profileId,
+            isSabr = resource.isSabr,
+        )
+    }
+
+    fun beginPlaybackClientBenchmark() {
+        if (playbackClientBenchmarkActive) return
+        preBenchmarkPlaybackState = currentPlaybackSnapshot()
+        preBenchmarkMiniPlayerVisible = Settings.shared.androidMiniPlayerVisible
+        preBenchmarkPendingContinuePlayback = Settings.shared.pendingContinuePlayback
+        scrobbleManager.onPlayerStateChanged(false, null)
+        playbackClientBenchmarkActive = true
+        playbackClientBenchmarkObserver = null
+        playbackClientBenchmarkOverrideId = null
+        playbackClientBenchmarkHints = null
+    }
+
+    fun finishPlaybackClientBenchmarkCase() {
+        playbackClientBenchmarkObserver = null
+        playbackClientBenchmarkOverrideId = null
+        playbackClientBenchmarkHints = null
+        resetQueueSession(queueTitle = null, finite = true)
+        player.stop()
+        player.clearSabrSeekState()
+    }
+
+    suspend fun finishPlaybackClientBenchmark() {
+        if (!playbackClientBenchmarkActive) return
+        val previousState = preBenchmarkPlaybackState
+        val previousMiniPlayerVisible = preBenchmarkMiniPlayerVisible
+        val previousPendingContinuePlayback = preBenchmarkPendingContinuePlayback
+        var restored = false
+        try {
+            finishPlaybackClientBenchmarkCase()
+            kotlinx.coroutines.yield()
+            scrobbleManager.onPlayerStateChanged(false, null)
+            Settings.shared.androidMiniPlayerVisible = previousMiniPlayerVisible && previousState != null
+            if (previousState != null) {
+                restorePlaybackState(
+                    state = previousState,
+                    allowResumePrompt = previousPendingContinuePlayback,
+                    awaitQueuePopulation = true,
+                )
+            } else {
+                updateWidgetsNow()
+            }
+            restored = true
+        } finally {
+            playbackClientBenchmarkActive = false
+            preBenchmarkPlaybackState = null
+            preBenchmarkMiniPlayerVisible = false
+            preBenchmarkPendingContinuePlayback = false
+            scrobbleManager.onPlayerStateChanged(player.isPlaying.value, player.currentSong.value)
+            if (restored) savePersistedPlaybackSnapshot()
+            updateWidgetsNow()
+        }
+    }
+
     fun startSleepTimer(
         durationMs: Long,
         fadeOut: Boolean,
@@ -2145,33 +2302,37 @@ class MusicService :
 
     private fun savePersistedPlaybackSnapshot() {
         if (isRestoringPlayback) return
+        if (playbackClientBenchmarkActive) return
 
         if (!Settings.shared.persistentQueue) {
             Settings.shared.persistentPlaybackState = ""
             return
         }
 
-        val songs = persistedSnapshotSongs()
-        val exoPlayer = player.exoPlayerInstance
-        if (songs.isEmpty() || exoPlayer == null || exoPlayer.mediaItemCount == 0) {
+        val state = currentPlaybackSnapshot()
+        if (state == null) {
             Settings.shared.persistentPlaybackState = ""
             return
         }
-
-        val currentIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
-        val state =
-            PersistPlayerState(
-                playWhenReady = exoPlayer.playWhenReady,
-                repeatMode = exoPlayer.repeatMode,
-                shuffleModeEnabled = exoPlayer.shuffleModeEnabled,
-                volume = exoPlayer.volume,
-                currentPosition = snapshotPersistedPosition(),
-                currentMediaItemIndex = currentIndex.coerceAtMost(songs.lastIndex),
-                playbackState = exoPlayer.playbackState,
-                queueTitle = _queueTitle.value,
-                queueSongs = songs,
-            )
         Settings.shared.persistentPlaybackState = persistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+    }
+
+    private fun currentPlaybackSnapshot(): PersistPlayerState? {
+        val songs = persistedSnapshotSongs()
+        val exoPlayer = player.exoPlayerInstance
+        if (songs.isEmpty() || exoPlayer == null || exoPlayer.mediaItemCount == 0) return null
+        val currentIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
+        return PersistPlayerState(
+            playWhenReady = exoPlayer.playWhenReady,
+            repeatMode = exoPlayer.repeatMode,
+            shuffleModeEnabled = exoPlayer.shuffleModeEnabled,
+            volume = exoPlayer.volume,
+            currentPosition = snapshotPersistedPosition(),
+            currentMediaItemIndex = currentIndex.coerceAtMost(songs.lastIndex),
+            playbackState = exoPlayer.playbackState,
+            queueTitle = _queueTitle.value,
+            queueSongs = songs,
+        )
     }
 
     private fun restorePersistedPlayback() {
@@ -2200,68 +2361,77 @@ class MusicService :
             Settings.shared.persistentPlaybackState = ""
             return
         }
+        serviceScope.launch {
+            restorePlaybackState(state, allowResumePrompt = true)
+        }
+    }
+
+    private suspend fun restorePlaybackState(
+        state: PersistPlayerState,
+        allowResumePrompt: Boolean,
+        awaitQueuePopulation: Boolean = false,
+    ) {
         val shouldResumePlayback = shouldResumePersistedPlayback(state.playWhenReady, state.playbackState)
-        val shouldPromptBeforeResume = Settings.shared.promptContinuePlayback && shouldResumePlayback
+        val shouldPromptBeforeResume = allowResumePrompt && Settings.shared.promptContinuePlayback && shouldResumePlayback
         Settings.shared.pendingContinuePlayback = shouldPromptBeforeResume
 
-        serviceScope.launch {
-            isRestoringPlayback = true
-            try {
-                val sessionId = resetQueueSession(queueTitle = state.queueTitle, finite = true)
-                val queueStart = SystemClock.elapsedRealtime()
-                val seed = withQueueLoading { resolveQueueSeed(state.queueSongs, state.currentMediaItemIndex) }
+        isRestoringPlayback = true
+        try {
+            val sessionId = resetQueueSession(queueTitle = state.queueTitle, finite = true)
+            val queueStart = SystemClock.elapsedRealtime()
+            val seed = withQueueLoading { resolveQueueSeed(state.queueSongs, state.currentMediaItemIndex) }
 
-                if (seed == null || sessionId != queueSessionId) {
-                    Settings.shared.pendingContinuePlayback = false
-                    Settings.shared.persistentPlaybackState = ""
-                    return@launch
-                }
-
-                recommendationSeedSongId = seed.song.id
-                registerQueuedSong(seed.song.id)
-                player.playQueueItems(
-                    items = listOf(seed.mediaItem),
-                    songs = listOf(seed.song),
-                    startIndex = 0,
-                    startPositionMs =
-                        if (seed.originalIndex == state.currentMediaItemIndex) {
-                            restoredPlaybackPosition(state.currentPosition, state.playbackState)
-                        } else {
-                            0L
-                        },
-                    playWhenReady = shouldResumePlayback && !shouldPromptBeforeResume,
-                )
-
-                player.setVolume((state.volume.coerceIn(0f, 1f) * 100).toInt())
-                if (Settings.shared.rememberShuffleAndRepeat) {
-                    player.setRepeatMode(state.repeatMode)
-                    player.setShuffleModeEnabled(state.shuffleModeEnabled)
-                }
-
-                queuePopulationJob?.cancel()
-                queuePopulationJob =
-                    serviceScope.launch {
-                        withQueueLoading {
-                            isPopulatingInitialQueue = true
-                            try {
-                                appendRemainingQueueItems(
-                                    songs = state.queueSongs,
-                                    seedOriginalIndex = seed.originalIndex,
-                                    queueStartTimeMs = queueStart,
-                                    sessionId = sessionId,
-                                )
-                            } finally {
-                                isPopulatingInitialQueue = false
-                            }
-                        }
-                        maybeRequestQueuePrefetch(
-                            sessionId = sessionId,
-                            reason = "restore-initial-population",
-                        )
-                    }
-            } finally {
-                isRestoringPlayback = false
+            if (seed == null || sessionId != queueSessionId) {
+                Settings.shared.pendingContinuePlayback = false
+                Settings.shared.persistentPlaybackState = ""
+                return
             }
+
+            recommendationSeedSongId = seed.song.id
+            registerQueuedSong(seed.song.id)
+            player.playQueueItems(
+                items = listOf(seed.mediaItem),
+                songs = listOf(seed.song),
+                startIndex = 0,
+                startPositionMs =
+                    if (seed.originalIndex == state.currentMediaItemIndex) {
+                        restoredPlaybackPosition(state.currentPosition, state.playbackState)
+                    } else {
+                        0L
+                    },
+                playWhenReady = shouldResumePlayback && !shouldPromptBeforeResume,
+            )
+
+            player.setVolume((state.volume.coerceIn(0f, 1f) * 100).toInt())
+            if (Settings.shared.rememberShuffleAndRepeat) {
+                player.setRepeatMode(state.repeatMode)
+                player.setShuffleModeEnabled(state.shuffleModeEnabled)
+            }
+
+            queuePopulationJob?.cancel()
+            queuePopulationJob =
+                serviceScope.launch {
+                    withQueueLoading {
+                        isPopulatingInitialQueue = true
+                        try {
+                            appendRemainingQueueItems(
+                                songs = state.queueSongs,
+                                seedOriginalIndex = seed.originalIndex,
+                                queueStartTimeMs = queueStart,
+                                sessionId = sessionId,
+                            )
+                        } finally {
+                            isPopulatingInitialQueue = false
+                        }
+                    }
+                    maybeRequestQueuePrefetch(
+                        sessionId = sessionId,
+                        reason = "restore-initial-population",
+                    )
+                }
+            if (awaitQueuePopulation) queuePopulationJob?.join()
+        } finally {
+            isRestoringPlayback = false
         }
     }
 
@@ -3106,10 +3276,12 @@ class MusicService :
                 if (isPlaying) {
                     Settings.shared.pendingContinuePlayback = false
                 }
-                scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
-                scheduleYouTubeHistoryRegistration(player.currentSong.value)
+                if (!playbackClientBenchmarkActive) {
+                    scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
+                    scheduleYouTubeHistoryRegistration(player.currentSong.value)
+                }
                 if (!isPlaying) persistCurrentEpisodePosition()
-                if (discordRpcEnabled && DiscordRpcManager.isReady()) {
+                if (!playbackClientBenchmarkActive && discordRpcEnabled && DiscordRpcManager.isReady()) {
                     syncDiscordState()
                 }
             }
@@ -3130,7 +3302,7 @@ class MusicService :
                 val now = System.currentTimeMillis()
 
                 val finishedSong = previousSong
-                if (finishedSong != null && finishedSong != song) {
+                if (!playbackClientBenchmarkActive && finishedSong != null && finishedSong != song) {
                     val playTimeMs = now - previousSongStartMs
                     recordPlayHistory(finishedSong, playTimeMs)
                 }
@@ -3144,8 +3316,10 @@ class MusicService :
                     youtubeHistoryMediaId = song?.id
                     youtubeHistorySessionId += 1
                 }
-                scheduleYouTubeHistoryRegistration(song)
-                scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
+                if (!playbackClientBenchmarkActive) {
+                    scheduleYouTubeHistoryRegistration(song)
+                    scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
+                }
 
                 previousSong = song
                 previousSongStartMs = now
@@ -3315,6 +3489,7 @@ class MusicService :
         eventTime: AnalyticsListener.EventTime,
         playbackStats: PlaybackStats,
     ) {
+        if (playbackClientBenchmarkActive) return
         val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
         val historyDurationMs = Settings.shared.historyDuration.times(1000f)
 
@@ -3327,6 +3502,7 @@ class MusicService :
 
     private fun scheduleYouTubeHistoryRegistration(song: SongItem?) {
         youtubeHistoryRegistrationJob?.cancel()
+        if (playbackClientBenchmarkActive) return
 
         val mediaId = song?.id ?: return
         if (!player.isPlaying.value) return
@@ -3475,6 +3651,7 @@ class MusicService :
         }
 
     private fun registerSmartNetworkCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         runCatching {
             connectivityManager.registerDefaultNetworkCallback(smartNetworkCallback)
             smartNetworkCallbackRegistered = true
@@ -3641,6 +3818,8 @@ class MusicService :
         smartVideoUpgradeJob?.cancel()
 
         queueSessionId += 1
+        streamRecoveriesInFlight.clear()
+        refreshedAttestationProfiles.clear()
         lastReadyMediaId = null
         clearVideoMode()
         recommendationSeedSongId = seedSongId
@@ -4275,9 +4454,10 @@ class MusicService :
         }
 
     private fun SongItem.playbackContentHints() =
-        toContentHints().copy(
+        (playbackClientBenchmarkHints ?: toContentHints()).copy(
             playbackClientOverrideId =
-                Settings.shared.devtoolsPlaybackClient.takeIf { PlaybackClientCatalog.find(it) != null },
+                playbackClientBenchmarkOverrideId
+                    ?: Settings.shared.devtoolsPlaybackClient.takeIf { PlaybackClientCatalog.find(it) != null },
         )
 
     private fun maybeCachePlaybackResource(
@@ -4296,6 +4476,7 @@ class MusicService :
     }
 
     private fun scheduleCurrentSongCache(mediaId: String) {
+        if (playbackClientBenchmarkActive) return
         playbackCacheJob?.cancel()
         val song = player.currentSong.value?.takeIf { it.id == mediaId } ?: return
         val resource = player.playbackResourceAt(player.currentMediaItemIndex) ?: return
@@ -4324,32 +4505,53 @@ class MusicService :
     }
 
     private fun reasonFromThrowable(error: Throwable): String =
-        when (error) {
-            is StreamResolveException -> {
-                when (error.reason) {
-                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> getString(R.string.playback_explicit_not_supported)
-                    StreamResolveException.Reason.NO_PLAYABLE_STREAM -> getString(R.string.playback_no_playable_stream)
-                    StreamResolveException.Reason.UNAVAILABLE -> getString(R.string.playback_track_unavailable)
-                    StreamResolveException.Reason.AGE_RESTRICTED -> getString(R.string.playback_track_age_restricted)
-                    StreamResolveException.Reason.NETWORK -> getString(R.string.playback_youtube_unreachable)
-                    StreamResolveException.Reason.UNKNOWN -> getString(R.string.playback_unknown_stream_error)
+        if (error.findSabrProtocolException()?.kind == SabrFailureKind.ATTESTATION_REQUIRED) {
+            getString(R.string.playback_sabr_attestation_required)
+        } else {
+            when (error) {
+                is StreamResolveException -> {
+                    when (error.reason) {
+                        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> {
+                            getString(R.string.playback_explicit_not_supported)
+                        }
+
+                        StreamResolveException.Reason.NO_PLAYABLE_STREAM -> {
+                            getString(R.string.playback_no_playable_stream)
+                        }
+
+                        StreamResolveException.Reason.UNAVAILABLE -> {
+                            getString(R.string.playback_track_unavailable)
+                        }
+
+                        StreamResolveException.Reason.AGE_RESTRICTED -> {
+                            getString(R.string.playback_track_age_restricted)
+                        }
+
+                        StreamResolveException.Reason.NETWORK -> {
+                            getString(R.string.playback_youtube_unreachable)
+                        }
+
+                        StreamResolveException.Reason.UNKNOWN -> {
+                            getString(R.string.playback_unknown_stream_error)
+                        }
+                    }
                 }
-            }
 
-            is UnknownHostException -> {
-                getString(R.string.error_no_internet)
-            }
+                is UnknownHostException -> {
+                    getString(R.string.error_no_internet)
+                }
 
-            is SocketTimeoutException -> {
-                getString(R.string.playback_audio_timeout)
-            }
+                is SocketTimeoutException -> {
+                    getString(R.string.playback_audio_timeout)
+                }
 
-            is IOException -> {
-                getString(R.string.playback_audio_network_error)
-            }
+                is IOException -> {
+                    getString(R.string.playback_audio_network_error)
+                }
 
-            else -> {
-                error.message?.takeIf { it.isNotBlank() } ?: getString(R.string.playback_unknown_error)
+                else -> {
+                    error.message?.takeIf { it.isNotBlank() } ?: getString(R.string.playback_unknown_error)
+                }
             }
         }
 

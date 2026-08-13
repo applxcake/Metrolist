@@ -69,6 +69,69 @@ class PlayerClientDirectorTest {
         }
 
     @Test
+    fun webSabrDoesNotAcceptPlayableResponseWithoutRequiredGvsToken() =
+        runBlocking {
+            var playerRequests = 0
+            var tokenRequests = 0
+            val httpClient =
+                HttpClient(
+                    MockEngine {
+                        playerRequests++
+                        respond(
+                            WEB_SABR_PLAYER_RESPONSE,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val manifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_SABR"))
+            val tokenProvider =
+                object : TokenProvider {
+                    override val capabilities =
+                        TokenProviderCapabilities(
+                            providers = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                            usesWebView = true,
+                        )
+
+                    override suspend fun getPoToken(
+                        videoId: String,
+                        visitorData: String,
+                        cookie: String?,
+                    ): PoTokenResult? {
+                        tokenRequests++
+                        return null
+                    }
+                }
+            val fallback =
+                object : ClientFallbackStrategy {
+                    override fun resolveClients(hints: ContentHints) = listOf(manifest.client)
+
+                    override fun selectClients(request: ClientSelectionRequest) =
+                        ClientSelectionResult(listOf(SelectedClient(manifest.client, manifest)))
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(httpClient, retryDelay = {}),
+                    fallbackStrategy = fallback,
+                    tokenProvider = tokenProvider,
+                )
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, "visitor", null),
+                    hints = ContentHints(playbackClientOverrideId = "WEB_SABR"),
+                )
+
+            assertEquals(1, playerRequests)
+            assertEquals(1, tokenRequests)
+            assertTrue(batch.playableResponses.isEmpty())
+            httpClient.close()
+        }
+
+    @Test
     fun unresolvedNUrlDoesNotStopClientFallback() =
         runBlocking {
             var requests = 0
@@ -454,5 +517,7 @@ class PlayerClientDirectorTest {
             """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"itag":251,"url":"https://example.test/audio?n=challenge","mimeType":"audio/webm","bitrate":128000}]}}"""
         const val HLS_PLAYER_RESPONSE =
             """{"playabilityStatus":{"status":"OK"},"streamingData":{"hlsManifestUrl":"https://example.test/live.m3u8"}}"""
+        const val WEB_SABR_PLAYER_RESPONSE =
+            """{"playabilityStatus":{"status":"OK"},"streamingData":{"serverAbrStreamingUrl":"https://example.test/sabr","adaptiveFormats":[{"itag":140,"mimeType":"audio/mp4","bitrate":128000}]},"playerConfig":{"mediaCommonConfig":{"mediaUstreamerRequestConfig":{"videoPlaybackUstreamerConfig":"AQID"}}}}"""
     }
 }

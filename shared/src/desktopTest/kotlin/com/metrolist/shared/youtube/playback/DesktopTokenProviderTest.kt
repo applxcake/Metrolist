@@ -1,6 +1,13 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -61,5 +68,154 @@ class DesktopTokenProviderTest {
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://localhost:4416") }
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://127.0.0.1:4416/provider") }
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://example.com:4416") }
+    }
+
+    @Test
+    fun managedProviderAdvertisesPageAttestationOnlyWhileRuntimeIsReady() {
+        val runtime = FakeDesktopPoTokenRuntime(available = false)
+        val provider = DesktopTokenProvider(runtime)
+
+        assertEquals(setOf(PoTokenProviderKind.WEB_BOTGUARD), provider.capabilities.providers)
+        assertFalse(provider.capabilities.usesWebView)
+
+        runtime.available = true
+        assertEquals(
+            setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION),
+            provider.capabilities.providers,
+        )
+        assertTrue(provider.capabilities.usesWebView)
+    }
+
+    @Test
+    fun attestationInvalidationResetsMountedRuntime() =
+        runBlocking {
+            val runtime = FakeDesktopPoTokenRuntime(available = true)
+            val provider = DesktopTokenProvider(runtime)
+
+            provider.invalidateAttestation()
+
+            assertEquals(1, runtime.resetCount)
+        }
+
+    @Test
+    fun interpreterMustUseGoogleHttpsHost() {
+        assertEquals(
+            "https://www.gstatic.com/botguard.js",
+            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("//www.gstatic.com/botguard.js"),
+        )
+        assertFailsWith<IllegalStateException> {
+            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("https://example.com/botguard.js")
+        }
+        assertFailsWith<IllegalStateException> {
+            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("http://www.gstatic.com/botguard.js")
+        }
+        assertFailsWith<IllegalStateException> {
+            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("https://www.gstatic.com:8443/botguard.js")
+        }
+    }
+
+    @Test
+    fun managedPageBoundProviderMintsSeparateTokensAndRemintsAfterInvalidation() =
+        runBlocking {
+            var pageRequests = 0
+            var interpreterRequests = 0
+            var integrityRequests = 0
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.host == "www.youtube.com" && request.url.encodedPath == "/watch" -> {
+                            pageRequests++
+                            respond(pageAttestation(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html"))
+                        }
+
+                        request.url.host == "www.gstatic.com" -> {
+                            interpreterRequests++
+                            respond("interpreter-source", HttpStatusCode.OK)
+                        }
+
+                        else -> {
+                            assertEquals("www.youtube.com", request.url.host)
+                            assertEquals("/api/jnn/v1/GenerateIT", request.url.encodedPath)
+                            integrityRequests++
+                            respond("[\"AQID\",1200]", HttpStatusCode.OK)
+                        }
+                    }
+                }
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client = HttpClient(engine), pageBoundRuntime = runtime)
+
+            val first = requireNotNull(provider.getPoToken("video", "visitor", null))
+            val second = requireNotNull(provider.getPoToken("other-video", "visitor", null))
+            provider.invalidateAttestation()
+            val afterInvalidation = requireNotNull(provider.getPoToken("video", "visitor", null))
+
+            assertEquals("AQID", first.playerRequestToken)
+            assertEquals("BAUG", first.streamingDataToken)
+            assertEquals("AQID", second.playerRequestToken)
+            assertEquals("BAUG", second.streamingDataToken)
+            assertEquals("AQID", afterInvalidation.playerRequestToken)
+            assertEquals(2, pageRequests)
+            assertEquals(2, interpreterRequests)
+            assertEquals(2, integrityRequests)
+            assertEquals(1, runtime.resetCount)
+            assertTrue(runtime.scripts.any { it.contains("EVENT_ID: \"page-event\"") })
+            assertTrue(runtime.scripts.any { it.contains("interpreter-source") })
+            assertTrue(runtime.scripts.any { it.contains("\"interpreterHash\":\"hash\"") })
+            provider.close()
+        }
+
+    private fun pageAttestation(): String =
+        """
+        <script>
+        ytcfg.set({"EVENT_ID":"page-event"});
+        window.ytAtN({R:'{"bgChallenge":{"interpreterUrl":{"privateDoNotAccessOrElseTrustedResourceUrlWrappedValue":"//www.gstatic.com/botguard.js"},"interpreterHash":"hash","program":"program","globalName":"BotGuard"}}'});
+        </script>
+        """.trimIndent()
+
+    private class FakeDesktopPoTokenRuntime(
+        override var available: Boolean,
+    ) : DesktopPoTokenJavaScriptRuntime {
+        var resetCount = 0
+
+        override suspend fun evaluate(script: String): String = error("No JavaScript evaluation expected")
+
+        override suspend fun reset() {
+            resetCount++
+        }
+    }
+
+    private class ScriptedDesktopPoTokenRuntime : DesktopPoTokenJavaScriptRuntime {
+        override val available = true
+        val scripts = mutableListOf<String>()
+        var resetCount = 0
+        private var nextTokenValue = ""
+
+        override suspend fun evaluate(script: String): String {
+            scripts += script
+            if (script.contains("obtainPoToken(")) {
+                nextTokenValue = if (script.contains("118,105,115")) "1,2,3" else "4,5,6"
+            }
+            return when {
+                script.contains("JSON.stringify(globalThis.__metrolistPoSnapshot") -> {
+                    "{\"state\":\"ready\",\"value\":\"botguard-response\"}"
+                }
+
+                script.contains("JSON.stringify(globalThis.__metrolistPoMinter") -> {
+                    "{\"state\":\"ready\",\"value\":\"ready\"}"
+                }
+
+                script.contains("JSON.stringify(globalThis.__metrolistPoToken") -> {
+                    "{\"state\":\"ready\",\"value\":\"$nextTokenValue\"}"
+                }
+
+                else -> {
+                    "started"
+                }
+            }
+        }
+
+        override suspend fun reset() {
+            resetCount++
+        }
     }
 }

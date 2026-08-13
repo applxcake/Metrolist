@@ -1,5 +1,7 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
+
 data class DesktopPlaybackFailure(
     val stage: String,
     val message: String,
@@ -9,4 +11,7 @@ data class DesktopPlaybackFailure(
     val isReportable: Boolean = true,
     val videoId: String? = null,
     val playbackInstanceId: Long? = null,
+    val sabrFailureKind: SabrFailureKind? = null,
+    val playbackPositionMs: Long = 0L,
+    val resumePlayback: Boolean = true,
 )

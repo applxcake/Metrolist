@@ -23,6 +23,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 
 @OptIn(ExperimentalSabrApi::class)
 class SabrAudioStreamTest {
@@ -208,6 +209,200 @@ class SabrAudioStreamTest {
             assertEquals(2, requestCount.value)
         }
 
+    @Test
+    fun initialMediaTimeStartsNearSeekTargetAndAcceptsNonzeroFirstSegment() =
+        runBlocking {
+            var requestBody: ByteArray? = null
+            val engine =
+                MockEngine { request ->
+                    requestBody = (request.body as OutgoingContent.ByteArrayContent).bytes()
+                    respond(
+                        content = seekResponse(sequenceNumber = 6, startMs = 60_000),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val chunks =
+                SabrAudioStream(
+                    httpClient = HttpClient(engine),
+                    bootstrap = bootstrap().copy(durationMs = 61_000),
+                    initialPlayerTimeMs = 60_000,
+                ).chunks().toList()
+
+            assertEquals(60_000, decodePlayerTimeMs(requestBody ?: error("No SABR request")))
+            assertEquals(listOf(true, false), chunks.map(SabrChunk::isInitialization))
+            assertEquals(6, chunks.last().sequenceNumber)
+            assertEquals(60_000, chunks.last().startMs)
+        }
+
+    @Test
+    fun protectionPendingWithoutMediaIsTypedAsAttestationFailure() =
+        runBlocking {
+            val diagnostics = mutableListOf<SabrResponseDiagnostics>()
+            val engine =
+                MockEngine {
+                    respond(
+                        content = umpPart(UmpPartType.STREAM_PROTECTION_STATUS, streamProtectionStatus(status = 2)),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val error =
+                assertFailsWith<SabrProtocolException> {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap(),
+                        onResponse = diagnostics::add,
+                    ).bytes().toList()
+                }
+
+            assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
+            assertEquals(2, assertNotNull(diagnostics.single().protectionStatus))
+        }
+
+    @Test
+    fun protectionPendingPersistsUntilLaterMediaStarvation() =
+        runBlocking {
+            var requests = 0
+            val diagnostics = mutableListOf<SabrResponseDiagnostics>()
+            val engine =
+                MockEngine {
+                    requests++
+                    respond(
+                        content =
+                            if (requests == 1) {
+                                initializationAndSegmentResponse(endSegmentNumber = 1) +
+                                    umpPart(
+                                        UmpPartType.STREAM_PROTECTION_STATUS,
+                                        streamProtectionStatus(status = 2, maxRetries = 3),
+                                    )
+                            } else {
+                                umpPart(UmpPartType.NEXT_REQUEST_POLICY, nextRequestPolicy(0))
+                            },
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val error =
+                assertFailsWith<SabrProtocolException> {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap().copy(durationMs = 2_000, contentLengthBytes = 10),
+                        onResponse = diagnostics::add,
+                    ).bytes().toList()
+                }
+
+            assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
+            assertEquals(2, requests)
+            assertEquals(
+                1_000L,
+                diagnostics
+                    .first()
+                    .bufferedRanges
+                    .single()
+                    .durationMs,
+            )
+        }
+
+    @Test
+    fun repeatedPendingStatusHonorsServerRetryBudgetEvenWithMedia() =
+        runBlocking {
+            var requests = 0
+            val engine =
+                MockEngine {
+                    requests++
+                    val media =
+                        if (requests == 1) {
+                            initializationAndSegmentResponse(endSegmentNumber = 2)
+                        } else {
+                            finalSegmentResponse(includeEndOfTrack = false)
+                        }
+                    respond(
+                        content =
+                            media +
+                                umpPart(
+                                    UmpPartType.STREAM_PROTECTION_STATUS,
+                                    streamProtectionStatus(status = 2, maxRetries = 1),
+                                ),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val error =
+                assertFailsWith<SabrProtocolException> {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap().copy(durationMs = 3_000, contentLengthBytes = 13),
+                    ).bytes().toList()
+                }
+
+            assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
+            assertEquals(2, requests)
+        }
+
+    @Test
+    fun zeroProtectionRetryBudgetFailsOnFirstPendingResponse() =
+        runBlocking {
+            var requests = 0
+            val engine =
+                MockEngine {
+                    requests++
+                    respond(
+                        content =
+                            initializationAndSegmentResponse(endSegmentNumber = 1) +
+                                umpPart(
+                                    UmpPartType.STREAM_PROTECTION_STATUS,
+                                    streamProtectionStatus(status = 2, maxRetries = 0),
+                                ),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val error =
+                assertFailsWith<SabrProtocolException> {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap().copy(durationMs = 2_000, contentLengthBytes = 10),
+                    ).bytes().toList()
+                }
+
+            assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
+            assertEquals(1, requests)
+        }
+
+    @Test
+    fun protectionRequiredIsImmediateEvenWhenResponseContainsMedia() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        content =
+                            initializationAndSegmentResponse(endSegmentNumber = 1) +
+                                umpPart(
+                                    UmpPartType.STREAM_PROTECTION_STATUS,
+                                    streamProtectionStatus(status = 3),
+                                ),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                }
+
+            val error =
+                assertFailsWith<SabrProtocolException> {
+                    SabrAudioStream(
+                        httpClient = HttpClient(engine),
+                        bootstrap = bootstrap().copy(durationMs = 2_000, contentLengthBytes = 10),
+                    ).bytes().toList()
+                }
+
+            assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
+        }
+
     private fun completeResponse(endSegmentNumber: Int): ByteArray = initializationResponsePrefix(endSegmentNumber) + mediaResponseSuffix()
 
     private fun initializationResponsePrefix(endSegmentNumber: Int): ByteArray =
@@ -235,14 +430,46 @@ class SabrAudioStreamTest {
             umpPart(UmpPartType.MEDIA, byteArrayOf(2, 5, 6, 7)) +
             umpPart(UmpPartType.MEDIA_END, byteArrayOf(2))
 
-    private fun finalSegmentResponse(): ByteArray =
+    private fun finalSegmentResponse(includeEndOfTrack: Boolean = true): ByteArray =
         umpPart(
             UmpPartType.MEDIA_HEADER,
             mediaHeader(headerId = 3, isInit = false, sequenceNumber = 1, contentLength = 3, startMs = 1_000),
         ) +
             umpPart(UmpPartType.MEDIA, byteArrayOf(3, 8, 9, 10)) +
             umpPart(UmpPartType.MEDIA_END, byteArrayOf(3)) +
+            if (includeEndOfTrack) umpPart(UmpPartType.END_OF_TRACK, byteArrayOf()) else byteArrayOf()
+
+    private fun seekResponse(
+        sequenceNumber: Int,
+        startMs: Long,
+    ): ByteArray =
+        umpPart(UmpPartType.FORMAT_INITIALIZATION_METADATA, initialization(sequenceNumber, durationMs = startMs + 1_000)) +
+            umpPart(UmpPartType.MEDIA_HEADER, mediaHeader(headerId = 1, isInit = true, sequenceNumber = 0, contentLength = 4)) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(1, 1, 2, 3, 4)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(1)) +
+            umpPart(
+                UmpPartType.MEDIA_HEADER,
+                mediaHeader(
+                    headerId = 2,
+                    isInit = false,
+                    sequenceNumber = sequenceNumber,
+                    contentLength = 3,
+                    startMs = startMs,
+                ),
+            ) +
+            umpPart(UmpPartType.MEDIA, byteArrayOf(2, 5, 6, 7)) +
+            umpPart(UmpPartType.MEDIA_END, byteArrayOf(2)) +
             umpPart(UmpPartType.END_OF_TRACK, byteArrayOf())
+
+    private fun streamProtectionStatus(
+        status: Int,
+        maxRetries: Int = 1,
+    ): ByteArray =
+        ProtoWriter()
+            .apply {
+                int32(1, status)
+                int32(2, maxRetries)
+            }.toByteArray()
 
     private fun nextRequestPolicy(targetAudioReadaheadMs: Int): ByteArray =
         ProtoWriter()

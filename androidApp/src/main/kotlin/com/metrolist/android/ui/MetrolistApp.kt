@@ -86,8 +86,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -772,6 +772,15 @@ fun MetrolistApp(
                                                 }
                                             }
                                         }
+                                        if (Settings.shared.devtoolsUnlocked) {
+                                            IconButton(onClick = { navigator.navigate(Screen.Devtools) }) {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.Settings,
+                                                    contentDescription = stringResource(R.string.devtools_title),
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                        }
                                         IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
                                             Icon(
                                                 MetrolistIcons.Outlined.Group,
@@ -811,7 +820,8 @@ fun MetrolistApp(
                                     colors =
                                         TopAppBarDefaults.topAppBarColors(
                                             containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                            scrolledContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                            scrolledContainerColor =
+                                                if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
                                             titleContentColor = MaterialTheme.colorScheme.onSurface,
                                             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

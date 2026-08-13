@@ -130,7 +130,7 @@ import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
-private const val MiniPlayerBlurRadiusPx = 30f
+private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 
 @UnstableApi
 @Composable
@@ -551,7 +551,7 @@ internal fun MiniPlayerCard(
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .nativeBlurCompat(MiniPlayerBlurRadiusPx),
+                            .nativeBlurCompat(MINI_PLAYER_BLUR_RADIUS_PX),
                     contentScale = ContentScale.Crop,
                 )
                 Box(

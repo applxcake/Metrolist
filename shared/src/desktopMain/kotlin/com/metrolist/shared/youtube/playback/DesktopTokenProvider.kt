@@ -9,8 +9,8 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.prepareGet
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
@@ -19,8 +19,8 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -50,9 +50,13 @@ private data class PotResponse(
 class DesktopTokenProvider internal constructor(
     private val client: HttpClient,
     providerUrl: String? = configuredProviderUrl(),
-    externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
+    private val externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
+    private val pageBoundRuntime: DesktopPoTokenJavaScriptRuntime? = null,
 ) : TokenProvider {
     constructor() : this(createTokenHttpClient())
+
+    constructor(pageBoundRuntime: DesktopPoTokenJavaScriptRuntime) :
+        this(createTokenHttpClient(), pageBoundRuntime = pageBoundRuntime)
 
     companion object {
         private const val TAG = "DesktopTokenProvider"
@@ -64,12 +68,24 @@ class DesktopTokenProvider internal constructor(
 
     private val mutex = Mutex()
     private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
-    override val capabilities =
-        TokenProviderCapabilities(
-            providers = endpoint.providerKinds(externalProviderKinds),
-            usesWebView = false,
-        )
+    override val capabilities: TokenProviderCapabilities
+        get() =
+            TokenProviderCapabilities(
+                providers =
+                    endpoint.providerKinds(externalProviderKinds) +
+                        if (endpoint.managed && pageBoundRuntime?.available == true) {
+                            setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION)
+                        } else {
+                            emptySet()
+                        },
+                usesWebView = endpoint.managed && pageBoundRuntime?.available == true,
+            )
     private var process: Process? = null
+    private var pageBoundMinter: DesktopPageBoundPoTokenMinter? = null
+    private var minterVisitorData: String? = null
+    private var minterCookie: String? = null
+    private var playerRequestToken: String? = null
+
     override suspend fun getPoToken(
         videoId: String,
         visitorData: String,
@@ -81,14 +97,21 @@ class DesktopTokenProvider internal constructor(
                     Clock.System
                         .now()
                         .toEpochMilliseconds()
-                if (!ensureServerRunning()) return@withLock null
                 try {
+                    val runtime = pageBoundRuntime?.takeIf { endpoint.managed && it.available }
+                    if (runtime != null) {
+                        val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
+                        val playerToken = playerRequestToken ?: minter.generate(visitorData).also { playerRequestToken = it }
+                        return@withLock PoTokenResult(
+                            playerRequestToken = playerToken,
+                            streamingDataToken = minter.generate(videoId),
+                            visitorData = visitorData,
+                        )
+                    }
+                    if (!ensureServerRunning()) return@withLock null
                     val playerToken = requestToken(visitorData)
                     val streamingToken = requestToken(videoId)
-                    if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) {
-                        YtLogger.w(TAG, "getPoToken rejected mismatched content binding")
-                        return@withLock null
-                    }
+                    if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) return@withLock null
                     YtLogger.d(
                         TAG,
                         "getPoToken target=visitor+video elapsed=${Clock.System
@@ -120,6 +143,7 @@ class DesktopTokenProvider internal constructor(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime = System.currentTimeMillis()
+                if (endpoint.managed && pageBoundRuntime?.available == true) return@withLock
                 if (!ensureServerRunning()) return@withLock
                 if (isServerRunning()) {
                     try {
@@ -140,8 +164,42 @@ class DesktopTokenProvider internal constructor(
 
     override suspend fun close() {
         withContext(Dispatchers.IO) {
-            mutex.withLock { shutdown() }
+            mutex.withLock {
+                resetPageBoundMinter()
+                shutdown()
+            }
         }
+    }
+
+    override suspend fun invalidateAttestation() {
+        mutex.withLock {
+            resetPageBoundMinter()
+            pageBoundRuntime?.reset()
+        }
+    }
+
+    private suspend fun getOrCreatePageBoundMinter(
+        runtime: DesktopPoTokenJavaScriptRuntime,
+        visitorData: String,
+        cookie: String?,
+        videoId: String,
+    ): DesktopPageBoundPoTokenMinter {
+        pageBoundMinter
+            ?.takeIf { !it.isExpired && minterVisitorData == visitorData && minterCookie == cookie }
+            ?.let { return it }
+        resetPageBoundMinter()
+        return DesktopPageBoundPoTokenMinter.create(client, runtime, visitorData, cookie, videoId).also {
+            pageBoundMinter = it
+            minterVisitorData = visitorData
+            minterCookie = cookie
+        }
+    }
+
+    private fun resetPageBoundMinter() {
+        pageBoundMinter = null
+        minterVisitorData = null
+        minterCookie = null
+        playerRequestToken = null
     }
 
     private suspend fun ensureServerRunning(): Boolean {
@@ -167,37 +225,54 @@ class DesktopTokenProvider internal constructor(
         val isX64 = architecture.contains("amd64") || architecture.contains("x86_64") || architecture == "x64"
         val binarySpec =
             when {
-                OsUtil.isWindows && isX64 -> BinarySpec(
-                    resourceRelativePath = "windows/bgutil-ytdlp-pot-provider-rs.exe",
-                    assetName = "bgutil-pot-windows-x86_64.exe",
-                    assetSha256 = "25d6b05c79176aa792454c3d1727922ca47e56cf11cb1e866615d751819b14a0",
-                    binaryFileName = "bgutil-ytdlp-pot-provider-rs.exe",
-                )
-                OsUtil.isMac && isArm64 -> BinarySpec(
-                    resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
-                    assetName = "bgutil-pot-macos-aarch64",
-                    assetSha256 = "34b83baf0a557fecaa6d67a8177e53e169c2ccf987182883a4bae289a7176883",
-                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
-                )
-                OsUtil.isMac && isX64 -> BinarySpec(
-                    resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
-                    assetName = "bgutil-pot-macos-x86_64",
-                    assetSha256 = "0391175fa938c7fabbb8b40a40bd43182ef75af97e1dd3fab56eb23b4ac3e113",
-                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
-                )
-                OsUtil.isLinux && isArm64 -> BinarySpec(
-                    resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
-                    assetName = "bgutil-pot-linux-aarch64",
-                    assetSha256 = "4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b",
-                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
-                )
-                OsUtil.isLinux && isX64 -> BinarySpec(
-                    resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
-                    assetName = "bgutil-pot-linux-x86_64",
-                    assetSha256 = "e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87",
-                    binaryFileName = "bgutil-ytdlp-pot-provider-rs",
-                )
-                else -> null
+                OsUtil.isWindows && isX64 -> {
+                    BinarySpec(
+                        resourceRelativePath = "windows/bgutil-ytdlp-pot-provider-rs.exe",
+                        assetName = "bgutil-pot-windows-x86_64.exe",
+                        assetSha256 = "25d6b05c79176aa792454c3d1727922ca47e56cf11cb1e866615d751819b14a0",
+                        binaryFileName = "bgutil-ytdlp-pot-provider-rs.exe",
+                    )
+                }
+
+                OsUtil.isMac && isArm64 -> {
+                    BinarySpec(
+                        resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
+                        assetName = "bgutil-pot-macos-aarch64",
+                        assetSha256 = "34b83baf0a557fecaa6d67a8177e53e169c2ccf987182883a4bae289a7176883",
+                        binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                    )
+                }
+
+                OsUtil.isMac && isX64 -> {
+                    BinarySpec(
+                        resourceRelativePath = "macos/bgutil-ytdlp-pot-provider-rs",
+                        assetName = "bgutil-pot-macos-x86_64",
+                        assetSha256 = "0391175fa938c7fabbb8b40a40bd43182ef75af97e1dd3fab56eb23b4ac3e113",
+                        binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                    )
+                }
+
+                OsUtil.isLinux && isArm64 -> {
+                    BinarySpec(
+                        resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
+                        assetName = "bgutil-pot-linux-aarch64",
+                        assetSha256 = "4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b",
+                        binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                    )
+                }
+
+                OsUtil.isLinux && isX64 -> {
+                    BinarySpec(
+                        resourceRelativePath = "linux/bgutil-ytdlp-pot-provider-rs",
+                        assetName = "bgutil-pot-linux-x86_64",
+                        assetSha256 = "e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87",
+                        binaryFileName = "bgutil-ytdlp-pot-provider-rs",
+                    )
+                }
+
+                else -> {
+                    null
+                }
             }
         if (binarySpec == null) {
             YtLogger.w(TAG, "PO token sidecar is unavailable for os=${OsUtil.name} architecture=$architecture")
@@ -293,9 +368,30 @@ class DesktopTokenProvider internal constructor(
             file.inputStream().use { input ->
                 val header = ByteArray(4)
                 if (input.read(header) != 4) return false
-                if (header[0] == 0x7F.toByte() && header[1] == 'E'.code.toByte() && header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()) return true
-                if (header[0] == 0xCF.toByte() && header[1] == 0xFA.toByte() && header[2] == 0xED.toByte() && header[3] == 0xFE.toByte()) return true
-                if (header[0] == 0xFE.toByte() && header[1] == 0xED.toByte() && header[2] == 0xFA.toByte() && header[3] == 0xCE.toByte()) return true
+                if (
+                    header[0] == 0x7F.toByte() &&
+                    header[1] == 'E'.code.toByte() &&
+                    header[2] == 'L'.code.toByte() &&
+                    header[3] == 'F'.code.toByte()
+                ) {
+                    return true
+                }
+                if (
+                    header[0] == 0xCF.toByte() &&
+                    header[1] == 0xFA.toByte() &&
+                    header[2] == 0xED.toByte() &&
+                    header[3] == 0xFE.toByte()
+                ) {
+                    return true
+                }
+                if (
+                    header[0] == 0xFE.toByte() &&
+                    header[1] == 0xED.toByte() &&
+                    header[2] == 0xFA.toByte() &&
+                    header[3] == 0xCE.toByte()
+                ) {
+                    return true
+                }
                 if (header[0] == 'M'.code.toByte() && header[1] == 'Z'.code.toByte()) return true
                 false
             }
@@ -446,13 +542,15 @@ internal data class DesktopPoTokenEndpoint(
 }
 
 private fun configuredProviderUrl(): String? =
-    System.getProperty("innerTubePoTokenProviderUrl")
+    System
+        .getProperty("innerTubePoTokenProviderUrl")
         ?.takeIf(String::isNotBlank)
         ?: System.getenv("INNERTUBE_PO_TOKEN_PROVIDER_URL")?.takeIf(String::isNotBlank)
 
 private fun configuredExternalProviderKinds(): Set<PoTokenProviderKind> {
     val configured =
-        System.getProperty("innerTubePoTokenProviderCapabilities")
+        System
+            .getProperty("innerTubePoTokenProviderCapabilities")
             ?.takeIf(String::isNotBlank)
             ?: System.getenv("INNERTUBE_PO_TOKEN_PROVIDER_CAPABILITIES")?.takeIf(String::isNotBlank)
             ?: return setOf(PoTokenProviderKind.WEB_BOTGUARD)

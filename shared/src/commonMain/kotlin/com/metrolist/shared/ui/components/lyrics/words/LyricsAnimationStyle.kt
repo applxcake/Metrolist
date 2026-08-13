@@ -50,7 +50,9 @@ fun WordLevelLyrics(
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
-    showSyllableRomanization: Boolean = Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain && Settings.shared.lyricsSyllableRomanizationEnabled,
+    showSyllableRomanization: Boolean =
+        Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain &&
+            Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     when (animationStyle) {
         LyricsAnimationStyle.APPLE -> {

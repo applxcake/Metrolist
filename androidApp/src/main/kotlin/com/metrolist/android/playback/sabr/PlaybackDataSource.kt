@@ -26,8 +26,7 @@ class PlaybackDataSource(
             shouldUseSabr(dataSpec.uri) -> sabrDataSource
             shouldCacheVideo(dataSpec.uri) -> cachedVideoDataSource
             else -> directDataSource
-        }
-            .also { activeDataSource = it }
+        }.also { activeDataSource = it }
             .open(dataSpec)
     }
 
