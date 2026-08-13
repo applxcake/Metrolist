@@ -29,6 +29,17 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 - **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
 - **Compose resources (Desktop):** String resources live in `desktopApp/src/jvmMain/composeResources/values*/strings.xml`. Use `stringResource(Res.string.xxx)` for localized text.
 
+## Code quality constraints
+
+- **No hardcoded fallback values.** Never use hardcoded language codes (e.g. `"en"`, `"de"`, `"it"`, `"es"`) as fallbacks or defaults. Derive locale-specific values from resource directories, system locale, or user settings at runtime.
+- **No placeholders or workarounds.** Do not introduce placeholder values, hardcoded fallback strings, or workaround hacks. If a value depends on configuration, resolve it properly from settings or resources.
+- **No hardcoded lists of supported languages.** Never hardcode `listOf("en", "de", "es", "it")` or similar. Derive bundled languages dynamically from the `composeResources/values*/` directory structure.
+- **No inline fully qualified class names.** Always use proper `import` statements. Never write `com.metrolist.shared.viewmodels.UserPlaylist` inline; import it and use `UserPlaylist`.
+- **No foreign strings in resource files.** Each `values-XX/strings.xml` must contain only text in language XX. The base `values/strings.xml` must contain only English. Never mix languages across resource files (e.g. no Italian in `values/strings.xml`, no English in `values-it/strings.xml`).
+- **Desktop homepage sections:** Do not show library, personal, or locally-sourced sections on the desktop home page. Filter out all `FEmusic_library*` browse IDs and any section whose title is user-specific (e.g. "Tracks"). The homepage should only show discovery/recommendation content from the API.
+- **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
+- **Compose resources (Desktop):** String resources live in `desktopApp/src/jvmMain/composeResources/values*/strings.xml`. Use `stringResource(Res.string.xxx)` for localized text.
+
 ## Build & test
 
 ```bash

@@ -81,6 +81,18 @@ class ContentFiltersTest {
     }
 
     @Test
+    fun musicVideoSwitchAllowsArtistTracksButNotOfficialVideos() {
+        val lowerCaseArtistTrack =
+            SongItem("lower-atv", "Lower ATV", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_atv")
+
+        assertTrue(artistVideo.canSwitchToMusicVideo)
+        assertTrue(lowerCaseArtistTrack.canSwitchToMusicVideo)
+        assertFalse(musicVideo.canSwitchToMusicVideo)
+        assertFalse(cleanSong.canSwitchToMusicVideo)
+        assertFalse(podcastEpisode.canSwitchToMusicVideo)
+    }
+
+    @Test
     fun podcastFilterOnlyRemovesPodcastItemsAndMarkedSongs() {
         val items: List<YTItem> = listOf(cleanSong, artistVideo, musicVideo, podcastSong, podcastEpisode, podcast, episode, explicitAlbum)
 

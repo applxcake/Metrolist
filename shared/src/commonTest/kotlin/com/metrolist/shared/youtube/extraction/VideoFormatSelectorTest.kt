@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format
+import com.metrolist.shared.settings.MusicVideoQuality
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -47,6 +48,17 @@ class VideoFormatSelectorTest {
 
         assertNotNull(result)
         assertEquals(313, result.itag)
+    }
+
+    @Test
+    fun unavailableManualResolutionUsesLowestAvailableFormat() {
+        val formats =
+            listOf(
+                Format(itag = 133, mimeType = "video/mp4; codecs=\"avc1.4d400d\"", width = 426, height = 240, bitrate = 300_000, url = "https://240p"),
+                Format(itag = 134, mimeType = "video/mp4; codecs=\"avc1.4d401e\"", width = 640, height = 360, bitrate = 600_000, url = "https://360p"),
+            )
+
+        assertEquals(133, selectBestVideoFormat(formats, quality = MusicVideoQuality.P144)?.itag)
     }
 
     @Test
@@ -133,6 +145,57 @@ class VideoFormatSelectorTest {
     }
 
     @Test
+    fun adaptiveVideoWinsOverLowerCombinedFormat() {
+        val formats =
+            listOf(
+                Format(
+                    itag = 22,
+                    mimeType = "video/mp4; codecs=\"avc1.64001F, mp4a.40.2\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 2_000_000,
+                    audioChannels = 2,
+                    url = "https://combined",
+                ),
+                Format(
+                    itag = 248,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 3_000_000,
+                    url = "https://adaptive",
+                ),
+            )
+
+        assertEquals(248, selectBestVideoFormat(formats)?.itag)
+    }
+
+    @Test
+    fun manual2160SelectionDoesNotOverflowScore() {
+        val formats =
+            listOf(
+                Format(
+                    itag = 248,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 3_000_000,
+                    url = "https://1080p",
+                ),
+                Format(
+                    itag = 313,
+                    mimeType = "video/webm; codecs=\"vp9\"",
+                    width = 3840,
+                    height = 2160,
+                    bitrate = 10_000_000,
+                    url = "https://2160p",
+                ),
+            )
+
+        assertEquals(313, selectBestVideoFormat(formats, quality = MusicVideoQuality.P2160)?.itag)
+    }
+
+    @Test
     fun scoreDominatesHeightOverCodecAndBitrate() {
         val lowHeightWebm =
             Format(itag = 244, mimeType = "video/webm; codecs=\"vp9\"", width = 854, height = 480, bitrate = 3_000_000)
@@ -150,5 +213,16 @@ class VideoFormatSelectorTest {
             Format(itag = 136, mimeType = "video/mp4; codecs=\"avc1.4d401f\"", width = 1280, height = 720, bitrate = 2_000_000)
 
         assertTrue(videoFormatScore(webmLowBitrate) > videoFormatScore(mp4HighBitrate))
+    }
+
+    @Test
+    fun fallbackQualitySelectsNextLowerResolution() {
+        assertEquals(MusicVideoQuality.P720, selectFallbackVideoQuality(1080))
+        assertEquals(MusicVideoQuality.P480, selectFallbackVideoQuality(719))
+    }
+
+    @Test
+    fun fallbackQualityStopsAtLowestResolution() {
+        assertEquals(MusicVideoQuality.P144, selectFallbackVideoQuality(144))
     }
 }

@@ -13,6 +13,7 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -30,6 +31,7 @@ import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
+import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
@@ -119,6 +121,7 @@ class Settings(
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
+    var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey.name, false)
 
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
@@ -370,6 +373,7 @@ class Settings(
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey.name, "{}")
+    var musicVideoQuality by preference(MusicVideoQualityKey.name, MusicVideoQuality.AUTO)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)

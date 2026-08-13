@@ -2,6 +2,8 @@ package com.metrolist.shared.youtube.extraction.models
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.settings.Settings
 
 data class ContentHints(
     val isExplicit: Boolean? = null,
@@ -13,6 +15,7 @@ data class ContentHints(
     val endpointParams: String? = null,
     val wantVideo: Boolean = false,
     val playbackClientOverrideId: String? = null,
+    val videoQuality: MusicVideoQuality = MusicVideoQuality.AUTO,
 )
 
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
@@ -40,6 +43,7 @@ fun SongItem.toContentHints(): ContentHints {
         isUploaded = isUploaded,
         isLocal = isLocal,
         endpointParams = endpointParams,
-        wantVideo = false,
+        wantVideo = isVideoSong,
+        videoQuality = Settings.shared.musicVideoQuality,
     )
 }

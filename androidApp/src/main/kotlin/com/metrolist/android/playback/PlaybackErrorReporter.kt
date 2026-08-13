@@ -1,6 +1,9 @@
 package com.metrolist.android.playback
 
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import com.metrolist.shared.youtube.playback.PlaybackResource
 
 internal data class PlaybackErrorContext(
@@ -16,3 +19,12 @@ internal data class PlaybackErrorContext(
     val song: SongItem? = null,
     val resource: PlaybackResource? = null,
 )
+
+internal object PlaybackSnackbarEvents {
+    private val _messages = Channel<String>(capacity = Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    fun emit(message: String) {
+        _messages.trySend(message)
+    }
+}

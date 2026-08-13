@@ -18,7 +18,6 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
-
     private fun song(
         id: String,
         title: String,
@@ -46,6 +45,8 @@ class MusicVideoResolverTest {
                     calls.add(query to filter)
                     pages.getOrNull(index++) ?: SearchResultPage(emptyList(), null)
                 },
+                counterpartLookup = { null },
+                songLookup = { null },
                 settings = settings,
             )
         return resolver to calls
@@ -65,6 +66,128 @@ class MusicVideoResolverTest {
         assertEquals(1, calls.size)
         assertEquals("Never Gonna Give You Up Rick Astley official video", calls[0].first)
         assertEquals(SearchFilter.VIDEO, calls[0].second)
+    }
+
+    @Test
+    fun authoritativeCounterpartWinsWithoutSearch() {
+        val settings = Settings(MapSettings())
+        var searchCalls = 0
+        val positionMap = CounterpartPositionMap(listOf(CounterpartSegment(0, 4_492, 10_000)))
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ ->
+                    searchCalls++
+                    SearchResultPage(emptyList(), null)
+                },
+                counterpartLookup = { MusicVideoCounterpart(it.id, "MVID", positionMap) },
+                songLookup = { null },
+                settings = settings,
+            )
+
+        runBlocking {
+            assertEquals(
+                MusicVideoResult.Found("MVID", positionMap, CounterpartResolutionSource.AUTHORITATIVE),
+                resolver.resolveMusicVideo(song("TRACK", "Title", "Artist")),
+            )
+        }
+        assertEquals(0, searchCalls)
+    }
+
+    @Test
+    fun missingAuthoritativeCounterpartFallsBackToSearch() {
+        val settings = Settings(MapSettings())
+        val omv = song("MVID", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(listOf(omv), null) },
+                counterpartLookup = { null },
+                songLookup = { null },
+                settings = settings,
+            )
+
+        runBlocking {
+            assertEquals(MusicVideoResult.Found("MVID"), resolver.resolveMusicVideo(song("TRACK", "Title", "Artist")))
+        }
+    }
+
+    @Test
+    fun authoritativeTrackCounterpartReturnsMetadataAndReverseMap() {
+        val settings = Settings(MapSettings())
+        val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+        val map = CounterpartPositionMap(listOf(CounterpartSegment(4_492, 0, 10_000)))
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(emptyList(), null) },
+                counterpartLookup = { MusicVideoCounterpart(it.id, "TRACK", map) },
+                songLookup = { track },
+                settings = settings,
+            )
+
+        runBlocking {
+            assertEquals(
+                MusicTrackResult.Found(track, map, CounterpartResolutionSource.AUTHORITATIVE),
+                resolver.resolveMusicTrack(song("VIDEO", "Title", "Artist")),
+            )
+        }
+    }
+
+    @Test
+    fun authoritativeLookupFailureFallsBackToSearch() {
+        val settings = Settings(MapSettings())
+        val omv = song("MVID", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(listOf(omv), null) },
+                counterpartLookup = { throw IllegalStateException("next unavailable") },
+                songLookup = { null },
+                settings = settings,
+            )
+
+        runBlocking {
+            assertEquals(MusicVideoResult.Found("MVID"), resolver.resolveMusicVideo(song("TRACK", "Title", "Artist")))
+        }
+    }
+
+    @Test
+    fun authoritativeLookupPropagatesCancellation() {
+        val settings = Settings(MapSettings())
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(emptyList(), null) },
+                counterpartLookup = { throw CancellationException("cancelled") },
+                songLookup = { null },
+                settings = settings,
+            )
+
+        runBlocking {
+            assertFailsWith<CancellationException> {
+                resolver.resolveMusicVideo(song("TRACK", "Title", "Artist"))
+            }
+        }
+    }
+
+    @Test
+    fun authoritativeHitCachesBySourceVideoId() {
+        val settings = Settings(MapSettings())
+        var counterpartCalls = 0
+        val resolver =
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(emptyList(), null) },
+                counterpartLookup = {
+                    counterpartCalls++
+                    MusicVideoCounterpart(it.id, "MVID", null)
+                },
+                songLookup = { null },
+                settings = settings,
+            )
+        val track = song("TRACK", "Title", "Artist")
+        val expected = MusicVideoResult.Found("MVID", source = CounterpartResolutionSource.AUTHORITATIVE)
+
+        runBlocking {
+            assertEquals(expected, resolver.resolveMusicVideo(track))
+            assertEquals(expected, resolver.resolveMusicVideo(track.copy(title = "Renamed")))
+        }
+        assertEquals(1, counterpartCalls)
     }
 
     @Test
@@ -105,6 +228,8 @@ class MusicVideoResolverTest {
                     searchCalls++
                     throw RuntimeException("network down")
                 },
+                counterpartLookup = { null },
+                songLookup = { null },
                 settings = settings,
             )
         val track = song("TRACK", "Obscure Track", "Obscure Artist", "MUSIC_VIDEO_TYPE_ATV")
@@ -119,13 +244,13 @@ class MusicVideoResolverTest {
     @Test
     fun usesTitleOnlyQueryWhenNoArtist() {
         val settings = Settings(MapSettings())
-        val omv = song("MVID", "Instrumental Piece", "Studio", "MUSIC_VIDEO_TYPE_OMV")
+        val omv = song("MVID", "Instrumental Piece", "", "MUSIC_VIDEO_TYPE_OMV")
         val (resolver, calls) =
             resolverWith(settings, SearchResultPage(listOf(omv), null))
 
         runBlocking {
             val result = resolver.resolveMusicVideo(song("TRACK", "Instrumental Piece", "", "MUSIC_VIDEO_TYPE_ATV"))
-            assertEquals(MusicVideoResult.Found("MVID"), result)
+            assertEquals(MusicVideoResult.NotFound, result)
         }
         assertEquals("Instrumental Piece official video", calls[0].first)
     }
@@ -136,6 +261,8 @@ class MusicVideoResolverTest {
         val resolver =
             MusicVideoResolver(
                 search = { _, _ -> throw CancellationException("cancelled") },
+                counterpartLookup = { null },
+                songLookup = { null },
                 settings = settings,
             )
 
@@ -158,8 +285,13 @@ class MusicVideoResolverTest {
         }
 
         runBlocking {
-            MusicVideoResolver(search = search, settings = settings).resolveMusicVideo(track)
-            val reloaded = MusicVideoResolver(search = search, settings = settings)
+            MusicVideoResolver(
+                search = search,
+                counterpartLookup = { null },
+                songLookup = { null },
+                settings = settings,
+            ).resolveMusicVideo(track)
+            val reloaded = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             assertEquals(MusicVideoResult.Found("MVID"), reloaded.resolveMusicVideo(track))
         }
         assertEquals(1, searchCalls)
@@ -178,7 +310,14 @@ class MusicVideoResolverTest {
         val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings, clock = fakeClock)
+            val resolver =
+                MusicVideoResolver(
+                    search = search,
+                    counterpartLookup = { null },
+                    songLookup = { null },
+                    settings = settings,
+                    clock = fakeClock,
+                )
             resolver.resolveMusicVideo(track)
             fakeClock.advance(FOUND_TTL_PLUS_ONE_DAY)
             assertEquals(MusicVideoResult.Found("MVID"), resolver.resolveMusicVideo(track))
@@ -198,7 +337,14 @@ class MusicVideoResolverTest {
         val track = song("TRACK", "Obscure Track", "Obscure Artist", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings, clock = fakeClock)
+            val resolver =
+                MusicVideoResolver(
+                    search = search,
+                    counterpartLookup = { null },
+                    songLookup = { null },
+                    settings = settings,
+                    clock = fakeClock,
+                )
             assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
             fakeClock.advance(NEGATIVE_TTL_PLUS_ONE_DAY)
             assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
@@ -217,7 +363,14 @@ class MusicVideoResolverTest {
         }
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings, clock = fakeClock)
+            val resolver =
+                MusicVideoResolver(
+                    search = search,
+                    counterpartLookup = { null },
+                    songLookup = { null },
+                    settings = settings,
+                    clock = fakeClock,
+                )
             for (i in 1..MUSIC_VIDEO_CACHE_CAPACITY) {
                 resolver.resolveMusicVideo(song("T$i", "Track $i", "Artist $i", "MUSIC_VIDEO_TYPE_ATV"))
             }
@@ -240,7 +393,7 @@ class MusicVideoResolverTest {
         val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings)
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             resolver.resolveMusicVideo(track)
             resolver.evictMapping(track)
             assertEquals(MusicVideoResult.Found("MVID"), resolver.resolveMusicVideo(track))
@@ -286,7 +439,7 @@ class MusicVideoResolverTest {
             )
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings)
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             resolver.resolveMusicVideo(trackAB)
             resolver.resolveMusicVideo(trackBA)
             resolver.resolveMusicVideo(trackAOnly)
@@ -310,7 +463,7 @@ class MusicVideoResolverTest {
         val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings)
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
@@ -338,7 +491,7 @@ class MusicVideoResolverTest {
         val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings)
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
@@ -360,7 +513,7 @@ class MusicVideoResolverTest {
         }
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, settings = settings)
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             val trackWithBlankArtist =
                 SongItem(
                     id = "T1",
@@ -376,7 +529,9 @@ class MusicVideoResolverTest {
         assertEquals(1, searchCalls)
     }
 
-    private class FakeClock(private var nowMs: Long) : Clock {
+    private class FakeClock(
+        private var nowMs: Long,
+    ) : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(nowMs)
 
         fun advance(ms: Long) {

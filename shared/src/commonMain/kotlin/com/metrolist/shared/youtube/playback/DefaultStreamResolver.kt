@@ -369,5 +369,6 @@ class DefaultStreamResolver(
             videoItag = videoItag,
             videoContentLengthBytes = videoContentLengthBytes,
             sabrBootstrap = sabrBootstrap,
+            availableVideoHeights = availableVideoHeights,
         )
 }

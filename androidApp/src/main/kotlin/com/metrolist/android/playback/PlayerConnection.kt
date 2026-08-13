@@ -13,10 +13,12 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -46,6 +48,7 @@ class PlayerConnection(
     private var pendingArtworkUrl: String? = null
     private var radioJob: Job? = null
     private var radioGeneration = 0L
+    private var activeVideoSurfaceCount = 0
 
     val isConnected = MutableStateFlow(false)
 
@@ -55,6 +58,9 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong
+
+    private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
+    val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource
 
     private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
     val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl
@@ -101,6 +107,9 @@ class PlayerConnection(
     val playbackSpeed = MutableStateFlow(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
 
     val isVideoViewerActive = MutableStateFlow(false)
+    val isVideoModeActive = MutableStateFlow(false)
+    val isVideoModeResolving = MutableStateFlow(false)
+    val isVideoViewerVisible = MutableStateFlow(true)
 
     init {
         bindService()
@@ -126,6 +135,7 @@ class PlayerConnection(
 
         setupPlayerListeners()
         startCollectingPlayerState()
+        this.service?.setVideoViewerActive(isVideoViewerActive.value)
 
         // Re-send any artwork URL that was set before the service bound
         pendingArtworkUrl?.let { url ->
@@ -151,6 +161,8 @@ class PlayerConnection(
         _sleepTimerState.value = SleepTimerState()
         queueTitle.value = null
         currentMediaItemIndex.value = -1
+        isVideoModeActive.value = false
+        isVideoModeResolving.value = false
     }
 
     private fun startCollectingPlayerState() {
@@ -160,7 +172,12 @@ class PlayerConnection(
         stateCollectionJobs =
             listOf(
                 scope.launch { player.isPlaybackRequested.collect { _isPlaying.value = it } },
-                scope.launch { player.currentSong.collect { _currentSong.value = it } },
+                scope.launch {
+                    player.currentSong.collect { song ->
+                        _currentSong.value = song
+                    }
+                },
+                scope.launch { player.currentPlaybackResource.collect { _currentPlaybackResource.value = it } },
                 scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
                 scope.launch { currentService.player.audioSessionId.collect { audioSessionId.value = it } },
                 scope.launch { player.duration.collect { _duration.value = it } },
@@ -169,9 +186,12 @@ class PlayerConnection(
                 scope.launch { currentService.queueTitle.collect { queueTitle.value = it } },
                 scope.launch { player.effectiveArtworkUrl.collect { _effectiveArtworkUrl.value = it } },
                 scope.launch { currentService.sleepTimerState.collect { _sleepTimerState.value = it } },
+                scope.launch { currentService.isVideoModeActive.collect { isVideoModeActive.value = it } },
+                scope.launch { currentService.isVideoModeResolving.collect { isVideoModeResolving.value = it } },
             )
 
         currentMediaItemIndex.value = player.currentMediaItemIndex
+        _currentPlaybackResource.value = currentService.player.currentPlaybackResource.value
         updateCanSkip()
     }
 
@@ -384,14 +404,14 @@ class PlayerConnection(
     fun currentQueueIndex(): Int? = service?.player?.exoPlayerInstance?.currentMediaItemIndex
 
     fun setPlaybackSpeedFromRemote(speed: Float) {
-        service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(speed)
+        service?.player?.setPlaybackSpeed(speed)
     }
 
     fun setPlaybackSpeed(speed: Float) {
         val normalizedSpeed = speed.coerceIn(0.5f, 2f)
         Settings.shared.playbackSpeed = normalizedSpeed
         playbackSpeed.value = normalizedSpeed
-        service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(normalizedSpeed)
+        service?.player?.setPlaybackSpeed(normalizedSpeed)
     }
 
     fun skipToNext() {
@@ -445,15 +465,31 @@ class PlayerConnection(
         player.setShuffleModeEnabled(!shuffleModeEnabled.value)
     }
 
+    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
+        if (isGuestPlaybackLocked()) return
+        service?.changeMusicVideoResolution(quality)
+    }
+
+    fun toggleVideoMode() {
+        if (isGuestPlaybackLocked()) return
+        service?.toggleVideoMode()
+    }
+
+    fun toggleVideoViewer() {
+        isVideoViewerVisible.value = !isVideoViewerVisible.value
+    }
+
     fun setVolume(volume: Float) {
-        if (isVideoViewerActive.value) return
         service?.player?.setVolume((volume * 100).toInt())
         this.volume.value = volume
     }
 
     fun setVideoViewerActive(active: Boolean) {
-        isVideoViewerActive.value = active
-        service?.player?.setVideoViewerActive(active)
+        activeVideoSurfaceCount = (activeVideoSurfaceCount + if (active) 1 else -1).coerceAtLeast(0)
+        val hasActiveViewer = activeVideoSurfaceCount > 0
+        if (isVideoViewerActive.value == hasActiveViewer) return
+        isVideoViewerActive.value = hasActiveViewer
+        service?.setVideoViewerActive(hasActiveViewer)
     }
 
     fun setVolumeFromRemote(volume: Float) {
@@ -464,7 +500,10 @@ class PlayerConnection(
         service?.applyAudioPreferences()
     }
 
-    fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource
+    fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource?.value
+
+    val videoPlayer: ExoPlayer?
+        get() = service?.player?.exoPlayerInstance
 
     fun removeQueueItem(index: Int) {
         if (isGuestPlaybackLocked()) return

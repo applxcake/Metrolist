@@ -104,6 +104,7 @@ import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.nativeBlurCompat
@@ -113,6 +114,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -149,6 +151,8 @@ fun MiniPlayer(
     val progress by playerConnection.progress.collectAsState(initial = 0f)
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
+    val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
+    val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
     if (currentSong == null) return
     val song = currentSong!!
@@ -233,6 +237,13 @@ fun MiniPlayer(
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
             },
+            videoPlayer = playerConnection.videoPlayer,
+            showVideo =
+                isVideoViewerVisible &&
+                    Settings.shared.playVideosInMiniPlayer &&
+                    bottomSheetState?.isExpanded != true &&
+                    song.isVideoSong &&
+                    playbackResource?.hasVideo == true,
             focusRequester = cardFocusRequester,
         )
     }
@@ -412,6 +423,8 @@ internal fun MiniPlayerCard(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
     val artworkUrl = effectiveArtworkUrl ?: currentSong.thumbnail
@@ -583,6 +596,8 @@ internal fun MiniPlayerCard(
                 onTogglePlayPause = onTogglePlayPause,
                 onSkipNext = onSkipNext,
                 onLike = onLike,
+                videoPlayer = videoPlayer,
+                showVideo = showVideo,
             )
 
             if (!isModern) {
@@ -622,6 +637,8 @@ private fun MiniPlayerContent(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    showVideo: Boolean,
 ) {
     if (miniPlayerType == MiniPlayerType.MODERN) {
         ModernMiniPlayerContent(
@@ -635,6 +652,8 @@ private fun MiniPlayerContent(
             buttonBorderColor = buttonBorderColor,
             onTogglePlayPause = onTogglePlayPause,
             onLike = onLike,
+            videoPlayer = videoPlayer,
+            showVideo = showVideo,
         )
     } else {
         VintageMiniPlayerContent(
@@ -645,6 +664,8 @@ private fun MiniPlayerContent(
             secondaryContentColor = secondaryContentColor,
             onTogglePlayPause = onTogglePlayPause,
             onSkipNext = onSkipNext,
+            videoPlayer = videoPlayer,
+            showVideo = showVideo,
         )
     }
 }
@@ -661,6 +682,8 @@ private fun ModernMiniPlayerContent(
     buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
     onLike: (songId: String) -> Unit,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    showVideo: Boolean,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
 
@@ -677,6 +700,8 @@ private fun ModernMiniPlayerContent(
             isPlaying = isPlaying,
             progress = progress,
             thumbnailUrl = artworkUrl,
+            videoPlayer = videoPlayer,
+            showVideo = showVideo,
             primaryColor = primaryColor,
             outlineColor = buttonBorderColor,
             onClick = onTogglePlayPause,
@@ -746,6 +771,8 @@ private fun VintageMiniPlayerContent(
     secondaryContentColor: Color,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    showVideo: Boolean,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -754,15 +781,24 @@ private fun VintageMiniPlayerContent(
                 .fillMaxSize()
                 .padding(horizontal = 10.dp),
     ) {
-        LoadingArtwork(
-            url = artworkUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-        )
+        if (showVideo) {
+            MusicVideoSurface(
+                player = videoPlayer,
+                modifier = Modifier.size(44.dp),
+                cornerRadius = 8.dp,
+                fillContainer = true,
+            )
+        } else {
+            LoadingArtwork(
+                url = artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+            )
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -834,6 +870,8 @@ private fun PlayButtonWithProgress(
     outlineColor: Color,
     onClick: () -> Unit,
     arcAlpha: Float = 1f,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    showVideo: Boolean,
 ) {
     val trackColor = outlineColor.copy(alpha = 0.2f)
     val strokeWidth = 3.dp
@@ -879,12 +917,21 @@ private fun PlayButtonWithProgress(
                     .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
                     .clickable(onClick = onClick),
         ) {
-            LoadingArtwork(
-                url = thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (showVideo) {
+                MusicVideoSurface(
+                    player = videoPlayer,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 18.dp,
+                    fillContainer = true,
+                )
+            } else {
+                LoadingArtwork(
+                    url = thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             if (!isPlaying) {
                 Box(

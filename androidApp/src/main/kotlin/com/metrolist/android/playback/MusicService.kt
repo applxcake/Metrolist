@@ -1,19 +1,25 @@
 package com.metrolist.android.playback
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.database.SQLException
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
-import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -22,6 +28,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.session.CommandButton
@@ -51,6 +58,11 @@ import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartResolutionSource
+import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
@@ -63,8 +75,13 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTube
@@ -74,6 +91,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.extraction.selectFallbackVideoQuality
 import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -173,7 +191,10 @@ class MusicService :
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamResolver: StreamResolver by inject()
+    private val playbackCache: SimpleCache by inject()
+    private val playbackCacheLimitAtStartup = Settings.shared.maxSongCacheSize
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private val connectivityManager by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     private var resumePlaybackOnBluetoothConnect = false
     private val audioDeviceCallback =
         object : AudioDeviceCallback() {
@@ -224,6 +245,7 @@ class MusicService :
     private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
 
     private val queuedSongIds = linkedSetOf<String>()
+    private val acceptedVideoFallbackSongIds = mutableSetOf<String>()
     private var recommendationPool: List<SongItem> = emptyList()
     private var recommendationCursor = 0
     private var recommendationSeedSongId: String? = null
@@ -256,6 +278,47 @@ class MusicService :
 
     val sleepTimerState: StateFlow<SleepTimerState>
         get() = sleepTimerController.state
+
+    private val musicVideoResolver: MusicVideoResolver by inject()
+
+    private val _isVideoModeActive = MutableStateFlow(false)
+    val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()
+
+    private val _isVideoModeResolving = MutableStateFlow(false)
+    val isVideoModeResolving: StateFlow<Boolean> = _isVideoModeResolving.asStateFlow()
+
+    private var videoModeResolveJob: Job? = null
+
+    // Incremented on every video-mode transition so a cancelled coroutine's finally clause
+    // cannot clobber the state set by a newer transition.
+    private var videoModeGeneration = 0
+
+    private data class VideoModeContext(
+        val originalSong: SongItem,
+        val originalResource: PlaybackResource,
+        val mvSongId: String,
+        val trackToVideoPositionMap: CounterpartPositionMap?,
+    )
+
+    private sealed interface VideoModeState {
+        data object Idle : VideoModeState
+
+        // context is null while entering video mode, before the music video exists in the queue.
+        data class Resolving(
+            val context: VideoModeContext?,
+        ) : VideoModeState
+
+        data class Active(
+            val context: VideoModeContext,
+        ) : VideoModeState
+    }
+
+    private var videoModeState: VideoModeState = VideoModeState.Idle
+        set(value) {
+            field = value
+            _isVideoModeActive.value = value is VideoModeState.Active
+            _isVideoModeResolving.value = value is VideoModeState.Resolving
+        }
 
     private lateinit var scrobbleManager: ScrobbleManager
     private lateinit var widgetPlaybackMapper: WidgetPlaybackMapper
@@ -312,7 +375,8 @@ class MusicService :
 
         val playerInitStart = SystemClock.elapsedRealtime()
         player = ExoMusicPlayer()
-        player.initialize(this)
+        player.initialize(this, playbackCache, playbackCacheLimitAtStartup)
+        registerSmartNetworkCallback()
         sleepTimerController = SleepTimerController(serviceScope, ExoSleepTimerPlayer(player))
         player.shouldCrossfade = { !sleepTimerController.isStopAfterCurrentSong }
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
@@ -342,9 +406,21 @@ class MusicService :
             serviceScope.launch {
                 try {
                     val song = player.currentSong.value ?: return@launch
-                    if (song.id != failure.videoId || player.currentPlaybackGeneration != failure.playbackGeneration) return@launch
+                    val target = failure.playbackTarget ?: return@launch
+                    if (song.id != failure.videoId || player.currentPlaybackTarget() != target) return@launch
                     val refreshStart = SystemClock.elapsedRealtime()
-                    val hints = song.playbackContentHints()
+                    val hints =
+                        song.playbackContentHints().let { currentHints ->
+                            val stalledVideoHeight =
+                                player.currentPlaybackResource.value
+                                    ?.takeIf {
+                                        failure.responseCode == -1 &&
+                                            Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO
+                                    }?.videoHeight
+                            stalledVideoHeight?.let { height ->
+                                currentHints.copy(videoQuality = selectFallbackVideoQuality(height))
+                            } ?: currentHints
+                        }
                     streamResolver.reportPlaybackFailure(
                         videoId = failure.videoId,
                         clientName = failure.clientName,
@@ -363,6 +439,7 @@ class MusicService :
                     )
                     val resource = streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
                     if (player.currentSong.value?.id != failure.videoId ||
+                        player.currentPlaybackTarget() != target ||
                         player.currentPlaybackGeneration != failure.playbackGeneration
                     ) {
                         return@launch
@@ -376,9 +453,9 @@ class MusicService :
                         resource.clientName,
                         resource.profileId,
                     )
-                    player.play(song, resource, currentPos)
+                    if (!player.replaceCurrentResource(target, song, resource)) return@launch
                     PlaybackErrorReporter.report(
-                        error = failure.error ?: IOException("Initial playback stalled before becoming ready."),
+                        error = failure.error ?: IOException("Playback stalled and was refreshed."),
                         context =
                             PlaybackErrorContext(
                                 stage = "stream_refresh",
@@ -404,7 +481,7 @@ class MusicService :
                                 responseCode = failure.responseCode,
                                 recovered = false,
                                 song = player.currentSong.value,
-                                resource = player.currentPlaybackResource,
+                                resource = player.currentPlaybackResource.value,
                             ),
                     )
                     showPlaybackErrorToast(reasonFromThrowable(e))
@@ -417,6 +494,7 @@ class MusicService :
             val failedItem = player.getMediaItemAt(failedIndex)
             val unresolvedPlaceholder =
                 failedItem?.localConfiguration?.uri?.scheme == "metrolist" &&
+                    playbackResourceKey(failedItem.localConfiguration?.uri?.toString()) == null &&
                     generateSequence<Throwable>(error) { it.cause }.any { cause ->
                         cause is MalformedURLException &&
                             cause.message?.contains("unknown protocol: metrolist", ignoreCase = true) == true
@@ -488,11 +566,25 @@ class MusicService :
         error: PlaybackException,
     ) {
         if (mediaId != null) {
-            val resource = player.currentPlaybackResource
+            val videoModeContext =
+                when (val state = videoModeState) {
+                    is VideoModeState.Active -> state.context
+                    is VideoModeState.Resolving -> state.context
+                    VideoModeState.Idle -> null
+                }
+            if (videoModeContext?.mvSongId == mediaId) {
+                recoverVideoModeToOriginalTrack(videoModeContext, error)
+                return
+            }
+            val resource = player.currentPlaybackResource.value
             val causes =
                 generateSequence<Throwable>(error) { current ->
                     current.cause?.takeUnless { cause -> cause === current }
                 }
+            if (resource?.hasVideo == true) {
+                recoverVideoFailureAudioOnly(mediaId, error, resource)
+                return
+            }
             if (resource?.profileId == "cached-audio" && causes.any { it is FileNotFoundException }) {
                 recoverMissingCachedPlayback(mediaId, error)
                 return
@@ -506,6 +598,133 @@ class MusicService :
             }
         }
         finishTerminalPlaybackError(mediaId, error)
+    }
+
+    private fun recoverVideoModeToOriginalTrack(
+        context: VideoModeContext,
+        error: PlaybackException,
+    ) {
+        videoModeResolveJob?.cancel()
+        val myGeneration = ++videoModeGeneration
+        videoModeState = VideoModeState.Resolving(context)
+        videoModeResolveJob =
+            serviceScope.launch {
+                try {
+                    musicVideoResolver.evictMapping(context.originalSong)
+                    val resource =
+                        fetchPlaybackResource(context.originalSong).resource
+                            ?: context.originalResource
+                    if (replaceVideoModeQueueItem(context, context.originalSong, resource, player.currentPosition.value)) {
+                        PlaybackErrorReporter.report(
+                            error,
+                            PlaybackErrorContext(
+                                stage = "video_mode_recover_original",
+                                videoId = context.mvSongId,
+                                recovered = true,
+                                song = context.originalSong,
+                                resource = resource,
+                            ),
+                        )
+                    } else {
+                        reportVideoModeRecoveryFailure(context, error, "video_mode_recover_item_gone")
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "music video recovery failed videoId=%s", context.mvSongId)
+                    reportVideoModeRecoveryFailure(context, error, "video_mode_recover_fetch_failed")
+                    finishTerminalPlaybackError(context.mvSongId, error)
+                } finally {
+                    if (myGeneration == videoModeGeneration && videoModeState is VideoModeState.Resolving) {
+                        videoModeState = VideoModeState.Idle
+                    }
+                }
+            }
+    }
+
+    private fun reportVideoModeRecoveryFailure(
+        context: VideoModeContext,
+        error: PlaybackException,
+        stage: String,
+    ) {
+        PlaybackErrorReporter.report(
+            error,
+            PlaybackErrorContext(
+                stage = stage,
+                videoId = context.mvSongId,
+                recovered = false,
+                song = context.originalSong,
+            ),
+        )
+    }
+
+    /**
+     * Last-resort recovery: the original track cannot be re-fetched, so keep the song playing
+     * through the failed music video's audio-only stream instead of stranding the item.
+     */
+    private fun degradeVideoModeItemToAudio(
+        context: VideoModeContext,
+        error: PlaybackException,
+    ): Boolean {
+        val mvSong = player.currentSong.value?.takeIf { it.id == context.mvSongId } ?: return false
+        val failedResource = player.currentPlaybackResource.value ?: return false
+        if (failedResource.videoId != context.mvSongId) return false
+        val audioOnlyResource =
+            failedResource.copy(
+                videoUrl = null,
+                videoWidth = null,
+                videoHeight = null,
+                videoMimeType = null,
+                videoCodecs = null,
+                videoBitrate = null,
+                videoItag = null,
+                videoContentLengthBytes = null,
+            )
+        if (!replaceVideoModeQueueItem(context, mvSong, audioOnlyResource, player.currentPosition.value)) return false
+        PlaybackErrorReporter.report(
+            error,
+            PlaybackErrorContext(
+                stage = "video_mode_recover_audio_only",
+                videoId = context.mvSongId,
+                recovered = true,
+                song = mvSong,
+                resource = audioOnlyResource,
+            ),
+        )
+        return true
+    }
+
+    private fun recoverVideoFailureAudioOnly(
+        mediaId: String,
+        originalError: PlaybackException,
+        failedResource: PlaybackResource,
+    ) {
+        val song =
+            player.currentSong.value?.takeIf { it.id == mediaId }
+                ?: return finishTerminalPlaybackError(mediaId, originalError)
+        val resumePosition = player.currentPosition.value
+        val audioOnlyResource =
+            failedResource.copy(
+                videoUrl = null,
+                videoWidth = null,
+                videoHeight = null,
+                videoMimeType = null,
+                videoCodecs = null,
+                videoBitrate = null,
+                videoItag = null,
+                videoContentLengthBytes = null,
+            )
+        reloadCurrentItemInPlace(song, audioOnlyResource, resumePosition)
+        PlaybackErrorReporter.report(
+            originalError,
+            PlaybackErrorContext(
+                stage = "video_fallback_audio_only",
+                videoId = mediaId,
+                recovered = true,
+                song = song,
+                resource = audioOnlyResource,
+            ),
+        )
     }
 
     private fun recoverMissingCachedPlayback(
@@ -612,14 +831,14 @@ class MusicService :
                 PlaybackErrorContext(
                     stage = "player_runtime",
                     videoId = mediaId,
-                    clientName = (diagnosticResource ?: player.currentPlaybackResource)?.clientName,
-                    profileId = (diagnosticResource ?: player.currentPlaybackResource)?.profileId,
+                    clientName = (diagnosticResource ?: player.currentPlaybackResource.value)?.clientName,
+                    profileId = (diagnosticResource ?: player.currentPlaybackResource.value)?.profileId,
                     playerErrorCode = error.errorCode,
                     queueIndex = player.currentMediaItemIndex,
                     queueSize = player.mediaItemCount,
                     recovered = false,
                     song = player.currentSong.value,
-                    resource = diagnosticResource ?: player.currentPlaybackResource,
+                    resource = diagnosticResource ?: player.currentPlaybackResource.value,
                 ),
         )
         mediaId?.let(::skipCurrentAfterPlaybackError)
@@ -1049,7 +1268,7 @@ class MusicService :
                     else -> return SessionResult.RESULT_SUCCESS
                 }
             val targetSong = player.songQueue.value.getOrNull(targetIndex) ?: return SessionResult.RESULT_SUCCESS
-            if (player.hasPlaybackResource(targetSong.id)) return SessionResult.RESULT_SUCCESS
+            if (isQueueItemPlaybackReady(targetIndex, targetSong)) return SessionResult.RESULT_SUCCESS
 
             if (sessionSkipJob?.isActive != true) {
                 val sessionId = queueSessionId
@@ -1200,14 +1419,11 @@ class MusicService :
         ensureMediaSessionQueueRequestCurrent(requestId, originalQueueSessionId)
         val sessionId = resetQueueSession(seedSongId = songs[startIndex].id, queueTitle = queueTitle, finite = true)
         songs.forEach { registerQueuedSong(it.id) }
-        resources.forEach { (songId, resource) ->
-            player.rememberPlaybackResource(resource)
-        }
         player.playSongs(songs, startIndex)
 
         val items =
             songs.map { song ->
-                val resource = player.playbackResource(song.id)
+                val resource = resources[song.id]
                 if (resource != null) {
                     buildStreamMediaItem(song, resource)
                 } else {
@@ -1259,7 +1475,6 @@ class MusicService :
             val result = withQueueLoading { fetchPlaybackResource(song) }
             if (sessionId != queueSessionId) throw kotlinx.coroutines.CancellationException("Queue was replaced")
             result.resource?.let { resource ->
-                player.rememberPlaybackResource(resource)
                 prepared += song to buildStreamMediaItem(song, resource)
             }
         }
@@ -1756,6 +1971,7 @@ class MusicService :
         cleanupDiscord()
         sleepTimerController.onDestroy()
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+        unregisterSmartNetworkCallback()
         discordScope.cancel()
         serviceScope.cancel()
         mediaController?.release()
@@ -1935,7 +2151,7 @@ class MusicService :
             return
         }
 
-        val songs = player.songQueue.value
+        val songs = persistedSnapshotSongs()
         val exoPlayer = player.exoPlayerInstance
         if (songs.isEmpty() || exoPlayer == null || exoPlayer.mediaItemCount == 0) {
             Settings.shared.persistentPlaybackState = ""
@@ -1949,7 +2165,7 @@ class MusicService :
                 repeatMode = exoPlayer.repeatMode,
                 shuffleModeEnabled = exoPlayer.shuffleModeEnabled,
                 volume = exoPlayer.volume,
-                currentPosition = player.currentPosition.value,
+                currentPosition = snapshotPersistedPosition(),
                 currentMediaItemIndex = currentIndex.coerceAtMost(songs.lastIndex),
                 playbackState = exoPlayer.playbackState,
                 queueTitle = _queueTitle.value,
@@ -2003,7 +2219,6 @@ class MusicService :
 
                 recommendationSeedSongId = seed.song.id
                 registerQueuedSong(seed.song.id)
-                player.rememberPlaybackResource(seed.resource)
                 player.playQueueItems(
                     items = listOf(seed.mediaItem),
                     songs = listOf(seed.song),
@@ -2068,6 +2283,7 @@ class MusicService :
             )
         registerQueuedSong(song.id)
         player.play(song, resource)
+        scheduleSmartVideoUpgrade(song, resource)
         bootstrapRecommendationsForSession(
             sessionId = sessionId,
             seedSongId = song.id,
@@ -2100,6 +2316,7 @@ class MusicService :
                 if (sessionId != queueSessionId) return@launch
                 if (result.resource != null) {
                     player.play(song, result.resource)
+                    scheduleSmartVideoUpgrade(song, result.resource)
                     registerQueuedSong(song.id)
                     bootstrapRecommendationsForSession(
                         sessionId = sessionId,
@@ -2146,6 +2363,362 @@ class MusicService :
         }
     }
 
+    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
+        val song = player.currentSong.value ?: return
+        if (!song.isVideoSong) return
+        smartVideoUpgradeJob?.cancel()
+        manualVideoResolutionJob?.cancel()
+        val generation = player.currentPlaybackGeneration
+        val target = player.currentPlaybackTarget() ?: return
+        manualVideoResolutionJob =
+            serviceScope.launch {
+                try {
+                    val resource =
+                        withContext(Dispatchers.IO) {
+                            streamResolver.resolve(
+                                song.id,
+                                song.toContentHints().copy(videoQuality = quality),
+                                resolveAudioQuality(),
+                            )
+                        }
+                    if (player.currentSong.value?.id != song.id || player.currentPlaybackGeneration != generation) return@launch
+                    if (!resource.hasVideo) {
+                        Timber.tag(TAG).w(
+                            "manual music-video resolution unavailable songId=%s quality=%s",
+                            song.id,
+                            quality,
+                        )
+                        return@launch
+                    }
+                    if (player.replaceCurrentResource(target, song, resource)) {
+                        Settings.shared.musicVideoQuality = quality
+                        if (quality == MusicVideoQuality.SMART) scheduleSmartVideoUpgrade(song, resource)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "manual music-video resolution change failed songId=%s quality=%s", song.id, quality)
+                }
+            }
+    }
+
+    fun toggleVideoMode() {
+        when (videoModeState) {
+            is VideoModeState.Active -> {
+                startRestoreOriginalTrack()
+            }
+
+            is VideoModeState.Resolving -> {
+                return
+            }
+
+            VideoModeState.Idle -> {
+                if (player.currentSong.value?.isOfficialMusicVideo == true) startSwitchMusicVideoToTrack() else startEnterVideoMode()
+            }
+        }
+    }
+
+    private fun startSwitchMusicVideoToTrack() {
+        val video = player.currentSong.value ?: return
+        if (!video.isOfficialMusicVideo) return
+        val index = player.currentMediaItemIndex
+        if (index < 0) return
+        videoModeResolveJob?.cancel()
+        val myGeneration = ++videoModeGeneration
+        videoModeState = VideoModeState.Resolving(null)
+        videoModeResolveJob =
+            serviceScope.launch {
+                try {
+                    val trackResult = musicVideoResolver.resolveMusicTrack(video)
+                    val track =
+                        when (trackResult) {
+                            is MusicTrackResult.Found -> {
+                                trackResult.song
+                            }
+
+                            MusicTrackResult.NotFound -> {
+                                showPlaybackErrorToast(getString(R.string.music_track_not_found))
+                                return@launch
+                            }
+
+                            MusicTrackResult.Error -> {
+                                showPlaybackErrorToast(getString(R.string.music_track_lookup_failed))
+                                return@launch
+                            }
+                        }
+                    if (!isCurrentVideoModeTarget(video, index)) return@launch
+                    val resource = fetchPlaybackResource(track).resource
+                    if (resource == null) {
+                        showPlaybackErrorToast(getString(R.string.playback_unable_to_play_track))
+                        return@launch
+                    }
+                    if (!isCurrentVideoModeTarget(video, index)) return@launch
+                    val sourcePositionMs = player.currentPosition.value
+                    val mappedPositionMs = trackResult.positionMap?.mappedPosition(sourcePositionMs)
+                    val positionMs =
+                        mappedPositionMs ?: sourcePositionMs
+                    logCounterpartPositionMapping(
+                        direction = "video_to_track",
+                        source = trackResult.source,
+                        sourceVideoId = video.id,
+                        targetVideoId = track.id,
+                        sourcePositionMs = sourcePositionMs,
+                        targetPositionMs = positionMs,
+                        mapped = mappedPositionMs != null,
+                        segmentCount = trackResult.positionMap?.segments?.size ?: 0,
+                    )
+                    player.replaceQueueItem(index, buildStreamMediaItem(track, resource), track)
+                    reloadCurrentItemAt(index, clampToDuration(track, positionMs))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "switch music video to track failed videoId=%s", video.id)
+                    showPlaybackErrorToast(getString(R.string.playback_unable_to_play_track))
+                } finally {
+                    if (myGeneration == videoModeGeneration && videoModeState is VideoModeState.Resolving) {
+                        videoModeState = VideoModeState.Idle
+                    }
+                }
+            }
+    }
+
+    private fun clampToDuration(
+        song: SongItem,
+        positionMs: Long,
+    ): Long {
+        val durationMs = song.duration?.times(1000L)?.takeIf { it > 0 } ?: return positionMs
+        return if (positionMs < durationMs) positionMs else 0L
+    }
+
+    private fun startEnterVideoMode() {
+        val song = player.currentSong.value ?: return
+        if (!song.canSwitchToMusicVideo) return
+        val index = player.currentMediaItemIndex
+        if (index < 0) return
+        val originalResource = player.currentPlaybackResource.value ?: return
+
+        videoModeResolveJob?.cancel()
+        val myGeneration = ++videoModeGeneration
+        videoModeState = VideoModeState.Resolving(null)
+        videoModeResolveJob =
+            serviceScope.launch {
+                try {
+                    val videoResult = resolveMusicVideoOrNull(song) ?: return@launch
+                    val videoId = videoResult.videoId
+                    if (!isCurrentVideoModeTarget(song, index)) return@launch
+                    val mvSong = song.copy(id = videoId, musicVideoType = MUSIC_VIDEO_TYPE_OMV, playlistSetVideoId = null)
+                    val resource = fetchPlaybackResource(mvSong).resource
+                    if (resource == null || resource.hasVideo != true) {
+                        showPlaybackErrorToast(getString(R.string.music_video_unavailable))
+                        return@launch
+                    }
+                    if (!isCurrentVideoModeTarget(song, index)) return@launch
+                    val sourcePositionMs = player.currentPosition.value
+                    val mappedPositionMs = videoResult.positionMap?.mappedPosition(sourcePositionMs)
+                    val positionMs = mappedPositionMs ?: sourcePositionMs
+                    logCounterpartPositionMapping(
+                        direction = "track_to_video",
+                        source = videoResult.source,
+                        sourceVideoId = song.id,
+                        targetVideoId = videoId,
+                        sourcePositionMs = sourcePositionMs,
+                        targetPositionMs = positionMs,
+                        mapped = mappedPositionMs != null,
+                        segmentCount = videoResult.positionMap?.segments?.size ?: 0,
+                    )
+                    player.replaceQueueItem(index, buildStreamMediaItem(mvSong, resource), mvSong)
+                    reloadCurrentItemAt(index, positionMs)
+                    videoModeState =
+                        VideoModeState.Active(
+                            context =
+                                VideoModeContext(
+                                    originalSong = song,
+                                    originalResource = originalResource,
+                                    mvSongId = videoId,
+                                    trackToVideoPositionMap = videoResult.positionMap,
+                                ),
+                        )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "enter video mode failed songId=%s", song.id)
+                    showPlaybackErrorToast(getString(R.string.music_video_unavailable))
+                } finally {
+                    if (myGeneration == videoModeGeneration && videoModeState is VideoModeState.Resolving) {
+                        videoModeState = VideoModeState.Idle
+                    }
+                }
+            }
+    }
+
+    private suspend fun resolveMusicVideoOrNull(song: SongItem): MusicVideoResult.Found? =
+        when (val result = musicVideoResolver.resolveMusicVideo(song)) {
+            is MusicVideoResult.Found -> {
+                result
+            }
+
+            MusicVideoResult.NotFound -> {
+                showPlaybackErrorToast(getString(R.string.music_video_not_found))
+                null
+            }
+
+            MusicVideoResult.Error -> {
+                showPlaybackErrorToast(getString(R.string.music_video_lookup_failed))
+                null
+            }
+        }
+
+    private fun isCurrentVideoModeTarget(
+        song: SongItem,
+        index: Int,
+    ): Boolean = player.currentSong.value?.id == song.id && player.currentMediaItemIndex == index
+
+    private fun logCounterpartPositionMapping(
+        direction: String,
+        source: CounterpartResolutionSource,
+        sourceVideoId: String,
+        targetVideoId: String,
+        sourcePositionMs: Long,
+        targetPositionMs: Long,
+        mapped: Boolean,
+        segmentCount: Int,
+    ) {
+        Timber.tag(TAG).i(
+            "counterpart switch direction=%s source=%s from=%s to=%s sourcePositionMs=%d targetPositionMs=%d mapped=%s segments=%d",
+            direction,
+            source,
+            sourceVideoId,
+            targetVideoId,
+            sourcePositionMs,
+            targetPositionMs,
+            mapped,
+            segmentCount,
+        )
+    }
+
+    private fun startRestoreOriginalTrack(showFailureToast: Boolean = true) {
+        val active = videoModeState as? VideoModeState.Active ?: return
+        if (player.songQueue.value.none { it.id == active.context.mvSongId }) {
+            videoModeState = VideoModeState.Idle
+            return
+        }
+        videoModeResolveJob?.cancel()
+        val myGeneration = ++videoModeGeneration
+        videoModeState = VideoModeState.Resolving(active.context)
+        videoModeResolveJob =
+            serviceScope.launch {
+                try {
+                    val resource =
+                        fetchPlaybackResource(active.context.originalSong).resource
+                            ?: active.context.originalResource
+                    if (
+                        !replaceVideoModeQueueItem(
+                            active.context,
+                            active.context.originalSong,
+                            resource,
+                            player.currentPosition.value,
+                        )
+                    ) {
+                        return@launch
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "restore original track failed videoId=%s", active.context.mvSongId)
+                    if (showFailureToast) {
+                        showPlaybackErrorToast(getString(R.string.playback_unable_to_play_track))
+                    }
+                } finally {
+                    if (myGeneration == videoModeGeneration && videoModeState is VideoModeState.Resolving) {
+                        videoModeState = VideoModeState.Idle
+                    }
+                }
+            }
+    }
+
+    private fun replaceVideoModeQueueItem(
+        context: VideoModeContext,
+        song: SongItem,
+        resource: PlaybackResource,
+        positionMs: Long,
+    ): Boolean {
+        val index = player.songQueue.value.indexOfFirst { it.id == context.mvSongId }
+        if (index < 0) return false
+        player.replaceQueueItem(index, buildStreamMediaItem(song, resource), song)
+        val mappedPosition = context.trackToVideoPositionMap?.reversed()?.mapPosition(positionMs) ?: positionMs
+        reloadCurrentItemAt(index, clampToOriginalTrack(context, mappedPosition))
+        scheduleSmartVideoUpgrade(song, resource)
+        return true
+    }
+
+    private fun clampToOriginalTrack(
+        context: VideoModeContext,
+        positionMs: Long,
+    ): Long {
+        val durationMs =
+            context.originalSong.duration
+                ?.times(1000L)
+                ?.takeIf { it > 0 }
+        if (durationMs == null || positionMs < durationMs) return positionMs
+        // The music video ran past the end of the audio track, so restart the track instead
+        // of seeking beyond its duration, which would end the item immediately.
+        return 0L
+    }
+
+    private fun reloadCurrentItemAt(
+        index: Int,
+        positionMs: Long,
+    ) {
+        if (player.currentMediaItemIndex != index) return
+        player.skipToQueueItem(index)
+        player.exoPlayerInstance?.prepare()
+        player.seekTo(positionMs.coerceAtLeast(0L))
+        if (player.exoPlayerInstance?.playWhenReady == true) player.resume()
+    }
+
+    /**
+     * Reloads the current queue item with a replacement stream while preserving the rest of the
+     * queue. Falls back to [ExoMusicPlayer.play] for single-item queues; if the queue is out of
+     * sync with the player, aborts so the failed item can follow the normal error path.
+     */
+    private fun reloadCurrentItemInPlace(
+        song: SongItem,
+        resource: PlaybackResource,
+        positionMs: Long,
+    ) {
+        val index = player.currentMediaItemIndex
+        if (player.songQueue.value.size <= 1) {
+            val shouldResume = player.exoPlayerInstance?.playWhenReady == true
+            player.play(song, resource, positionMs)
+            if (!shouldResume) player.pause()
+            return
+        }
+        if (player.songQueue.value
+                .getOrNull(index)
+                ?.id != song.id
+        ) {
+            return
+        }
+        player.replaceQueueItem(index, buildStreamMediaItem(song, resource), song)
+        reloadCurrentItemAt(index, positionMs)
+    }
+
+    private fun handleVideoModeMediaTransition(mediaId: String?) {
+        val active = videoModeState as? VideoModeState.Active ?: return
+        if (mediaId == active.context.mvSongId) return
+        serviceScope.launch { startRestoreOriginalTrack(showFailureToast = false) }
+    }
+
+    private fun clearVideoMode() {
+        videoModeResolveJob?.cancel()
+        videoModeResolveJob = null
+        videoModeState = VideoModeState.Idle
+    }
+
+    private fun persistedSnapshotSongs(): List<SongItem> = player.songQueue.value
+
+    private fun snapshotPersistedPosition(): Long = player.currentPosition.value
+
     fun playQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,
@@ -2189,7 +2762,7 @@ class MusicService :
                 finite = !expandable,
                 recommendationSource = if (transientMix) QUEUE_SOURCE_AUTO_MIX else QUEUE_SOURCE_RECOMMENDED,
             )
-        val showPendingPlayback = player.currentSong.value == null || player.currentPlaybackResource == null
+        val showPendingPlayback = player.currentSong.value == null || player.currentPlaybackResource.value == null
         if (showPendingPlayback) {
             player.showPendingPlayback(playableSongs, adjustedStartIndex)
         }
@@ -2209,7 +2782,6 @@ class MusicService :
                 if (sessionId != queueSessionId) return@launch
 
                 recommendationSeedSongId = seed.song.id
-                player.rememberPlaybackResource(seed.resource)
                 val queueItems =
                     buildQueueInSourceOrder(
                         sourceItems = playableSongs,
@@ -2621,11 +3193,14 @@ class MusicService :
                         exoPlayer.currentMediaItemIndex,
                         exoPlayer.mediaItemCount,
                     )
+                    handleVideoModeMediaTransition(mediaItem?.mediaId)
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         player.currentSong.value?.let(scrobbleManager::onPlaybackInstanceStart)
                     }
                     playbackCacheJob?.cancel()
                     val mediaId = mediaItem?.mediaId ?: return
+                    manualVideoResolutionJob?.cancel()
+                    smartVideoUpgradeJob?.cancel()
                     val sessionId = queueSessionId
                     serviceScope.launch {
                         delay(100.milliseconds)
@@ -2649,6 +3224,8 @@ class MusicService :
                         exoPlayer.playWhenReady,
                     )
                     if (playbackState == Player.STATE_ENDED) {
+                        manualVideoResolutionJob?.cancel()
+                        smartVideoUpgradeJob?.cancel()
                         serviceScope.launch {
                             player.currentSong.value?.takeIf { it.isPodcastEpisode() }?.let {
                                 PodcastLibrary.updatePlaybackPosition(database, it, null)
@@ -2785,7 +3362,7 @@ class MusicService :
         var playbackUrl: String? = null
         try {
             playbackUrl =
-                player.currentPlaybackResource
+                player.currentPlaybackResource.value
                     ?.takeIf { it.videoId == mediaId }
                     ?.playbackTrackingUrl
                     ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(mediaId)
@@ -2882,6 +3459,148 @@ class MusicService :
         return now
     }
 
+    private var smartVideoUpgradeJob: Job? = null
+    private var manualVideoResolutionJob: Job? = null
+    private var smartNetworkCallbackRegistered = false
+    private val smartNetworkCallback =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) = requestSmartVideoReevaluation()
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: NetworkCapabilities,
+            ) = requestSmartVideoReevaluation()
+
+            override fun onLost(network: android.net.Network) = requestSmartVideoReevaluation()
+        }
+
+    private fun registerSmartNetworkCallback() {
+        runCatching {
+            connectivityManager.registerDefaultNetworkCallback(smartNetworkCallback)
+            smartNetworkCallbackRegistered = true
+        }.onFailure { error ->
+            Timber.tag(TAG).d(error, "Smart music-video network monitoring unavailable")
+        }
+    }
+
+    private fun unregisterSmartNetworkCallback() {
+        if (!smartNetworkCallbackRegistered) return
+        runCatching { connectivityManager.unregisterNetworkCallback(smartNetworkCallback) }
+        smartNetworkCallbackRegistered = false
+    }
+
+    private fun requestSmartVideoReevaluation() {
+        serviceScope.launch {
+            if (!::player.isInitialized) return@launch
+            if (!isSmartVideoUpgradeAllowed()) {
+                smartVideoUpgradeJob?.cancel()
+                return@launch
+            }
+            if (smartVideoUpgradeJob?.isActive == true) return@launch
+            val song = player.currentSong.value ?: return@launch
+            val resource = player.currentPlaybackResource.value ?: return@launch
+            scheduleSmartVideoUpgrade(song, resource)
+        }
+    }
+
+    private fun isCurrentVideoTarget(songId: String): Boolean =
+        player.currentSong.value?.id == songId ||
+            (videoModeState as? VideoModeState.Active)?.context?.mvSongId == songId
+
+    private fun scheduleSmartVideoUpgrade(
+        song: SongItem,
+        initial: PlaybackResource,
+    ) {
+        smartVideoUpgradeJob?.cancel()
+        if (!isCurrentVideoTarget(song.id)) return
+        if (Settings.shared.musicVideoQuality != MusicVideoQuality.SMART || !initial.hasVideo) return
+        if (!isSmartVideoUpgradeAllowed()) return
+        val generation = player.currentPlaybackGeneration
+        val target = player.currentPlaybackTarget() ?: return
+        smartVideoUpgradeJob =
+            serviceScope.launch(Dispatchers.IO) {
+                try {
+                    val hints = song.toContentHints().copy(videoQuality = MusicVideoQuality.AUTO)
+                    val upgraded = streamResolver.resolve(song.id, hints, resolveAudioQuality())
+                    if (!upgraded.hasVideo || (upgraded.videoHeight ?: 0) <= (initial.videoHeight ?: 0)) return@launch
+                    if (upgraded.videoContentLengthBytes?.takeIf { it > 0L } == null) return@launch
+                    if (!canRetainSmartUpgrade(upgraded)) return@launch
+                    if (!canDecodeSmartUpgrade(upgraded)) return@launch
+                    player.prebufferVideo(upgraded) {
+                        Settings.shared.musicVideoQuality == MusicVideoQuality.SMART &&
+                            isCurrentVideoTarget(song.id) &&
+                            player.currentPlaybackGeneration == generation &&
+                            player.videoViewerActive &&
+                            isSmartVideoUpgradeAllowed()
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (Settings.shared.musicVideoQuality != MusicVideoQuality.SMART) return@withContext
+                        if (!isCurrentVideoTarget(song.id) || player.currentPlaybackGeneration != generation) return@withContext
+                        if (!player.videoViewerActive || !isSmartVideoUpgradeAllowed()) return@withContext
+                        player.replaceCurrentResource(target, song, upgraded)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).d(e, "Smart music-video upgrade unavailable songId=%s", song.id)
+                }
+            }
+    }
+
+    fun setVideoViewerActive(active: Boolean) {
+        player.setVideoViewerActive(active)
+        if (!active) {
+            smartVideoUpgradeJob?.cancel()
+            return
+        }
+        val song = player.currentSong.value ?: return
+        val resource = player.currentPlaybackResource.value ?: return
+        scheduleSmartVideoUpgrade(song, resource)
+    }
+
+    private fun isSmartVideoUpgradeAllowed(): Boolean {
+        if (!player.videoViewerActive) return false
+        if (Settings.shared.maxSongCacheSize == 0) return false
+        val power = getSystemService(PowerManager::class.java)
+        if (power?.isPowerSaveMode == true) return false
+        val activityManager = getSystemService(ActivityManager::class.java)
+        if (activityManager?.isLowRamDevice == true) return false
+        val capabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    private fun canRetainSmartUpgrade(resource: PlaybackResource): Boolean {
+        val contentLength = resource.videoContentLengthBytes?.takeIf { it > 0L } ?: return false
+        val configuredLimitMb = Settings.shared.maxSongCacheSize
+        if (configuredLimitMb == 0) return false
+        val configuredLimitBytes =
+            if (configuredLimitMb == -1) Long.MAX_VALUE else configuredLimitMb * 1024L * 1024L
+        val startupLimitBytes =
+            if (playbackCacheLimitAtStartup > 0) {
+                playbackCacheLimitAtStartup * 1024L * 1024L
+            } else {
+                Long.MAX_VALUE
+            }
+        return contentLength <= minOf(configuredLimitBytes, startupLimitBytes)
+    }
+
+    private fun canDecodeSmartUpgrade(resource: PlaybackResource): Boolean {
+        val mimeType = resource.videoMimeType ?: return false
+        val width = resource.videoWidth ?: return false
+        val height = resource.videoHeight ?: return false
+        val mediaFormat =
+            MediaFormat.createVideoFormat(mimeType, width, height).apply {
+                resource.videoBitrate?.takeIf { it > 0 }?.let { setInteger(MediaFormat.KEY_BIT_RATE, it) }
+            }
+        return MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { codecInfo ->
+            if (codecInfo.isEncoder || mimeType !in codecInfo.supportedTypes) return@any false
+            if (height > 720 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !codecInfo.isHardwareAccelerated) return@any false
+            runCatching { codecInfo.getCapabilitiesForType(mimeType).isFormatSupported(mediaFormat) }.getOrDefault(false)
+        }
+    }
+
     private fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =
         try {
             com.metrolist.shared.youtube.playback.AudioQuality.valueOf(
@@ -2918,9 +3637,12 @@ class MusicService :
         endOfQueueRecoveryJob?.cancel()
         sessionSkipJob?.cancel()
         playbackCacheJob?.cancel()
+        manualVideoResolutionJob?.cancel()
+        smartVideoUpgradeJob?.cancel()
 
         queueSessionId += 1
         lastReadyMediaId = null
+        clearVideoMode()
         recommendationSeedSongId = seedSongId
         recommendationPool = emptyList()
         recommendationCursor = 0
@@ -2929,6 +3651,7 @@ class MusicService :
         isFiniteQueue = finite
         recommendationQueueSource = recommendationSource
         queuedSongIds.clear()
+        acceptedVideoFallbackSongIds.clear()
         queueLoadingGeneration += 1
         queueLoadingCount = 0
         _isQueueLoading.value = false
@@ -3341,18 +4064,7 @@ class MusicService :
     private fun buildStreamMediaItem(
         song: SongItem,
         resource: PlaybackResource,
-    ): MediaItem =
-        MediaItem
-            .Builder()
-            .setMediaId(song.id)
-            .setUri(
-                if (resource.url.startsWith("file:")) {
-                    resource.url
-                } else {
-                    "metrolist://${resource.videoId}"
-                },
-            ).setMediaMetadata(song.toPlatformMediaMetadata(player.effectiveArtworkUrl.value ?: song.thumbnail))
-            .build()
+    ): MediaItem = player.buildMediaItem(song, resource, player.effectiveArtworkUrl.value ?: song.thumbnail)
 
     private fun buildQueuePlaceholderMediaItem(song: SongItem): MediaItem =
         MediaItem
@@ -3373,7 +4085,13 @@ class MusicService :
             queuedSongIds.remove(song.id)
             return false
         }
-        if (player.hasPlaybackResource(song.id)) return true
+        val existingResource = player.playbackResourceAt(index)
+        if (existingResource != null && isPlaybackResourceAccepted(song, existingResource)) {
+            if (!isQueueItemPlaybackReady(index, song)) {
+                player.replaceQueueItem(index, buildStreamMediaItem(song, existingResource), song)
+            }
+            return true
+        }
 
         val result = withQueueLoading { fetchPlaybackResource(song) }
         val resource = result.resource
@@ -3413,9 +4131,52 @@ class MusicService :
             return false
         }
 
-        player.rememberPlaybackResource(resource)
+        if (song.isVideoSong) {
+            if (resource.hasVideo == true) {
+                acceptedVideoFallbackSongIds.remove(song.id)
+            } else {
+                acceptedVideoFallbackSongIds.add(song.id)
+            }
+        }
         player.replaceQueueItem(index, buildStreamMediaItem(song, resource), song)
+        if (index == player.currentMediaItemIndex) scheduleSmartVideoUpgrade(song, resource)
         return true
+    }
+
+    private fun isPlaybackResourceAccepted(
+        song: SongItem,
+        resource: PlaybackResource,
+    ): Boolean =
+        !song.isVideoSong ||
+            resource.hasVideo == true ||
+            song.id in acceptedVideoFallbackSongIds
+
+    private fun isQueueItemPlaybackReady(
+        index: Int,
+        song: SongItem,
+    ): Boolean {
+        val resource = player.playbackResourceAt(index) ?: return false
+        val resourceKey =
+            playbackResourceKey(
+                player
+                    .getMediaItemAt(index)
+                    ?.localConfiguration
+                    ?.uri
+                    ?.toString(),
+            ) ?: return false
+        return playbackMediaItemIsReady(
+            currentUri =
+                player
+                    .getMediaItemAt(index)
+                    ?.localConfiguration
+                    ?.uri
+                    ?.toString(),
+            resourceKey = resourceKey,
+            resourceHasVideo = resource.hasVideo == true,
+            videoItag = resource.videoItag,
+            songRequiresVideo = song.isVideoSong,
+            videoFallbackAccepted = song.id in acceptedVideoFallbackSongIds,
+        )
     }
 
     private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
@@ -3459,7 +4220,7 @@ class MusicService :
 
                 val playbackClientOverrideId =
                     Settings.shared.devtoolsPlaybackClient.takeIf { PlaybackClientCatalog.find(it) != null }
-                if (playbackClientOverrideId == null) {
+                if (playbackClientOverrideId == null && !hints.wantVideo) {
                     audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
                         return@withContext PlaybackFetchResult(resource = cachedResource)
                     }
@@ -3497,6 +4258,11 @@ class MusicService :
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (hints.wantVideo) {
+                    audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
+                        return@withContext PlaybackFetchResult(resource = cachedResource)
+                    }
+                }
                 val reason = reasonFromThrowable(e)
                 Timber.tag(TAG).w(
                     e,
@@ -3521,6 +4287,7 @@ class MusicService :
         if (
             resource.profileId == "cached-audio" ||
             resource.isSabr ||
+            resource.hasVideo ||
             PlaybackClientCatalog.find(Settings.shared.devtoolsPlaybackClient) != null
         ) {
             return
@@ -3531,7 +4298,7 @@ class MusicService :
     private fun scheduleCurrentSongCache(mediaId: String) {
         playbackCacheJob?.cancel()
         val song = player.currentSong.value?.takeIf { it.id == mediaId } ?: return
-        val resource = player.playbackResource(mediaId) ?: return
+        val resource = player.playbackResourceAt(player.currentMediaItemIndex) ?: return
         playbackCacheJob =
             serviceScope.launch {
                 delay(PLAYBACK_CACHE_DELAY_MS.milliseconds)
@@ -3553,12 +4320,7 @@ class MusicService :
     }
 
     private fun showPlaybackErrorToast(reason: String) {
-        Toast
-            .makeText(
-                applicationContext,
-                getString(R.string.playback_error_message, reason),
-                Toast.LENGTH_LONG,
-            ).show()
+        PlaybackSnackbarEvents.emit(getString(R.string.playback_error_message, reason))
     }
 
     private fun reasonFromThrowable(error: Throwable): String =

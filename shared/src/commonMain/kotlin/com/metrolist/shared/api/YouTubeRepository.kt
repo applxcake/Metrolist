@@ -8,6 +8,8 @@ import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.CreatePlaylistResponse
 import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
@@ -3563,6 +3565,24 @@ class YouTubeRepository(
             emptyList()
         }
 
+    suspend fun getMusicVideoCounterpart(
+        videoId: String,
+        params: String? = null,
+    ): MusicVideoCounterpart? {
+        val response =
+            innerTube
+                .next(
+                    YouTubeClient.WEB_REMIX,
+                    videoId = videoId,
+                    params = params,
+                ).body<JsonObject>()
+        return parseMusicVideoCounterpart(response, videoId).also { counterpart ->
+            if (counterpart == null) {
+                YtLogger.d(TAG, "No authoritative music video counterpart in /next response for videoId=$videoId")
+            }
+        }
+    }
+
     suspend fun startArtistRadio(channelId: String): List<SongItem> =
         try {
             val response =
@@ -3727,7 +3747,15 @@ class YouTubeRepository(
     }
 
     private fun parsePlaylistPanelItem(item: JsonObject): SongItem? {
-        val renderer = item["playlistPanelVideoRenderer"]?.jsonObject ?: return null
+        val renderer =
+            item["playlistPanelVideoRenderer"]?.jsonObject
+                ?: item["playlistPanelVideoWrapperRenderer"]
+                    ?.jsonObject
+                    ?.get("primaryRenderer")
+                    ?.jsonObject
+                    ?.get("playlistPanelVideoRenderer")
+                    ?.jsonObject
+                ?: return null
         val videoId = renderer["videoId"]?.jsonPrimitive?.contentOrNull ?: return null
         val title =
             renderer["title"]

@@ -558,6 +558,11 @@ class InnerTubeExtractor(
             val allFormats =
                 (streamingData.formats ?: emptyList()) +
                     streamingData.adaptiveFormats
+            val availableVideoHeights =
+                allFormats
+                    .mapNotNull { format -> format.height?.takeIf { format.width != null && it > 0 } }
+                    .distinct()
+                    .sorted()
 
             val isLive = response.videoDetails?.isLiveContent == true
 
@@ -700,7 +705,7 @@ class InnerTubeExtractor(
             val wantVideo = hints.wantVideo
             val directVideoFormats =
                 if (wantVideo) allFormats.filter { it.width != null && !it.url.isNullOrBlank() } else emptyList()
-            val directFastPathVideo = selectBestVideoFormat(directVideoFormats)
+            val directFastPathVideo = selectBestVideoFormat(directVideoFormats, quality = hints.videoQuality)
             if (directFastPathCandidate != null && (!wantVideo || directFastPathVideo != null)) {
                 val directUrl = directFastPathCandidate.url.orEmpty().withPoToken(result.streamingDataPoToken)
                 val directVideoUrl = directFastPathVideo?.url?.withPoToken(result.streamingDataPoToken)
@@ -745,6 +750,7 @@ class InnerTubeExtractor(
                         videoBitrate = directFastPathVideo?.bitrate,
                         videoItag = directFastPathVideo?.itag,
                         videoContentLengthBytes = directFastPathVideo?.contentLength,
+                        availableVideoHeights = availableVideoHeights,
                     )
                 }
             }
@@ -767,7 +773,7 @@ class InnerTubeExtractor(
                     formats = formatsForCipher,
                 )
             val rawVideoFormats = if (hints.wantVideo) allFormats.filter { it.width != null } else emptyList()
-            val preferredRawVideoFormat = selectBestVideoFormat(rawVideoFormats, requireUrl = false)
+            val preferredRawVideoFormat = selectBestVideoFormat(rawVideoFormats, requireUrl = false, quality = hints.videoQuality)
             val processedVideoFormat =
                 if (preferredRawVideoFormat != null) {
                     cipherService
@@ -875,6 +881,7 @@ class InnerTubeExtractor(
                 videoBitrate = processedVideoFormat?.bitrate,
                 videoItag = processedVideoFormat?.itag,
                 videoContentLengthBytes = processedVideoFormat?.contentLength,
+                availableVideoHeights = availableVideoHeights,
             )
         }
 

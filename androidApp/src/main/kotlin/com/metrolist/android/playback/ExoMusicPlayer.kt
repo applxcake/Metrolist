@@ -18,6 +18,10 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheKeyFactory
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -47,9 +51,15 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -95,6 +105,26 @@ internal fun crossfadeProgress(
     outgoingMediaProgress: Float,
 ): Float = maxOf(wallClockProgress, outgoingMediaProgress).coerceIn(0f, 1f)
 
+internal fun shouldCacheVideoRequest(
+    uriScheme: String?,
+    configuredCacheLimitMb: Int,
+    currentCacheLimitMb: Int,
+): Boolean =
+    uriScheme == "metrolistvideo" &&
+        configuredCacheLimitMb != 0 &&
+        currentCacheLimitMb == configuredCacheLimitMb
+
+internal fun playbackTargetMatches(
+    expected: ExoMusicPlayer.PlaybackTarget,
+    actualIndex: Int,
+    actualResourceKey: String?,
+    songIdAtIndex: String?,
+    expectedSongId: String,
+): Boolean =
+    actualIndex == expected.index &&
+        actualResourceKey == expected.resourceKey &&
+        songIdAtIndex == expectedSongId
+
 @OptIn(ExperimentalSabrApi::class)
 @UnstableApi
 class ExoMusicPlayer {
@@ -103,6 +133,9 @@ class ExoMusicPlayer {
         private const val MIN_RANGE_CHUNK_SIZE_BYTES = 256L * 1024L
         private const val CROSSFADE_PREPARATION_LEAD_MS = 3_000L
         private const val CROSSFADE_SYNC_TOLERANCE_MS = 40L
+        private const val INITIAL_STALL_TIMEOUT_MS = 15_000L
+        private const val VIDEO_STALL_TIMEOUT_MS = 12_000L
+        internal fun videoCacheKey(videoId: String, itag: Int?): String = "music-video:$videoId:${itag ?: "unknown"}"
     }
 
     data class StreamFailure(
@@ -113,10 +146,20 @@ class ExoMusicPlayer {
         val urlHost: String?,
         val rangeHeader: String?,
         val playbackGeneration: Long,
+        val playbackTarget: PlaybackTarget?,
         val error: PlaybackException? = null,
     )
 
+    data class PlaybackTarget(
+        val index: Int,
+        val resourceKey: String,
+    )
+
     private var exoPlayer: ExoPlayer? = null
+    private var cacheDataSourceFactory: CacheDataSource.Factory? = null
+    private var playbackCache: SimpleCache? = null
+    private var smartVideoCacheKey: String? = null
+    private val smartPrebufferMutex = Mutex()
     private var outgoingCrossfadePlayer: ExoPlayer? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -148,9 +191,10 @@ class ExoMusicPlayer {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
-    private var currentResource: PlaybackResource? = null
-    val currentPlaybackResource: PlaybackResource? get() = currentResource
-    private val resourcesByVideoId = ConcurrentHashMap<String, PlaybackResource>()
+    private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
+    val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
+    private val resourcesByKey = ConcurrentHashMap<String, PlaybackResource>()
+    private val nextResourceKey = AtomicLong()
     private val knownSongsByVideoId = ConcurrentHashMap<String, SongItem>()
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
@@ -161,10 +205,11 @@ class ExoMusicPlayer {
     private var sleepTimerGain = 1f
     private var playbackGeneration = 0L
     private var isVideoViewerActive = false
+    val videoViewerActive: Boolean get() = isVideoViewerActive
     val currentPlaybackGeneration: Long get() = playbackGeneration
-    private var initialBufferRecoveryJob: Job? = null
+    private var bufferRecoveryJob: Job? = null
     private var crossfadeJob: Job? = null
-    private var crossfadeStartedForMediaId: String? = null
+    private var crossfadeStartedForResourceKey: String? = null
     private var crossfadeGeneration = 0L
     private var activeCrossfadeGeneration = 0L
     private var activeCrossfadeIncomingIndex = -1
@@ -182,7 +227,11 @@ class ExoMusicPlayer {
     var onPlaybackStatsReady: ((eventTime: AnalyticsListener.EventTime, playbackStats: PlaybackStats) -> Unit)? = null
     private var playbackStatsListener: PlaybackStatsListener? = null
 
-    fun initialize(context: Context) {
+    fun initialize(
+        context: Context,
+        cache: SimpleCache,
+        configuredCacheLimitMb: Int,
+    ) {
         if (exoPlayer != null) return
 
         val defaultHttpDataSourceFactory =
@@ -200,9 +249,9 @@ class ExoMusicPlayer {
             }
 
         val resourceProvider: (android.net.Uri) -> PlaybackResource? = { uri ->
-            val videoId = uri.host
-            if (uri.scheme == "metrolist" && !videoId.isNullOrBlank()) {
-                resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
+            val resourceKey = uri.pathSegments.firstOrNull()
+            if ((uri.scheme == "metrolist" || uri.scheme == "metrolistvideo") && uri.host == "resource" && !resourceKey.isNullOrBlank()) {
+                resourcesByKey[resourceKey]
             } else {
                 null
             }
@@ -212,6 +261,7 @@ class ExoMusicPlayer {
             ResolvingDataSource.Factory(
                 DefaultDataSource.Factory(context, httpDataSourceFactory),
             ) { dataSpec ->
+                val isVideoRequest = dataSpec.uri.scheme == "metrolistvideo"
                 val res = resourceProvider(dataSpec.uri)
                 if (res != null) {
                     val requestHeaders = linkedMapOf<String, String>()
@@ -223,7 +273,8 @@ class ExoMusicPlayer {
                         res.rangeChunkSizeBytes
                             .coerceAtLeast(MIN_RANGE_CHUNK_SIZE_BYTES)
                     val shouldUseBoundedRange = res.requireBoundedRange
-                    val contentLength = res.contentLengthBytes
+                    val contentLength =
+                        if (isVideoRequest) res.videoContentLengthBytes else res.contentLengthBytes
                     if (shouldUseBoundedRange) {
                         val requestedEnd =
                             if (contentLength != null && contentLength > 0L) {
@@ -248,7 +299,7 @@ class ExoMusicPlayer {
 
                     dataSpec
                         .buildUpon()
-                        .setUri(res.url)
+                        .setUri(if (isVideoRequest) res.videoUrl.orEmpty() else res.url)
                         .setHttpRequestHeaders(requestHeaders)
                         .build()
                 } else {
@@ -256,9 +307,36 @@ class ExoMusicPlayer {
                 }
             }
 
+        val cacheKeyFactory =
+            CacheKeyFactory { dataSpec ->
+                if (dataSpec.uri.scheme == "metrolistvideo") {
+                    resourceProvider(dataSpec.uri)?.let { resource ->
+                        videoCacheKey(resource.videoId, resource.videoItag)
+                    } ?: dataSpec.uri.toString()
+                } else {
+                    dataSpec.key ?: dataSpec.uri.toString()
+                }
+            }
+        val directPlaybackDataSourceFactory =
+            CacheDataSource
+                .Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(resolvingDataSourceFactory)
+                .setCacheKeyFactory(cacheKeyFactory)
+                .setCacheWriteDataSinkFactory(null)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        cacheDataSourceFactory =
+            CacheDataSource
+                .Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(resolvingDataSourceFactory)
+                .setCacheKeyFactory(cacheKeyFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        playbackCache = cache
         val playbackDataSourceFactory =
             PlaybackDataSource.Factory(
-                directFactory = resolvingDataSourceFactory,
+                directFactory = directPlaybackDataSourceFactory,
+                cachedVideoFactory = requireNotNull(cacheDataSourceFactory),
                 sabrFactory =
                     SabrDataSource.Factory(
                         resourceProvider = resourceProvider,
@@ -271,19 +349,28 @@ class ExoMusicPlayer {
                         },
                     ),
                 shouldUseSabr = { uri -> resourceProvider(uri)?.isSabr == true },
+                shouldCacheVideo = { uri ->
+                    shouldCacheVideoRequest(
+                        uriScheme = uri.scheme,
+                        configuredCacheLimitMb = configuredCacheLimitMb,
+                        currentCacheLimitMb = Settings.shared.maxSongCacheSize,
+                    )
+                },
             )
 
+        val mediaSourceFactory = DefaultMediaSourceFactory(playbackDataSourceFactory)
+        val videoAwareMediaSourceFactory =
+            VideoAwareMediaSourceFactory(mediaSourceFactory, resourcesByKey::get)
         val audioAttributes =
             AudioAttributes
                 .Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .setUsage(C.USAGE_MEDIA)
                 .build()
-        val mediaSourceFactory = DefaultMediaSourceFactory(playbackDataSourceFactory)
         val loadControl =
             DefaultLoadControl
                 .Builder()
-                .setBufferDurationsMs(60_000, 180_000, 1_500, 5_000)
+                .setBufferDurationsMs(60_000, 180_000, 3_000, 8_000)
                 .build()
 
         exoPlayer =
@@ -294,7 +381,7 @@ class ExoMusicPlayer {
                         setEnableDecoderFallback(true)
                     },
                 ).setAudioAttributes(audioAttributes, true)
-                .setMediaSourceFactory(mediaSourceFactory)
+                .setMediaSourceFactory(videoAwareMediaSourceFactory)
                 .setLoadControl(loadControl)
                 .build()
                 .apply {
@@ -309,7 +396,7 @@ class ExoMusicPlayer {
 
                             override fun onPlaybackStateChanged(playbackState: Int) {
                                 _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
-                                updateInitialBufferRecovery(playbackState)
+                                updateBufferRecovery(playbackState)
                                 when (playbackState) {
                                     Player.STATE_ENDED -> {
                                         _onEOF.tryEmit(Unit)
@@ -328,7 +415,7 @@ class ExoMusicPlayer {
                                 reason: Int,
                             ) {
                                 _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
-                                updateInitialBufferRecovery(playbackState)
+                                updateBufferRecovery(playbackState)
                             }
 
                             override fun onPositionDiscontinuity(
@@ -347,15 +434,18 @@ class ExoMusicPlayer {
                                 Timber.tag(TAG).w(error, "player error code=%d message=%s", error.errorCode, error.message)
                                 var handledByStreamRefresh = false
                                 if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
-                                    val cause = error.cause as? HttpDataSource.InvalidResponseCodeException
+                                    val cause =
+                                        generateSequence<Throwable>(error) { current ->
+                                            current.cause?.takeUnless { it === current }
+                                        }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                                            .firstOrNull()
                                     if (cause != null &&
                                         (cause.responseCode == 403 || cause.responseCode == 410 || cause.responseCode == 416)
                                     ) {
                                         val mediaId = exoPlayer?.currentMediaItem?.mediaId
                                         val activeResource =
-                                            mediaId?.let { resourcesByVideoId[it] }
-                                                ?: currentResource?.takeIf { it.videoId == mediaId }
-                                                ?: currentResource
+                                            exoPlayer?.currentMediaItem?.let(::resourceForMediaItem)
+                                                ?: _currentPlaybackResource.value
                                         activeResource?.let { resource ->
                                             if (cause.responseCode == 416 && resource.requireBoundedRange) {
                                                 val recoveryKey = "${resource.videoId}:${resource.profileId}:${_currentPosition.value}"
@@ -371,11 +461,7 @@ class ExoMusicPlayer {
                                                             _currentPosition.value,
                                                             lastResolvedRangeHeader ?: "unknown",
                                                         )
-                                                        play(
-                                                            song = currentSong,
-                                                            resource = resource.copy(requireBoundedRange = false),
-                                                            startPositionMs = _currentPosition.value,
-                                                        )
+                                                        retryCurrentItemUnbounded(currentSong, resource.copy(requireBoundedRange = false))
                                                         return
                                                     }
                                                 }
@@ -390,6 +476,7 @@ class ExoMusicPlayer {
                                                     rangeHeader =
                                                         cause.headerFields["content-range"]?.firstOrNull() ?: lastResolvedRangeHeader,
                                                     playbackGeneration = playbackGeneration,
+                                                    playbackTarget = currentPlaybackTarget(),
                                                     error = error,
                                                 )
                                             Timber.tag(TAG).w(
@@ -431,7 +518,14 @@ class ExoMusicPlayer {
                 ).setAudioAttributes(audioAttributes, false)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
-                .apply { applyAudioPreferences(this) }
+                .apply {
+                    applyAudioPreferences(this)
+                    trackSelectionParameters =
+                        trackSelectionParameters
+                            .buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                            .build()
+                }
 
         // Start position polling
         scope.launch {
@@ -455,8 +549,7 @@ class ExoMusicPlayer {
     ) {
         cancelCrossfade()
         playbackGeneration++
-        rememberPlaybackResource(resource)
-        currentResource = resource
+        _currentPlaybackResource.value = resource
         PlaybackErrorReporter.setActivePlayback(song, resource)
         lastResolvedRangeHeader = null
         if (resource.requireBoundedRange) {
@@ -470,26 +563,34 @@ class ExoMusicPlayer {
         exoPlayer?.let(::ensureQueueListener)
 
         exoPlayer?.let { player ->
-            val mediaItem =
-                MediaItem
-                    .Builder()
-                    .setMediaId(song.id)
-                    .setUri(
-                        if (resource.url.startsWith("file:")) {
-                            resource.url
-                        } else {
-                            "metrolist://${resource.videoId}"
-                        },
-                    ).setMediaMetadata(song.toPlatformMediaMetadata())
-                    .build()
-
-            player.setMediaItem(mediaItem, startPositionMs)
+            player.setMediaItem(buildMediaItem(song, resource), startPositionMs)
             player.prepare()
             player.play()
 
             updateNormalizationGain(resource)
         }
     }
+
+    fun buildMediaItem(
+        song: SongItem,
+        resource: PlaybackResource,
+        artworkUrl: String? = null,
+    ): MediaItem {
+        val resourceKey = bindPlaybackResource(resource)
+        return MediaItem
+            .Builder()
+            .setMediaId(song.id)
+            .setUri(playbackMediaUri(resourceKey, resource.hasVideo, resource.videoItag))
+            .setMimeType(resource.mimeType)
+            .setMediaMetadata(song.toPlatformMediaMetadata(artworkUrl ?: song.thumbnail))
+            .build()
+    }
+
+    private fun bindPlaybackResource(resource: PlaybackResource): String =
+        "resource-${nextResourceKey.incrementAndGet()}".also { resourcesByKey[it] = resource }
+
+    private fun resourceForMediaItem(mediaItem: MediaItem?): PlaybackResource? =
+        playbackResourceKey(mediaItem?.localConfiguration?.uri?.toString())?.let(resourcesByKey::get)
 
     fun playSongs(
         songs: List<SongItem>,
@@ -570,22 +671,55 @@ class ExoMusicPlayer {
         _isPlaybackRequested.value = false
         _currentPosition.value = 0L
         _duration.value = 0L
-        currentResource = null
+        _currentPlaybackResource.value = null
         PlaybackErrorReporter.clearActivePlayback()
-        resourcesByVideoId.clear()
         knownSongsByVideoId.clear()
         lastResolvedRangeHeader = null
         lastRangeRecoveryKey = null
     }
 
-    fun rememberPlaybackResource(resource: PlaybackResource) {
-        resourcesByVideoId[resource.videoId] = resource
+    suspend fun prebufferVideo(resource: PlaybackResource, shouldContinue: () -> Boolean = { true }) =
+        smartPrebufferMutex.withLock {
+            val videoUrl = resource.videoUrl?.takeIf { it.isNotBlank() } ?: return@withLock
+            val dataSourceFactory = cacheDataSourceFactory ?: return@withLock
+            val cache = playbackCache ?: return@withLock
+            val cacheKey = videoCacheKey(resource.videoId, resource.videoItag)
+            smartVideoCacheKey?.takeIf { it != cacheKey }?.let(cache::removeResource)
+            smartVideoCacheKey = cacheKey
+            val dataSpec =
+                DataSpec
+                    .Builder()
+                    .setUri(videoUrl)
+                    .setKey(cacheKey)
+                    .setHttpRequestHeaders(resource.headers)
+                    .apply {
+                        resource.videoContentLengthBytes?.takeIf { it > 0L }?.let(::setLength)
+                    }.build()
+            lateinit var writer: CacheWriter
+            writer =
+                CacheWriter(dataSourceFactory.createDataSourceForDownloading(), dataSpec, null) { _, _, _ ->
+                    if (!shouldContinue()) writer.cancel()
+                }
+            suspendCancellableCoroutine { continuation ->
+                continuation.invokeOnCancellation { writer.cancel() }
+                try {
+                    writer.cache()
+                    if (continuation.isActive) continuation.resume(Unit)
+                } catch (error: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+            }
+        }
+
+    fun playbackResourceAt(index: Int): PlaybackResource? = resourceForMediaItem(getMediaItemAt(index))
+
+    fun currentPlaybackTarget(): PlaybackTarget? {
+        val player = exoPlayer ?: return null
+        val index = player.currentMediaItemIndex
+        val resourceKey = playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) ?: return null
+        if (resourcesByKey[resourceKey] == null) return null
+        return PlaybackTarget(index, resourceKey)
     }
-
-    fun hasPlaybackResource(videoId: String): Boolean = currentResource?.videoId == videoId || resourcesByVideoId.containsKey(videoId)
-
-    fun playbackResource(videoId: String): PlaybackResource? =
-        resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
 
     fun seekTo(position: Long) {
         cancelCrossfade()
@@ -599,13 +733,44 @@ class ExoMusicPlayer {
         applyOutgoingCrossfadeVolume()
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        val parameters = PlaybackParameters(speed.coerceIn(0.5f, 2f))
+        exoPlayer?.playbackParameters = parameters
+    }
+
+    fun replaceCurrentResource(
+        expectedTarget: PlaybackTarget,
+        song: SongItem,
+        resource: PlaybackResource,
+    ): Boolean {
+        val player = exoPlayer ?: return false
+        val actualResourceKey = playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString())
+        if (!playbackTargetMatches(
+                expected = expectedTarget,
+                actualIndex = player.currentMediaItemIndex,
+                actualResourceKey = actualResourceKey,
+                songIdAtIndex = _songQueue.value.getOrNull(expectedTarget.index)?.id,
+                expectedSongId = song.id,
+            )
+        ) {
+            return false
+        }
+
+        cancelCrossfade("current resource replacement")
+        val positionMs = player.currentPosition.coerceAtLeast(0L)
+        val playWhenReady = player.playWhenReady
+        _currentPlaybackResource.value = resource
+        PlaybackErrorReporter.setActivePlayback(song, resource)
+        player.replaceMediaItem(expectedTarget.index, buildMediaItem(song, resource))
+        player.prepare()
+        player.seekTo(expectedTarget.index, positionMs)
+        player.playWhenReady = playWhenReady
+        updateNormalizationGain(resource)
+        return true
+    }
+
     fun setVideoViewerActive(active: Boolean) {
         isVideoViewerActive = active
-        if (active) {
-            exoPlayer?.volume = 0f
-        } else {
-            applyEffectiveVolume()
-        }
     }
 
     fun setSleepTimerGain(gain: Float) {
@@ -618,7 +783,7 @@ class ExoMusicPlayer {
         exoPlayer?.let(::applyAudioPreferences)
         outgoingCrossfadePlayer?.let(::applyAudioPreferences)
         if (!Settings.shared.crossfadeEnabled) cancelCrossfade("crossfade disabled")
-        updateNormalizationGain(currentResource)
+        updateNormalizationGain(_currentPlaybackResource.value)
     }
 
     fun setQueue(
@@ -631,7 +796,7 @@ class ExoMusicPlayer {
     fun release() {
         Timber.tag(TAG).d("release player")
         PlaybackErrorReporter.clearActivePlayback()
-        initialBufferRecoveryJob?.cancel()
+        bufferRecoveryJob?.cancel()
         activeCrossfadeGeneration = 0L
         crossfadeGeneration++
         crossfadeJob?.cancel()
@@ -643,6 +808,7 @@ class ExoMusicPlayer {
         exoPlayer = null
         outgoing?.release()
         primary?.release()
+        resourcesByKey.clear()
         queueListenerAdded = false
     }
 
@@ -665,7 +831,6 @@ class ExoMusicPlayer {
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = queueSongs.getOrNull(adjustedStart)
-
         exoPlayer?.let { player ->
             ensureQueueListener(player)
             player.setMediaItems(queueItems, adjustedStart, startPositionMs)
@@ -743,12 +908,10 @@ class ExoMusicPlayer {
                 ) {
                     val index = player.currentMediaItemIndex
                     val mediaId = mediaItem?.mediaId
-                    if (_currentSong.value?.id != mediaId) playbackGeneration++
-                    currentResource =
-                        mediaId?.let { resourcesByVideoId[it] }
-                            ?: currentResource?.takeIf { it.videoId == mediaId }
+                    playbackGeneration++
+                    _currentPlaybackResource.value = resourceForMediaItem(mediaItem)
                     if (crossfadeJob?.isActive != true) crossfadeFactor = 1f
-                    updateNormalizationGain(currentResource)
+                    updateNormalizationGain(_currentPlaybackResource.value)
                     _effectiveArtworkUrl.value = null
                     _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)
@@ -778,9 +941,8 @@ class ExoMusicPlayer {
         playbackGeneration++
         exoPlayer?.clearMediaItems()
         _songQueue.value = emptyList()
-        resourcesByVideoId.clear()
         knownSongsByVideoId.clear()
-        currentResource = null
+        _currentPlaybackResource.value = null
         PlaybackErrorReporter.clearActivePlayback()
     }
 
@@ -823,6 +985,31 @@ class ExoMusicPlayer {
         }
         knownSongsByVideoId[song.id] = song
         exoPlayer?.replaceMediaItem(index, item)
+        if (index == exoPlayer?.currentMediaItemIndex) {
+            _currentPlaybackResource.value = resourceForMediaItem(item)
+        }
+    }
+
+    /**
+     * Retries the current item with the unbounded-range variant of its stream, preserving the
+     * rest of the queue. Falls back to [play] only for single-item queues.
+     */
+    private fun retryCurrentItemUnbounded(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        cancelCrossfade()
+        val index = exoPlayer?.currentMediaItemIndex ?: -1
+        if (_songQueue.value.size <= 1) {
+            play(song, resource, _currentPosition.value)
+            return
+        }
+        if (_songQueue.value.getOrNull(index)?.id != song.id) return
+        replaceQueueItem(index, buildMediaItem(song, resource), song)
+        lastResolvedRangeHeader = null
+        exoPlayer?.prepare()
+        exoPlayer?.seekTo(_currentPosition.value.coerceAtLeast(0L))
+        if (exoPlayer?.playWhenReady == true) exoPlayer?.play()
     }
 
     fun setRepeatMode(repeatMode: Int) {
@@ -873,18 +1060,16 @@ class ExoMusicPlayer {
         val index = currentMediaItemIndex
         val mediaId = exoPlayer?.currentMediaItem?.mediaId
         if (_currentSong.value?.id != mediaId) playbackGeneration++
-        currentResource =
-            mediaId?.let { resourcesByVideoId[it] }
-                ?: currentResource?.takeIf { it.videoId == mediaId }
+        _currentPlaybackResource.value = resourceForMediaItem(exoPlayer?.currentMediaItem)
         _currentSong.value = _songQueue.value.getOrNull(index)
         updatePlaybackTelemetry()
         if (crossfadeJob?.isActive != true) crossfadeFactor = 1f
-        updateNormalizationGain(currentResource)
+        updateNormalizationGain(_currentPlaybackResource.value)
     }
 
     private fun updatePlaybackTelemetry() {
         val song = _currentSong.value
-        val resource = currentResource
+        val resource = _currentPlaybackResource.value
         if (song != null && resource != null) {
             PlaybackErrorReporter.setActivePlayback(song, resource)
         } else {
@@ -915,7 +1100,9 @@ class ExoMusicPlayer {
                 playbackSpeed = player.playbackParameters.speed,
             )
         val mediaId = player.currentMediaItem?.mediaId ?: return
-        if (resourcesByVideoId[mediaId]?.isSabr == true) return
+        val resourceKey = playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) ?: return
+        val resource = resourceForMediaItem(player.currentMediaItem)
+        if (resource?.isSabr == true || resource?.hasVideo == true) return
         if (crossfadeJob?.isActive == true) {
             if (!Settings.shared.crossfadeEnabled || shouldCrossfade?.invoke() == false) {
                 cancelCrossfade("crossfade no longer allowed")
@@ -924,8 +1111,8 @@ class ExoMusicPlayer {
             }
             return
         }
-        if (crossfadeStartedForMediaId != null && crossfadeStartedForMediaId != mediaId && crossfadeJob?.isActive != true) {
-            crossfadeStartedForMediaId = null
+        if (crossfadeStartedForResourceKey != null && crossfadeStartedForResourceKey != resourceKey && crossfadeJob?.isActive != true) {
+            crossfadeStartedForResourceKey = null
         }
         if (!Settings.shared.crossfadeEnabled ||
             shouldCrossfade?.invoke() == false ||
@@ -934,7 +1121,7 @@ class ExoMusicPlayer {
             player.repeatMode == Player.REPEAT_MODE_ONE ||
             player.duration <= 0L ||
             remainingMs !in 1L..preparationWindowMs ||
-            crossfadeStartedForMediaId == mediaId ||
+            crossfadeStartedForResourceKey == resourceKey ||
             crossfadeJob?.isActive == true
         ) {
             return
@@ -942,15 +1129,19 @@ class ExoMusicPlayer {
 
         val nextIndex = player.nextMediaItemIndex
         val nextMediaId = getMediaItemAt(nextIndex)?.mediaId ?: return
-        if (resourcesByVideoId[nextMediaId] == null) return
-        crossfadeStartedForMediaId = mediaId
-        startCrossfade(player, nextIndex, nextMediaId, durationMs)
+        val nextResourceKey = playbackResourceKey(getMediaItemAt(nextIndex)?.localConfiguration?.uri?.toString()) ?: return
+        val nextResource = playbackResourceAt(nextIndex) ?: return
+        if (nextResource.hasVideo) return
+        crossfadeStartedForResourceKey = resourceKey
+        startCrossfade(player, nextIndex, nextMediaId, resourceKey, nextResourceKey, durationMs)
     }
 
     private fun startCrossfade(
         player: ExoPlayer,
         nextIndex: Int,
         nextMediaId: String,
+        outgoingResourceKey: String,
+        nextResourceKey: String,
         durationMs: Long,
     ) {
         val outgoing = outgoingCrossfadePlayer ?: return
@@ -991,9 +1182,9 @@ class ExoMusicPlayer {
                             true
                         } == true
                     if (!ready ||
-                        player.currentMediaItem?.mediaId != outgoingMediaId ||
+                        playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) != outgoingResourceKey ||
                         player.nextMediaItemIndex != nextIndex ||
-                        player.getMediaItemAt(nextIndex).mediaId != nextMediaId
+                        playbackResourceKey(player.getMediaItemAt(nextIndex).localConfiguration?.uri?.toString()) != nextResourceKey
                     ) {
                         return@launch
                     }
@@ -1002,9 +1193,9 @@ class ExoMusicPlayer {
                     outgoing.play()
                     val started = awaitReadyAndPlaying(outgoing, 1_000L)
                     if (!started ||
-                        player.currentMediaItem?.mediaId != outgoingMediaId ||
+                        playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) != outgoingResourceKey ||
                         player.nextMediaItemIndex != nextIndex ||
-                        player.getMediaItemAt(nextIndex).mediaId != nextMediaId
+                        playbackResourceKey(player.getMediaItemAt(nextIndex).localConfiguration?.uri?.toString()) != nextResourceKey
                     ) {
                         return@launch
                     }
@@ -1015,14 +1206,18 @@ class ExoMusicPlayer {
                         player.duration - player.currentPosition >
                         crossfadeMediaDurationMs(durationMs, player.playbackParameters.speed)
                     ) {
-                        if (player.currentMediaItem?.mediaId != outgoingMediaId || !player.isPlaying) return@launch
+                        if (playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) != outgoingResourceKey ||
+                            !player.isPlaying
+                        ) {
+                            return@launch
+                        }
                         delay(25L.milliseconds)
                     }
 
                     if (!synchronizeOutgoingPlayer(player, outgoing) ||
-                        player.currentMediaItem?.mediaId != outgoingMediaId ||
+                        playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) != outgoingResourceKey ||
                         player.nextMediaItemIndex != nextIndex ||
-                        player.getMediaItemAt(nextIndex).mediaId != nextMediaId
+                        playbackResourceKey(player.getMediaItemAt(nextIndex).localConfiguration?.uri?.toString()) != nextResourceKey
                     ) {
                         return@launch
                     }
@@ -1092,7 +1287,10 @@ class ExoMusicPlayer {
                         outgoing.volume,
                         player.volume,
                     )
-                    while (player.currentMediaItemIndex == nextIndex && player.currentMediaItem?.mediaId == nextMediaId) {
+                    while (
+                        player.currentMediaItemIndex == nextIndex &&
+                        playbackResourceKey(player.currentMediaItem?.localConfiguration?.uri?.toString()) == nextResourceKey
+                    ) {
                         val wallClockProgress =
                             (SystemClock.elapsedRealtime() - fadeStart).toFloat() / effectiveDurationMs
                         val outgoingMediaProgress =
@@ -1180,7 +1378,7 @@ class ExoMusicPlayer {
         outgoingCrossfadePlayer?.stop()
         outgoingCrossfadePlayer?.clearMediaItems()
         outgoingCrossfadeFactor = 0f
-        crossfadeStartedForMediaId = null
+        crossfadeStartedForResourceKey = null
         crossfadeFactor = 1f
         applyEffectiveVolume()
     }
@@ -1214,43 +1412,47 @@ class ExoMusicPlayer {
 
     private fun playbackPositionFor(videoId: String): Long = if (_currentSong.value?.id == videoId) _currentPosition.value else 0L
 
-    private fun updateInitialBufferRecovery(playbackState: Int) {
+    private fun updateBufferRecovery(playbackState: Int) {
         val player = exoPlayer ?: return
-        val resource = currentResource
+        val resource = _currentPlaybackResource.value
+        val isInitialBuffer = player.currentPosition < 5_000L
         val shouldWatch =
             playbackState == Player.STATE_BUFFERING &&
                 player.playWhenReady &&
-                player.currentPosition < 5_000L &&
-                resource != null
+                resource != null &&
+                (isInitialBuffer || resource.hasVideo)
         if (!shouldWatch) {
-            initialBufferRecoveryJob?.cancel()
-            initialBufferRecoveryJob = null
+            bufferRecoveryJob?.cancel()
+            bufferRecoveryJob = null
             return
         }
 
         val recoveryGeneration = playbackGeneration
-        val recoveryKey = "$recoveryGeneration:${resource.videoId}:${resource.profileId}"
-        if (recoveryKey in attemptedStallRecoveries || initialBufferRecoveryJob?.isActive == true) return
-        initialBufferRecoveryJob =
+        val recoveryKey = "$recoveryGeneration:${resource.videoId}:${resource.profileId}:${resource.videoHeight}"
+        if (recoveryKey in attemptedStallRecoveries || bufferRecoveryJob?.isActive == true) return
+        val stallTimeoutMs = if (resource.hasVideo) VIDEO_STALL_TIMEOUT_MS else INITIAL_STALL_TIMEOUT_MS
+        bufferRecoveryJob =
             scope.launch {
-                delay(15_000L.milliseconds)
+                delay(stallTimeoutMs.milliseconds)
                 val activePlayer = exoPlayer ?: return@launch
-                val activeResource = currentResource ?: return@launch
+                val activeResource = _currentPlaybackResource.value ?: return@launch
                 if (activePlayer.playbackState != Player.STATE_BUFFERING ||
                     !activePlayer.playWhenReady ||
-                    activePlayer.currentPosition >= 5_000L ||
                     activeResource.videoId != resource.videoId ||
                     activeResource.profileId != resource.profileId ||
-                    playbackGeneration != recoveryGeneration
+                    playbackGeneration != recoveryGeneration ||
+                    (!activeResource.hasVideo && activePlayer.currentPosition >= 5_000L)
                 ) {
                     return@launch
                 }
                 attemptedStallRecoveries += recoveryKey
                 Timber.tag(TAG).w(
-                    "initial stream stalled, requesting alternate profile videoId=%s client=%s profile=%s",
+                    "stream stalled, requesting alternate profile videoId=%s client=%s profile=%s position=%d video=%s",
                     resource.videoId,
                     resource.clientName,
                     resource.profileId,
+                    activePlayer.currentPosition,
+                    resource.hasVideo,
                 )
                 onStreamExpired?.invoke(
                     StreamFailure(
@@ -1261,6 +1463,7 @@ class ExoMusicPlayer {
                         urlHost = runCatching { resource.url.toUri().host }.getOrNull(),
                         rangeHeader = lastResolvedRangeHeader,
                         playbackGeneration = recoveryGeneration,
+                        playbackTarget = currentPlaybackTarget(),
                     ),
                 )
             }

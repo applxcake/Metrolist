@@ -9,6 +9,23 @@ import kotlin.math.abs
 
 object MusicVideoMatcher {
 
+    fun findBestTrackMatch(video: SongItem, candidates: List<YTItem>): SongItem? {
+        val tracks = candidates.filterIsInstance<SongItem>().filterNot { it.isVideoSong }.filter { it.id != video.id }
+        val artistIds = video.artists.mapNotNull { it.id }.toSet()
+        val artistNames = video.artists.map { normalizeName(it.name) }.toSet()
+        val titleMatches = tracks.filter { candidate -> titleMatches(video.title, candidate.title) }
+        val eligibleTracks = titleMatches.ifEmpty { return null }
+        val artistMatches = if (artistIds.isNotEmpty()) {
+            eligibleTracks.filter { it.sharesArtistId(artistIds) }.ifEmpty { nameMatching(eligibleTracks, artistNames) }
+        } else {
+            nameMatching(eligibleTracks, artistNames)
+        }
+        return artistMatches.ifEmpty { eligibleTracks }.maxByOrNull { candidate ->
+            scoreCandidate(video, candidate, artistNames) +
+                if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
+        }
+    }
+
     fun findBestMatch(
         track: SongItem,
         candidates: List<YTItem>,
@@ -17,6 +34,7 @@ object MusicVideoMatcher {
             candidates
                 .filterIsInstance<SongItem>()
                 .filter { it.id != track.id }
+                .filter { durationCompatible(track.duration, it.duration) }
 
         return findBestInPool(track, videos)
     }
@@ -41,34 +59,51 @@ object MusicVideoMatcher {
         if (candidates.isEmpty()) return null
 
         val trackArtistIds = track.artists.mapNotNull { it.id }.toSet()
-        val trackArtistNames = track.artists.map { normalizeName(it.name) }.toSet()
+        val trackArtistNames = track.artists.map { normalizeName(it.name) }.filter { it.isNotBlank() }.toSet()
 
-        val narrowed: Boolean
-        val pool =
-            if (trackArtistIds.isNotEmpty()) {
-                val idMatching = candidates.filter { candidate -> candidate.sharesArtistId(trackArtistIds) }
-                if (idMatching.isNotEmpty()) {
-                    narrowed = true
-                    idMatching
+        val highConfidence = candidates.filter { candidate ->
+            val titleMatches = titleMatches(candidate.title, track.title)
+            val artistMetadataMatches =
+                if (trackArtistIds.isNotEmpty()) {
+                    candidate.sharesArtistId(trackArtistIds)
+                } else if (trackArtistNames.isNotEmpty()) {
+                    candidateMatchesTrackArtist(candidate.artists, trackArtistNames)
                 } else {
-                    val nameMatched = nameMatching(candidates, trackArtistNames)
-                    narrowed = nameMatched.isNotEmpty()
-                    nameMatched.ifEmpty { candidates }
+                    true
                 }
-            } else {
-                val nameMatched = nameMatching(candidates, trackArtistNames)
-                narrowed = nameMatched.isNotEmpty()
-                nameMatched.ifEmpty { candidates }
+            val artistInTitle = trackArtistNames.any { artist ->
+                artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
             }
+            val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
+            titleMatches &&
+                ((artistMetadataMatches &&
+                    (isOfficial || normalizeTitle(candidate.title) == normalizeTitle(track.title))) ||
+                    artistInTitle)
+        }
 
-        return pool.maxByOrNull { candidate -> scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = !narrowed) }
+        return highConfidence.maxByOrNull { candidate ->
+            scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = false)
+        }
+    }
+
+    private fun titleMatches(
+        videoTitle: String,
+        trackTitle: String,
+    ): Boolean {
+        val video = normalizeTitle(videoTitle)
+        val track = normalizeTitle(trackTitle)
+        return video.isNotBlank() && track.length >= MIN_TITLE_COMPARE_LENGTH &&
+            (video == track || video.contains(track) || track.contains(video))
     }
 
     private fun nameMatching(
         videos: List<SongItem>,
         trackArtistNames: Set<String>,
     ): List<SongItem> =
-        videos.filter { candidate -> candidateMatchesTrackArtist(candidate.artists, trackArtistNames) }
+        videos.filter { candidate ->
+            candidateMatchesTrackArtist(candidate.artists, trackArtistNames) ||
+                trackArtistNames.any { artist -> artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist) }
+        }
 
     private fun candidateMatchesTrackArtist(
         candidateArtists: List<ArtistTiny>,
@@ -148,8 +183,9 @@ object MusicVideoMatcher {
         return abs(trackDuration - candidateDuration) <= DURATION_TOLERANCE_SECONDS
     }
 
-    private const val SCORE_OFFICIAL_VIDEO = 10
-    private const val SCORE_GENERIC_VIDEO = 2
+    private const val SCORE_OFFICIAL_VIDEO = 4
+    private const val SCORE_AUDIO_TRACK = 4
+    private const val SCORE_GENERIC_VIDEO = 1
     private const val SCORE_STATIC_ART_TRACK_PENALTY = -5
     private const val SCORE_EXACT_TITLE = 3
     private const val SCORE_TITLE_CONTAINS_TRACK = 2
@@ -158,10 +194,22 @@ object MusicVideoMatcher {
     private const val SCORE_CANDIDATE_ARTIST_MATCHES_TRACK = 3
     private const val SCORE_NON_OFFICIAL_PENALTY = -10
     private const val DURATION_TOLERANCE_SECONDS = 30L
+    private const val MAX_VIDEO_DURATION_RATIO = 3L
+    private const val MAX_VIDEO_DURATION_DELTA_SECONDS = 10L * 60L
+    private fun durationCompatible(
+        trackDuration: Long?,
+        candidateDuration: Long?,
+    ): Boolean {
+        if (trackDuration == null || candidateDuration == null || trackDuration <= 0L || candidateDuration <= 0L) return true
+        return candidateDuration <= trackDuration * MAX_VIDEO_DURATION_RATIO ||
+            candidateDuration - trackDuration <= MAX_VIDEO_DURATION_DELTA_SECONDS
+    }
+
     private const val MIN_TITLE_COMPARE_LENGTH = 3
     private const val MIN_ARTIST_NAME_LENGTH = 3
 
     private val NON_WORD_PATTERN = Regex("[^\\p{L}\\p{N}]+")
+
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(

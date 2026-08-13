@@ -67,7 +67,7 @@ class MusicVideoMatcherTest {
                 song("V1", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214),
                 song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300),
             )
-        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
     }
 
     @Test
@@ -112,7 +112,7 @@ class MusicVideoMatcherTest {
                 song("V1", "Unrelated Title", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
                 song("V2", "Whatever", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
             )
-        assertEquals("V2", MusicVideoMatcher.findBestMatch(blankTitleTrack, candidates)?.id)
+        assertNull(MusicVideoMatcher.findBestMatch(blankTitleTrack, candidates))
     }
 
     @Test
@@ -174,7 +174,7 @@ class MusicVideoMatcherTest {
                 song("V1", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_B"),
                 song("V2", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "ARTIST_C"),
             )
-        assertEquals("V1", MusicVideoMatcher.findBestMatch(trackWithId, candidates)?.id)
+        assertNull(MusicVideoMatcher.findBestMatch(trackWithId, candidates))
     }
 
     @Test
@@ -195,7 +195,7 @@ class MusicVideoMatcherTest {
                 song("V1", "Never Gonna Give You Up", "Performer", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "PERFORMER"),
                 song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300, artistId = "OTHER"),
             )
-        assertEquals("V1", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
+        assertNull(MusicVideoMatcher.findBestMatch(studioTrack, candidates))
     }
 
     @Test
@@ -372,4 +372,16 @@ class MusicVideoMatcherTest {
             )
         assertEquals("V1", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
     }
+    @Test
+    fun rejectsTitleMatchFromUnrelatedArtist() {
+        val track = song("TRACK", "The Last Page", "Spencer Sanders", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "The Last Page Gameplay", "Unrelated Gamer", "MUSIC_VIDEO_TYPE_UGC", 213),
+                song("V2", "Another Song", "Another Artist", "MUSIC_VIDEO_TYPE_OMV", 213),
+            )
+
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
+    }
+
 }

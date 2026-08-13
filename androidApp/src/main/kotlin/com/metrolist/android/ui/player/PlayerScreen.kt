@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.player
 
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -137,6 +138,8 @@ import coil3.toBitmap
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.extensions.metadata
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -156,6 +159,7 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
@@ -172,6 +176,7 @@ import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -238,6 +243,12 @@ fun PlayerScreen(
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val sleepTimerState by playerConnection?.sleepTimerState?.collectAsState()
         ?: remember { mutableStateOf(SleepTimerState()) }
+    val isPlayerConnected by playerConnection?.isConnected?.collectAsState() ?: remember { mutableStateOf(false) }
+    val playbackResource by playerConnection?.currentPlaybackResource?.collectAsState()
+        ?: remember { mutableStateOf<PlaybackResource?>(null) }
+    val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
+        ?: remember { mutableStateOf(true) }
+    val videoPlayer = if (isPlayerConnected) playerConnection?.videoPlayer else null
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
@@ -266,6 +277,25 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val context = LocalContext.current
+    val isTv = LocalIsTv.current
+    val activity = remember(context) { context.findActivity() }
+
+    LaunchedEffect(uiState.isFullscreen) {
+        if (uiState.isFullscreen && !isTv) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else if (!isTv) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    DisposableEffect(activity) {
+        onDispose {
+            if (!isTv) {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val touchExplorationEnabled =
@@ -700,7 +730,23 @@ fun PlayerScreen(
             // Main player content
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 val sharedTransitionScope = this
-                if (useLandscapeLayout) {
+                if (uiState.isFullscreen) {
+                    FullscreenPlayerContent(
+                        viewModel = viewModel,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        duration = duration,
+                        isLiked = isLiked,
+                        uiState = uiState,
+                        textBackgroundColor = textBackgroundColor,
+                        videoPlayer = videoPlayer,
+                        playbackResource = playbackResource,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onToggleLike = viewModel::toggleLike,
+                        onShareSong = viewModel::shareSong,
+                        onToggleFullscreen = viewModel::toggleFullscreen,
+                    )
+                } else if (useLandscapeLayout) {
                     if (useTabletLayout) {
                         TabletPlayerContent(
                             viewModel = viewModel,
@@ -726,11 +772,12 @@ fun PlayerScreen(
                             onOpenQueue = { showQueue = true },
                             onShowPlayerMenu = { showPlayerMenu = true },
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                            onShareSong = viewModel::shareSong,
+                            onShareSong = { viewModel.shareSong() },
                             onToggleLike = viewModel::toggleLike,
                             isListenTogetherGuest = isListenTogetherGuest,
                             artworkSwipeEnabled = artworkSwipeEnabled,
                             artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            isVideoAvailable = uiState.isVideoAvailable,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                         )
@@ -759,11 +806,12 @@ fun PlayerScreen(
                             onOpenQueue = { showQueue = true },
                             onShowPlayerMenu = { showPlayerMenu = true },
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                            onShareSong = viewModel::shareSong,
+                            onShareSong = { viewModel.shareSong() },
                             onToggleLike = viewModel::toggleLike,
                             isListenTogetherGuest = isListenTogetherGuest,
                             artworkSwipeEnabled = artworkSwipeEnabled,
                             artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            isVideoAvailable = uiState.isVideoAvailable,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                         )
@@ -849,7 +897,45 @@ fun PlayerScreen(
                                                     onNext = viewModel::next,
                                                 ),
                                         ) {
-                                            if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
+                                            val showVideoSurface =
+                                                isVideoViewerVisible &&
+                                                currentSong?.isVideoSong == true &&
+                                                    !bottomSheetState.isCollapsed &&
+                                                    playbackResource?.hasVideo == true &&
+                                                    !uiState.isLyricsVisible &&
+                                                    !isImmersive &&
+                                                    !usesFullscreenThumbnail
+                                            if (showVideoSurface) {
+                                                MusicVideoSurface(
+                                                    player = videoPlayer,
+                                                    onFullscreenClick = viewModel::toggleFullscreen,
+                                                    onPiPClick = {
+                                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                                            try {
+                                                                activity?.enterPictureInPictureMode(
+                                                                    android.app.PictureInPictureParams.Builder().build()
+                                                                )
+                                                            } catch (e: Exception) {
+                                                                Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
+                                                            }
+                                                        }
+                                                    },
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .widthIn(max = 364.dp)
+                                                            .graphicsLayer {
+                                                                val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                scaleX = scale
+                                                                scaleY = scale
+                                                            },
+                                                )
+                                            } else if (
+                                                !isImmersive &&
+                                                !usesFullscreenThumbnail &&
+                                                currentSong?.displayThumbnail != null &&
+                                                !(currentSong.isVideoSong && playbackResource?.hasVideo == true && !bottomSheetState.isExpanded)
+                                            ) {
                                                 with(sharedTransitionScope) {
                                                     AsyncImage(
                                                         url = currentSong.displayThumbnail,
@@ -1170,6 +1256,7 @@ fun PlayerScreen(
                         onShowPlayerMenu = { showPlayerMenu = true },
                         isLyricsVisible = uiState.isLyricsVisible,
                         onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                        isVideoAvailable = uiState.isVideoAvailable,
                         isListenTogetherGuest = isListenTogetherGuest,
                         playerType = playerType,
                     )
@@ -1381,6 +1468,7 @@ private fun TabletPlayerContent(
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
     artworkSwipeSensitivity: Float,
+    isVideoAvailable: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
@@ -1612,6 +1700,7 @@ private fun TabletPlayerContent(
                                     onShowPlayerMenu = onShowPlayerMenu,
                                     isLyricsVisible = uiState.isLyricsVisible,
                                     onIsLyricsVisibleChange = onIsLyricsVisibleChange,
+                                    isVideoAvailable = uiState.isVideoAvailable,
                                     modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                                     isListenTogetherGuest = isListenTogetherGuest,
                                     playerType = playerType,
@@ -1687,6 +1776,7 @@ private fun LandscapePlayerContent(
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
     artworkSwipeSensitivity: Float,
+    isVideoAvailable: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
@@ -1916,6 +2006,7 @@ private fun LandscapePlayerContent(
                             onShowPlayerMenu = onShowPlayerMenu,
                             isLyricsVisible = uiState.isLyricsVisible,
                             onIsLyricsVisibleChange = onIsLyricsVisibleChange,
+                            isVideoAvailable = isVideoAvailable,
                             modifier = Modifier.fillMaxWidth(),
                             isListenTogetherGuest = isListenTogetherGuest,
                             playerType = playerType,
@@ -2105,7 +2196,7 @@ private fun PlayerActionRow(
 }
 
 @Composable
-private fun LyricsViewWithPosition(
+internal fun LyricsViewWithPosition(
     viewModel: PlayerViewModel,
     lyrics: List<com.metrolist.shared.model.LyricsEntry>,
     agents: Map<String, com.metrolist.shared.model.AgentInfo> = emptyMap(),

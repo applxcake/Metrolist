@@ -32,9 +32,27 @@ sealed interface MusicVideoResult {
     data object Error : MusicVideoResult
 }
 
+sealed interface MusicTrackResult {
+    data class Found(
+        val song: SongItem,
+        val positionMap: CounterpartPositionMap? = null,
+        val source: CounterpartResolutionSource = CounterpartResolutionSource.HEURISTIC,
+    ) : MusicTrackResult
+
+    data object NotFound : MusicTrackResult
+
+    data object Error : MusicTrackResult
+}
+
 class MusicVideoResolver(
     private val search: suspend (query: String, filter: SearchFilter) -> SearchResultPage = { query, filter ->
         GlobalYouTubeRepository.instance.searchFiltered(query, filter)
+    },
+    private val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = { item ->
+        GlobalYouTubeRepository.instance.getMusicVideoCounterpart(item.id, item.endpointParams)
+    },
+    private val songLookup: suspend (String) -> SongItem? = { videoId ->
+        GlobalYouTubeRepository.instance.getSongMetadata(videoId)
     },
     private val settings: Settings = Settings.shared,
     private val clock: Clock = Clock.System,
@@ -45,6 +63,7 @@ class MusicVideoResolver(
     )
 
     private val cache = mutableMapOf<String, CacheEntry>()
+    private val authoritativeCache = mutableMapOf<String, MusicVideoCounterpart>()
     private val inFlight = mutableMapOf<String, CompletableDeferred<MusicVideoResult>>()
     private val cacheMutex = Mutex()
     private val json =
@@ -58,8 +77,13 @@ class MusicVideoResolver(
     }
 
     private sealed interface InFlightAction {
-        data class Await(val deferred: CompletableDeferred<MusicVideoResult>) : InFlightAction
-        data class Execute(val deferred: CompletableDeferred<MusicVideoResult>) : InFlightAction
+        data class Await(
+            val deferred: CompletableDeferred<MusicVideoResult>,
+        ) : InFlightAction
+
+        data class Execute(
+            val deferred: CompletableDeferred<MusicVideoResult>,
+        ) : InFlightAction
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
@@ -126,6 +150,38 @@ class MusicVideoResolver(
         }
     }
 
+    suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
+        lookupAuthoritative(video)?.let { counterpart ->
+            val song =
+                try {
+                    songLookup(counterpart.targetVideoId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    YtLogger.w(TAG, "counterpart track metadata failed (${e::class.simpleName}): ${e.message}")
+                    null
+                }
+            if (song != null) {
+                return MusicTrackResult.Found(
+                    song = song,
+                    positionMap = counterpart.positionMap,
+                    source = CounterpartResolutionSource.AUTHORITATIVE,
+                )
+            }
+        }
+        val page =
+            try {
+                search(buildTrackSearchQuery(video), SearchFilter.SONG)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "music track search failed (${e::class.simpleName}): ${e.message}")
+                return MusicTrackResult.Error
+            }
+        val match = MusicVideoMatcher.findBestTrackMatch(video, page.items)
+        return if (match != null) MusicTrackResult.Found(match) else MusicTrackResult.NotFound
+    }
+
     suspend fun evictMapping(song: SongItem) {
         val videoKey = buildCacheKey(song, true)
         val songKey = buildCacheKey(song, false)
@@ -141,6 +197,7 @@ class MusicVideoResolver(
     suspend fun clearCache() {
         cacheMutex.withLock {
             cache.clear()
+            authoritativeCache.clear()
             inFlight.values.forEach { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
             inFlight.clear()
         }
@@ -170,6 +227,21 @@ class MusicVideoResolver(
                 MusicVideoMatcher.findBestSongMatch(item, page.items)
             }
         return if (match != null) MusicVideoResult.Found(match) else MusicVideoResult.NotFound
+    }
+
+    private suspend fun lookupAuthoritative(item: SongItem): MusicVideoCounterpart? {
+        cacheMutex.withLock { authoritativeCache[item.id] }?.let { return it }
+        val counterpart =
+            try {
+                counterpartLookup(item)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "authoritative counterpart lookup unavailable (${e::class.simpleName}): ${e.message}")
+                null
+            }
+        if (counterpart != null) cacheMutex.withLock { authoritativeCache[item.id] = counterpart }
+        return counterpart
     }
 
     private fun isExpired(entry: CacheEntry): Boolean {
@@ -273,6 +345,11 @@ class MusicVideoResolver(
         val artistPart = if (artists.isEmpty()) "" else artists.joinToString(",")
         val prefix = if (isVideoLookup) "v:" else "s:"
         return "$prefix$artistPart|${MusicVideoMatcher.normalizeTitle(item.title)}"
+    }
+
+    private fun buildTrackSearchQuery(video: SongItem): String {
+        val artist = video.artists.firstOrNull()?.name
+        return listOf(video.title.trim(), artist?.trim()).filterNot { it.isNullOrBlank() }.joinToString(" ")
     }
 
     private fun Clock.nowMs(): Long = now().toEpochMilliseconds()

@@ -31,4 +31,5 @@ data class ExtractedStream(
     val videoItag: Int? = null,
     val videoContentLengthBytes: Long? = null,
     val sabrBootstrap: SabrBootstrap? = null,
+    val availableVideoHeights: List<Int> = emptyList(),
 )

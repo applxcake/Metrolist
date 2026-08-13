@@ -7,6 +7,7 @@ package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,9 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -63,6 +68,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +103,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var cacheLocationDialog by remember { mutableStateOf(false) }
     var downloadLocationDialog by remember { mutableStateOf(false) }
+    var musicVideoQualityDialog by remember { mutableStateOf(false) }
     var showCacheWarningDialog by remember { mutableStateOf(false) }
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
@@ -110,6 +117,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
+    var musicVideoQuality by remember { mutableStateOf(Settings.shared.musicVideoQuality) }
 
     var songCacheSize by remember { mutableLongStateOf(0L) }
     var imageCacheSize by remember { mutableLongStateOf(0L) }
@@ -460,6 +468,39 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         )
     }
 
+    if (musicVideoQualityDialog) {
+        AlertDialog(
+            onDismissRequest = { musicVideoQualityDialog = false },
+            title = { Text(stringResource(R.string.music_video_quality)) },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
+                    items(MusicVideoQuality.entries) { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                Settings.shared.musicVideoQuality = option
+                                musicVideoQuality = option
+                                musicVideoQualityDialog = false
+                            }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = musicVideoQuality == option, onClick = null)
+                            Text(
+                                when (option) {
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                                    else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
+                                },
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+
     if (downloadLocationDialog) {
         AlertDialog(
             onDismissRequest = { downloadLocationDialog = false },
@@ -644,6 +685,25 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         isLast = true,
                     )
                 }
+            }
+
+            // ===== MUSIC VIDEO SECTION =====
+            SettingsSubScreenGroup(
+                title = stringResource(R.string.music_video_quality),
+            ) {
+                SettingsSubScreenItemRow(
+                    item = SettingsSubScreenItem(
+                        title = stringResource(R.string.music_video_quality),
+                        description = when (musicVideoQuality) {
+                            MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                            MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                            else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
+                        },
+                        onClick = { musicVideoQualityDialog = true },
+                    ),
+                    isFirst = true,
+                    isLast = true,
+                )
             }
 
             // ===== SONG CACHE SECTION =====

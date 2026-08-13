@@ -65,6 +65,7 @@ enum class PoTokenProviderKind {
     WEBPAGE_ATTESTATION,
     ANDROID_DROIDGUARD,
     IOS_ATTESTATION,
+    EXTERNAL,
 }
 
 data class PoTokenRule(

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MovieIcon
 // import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 
 @Composable
@@ -105,6 +106,22 @@ actual fun PlayerConnectedButtonGroup(
                         } else {
                             null
                         },
+                )
+            },
+            onVideoClick?.let {
+                PlayerControlAction(
+                    icon = MovieIcon,
+                    contentDescription = "Video Viewer",
+                    onClick = it,
+                    checked = isVideoActive,
+                )
+            },
+            onFullscreenClick?.let {
+                PlayerControlAction(
+                    icon = if (isFullscreen) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                    contentDescription = if (isFullscreen) "Fullscreen" else "Fullscreen",
+                    onClick = it,
+                    checked = isFullscreen,
                 )
             },
         )

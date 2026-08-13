@@ -72,10 +72,16 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,11 +123,13 @@ fun PlayerMenu(
 
     val playerConnection = LocalPlayerConnection.current
     val audioSessionId by playerConnection?.audioSessionId?.collectAsState() ?: remember { mutableIntStateOf(0) }
+    val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
 
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
 
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
     var containingPlaylistName by remember(currentSong?.id) { mutableStateOf<String?>(null) }
@@ -211,6 +219,18 @@ fun PlayerMenu(
                         }
                     }
                 },
+            )
+        } else if (showVideoResolution) {
+            VideoResolutionPage(
+                currentHeight = currentPlaybackResource?.videoHeight,
+                availableHeights = currentPlaybackResource?.availableVideoHeights.orEmpty(),
+                selectedQuality = Settings.shared.musicVideoQuality,
+                onSelect = { quality ->
+                    playerViewModel.changeMusicVideoResolution(quality)
+                    showVideoResolution = false
+                    onDismiss()
+                },
+                onBack = { showVideoResolution = false },
             )
         } else if (showPlaybackSpeed) {
             PlaybackSpeedPage(
@@ -393,6 +413,59 @@ fun PlayerMenu(
                     )
                 }
 
+                // Music video toggle: swap the current track for its official music video.
+                // Hidden in Listen Together rooms, since swapping the host's queue item would
+                // desync the shared playback for every participant.
+                val videoModeAvailable =
+                    !isInListenTogetherRoom &&
+                        (uiState.isVideoModeActive ||
+                            currentSong?.toSongItem()?.isOfficialMusicVideo == true ||
+                            currentSong?.toSongItem()?.canSwitchToMusicVideo == true)
+                if (videoModeAvailable) {
+                    item {
+                        PlayerMenuActionGroup(
+                            actions =
+                                listOf(
+                                    PlayerMenuAction(
+                                        icon =
+                                            if (uiState.isVideoModeActive) {
+                                                MetrolistIcons.Outlined.MusicNote
+                                            } else {
+                                                MetrolistIcons.Outlined.PlayArrow
+                                            },
+                                        title =
+                                            when {
+                                                uiState.isVideoModeResolving -> stringResource(R.string.music_video_looking_up)
+                                                uiState.isVideoModeActive || currentSong?.toSongItem()?.isOfficialMusicVideo == true ->
+                                                    stringResource(R.string.play_original_track)
+                                                else -> stringResource(R.string.play_music_video)
+                                            },
+                                        enabled = !uiState.isVideoModeResolving,
+                                        onClick = {
+                                            onDismiss()
+                                            playerViewModel.toggleVideoMode()
+                                        },
+                                    ),
+                                ),
+                        )
+                    }
+                }
+
+                if (currentSong?.toSongItem()?.isVideoSong == true && !isInListenTogetherRoom) {
+                    item {
+                        PlayerMenuActionGroup(
+                            actions = listOf(
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Tune,
+                                    title = stringResource(R.string.music_video_resolution),
+                                    description = stringResource(R.string.music_video_resolution_desc),
+                                    onClick = { showVideoResolution = true },
+                                ),
+                            ),
+                        )
+                    }
+                }
+
                 // Library/Remove Library, Download/Remove Download
                 item {
                     PlayerMenuActionGroup(
@@ -555,6 +628,71 @@ private fun PlaybackSpeedPage(
     }
 }
 
+@Composable
+private fun VideoResolutionPage(
+    currentHeight: Int?,
+    availableHeights: List<Int>,
+    selectedQuality: MusicVideoQuality,
+    onSelect: (MusicVideoQuality) -> Unit,
+    onBack: () -> Unit,
+) {
+    val selectableQualities =
+        MusicVideoQuality.entries.filter { quality ->
+            quality.targetHeight == null ||
+                quality.targetHeight in availableHeights ||
+                quality.targetHeight == currentHeight
+        }
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+                Text(
+                    text = stringResource(R.string.music_video_resolution),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        item {
+            PlayerMenuActionGroup(
+                actions =
+                    selectableQualities.map { quality ->
+                        PlayerMenuAction(
+                            icon = MetrolistIcons.Outlined.Tune,
+                            title = quality.displayName(),
+                            description =
+                                if (
+                                    quality == selectedQuality ||
+                                    quality.targetHeight != null && quality.targetHeight == currentHeight
+                                ) {
+                                    stringResource(R.string.music_video_resolution_current)
+                                } else {
+                                    null
+                                },
+                            onClick = { onSelect(quality) },
+                        )
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MusicVideoQuality.displayName(): String =
+    when (this) {
+        MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+        MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+        else -> stringResource(R.string.music_video_quality_resolution, name.drop(1))
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlaylistChooser(
@@ -674,4 +812,5 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         duration = duration?.div(1000L),
         isExplicit = isExplicit,
         isUploaded = isUploaded,
+        musicVideoType = musicVideoType,
     )

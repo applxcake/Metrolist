@@ -428,6 +428,12 @@ data class YouTubeClient(
                 includeUserAgentInContext = true,
             )
 
+        val ANDROID_SABR =
+            ANDROID.copy(
+                friendlyName = "Android SABR",
+                useSabr = true,
+            )
+
         val WEB_REMIX_SABR =
             WEB_REMIX.copy(
                 friendlyName = "Web Remix SABR",
@@ -472,6 +478,18 @@ data class YouTubeClient(
             MWEB.copy(
                 friendlyName = "Mobile Web SABR",
                 poTokenBinding = PoTokenBinding.VIDEO_ID,
+                useSabr = true,
+            )
+
+        val TVHTML5_SABR =
+            TVHTML5.copy(
+                friendlyName = "TV HTML5 SABR",
+                useSabr = true,
+            )
+
+        val IOS_SABR =
+            IOS.copy(
+                friendlyName = "iOS SABR",
                 useSabr = true,
             )
 

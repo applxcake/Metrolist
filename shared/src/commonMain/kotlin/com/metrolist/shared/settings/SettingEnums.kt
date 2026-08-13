@@ -77,6 +77,32 @@ enum class AnimatedCoverResolution {
     ORIGINAL,
 }
 
+enum class MusicVideoQuality {
+    AUTO,
+    SMART,
+    P144,
+    P240,
+    P360,
+    P480,
+    P720,
+    P1080,
+    P1440,
+    P2160,
+}
+
+val MusicVideoQuality.targetHeight: Int?
+    get() = when (this) {
+        MusicVideoQuality.AUTO, MusicVideoQuality.SMART -> null
+        MusicVideoQuality.P144 -> 144
+        MusicVideoQuality.P240 -> 240
+        MusicVideoQuality.P360 -> 360
+        MusicVideoQuality.P480 -> 480
+        MusicVideoQuality.P720 -> 720
+        MusicVideoQuality.P1080 -> 1080
+        MusicVideoQuality.P1440 -> 1440
+        MusicVideoQuality.P2160 -> 2160
+    }
+
 enum class PlayerType {
     MODERN,
     VINTAGE,

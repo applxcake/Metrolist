@@ -24,6 +24,7 @@ val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame"
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisible")
+val PlayVideosInMiniPlayerKey = booleanPreferencesKey("playVideosInMiniPlayer")
 val ShowLyricsOnPlayerKey = booleanPreferencesKey("showLyricsOnPlayer")
 
 val SliderTrackThicknessDpKey = floatPreferencesKey("sliderTrackThicknessDp")
@@ -71,6 +72,7 @@ val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemote
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
 val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")
+val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
 val SeekDurationSecondsKey = intPreferencesKey("seekDurationSeconds")
 
 enum class LibrarySortOrder {

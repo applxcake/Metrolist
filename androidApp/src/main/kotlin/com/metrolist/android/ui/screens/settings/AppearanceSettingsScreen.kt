@@ -214,6 +214,12 @@ fun AppearanceSettingsScreen(
                         checked = Settings.shared.swipeThumbnail,
                         onCheckedChange = { Settings.shared.swipeThumbnail = it },
                     ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_play_videos_in_mini_player),
+                        description = stringResource(R.string.appearance_play_videos_in_mini_player_desc),
+                        checked = Settings.shared.playVideosInMiniPlayer,
+                        onCheckedChange = { Settings.shared.playVideosInMiniPlayer = it },
+                    ),
                     IntegerChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player_swipe_sensitivity),
                         value = Settings.shared.swipeSensitivity.toInt(),

@@ -50,10 +50,12 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import timber.log.Timber
 
 @Composable
@@ -81,6 +83,9 @@ internal fun PlayerBottomControls(
     onShowPlayerMenu: () -> Unit,
     isLyricsVisible: Boolean,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
+    isVideoAvailable: Boolean = false,
+    onFullscreenClick: (() -> Unit)? = null,
+    isFullscreen: Boolean = false,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
@@ -90,6 +95,11 @@ internal fun PlayerBottomControls(
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isVideoModeActive by playerConnection?.isVideoModeActive?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+    val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
+        ?: remember { mutableStateOf(true) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
@@ -170,6 +180,21 @@ internal fun PlayerBottomControls(
                 isSleepTimerActive = sleepTimerState.isActive,
                 sleepTimerProgress = sleepTimerProgress,
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                onVideoClick =
+                    if (!isListenTogetherGuest && (currentSong?.isVideoSong == true || isVideoAvailable)) {
+                        {
+                            if (currentSong?.isVideoSong == true) {
+                                playerConnection?.toggleVideoViewer()
+                            } else {
+                                playerConnection?.toggleVideoMode()
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                isVideoActive = if (currentSong?.isVideoSong == true) isVideoViewerVisible else isVideoModeActive,
+                onFullscreenClick = onFullscreenClick,
+                isFullscreen = isFullscreen,
                 touchTarget = touchTarget,
             )
 

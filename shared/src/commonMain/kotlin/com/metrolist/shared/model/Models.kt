@@ -237,7 +237,10 @@ const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 val SongItem.isVideoSong: Boolean
     get() {
         val type = musicVideoType?.uppercase().orEmpty()
-        return type.contains("OMV") || type.contains("UGC") || type == MUSIC_VIDEO_TYPE_VIDEO
+        return type.contains("OMV") ||
+            type.contains("UGC") ||
+            type == MUSIC_VIDEO_TYPE_VIDEO ||
+            type.contains("PODCAST")
     }
 
 val SongItem.isOfficialMusicVideo: Boolean
@@ -248,7 +251,12 @@ val SongItem.isNonMusicalVideo: Boolean
     get() = isVideoSong && !isOfficialMusicVideo
 
 /** Stable identity shared by an audio track and its music video (same title and artists). */
-fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
+fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}" 
+
+val SongItem.canSwitchToMusicVideo: Boolean
+    get() =
+        !isOfficialMusicVideo &&
+            (isVideoSong || musicVideoType?.contains("ATV", ignoreCase = true) == true)
 
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?

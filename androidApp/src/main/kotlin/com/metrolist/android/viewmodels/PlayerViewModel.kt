@@ -23,13 +23,18 @@ import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.AnimatedCoverResolution
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -55,6 +60,7 @@ class PlayerViewModel(
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
     private val animatedArtworkService: AnimatedArtworkService,
+    private val musicVideoResolver: MusicVideoResolver,
 ) : AndroidViewModel(application) {
     private val context: Application
         get() = getApplication()
@@ -70,6 +76,7 @@ class PlayerViewModel(
     private var lyricsFetchJob: Job? = null
     private var lyricsProviderResultsJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
+    private var counterpartFetchJob: Job? = null
     private var preloadJob: Job? = null
 
     init {
@@ -115,6 +122,8 @@ class PlayerViewModel(
                                     album = it.album?.name,
                                     isExplicit = it.isExplicit,
                                     isUploaded = it.isUploaded,
+                                    isVideoSong = it.isVideoSong,
+                                    musicVideoType = it.musicVideoType,
                                     isLiked = isSongLiked,
                                     appleMusicArtworkUrl = previousAppleMusicUrl,
                                     animatedCoverUrl = previousAnimatedCoverUrl,
@@ -136,6 +145,7 @@ class PlayerViewModel(
                     song?.let { extractColors(it.id, it.thumbnail) }
                     song?.let { fetchAppleMusicArtwork(it) }
                     song?.let { fetchAnimatedCover(it) }
+                    song?.let { fetchCounterpart(it) }
                     preloadUpcomingThumbnails()
                 } else if (Settings.shared.enableAppleMusicArtwork && previousAppleMusicUrl == null && song != null) {
                     fetchAppleMusicArtwork(song)
@@ -211,6 +221,16 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
             }.launchIn(viewModelScope)
 
+        playerConnection.isVideoModeActive
+            .onEach { isActive ->
+                _uiState.value = _uiState.value.copy(isVideoModeActive = isActive)
+            }.launchIn(viewModelScope)
+
+        playerConnection.isVideoModeResolving
+            .onEach { isResolving ->
+                _uiState.value = _uiState.value.copy(isVideoModeResolving = isResolving)
+            }.launchIn(viewModelScope)
+
         androidx.compose.runtime
             .snapshotFlow { Settings.shared.enableAppleMusicArtwork }
             .onEach { enabled ->
@@ -277,6 +297,36 @@ class PlayerViewModel(
 
         // TODO: Collect lyrics from lyrics providers
         // TODO: Collect like status from database
+    }
+
+    private fun fetchCounterpart(song: SongItem) {
+        counterpartFetchJob?.cancel()
+        counterpartFetchJob =
+            viewModelScope.launch {
+                if (song.isVideoSong) {
+                    val result = musicVideoResolver.resolveMusicTrack(song)
+                    if (result is MusicTrackResult.Found && _uiState.value.currentSong?.id == song.id) {
+                        val track = result.song
+                        _uiState.value =
+                            _uiState.value.copy(
+                                currentSong =
+                                    _uiState.value.currentSong?.copy(
+                                        thumbnail = track.thumbnail ?: _uiState.value.currentSong?.thumbnail,
+                                        album = track.album?.name ?: _uiState.value.currentSong?.album,
+                                        albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
+                                    ),
+                            )
+                    }
+                } else {
+                    // Pre-resolve music video counterpart so it's ready for toggleVideoMode
+                    val result = musicVideoResolver.resolveMusicVideo(song)
+                    if (result is MusicVideoResult.Found && _uiState.value.currentSong?.id == song.id) {
+                        _uiState.value = _uiState.value.copy(isVideoAvailable = true)
+                    } else if (_uiState.value.currentSong?.id == song.id) {
+                        _uiState.value = _uiState.value.copy(isVideoAvailable = false)
+                    }
+                }
+            }
     }
 
     private fun fetchAnimatedCover(song: SongItem) {
@@ -591,6 +641,15 @@ class PlayerViewModel(
             _uiState.value.copy(
                 isLyricsVisible = visible,
                 isLyricsExpanded = if (visible) _uiState.value.isLyricsExpanded else false,
+                isQueueVisible = if (visible) false else _uiState.value.isQueueVisible,
+            )
+    }
+
+    fun setQueueVisible(visible: Boolean) {
+        _uiState.value =
+            _uiState.value.copy(
+                isQueueVisible = visible,
+                isLyricsVisible = if (visible) false else _uiState.value.isLyricsVisible,
             )
     }
 
@@ -617,6 +676,18 @@ class PlayerViewModel(
 
     fun toggleShuffle() {
         playerConnection.toggleShuffle()
+    }
+
+    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
+        playerConnection.changeMusicVideoResolution(quality)
+    }
+
+    fun toggleVideoMode() {
+        playerConnection.toggleVideoMode()
+    }
+
+    fun toggleFullscreen() {
+        _uiState.value = _uiState.value.copy(isFullscreen = !_uiState.value.isFullscreen)
     }
 
     fun toggleRepeat() {
@@ -935,6 +1006,11 @@ class PlayerViewModel(
         val currentQueueIndex: Int = -1,
         val isQueueLoading: Boolean = false,
         val queueTitle: String? = null,
+        val isVideoModeActive: Boolean = false,
+        val isVideoModeResolving: Boolean = false,
+        val isFullscreen: Boolean = false,
+        val isQueueVisible: Boolean = false,
+        val isVideoAvailable: Boolean = false,
     )
 
     data class SongUiModel(
@@ -947,6 +1023,8 @@ class PlayerViewModel(
         val album: String? = null,
         val isExplicit: Boolean = false,
         val isUploaded: Boolean = false,
+        val isVideoSong: Boolean = false,
+        val musicVideoType: String? = null,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
         val appleMusicArtworkUrl: String? = null,
@@ -954,6 +1032,8 @@ class PlayerViewModel(
     ) {
         val displayThumbnail: String? get() = appleMusicArtworkUrl ?: thumbnail
         val displayAnimatedCover: String? get() = animatedCoverUrl
+        val isOfficialMusicVideo: Boolean
+            get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
     }
 
     data class LyricLineUiModel(
