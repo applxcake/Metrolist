@@ -147,11 +147,7 @@ abstract class BasePreferenceManager(
 internal inline fun <reified E : Enum<E>> Settings.getEnum(
     key: String,
     defaultValue: E,
-): E {
-    val entries = enumEntries<E>()
-    val index = getInt(key, defaultValue.ordinal)
-    return entries.getOrElse(index) { defaultValue }
-}
+): E = enumEntries<E>()[(getInt(key, defaultValue.ordinal))]
 
 @PublishedApi
 internal inline fun <reified E : Enum<E>> Settings.putEnum(
