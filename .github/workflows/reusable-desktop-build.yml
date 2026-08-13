@@ -277,9 +277,6 @@ jobs:
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Prepare GStreamer
-        uses: ./.github/actions/prepare-macos-gstreamer
-
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
 
@@ -304,11 +301,9 @@ jobs:
         run: |
           set -euo pipefail
           app="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
-          gstreamer="$app/Contents/app/resources/gstreamer"
-          test -x "$gstreamer/libexec/gstreamer-1.0/gst-plugin-scanner"
-          test -d "$gstreamer/lib/gstreamer-1.0"
+          test -d "$app"
+          test -x "$app/Contents/MacOS/Metrolist"
           lipo -verify_arch "$NATIVE_ARCH" "$app/Contents/MacOS/Metrolist"
-          lipo -verify_arch "$NATIVE_ARCH" "$gstreamer/lib/libgstreamer-1.0.0.dylib"
 
       - name: Collect macOS DMG
         id: package
