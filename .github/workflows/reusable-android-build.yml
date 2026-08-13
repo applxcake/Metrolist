@@ -107,13 +107,13 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          # debug and release assemble different task graphs, so they get separate disks
-          # rather than overwriting each other's snapshot.
+          # debug and release assemble different task graphs, so they get separate cache
+          # entries rather than overwriting each other.
           cache-scope: android-${{ inputs.variant }}
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Release configuration reads the signing credentials, which Gradle would serialize
-          # into the configuration cache; nothing encrypts it on disk, so it is not persisted.
+          # into the configuration cache; nothing encrypts that entry, so it is not persisted.
           persist-configuration-cache: ${{ inputs.variant != 'release' }}
 
       - name: Set up Android SDK

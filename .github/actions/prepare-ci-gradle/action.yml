@@ -4,11 +4,11 @@ description: Configure JDK, Gradle caches, and CI-safe Gradle settings
 inputs:
   cache-scope:
     description: >-
-      Stable identifier for this job's Gradle caches. Jobs that build different targets must
-      pass different scopes, otherwise they overwrite each other's sticky disk snapshot.
+      Stable identifier for this job's Gradle caches. Jobs that build different task graphs
+      must pass different scopes, otherwise they overwrite each other's cache entry.
     required: true
   cache-read-only:
-    description: Whether the Actions-cache-backed Gradle state should be read-only
+    description: Whether the Gradle caches should be read-only
     required: false
     default: 'false'
   cache-encryption-key:
@@ -19,112 +19,20 @@ inputs:
     description: >-
       Whether to keep the project-local configuration cache across runs. Must stay 'false' for
       builds that read credentials at configuration time: those values are serialized into the
-      configuration cache, and nothing encrypts it once it lives on a sticky disk.
+      configuration cache, and nothing encrypts the Actions cache entry that holds it.
     required: false
     default: 'true'
 
 runs:
   using: composite
   steps:
-    # A missing scope would silently collapse several jobs onto one sticky disk key and let
-    # them clobber each other's snapshot, so fail loudly instead.
+    # A missing scope would silently collapse several jobs onto one configuration-cache key and
+    # let them clobber each other's entry, so fail loudly instead.
     - name: Validate cache scope
       shell: bash
       env:
         CACHE_SCOPE: ${{ inputs.cache-scope }}
       run: test -n "$CACHE_SCOPE" || { echo "cache-scope is required" >&2; exit 1; }
-
-    # Splits the disks by what they hold. Caches that only ever feed back into Gradle's own
-    # up-to-date and build-cache checks are read-write per PR, so successive pushes to a PR reuse
-    # each other's task outputs. The wrapper disk holds an executable, so it is read-only on PRs.
-    # See the mount steps below for the per-disk reasoning.
-    - name: Resolve cache trust namespace
-      id: cache-trust
-      shell: bash
-      env:
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-      run: |
-        if [ -n "$PR_NUMBER" ]; then
-          echo "namespace=pr-$PR_NUMBER" >> "$GITHUB_OUTPUT"
-        else
-          echo "namespace=trusted" >> "$GITHUB_OUTPUT"
-        fi
-
-    # Gradle state lives on sticky disks: they hot-mount in ~3s rather than downloading and
-    # unpacking a tarball, and every job gets its own isolated clone of the last snapshot.
-    #
-    # Read-write, namespaced per PR. This is the disk that pays for itself: without it, every
-    # push to a PR recompiled :shared from scratch (100-136s for :shared:compileKotlinDesktop
-    # alone) instead of reusing the previous push's task outputs. A PR's first push starts from
-    # an empty disk and later pushes hydrate from it, so the win scales with PR churn.
-    #
-    # The namespace is what keeps this safe to leave writable: a PR writes only to its own
-    # pr-<number> key, so nothing it produces is ever mounted by a trusted branch or tag build.
-    # Contents are Gradle dependency artifacts and build-cache entries, which Gradle checksums
-    # and fingerprints on read -- they are inputs to a build, not code CI executes directly.
-    #
-    # Linux only: the action formats and mounts an ext4 block device, so the Windows and
-    # macOS packaging jobs keep using setup-gradle's Actions cache.
-    #
-    # The -v2 salt abandons the previous snapshot lineage. Four consecutive runs mounted it at a
-    # byte-identical "initial: 1391456256 bytes", wrote ~38MB, logged "Successfully committed
-    # sticky disk", and then handed the next run that same frozen 1391456256 again -- so the disk
-    # never advanced and build-cache hits never accumulated past "1 from cache". That snapshot
-    # also predates cache-cleanup: never below, so it has the pruned kotlin-dsl script classes
-    # baked in permanently, which alone is enough to void every configuration cache entry.
-    - name: Mount Gradle dependency and build cache
-      if: runner.os == 'Linux'
-      uses: useblacksmith/stickydisk@35ba2e331a80056a42af053ee54968511de2b7c7 # v1
-      with:
-        key: ${{ github.repository }}-gradle-caches-v2-${{ inputs.cache-scope }}-${{ runner.arch }}-${{ steps.cache-trust.outputs.namespace }}
-        path: ~/.gradle/caches
-        commit: on-change
-
-    # Keeps the Gradle 9.x wrapper distribution off the network. setup-gradle would otherwise
-    # cache this for us, and it is disabled below on Linux.
-    #
-    # Unlike the two disks around it, this one is a single trusted key that PRs mount read-only:
-    # it holds the Gradle distribution itself, so a writable PR-controlled copy would be a
-    # binary that a later trusted build unpacks and executes. Read-only costs nothing here --
-    # the distribution is small and changes only when the wrapper version does, so PRs still
-    # hydrate fully from the trusted snapshot rather than re-downloading.
-    - name: Mount Gradle wrapper distributions
-      if: runner.os == 'Linux'
-      uses: useblacksmith/stickydisk@35ba2e331a80056a42af053ee54968511de2b7c7 # v1
-      with:
-        key: ${{ github.repository }}-gradle-wrapper-${{ inputs.cache-scope }}-${{ runner.arch }}
-        path: ~/.gradle/wrapper
-        commit: ${{ github.event_name == 'pull_request' && 'false' || 'on-change' }}
-
-    # The configuration cache is project-local, so setup-gradle never cached it at all: every
-    # run logged "Calculating task graph as no cached configuration is available" and then
-    # "Configuration cache entry stored", paying ~20-30s to rebuild the task graph and then
-    # throwing the result away. Restoring a stale entry is safe, since Gradle fingerprint-checks
-    # it and falls back to a full task-graph calculation on a mismatch.
-    #
-    # Skipped for credentialed builds (persist-configuration-cache: 'false'). Gradle serializes
-    # whatever configuration reads into the entry, and androidApp/build.gradle.kts reads
-    # KEYSTORE_PASSWORD and KEY_PASSWORD at configuration time. setup-gradle's
-    # cache-encryption-key does not apply here, since its caching is disabled on Linux, so a
-    # release entry would sit unencrypted on a predictable disk key.
-    #
-    # Read-write and namespaced per PR for the same reason as the dependency cache: an entry is
-    # only useful to the branch that produced it, since Gradle discards it on any build-logic or
-    # build-file change. Namespacing also keeps a PR's entry -- which encodes that PR's own
-    # configuration-time values -- out of reach of trusted builds.
-    - name: Mount Gradle configuration cache
-      if: runner.os == 'Linux' && inputs.persist-configuration-cache != 'false'
-      uses: useblacksmith/stickydisk@35ba2e331a80056a42af053ee54968511de2b7c7 # v1
-      with:
-        key: ${{ github.repository }}-gradle-configuration-cache-v2-${{ inputs.cache-scope }}-${{ runner.arch }}-${{ steps.cache-trust.outputs.namespace }}
-        path: .gradle/configuration-cache
-        # 'true', not 'on-change': on-change decides by total filesystem size delta against a
-        # 4096-byte threshold, and this disk is ~550KB, so replacing an entry with a fresh one of
-        # near-identical size reads as unchanged and the new entry is silently dropped. Observed
-        # verbatim: "Filesystem unchanged (initial: 565248 bytes, current: 569344 bytes, delta:
-        # 4096 bytes <= 4096 byte threshold). Skipping commit". The disk is small enough that an
-        # unconditional commit costs nothing.
-        commit: true
 
     - name: Set up JDK 21
       uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5
@@ -132,27 +40,51 @@ runs:
         distribution: temurin
         java-version: '21'
 
+    # Gradle User Home (dependencies, the local build cache, and the wrapper distribution) is
+    # cached by setup-gradle on every platform, backed by Blacksmith's colocated Actions cache.
+    # Restores measured at ~400ms, so there is nothing here that a hot-mounted disk needs to
+    # rescue. Cache cleanup stays at the default 'on-success': setup-gradle owns Gradle User
+    # Home again, and pruning is what keeps the cached archive from growing without bound.
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6
       with:
-        # Gradle User Home is on sticky disks on Linux, and setup-gradle documents that two
-        # mechanisms managing it at once interfere with each other. Wrapper validation, build
-        # scan capture, and the job summary are unaffected by disabling the cache.
-        cache-disabled: ${{ runner.os == 'Linux' }}
         cache-read-only: ${{ inputs.cache-read-only }}
         cache-encryption-key: ${{ inputs.cache-encryption-key }}
-        # Linux only. The default 'on-success' prunes "unused" entries from Gradle User Home at the
-        # end of every job -- including ~/.gradle/caches/<version>/kotlin-dsl, whose instrumented
-        # script classes the configuration cache entry holds a direct file reference to. That made
-        # the entry unusable on the very next run, which logged: "configuration cache cannot be
-        # reused because file '../../../.gradle/caches/9.7.0-rc-2/kotlin-dsl/scripts/<hash>/
-        # instrumented/classes' has been removed." On Linux, Gradle User Home is a sticky disk we
-        # manage, so cleanup is not setup-gradle's to do; the tradeoff is that the disk grows
-        # unpruned (~1.4GB today), and abandoned PR disks are reclaimed by the 7-day eviction
-        # window. Windows and macOS still let setup-gradle own an Actions-cache-backed Gradle User
-        # Home, so they keep the default cleanup and do not carry obsolete dependency and transform
-        # data forward in their cache archives.
-        cache-cleanup: ${{ runner.os == 'Linux' && 'never' || 'on-success' }}
+
+    # Everything Gradle reads at configuration time. Any change to these invalidates the
+    # configuration cache anyway, so they make a natural cache key.
+    - name: Fingerprint Gradle configuration inputs
+      id: configuration-fingerprint
+      shell: bash
+      env:
+        FINGERPRINT: ${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+      run: echo "value=$FINGERPRINT" >> "$GITHUB_OUTPUT"
+
+    # setup-gradle only caches Gradle User Home. The configuration cache lives in the
+    # project-local .gradle directory, so without this it is stored and then thrown away on
+    # every run ("Calculating task graph as no cached configuration is available", ~20-30s a
+    # job). Restoring a stale entry is safe: Gradle fingerprint-checks it and falls back to a
+    # full task-graph calculation on a mismatch.
+    #
+    # Saving is gated on cache-read-only so PR runs only read, matching how setup-gradle treats
+    # the same input and keeping PR revisions from evicting main-branch entries.
+    - name: Cache Gradle configuration cache
+      if: inputs.persist-configuration-cache != 'false' && inputs.cache-read-only != 'true'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: .gradle/configuration-cache
+        key: gradle-configuration-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ steps.configuration-fingerprint.outputs.value }}-${{ github.sha }}
+        restore-keys: |
+          gradle-configuration-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ steps.configuration-fingerprint.outputs.value }}-
+
+    - name: Restore Gradle configuration cache (read-only)
+      if: inputs.persist-configuration-cache != 'false' && inputs.cache-read-only == 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: .gradle/configuration-cache
+        key: gradle-configuration-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ steps.configuration-fingerprint.outputs.value }}-${{ github.sha }}
+        restore-keys: |
+          gradle-configuration-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ steps.configuration-fingerprint.outputs.value }}-
 
     - name: Use CI JDK
       shell: bash
