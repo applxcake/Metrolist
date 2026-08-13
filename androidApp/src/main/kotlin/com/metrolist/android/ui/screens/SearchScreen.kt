@@ -358,6 +358,7 @@ fun SearchScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
         Box(
             modifier =

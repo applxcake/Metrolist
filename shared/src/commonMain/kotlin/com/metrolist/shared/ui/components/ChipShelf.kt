@@ -6,23 +6,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 
-private val ChipShape = RoundedCornerShape(50.dp)
+/** Strip height matching the M3 XSmall toggle touch target (visible pill is 32.dp). */
+private val ChipShelfHeight = 48.dp
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> ChipShelf(
     options: List<T>,
@@ -32,12 +35,14 @@ fun <T> ChipShelf(
     modifier: Modifier = Modifier,
     allLabel: String? = null,
     selectionRequired: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp),
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .height(ChipShelfHeight)
+                .clipToBounds()
                 .focusGroup()
                 .selectableGroup()
                 .horizontalScroll(rememberScrollState())
@@ -67,31 +72,37 @@ fun <T> ChipShelf(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShelfChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        },
-        colors =
-            FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                labelColor = MaterialTheme.colorScheme.onSurface,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    val containerHeight = ButtonDefaults.ExtraSmallContainerHeight
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        shapes =
+            ToggleButtonDefaults.shapes(
+                shape = ToggleButtonDefaults.roundShape,
+                pressedShape = ToggleButtonDefaults.extraSmallPressedShape,
+                checkedShape = ToggleButtonDefaults.roundShape,
             ),
-        shape = ChipShape,
-        border = null,
-        modifier = Modifier.heightIn(min = 48.dp),
-    )
+        colors =
+            ToggleButtonDefaults.toggleButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+        modifier = Modifier.height(containerHeight),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+    }
 }

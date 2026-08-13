@@ -23,6 +23,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -601,11 +602,11 @@ class HomeViewModel(
 
         val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
         playlists.add(
-            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)
+            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)?.withLikedThumbnailFallback()
                 ?: UserPlaylist(
                     id = "liked",
                     name = "Liked Songs",
-                    thumbnailUrl = null,
+                    thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
                     songCount = likedSongsCount,
                     isAutoPlaylist = true,
                 ),
@@ -661,6 +662,13 @@ class HomeViewModel(
             author = author,
             isAutoPlaylist = isAutoPlaylist,
         )
+
+    private fun UserPlaylist.withLikedThumbnailFallback(): UserPlaylist =
+        if (thumbnailUrl.isNullOrBlank()) {
+            copy(thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED)
+        } else {
+            this
+        }
 
     private fun String?.toSongCount(): Int? =
         this

@@ -93,8 +93,10 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.viewmodels.HomeViewModel
@@ -1024,7 +1026,14 @@ fun YtGridItem(
                 ).padding(4.dp),
     ) {
         Box {
-            if (item.thumbnail != null) {
+            if (item.thumbnail.isAutoPlaylistIcon()) {
+                val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                AutoPlaylistThumbnail(
+                    iconIdentifier = item.thumbnail,
+                    modifier = base.shadow(8.dp, shape),
+                    shape = shape,
+                )
+            } else if (item.thumbnail != null) {
                 val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
                 val imageModifier = if (useInternalClip) base.clip(shape) else base
 
@@ -1352,16 +1361,27 @@ private fun SquareImageStyleItem(
                     onLongClick = onLongClick,
                 ),
     ) {
-        AsyncImage(
-            url = thumbnailUrl,
-            contentDescription = title,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(imageShape),
-            contentScale = ContentScale.Crop,
-        )
+        if (thumbnailUrl.isAutoPlaylistIcon()) {
+            AutoPlaylistThumbnail(
+                iconIdentifier = thumbnailUrl,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                shape = imageShape,
+            )
+        } else {
+            AsyncImage(
+                url = thumbnailUrl,
+                contentDescription = title,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(imageShape),
+                contentScale = ContentScale.Crop,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = title,

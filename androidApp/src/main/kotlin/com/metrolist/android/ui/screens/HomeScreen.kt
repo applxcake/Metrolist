@@ -740,11 +740,7 @@ private fun LazyListScope.renderHomeContent(
                                     }
                                 }
 
-                            val thumbnail =
-                                item.thumbnailUrl ?: when (item.name) {
-                                    "Liked Music" -> "https://music.youtube.com/placeholder/liked_music"
-                                    else -> null
-                                }
+                            val thumbnail = item.thumbnailUrl
 
                             PlaylistItem(
                                 title = item.name,

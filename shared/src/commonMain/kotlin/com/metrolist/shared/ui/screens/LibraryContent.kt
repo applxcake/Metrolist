@@ -256,7 +256,8 @@ private fun LibraryHeader(
             selectedOption = selectedFilter,
             onSelectionChange = onFilterChange,
             label = { text.filterLabels.getValue(it) },
-            contentPadding = PaddingValues(vertical = 8.dp),
+            // LazyVerticalGrid already applies 16.dp horizontal contentPadding.
+            contentPadding = PaddingValues(0.dp),
         )
         Row(
             // Fixed height: LazyVerticalGrid gives children infinite max height, and

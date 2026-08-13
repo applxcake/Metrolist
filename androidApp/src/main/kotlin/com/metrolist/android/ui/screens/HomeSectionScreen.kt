@@ -366,11 +366,7 @@ private fun List<UserPlaylist>.toPlaylistItems(resources: Resources): List<Playl
                     item.songCount?.let { resources.getQuantityString(R.plurals.n_track, it, it) }.orEmpty()
                 }
             }
-        val thumbnail =
-            item.thumbnailUrl ?: when (item.name) {
-                "Liked Music" -> "https://music.youtube.com/placeholder/liked_music"
-                else -> null
-            }
+        val thumbnail = item.thumbnailUrl
 
         PlaylistItem(
             title = item.name,
