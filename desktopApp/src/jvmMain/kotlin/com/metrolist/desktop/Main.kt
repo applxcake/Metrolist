@@ -903,6 +903,9 @@ fun main() {
                     }
                 window.addWindowStateListener(windowStateListener)
 
+                var preFullscreenSize: java.awt.Dimension? = null
+                var preFullscreenLocation: java.awt.Point? = null
+
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentResized(e: java.awt.event.ComponentEvent?) {
@@ -910,25 +913,35 @@ fun main() {
                                 // componentResized fires after the window has settled, so
                                 // windowState.placement is reliable here.
                                 val isFs = windowState.placement == WindowPlacement.Fullscreen
+                                if (!isFs) {
+                                    // Save the user's manual window size and position while floating
+                                    preFullscreenSize = window.size
+                                    preFullscreenLocation = window.location
+                                }
                                 UiState.isNativeFullscreen = isFs
                             }
                         }
 
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                            if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
-                                !UiState.isMaximized
-                            ) {
-                                try {
-                                    val config = window.graphicsConfiguration ?: return
-                                    val insets =
-                                        java.awt.Toolkit
-                                            .getDefaultToolkit()
-                                            .getScreenInsets(config)
-                                    val minTopY = insets.top
-                                    if (window.y < minTopY) {
-                                        window.setLocation(window.x, minTopY)
+                            if (OsUtil.isMac) {
+                                if (windowState.placement != WindowPlacement.Fullscreen) {
+                                    preFullscreenLocation = window.location
+                                }
+                                if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
+                                    !UiState.isMaximized
+                                ) {
+                                    try {
+                                        val config = window.graphicsConfiguration ?: return
+                                        val insets =
+                                            java.awt.Toolkit
+                                                .getDefaultToolkit()
+                                                .getScreenInsets(config)
+                                        val minTopY = insets.top
+                                        if (window.y < minTopY) {
+                                            window.setLocation(window.x, minTopY)
+                                        }
+                                    } catch (_: Exception) {
                                     }
-                                } catch (_: Exception) {
                                 }
                             }
                         }
