@@ -52,10 +52,6 @@ class AudioPlayer(
         headers: Map<String, String> = emptyMap(),
     ): Boolean = prepareFile(path, headers, startPaused = false).also { prepared -> if (prepared) play() }
 
-    /**
-     * Initializes the decoder and renderer without starting worker threads when paused.
-     * This is used for restoring a paused session without producing any audio first.
-     */
     fun prepareFile(
         path: String,
         headers: Map<String, String> = emptyMap(),
@@ -84,23 +80,32 @@ class AudioPlayer(
         close()
         playbackFailed.set(false)
         lastPrepareFailure = null
-        var candidateDecoder: AudioDecoder? = null
-        var candidateRenderer: AudioRenderer? = null
         return try {
-            val d = createDecoder().also { candidateDecoder = it }
-            val r = AudioRenderer(d.audioFormat).also { candidateRenderer = it }
-            r.setVolume(currentVolume)
+            val d = createDecoder()
             decoder = d
-            renderer = r
             isPaused = startPaused
             isRunning = false
             true
         } catch (error: Exception) {
-            runCatching { candidateRenderer?.close() }
-            runCatching { candidateDecoder?.close() }
+            runCatching { decoder?.close() }
+            decoder = null
             isRunning = false
             lastPrepareFailure = error
             false
+        }
+    }
+
+    private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? {
+        renderer?.let { return it }
+        return try {
+            AudioRenderer(decoder.audioFormat).also {
+                it.setVolume(currentVolume)
+                renderer = it
+            }
+        } catch (error: Exception) {
+            lastPrepareFailure = error
+            reportPlaybackFailure(error)
+            null
         }
     }
 
@@ -108,7 +113,7 @@ class AudioPlayer(
         if (decodeThread?.isAlive == true || renderThread?.isAlive == true) return
 
         val d = decoder ?: return
-        val r = renderer ?: return
+        val r = ensureRenderer(d) ?: return
 
         isRunning = true
         isPaused = false
@@ -217,7 +222,7 @@ class AudioPlayer(
 
     fun seekTo(position: Long) {
         val d = decoder ?: return
-        val r = renderer ?: return
+        val r = renderer
         val playbackQueue = frameQueue
         val dur = getDuration()
         if (dur == 0L || position <= dur) {
@@ -244,13 +249,13 @@ class AudioPlayer(
                                     }
                                 if (shouldExit) return@Thread
                                 val (target, requestVersion) = request
-                                if (decoder !== d || renderer !== r) return@Thread
+                                if (decoder !== d) return@Thread
                                 playbackQueue.clear()
-                                r.flush()
+                                r?.flush()
                                 d.seekTo(target, managePlaybackPosition = false)
-                                if (decoder !== d || renderer !== r) return@Thread
+                                if (decoder !== d) return@Thread
                                 playbackQueue.clear()
-                                r.flush()
+                                r?.flush()
                                 synchronized(seekLock) {
                                     if (seekRequestVersion == requestVersion && decoder === d) {
                                         d.finishPlaybackSeek()
@@ -283,7 +288,7 @@ class AudioPlayer(
         renderer?.setVolume(volume)
     }
 
-    fun getVolume(): Float = renderer?.getVolume() ?: 1.0f
+    fun getVolume(): Float = renderer?.getVolume() ?: currentVolume
 
     fun getDuration(): Long = decoder?.duration ?: 0L
 
@@ -299,7 +304,7 @@ class AudioPlayer(
         get() = playbackWasRequested
 
     internal val isPrepared: Boolean
-        get() = decoder != null && renderer != null
+        get() = decoder != null
 
     internal val workersActive: Boolean
         get() = decodeThread?.isAlive == true || renderThread?.isAlive == true
