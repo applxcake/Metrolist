@@ -132,7 +132,7 @@ internal fun playbackTargetMatches(
         actualResourceKey == expected.resourceKey &&
         songIdAtIndex == expectedSongId
 
-internal fun isUnresolvedPlaybackUri(uriScheme: String?): Boolean = uriScheme == "metrolist"
+internal fun isUnresolvedPlaybackUri(uri: String?): Boolean = uri?.startsWith("metrolist://") == true && playbackResourceKey(uri) == null
 
 internal data class QueueTimelineItem(
     val mediaId: String,
@@ -280,7 +280,7 @@ class ExoMusicPlayer {
                 val httpDataSource = defaultHttpDataSourceFactory.createDataSource()
                 object : DataSource by httpDataSource {
                     override fun open(dataSpec: DataSpec): Long {
-                        if (isUnresolvedPlaybackUri(dataSpec.uri.scheme)) {
+                        if (isUnresolvedPlaybackUri(dataSpec.uri.toString())) {
                             throw IOException("Unresolved playback queue item reached the HTTP data source")
                         }
                         return httpDataSource.open(dataSpec)
@@ -316,35 +316,52 @@ class ExoMusicPlayer {
                     val contentLength =
                         if (isVideoRequest) res.videoContentLengthBytes else res.contentLengthBytes
                     if (shouldUseBoundedRange) {
-                        val requestedEnd =
-                            if (contentLength != null && contentLength > 0L) {
-                                // When content length is known, request the full remaining span in one shot.
-                                // This avoids mid-track rollover to a new bounded chunk that some GVS URLs reject.
-                                contentLength - 1L
-                            } else if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
-                                start + dataSpec.length - 1L
-                            } else {
-                                // googlevideo often rejects open-ended ranges such as bytes=0-
-                                start + chunkSize - 1L
-                            }
                         val boundedEnd =
-                            contentLength?.let { length ->
-                                if (start >= length) -1L else minOf(requestedEnd, length - 1L)
-                            } ?: requestedEnd
-                        if (boundedEnd >= start) {
+                            resolveBoundedRangeEnd(
+                                start = start,
+                                requestedLength =
+                                    dataSpec.length.takeIf {
+                                        it != C.LENGTH_UNSET.toLong() && it > 0L
+                                    },
+                                contentLength = contentLength,
+                                chunkSize = chunkSize,
+                                useRangeChunks = res.useRangeChunks,
+                            )
+                        if (boundedEnd != null) {
                             requestHeaders["Range"] = "bytes=$start-$boundedEnd"
                             lastResolvedRangeHeader = requestHeaders["Range"]
                         }
                     }
 
-                    dataSpec
-                        .buildUpon()
-                        .setUri(if (isVideoRequest) res.videoUrl.orEmpty() else res.url)
-                        .setHttpRequestHeaders(requestHeaders)
-                        .build()
+                    val resolvedDataSpec =
+                        dataSpec
+                            .buildUpon()
+                            .setUri(if (isVideoRequest) res.videoUrl.orEmpty() else res.url)
+                            .setHttpRequestHeaders(requestHeaders)
+                    if (shouldUseBoundedRange) {
+                        resolveBoundedRangeEnd(
+                            start = start,
+                            requestedLength =
+                                dataSpec.length.takeIf {
+                                    it != C.LENGTH_UNSET.toLong() && it > 0L
+                                },
+                            contentLength = contentLength,
+                            chunkSize = chunkSize,
+                            useRangeChunks = res.useRangeChunks,
+                        )?.let { boundedEnd -> resolvedDataSpec.setLength(boundedEnd - start + 1L) }
+                    }
+                    resolvedDataSpec.build()
                 } else {
                     dataSpec
                 }
+            }
+        val rangeAwareDataSourceFactory =
+            DataSource.Factory {
+                RangeAwareDataSource(
+                    fallbackDataSource = resolvingDataSourceFactory.createDataSource(),
+                    chunkDataSourceFactory = httpDataSourceFactory,
+                    resourceProvider = resourceProvider,
+                )
             }
 
         val cacheKeyFactory =
@@ -361,7 +378,7 @@ class ExoMusicPlayer {
             CacheDataSource
                 .Factory()
                 .setCache(cache)
-                .setUpstreamDataSourceFactory(resolvingDataSourceFactory)
+                .setUpstreamDataSourceFactory(rangeAwareDataSourceFactory)
                 .setCacheKeyFactory(cacheKeyFactory)
                 .setCacheWriteDataSinkFactory(null)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -369,7 +386,7 @@ class ExoMusicPlayer {
             CacheDataSource
                 .Factory()
                 .setCache(cache)
-                .setUpstreamDataSourceFactory(resolvingDataSourceFactory)
+                .setUpstreamDataSourceFactory(rangeAwareDataSourceFactory)
                 .setCacheKeyFactory(cacheKeyFactory)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         playbackCache = cache
@@ -1678,4 +1695,23 @@ class ExoMusicPlayer {
         _effectiveArtworkSongId = null
         _effectiveArtworkUrl.value = null
     }
+}
+
+internal fun resolveBoundedRangeEnd(
+    start: Long,
+    requestedLength: Long?,
+    contentLength: Long?,
+    chunkSize: Long,
+    useRangeChunks: Boolean,
+): Long? {
+    if (contentLength != null && start >= contentLength) return null
+    val span =
+        when {
+            useRangeChunks -> chunkSize
+            contentLength != null -> contentLength - start
+            requestedLength != null -> requestedLength
+            else -> chunkSize
+        }.coerceAtLeast(1L)
+    val requestedEnd = if (span - 1L > Long.MAX_VALUE - start) Long.MAX_VALUE else start + span - 1L
+    return contentLength?.let { minOf(requestedEnd, it - 1L) } ?: requestedEnd
 }

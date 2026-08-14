@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.isLinuxWebKitAvailable
+import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.youtube.playback.DesktopPoTokenJavaScriptRuntime
 import com.metrolist.shared.youtube.playback.PAGE_BOUND_PO_TOKEN_USER_AGENT
@@ -109,9 +110,12 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
 fun DesktopPageBoundTokenHost(runtime: DesktopPageBoundTokenRuntime) {
     val webKitAvailable = remember { !OsUtil.isLinux || isLinuxWebKitAvailable() }
     if (!webKitAvailable) return
+    val webViewDataDirectory = remember { runCatching { prepareDesktopWebViewDataDirectory().absolutePath } }
+    if (webViewDataDirectory.isFailure) return
     val state =
         rememberWebViewState(PAGE_BOUND_TOKEN_ORIGIN_URL).apply {
             webSettings.customUserAgentString = PAGE_BOUND_PO_TOKEN_USER_AGENT
+            webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
             webSettings.desktopWebSettings.incognito = true
             webSettings.desktopWebSettings.focused = false
             webSettings.desktopWebSettings.initScript = PAGE_BOUND_TOKEN_SCRIPT

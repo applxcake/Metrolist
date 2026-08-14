@@ -33,7 +33,7 @@ class LiveHttpRangeInputStreamTest {
                 },
             )
         try {
-            LiveHttpRangeInputStream(
+            HttpRangeInputStream(
                 httpClient = client,
                 url = "https://rr1.googlevideo.com/videoplayback",
                 requestHeaders = mapOf(HttpHeaders.UserAgent to "test"),

@@ -20,6 +20,7 @@ data class ExtractedStream(
     val profileId: String,
     val requireBoundedRange: Boolean,
     val rangeChunkSizeBytes: Long,
+    val useRangeChunks: Boolean = false,
     val playbackTrackingUrl: String? = null,
     val streamDiagnostics: StreamDiagnostics? = null,
     val videoUrl: String? = null,

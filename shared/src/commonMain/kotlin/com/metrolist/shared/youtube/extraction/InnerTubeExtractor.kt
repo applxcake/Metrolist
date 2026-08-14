@@ -642,7 +642,7 @@ class InnerTubeExtractor(
             val needsVideoButNoVideoFormats = hints.wantVideo && !hasAnyVideoFormat
 
             if (!hlsManifestUrl.isNullOrBlank() && (isLive || allFormats.isEmpty() || needsVideoButNoVideoFormats)) {
-                val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+                val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
                 YtLogger.d(TAG, "extract success HLS videoId=$videoId client=${result.clientName}")
                 return ExtractedStream(
                     videoId = videoId,
@@ -660,7 +660,8 @@ class InnerTubeExtractor(
                     clientName = result.clientName,
                     profileId = result.profileId,
                     requireBoundedRange = requireBoundedRange,
-                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                    useRangeChunks = usesChunkedMediaRanges(result.clientName),
+                    rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
                     playbackTrackingUrl = playbackTrackingUrl,
                     streamDiagnostics = diagnostics.snapshot(),
                 )
@@ -696,7 +697,7 @@ class InnerTubeExtractor(
                 if (!directUrl.hasNParameter() && directVideoUrl?.hasNParameter() != true) {
                     val expireSeconds = extractExpire(directUrl)
                     val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
-                    val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+                    val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
                     val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
                     YtLogger.d(
                         TAG,
@@ -722,7 +723,8 @@ class InnerTubeExtractor(
                         clientName = result.clientName,
                         profileId = result.profileId,
                         requireBoundedRange = requireBoundedRange,
-                        rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                        useRangeChunks = usesChunkedMediaRanges(result.clientName),
+                        rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
                         playbackTrackingUrl = playbackTrackingUrl,
                         streamDiagnostics = diagnostics.snapshot(),
                         videoUrl = directVideoUrl,
@@ -826,7 +828,7 @@ class InnerTubeExtractor(
             val videoUrl = processedVideoFormat?.url?.withPoToken(result.streamingDataPoToken)
             val expireSeconds = extractExpire(url)
             val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
-            val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+            val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
             val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
             val selectedDirectUrl = audioFormat.itag in directAudioItags
             YtLogger.d(
@@ -853,7 +855,8 @@ class InnerTubeExtractor(
                 clientName = result.clientName,
                 profileId = result.profileId,
                 requireBoundedRange = requireBoundedRange,
-                rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                useRangeChunks = usesChunkedMediaRanges(result.clientName),
+                rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
                 playbackTrackingUrl = playbackTrackingUrl,
                 streamDiagnostics = diagnostics.snapshot(),
                 videoUrl = videoUrl,
@@ -876,7 +879,7 @@ class InnerTubeExtractor(
                     ?.hlsManifestUrl
                     ?.withPoToken(fallbackResult.streamingDataPoToken)
             if (!hlsManifestUrl.isNullOrBlank()) {
-                val requireBoundedRange = shouldUseBoundedRange(fallbackResult.clientName)
+                val requireBoundedRange = requiresBoundedMediaRange(fallbackResult.clientName)
                 YtLogger.d(TAG, "extract success HLS fallback videoId=$videoId client=${fallbackResult.clientName}")
                 return ExtractedStream(
                     videoId = videoId,
@@ -894,7 +897,8 @@ class InnerTubeExtractor(
                     clientName = fallbackResult.clientName,
                     profileId = fallbackResult.profileId,
                     requireBoundedRange = requireBoundedRange,
-                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                    useRangeChunks = usesChunkedMediaRanges(fallbackResult.clientName),
+                    rangeChunkSizeBytes = mediaRangeChunkSize(fallbackResult.clientName),
                     playbackTrackingUrl =
                         fallbackResult.response.playbackTracking
                             ?.videostatsPlaybackUrl
@@ -972,8 +976,6 @@ class InnerTubeExtractor(
         return headers
     }
 
-    private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
-
     private fun String.withPoToken(poToken: String?): String {
         if (poToken.isNullOrBlank() || contains("&pot=") || contains("?pot=")) return this
         val separator = if ('?' in this) "&" else "?"
@@ -990,3 +992,9 @@ class InnerTubeExtractor(
         com.metrolist.shared.youtube.extraction
             .selectBestAudioFormat(formats, audioQuality, requireUrl)
 }
+
+internal fun requiresBoundedMediaRange(clientName: String): Boolean = clientName == "ANDROID_VR" || clientName == "IOS"
+
+internal fun usesChunkedMediaRanges(clientName: String): Boolean = clientName == "ANDROID_VR"
+
+internal fun mediaRangeChunkSize(clientName: String): Long = if (usesChunkedMediaRanges(clientName)) 256L * 1_024L else 1_024L * 1_024L

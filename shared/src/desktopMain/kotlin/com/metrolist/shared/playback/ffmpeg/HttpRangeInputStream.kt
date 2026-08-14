@@ -12,7 +12,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.io.InputStream
 
-internal class LiveHttpRangeInputStream(
+internal class HttpRangeInputStream(
     private val httpClient: HttpClient,
     private val url: String,
     private val requestHeaders: Map<String, String>,

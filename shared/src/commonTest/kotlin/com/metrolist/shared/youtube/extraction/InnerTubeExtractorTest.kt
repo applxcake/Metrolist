@@ -31,10 +31,22 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class InnerTubeExtractorTest {
+    @Test
+    fun androidVrAndIosUseBoundedMediaRanges() {
+        assertTrue(requiresBoundedMediaRange("ANDROID_VR"))
+        assertTrue(requiresBoundedMediaRange("IOS"))
+        assertFalse(requiresBoundedMediaRange("WEB_REMIX"))
+        assertTrue(usesChunkedMediaRanges("ANDROID_VR"))
+        assertFalse(usesChunkedMediaRanges("IOS"))
+        assertEquals(256L * 1_024L, mediaRangeChunkSize("ANDROID_VR"))
+        assertEquals(1_024L * 1_024L, mediaRangeChunkSize("IOS"))
+    }
+
     @Test
     fun concurrentExtractionsSharePlayerConfigFetch() =
         runBlocking {

@@ -370,6 +370,7 @@ class DefaultStreamResolver(
             clientName = clientName,
             profileId = profileId,
             requireBoundedRange = requireBoundedRange,
+            useRangeChunks = useRangeChunks,
             rangeChunkSizeBytes = rangeChunkSizeBytes,
             playbackTrackingUrl = playbackTrackingUrl,
             streamDiagnostics = streamDiagnostics,

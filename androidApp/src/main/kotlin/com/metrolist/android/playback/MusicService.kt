@@ -3471,7 +3471,7 @@ class MusicService :
 
     private fun resolveCurrentQueuePlaceholder(mediaItem: MediaItem?) {
         val currentItem = mediaItem ?: return
-        if (!isUnresolvedPlaybackUri(currentItem.localConfiguration?.uri?.scheme)) return
+        if (!isUnresolvedPlaybackUri(currentItem.localConfiguration?.uri?.toString())) return
         val placeholderUri = currentItem.localConfiguration?.uri ?: return
         val exoPlayer = player.exoPlayerInstance ?: return
         val index = exoPlayer.currentMediaItemIndex

@@ -25,7 +25,7 @@ internal class VideoAwareMediaSourceFactory(
 ) : MediaSource.Factory by baseFactory {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         val uri = mediaItem.localConfiguration?.uri
-        if (isUnresolvedPlaybackUri(uri?.scheme)) {
+        if (isUnresolvedPlaybackUri(uri?.toString())) {
             return UnresolvedQueueMediaSource(mediaItem)
         }
 
@@ -49,7 +49,7 @@ private class UnresolvedQueueMediaSource(
 ) : BaseMediaSource() {
     override fun getMediaItem(): MediaItem = mediaItem
 
-    override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = isUnresolvedPlaybackUri(mediaItem.localConfiguration?.uri?.scheme)
+    override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = isUnresolvedPlaybackUri(mediaItem.localConfiguration?.uri?.toString())
 
     override fun updateMediaItem(mediaItem: MediaItem) {
         check(canUpdateMediaItem(mediaItem)) { "Cannot update a queue placeholder with resolved media" }

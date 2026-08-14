@@ -10,7 +10,7 @@ import com.metrolist.shared.api.innertube.sabr.SabrProtocolException
 import com.metrolist.shared.api.innertube.sabr.requireAllowedSabrUrl
 import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
-import com.metrolist.shared.playback.ffmpeg.LiveHttpRangeInputStream
+import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
 import com.metrolist.shared.youtube.playback.PoTokenResult
@@ -593,7 +593,7 @@ class LiveInnerTubePlaybackMatrixTest {
         val contentLength = resolveDirectContentLength(innerTube, format, url, headers)
         return PlaybackMedia(
             input =
-                LiveHttpRangeInputStream(
+                HttpRangeInputStream(
                     httpClient = innerTube.httpClient,
                     url = url,
                     requestHeaders = headers,

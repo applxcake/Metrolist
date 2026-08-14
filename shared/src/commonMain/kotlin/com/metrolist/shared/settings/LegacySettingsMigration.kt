@@ -240,21 +240,21 @@ private val floatKeys =
 
 /** Migrates values in-place before [Settings] delegates read them. */
 internal fun migrateLegacySettings(settings: KmpSettings) {
-    if ((settings.getIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0) >= LEGACY_MIGRATION_VERSION) return
+    if ((settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0) >= LEGACY_MIGRATION_VERSION) return
 
     enumTypes.forEach { (key, _) ->
-        val raw = settings.getStringOrNull(key) ?: return@forEach
+        val raw = settings.readStringOrNull(key) ?: return@forEach
         convertLegacyValue(key, raw)?.let { writeValue(settings, key, it) }
     }
     normalizeStringSetting(settings, "appLanguage") { if (it == "SYSTEM_DEFAULT") "SYSTEM" else it }
     normalizeStringSetting(settings, "miniPlayerBackgroundStyle", ::legacyMiniPlayerBackground)
-    if (settings.getStringOrNull("topListLength") != null) {
-        convertLegacyValue("topListLength", settings.getStringOrNull("topListLength")!!)?.let { writeValue(settings, "topListLength", it) }
+    settings.readStringOrNull("topListLength")?.let { value ->
+        convertLegacyValue("topListLength", value)?.let { writeValue(settings, "topListLength", it) }
     }
-    if (settings.getIntOrNull("selectedThemeColor") != null && settings.getLongOrNull("selectedThemeColor") == null) {
-        settings.getIntOrNull("selectedThemeColor")?.toLong()?.let { settings.putLong("selectedThemeColor", it) }
+    if (settings.readLongOrNull("selectedThemeColor") == null) {
+        settings.readIntOrNull("selectedThemeColor")?.toLong()?.let { settings.putLong("selectedThemeColor", it) }
     }
-    settings.getFloatOrNull("swipeSensitivity")?.let { value ->
+    settings.readFloatOrNull("swipeSensitivity")?.let { value ->
         legacySwipeSensitivity(value)?.let { settings.putFloat("swipeSensitivity", it) }
     }
     migrateLegacyBooleanEnum(settings, "squigglySlider", "sliderStyle", SliderStyle.SQUIGGLY.ordinal, SliderStyle.DEFAULT.ordinal)
@@ -268,9 +268,9 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     )
 
     if (settings.hasKey("similarContent")) {
-        val similar = settings.getBooleanOrNull("similarContent")
+        val similar = settings.readBooleanOrNull("similarContent")
         if (similar != null) {
-            val autoLoadMore = settings.getBooleanOrNull("autoLoadMore") ?: true
+            val autoLoadMore = settings.readBooleanOrNull("autoLoadMore") ?: true
             settings.putBoolean("autoLoadMore", autoLoadMore && similar)
         }
     }
@@ -299,23 +299,23 @@ private fun rawLegacyValue(
     settings: KmpSettings,
     key: String,
 ): Any? =
-    settings.getStringOrNull(key)
-        ?: settings.getBooleanOrNull(key)
-        ?: settings.getIntOrNull(key)
-        ?: settings.getLongOrNull(key)
-        ?: settings.getFloatOrNull(key)
+    settings.readStringOrNull(key)
+        ?: settings.readBooleanOrNull(key)
+        ?: settings.readIntOrNull(key)
+        ?: settings.readLongOrNull(key)
+        ?: settings.readFloatOrNull(key)
 
 private fun isValidCurrent(
     settings: KmpSettings,
     key: String,
 ): Boolean =
     when {
-        key in enumTypes -> settings.getIntOrNull(key)?.let { it in enumTypes.getValue(key).indices } == true
-        key in booleanKeys -> settings.getBooleanOrNull(key) != null
-        key in intKeys -> settings.getIntOrNull(key) != null
-        key in longKeys -> settings.getLongOrNull(key) != null
-        key in floatKeys -> settings.getFloatOrNull(key)?.isFinite() == true
-        else -> settings.getStringOrNull(key) != null
+        key in enumTypes -> settings.readIntOrNull(key)?.let { it in enumTypes.getValue(key).indices } == true
+        key in booleanKeys -> settings.readBooleanOrNull(key) != null
+        key in intKeys -> settings.readIntOrNull(key) != null
+        key in longKeys -> settings.readLongOrNull(key) != null
+        key in floatKeys -> settings.readFloatOrNull(key)?.isFinite() == true
+        else -> settings.readStringOrNull(key) != null
     }
 
 internal fun convertLegacyValue(
@@ -422,7 +422,7 @@ private fun normalizeStringSetting(
     key: String,
     transform: (String) -> String?,
 ) {
-    settings.getStringOrNull(key)?.let { value -> transform(value)?.let { settings.putString(key, it) } }
+    settings.readStringOrNull(key)?.let { value -> transform(value)?.let { settings.putString(key, it) } }
 }
 
 private fun legacySwipeSensitivity(value: Any): Float? =
@@ -456,13 +456,13 @@ private fun migrateLyricsProviderFlags(settings: KmpSettings) {
             "enablePaxsenix" to "PAXSENIX",
             "enableLyricsPlus" to "LYRICSPLUS",
         )
-    if (settings.getStringOrNull("lyricsEnabledProviders") != null) {
+    if (settings.readStringOrNull("lyricsEnabledProviders") != null) {
         providerFlags.keys.forEach(settings::remove)
         return
     }
     val present = providerFlags.keys.filter(settings::hasKey)
     if (present.isNotEmpty()) {
-        val converted = present.mapNotNull { key -> settings.getBooleanOrNull(key)?.let { key to it } }.toMap()
+        val converted = present.mapNotNull { key -> settings.readBooleanOrNull(key)?.let { key to it } }.toMap()
         val enabled =
             buildList {
                 providerFlags.forEach { (key, provider) ->
@@ -487,8 +487,18 @@ private fun migrateLegacyBooleanEnum(
         settings.remove(source)
         return
     }
-    settings.getBooleanOrNull(source)?.let { enabled ->
+    settings.readBooleanOrNull(source)?.let { enabled ->
         settings.putInt(destination, if (enabled) enabledValue else disabledValue)
         settings.remove(source)
     }
 }
+
+private fun KmpSettings.readStringOrNull(key: String): String? = runCatching { getStringOrNull(key) }.getOrNull()
+
+private fun KmpSettings.readBooleanOrNull(key: String): Boolean? = runCatching { getBooleanOrNull(key) }.getOrNull()
+
+private fun KmpSettings.readIntOrNull(key: String): Int? = runCatching { getIntOrNull(key) }.getOrNull()
+
+private fun KmpSettings.readLongOrNull(key: String): Long? = runCatching { getLongOrNull(key) }.getOrNull()
+
+private fun KmpSettings.readFloatOrNull(key: String): Float? = runCatching { getFloatOrNull(key) }.getOrNull()

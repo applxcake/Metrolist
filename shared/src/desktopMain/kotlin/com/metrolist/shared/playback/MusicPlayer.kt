@@ -5,6 +5,7 @@ import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
+import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -414,6 +415,8 @@ actual class MusicPlayer actual constructor() {
     private fun AudioPlayer.loadResource(resource: PlaybackResource): Boolean =
         resource.sabrInputStream()?.let { input ->
             loadStream(input, resource.maximumSabrInputSize())
+        } ?: resource.httpRangeInputStream()?.let { input ->
+            loadStream(input, resource.maximumDirectInputSize())
         } ?: loadFile(resource.url, resource.headers)
 
     private fun AudioPlayer.prepareResource(
@@ -422,7 +425,24 @@ actual class MusicPlayer actual constructor() {
     ): Boolean =
         resource.sabrInputStream()?.let { input ->
             prepareStream(input, resource.maximumSabrInputSize(), startPaused)
+        } ?: resource.httpRangeInputStream()?.let { input ->
+            prepareStream(input, resource.maximumDirectInputSize(), startPaused)
         } ?: prepareFile(resource.url, resource.headers, startPaused)
+
+    private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
+        if (!useRangeChunks) return null
+        val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
+        return HttpRangeInputStream(
+            httpClient = GlobalYouTube.client,
+            url = url,
+            requestHeaders = headers,
+            mediaSize = mediaSize,
+            chunkSize =
+                rangeChunkSizeBytes
+                    .coerceIn(1L, Int.MAX_VALUE.toLong())
+                    .toInt(),
+        )
+    }
 
     private fun PlaybackResource.sabrInputStream(): SabrInputStream? {
         val bootstrap = sabrBootstrap ?: return null
@@ -441,6 +461,12 @@ actual class MusicPlayer actual constructor() {
 
     private fun PlaybackResource.maximumSabrInputSize(): Int =
         (sabrBootstrap?.contentLengthBytes ?: contentLengthBytes)
+            ?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)
+            ?.toInt()
+            ?: 1
+
+    private fun PlaybackResource.maximumDirectInputSize(): Int =
+        contentLengthBytes
             ?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)
             ?.toInt()
             ?: 1
