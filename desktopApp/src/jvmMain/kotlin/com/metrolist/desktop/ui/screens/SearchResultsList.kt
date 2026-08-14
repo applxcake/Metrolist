@@ -4,7 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.screens
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.cd_more
+import com.metrolist.desktop.generated.resources.library_filter_albums
+import com.metrolist.desktop.generated.resources.library_filter_artists
+import com.metrolist.desktop.generated.resources.library_filter_playlists
+import com.metrolist.desktop.generated.resources.library_filter_podcasts
+import com.metrolist.desktop.generated.resources.recommended
+import com.metrolist.desktop.generated.resources.search_clear
+import com.metrolist.desktop.generated.resources.search_clear_all
+import com.metrolist.desktop.generated.resources.search_label
+import com.metrolist.desktop.generated.resources.search_placeholder
+import com.metrolist.desktop.generated.resources.search_recent
+import com.metrolist.desktop.generated.resources.search_suggestions
+import com.metrolist.desktop.generated.resources.songs
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState

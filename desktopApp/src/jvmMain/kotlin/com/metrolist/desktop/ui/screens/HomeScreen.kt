@@ -4,7 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.screens
-
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -15,6 +14,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.album_charts
+import com.metrolist.desktop.generated.resources.charts
+import com.metrolist.desktop.generated.resources.editorial_playlists
+import com.metrolist.desktop.generated.resources.moods_and_genres
+import com.metrolist.desktop.generated.resources.new_releases
+import com.metrolist.desktop.generated.resources.next
+import com.metrolist.desktop.generated.resources.podcasts_for_you
+import com.metrolist.desktop.generated.resources.recap_playlists
+import com.metrolist.desktop.generated.resources.similar_to
+import com.metrolist.desktop.generated.resources.speed_dial
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState

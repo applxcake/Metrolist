@@ -4,7 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.screens
-
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.ctx_play
+import com.metrolist.desktop.generated.resources.songs
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState

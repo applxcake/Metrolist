@@ -4,7 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.components
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
@@ -77,6 +76,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.ctx_pin_speed_dial
+import com.metrolist.desktop.generated.resources.ctx_unpin_speed_dial
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
