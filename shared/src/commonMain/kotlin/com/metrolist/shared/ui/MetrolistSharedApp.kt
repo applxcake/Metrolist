@@ -23,23 +23,24 @@ fun MetrolistSharedApp(
     homeLabel: String = "Home",
     searchLabel: String = "Search",
     libraryLabel: String = "Library",
-    settingsLabel: String = "Settings"
+    settingsLabel: String = "Settings",
 ) {
     var currentRoute by remember { mutableStateOf("home") }
 
-    val destinations = remember(homeLabel, searchLabel, libraryLabel, settingsLabel) {
-        listOf(
-            NavDestination("home", homeLabel, MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home),
-            NavDestination("search", searchLabel, MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search),
-            NavDestination("library", libraryLabel, MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic),
-            NavDestination("settings", settingsLabel, MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
-        )
-    }
+    val destinations =
+        remember(homeLabel, searchLabel, libraryLabel, settingsLabel) {
+            listOf(
+                NavDestination("home", homeLabel, MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home),
+                NavDestination("search", searchLabel, MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search),
+                NavDestination("library", libraryLabel, MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic),
+                NavDestination("settings", settingsLabel, MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings),
+            )
+        }
 
     MetrolistAdaptiveScaffold(
         selectedRoute = currentRoute,
         destinations = destinations,
-        onRouteSelected = { currentRoute = it }
+        onRouteSelected = { currentRoute = it },
     ) {
         // Shared Screen Host
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

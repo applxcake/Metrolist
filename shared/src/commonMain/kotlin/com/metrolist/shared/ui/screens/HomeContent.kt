@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,6 +39,7 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 enum class HomeShelfStyle {
     CAROUSEL,
@@ -96,13 +96,13 @@ fun HomeContent(
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
-    header: (LazyListScope.() -> Unit)? = null
+    header: (LazyListScope.() -> Unit)? = null,
 ) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         header?.invoke(this)
 
@@ -114,11 +114,10 @@ fun HomeContent(
             onNavigateToBrowse = onNavigateToBrowse,
             shelfContent = shelfContent,
             onShowSurpriseMenu = onShowSurpriseMenu,
-            isLandscape = isLandscape
+            isLandscape = isLandscape,
         )
     }
 }
-
 
 fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
@@ -128,7 +127,7 @@ fun LazyListScope.renderHomeShelves(
     onNavigateToBrowse: (String, String?, String) -> Unit,
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
-    isLandscape: Boolean = false
+    isLandscape: Boolean = false,
 ) {
     items(shelves, key = { it.key }) { shelf ->
         if (!shelfContent(shelf)) {
@@ -145,16 +144,17 @@ private fun DefaultHomeShelf(
     onItemLongClick: (YTItem) -> Unit,
     onNavigateToBrowse: (String, String?, String) -> Unit,
     onShowSurpriseMenu: (() -> Unit)? = null,
-    isLandscape: Boolean = false
+    isLandscape: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
             title = shelf.title,
             modifier = Modifier.padding(horizontal = 16.dp),
             seeAllLabel = text.seeAll,
-            onClick = shelf.browseId?.let { browseId ->
-                { onNavigateToBrowse(browseId, shelf.params, shelf.title) }
-            }
+            onClick =
+                shelf.browseId?.let { browseId ->
+                    { onNavigateToBrowse(browseId, shelf.params, shelf.title) }
+                },
         )
 
         Spacer(Modifier.height(8.dp))
@@ -163,18 +163,23 @@ private fun DefaultHomeShelf(
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL -> {
                 HomeCarouselShelf(shelf, onItemClick, onItemLongClick)
             }
+
             HomeShelfStyle.SPEED_DIAL -> {
                 HomeSpeedDialShelf(shelf, onItemClick, onItemLongClick, onShowSurpriseMenu, isLandscape)
             }
+
             HomeShelfStyle.SONG_GRID -> {
                 HomeGridShelf(shelf, onItemClick, onItemLongClick)
             }
+
             HomeShelfStyle.MOOD_AND_GENRES -> {
                 HomeMoodsShelf(shelf, onItemClick)
             }
+
             HomeShelfStyle.SONG_LIST -> {
                 HomeListShelf(shelf, onItemClick, onItemLongClick)
             }
+
             HomeShelfStyle.SIMILAR_TO -> {
                 HomeCarouselShelf(shelf, onItemClick, onItemLongClick)
             }
@@ -186,19 +191,19 @@ private fun DefaultHomeShelf(
 private fun HomeCarouselShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit
+    onItemLongClick: (YTItem) -> Unit,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item: YTItem ->
             Box(Modifier.width(150.dp)) {
                 YTGridItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) }
+                    onLongClick = { onItemLongClick(item) },
                 )
             }
         }
@@ -209,22 +214,31 @@ private fun HomeCarouselShelf(
 private fun HomeGridShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit
+    onItemLongClick: (YTItem) -> Unit,
 ) {
     val rows = shelf.rows ?: 2
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
-        modifier = Modifier.fillMaxWidth().height(if (rows == 1) 80.dp else if (rows == 2) 160.dp else 240.dp),
+        modifier =
+            Modifier.fillMaxWidth().height(
+                if (rows == 1) {
+                    80.dp
+                } else if (rows == 2) {
+                    160.dp
+                } else {
+                    240.dp
+                },
+            ),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             Box(Modifier.width(300.dp)) {
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) }
+                    onLongClick = { onItemLongClick(item) },
                 )
             }
         }
@@ -237,7 +251,7 @@ private fun HomeSpeedDialShelf(
     onItemClick: (YTItem) -> Unit,
     onShowSpeedDialMenu: (YTItem) -> Unit,
     onShowSurpriseMenu: (() -> Unit)? = null,
-    isLandscape: Boolean = false
+    isLandscape: Boolean = false,
 ) {
     SpeedDialGrid(
         items = shelf.items,
@@ -247,56 +261,58 @@ private fun HomeSpeedDialShelf(
         onShowSpeedDialMenu = onShowSpeedDialMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
         isLandscape = isLandscape,
-        modifier = Modifier.padding(horizontal = 16.dp)
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
 
 @Composable
 private fun HomeMoodsShelf(
     shelf: HomeShelf,
-    onItemClick: (YTItem) -> Unit
+    onItemClick: (YTItem) -> Unit,
 ) {
     LazyHorizontalGrid(
         rows = GridCells.Fixed(4),
         modifier = Modifier.fillMaxWidth().height(220.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             GenreCard(
                 title = item.title,
                 onClick = { onItemClick(item) },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.width(180.dp)
+                modifier = Modifier.width(180.dp),
             )
         }
     }
 }
 
-private fun YTItem.homeKey(shelfKey: String, index: Int): String {
-    return when (this) {
+private fun YTItem.homeKey(
+    shelfKey: String,
+    index: Int,
+): String =
+    when (this) {
         is SongItem -> "song_${shelfKey}_${id}_$index"
         is BrowseItem -> "browse_${shelfKey}_${id}_${params.orEmpty()}_$index"
         else -> "item_${shelfKey}_${id}_$index"
     }
-}
 
 @Composable
 private fun HomeListShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit
+    onItemLongClick: (YTItem) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         shelf.items.take(10).forEach { item ->
             YTListItem(
                 item = item,
                 onClick = { onItemClick(item) },
-                onLongClick = { onItemLongClick(item) }
+                onLongClick = { onItemLongClick(item) },
             )
         }
     }

@@ -110,11 +110,11 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.screens.ArtistContent
-import com.metrolist.shared.ui.screens.ArtistContentText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.ArtistContent
+import com.metrolist.shared.ui.screens.ArtistContentText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -125,8 +125,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-private fun getArtistContentText(): ArtistContentText {
-    return ArtistContentText(
+private fun getArtistContentText(): ArtistContentText =
+    ArtistContentText(
         subscribers = "subscribers",
         monthlyListeners = "monthly listeners",
         latestRelease = stringResource(R.string.artist_latest_release),
@@ -140,7 +140,6 @@ private fun getArtistContentText(): ArtistContentText {
         playAll = stringResource(R.string.play),
         fansAlsoLike = "Fans also like",
     )
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -317,7 +316,9 @@ fun ArtistScreen(
                                 }
                             },
                             listState = lazyListState,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+                            contentPadding =
+                                androidx.compose.foundation.layout
+                                    .PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
                             showArtistHeader = false,
                             header = {
                                 Column {
@@ -344,7 +345,7 @@ fun ArtistScreen(
                                         }
                                     }
                                 }
-                            }
+                            },
                         )
                     }
                 }

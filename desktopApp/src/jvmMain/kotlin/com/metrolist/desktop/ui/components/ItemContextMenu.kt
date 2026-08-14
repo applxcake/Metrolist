@@ -76,9 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import org.jetbrains.compose.resources.stringResource
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
@@ -108,6 +106,7 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 @Stable
 class CursorContextMenuState {
@@ -543,7 +542,7 @@ fun SongContextMenu(
                         item = song,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     PlayerMenuAction(
@@ -629,7 +628,7 @@ fun AlbumContextMenu(
                         item = album,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(album, songs, "Download album", onDismiss),
@@ -681,7 +680,7 @@ fun ArtistContextMenu(
                         item = artist,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onToggleSubscription?.let { action ->
                         PlayerMenuAction(
@@ -737,7 +736,7 @@ fun PlaylistContextMenu(
                         item = playlist,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(playlist, songs, "Download playlist", onDismiss),
@@ -804,7 +803,7 @@ fun PodcastContextMenu(
                         item = podcast,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onToggleSaved?.let { action ->
                         PlayerMenuAction(
@@ -892,7 +891,7 @@ fun EpisodeContextMenu(
                         item = episode,
                         pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
                         unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     songDownloadAction(song, onDismiss),

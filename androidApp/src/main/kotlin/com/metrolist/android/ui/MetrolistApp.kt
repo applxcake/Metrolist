@@ -97,8 +97,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import com.metrolist.shared.ui.navigation.AlbumSeed
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalIsTv
@@ -202,6 +200,8 @@ import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS

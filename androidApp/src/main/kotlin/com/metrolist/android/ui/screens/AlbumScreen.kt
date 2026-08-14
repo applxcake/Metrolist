@@ -76,7 +76,6 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -87,12 +86,13 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.screens.AlbumContent
-import com.metrolist.shared.ui.screens.AlbumContentText
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.screens.AlbumContent
+import com.metrolist.shared.ui.screens.AlbumContentText
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -100,8 +100,8 @@ import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
 @Composable
-private fun AlbumContentText(): AlbumContentText {
-    return AlbumContentText(
+private fun AlbumContentText(): AlbumContentText =
+    AlbumContentText(
         play = stringResource(R.string.play),
         shuffle = stringResource(R.string.shuffle),
         addToFavorites = stringResource(R.string.add_to_favorites),
@@ -109,7 +109,6 @@ private fun AlbumContentText(): AlbumContentText {
         songs = stringResource(R.string.songs),
         otherVersions = stringResource(R.string.other_versions),
     )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -277,46 +276,48 @@ fun AlbumScreen(
                 }
 
                 else -> {
-                        albumInfo?.let { info ->
-                            AlbumContent(
-                                album = info,
-                                songs = songs,
-                                text = AlbumContentText(),
-                                isFavorite = isFavorite,
-                                onPlayAll = { playQueue(songs, 0) },
-                                onShuffle = { playQueue(songs.shuffled(), 0) },
-                                onFavorite = { viewModel.toggleFavorite(info, songs) },
-                                onArtistClick = onArtistClick,
-                                onTrackClick = { song, index ->
-                                    if (song.id == currentSong?.id) {
-                                        playerConnection?.togglePlayPause()
-                                    } else {
-                                        playQueue(songs, index)
-                                    }
-                                },
-                                onTrackMenuClick = { selectedMenuSong = it },
-                                currentSongId = currentSong?.id,
-                                isPlaying = isPlaying,
-                                description = albumPage?.description,
-                                otherVersions = albumPage?.otherVersions.orEmpty(),
-                                onAlbumClick = onAlbumClick,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
-                                header = {
-                                    DetailArtGallery(
-                                        items =
-                                            if (galleryItems.isEmpty()) {
-                                                listOf(DetailGalleryItem(info.id, info.title, info.thumbnail))
-                                            } else {
-                                                galleryItems
-                                            },
-                                        selectedId = selectedAlbumId,
-                                        onItemSelected = { viewModel.loadAlbum(it.id) },
-                                    )
+                    albumInfo?.let { info ->
+                        AlbumContent(
+                            album = info,
+                            songs = songs,
+                            text = AlbumContentText(),
+                            isFavorite = isFavorite,
+                            onPlayAll = { playQueue(songs, 0) },
+                            onShuffle = { playQueue(songs.shuffled(), 0) },
+                            onFavorite = { viewModel.toggleFavorite(info, songs) },
+                            onArtistClick = onArtistClick,
+                            onTrackClick = { song, index ->
+                                if (song.id == currentSong?.id) {
+                                    playerConnection?.togglePlayPause()
+                                } else {
+                                    playQueue(songs, index)
                                 }
-                            )
-                        }
+                            },
+                            onTrackMenuClick = { selectedMenuSong = it },
+                            currentSongId = currentSong?.id,
+                            isPlaying = isPlaying,
+                            description = albumPage?.description,
+                            otherVersions = albumPage?.otherVersions.orEmpty(),
+                            onAlbumClick = onAlbumClick,
+                            contentPadding =
+                                androidx.compose.foundation.layout
+                                    .PaddingValues(bottom = 16.dp),
+                            header = {
+                                DetailArtGallery(
+                                    items =
+                                        if (galleryItems.isEmpty()) {
+                                            listOf(DetailGalleryItem(info.id, info.title, info.thumbnail))
+                                        } else {
+                                            galleryItems
+                                        },
+                                    selectedId = selectedAlbumId,
+                                    onItemSelected = { viewModel.loadAlbum(it.id) },
+                                )
+                            },
+                        )
                     }
                 }
+            }
 
             if (isLoading && albumInfo != null) {
                 Box(
@@ -382,7 +383,7 @@ fun AlbumScreen(
                 song.artists
                     .firstOrNull()
                     ?.id
-                     ?.let { artistId -> { onArtistClick(artistId) } },
+                    ?.let { artistId -> { onArtistClick(artistId) } },
         )
     }
 }

@@ -91,10 +91,11 @@ fun SpeedDialGrid(
 
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
-            modifier = modifier
-                .fillMaxWidth()
-                .height(gridHeight)
-                .focusGroup(),
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(gridHeight)
+                    .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(itemGap),
             verticalArrangement = Arrangement.spacedBy(itemGap),
         ) {
@@ -106,7 +107,7 @@ fun SpeedDialGrid(
                         isPinned = surprisePinned,
                         onShowMenu = onShowSurpriseMenu,
                         modifier = itemModifier,
-                        onItemClick = onItemClick
+                        onItemClick = onItemClick,
                     )
                 } else {
                     val itemIndex = if (!showSurprise || index < surpriseIndex) index else index - 1
@@ -116,7 +117,7 @@ fun SpeedDialGrid(
                         isPinned = item.id in pinnedIds,
                         modifier = itemModifier,
                         onClick = { onItemClick(item) },
-                        onShowMenu = { onShowSpeedDialMenu?.invoke(item) }
+                        onShowMenu = { onShowSpeedDialMenu?.invoke(item) },
                     )
                 }
             }
@@ -134,16 +135,18 @@ fun SpeedDialGrid(
                     val gridHeight = itemSize * 3 + itemGap * 2
 
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(gridHeight),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(gridHeight),
                         verticalArrangement = Arrangement.spacedBy(itemGap),
                     ) {
                         for (row in 0..2) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(itemGap),
                             ) {
                                 for (col in 0..2) {
@@ -157,17 +160,24 @@ fun SpeedDialGrid(
                                                 isPinned = surprisePinned,
                                                 onShowMenu = onShowSurpriseMenu,
                                                 modifier = itemModifier,
-                                                onItemClick = onItemClick
+                                                onItemClick = onItemClick,
                                             )
                                         } else {
-                                            val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
+                                            val itemIndex =
+                                                if (!showSurprise ||
+                                                    contentIndex < surpriseIndex
+                                                ) {
+                                                    contentIndex
+                                                } else {
+                                                    contentIndex - 1
+                                                }
                                             val item = items[itemIndex]
                                             SpeedDialGridItem(
                                                 item = item,
                                                 isPinned = item.id in pinnedIds,
                                                 modifier = itemModifier,
                                                 onClick = { onItemClick(item) },
-                                                onShowMenu = { onShowSpeedDialMenu?.invoke(item) }
+                                                onShowMenu = { onShowSpeedDialMenu?.invoke(item) },
                                             )
                                         }
                                     }
@@ -181,29 +191,32 @@ fun SpeedDialGrid(
             if (pagerState.pageCount > 1) {
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    modifier = Modifier
-                        .height(22.dp)
-                        .fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .height(22.dp)
+                            .fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val selectedPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
                     repeat(pagerState.pageCount) { iteration ->
                         val selection = (1f - abs(selectedPage - iteration)).coerceIn(0f, 1f)
-                        val color = if (selection > 0f) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        }
+                        val color =
+                            if (selection > 0f) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            }
                         Box(
-                            modifier = Modifier
-                                .padding(horizontal = 3.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(color)
-                                .size(
-                                    width = 6.dp + 12.dp * selection,
-                                    height = 6.dp,
-                                ),
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 3.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(color)
+                                    .size(
+                                        width = 6.dp + 12.dp * selection,
+                                        height = 6.dp,
+                                    ),
                         )
                     }
                 }
@@ -221,18 +234,20 @@ fun SpeedDialGridItem(
     modifier: Modifier = Modifier,
     onShowMenu: (() -> Unit)? = null,
 ) {
-    val shape = when (item) {
-        is PodcastItem -> CircleShape
-        else -> RoundedCornerShape(12.dp)
-    }
+    val shape =
+        when (item) {
+            is PodcastItem -> CircleShape
+            else -> RoundedCornerShape(12.dp)
+        }
     Box(
-        modifier = modifier
-            .clip(shape)
-            .focusedItemBorder(shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onShowMenu
-            ),
+        modifier =
+            modifier
+                .clip(shape)
+                .focusedItemBorder(shape)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onShowMenu,
+                ),
     ) {
         if (item.thumbnail != null) {
             AsyncImage(
@@ -244,24 +259,27 @@ fun SpeedDialGridItem(
         }
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.55f),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors =
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.55f),
+                                ),
                         ),
                     ),
-                ),
         )
 
         Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(7.dp)
-                .fillMaxWidth(),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(7.dp)
+                    .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -309,39 +327,41 @@ fun Dice(
 
     val animationProgress by animateFloatAsState(
         targetValue = if (dotsVisible) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = 400,
-            easing = FastOutSlowInEasing,
-        ),
+        animationSpec =
+            tween(
+                durationMillis = 400,
+                easing = FastOutSlowInEasing,
+            ),
         label = "diceAnimation",
     )
 
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .focusedItemBorder(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                onLongClick = { onShowMenu?.invoke() },
-                onClick = onClick@{
-                    if (isRolling) return@onClick
-                    val randomItem = items.randomOrNull() ?: return@onClick
-                    val nextFace = (1..6).filter { it != diceFace }.random()
-                    scope.launch {
-                        isRolling = true
-                        dotsVisible = false
-                        delay(260.milliseconds)
-                        showRollLoading = true
-                        delay(650.milliseconds)
-                        diceFace = nextFace
-                        showRollLoading = false
-                        dotsVisible = true
-                        delay(220.milliseconds)
-                        isRolling = false
-                        onItemClick(randomItem)
-                    }
-                },
-            ),
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .focusedItemBorder(RoundedCornerShape(12.dp))
+                .combinedClickable(
+                    onLongClick = { onShowMenu?.invoke() },
+                    onClick = onClick@{
+                        if (isRolling) return@onClick
+                        val randomItem = items.randomOrNull() ?: return@onClick
+                        val nextFace = (1..6).filter { it != diceFace }.random()
+                        scope.launch {
+                            isRolling = true
+                            dotsVisible = false
+                            delay(260.milliseconds)
+                            showRollLoading = true
+                            delay(650.milliseconds)
+                            diceFace = nextFace
+                            showRollLoading = false
+                            dotsVisible = true
+                            delay(220.milliseconds)
+                            isRolling = false
+                            onItemClick(randomItem)
+                        }
+                    },
+                ),
         contentAlignment = Alignment.Center,
     ) {
         if (isPinned) {
@@ -350,16 +370,18 @@ fun Dice(
         AnimatedContent(
             targetState = showRollLoading,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(250)) +
+                (
+                    fadeIn(animationSpec = tween(250)) +
                         scaleIn(
                             initialScale = 0.92f,
                             animationSpec = tween(250),
-                        )).togetherWith(
+                        )
+                ).togetherWith(
                     fadeOut(animationSpec = tween(250)) +
-                            scaleOut(
-                                targetScale = 0.92f,
-                                animationSpec = tween(250),
-                            ),
+                        scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = tween(250),
+                        ),
                 )
             },
             contentAlignment = Alignment.Center,
@@ -391,17 +413,18 @@ private fun AnimatedDiceFace(
     animationProgress: Float,
     collapseProgress: Float,
 ) {
-    val dotPositions = remember(face) {
-        when (face) {
-            1 -> listOf(4)
-            2 -> listOf(0, 8)
-            3 -> listOf(0, 4, 8)
-            4 -> listOf(0, 2, 6, 8)
-            5 -> listOf(0, 2, 4, 6, 8)
-            6 -> listOf(0, 2, 3, 5, 6, 8)
-            else -> listOf(4)
+    val dotPositions =
+        remember(face) {
+            when (face) {
+                1 -> listOf(4)
+                2 -> listOf(0, 8)
+                3 -> listOf(0, 4, 8)
+                4 -> listOf(0, 2, 6, 8)
+                5 -> listOf(0, 2, 4, 6, 8)
+                6 -> listOf(0, 2, 3, 5, 6, 8)
+                else -> listOf(4)
+            }
         }
-    }
 
     BoxWithConstraints(
         modifier = modifier,
@@ -435,13 +458,14 @@ private fun AnimatedDiceFace(
                                 val dotDelay = (dotPositions.indexOf(index) * 50).coerceAtMost(250)
                                 val dotScale = ((animationProgress * 1000 - dotDelay) / 200f).coerceIn(0f, 1f)
                                 Box(
-                                    modifier = Modifier
-                                        .graphicsLayer {
-                                            translationX = with(density) { centerOffsetX.toPx() } * collapseProgress
-                                            translationY = with(density) { centerOffsetY.toPx() } * collapseProgress
-                                        }.fillMaxSize(dotScale)
-                                        .clip(CircleShape)
-                                        .background(dotColor),
+                                    modifier =
+                                        Modifier
+                                            .graphicsLayer {
+                                                translationX = with(density) { centerOffsetX.toPx() } * collapseProgress
+                                                translationY = with(density) { centerOffsetY.toPx() } * collapseProgress
+                                            }.fillMaxSize(dotScale)
+                                            .clip(CircleShape)
+                                            .background(dotColor),
                                 )
                             }
                         }

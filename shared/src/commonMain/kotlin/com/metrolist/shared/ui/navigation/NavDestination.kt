@@ -10,5 +10,5 @@ data class NavDestination(
     val label: String,
     val unselectedIcon: ImageVector,
     val selectedIcon: ImageVector,
-    val isTopLevel: Boolean = true
+    val isTopLevel: Boolean = true,
 )

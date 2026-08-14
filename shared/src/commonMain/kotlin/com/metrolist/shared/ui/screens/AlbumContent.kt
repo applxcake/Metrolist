@@ -57,22 +57,22 @@ fun AlbumContent(
     description: String? = null,
     otherVersions: List<AlbumItem> = emptyList(),
     onAlbumClick: (String) -> Unit = {},
-    header: @Composable (() -> Unit)? = null
+    header: @Composable (() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth > 600.dp
-        
+
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             if (header != null) {
                 item(key = "custom_header") {
                     header()
                 }
             }
-            
+
             item(key = "header") {
                 AlbumHeader(
                     album = album,
@@ -84,21 +84,21 @@ fun AlbumContent(
                     onFavorite = onFavorite,
                     isFavorite = isFavorite,
                     playLabel = text.play,
-                    shuffleLabel = text.shuffle
+                    shuffleLabel = text.shuffle,
                 )
             }
-            
+
             if (!description.isNullOrBlank()) {
                 item(key = "description") {
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            
+
             itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                 SongListItem(
                     song = song,
@@ -106,36 +106,36 @@ fun AlbumContent(
                     isCurrent = song.id == currentSongId,
                     isPlaying = isPlaying,
                     onClick = { onTrackClick(song, index) },
-                    onShowMenu = { onTrackMenuClick(song) }
+                    onShowMenu = { onTrackMenuClick(song) },
                 )
             }
-            
+
             if (otherVersions.isNotEmpty()) {
                 item(key = "other_versions_title") {
                     Text(
                         text = text.otherVersions,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     )
                 }
-                
+
                 item(key = "other_versions_list") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         items(otherVersions, key = { it.id }) { other ->
                             OtherVersionItem(
                                 album = other,
-                                onClick = { onAlbumClick(other.id) }
+                                onClick = { onAlbumClick(other.id) },
                             )
                         }
                     }
                 }
             }
-            
+
             item {
                 Spacer(Modifier.height(32.dp))
             }

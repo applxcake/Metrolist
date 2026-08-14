@@ -1,10 +1,10 @@
 package com.metrolist.shared.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -30,7 +30,7 @@ fun MetrolistAdaptiveScaffold(
     destinations: List<NavDestination>,
     onRouteSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
@@ -48,25 +48,26 @@ fun MetrolistAdaptiveScaffold(
                                     icon = {
                                         Icon(
                                             imageVector = if (selectedRoute == dest.route) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = dest.label
+                                            contentDescription = dest.label,
                                         )
                                     },
-                                    label = { Text(dest.label) }
+                                    label = { Text(dest.label) },
                                 )
                             }
                         }
-                    }
+                    },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         content()
                     }
                 }
             }
+
             width < 1200.dp -> {
                 // Tablet/Foldable: Navigation Rail
                 Row(Modifier.fillMaxSize()) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         destinations.filter { it.isTopLevel }.forEach { dest ->
                             NavigationRailItem(
@@ -75,10 +76,10 @@ fun MetrolistAdaptiveScaffold(
                                 icon = {
                                     Icon(
                                         imageVector = if (selectedRoute == dest.route) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
+                                        contentDescription = dest.label,
                                     )
                                 },
-                                label = { Text(dest.label) }
+                                label = { Text(dest.label) },
                             )
                         }
                     }
@@ -87,6 +88,7 @@ fun MetrolistAdaptiveScaffold(
                     }
                 }
             }
+
             else -> {
                 // Desktop/Large Tablet: Permanent Navigation Drawer
                 PermanentNavigationDrawer(
@@ -99,14 +101,14 @@ fun MetrolistAdaptiveScaffold(
                                     icon = {
                                         Icon(
                                             imageVector = if (selectedRoute == dest.route) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = dest.label
+                                            contentDescription = dest.label,
                                         )
                                     },
-                                    label = { Text(dest.label) }
+                                    label = { Text(dest.label) },
                                 )
                             }
                         }
-                    }
+                    },
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         content()

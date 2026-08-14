@@ -44,8 +44,8 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -96,7 +96,7 @@ fun SearchContent(
     val hasSearched = uiState.hasSearched
     val query = uiState.query
     val suggestions = uiState.searchSuggestions
-    
+
     when {
         !hasSearched && query.isEmpty() -> {
             SearchEmptyState(
@@ -108,9 +108,10 @@ fun SearchContent(
                 onClearHistory = onClearHistory,
                 text = text,
                 modifier = modifier,
-                contentPadding = contentPadding
+                contentPadding = contentPadding,
             )
         }
+
         !hasSearched && query.isNotEmpty() && suggestions != null -> {
             SearchSuggestionsList(
                 suggestions = suggestions,
@@ -118,9 +119,10 @@ fun SearchContent(
                 onSuggestionInsert = onHistoryItemInsert,
                 text = text,
                 modifier = modifier,
-                contentPadding = contentPadding
+                contentPadding = contentPadding,
             )
         }
+
         else -> {
             SearchResultsList(
                 uiState = uiState,
@@ -131,7 +133,7 @@ fun SearchContent(
                 text = text,
                 listState = listState,
                 modifier = modifier,
-                contentPadding = contentPadding
+                contentPadding = contentPadding,
             )
         }
     }
@@ -159,12 +161,12 @@ private fun SearchEmptyState(
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = text.recentFromSearches,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -179,7 +181,7 @@ private fun SearchEmptyState(
                                 item = item,
                                 onClick = { onRecentItemClick(item) },
                                 onLongClick = { /* TODO */ },
-                                imageSize = 120.dp
+                                imageSize = 120.dp,
                             )
                         }
                     }
@@ -192,18 +194,18 @@ private fun SearchEmptyState(
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = text.recentSearches,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = text.clear,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(onClick = onClearHistory)
+                        modifier = Modifier.clickable(onClick = onClearHistory),
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -212,10 +214,11 @@ private fun SearchEmptyState(
                 ) {
                     searchHistory.take(8).forEach { historyItem ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { onHistoryItemClick(historyItem) },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onHistoryItemClick(historyItem) },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
@@ -291,11 +294,12 @@ private fun SearchSuggestionsList(
             }
             items(querySuggestions) { suggestion ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable { onSuggestionClick(suggestion) }
-                        .padding(horizontal = 16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onSuggestionClick(suggestion) }
+                            .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -338,7 +342,7 @@ private fun SearchSuggestionsList(
             items(recommendedItems) { item ->
                 YTListItem(
                     item = item,
-                    onClick = { onSuggestionClick(item.title) }
+                    onClick = { onSuggestionClick(item.title) },
                 )
             }
         }
@@ -391,7 +395,7 @@ private fun SearchResultsList(
                 selectedOption = selectedFilter,
                 onSelectionChange = onFilterSelected,
                 label = { filter ->
-                    when(filter) {
+                    when (filter) {
                         SearchFilter.SONG -> text.filterSongs
                         SearchFilter.ALBUM -> text.filterAlbums
                         SearchFilter.ARTIST -> text.filterArtists
@@ -428,7 +432,7 @@ private fun SearchResultsList(
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) }
+                    onLongClick = { onItemLongClick(item) },
                 )
             }
             if (isLoadingMore) {
@@ -449,14 +453,14 @@ private fun SearchResultsList(
                             text = summary.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(16.dp),
                         )
                     }
                     items(summary.items) { item ->
                         YTListItem(
                             item = item,
                             onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) }
+                            onLongClick = { onItemLongClick(item) },
                         )
                     }
                     item(key = "section_gap_$index") {

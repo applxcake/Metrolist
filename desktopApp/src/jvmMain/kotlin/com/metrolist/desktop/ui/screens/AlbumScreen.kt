@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
@@ -61,8 +62,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.AlbumContentText
 import org.jetbrains.compose.resources.stringResource
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
 
 @Composable
 private fun getAlbumContentText(): AlbumContentText {
@@ -119,6 +118,6 @@ fun AlbumScreen(
         isPlaying = PlayerState.isPlaying,
         description = page.description,
         otherVersions = page.otherVersions,
-        onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) }
+        onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
     )
 }

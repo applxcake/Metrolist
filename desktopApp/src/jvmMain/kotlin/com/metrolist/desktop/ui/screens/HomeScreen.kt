@@ -15,7 +15,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
@@ -68,20 +67,21 @@ fun HomeScreen(colorScheme: ColorScheme) {
         }
     }
 
-    val text = HomeContentText(
-        moodsAndGenres = stringResource(Res.string.moods_and_genres),
-        speedDial = stringResource(Res.string.speed_dial),
-        newReleases = stringResource(Res.string.new_releases),
-        similarTo = stringResource(Res.string.similar_to),
-        podcastsForYou = stringResource(Res.string.podcasts_for_you),
-        charts = stringResource(Res.string.charts),
-        albumCharts = stringResource(Res.string.album_charts),
-        editorialPlaylists = stringResource(Res.string.editorial_playlists),
-        recapPlaylists = stringResource(Res.string.recap_playlists),
-        seeAll = stringResource(Res.string.next), // Desktop uses "Next" for see all carousel?
-        shuffle = "Shuffle", // TODO: localize
-        playAll = "Play all",
-    )
+    val text =
+        HomeContentText(
+            moodsAndGenres = stringResource(Res.string.moods_and_genres),
+            speedDial = stringResource(Res.string.speed_dial),
+            newReleases = stringResource(Res.string.new_releases),
+            similarTo = stringResource(Res.string.similar_to),
+            podcastsForYou = stringResource(Res.string.podcasts_for_you),
+            charts = stringResource(Res.string.charts),
+            albumCharts = stringResource(Res.string.album_charts),
+            editorialPlaylists = stringResource(Res.string.editorial_playlists),
+            recapPlaylists = stringResource(Res.string.recap_playlists),
+            seeAll = stringResource(Res.string.next), // Desktop uses "Next" for see all carousel?
+            shuffle = "Shuffle", // TODO: localize
+            playAll = "Play all",
+        )
 
     HomeContent(
         uiState = uiState,
@@ -104,7 +104,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                     )
                 }
             }
-        }
+        },
     )
 }
 

@@ -15,9 +15,9 @@ import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 object HomeShelfBuilder {
     fun build(
         state: HomeUiState,
-        text: HomeContentText
-    ): List<HomeShelf> {
-        return buildList {
+        text: HomeContentText,
+    ): List<HomeShelf> =
+        buildList {
             // Speed Dial
             if (state.speedDialItems.isNotEmpty()) {
                 add(
@@ -28,8 +28,8 @@ object HomeShelfBuilder {
                         style = HomeShelfStyle.SPEED_DIAL,
                         rows = 3,
                         speedDialPinnedIds = state.speedDialPinnedIds,
-                        speedDialSurprisePinned = state.speedDialSurprisePinned
-                    )
+                        speedDialSurprisePinned = state.speedDialSurprisePinned,
+                    ),
                 )
             }
 
@@ -42,8 +42,8 @@ object HomeShelfBuilder {
                         items = state.keepListening,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
-                        browseId = "FEmusic_listen_again"
-                    )
+                        browseId = "FEmusic_listen_again",
+                    ),
                 )
             }
 
@@ -56,8 +56,8 @@ object HomeShelfBuilder {
                         items = state.quickPicks,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
-                        browseId = "FEmusic_quickpicks"
-                    )
+                        browseId = "FEmusic_quickpicks",
+                    ),
                 )
             }
 
@@ -70,8 +70,8 @@ object HomeShelfBuilder {
                         items = state.forgottenFavorites,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
-                        browseId = "FEmusic_forgotten_favorites"
-                    )
+                        browseId = "FEmusic_forgotten_favorites",
+                    ),
                 )
             }
 
@@ -82,8 +82,8 @@ object HomeShelfBuilder {
                         key = "new_releases",
                         title = text.newReleases,
                         items = state.newReleases,
-                        style = HomeShelfStyle.CAROUSEL
-                    )
+                        style = HomeShelfStyle.CAROUSEL,
+                    ),
                 )
             }
 
@@ -95,8 +95,8 @@ object HomeShelfBuilder {
                         title = text.charts,
                         items = state.trending,
                         style = HomeShelfStyle.CAROUSEL,
-                        browseId = "FEmusic_charts"
-                    )
+                        browseId = "FEmusic_charts",
+                    ),
                 )
             }
 
@@ -107,8 +107,8 @@ object HomeShelfBuilder {
                         key = "album_charts",
                         title = text.albumCharts,
                         items = state.albumCharts,
-                        style = HomeShelfStyle.ALBUM_CAROUSEL
-                    )
+                        style = HomeShelfStyle.ALBUM_CAROUSEL,
+                    ),
                 )
             }
 
@@ -119,8 +119,8 @@ object HomeShelfBuilder {
                         key = "similar_${recommendation.artist.id}_$index",
                         title = "${text.similarTo} ${recommendation.artist.title}",
                         items = recommendation.items,
-                        style = HomeShelfStyle.SIMILAR_TO
-                    )
+                        style = HomeShelfStyle.SIMILAR_TO,
+                    ),
                 )
             }
 
@@ -131,8 +131,8 @@ object HomeShelfBuilder {
                         key = "community_playlists",
                         title = text.editorialPlaylists,
                         items = state.communityPlaylist,
-                        style = HomeShelfStyle.CAROUSEL
-                    )
+                        style = HomeShelfStyle.CAROUSEL,
+                    ),
                 )
             }
 
@@ -143,8 +143,8 @@ object HomeShelfBuilder {
                         key = "recap_playlists",
                         title = text.recapPlaylists,
                         items = state.recapPlaylists,
-                        style = HomeShelfStyle.CAROUSEL
-                    )
+                        style = HomeShelfStyle.CAROUSEL,
+                    ),
                 )
             }
 
@@ -156,8 +156,8 @@ object HomeShelfBuilder {
                         title = text.podcastsForYou,
                         items = state.podcasts,
                         style = HomeShelfStyle.SONG_GRID,
-                        rows = 2
-                    )
+                        rows = 2,
+                    ),
                 )
             }
 
@@ -167,16 +167,17 @@ object HomeShelfBuilder {
                     HomeShelf(
                         key = "moods",
                         title = text.moodsAndGenres,
-                        items = state.moodsAndGenres.map { genre ->
-                            BrowseItem(
-                                id = genre.id,
-                                title = genre.name,
-                                thumbnail = genre.thumbnail,
-                                params = genre.params
-                            )
-                        },
-                        style = HomeShelfStyle.MOOD_AND_GENRES
-                    )
+                        items =
+                            state.moodsAndGenres.map { genre ->
+                                BrowseItem(
+                                    id = genre.id,
+                                    title = genre.name,
+                                    thumbnail = genre.thumbnail,
+                                    params = genre.params,
+                                )
+                            },
+                        style = HomeShelfStyle.MOOD_AND_GENRES,
+                    ),
                 )
             }
 
@@ -190,10 +191,9 @@ object HomeShelfBuilder {
                         style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
                         browseId = section.browseId,
                         params = section.params,
-                        rows = if (section.isMultiRow) 2 else 1
-                    )
+                        rows = if (section.isMultiRow) 2 else 1,
+                    ),
                 )
             }
         }
-    }
 }

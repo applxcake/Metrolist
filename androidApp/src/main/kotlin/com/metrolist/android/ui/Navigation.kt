@@ -63,15 +63,14 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
-
-import com.metrolist.shared.ui.navigation.AlbumSeed
-import com.metrolist.shared.ui.navigation.Screen
 
 val Screen.labelRes: Int?
     get() =

@@ -63,7 +63,7 @@ fun AlbumHeader(
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
-            shuffleLabel = shuffleLabel
+            shuffleLabel = shuffleLabel,
         )
     } else {
         AlbumHeaderCompact(
@@ -75,7 +75,7 @@ fun AlbumHeader(
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
-            shuffleLabel = shuffleLabel
+            shuffleLabel = shuffleLabel,
         )
     }
 }
@@ -94,59 +94,64 @@ private fun AlbumHeaderCompact(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
             modifier = Modifier.size(240.dp).clip(RoundedCornerShape(12.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
-        
+
         Spacer(Modifier.height(24.dp))
-        
+
         Text(
             text = album.title,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
-        
+
         Text(
             text = album.artists.joinToString(", ") { it.name },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.clickable { 
-                album.artists.firstOrNull()?.id?.let(onArtistClick)
-            }
+            modifier =
+                Modifier.clickable {
+                    album.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let(onArtistClick)
+                },
         )
-        
-        val metadata = buildString {
-            album.year?.let { append("$it • ") }
-            append("${songs.size} songs")
-            val totalDuration = songs.sumOf { it.duration ?: 0L }
-            if (totalDuration > 0) {
-                append(" • ${totalDuration / 60}m")
+
+        val metadata =
+            buildString {
+                album.year?.let { append("$it • ") }
+                append("${songs.size} songs")
+                val totalDuration = songs.sumOf { it.duration ?: 0L }
+                if (totalDuration > 0) {
+                    append(" • ${totalDuration / 60}m")
+                }
             }
-        }
-        
+
         Text(
             text = metadata,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        
+
         Spacer(Modifier.height(24.dp))
-        
+
         AlbumActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
-            shuffleLabel = shuffleLabel
+            shuffleLabel = shuffleLabel,
         )
     }
 }
@@ -166,56 +171,61 @@ private fun AlbumHeaderWide(
     Row(
         modifier = Modifier.fillMaxWidth().padding(32.dp),
         horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
             modifier = Modifier.size(300.dp).clip(RoundedCornerShape(12.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
-        
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = album.title,
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
-            
+
             Text(
                 text = album.artists.joinToString(", ") { it.name },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { 
-                    album.artists.firstOrNull()?.id?.let(onArtistClick)
-                }
+                modifier =
+                    Modifier.clickable {
+                        album.artists
+                            .firstOrNull()
+                            ?.id
+                            ?.let(onArtistClick)
+                    },
             )
-            
-            val metadata = buildString {
-                album.year?.let { append("$it • ") }
-                append("${songs.size} songs")
-                val totalDuration = songs.sumOf { it.duration ?: 0L }
-                if (totalDuration > 0) {
-                    append(" • ${totalDuration / 60}m")
+
+            val metadata =
+                buildString {
+                    album.year?.let { append("$it • ") }
+                    append("${songs.size} songs")
+                    val totalDuration = songs.sumOf { it.duration ?: 0L }
+                    if (totalDuration > 0) {
+                        append(" • ${totalDuration / 60}m")
+                    }
                 }
-            }
-            
+
             Text(
                 text = metadata,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            
+
             Spacer(Modifier.height(32.dp))
-            
+
             AlbumActions(
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 onFavorite = onFavorite,
                 isFavorite = isFavorite,
                 playLabel = playLabel,
-                shuffleLabel = shuffleLabel
+                shuffleLabel = shuffleLabel,
             )
         }
     }
@@ -232,35 +242,35 @@ private fun AlbumActions(
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Button(
             onClick = onPlayAll,
             modifier = Modifier.height(48.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp)
+            contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
             Icon(MetrolistIcons.Rounded.PlayArrow, null)
             Spacer(Modifier.width(8.dp))
             Text(playLabel)
         }
-        
+
         FilledTonalButton(
             onClick = onShuffle,
             modifier = Modifier.height(48.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp)
+            contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
             Icon(MetrolistIcons.Default.Shuffle, null)
             Spacer(Modifier.width(8.dp))
             Text(shuffleLabel)
         }
-        
+
         FilledTonalIconButton(
             onClick = onFavorite,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                null
+                null,
             )
         }
     }
@@ -270,36 +280,37 @@ private fun AlbumActions(
 fun OtherVersionItem(
     album: AlbumItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .width(140.dp)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier =
+            modifier
+                .width(140.dp)
+                .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
             modifier = Modifier.size(140.dp).clip(RoundedCornerShape(8.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
-        
+
         Spacer(Modifier.height(8.dp))
-        
+
         Text(
             text = album.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
-        
+
         Text(
             text = album.year ?: "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
     }
 }

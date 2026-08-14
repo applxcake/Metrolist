@@ -71,9 +71,8 @@ fun SongListItem(
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onShowMenu
-                )
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                    onLongClick = onShowMenu,
+                ).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null || isCurrent) {
@@ -95,7 +94,7 @@ fun SongListItem(
         } else if (song.thumbnail != null) {
             Box(
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
                     url = song.thumbnail,
@@ -119,7 +118,7 @@ fun SongListItem(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ItemStatusBadges(song)
-                
+
                 val artists = song.artists.joinToString(", ") { it.name }
                 Text(
                     text = artists,
@@ -127,9 +126,9 @@ fun SongListItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                
+
                 song.duration?.let {
                     val mins = it / 60
                     val secs = it % 60
@@ -181,18 +180,18 @@ fun YTGridItem(
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     onClick = onClick ?: {},
-                    onLongClick = onLongClick
-                )
-                .padding(4.dp),
+                    onLongClick = onLongClick,
+                ).padding(4.dp),
     ) {
         Box {
             val imageModifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
-            
+
             Box(
-                modifier = imageModifier
-                    .clip(shape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
+                modifier =
+                    imageModifier
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
             ) {
                 if (item.thumbnail != null) {
                     AsyncImage(
@@ -203,14 +202,15 @@ fun YTGridItem(
                     )
                 } else {
                     Icon(
-                        imageVector = when(item) {
-                            is ArtistItem -> MetrolistIcons.Outlined.AccountCircle
-                            is PlaylistItem -> MetrolistIcons.Outlined.LibraryMusic
-                            else -> MetrolistIcons.Outlined.MusicNote
-                        },
+                        imageVector =
+                            when (item) {
+                                is ArtistItem -> MetrolistIcons.Outlined.AccountCircle
+                                is PlaylistItem -> MetrolistIcons.Outlined.LibraryMusic
+                                else -> MetrolistIcons.Outlined.MusicNote
+                            },
                         contentDescription = null,
                         modifier = Modifier.size(imageSize / 2),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
             }
@@ -242,22 +242,31 @@ fun YTGridItem(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val subtitle = subtitleOverride ?: when (item) {
-            is SongItem -> item.artists.joinToString { it.name }
-            is AlbumItem -> item.artists.joinToString { it.name }
-            is ArtistItem -> "Artist" // TODO: localize
-            is PlaylistItem -> item.author ?: "Playlist"
-            is PodcastItem -> "Podcast"
-            is EpisodeItem -> "Episode"
-            is BrowseItem -> item.subtitle ?: ""
-            else -> ""
-        }
+        val subtitle =
+            subtitleOverride ?: when (item) {
+                is SongItem -> item.artists.joinToString { it.name }
+
+                is AlbumItem -> item.artists.joinToString { it.name }
+
+                is ArtistItem -> "Artist"
+
+                // TODO: localize
+                is PlaylistItem -> item.author ?: "Playlist"
+
+                is PodcastItem -> "Podcast"
+
+                is EpisodeItem -> "Episode"
+
+                is BrowseItem -> item.subtitle ?: ""
+
+                else -> ""
+            }
 
         if (subtitle.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start
+                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
             ) {
                 ItemStatusBadges(item)
                 Text(
@@ -290,16 +299,15 @@ fun YTListItem(
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onLongClick
-                )
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                    onLongClick = onLongClick,
+                ).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(4.dp)
-        
+
         Box(
             modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
@@ -322,11 +330,12 @@ fun YTListItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            val subtitle = when (item) {
-                is SongItem -> item.artists.joinToString { it.name }
-                is AlbumItem -> item.artists.joinToString { it.name }
-                else -> ""
-            }
+            val subtitle =
+                when (item) {
+                    is SongItem -> item.artists.joinToString { it.name }
+                    is AlbumItem -> item.artists.joinToString { it.name }
+                    else -> ""
+                }
 
             if (subtitle.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

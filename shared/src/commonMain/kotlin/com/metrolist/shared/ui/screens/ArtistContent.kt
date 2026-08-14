@@ -67,34 +67,34 @@ fun ArtistContent(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth > 600.dp
-        
+
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             if (header != null) {
                 item(key = "custom_header") {
                     header()
                 }
             }
-            
+
             if (showArtistHeader) {
                 item(key = "artist_header") {
                     ArtistHeader(
                         artist = artist,
                         isWide = isWide,
-                        text = text
+                        text = text,
                     )
                 }
             }
-            
+
             renderArtistSections(
                 sections = sections,
                 text = text,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
-                onViewAllClick = onViewAllClick
+                onViewAllClick = onViewAllClick,
             )
         }
     }
@@ -114,19 +114,19 @@ fun LazyListScope.renderArtistSections(
                     title = title,
                     modifier = Modifier.padding(horizontal = 16.dp),
                     onClick = { onViewAllClick(title) },
-                    seeAllLabel = text.viewAll
+                    seeAllLabel = text.viewAll,
                 )
             }
-            
+
             item(key = "section_content_$title") {
                 ArtistSectionContent(
                     title = title,
                     items = items,
                     onItemClick = onItemClick,
-                    onItemLongClick = onItemLongClick
+                    onItemLongClick = onItemLongClick,
                 )
             }
-            
+
             item(key = "section_gap_$title") {
                 Spacer(Modifier.height(24.dp))
             }
@@ -138,32 +138,32 @@ fun LazyListScope.renderArtistSections(
 private fun ArtistHeader(
     artist: ArtistItem,
     isWide: Boolean,
-    text: ArtistContentText
+    text: ArtistContentText,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
-        horizontalAlignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally
+        horizontalAlignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = artist.thumbnail ?: "",
             modifier = Modifier.size(if (isWide) 200.dp else 160.dp).clip(CircleShape),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
-        
+
         Spacer(Modifier.height(16.dp))
-        
+
         Text(
             text = artist.title,
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
-            textAlign = if (isWide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = if (isWide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
         )
-        
+
         artist.subscribers?.let {
             Text(
                 text = "$it ${text.subscribers}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -174,7 +174,7 @@ private fun ArtistSectionContent(
     title: String,
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit
+    onItemLongClick: (YTItem) -> Unit,
 ) {
     if (title.lowercase().contains("track") || title.lowercase().contains("song")) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -182,21 +182,21 @@ private fun ArtistSectionContent(
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onShowMenu = { onItemLongClick(item) }
+                    onShowMenu = { onItemLongClick(item) },
                 )
             }
         }
     } else {
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(items, key = { it.id }) { item ->
                 Box(Modifier.width(150.dp)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },
-                        onLongClick = { onItemLongClick(item) }
+                        onLongClick = { onItemLongClick(item) },
                     )
                 }
             }

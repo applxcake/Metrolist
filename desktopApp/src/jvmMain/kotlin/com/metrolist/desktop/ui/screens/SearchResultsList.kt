@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -55,8 +54,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText {
-    return SearchContentText(
+private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText =
+    SearchContentText(
         search = stringResource(Res.string.search_label),
         suggestions = stringResource(Res.string.search_suggestions),
         recommended = stringResource(Res.string.recommended),
@@ -75,7 +74,6 @@ private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toShar
         filterVideos = "Videos",
         filterPodcasts = stringResource(Res.string.library_filter_podcasts),
     )
-}
 
 @Composable
 fun SearchResultsList(
@@ -88,7 +86,7 @@ fun SearchResultsList(
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalButton(
                 onClick = onBack,
@@ -123,7 +121,7 @@ fun SearchResultsList(
             },
             listState = lazyListState,
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 32.dp)
+            contentPadding = PaddingValues(bottom = 32.dp),
         )
     }
 }

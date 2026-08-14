@@ -92,7 +92,6 @@ import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -116,6 +115,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelf
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
@@ -129,8 +129,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
 @Composable
-fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText {
-    return HomeContentText(
+fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
+    HomeContentText(
         moodsAndGenres = stringResource(R.string.mood_and_genres),
         speedDial = stringResource(R.string.speed_dial),
         newReleases = stringResource(R.string.new_releases),
@@ -144,7 +144,6 @@ fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText {
         shuffle = stringResource(R.string.shuffle),
         playAll = stringResource(R.string.play),
     )
-}
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -244,7 +243,11 @@ fun HomeScreen(
                     top = topPadding,
                     bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
                 ),
-            modifier = androidx.compose.ui.Modifier.fillMaxSize().focusGroup().focusRestorer(),
+            modifier =
+                androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .focusGroup()
+                    .focusRestorer(),
             header = {
                 if (isTv) {
                     item(key = "tv_refresh") {

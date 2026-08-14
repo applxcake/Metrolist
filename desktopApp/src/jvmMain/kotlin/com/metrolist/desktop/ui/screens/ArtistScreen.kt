@@ -83,6 +83,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.HomeState
@@ -105,14 +106,12 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.ArtistContent
 import com.metrolist.shared.ui.screens.ArtistContentText
-import org.jetbrains.compose.resources.stringResource
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun getArtistContentText(): ArtistContentText {
-    return ArtistContentText(
+private fun getArtistContentText(): ArtistContentText =
+    ArtistContentText(
         subscribers = "subscribers",
         monthlyListeners = stringResource(Res.string.settings_content_show_monthly_listeners),
         latestRelease = stringResource(Res.string.new_releases),
@@ -126,7 +125,6 @@ private fun getArtistContentText(): ArtistContentText {
         playAll = "Play all",
         fansAlsoLike = "Fans also like",
     )
-}
 
 @Composable
 fun ArtistScreen(colorScheme: ColorScheme) {

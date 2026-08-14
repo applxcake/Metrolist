@@ -36,7 +36,7 @@ fun GenreCard(
     title: String,
     onClick: () -> Unit,
     shape: Shape,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
@@ -125,13 +125,13 @@ fun SectionTitle(
             SectionActionButton(
                 icon = MetrolistIcons.Outlined.ChevronRight,
                 contentDescription = seeAllLabel,
-                onClick = onClick
+                onClick = onClick,
             )
         } else if (onShuffleClick != null) {
             SectionActionButton(
                 icon = MetrolistIcons.Default.Shuffle,
                 contentDescription = shuffleLabel,
-                onClick = onShuffleClick
+                onClick = onShuffleClick,
             )
         } else if (onPlayAllClick != null) {
             IconButton(onClick = onPlayAllClick) {
@@ -148,7 +148,7 @@ fun SectionTitle(
 private fun SectionActionButton(
     icon: ImageVector,
     contentDescription: String?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier.size(48.dp),
@@ -158,7 +158,7 @@ private fun SectionActionButton(
             modifier = Modifier.size(34.dp, 26.dp),
             shape = RoundedCornerShape(100.dp),
             color = MaterialTheme.colorScheme.primary,
-            onClick = onClick
+            onClick = onClick,
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(

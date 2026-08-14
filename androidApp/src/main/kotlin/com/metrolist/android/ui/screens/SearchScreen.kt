@@ -116,7 +116,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.Navigator
@@ -148,11 +147,12 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.screens.SearchContent
-import com.metrolist.shared.ui.screens.SearchContentText
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.screens.SearchContent
+import com.metrolist.shared.ui.screens.SearchContentText
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
@@ -164,8 +164,8 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.compose.material3.SearchBar as MaterialSearchBar
 
 @Composable
-private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText {
-    return SearchContentText(
+private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText =
+    SearchContentText(
         search = stringResource(R.string.search),
         suggestions = stringResource(R.string.suggestions),
         recommended = stringResource(R.string.recommended),
@@ -184,7 +184,6 @@ private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toShar
         filterVideos = stringResource(R.string.filter_videos),
         filterPodcasts = stringResource(R.string.podcasts),
     )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -495,12 +494,30 @@ fun SearchScreen(
                                 searchViewModel.addPlayedSearchSong(item)
                                 playSong(item, playerConnection, scope)
                             }
-                            is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                            is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                            is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
-                            is PodcastItem -> navigator.navigate(Screen.Podcast(item.id))
-                            is EpisodeItem -> playSong(item.toSongItem(), playerConnection, scope)
-                            else -> Unit
+
+                            is AlbumItem -> {
+                                navigator.navigate(Screen.Album(item.id))
+                            }
+
+                            is ArtistItem -> {
+                                navigator.navigate(Screen.Artist(item.id))
+                            }
+
+                            is PlaylistItem -> {
+                                navigator.navigate(Screen.Playlist(item.id))
+                            }
+
+                            is PodcastItem -> {
+                                navigator.navigate(Screen.Podcast(item.id))
+                            }
+
+                            is EpisodeItem -> {
+                                playSong(item.toSongItem(), playerConnection, scope)
+                            }
+
+                            else -> {
+                                Unit
+                            }
                         }
                     },
                     onItemLongClick = { item ->
@@ -527,8 +544,12 @@ fun SearchScreen(
                         }
                     },
                     onLoadMore = searchViewModel::loadMoreFilteredResults,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomOverlayInset + 24.dp),
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                    contentPadding =
+                        androidx.compose.foundation.layout
+                            .PaddingValues(bottom = bottomOverlayInset + 24.dp),
+                    modifier =
+                        androidx.compose.ui.Modifier
+                            .fillMaxSize(),
                 )
             }
         }

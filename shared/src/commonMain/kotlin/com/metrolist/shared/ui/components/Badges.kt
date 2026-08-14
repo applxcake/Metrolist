@@ -32,7 +32,10 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ItemStatusBadges(item: YTItem, isDownloaded: Boolean = false) {
+fun ItemStatusBadges(
+    item: YTItem,
+    isDownloaded: Boolean = false,
+) {
     when (item) {
         is SongItem -> SongStatusBadges(item, isDownloaded)
         is AlbumItem -> if (item.isExplicit) ExplicitBadge()
