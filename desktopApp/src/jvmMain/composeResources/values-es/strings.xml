@@ -30,7 +30,7 @@
     <string name="move_earlier">Mover antes</string>
     <string name="move_later">Mover después</string>
     <string name="item_options">Opciones del elemento</string>
-    <string name="pinned_to_video_picks">Fijado en Selecciones de video</string>
+    <string name="pinned_to_speed_dial">Fijado en Speed dial</string>
     <string name="listen_again">Escuchar de nuevo</string>
     <string name="quick_picks">Selección rápida</string>
     <string name="forgotten_favorites">Favoritos olvidados</string>
@@ -208,7 +208,7 @@
     <string name="spotify_downloaded_progress">Descargadas %1$d / %2$d pistas</string>
     <string name="spotify_searching">Buscando pistas...</string>
     <string name="spotify_added">Añadido a la biblioteca</string>
-    <string name="video_picks">Selecciones de video</string>
+    <string name="speed_dial">Speed dial</string>
     <string name="action_done">Listo</string>
     <string name="spotify_login_required_title">Inicio de sesión en Spotify requerido</string>
     <string name="spotify_login_required_desc">Inicia sesión en Spotify en un navegador primero y luego pega la URL de redirección.</string>
@@ -313,8 +313,8 @@
     <string name="ctx_play">Reproducir</string>
     <string name="ctx_remove_from_saved_episodes">Quitar de episodios guardados</string>
     <string name="ctx_save_episode">Guardar episodio</string>
-    <string name="ctx_pin_video_picks">Fijar en Selecciones de video</string>
-    <string name="ctx_unpin_video_picks">Desfijar de Selecciones de video</string>
+    <string name="ctx_pin_speed_dial">Fijar en Speed dial</string>
+    <string name="ctx_unpin_speed_dial">Desfijar de Speed dial</string>
     <string name="ctx_remove_from_library">Quitar de la biblioteca</string>
     <string name="ctx_downloading_progress">Descargando... %1$d%%</string>
     <string name="ctx_remove_download">Eliminar descarga</string>

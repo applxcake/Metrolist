@@ -76,7 +76,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.AlbumSeed
+import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -87,6 +87,8 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.screens.AlbumContent
+import com.metrolist.shared.ui.screens.AlbumContentText
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -96,6 +98,18 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+
+@Composable
+private fun AlbumContentText(): AlbumContentText {
+    return AlbumContentText(
+        play = stringResource(R.string.play),
+        shuffle = stringResource(R.string.shuffle),
+        addToFavorites = stringResource(R.string.add_to_favorites),
+        removeFromFavorites = stringResource(R.string.remove_from_favorites),
+        songs = stringResource(R.string.songs),
+        otherVersions = stringResource(R.string.other_versions),
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -263,135 +277,46 @@ fun AlbumScreen(
                 }
 
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                        contentPadding =
-                            androidx.compose.foundation.layout.PaddingValues(
-                                top = 0.dp,
-                                bottom = 16.dp,
-                            ),
-                    ) {
-                        item {
-                            Spacer(Modifier.height(paddingValues.calculateTopPadding()))
-                        }
-                        item {
-                            DetailArtGallery(
-                                items =
-                                    galleryItems.ifEmpty {
-                                        albumInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
-                                    },
-                                selectedId = selectedAlbumId,
-                                onItemSelected = { viewModel.loadAlbum(it.id) },
+                        albumInfo?.let { info ->
+                            AlbumContent(
+                                album = info,
+                                songs = songs,
+                                text = AlbumContentText(),
+                                isFavorite = isFavorite,
+                                onPlayAll = { playQueue(songs, 0) },
+                                onShuffle = { playQueue(songs.shuffled(), 0) },
+                                onFavorite = { viewModel.toggleFavorite(info, songs) },
+                                onArtistClick = onArtistClick,
+                                onTrackClick = { song, index ->
+                                    if (song.id == currentSong?.id) {
+                                        playerConnection?.togglePlayPause()
+                                    } else {
+                                        playQueue(songs, index)
+                                    }
+                                },
+                                onTrackMenuClick = { selectedMenuSong = it },
+                                currentSongId = currentSong?.id,
+                                isPlaying = isPlaying,
+                                description = albumPage?.description,
+                                otherVersions = albumPage?.otherVersions.orEmpty(),
+                                onAlbumClick = onAlbumClick,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                                header = {
+                                    DetailArtGallery(
+                                        items =
+                                            if (galleryItems.isEmpty()) {
+                                                listOf(DetailGalleryItem(info.id, info.title, info.thumbnail))
+                                            } else {
+                                                galleryItems
+                                            },
+                                        selectedId = selectedAlbumId,
+                                        onItemSelected = { viewModel.loadAlbum(it.id) },
+                                    )
+                                }
                             )
-                        }
-
-                        albumInfo?.let { loadedAlbum ->
-                            item {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 24.dp)
-                                            .padding(top = 16.dp, bottom = 8.dp),
-                                ) {
-                                    AlbumHeaderInfo(
-                                        albumInfo = loadedAlbum,
-                                        songs = songs,
-                                        description = albumPage?.description,
-                                        isLoading = isLoading,
-                                        onArtistClick = onArtistClick,
-                                        onPlayAll = { playQueue(songs, 0) },
-                                        onShuffle = { playQueue(songs.shuffled(), 0) },
-                                        isFavorite = isFavorite,
-                                        onFavorite = { viewModel.toggleFavorite(loadedAlbum, songs) },
-                                    )
-                                }
-                            }
-                        }
-
-                        itemsIndexed(songs) { index, song ->
-                            val isCurrentSong = song.id == currentSong?.id
-                            val isLiked = SongLikeState.isLiked(song.id)
-                            val shape =
-                                when {
-                                    songs.size == 1 -> {
-                                        RoundedCornerShape(20.dp)
-                                    }
-
-                                    index == 0 -> {
-                                        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-                                    }
-
-                                    index == songs.size - 1 -> {
-                                        RoundedCornerShape(
-                                            topStart = 5.dp,
-                                            topEnd = 5.dp,
-                                            bottomStart = 20.dp,
-                                            bottomEnd = 20.dp,
-                                        )
-                                    }
-
-                                    else -> {
-                                        RoundedCornerShape(5.dp)
-                                    }
-                                }
-
-                            Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
-                                TrackListItem(
-                                    song = song,
-                                    index = index,
-                                    isPlaying = isCurrentSong && isPlaying,
-                                    isCurrentSong = isCurrentSong,
-                                    isLiked = isLiked,
-                                    shape = shape,
-                                    reduceVisualEffects = reduceVisualEffects,
-                                    onClick = {
-                                        if (isCurrentSong) {
-                                            playerConnection?.togglePlayPause()
-                                        } else {
-                                            playQueue(songs, index)
-                                        }
-                                    },
-                                    onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
-                                    onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
-                                    onArtistClick = onArtistClick,
-                                    onShowMenu = { selectedMenuSong = song },
-                                )
-                            }
-                        }
-
-                        val otherVersions = albumPage?.otherVersions ?: emptyList()
-                        if (otherVersions.isNotEmpty()) {
-                            item {
-                                Column(modifier = Modifier.padding(top = 24.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.other_versions),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                                    )
-                                    LazyRow(
-                                        modifier = Modifier.focusGroup().focusRestorer(),
-                                        contentPadding =
-                                            androidx.compose.foundation.layout
-                                                .PaddingValues(horizontal = 24.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        items(otherVersions.size) { i ->
-                                            val album = otherVersions[i]
-                                            OtherVersionItem(album, onClick = { onAlbumClick(album.id) })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        item {
-                            Spacer(Modifier.height(80.dp))
                         }
                     }
                 }
-            }
 
             if (isLoading && albumInfo != null) {
                 Box(
@@ -457,342 +382,7 @@ fun AlbumScreen(
                 song.artists
                     .firstOrNull()
                     ?.id
-                    ?.let { artistId -> { onArtistClick(artistId) } },
-        )
-    }
-}
-
-@Composable
-private fun AlbumHeaderInfo(
-    albumInfo: AlbumItem,
-    songs: List<SongItem>,
-    description: String?,
-    isLoading: Boolean,
-    onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    isFavorite: Boolean,
-    onFavorite: () -> Unit,
-) {
-    var isDescriptionExpanded by remember { mutableStateOf(false) }
-
-    val trackCount = pluralStringResource(R.plurals.n_track, songs.size, songs.size)
-
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Text(
-            text = albumInfo.title,
-            style =
-                MaterialTheme.typography.headlineMedium.copy(
-                    lineHeight = 32.sp,
-                ),
-            fontWeight = FontWeight.Bold,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        val firstArtistId = albumInfo.artists.firstOrNull()?.id
-        Text(
-            text = albumInfo.artists.joinToString(", ") { it.name },
-            style =
-                MaterialTheme.typography.titleLarge.copy(
-                    lineHeight = 26.sp,
-                ),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier =
-                firstArtistId?.let { artistId ->
-                    Modifier.minimumInteractiveComponentSize().clickable { onArtistClick(artistId) }
-                } ?: Modifier,
-        )
-
-        val defaultGenre = stringResource(R.string.album_default_genre)
-        val metadata =
-            buildString {
-                append(defaultGenre) // The album model does not expose genre yet.
-                albumInfo.year?.let { append(" • $it") }
-                append(" • $trackCount")
-                val totalDuration = songs.sumOf { it.duration ?: 0L }
-                if (totalDuration > 0) {
-                    val mins = totalDuration / 60
-                    append(" • ${mins}m")
-                }
-            }
-        Text(
-            text = metadata,
-            style =
-                MaterialTheme.typography.bodyMedium.copy(
-                    lineHeight = 20.sp,
-                ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (!description.isNullOrBlank()) {
-            val descriptionState = stringResource(if (isDescriptionExpanded) R.string.expanded else R.string.collapsed)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .then(if (isLoading) Modifier.shimmer() else Modifier)
-                        .semantics { stateDescription = descriptionState }
-                        .clickable(
-                            onClickLabel = stringResource(if (isDescriptionExpanded) R.string.collapse else R.string.expand),
-                        ) { isDescriptionExpanded = !isDescriptionExpanded },
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = onPlayAll,
-                shape = RoundedCornerShape(100.dp),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.play),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            FilledTonalButton(
-                onClick = onShuffle,
-                shape = RoundedCornerShape(100.dp),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.Shuffle,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.shuffle),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
-
-            FilledTonalIconButton(
-                onClick = onFavorite,
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .semantics { selected = isFavorite },
-                shape = CircleShape,
-            ) {
-                Icon(
-                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription =
-                        stringResource(
-                            if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
-                        ),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrackListItem(
-    song: SongItem,
-    index: Int,
-    isPlaying: Boolean,
-    isCurrentSong: Boolean,
-    isLiked: Boolean,
-    shape: Shape,
-    reduceVisualEffects: Boolean,
-    onClick: () -> Unit,
-    onSwipeAddToQueue: () -> Unit,
-    onSwipePlayNext: () -> Unit,
-    onArtistClick: (String) -> Unit,
-    onShowMenu: () -> Unit,
-) {
-    SwipeGestureHandler(
-        onSwipeLeft = onSwipeAddToQueue,
-        onSwipeRight = onSwipePlayNext,
-        enabled = Settings.shared.swipeToSong,
-    ) {
-        Surface(
-            color =
-                if (isCurrentSong) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
-                },
-            shape = shape,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 4.dp)
-                    .combinedClickable(onClick = onClick, onLongClick = onShowMenu),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Box(
-                    modifier = Modifier.width(40.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isCurrentSong) {
-                        NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary, animated = !reduceVisualEffects)
-                    } else {
-                        Text(
-                            text = "${index + 1}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isLiked) {
-                            Icon(
-                                SongStatusIcons.Liked,
-                                contentDescription = stringResource(R.string.song_liked),
-                                modifier = Modifier.size(11.dp, 10.dp),
-                                tint = Color.Unspecified,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        if (song.libraryRemoveToken != null) {
-                            Icon(
-                                SongStatusIcons.Saved,
-                                contentDescription = stringResource(R.string.song_saved_to_library_description),
-                                modifier = Modifier.size(10.dp),
-                                tint = Color.Unspecified,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        if (song.isExplicit) {
-                            Icon(
-                                SongStatusIcons.Explicit,
-                                contentDescription = stringResource(R.string.song_explicit_description),
-                                modifier = Modifier.size(10.dp),
-                                tint = Color.Unspecified,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-
-                        Row(modifier = Modifier.weight(1f, fill = false)) {
-                            Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
-                                song.artists.forEachIndexed { i, artist ->
-                                    Text(
-                                        text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier =
-                                            artist.id?.let { artistId ->
-                                                Modifier.clickable { onArtistClick(artistId) }
-                                            } ?: Modifier,
-                                    )
-                                }
-                            }
-                            song.duration?.let {
-                                Text(
-                                    text = " · " + formatDuration(it),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-                }
-                IconButton(onClick = onShowMenu) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OtherVersionItem(
-    album: AlbumItem,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier
-                .width(140.dp)
-                .clickable { onClick() },
-    ) {
-        AsyncImage(
-            url = album.thumbnail ?: "",
-            contentDescription = album.title,
-            modifier =
-                Modifier
-                    .size(140.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Crop,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = album.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = stringResource(R.string.album_type_with_year, album.year ?: ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                     ?.let { artistId -> { onArtistClick(artistId) } },
         )
     }
 }

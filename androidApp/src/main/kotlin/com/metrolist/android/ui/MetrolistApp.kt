@@ -97,6 +97,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalIsTv

@@ -103,7 +103,30 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.ArtistContent
+import com.metrolist.shared.ui.screens.ArtistContentText
+import org.jetbrains.compose.resources.stringResource
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.*
 import kotlinx.coroutines.launch
+
+@Composable
+private fun getArtistContentText(): ArtistContentText {
+    return ArtistContentText(
+        subscribers = "subscribers",
+        monthlyListeners = stringResource(Res.string.settings_content_show_monthly_listeners),
+        latestRelease = stringResource(Res.string.new_releases),
+        topTracks = "Top tracks",
+        albums = stringResource(Res.string.library_filter_albums),
+        singles = "Singles",
+        playlists = stringResource(Res.string.library_filter_playlists),
+        similarArtists = "Similar artists",
+        about = "About",
+        shuffle = "Shuffle",
+        playAll = "Play all",
+        fansAlsoLike = "Fans also like",
+    )
+}
 
 @Composable
 fun ArtistScreen(colorScheme: ColorScheme) {

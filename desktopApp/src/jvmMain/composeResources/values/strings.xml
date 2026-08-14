@@ -30,7 +30,7 @@
     <string name="move_earlier">Move earlier</string>
     <string name="move_later">Move later</string>
     <string name="item_options">Item options</string>
-    <string name="pinned_to_video_picks">Pinned to Video picks</string>
+    <string name="pinned_to_speed_dial">Pinned to Speed dial</string>
     <string name="listen_again">Listen again</string>
     <string name="quick_picks">Quick picks</string>
     <string name="forgotten_favorites">Forgotten favorites</string>
@@ -212,7 +212,7 @@
     <string name="spotify_downloaded_progress">Downloaded %1$d / %2$d tracks</string>
     <string name="spotify_searching">Searching for tracks...</string>
     <string name="spotify_added">Added to library</string>
-    <string name="video_picks">Video picks</string>
+    <string name="speed_dial">Speed dial</string>
     <string name="action_done">Done</string>
     <string name="spotify_login_required_title">Spotify login required</string>
     <string name="spotify_login_required_desc">Sign in to Spotify in a browser first, then paste the redirect URL.</string>
@@ -317,8 +317,8 @@
     <string name="ctx_play">Play</string>
     <string name="ctx_remove_from_saved_episodes">Remove from saved episodes</string>
     <string name="ctx_save_episode">Save episode</string>
-    <string name="ctx_pin_video_picks">Pin to Video picks</string>
-    <string name="ctx_unpin_video_picks">Unpin from Video picks</string>
+    <string name="ctx_pin_speed_dial">Pin to Speed dial</string>
+    <string name="ctx_unpin_speed_dial">Unpin from Speed dial</string>
     <string name="ctx_remove_from_library">Remove from library</string>
     <string name="ctx_downloading_progress">Downloading... %1$d%%</string>
     <string name="ctx_remove_download">Remove download</string>

@@ -110,6 +110,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.screens.ArtistContent
+import com.metrolist.shared.ui.screens.ArtistContentText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -121,6 +123,24 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+
+@Composable
+private fun getArtistContentText(): ArtistContentText {
+    return ArtistContentText(
+        subscribers = "subscribers",
+        monthlyListeners = "monthly listeners",
+        latestRelease = stringResource(R.string.artist_latest_release),
+        topTracks = stringResource(R.string.statistics_top_tracks),
+        albums = stringResource(R.string.albums),
+        singles = stringResource(R.string.singles),
+        playlists = stringResource(R.string.playlists),
+        similarArtists = stringResource(R.string.similar_artists),
+        about = stringResource(R.string.about),
+        shuffle = stringResource(R.string.shuffle),
+        playAll = stringResource(R.string.play),
+        fansAlsoLike = "Fans also like",
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -270,144 +290,62 @@ fun ArtistScreen(
                     },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(bottom = LocalMiniPlayerBottomInset.current)
-                                .focusGroup()
-                                .focusRestorer(),
-                    ) {
-                        item {
-                            ArtistBanner(info)
-                        }
-
-                        item {
-                            Surface(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .offset(y = (-20).dp),
-                                shape =
-                                    RoundedCornerShape(
-                                        topStart = 20.dp,
-                                        topEnd = 20.dp,
-                                        bottomStart = 0.dp,
-                                        bottomEnd = 0.dp,
-                                    ),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(top = 16.dp),
-                                ) {
-                                    ArtistHeaderInfo(info, viewModel)
-
-                                    sections.forEach { (title, items) ->
-                                        if (title == "header") return@forEach
-
-                                        when {
-                                            title.contains("Latest release", ignoreCase = true) -> {
-                                                LatestReleaseSection(
-                                                    items = items,
-                                                    onItemClick = { item ->
-                                                        handleItemClick(
-                                                            item,
-                                                            { albumId -> onNavigateToAlbum(albumId, emptyList()) },
-                                                            onNavigateToArtist,
-                                                            onNavigateToPlaylist,
-                                                            onNavigateToPodcast,
-                                                            playerConnection,
-                                                            scope,
-                                                        )
-                                                    },
-                                                )
-                                            }
-
-                                            title.contains(
-                                                "Songs",
-                                                ignoreCase = true,
-                                            ) ||
-                                                title.contains("Top tracks", ignoreCase = true) -> {
-                                                TopTracksSection(
-                                                    title = title,
-                                                    items = items,
-                                                    onItemClick = { item ->
-                                                        handleItemClick(
-                                                            item,
-                                                            { albumId -> onNavigateToAlbum(albumId, emptyList()) },
-                                                            onNavigateToArtist,
-                                                            onNavigateToPlaylist,
-                                                            onNavigateToPodcast,
-                                                            playerConnection,
-                                                            scope,
-                                                        )
-                                                    },
-                                                    onSongMenuClick = { selectedMenuSong = it },
-                                                    onViewAllClick =
-                                                        sectionBrowseIds[title]
-                                                            ?.let { (browseId, params) ->
-                                                                browseId?.let { { onNavigateToBrowse(it, params, title) } }
-                                                            },
-                                                )
-                                            }
-
-                                            title.contains("Fans might also like", ignoreCase = true) ||
-                                                title.contains("Similar artists", ignoreCase = true) -> {
-                                                SimilarArtistsSection(
-                                                    title = title,
-                                                    items = items,
-                                                    onArtistClick = onNavigateToArtist,
-                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToArtist(it) } },
-                                                )
-                                            }
-
-                                            else -> {
-                                                val sectionAlbums = items.filterIsInstance<AlbumItem>()
-                                                ArtistCarouselSection(
-                                                    title = title,
-                                                    items = items,
-                                                    onItemClick = { item ->
-                                                        if (sectionAlbums.isNotEmpty() && item is AlbumItem) {
-                                                            onNavigateToAlbum(item.id, sectionAlbums)
-                                                        } else {
-                                                            handleItemClick(
-                                                                item,
-                                                                { albumId -> onNavigateToAlbum(albumId, emptyList()) },
-                                                                onNavigateToArtist,
-                                                                onNavigateToPlaylist,
-                                                                onNavigateToPodcast,
-                                                                playerConnection,
-                                                                scope,
-                                                            )
-                                                        }
-                                                    },
-                                                    onViewAllClick =
-                                                        sectionBrowseIds[title]
-                                                            ?.let { (browseId, params) ->
-                                                                browseId?.let { { onNavigateToBrowse(it, params, title) } }
-                                                            },
-                                                )
-                                            }
+                    info?.let { artistInfo ->
+                        ArtistContent(
+                            artist = artistInfo,
+                            sections = sections,
+                            text = getArtistContentText(),
+                            onItemClick = { item ->
+                                handleItemClick(
+                                    item,
+                                    { albumId -> onNavigateToAlbum(albumId, emptyList()) },
+                                    onNavigateToArtist,
+                                    onNavigateToPlaylist,
+                                    onNavigateToPodcast,
+                                    playerConnection,
+                                    scope,
+                                )
+                            },
+                            onItemLongClick = { item ->
+                                if (item is SongItem) {
+                                    selectedMenuSong = item
+                                }
+                            },
+                            onViewAllClick = { title ->
+                                sectionBrowseIds[title]?.let { (browseId, params) ->
+                                    browseId?.let { onNavigateToBrowse(it, params, title) }
+                                }
+                            },
+                            listState = lazyListState,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+                            showArtistHeader = false,
+                            header = {
+                                Column {
+                                    ArtistBanner(artistInfo)
+                                    Surface(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .offset(y = (-20).dp),
+                                        shape =
+                                            RoundedCornerShape(
+                                                topStart = 20.dp,
+                                                topEnd = 20.dp,
+                                                bottomStart = 0.dp,
+                                                bottomEnd = 0.dp,
+                                            ),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(top = 16.dp),
+                                        ) {
+                                            ArtistHeaderInfo(artistInfo, viewModel)
                                         }
                                     }
-
-                                    info?.let {
-                                        ArtistAboutSection(
-                                            info = it,
-                                            lastFmPhotoUrl = lastFmPhotoUrl,
-                                            lastFmBio = lastFmBio,
-                                            onAboutClick = {
-                                                onNavigateToAboutArtist(artistId, it.title)
-                                            },
-                                        )
-                                    }
-
-                                    Spacer(Modifier.height(32.dp))
                                 }
                             }
-                        }
+                        )
                     }
                 }
             }

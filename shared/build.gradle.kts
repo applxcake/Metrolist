@@ -40,10 +40,11 @@ kotlin {
         getByName("commonMain") {
             dependencies {
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
-                implementation(libs.runtime)
-                implementation(libs.foundation)
-                implementation(libs.material)
-                implementation(libs.material3)
+                api(libs.runtime)
+                api(libs.foundation)
+                api(libs.material)
+                api(libs.material3)
+                api(libs.material3.adaptive)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.websockets)
@@ -63,6 +64,8 @@ kotlin {
 
                 // Koin DI
                 implementation(libs.koin.core)
+
+                api("androidx.navigation3:navigation3-runtime:1.2.0-alpha07")
 
                 // Multiplatform Settings (KMP preferences)
                 api(libs.multiplatform.settings)

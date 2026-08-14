@@ -116,10 +116,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.Navigator
-import com.metrolist.android.ui.Screen
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.components.primitives.ArtworkImage
 import com.metrolist.android.ui.menu.SongMenu
@@ -148,6 +148,8 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.screens.SearchContent
+import com.metrolist.shared.ui.screens.SearchContentText
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -161,6 +163,29 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import androidx.compose.material3.SearchBar as MaterialSearchBar
 
+@Composable
+private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText {
+    return SearchContentText(
+        search = stringResource(R.string.search),
+        suggestions = stringResource(R.string.suggestions),
+        recommended = stringResource(R.string.recommended),
+        recentSearches = stringResource(R.string.recent_searches),
+        recentFromSearches = stringResource(R.string.recent_from_searches),
+        clear = stringResource(R.string.clear),
+        clearHistory = stringResource(R.string.clear_search_history),
+        useSearchText = stringResource(R.string.use_search_text),
+        startTypingToSearch = stringResource(R.string.start_typing_to_search_music),
+        noResultsFound = stringResource(R.string.settings_search_no_results),
+        filterAll = stringResource(R.string.filter_all),
+        filterSongs = stringResource(R.string.tracks),
+        filterAlbums = stringResource(R.string.filter_albums),
+        filterArtists = stringResource(R.string.filter_artists),
+        filterPlaylists = stringResource(R.string.playlists),
+        filterVideos = stringResource(R.string.filter_videos),
+        filterPodcasts = stringResource(R.string.podcasts),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
@@ -171,20 +196,12 @@ fun SearchScreen(
 ) {
     val searchUiState by searchViewModel.uiState.collectAsState()
     val query = searchUiState.query
-    val isSearching = searchUiState.isSearching
     val isQuerySubmitted = searchUiState.isQuerySubmitted
-    val searchSummary = searchUiState.searchSummary
-    val filteredResults = searchUiState.filteredResults
     val selectedFilterState = searchUiState.selectedFilter
     val searchHistory = searchUiState.searchHistory
     val recentSearchItems = searchUiState.recentSearchItems
-    val hasSearched = searchUiState.hasSearched
-    val searchSuggestions = searchUiState.searchSuggestions
-    val isLoadingMore = searchUiState.isLoadingMore
 
     val playerUiState by playerViewModel.uiState.collectAsState()
-    val currentSong = playerUiState.currentSong
-    val isPlaying = playerUiState.isPlaying
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -467,132 +484,52 @@ fun SearchScreen(
                     focusRequester = focusRequester,
                 )
 
-                val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
+                val sharedText = searchUiState.toSharedText()
 
-                AnimatedContent(
-                    targetState = contentState,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        if (suppressNextContentTransition) {
-                            fadeIn(tween(0)) togetherWith fadeOut(tween(0)) using SizeTransform(clip = false)
-                        } else {
-                            (
-                                fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                                    slideInVertically(
-                                        animationSpec =
-                                            spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMediumLow,
-                                            ),
-                                    ) { it / 18 }
-                            ) togetherWith
-                                (
-                                    fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                                        slideOutVertically(
-                                            animationSpec =
-                                                spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessMedium,
-                                                ),
-                                        ) { -it / 24 }
-                                ) using SizeTransform(clip = false)
+                SearchContent(
+                    uiState = searchUiState,
+                    text = sharedText,
+                    onItemClick = { item ->
+                        when (item) {
+                            is SongItem -> {
+                                searchViewModel.addPlayedSearchSong(item)
+                                playSong(item, playerConnection, scope)
+                            }
+                            is AlbumItem -> navigator.navigate(Screen.Album(item.id))
+                            is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
+                            is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
+                            is PodcastItem -> navigator.navigate(Screen.Podcast(item.id))
+                            is EpisodeItem -> playSong(item.toSongItem(), playerConnection, scope)
+                            else -> Unit
                         }
                     },
-                    label = "Search content transition",
-                ) { state ->
-                    when (state) {
-                        SearchPresentation.SUGGESTIONS -> {
-                            searchSuggestions?.let { suggestions ->
-                                SearchSuggestionsList(
-                                    suggestions = suggestions,
-                                    onSuggestionClick = submitSearch,
-                                    onSuggestionInsert = { suggestion ->
-                                        searchViewModel.onQueryChange(suggestion)
-                                        focusRequester.requestFocus()
-                                        keyboardController?.show()
-                                    },
-                                    bottomContentPadding = bottomOverlayInset,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                    onItemLongClick = { item ->
+                        when (item) {
+                            is SongItem -> showSongMenu = item
+                            is AlbumItem -> showAlbumMenu = item
+                            is ArtistItem -> showArtistMenu = item
+                            is PlaylistItem -> showPlaylistMenu = item
+                            else -> Unit
                         }
-
-                        SearchPresentation.IDLE -> {
-                            SearchEmptyState(
-                                recentSearchItems = recentSearchItems,
-                                searchHistory = searchHistory,
-                                onRecentItemClick = { item ->
-                                    when (item) {
-                                        is SongItem -> playSong(item, playerConnection, scope)
-                                        is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                                        is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                                        is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
-                                        else -> Unit
-                                    }
-                                },
-                                onHistoryItemClick = submitSearch,
-                                onHistoryItemInsert = { historyItem ->
-                                    searchViewModel.onQueryChange(historyItem)
-                                    focusRequester.requestFocus()
-                                    keyboardController?.show()
-                                },
-                                onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                                onClearHistory = searchViewModel::clearSearchHistory,
-                                onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
-                                onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
-                                bottomContentPadding = bottomOverlayInset,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                    },
+                    onHistoryItemClick = submitSearch,
+                    onHistoryItemInsert = { historyItem ->
+                        searchViewModel.onQueryChange(historyItem)
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    },
+                    onClearHistory = searchViewModel::clearSearchHistory,
+                    onFilterSelected = { filter ->
+                        if (filter == null) {
+                            searchViewModel.clearFilter()
+                        } else {
+                            searchViewModel.searchFiltered(filter)
                         }
-
-                        SearchPresentation.RESULTS -> {
-                            SearchResultsList(
-                                selectedFilter = selectedFilterState,
-                                onFilterSelected = { filter ->
-                                    if (filter == null) {
-                                        selectedFilterState?.let { searchViewModel.clearFilter() }
-                                    } else {
-                                        searchViewModel.searchFiltered(filter)
-                                    }
-                                },
-                                isSearching = isSearching,
-                                isLoadingMore = isLoadingMore,
-                                searchSummary = searchSummary,
-                                filteredResults = filteredResults,
-                                onLoadMore = searchViewModel::loadMoreFilteredResults,
-                                currentSong = currentSong,
-                                isPlaying = isPlaying,
-                                hasSearched = hasSearched,
-                                query = query,
-                                onSongClick = { song ->
-                                    searchViewModel.addPlayedSearchSong(song)
-                                    playSong(song, playerConnection, scope)
-                                },
-                                onSongMenuClick = { showSongMenu = it },
-                                onAlbumClick = { album ->
-                                    navigator.navigate(Screen.Album(album.id))
-                                },
-                                onAlbumMenuClick = { showAlbumMenu = it },
-                                onArtistClick = { artist ->
-                                    navigator.navigate(Screen.Artist(artist.id))
-                                },
-                                onArtistMenuClick = { showArtistMenu = it },
-                                onPlaylistClick = { playlist ->
-                                    navigator.navigate(Screen.Playlist(playlist.id))
-                                },
-                                onPlaylistMenuClick = { showPlaylistMenu = it },
-                                onPodcastClick = { podcast ->
-                                    navigator.navigate(Screen.Podcast(podcast.id))
-                                },
-                                onEpisodeClick = { episode ->
-                                    playSong(episode.toSongItem(), playerConnection, scope)
-                                },
-                                bottomContentPadding = bottomOverlayInset,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
+                    },
+                    onLoadMore = searchViewModel::loadMoreFilteredResults,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomOverlayInset + 24.dp),
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                )
             }
         }
     }

@@ -73,8 +73,11 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.ui.components.Artwork
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.GridCard
+import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -525,129 +528,6 @@ private fun LibraryItem(
                 artworkShape = artworkShape,
                 titleModifier = titleModifier,
                 subtitleModifier = subtitleModifier,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GridCard(
-    title: String,
-    subtitle: String,
-    thumbnail: String?,
-    icon: ImageVector?,
-    isArtist: Boolean = false,
-    artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp),
-    titleModifier: Modifier = Modifier,
-    subtitleModifier: Modifier = Modifier,
-    iconModifier: Modifier = Modifier,
-) {
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-    ) {
-        Artwork(
-            thumbnail,
-            icon,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
-            iconSize = 56.dp,
-            cornerRadius = 12.dp,
-            shape = artworkShape,
-            iconModifier = iconModifier,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
-            modifier = titleModifier,
-        )
-        if (subtitle.isNotEmpty()) {
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
-                modifier = subtitleModifier,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ListCard(
-    title: String,
-    subtitle: String,
-    thumbnail: String?,
-    icon: ImageVector?,
-    isArtist: Boolean = false,
-    artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(4.dp),
-    titleModifier: Modifier = Modifier,
-    subtitleModifier: Modifier = Modifier,
-    iconModifier: Modifier = Modifier,
-) {
-    Row(
-        Modifier.fillMaxWidth().height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Artwork(
-            thumbnail,
-            icon,
-            modifier = Modifier.size(48.dp).then(artworkModifier),
-            iconSize = 24.dp,
-            cornerRadius = 4.dp,
-            shape = artworkShape,
-            iconModifier = iconModifier,
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(end = 40.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = titleModifier,
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = subtitleModifier,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Artwork(
-    thumbnail: String?,
-    icon: ImageVector?,
-    modifier: Modifier,
-    iconSize: Dp,
-    cornerRadius: Dp,
-    shape: Shape = RoundedCornerShape(cornerRadius),
-    iconModifier: Modifier = Modifier,
-) {
-    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        if (thumbnail != null) {
-            AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else if (icon != null) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(iconSize).then(iconModifier),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }

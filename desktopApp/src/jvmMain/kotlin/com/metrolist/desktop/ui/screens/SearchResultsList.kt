@@ -8,6 +8,7 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.*
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -46,200 +49,82 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.SearchContent
+import com.metrolist.shared.ui.screens.SearchContentText
 import kotlinx.coroutines.flow.distinctUntilChanged
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText {
+    return SearchContentText(
+        search = stringResource(Res.string.search_label),
+        suggestions = stringResource(Res.string.search_suggestions),
+        recommended = stringResource(Res.string.recommended),
+        recentSearches = stringResource(Res.string.search_recent),
+        recentFromSearches = "Recent from searches",
+        clear = stringResource(Res.string.search_clear),
+        clearHistory = stringResource(Res.string.search_clear_all),
+        useSearchText = stringResource(Res.string.cd_more),
+        startTypingToSearch = stringResource(Res.string.search_placeholder),
+        noResultsFound = "No results found",
+        filterAll = "All",
+        filterSongs = stringResource(Res.string.songs),
+        filterAlbums = stringResource(Res.string.library_filter_albums),
+        filterArtists = stringResource(Res.string.library_filter_artists),
+        filterPlaylists = stringResource(Res.string.library_filter_playlists),
+        filterVideos = "Videos",
+        filterPodcasts = stringResource(Res.string.library_filter_podcasts),
+    )
+}
 
 @Composable
 fun SearchResultsList(
     colorScheme: ColorScheme,
     onBack: () -> Unit,
 ) {
-    val searchSummary = SearchState.searchSummaryPage
-    val searchResult = SearchState.searchResultPage
-    val selectedFilter = SearchState.selectedSearchFilter
-    val isLoading = SearchState.isSearchLoading
-    val isLoadingMore = SearchState.isLoadingMore
+    val uiState = SearchState.uiState
     val lazyListState = rememberLazyListState()
 
-    LaunchedEffect(lazyListState, searchResult?.continuation, selectedFilter) {
-        snapshotFlow {
-            val info = lazyListState.layoutInfo
-            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
-        }.distinctUntilChanged().collect { nearEnd ->
-            if (nearEnd && searchResult?.continuation != null && selectedFilter != null && !isLoadingMore) {
-                SearchState.loadMoreFilteredResults()
-            }
-        }
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
-        FilledTonalButton(
-            onClick = onBack,
+        Row(
             modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-            Spacer(Modifier.padding(horizontal = 4.dp))
-            Text("Back")
-        }
-        ChipsRow(
-            chips = searchFilters(),
-            currentValue = selectedFilter,
-            onValueUpdate = { SearchState.updateSearchFilter(it) },
-        )
-
-        Box(modifier = Modifier.weight(1f)) {
-            if (isLoading && searchSummary == null && searchResult == null) {
-                LoadingScreen()
-            } else if (selectedFilter == null) {
-                if (searchSummary == null || searchSummary.summaries.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No results found", color = colorScheme.onSurfaceVariant)
-                    }
-                } else {
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 32.dp),
-                    ) {
-                        searchSummary.summaries.forEachIndexed { sectionIndex, summary ->
-                            if (summary.title.isNotBlank()) {
-                                item(key = "heading_${sectionIndex}_${summary.title}") {
-                                    NavigationTitle(
-                                        title = summary.title,
-                                        onClick = {
-                                            val filter = summaryFilter(summary.title, summary.items)
-                                            if (filter != null) SearchState.updateSearchFilter(filter)
-                                        },
-                                    )
-                                }
-                            }
-
-                            val sectionSongs =
-                                summary.items.mapNotNull { item ->
-                                    when (item) {
-                                        is SongItem -> item
-                                        is EpisodeItem -> item.toSongItem()
-                                        else -> null
-                                    }
-                                }
-                            itemsIndexed(summary.items, key = {
-                                index,
-                                item,
-                                ->
-                                "${sectionIndex}_${item::class.simpleName}_${item.id}_$index"
-                            }) { _, item ->
-                                Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                                    YTListItem(item, colorScheme) {
-                                        openSearchItem(item, sectionSongs)
-                                    }
-                                }
-                            }
-
-                            if (summary.title.isNotBlank()) {
-                                item(key = "spacer_${sectionIndex}_${summary.title}") {
-                                    Spacer(Modifier.height(16.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                if (searchResult == null || searchResult.items.isEmpty()) {
-                    if (!isLoading) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No results found", color = colorScheme.onSurfaceVariant)
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 32.dp),
-                    ) {
-                        val sectionSongs =
-                            searchResult.items.mapNotNull { item ->
-                                when (item) {
-                                    is SongItem -> item
-                                    is EpisodeItem -> item.toSongItem()
-                                    else -> null
-                                }
-                            }
-                        itemsIndexed(searchResult.items, key = {
-                            index,
-                            item,
-                            ->
-                            "${item::class.simpleName}_${item.id}_$index"
-                        }) { _, item ->
-                            Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                                YTListItem(item, colorScheme) {
-                                    openSearchItem(item, sectionSongs)
-                                }
-                            }
-                        }
-
-                        if (isLoadingMore) {
-                            item {
-                                LoadingScreen(
-                                    modifier = Modifier.fillMaxWidth().height(120.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+            FilledTonalButton(
+                onClick = onBack,
+            ) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                Spacer(Modifier.padding(horizontal = 4.dp))
+                Text("Back")
             }
         }
-    }
-}
 
-@Composable
-private fun searchFilters(): List<Pair<SearchFilter?, String>> =
-    listOfNotNull(
-        null to "All",
-        SearchFilter.SONG to "Songs",
-        (SearchFilter.VIDEO to "Videos").takeUnless { Settings.shared.hideVideoSongs },
-        SearchFilter.ALBUM to "Albums",
-        SearchFilter.ARTIST to "Artists",
-        SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
-        SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
-        SearchFilter.PODCAST to "Podcasts",
-        SearchFilter.EPISODE to "Episodes",
-    )
-
-private fun summaryFilter(
-    title: String,
-    items: List<YTItem>,
-): SearchFilter? {
-    val itemTypes = items.map { it::class }.distinct()
-    if (itemTypes.size == 1) {
-        return when (items.firstOrNull()) {
-            is AlbumItem -> SearchFilter.ALBUM
-
-            is ArtistItem -> SearchFilter.ARTIST
-
-            is PodcastItem -> SearchFilter.PODCAST
-
-            is EpisodeItem -> SearchFilter.EPISODE
-
-            is PlaylistItem -> null
-
-            // The model does not distinguish featured from community playlists.
-            is SongItem -> if (items.all { (it as SongItem).musicVideoType != null }) SearchFilter.VIDEO else SearchFilter.SONG
-
-            else -> null
-        }
-    }
-
-    val normalizedTitle =
-        title
-            .trim()
-            .lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ")
-            .trim()
-    return SearchFilter.entries.firstOrNull {
-        it.label
-            .lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ")
-            .trim() == normalizedTitle
+        SearchContent(
+            uiState = uiState,
+            text = uiState.toSharedText(),
+            onItemClick = { item ->
+                openSearchItem(item, emptyList())
+            },
+            onItemLongClick = { /* TODO */ },
+            onHistoryItemClick = { query ->
+                SearchState.search(query)
+            },
+            onHistoryItemInsert = { query ->
+                SearchState.onQueryChange(query)
+            },
+            onClearHistory = {
+                SearchState.clearSearchHistory()
+            },
+            onFilterSelected = { filter ->
+                SearchState.updateSearchFilter(filter)
+            },
+            onLoadMore = {
+                SearchState.loadMoreFilteredResults()
+            },
+            listState = lazyListState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        )
     }
 }
 
@@ -248,8 +133,8 @@ private fun openSearchItem(
     songs: List<SongItem>,
 ) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item, songs)
-        is EpisodeItem -> PlayerState.playTrack(item.toSongItem(), songs)
+        is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
+        is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
         is PodcastItem -> PodcastState.fetch(item.id)
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
         is ArtistItem -> ArtistState.fetchArtistData(item.id)

@@ -73,7 +73,6 @@ import com.metrolist.android.ui.components.NewReleaseItem
 import com.metrolist.android.ui.components.QuickPicksHorizontalGrid
 import com.metrolist.android.ui.components.SectionTitle
 import com.metrolist.android.ui.components.SimilarToSection
-import com.metrolist.android.ui.components.SpeedDialGrid
 import com.metrolist.android.ui.components.SquareImageCarousel
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
@@ -93,6 +92,7 @@ import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -116,12 +116,35 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.HomeContentText
+import com.metrolist.shared.ui.screens.HomeShelf
+import com.metrolist.shared.ui.screens.HomeShelfBuilder
+import com.metrolist.shared.ui.screens.HomeShelfStyle
+import com.metrolist.shared.ui.screens.renderHomeShelves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+
+@Composable
+fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText {
+    return HomeContentText(
+        moodsAndGenres = stringResource(R.string.mood_and_genres),
+        speedDial = stringResource(R.string.speed_dial),
+        newReleases = stringResource(R.string.new_releases),
+        similarTo = stringResource(R.string.similar_to),
+        podcastsForYou = stringResource(R.string.podcasts_for_you),
+        charts = stringResource(R.string.most_viewed_videos),
+        albumCharts = stringResource(R.string.albums),
+        editorialPlaylists = stringResource(R.string.filter_featured_playlists),
+        recapPlaylists = stringResource(R.string.recap),
+        seeAll = stringResource(R.string.details),
+        shuffle = stringResource(R.string.shuffle),
+        playAll = stringResource(R.string.play),
+    )
+}
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -194,84 +217,84 @@ fun HomeScreen(
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
     val homeContent: @Composable () -> Unit = {
-        LazyColumn(
-            state = listState,
+        val sharedText = uiState.toSharedText()
+        com.metrolist.shared.ui.screens.HomeContent(
+            uiState = uiState,
+            text = sharedText,
+            onItemClick = { item ->
+                handleItemClick(
+                    item,
+                    onNavigateToAlbum,
+                    onNavigateToArtist,
+                    onNavigateToPlaylist,
+                    onNavigateToPodcast,
+                    playerConnection,
+                    scope,
+                    onNavigateToBrowse,
+                )
+            },
+            onItemLongClick = { selectedMenuItem = it },
+            onNavigateToBrowse = onNavigateToBrowse,
+            onNavigateToHomeSection = onNavigateToHomeSection,
+            onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
+            isLandscape = isLandscape,
+            listState = listState,
             contentPadding =
-                PaddingValues(
+                androidx.compose.foundation.layout.PaddingValues(
                     top = topPadding,
                     bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
                 ),
-            modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-        ) {
-            if (isTv) {
-                item(key = "tv_refresh") {
-                    Button(
-                        onClick = {
-                            isRefreshing = true
-                            viewModel.refresh { isRefreshing = false }
-                        },
-                        enabled = !showTopRefreshIndicator,
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .focusRequester(initialTvFocusRequester)
-                                .tvFocusHighlight(),
-                    ) {
-                        Text(stringResource(if (showTopRefreshIndicator) R.string.refreshing else R.string.refresh))
-                    }
-                }
-            }
-            when {
-                uiState.isLoading -> {
-                    item {
-                        HomeScreenShimmer()
-                    }
-                }
-
-                !uiState.error.isNullOrBlank() -> {
-                    item {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
+            modifier = androidx.compose.ui.Modifier.fillMaxSize().focusGroup().focusRestorer(),
+            header = {
+                if (isTv) {
+                    item(key = "tv_refresh") {
+                        Button(
+                            onClick = {
+                                isRefreshing = true
+                                viewModel.refresh { isRefreshing = false }
+                            },
+                            enabled = !showTopRefreshIndicator,
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .focusRequester(initialTvFocusRequester)
+                                    .tvFocusHighlight(),
                         ) {
-                            Text(stringResource(R.string.error_occurred))
-                            ErrorBox(uiState.error ?: stringResource(R.string.error_unknown))
+                            Text(stringResource(if (showTopRefreshIndicator) R.string.refreshing else R.string.refresh))
                         }
                     }
                 }
-
-                else -> {
-                    item {
-                        ChipShelf(
-                            options = uiState.chips,
-                            selectedOption = selectedChip,
-                            onSelectionChange = viewModel::toggleChip,
-                            label = { it.title },
-                        )
+                when {
+                    uiState.isLoading -> {
+                        item {
+                            HomeScreenShimmer()
+                        }
                     }
 
-                    renderHomeContent(
-                        uiState = uiState,
-                        onNavigateToAlbum = onNavigateToAlbum,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onNavigateToPlaylist = onNavigateToPlaylist,
-                        onNavigateToPodcast = onNavigateToPodcast,
-                        onNavigateToBrowse = onNavigateToBrowse,
-                        onNavigateToHomeSection = onNavigateToHomeSection,
-                        quickPicksGridState = quickPicksGridState,
-                        forgottenFavoritesGridState = forgottenFavoritesGridState,
-                        playerConnection = playerConnection,
-                        scope = scope,
-                        isLoggedIn = isLoggedIn,
-                        isLandscape = isLandscape,
-                        tiledSectionFocusRequester = tiledSectionFocusRequester,
-                        onShowMenu = { selectedMenuItem = it },
-                        onShowSpeedDialMenu = { selectedMenuItem = it },
-                        onShowSpeedDialSurpriseMenu = { showSpeedDialSurpriseMenu = true },
-                        resources = resources,
-                    )
+                    !uiState.error.isNullOrBlank() -> {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                            ) {
+                                Text(stringResource(R.string.error_occurred))
+                                ErrorBox(uiState.error ?: stringResource(R.string.error_unknown))
+                            }
+                        }
+                    }
+
+                    else -> {
+                        item {
+                            ChipShelf(
+                                options = uiState.chips,
+                                selectedOption = selectedChip,
+                                onSelectionChange = viewModel::toggleChip,
+                                label = { it.title },
+                            )
+                        }
+                    }
                 }
-            }
-        }
+            },
+        )
     }
 
     if (enablePullToRefresh) {
@@ -502,545 +525,6 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun LazyListScope.renderHomeContent(
-    uiState: HomeViewModel.HomeUiState,
-    onNavigateToAlbum: (String) -> Unit,
-    onNavigateToArtist: (String) -> Unit,
-    onNavigateToPlaylist: (String) -> Unit,
-    onNavigateToPodcast: (String) -> Unit,
-    onNavigateToBrowse: (String, String?, String) -> Unit,
-    onNavigateToHomeSection: (String, String) -> Unit,
-    quickPicksGridState: LazyGridState,
-    forgottenFavoritesGridState: LazyGridState,
-    playerConnection: PlayerConnection?,
-    scope: CoroutineScope,
-    isLoggedIn: Boolean,
-    isLandscape: Boolean,
-    tiledSectionFocusRequester: FocusRequester,
-    onShowMenu: ((YTItem) -> Unit)? = null,
-    onShowSpeedDialMenu: (YTItem) -> Unit,
-    onShowSpeedDialSurpriseMenu: () -> Unit,
-    resources: Resources,
-) {
-    fun openBrowseSectionOrCached(
-        key: String,
-        title: String,
-        browseIdPrefix: String,
-    ) {
-        val section = uiState.data?.firstOrNull { it.browseId?.startsWith(browseIdPrefix) == true }
-        val browseId = section?.browseId
-        if (browseId != null) {
-            onNavigateToBrowse(browseId, section.params, section.title)
-        } else {
-            onNavigateToHomeSection(key, title)
-        }
-    }
-
-    val keepListeningItems = uiState.keepListening
-    val tiledSectionIndex = if (isLandscape) uiState.sections.indexOfFirst { it.items.isNotEmpty() }.takeIf { it >= 0 } else null
-    val tiledSection = tiledSectionIndex?.let { uiState.sections[it] }
-
-    fun onHomeItemClick(item: YTItem) {
-        handleItemClick(
-            item,
-            onNavigateToAlbum,
-            onNavigateToArtist,
-            onNavigateToPlaylist,
-            onNavigateToPodcast,
-            playerConnection,
-            scope,
-            onNavigateToBrowse,
-        )
-    }
-
-    item(key = "speed_dial") {
-        if (isLandscape && (keepListeningItems.isNotEmpty() || tiledSection != null)) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    SectionTitle(title = stringResource(R.string.speed_dial))
-
-                    SpeedDialGrid(
-                        items = uiState.speedDialItems,
-                        pinnedIds = uiState.speedDialPinnedIds,
-                        surprisePinned = uiState.speedDialSurprisePinned,
-                        playerConnection = playerConnection,
-                        scope = scope,
-                        onNavigateToAlbum = onNavigateToAlbum,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onNavigateToPlaylist = onNavigateToPlaylist,
-                        onNavigateToPodcast = onNavigateToPodcast,
-                        onNavigateToBrowse = onNavigateToBrowse,
-                        onShowMenu = onShowMenu,
-                        onShowSpeedDialMenu = onShowSpeedDialMenu,
-                        onShowSurpriseMenu = onShowSpeedDialSurpriseMenu,
-                        landscapeMaxItemSize = 144.dp,
-                        rightExitFocusRequester = tiledSectionFocusRequester,
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    if (keepListeningItems.isNotEmpty()) {
-                        SectionTitle(
-                            title = stringResource(R.string.keep_listening),
-                            onClick = {
-                                openBrowseSectionOrCached(
-                                    "keep_listening",
-                                    resources.getString(R.string.keep_listening),
-                                    "FEmusic_listen_again",
-                                )
-                            },
-                        )
-
-                        KeepListeningGrid(
-                            items = keepListeningItems,
-                            onItemClick = ::onHomeItemClick,
-                            onShowMenu = onShowMenu,
-                            height = 386.dp,
-                            firstItemFocusRequester = tiledSectionFocusRequester,
-                        )
-                    } else if (tiledSection != null) {
-                        HomeTrackSection(
-                            title = tiledSection.title,
-                            label = tiledSection.subtitle,
-                            items = tiledSection.items,
-                            onTitleClick = {
-                                openHomeSection(
-                                    tiledSection,
-                                    tiledSectionIndex,
-                                    onNavigateToBrowse,
-                                    onNavigateToHomeSection,
-                                )
-                            },
-                            onItemClick = ::onHomeItemClick,
-                            onShowMenu = onShowMenu,
-                            firstItemFocusRequester = tiledSectionFocusRequester,
-                            isMultiRow = tiledSection.isMultiRow,
-                            multiRowHeight = 386.dp,
-                        )
-                    }
-                }
-            }
-        } else {
-            Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                SectionTitle(title = stringResource(R.string.speed_dial))
-
-                SpeedDialGrid(
-                    items = uiState.speedDialItems,
-                    pinnedIds = uiState.speedDialPinnedIds,
-                    surprisePinned = uiState.speedDialSurprisePinned,
-                    playerConnection = playerConnection,
-                    scope = scope,
-                    onNavigateToAlbum = onNavigateToAlbum,
-                    onNavigateToArtist = onNavigateToArtist,
-                    onNavigateToPlaylist = onNavigateToPlaylist,
-                    onNavigateToPodcast = onNavigateToPodcast,
-                    onNavigateToBrowse = onNavigateToBrowse,
-                    onShowMenu = onShowMenu,
-                    onShowSpeedDialMenu = onShowSpeedDialMenu,
-                    onShowSurpriseMenu = onShowSpeedDialSurpriseMenu,
-                )
-            }
-        }
-    }
-
-    if (keepListeningItems.isNotEmpty() && !isLandscape) {
-        item(key = "keep_listening") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.keep_listening),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "keep_listening",
-                            resources.getString(R.string.keep_listening),
-                            "FEmusic_listen_again",
-                        )
-                    },
-                )
-
-                KeepListeningGrid(
-                    items = keepListeningItems,
-                    onItemClick = ::onHomeItemClick,
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.quickPicks.isNotEmpty()) {
-        item(key = "quick_picks") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.quick_picks),
-                    onShuffleClick = {
-                        playQueue(
-                            uiState.quickPicks.shuffled(),
-                            0,
-                            playerConnection,
-                            queueTitle = resources.getString(R.string.quick_picks),
-                        )
-                    },
-                )
-
-                QuickPicksHorizontalGrid(
-                    songs = uiState.quickPicks,
-                    gridState = quickPicksGridState,
-                    onPlaySong = { song ->
-                        playSong(song, playerConnection, scope)
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.userPlaylists.isNotEmpty() && isLoggedIn) {
-        item(key = "user_playlists") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.your_youtube_library),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "user_playlists",
-                            resources.getString(R.string.your_youtube_library),
-                            "FEmusic_library_landing",
-                        )
-                    },
-                )
-
-                SquareImageCarousel(
-                    items =
-                        uiState.userPlaylists.distinctBy { it.id }.map { item ->
-                            val subtitle =
-                                when {
-                                    item.isAutoPlaylist -> {
-                                        stringResource(R.string.auto_playlist) +
-                                            item.songCount
-                                                ?.let {
-                                                    " · " + pluralStringResource(R.plurals.n_track, it, it)
-                                                }.orEmpty()
-                                    }
-
-                                    item.author != null -> {
-                                        item.author +
-                                            item.songCount
-                                                ?.let {
-                                                    " · " + pluralStringResource(R.plurals.n_track, it, it)
-                                                }.orEmpty()
-                                    }
-
-                                    else -> {
-                                        item.songCount?.let { pluralStringResource(R.plurals.n_track, it, it) }.orEmpty()
-                                    }
-                                }
-
-                            val thumbnail = item.thumbnailUrl
-
-                            PlaylistItem(
-                                title = item.name,
-                                thumbnail = thumbnail,
-                                id = item.id,
-                                author = subtitle,
-                                songCount = item.songCount?.toString(),
-                            )
-                        },
-                    onItemClick = { item -> onNavigateToPlaylist(item.id) },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.newReleases.isNotEmpty()) {
-        item(key = "new_releases") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.new_releases),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "new_releases",
-                            resources.getString(R.string.new_releases),
-                            "FEmusic_new_releases",
-                        )
-                    },
-                )
-
-                NewReleaseItem(
-                    album = uiState.newReleases.first(),
-                    onClick = { onNavigateToAlbum(uiState.newReleases.first().id) },
-                    onPlayClick = {
-                        uiState.newReleases.first().playlistId?.let { playlistId ->
-                            onNavigateToPlaylist(playlistId)
-                        } ?: onNavigateToAlbum(uiState.newReleases.first().id)
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.forgottenFavorites.isNotEmpty()) {
-        item(key = "forgotten_favorites") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.forgotten_favorites),
-                    onShuffleClick = {
-                        val shuffled = uiState.forgottenFavorites.shuffled()
-                        playQueue(
-                            shuffled,
-                            0,
-                            playerConnection,
-                            queueTitle = resources.getString(R.string.forgotten_favorites),
-                        )
-                    },
-                )
-
-                ForgottenFavoritesHorizontalGrid(
-                    songs = uiState.forgottenFavorites,
-                    gridState = forgottenFavoritesGridState,
-                    onPlaySong = { song ->
-                        playSong(song, playerConnection, scope)
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.podcasts.isNotEmpty()) {
-        item(key = "podcasts") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.podcasts_for_you),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "podcasts",
-                            resources.getString(R.string.podcasts_for_you),
-                            "FEmusic_immersive",
-                        )
-                    },
-                )
-
-                SquareImageCarousel(
-                    items = uiState.podcasts,
-                    onItemClick = { item -> onNavigateToPodcast(item.id) },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.recapPlaylists.isNotEmpty()) {
-        item(key = "recap") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.recap),
-                    onClick = { onNavigateToHomeSection("recap", resources.getString(R.string.recap)) },
-                )
-
-                SquareImageCarousel(
-                    items = uiState.recapPlaylists,
-                    onItemClick = { item -> onNavigateToPlaylist(item.id) },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.moodsAndGenres.isNotEmpty()) {
-        item(key = "moods_and_genres") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.mood_and_genres),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "moods_and_genres",
-                            resources.getString(R.string.mood_and_genres),
-                            "FEmusic_moods_and_genres",
-                        )
-                    },
-                )
-
-                MoodAndGenresCarousel(
-                    genres = uiState.moodsAndGenres,
-                    onGenreClick = { genre -> onNavigateToBrowse(genre.id, genre.params, genre.name) },
-                )
-            }
-        }
-    }
-
-    uiState.similarRecommendations.forEachIndexed { index, (artist, items) ->
-        item(key = "similar_${index}_title") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SimilarToSection(
-                    artist = artist,
-                    onNavigateToArtist = onNavigateToArtist,
-                    onClick = {
-                        onNavigateToHomeSection(
-                            "similar:$index",
-                            resources.getString(R.string.home_similar_to_artist, artist.title),
-                        )
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-        item(key = "similar_${index}_items") {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                TrackItemCarousel(
-                    items = items,
-                    onItemClick = { item ->
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.trending.isNotEmpty()) {
-        item(key = "trending") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.home_trending_title),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "trending",
-                            resources.getString(R.string.home_trending_title),
-                            "FEmusic_charts",
-                        )
-                    },
-                )
-
-                TrackItemCarousel(
-                    items = uiState.trending,
-                    onItemClick = { item ->
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.communityPlaylist.isNotEmpty()) {
-        item(key = "community") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(
-                    title = stringResource(R.string.filter_community_playlists),
-                    onClick = {
-                        openBrowseSectionOrCached(
-                            "community",
-                            resources.getString(R.string.filter_community_playlists),
-                            "FEmusic_community",
-                        )
-                    },
-                )
-
-                TrackItemCarousel(
-                    items = uiState.communityPlaylist,
-                    onItemClick = { cpi ->
-                        handleItemClick(
-                            cpi,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    },
-                    onShowMenu = onShowMenu,
-                )
-            }
-        }
-    }
-
-    if (uiState.lastFmEnabled && uiState.lastFmArtistMatches.isNotEmpty()) {
-        item(key = "lastfm") {
-            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                LastFmSection(
-                    artistMatches = uiState.lastFmArtistMatches,
-                    obsession = uiState.lastFmObsession,
-                    onArtistClick = { artistName ->
-                        scope.launch {
-                            val ytmId =
-                                runCatching {
-                                    val results = GlobalYouTubeRepository.instance.searchFiltered(artistName, SearchFilter.ARTIST)
-                                    val ytmItem = results.items.firstOrNull() as? ArtistItem
-                                    ytmItem?.takeIf { it.title.equals(artistName, ignoreCase = true) }?.id
-                                }.getOrNull()
-                            if (ytmId != null) {
-                                onNavigateToArtist(ytmId)
-                            } else {
-                                onNavigateToHomeSection("lastfm_artist:$artistName", artistName)
-                            }
-                        }
-                    },
-                )
-            }
-        }
-    }
-
-    uiState.sections.forEachIndexed { index, section ->
-        if (index == tiledSectionIndex) return@forEachIndexed
-        if (section.items.isNotEmpty()) {
-            item(key = "section_$index") {
-                Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                    HomeTrackSection(
-                        title = section.title,
-                        label = section.subtitle,
-                        items = section.items,
-                        onTitleClick = { openHomeSection(section, index, onNavigateToBrowse, onNavigateToHomeSection) },
-                        onItemClick = ::onHomeItemClick,
-                        onShowMenu = onShowMenu,
-                        isMultiRow = section.isMultiRow,
-                    )
-                }
-            }
-        }
-    }
-
-    if (uiState.isLoadingMore) {
-        item(key = "loading_more") {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                ContainedLoadingIndicator()
-            }
-        }
-    }
-}
-
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun HomeSpeedDialSurpriseMenu(
@@ -1067,53 +551,5 @@ private fun HomeSpeedDialSurpriseMenu(
                     },
             )
         }
-    }
-}
-
-private fun openHomeSection(
-    section: HomeSection,
-    index: Int,
-    onNavigateToBrowse: (String, String?, String) -> Unit,
-    onNavigateToHomeSection: (String, String) -> Unit,
-) {
-    val browseId = section.browseId
-    if (browseId != null) {
-        onNavigateToBrowse(browseId, section.params, section.title)
-    } else {
-        onNavigateToHomeSection("section:$index", section.title)
-    }
-}
-
-@Composable
-private fun HomeTrackSection(
-    title: String,
-    label: String? = null,
-    items: List<YTItem>,
-    onTitleClick: () -> Unit,
-    onItemClick: (YTItem) -> Unit,
-    onShowMenu: ((YTItem) -> Unit)? = null,
-    firstItemFocusRequester: FocusRequester? = null,
-    isMultiRow: Boolean = false,
-    multiRowHeight: androidx.compose.ui.unit.Dp = 358.dp,
-) {
-    SectionTitle(
-        title = title,
-        label = label,
-        onClick = onTitleClick,
-    )
-    if (isMultiRow) {
-        KeepListeningGrid(
-            items = items,
-            onItemClick = onItemClick,
-            onShowMenu = onShowMenu,
-            height = multiRowHeight,
-            firstItemFocusRequester = firstItemFocusRequester,
-        )
-    } else {
-        TrackItemCarousel(
-            items = items,
-            onItemClick = onItemClick,
-            onShowMenu = onShowMenu,
-        )
     }
 }

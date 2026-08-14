@@ -70,200 +70,43 @@ import kotlinx.serialization.Transient
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
-@Serializable
-data class AlbumSeed(
-    val id: String,
-    val title: String,
-    val thumbnail: String? = null,
-)
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.Screen
 
-@Serializable
-sealed class Screen(
-    @Transient val labelRes: Int? = null,
-    @Transient val icon: ImageVector? = null,
-    @Transient val iconFilled: ImageVector? = null,
-) : NavKey {
-    // Navigation bar items
-    @Serializable
-    data object Home : Screen(R.string.home, MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home)
+val Screen.labelRes: Int?
+    get() =
+        when (this) {
+            Screen.Home -> R.string.home
+            Screen.Library -> R.string.filter_library
+            Screen.Search -> R.string.search
+            Screen.EasterEgg -> R.string.mysterious_fourth_tab
+            Screen.Settings -> R.string.settings
+            Screen.Account -> R.string.account
+            else -> null
+        }
 
-    @Serializable
-    data object Library : Screen(R.string.filter_library, MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic)
+val Screen.icon: ImageVector?
+    get() =
+        when (this) {
+            Screen.Home -> MetrolistIcons.Outlined.Home
+            Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
+            Screen.Search -> MetrolistIcons.Outlined.Search
+            Screen.Settings -> MetrolistIcons.Outlined.Settings
+            Screen.Account -> MetrolistIcons.Outlined.AccountCircle
+            else -> null
+        }
 
-    @Serializable
-    data object Search : Screen(R.string.search, MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search)
-
-    @Serializable
-    data object EasterEgg : Screen(R.string.mysterious_fourth_tab, MetrolistIcons.Filled.QuestionMark, MetrolistIcons.Filled.QuestionMark)
-
-    @Serializable
-    data object Settings : Screen(R.string.settings, MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
-
-    @Serializable
-    data object Account : Screen(R.string.account, MetrolistIcons.Outlined.AccountCircle, MetrolistIcons.Filled.AccountCircle)
-
-    @Serializable
-    data object Statistics : Screen()
-
-    @Serializable
-    data class StatisticsDetail(
-        val detail: String,
-        val period: String,
-    ) : Screen()
-
-    @Serializable
-    data object Recognition : Screen()
-
-    @Serializable
-    data object Login : Screen()
-
-    @Serializable
-    data object TokenLogin : Screen()
-
-    @Serializable
-    data object SwitchChannel : Screen()
-
-    // Album, artist and the playlist screen
-    @Serializable
-    data class Album(
-        val id: String,
-        val gallery: List<AlbumSeed> = emptyList(),
-    ) : Screen()
-
-    @Serializable
-    data class Artist(
-        val id: String,
-    ) : Screen()
-
-    @Serializable
-    data class AboutArtist(
-        val id: String,
-        val name: String,
-    ) : Screen()
-
-    @Serializable
-    data class Playlist(
-        val id: String,
-        val galleryEnabled: Boolean = false,
-    ) : Screen()
-
-    @Serializable
-    data class Podcast(
-        val id: String,
-    ) : Screen()
-
-    @Serializable
-    data class HomeSection(
-        val key: String,
-        val title: String,
-    ) : Screen()
-
-    @Serializable
-    data class Browse(
-        val browseId: String,
-        val params: String? = null,
-        val title: String? = null,
-    ) : Screen()
-
-    // Settings sub-screens
-    @Serializable
-    data object Appearance : Screen()
-
-    @Serializable
-    data object PlayerAudio : Screen()
-
-    @Serializable
-    data object Integrations : Screen()
-
-    @Serializable
-    data object Discord : Screen()
-
-    @Serializable
-    data object LastFm : Screen()
-
-    @Serializable
-    data object ListenBrainz : Screen()
-
-    @Serializable
-    data object ListenTogether : Screen()
-
-    @Serializable
-    data object ListenTogetherSettings : Screen()
-
-    @Serializable
-    data object ListenTogetherServer : Screen()
-
-    @Serializable
-    data object ListenTogetherBlockedUsers : Screen()
-
-    @Serializable
-    data object ListenTogetherLogs : Screen()
-
-    @Serializable
-    data object History : Screen()
-
-    @Serializable
-    data object AndroidAuto : Screen()
-
-    @Serializable
-    data object ContentFilters : Screen()
-
-    @Serializable
-    data object Lyrics : Screen()
-
-    @Serializable
-    data object LyricsSource : Screen()
-
-    @Serializable
-    data object LyricsAiTranslation : Screen()
-
-    @Serializable
-    data object LyricsRomanization : Screen()
-
-    @Serializable
-    data object Privacy : Screen()
-
-    @Serializable
-    data object HiddenPlaylists : Screen()
-
-    @Serializable
-    data object BlockedSongs : Screen()
-
-    @Serializable
-    data object BlockedArtists : Screen()
-
-    @Serializable
-    data object Storage : Screen()
-
-    @Serializable
-    data object BackupRestore : Screen()
-
-    @Serializable
-    data object Updates : Screen()
-
-    @Serializable
-    data object About : Screen()
-
-    @Serializable
-    data object Devtools : Screen()
-
-    @Serializable
-    data object Fonts : Screen()
-
-    @Serializable
-    data object PlayerStyle : Screen()
-
-    @Serializable
-    data object PlayerArtwork : Screen()
-
-    @Serializable
-    data object MiniPlayerStyle : Screen()
-
-    @Serializable
-    data class AutoPlaylist(
-        val type: String,
-    ) : Screen()
-}
+val Screen.iconFilled: ImageVector?
+    get() =
+        when (this) {
+            Screen.Home -> MetrolistIcons.Filled.Home
+            Screen.Library -> MetrolistIcons.Filled.LibraryMusic
+            Screen.Search -> MetrolistIcons.Filled.Search
+            Screen.EasterEgg -> MetrolistIcons.Filled.QuestionMark
+            Screen.Settings -> MetrolistIcons.Filled.Settings
+            Screen.Account -> MetrolistIcons.Filled.AccountCircle
+            else -> null
+        }
 
 /**
  * Handles navigation events (forward and back) by updating the navigation state.
