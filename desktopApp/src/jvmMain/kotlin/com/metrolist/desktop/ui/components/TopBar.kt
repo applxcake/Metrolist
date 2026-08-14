@@ -49,9 +49,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -65,8 +62,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -708,7 +703,6 @@ private fun navigateForward() {
     restoreNavigationEntry(NavigationState.goForward())
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConnectedTopBarNavButtons(
     showAccountPanel: Boolean,
@@ -716,8 +710,7 @@ fun ConnectedTopBarNavButtons(
     accountMenu: (@Composable () -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
 ) {
-    val groupHeight = 36.dp
-    val iconSize = 18.dp
+    val iconSize = 20.dp
 
     val navActions =
         listOfNotNull(
@@ -738,82 +731,38 @@ fun ConnectedTopBarNavButtons(
             },
         )
 
-    ButtonGroup(
-        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(groupHeight),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        customItem(
-            buttonGroupContent = {
-                Box(Modifier.fillMaxSize()) {
-                    ToggleButton(
-                        checked = showAccountPanel,
-                        onCheckedChange = { onToggleAccountPanel() },
-                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Filled.MoreHoriz,
-                            contentDescription = "Menu",
-                            modifier = Modifier.size(iconSize),
-                        )
-                    }
-                    accountMenu?.invoke()
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    text = { Text("Menu") },
-                    onClick = {
-                        onToggleAccountPanel()
-                        menuState.dismiss()
-                    },
+        Box {
+            IconButton(
+                onClick = onToggleAccountPanel,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    MetrolistIcons.Filled.MoreHoriz,
+                    contentDescription = "Menu",
+                    modifier = Modifier.size(iconSize),
+                    tint = if (showAccountPanel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            },
-        )
+            }
+            accountMenu?.invoke()
+        }
 
-        navActions.forEachIndexed { index, action ->
-            customItem(
-                buttonGroupContent = {
-                    val shapes =
-                        if (index == navActions.lastIndex) {
-                            ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        } else {
-                            ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        }
-                    ToggleButton(
-                        checked = action.checked == true,
-                        onCheckedChange = { action.onClick() },
-                        enabled = action.enabled,
-                        shapes = shapes,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            action.icon,
-                            contentDescription = action.contentDescription,
-                            modifier = Modifier.size(iconSize),
-                        )
-                    }
-                },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        leadingIcon = {
-                            Icon(action.icon, contentDescription = null)
-                        },
-                        text = { Text(action.contentDescription) },
-                        onClick = {
-                            action.onClick()
-                            menuState.dismiss()
-                        },
-                    )
-                },
-            )
+        navActions.forEach { action ->
+            IconButton(
+                onClick = { action.onClick() },
+                enabled = action.enabled,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    action.icon,
+                    contentDescription = action.contentDescription,
+                    modifier = Modifier.size(iconSize),
+                    tint = if (action.enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                )
+            }
         }
     }
 }
