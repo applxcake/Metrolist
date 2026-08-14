@@ -50,6 +50,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
@@ -103,6 +104,12 @@ internal fun PlayerBottomControls(
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
+    val showVideoButton =
+        !isListenTogetherGuest &&
+            Settings.shared.enableMusicVideos &&
+            currentSong != null &&
+            currentSong?.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+            currentSong?.id?.startsWith("local_") != true
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -181,7 +188,7 @@ internal fun PlayerBottomControls(
                 sleepTimerProgress = sleepTimerProgress,
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                 onVideoClick =
-                    if (!isListenTogetherGuest && (currentSong?.isVideoSong == true || isVideoAvailable)) {
+                    if (showVideoButton) {
                         {
                             if (currentSong?.isVideoSong == true) {
                                 playerConnection?.toggleVideoViewer()

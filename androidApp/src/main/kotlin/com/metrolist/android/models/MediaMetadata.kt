@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoType
 import kotlinx.datetime.LocalDateTime
 
 @Immutable
@@ -34,7 +35,7 @@ data class MediaMetadata(
     val uploadEntityId: String? = null,
 ) {
     val isVideoSong: Boolean
-        get() = musicVideoType != null && musicVideoType != "MUSIC_VIDEO_TYPE_ATV"
+        get() = isVideoType(musicVideoType)
 
     data class Artist(
         val id: String?,

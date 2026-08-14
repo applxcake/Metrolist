@@ -219,7 +219,7 @@ internal fun DesktopSpotifyImportFlow(
                                         .import(
                                             playlist.name,
                                             songs,
-                                            PlaylistImportManager.Destination.NEW_SYNCED,
+                                            PlaylistImportManager.Destination.NewSynced,
                                         ) { imported, total ->
                                             if (parentJob?.isActive != false) {
                                                 progress =
@@ -292,7 +292,7 @@ internal fun DesktopSpotifyImportFlow(
                     check(songs.isNotEmpty()) { noMatchedSongs }
                     val destination =
                         selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
-                            ?: PlaylistImportManager.Destination.NEW_SYNCED
+                            ?: PlaylistImportManager.Destination.NewSynced
                     operationCancelable = false
                     progress = DesktopSpotifyProgress(importingSongs, songPosition = 0, songCount = songs.size)
                     val parentJob = currentCoroutineContext()[Job]

@@ -91,6 +91,14 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     )
                     add(
                         SwitchSettingsItem(
+                            title = stringResource(R.string.enable_music_videos),
+                            description = stringResource(R.string.enable_music_videos_desc),
+                            checked = Settings.shared.enableMusicVideos,
+                            onCheckedChange = { Settings.shared.enableMusicVideos = it },
+                        ),
+                    )
+                    add(
+                        SwitchSettingsItem(
                             title = stringResource(R.string.hide_non_musical_videos),
                             description = stringResource(R.string.hide_non_musical_videos_desc),
                             checked = Settings.shared.hideNonMusicalVideos,

@@ -766,6 +766,8 @@
     <string name="hide_video_songs_desc">Hide video versions of songs in search and playlists</string>
     <string name="hide_non_musical_videos">Hide non-musical videos</string>
     <string name="hide_non_musical_videos_desc">Keep official music videos but hide other video content such as vlogs and trailers</string>
+    <string name="enable_music_videos" tools:ignore="MissingTranslation">Music videos</string>
+    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Show the music video button and play the official video when available</string>
     <string name="hide_podcasts">Hide podcasts</string>
     <string name="hide_podcasts_desc">Hide podcasts and episodes from browsing, search, and playback</string>
     <string name="hide_short_songs">Hide short songs</string>

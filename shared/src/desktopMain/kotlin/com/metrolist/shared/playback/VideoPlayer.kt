@@ -153,7 +153,7 @@ class VideoPlayer(
                         val startMs = positionProvider()
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
-                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, true)
+                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
                                 onSeekLanded?.invoke(g.timestamp / 1000)
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Initial seek failed: ${e.message}")
@@ -170,14 +170,16 @@ class VideoPlayer(
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
+                            var landedMs = seekTarget
                             try {
-                                g.setTimestamp(seekTarget * 1000, true)
-                                onSeekLanded?.invoke(g.timestamp / 1000)
+                                g.setTimestamp(seekTarget * 1000, false)
+                                landedMs = g.timestamp / 1000
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Seek failed: ${e.message}")
                             }
-                            audioRenderer?.resetPosition(seekTarget)
-                            discardAudioUntilMs = seekTarget
+                            onSeekLanded?.invoke(landedMs)
+                            audioRenderer?.resetPosition(landedMs)
+                            discardAudioUntilMs = landedMs
                             initialVideoFrameRendered = false
                         }
                         val frame = g.grabFrame(audioRenderer != null, true, true, false, false)

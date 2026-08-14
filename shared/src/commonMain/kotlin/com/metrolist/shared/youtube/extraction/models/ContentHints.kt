@@ -43,7 +43,7 @@ fun SongItem.toContentHints(): ContentHints {
         isUploaded = isUploaded,
         isLocal = isLocal,
         endpointParams = endpointParams,
-        wantVideo = isVideoSong,
+        wantVideo = isVideoSong || liveHint == true,
         videoQuality = Settings.shared.musicVideoQuality,
     )
 }

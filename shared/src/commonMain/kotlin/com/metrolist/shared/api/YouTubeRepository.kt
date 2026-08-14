@@ -36,6 +36,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -103,6 +104,7 @@ data class SongPlayerInformation(
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val viewCount: Long? = null,
+    val musicVideoType: String? = null,
 )
 
 data class SongWatchInformation(
@@ -2906,7 +2908,7 @@ class YouTubeRepository(
 
                     is SongItem -> {
                         when {
-                            item.musicVideoType != null -> "Videos"
+                            item.isVideoSong -> "Videos"
                             else -> "Songs"
                         }
                     }
@@ -3130,6 +3132,7 @@ class YouTubeRepository(
                         ?.url,
                 durationSeconds = details.lengthSeconds?.toLongOrNull(),
                 viewCount = details.viewCount?.toLongOrNull(),
+                musicVideoType = details.musicVideoType,
             )
         } catch (e: CancellationException) {
             throw e

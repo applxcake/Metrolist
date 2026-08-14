@@ -348,6 +348,38 @@ class MusicVideoMatcherTest {
     }
 
     @Test
+    fun rejectsCandidateBeyondTwofoldDuration() {
+        val candidates =
+            listOf(
+                song("VLONG", "Never Gonna Give You Up (Special Edition)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 500),
+            )
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
+    }
+
+    @Test
+    fun prefersShortOfficialOverLongLiveVideo() {
+        val candidates =
+            listOf(
+                song("VLIVE", "Never Gonna Give You Up (Live at Wembley)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 3600),
+                song("VOMV", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+        assertEquals("VOMV", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun rejectsOverlongLiveVideoAndDeclinesLyricOnlyFallback() {
+        val candidates =
+            listOf(
+                song("VLIVE", "Never Gonna Give You Up (Live)", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO", 3600),
+                song("VLYRICS", "Never Gonna Give You Up (Lyrics)", "Rick Astley", "MUSIC_VIDEO_TYPE_UGC", 214),
+            )
+        // The hour-long live video is excluded by duration, and the only remaining clip is a lyric
+        // video whose title/artist don't satisfy the high-confidence gate, so no video is offered
+        // rather than presenting a non-official clip.
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
+    }
+
+    @Test
     fun rejectsTitleMatchFromUnrelatedArtist() {
         val track = song("TRACK", "The Last Page", "Spencer Sanders", "MUSIC_VIDEO_TYPE_ATV")
         val candidates =

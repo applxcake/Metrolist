@@ -378,47 +378,40 @@ private fun VideoPlayerArea(
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val frame = PlayerState.videoFrame
-            when {
-                frame != null -> {
-                    Canvas(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .clickable {
-                                    resetInactivity()
-                                    PlayerState.togglePlay()
-                                },
-                    ) {
-                        val srcW = frame.width.toFloat()
-                        val srcH = frame.height.toFloat()
-                        if (srcW > 0f && srcH > 0f) {
-                            val scale = minOf(size.width / srcW, size.height / srcH)
-                            val dstW = (srcW * scale).roundToInt()
-                            val dstH = (srcH * scale).roundToInt()
-                            val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                            val offsetY = ((size.height - dstH) / 2f).roundToInt()
+            if (frame != null) {
+                Canvas(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clickable {
+                                resetInactivity()
+                                PlayerState.togglePlay()
+                            },
+                ) {
+                    val srcW = frame.width.toFloat()
+                    val srcH = frame.height.toFloat()
+                    if (srcW > 0f && srcH > 0f) {
+                        val scale = minOf(size.width / srcW, size.height / srcH)
+                        val dstW = (srcW * scale).roundToInt()
+                        val dstH = (srcH * scale).roundToInt()
+                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
 
-                            drawImage(
-                                image = frame,
-                                dstOffset = IntOffset(offsetX, offsetY),
-                                dstSize = IntSize(dstW, dstH),
-                            )
-                        }
+                        drawImage(
+                            image = frame,
+                            dstOffset = IntOffset(offsetX, offsetY),
+                            dstSize = IntSize(dstW, dstH),
+                        )
                     }
                 }
+            }
 
-                PlayerState.isVideoResolving -> {
-                    CircularProgressIndicator(color = Color.White)
-                }
-
-                else -> {
-                    AsyncImage(
-                        url = PlayerState.currentTrack?.previewThumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            if (PlayerState.isVideoResolving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = Color.White,
+                    strokeWidth = 4.dp,
+                )
             }
 
             // Play controls over the video, visible on mouse move / interaction

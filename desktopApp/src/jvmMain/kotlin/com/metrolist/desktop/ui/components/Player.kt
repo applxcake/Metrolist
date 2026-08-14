@@ -1418,8 +1418,12 @@ fun StandardBottomPlayer(
                             },
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =
-                                if (PlayerState.isVideoAvailable) {
-                                    { PlayerState.toggleVideoViewer() }
+                                if (Settings.shared.enableMusicVideos &&
+                                    PlayerState.currentTrack != null &&
+                                    PlayerState.currentTrack?.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+                                    PlayerState.currentTrack?.id?.startsWith("local_") != true
+                                ) {
+                                    { PlayerState.requestVideoMode() }
                                 } else {
                                     null
                                 },

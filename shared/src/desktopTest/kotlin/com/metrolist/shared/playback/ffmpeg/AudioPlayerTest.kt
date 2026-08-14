@@ -13,10 +13,13 @@ class AudioPlayerTest {
     fun pausedPreparationInitializesMediaWithoutStartingWorkers() {
         val file = Files.createTempFile("metrolist-audio-player", ".wav")
         try {
-            Files.write(file, silentWav(sampleRate = 8_000, samples = 800))
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
             val player = AudioPlayer()
 
-            assertTrue(player.prepareFile(file.toString(), startPaused = true))
+            assertTrue(
+                player.prepareFile(file.toString(), startPaused = true),
+                "prepareFile failed: ${player.prepareFailure?.stackTraceToString()}",
+            )
             assertTrue(player.isPrepared)
             assertFalse(player.workersActive)
             assertFalse(player.isPlaying())

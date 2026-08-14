@@ -19,6 +19,7 @@ import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.EnableMusicVideosKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
@@ -91,6 +92,7 @@ class Settings(
     var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey.name, false)
+    var enableMusicVideos by preference(EnableMusicVideosKey.name, true)
     var hidePodcasts by preference(false)
     var hideShortSongs by preference(HideShortSongsKey.name, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)

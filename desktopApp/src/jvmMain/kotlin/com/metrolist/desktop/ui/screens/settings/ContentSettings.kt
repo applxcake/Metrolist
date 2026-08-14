@@ -48,6 +48,8 @@ import com.metrolist.desktop.generated.resources.app_language_group
 import com.metrolist.desktop.generated.resources.app_language_system
 import com.metrolist.desktop.generated.resources.cancel
 import com.metrolist.desktop.generated.resources.settings_content_artist_display
+import com.metrolist.desktop.generated.resources.settings_content_enable_music_videos
+import com.metrolist.desktop.generated.resources.settings_content_enable_music_videos_description
 import com.metrolist.desktop.generated.resources.settings_content_hide_non_musical_videos
 import com.metrolist.desktop.generated.resources.settings_content_hide_non_musical_videos_description
 import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners
@@ -335,6 +337,18 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                     BlockedContent.contentFiltersChanged()
                                 },
                                 trailingContent = { SettingsSwitch(checked = Settings.shared.hideNonMusicalVideos, enabled = true) },
+                            ),
+                        )
+
+                        add(
+                            Material3SettingsItem(
+                                title = { Text(stringResource(Res.string.settings_content_enable_music_videos)) },
+                                description = {
+                                    Text(stringResource(Res.string.settings_content_enable_music_videos_description))
+                                },
+                                checked = Settings.shared.enableMusicVideos,
+                                onClick = { Settings.shared.enableMusicVideos = !Settings.shared.enableMusicVideos },
+                                trailingContent = { SettingsSwitch(checked = Settings.shared.enableMusicVideos, enabled = true) },
                             ),
                         )
 

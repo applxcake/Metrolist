@@ -63,9 +63,9 @@ import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.CounterpartResolutionSource
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -298,7 +298,7 @@ class MusicService :
     val sleepTimerState: StateFlow<SleepTimerState>
         get() = sleepTimerController.state
 
-    private val musicVideoResolver: MusicVideoResolver by inject()
+    private val musicVideoResolver = CounterpartResolution
 
     private val _isVideoModeActive = MutableStateFlow(false)
     val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()

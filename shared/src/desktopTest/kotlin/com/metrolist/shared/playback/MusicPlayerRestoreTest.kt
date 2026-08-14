@@ -45,7 +45,10 @@ class MusicPlayerRestoreTest {
             val song = SongItem("id", "Title", null, emptyList(), null)
             val original = resource(song.id, file.toString())
 
-            assertTrue(player.playPaused(song, original))
+            assertTrue(
+                player.playPaused(song, original),
+                "playPaused false; loadFailure=${player.loadFailure.value}",
+            )
             assertFalse(player.playRecovered(song, resource(song.id, "/missing/recovery.wav"), 500, false))
 
             assertSame(original, player.currentPlaybackResource)
@@ -69,7 +72,7 @@ class MusicPlayerRestoreTest {
 
     private fun silentWav(): ByteArray {
         val sampleRate = 8_000
-        val samples = 800
+        val samples = 8_000
         val dataSize = samples * 2
         val bytes = ByteArray(44 + dataSize)
 

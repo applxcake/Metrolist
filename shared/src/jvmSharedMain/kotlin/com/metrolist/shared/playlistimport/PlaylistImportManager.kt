@@ -12,6 +12,7 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -72,11 +73,11 @@ class PlaylistImportManager(
             val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
             val playlist =
                 when (destination) {
-                    Destination.NEW_LOCAL -> {
+                    Destination.NewLocal -> {
                         PlaylistEntity(name = name.trim(), isLocal = true, bookmarkedAt = now)
                     }
 
-                    Destination.NEW_SYNCED -> {
+                    Destination.NewSynced -> {
                         val remoteId = repository.createPlaylist(name).getOrThrow().removePrefix("VL")
                         createdRemotePlaylistId = remoteId
                         PlaylistEntity(
@@ -169,9 +170,9 @@ class PlaylistImportManager(
     }
 
     sealed interface Destination {
-        data object NEW_LOCAL : Destination
+        data object NewLocal : Destination
 
-        data object NEW_SYNCED : Destination
+        data object NewSynced : Destination
 
         data class EXISTING(
             val playlist: PlaylistEntity,
@@ -291,6 +292,6 @@ private fun SongItem.toEntity() =
         isUploaded = isUploaded,
         isLocal = isLocal,
         uploadEntityId = uploadEntityId,
-        isVideo = musicVideoType != null && musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+        isVideo = isVideoType(musicVideoType),
         isEpisode = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
     )

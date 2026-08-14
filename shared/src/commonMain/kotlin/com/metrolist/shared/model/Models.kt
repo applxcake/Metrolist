@@ -235,15 +235,10 @@ const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 
 val SongItem.isVideoSong: Boolean
-    get() {
-        val type = musicVideoType?.uppercase().orEmpty()
-        return type.contains("OMV") ||
-            type.contains("UGC") ||
-            type == MUSIC_VIDEO_TYPE_VIDEO
-    }
+    get() = isVideoType(musicVideoType)
 
 val SongItem.isOfficialMusicVideo: Boolean
-    get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
+    get() = isOfficialVideoType(musicVideoType)
 
 /** Video items that are not official music videos (e.g. UGC clips, regular videos). */
 val SongItem.isNonMusicalVideo: Boolean

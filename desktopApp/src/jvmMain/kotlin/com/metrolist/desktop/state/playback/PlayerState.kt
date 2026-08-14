@@ -22,8 +22,8 @@ import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
 import com.metrolist.shared.api.innertube.sabr.SabrRecoveryAction
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
+import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
@@ -76,7 +76,7 @@ object PlayerState {
     private val streamRetryCount = mutableMapOf<String, Int>()
     private val refreshedAttestationProfiles = mutableSetOf<String>()
     private const val MAX_STREAM_RETRIES = 2
-    private const val VIDEO_FIRST_FRAME_WAIT_MS = 1_500L
+    private const val VIDEO_FIRST_FRAME_WAIT_MS = 4_000L
 
     private data class PlaybackFetchResult(
         val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
@@ -147,6 +147,7 @@ object PlayerState {
                         player.resume()
                         resumeAfterVideoSeek = false
                     }
+                    isVideoResolving = false
                 }
             },
         )
@@ -154,7 +155,8 @@ object PlayerState {
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
-    private val musicVideoResolver = MusicVideoResolver()
+    private var audioPausedForVideo = false
+    private val musicVideoResolver = CounterpartResolution
     private var videoPlaybackJob: Job? = null
 
     fun toggleVideoViewer() {
@@ -164,6 +166,30 @@ object PlayerState {
             if (!isVideoAvailable) return
             UiState.showVideoViewer = true
             startVideo()
+        }
+    }
+
+    fun requestVideoMode() {
+        val song = currentTrack ?: return
+        if (song.id.startsWith("local_") || song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return
+        if (isVideoAvailable) {
+            toggleVideoViewer()
+            return
+        }
+        scope.launch {
+            val resolved = musicVideoResolver.resolveMusicVideo(song)
+            if (resolved !is MusicVideoResult.Found || currentTrack?.id != song.id) return@launch
+            val hints = song.toContentHints().copy(wantVideo = true)
+            val resource =
+                runCatching {
+                    fetchPlaybackResource(resolved.videoId, hints, showError = false, song = song.copy(id = resolved.videoId))
+                }.getOrNull()
+                    ?: return@launch
+            if (!resource.hasVideo || currentTrack?.id != song.id) return@launch
+            player.attachPlaybackResource(resource)
+            isVideoAvailable = true
+            UiState.showVideoViewer = true
+            startVideo(force = true)
         }
     }
 
@@ -220,6 +246,7 @@ object PlayerState {
         videoPlaybackJob =
             scope.launch {
                 isVideoResolving = true
+                val wasPlaying = isPlaying
                 try {
                     val resource = player.currentPlaybackResource
                     if (resource == null) {
@@ -234,7 +261,14 @@ object PlayerState {
                         return@launch
                     }
 
-                    // Do not pause the main audio player while video is loading to prevent audio stutter
+                    // Pause the main audio while the video is still resolving so audio does not
+                    // play over a black frame. It is resumed once the first video frame is ready
+                    // (or when the coroutine ends, so playback never stays silent).
+                    if (wasPlaying) {
+                        player.pause()
+                        audioPausedForVideo = true
+                    }
+
                     val loaded =
                         withContext(Dispatchers.IO) {
                             videoPlayer.load(videoUrl, headers) {
@@ -250,12 +284,16 @@ object PlayerState {
                         return@launch
                     }
 
-                    videoPlayer.play(startPaused = !isPlaying)
+                    videoPlayer.play(startPaused = !wasPlaying)
                     isVideoActive = true
                     updateVideoAudioRouting()
                     waitForFirstVideoFrame()
                 } finally {
                     isVideoResolving = false
+                    if (audioPausedForVideo) {
+                        player.resume()
+                        audioPausedForVideo = false
+                    }
                 }
             }
     }
@@ -1054,6 +1092,7 @@ object PlayerState {
                 crossfadeOriginalPlaybackInstanceId = player.currentPlaybackInstanceId
                 isCrossfading = true
                 player.isCrossfading = true
+                stopVideo()
 
                 val resource =
                     fetchPlaybackResource(next) ?: run {
@@ -1121,6 +1160,10 @@ object PlayerState {
                     cancelCrossfadeState()
                     consumePendingEOF()
                     return@launch
+                }
+                currentTrack = next
+                if (!resource.hasVideo) {
+                    attachBackgroundVideoResource(next, playbackTransitionGeneration)
                 }
                 queue.getNext()
                 isCrossfading = false
@@ -1487,38 +1530,28 @@ object PlayerState {
             val hints = song.toContentHints().copy(wantVideo = true)
             var resource: PlaybackResource? = null
 
-            // If it's a regular song, try to find an actual music video first.
-            if (!song.isVideoSong) {
-                val resolved = musicVideoResolver.resolveMusicVideo(song)
-                if (resolved is MusicVideoResult.Found) {
-                    val videoHints = hints.copy(wantVideo = true)
-                    resource =
-                        runCatching {
-                            fetchPlaybackResource(resolved.videoId, videoHints, showError = false, song = song.copy(id = resolved.videoId))
-                        }.getOrNull()
-                }
-            }
-
-            // Fallback to the track's own video (which may just be a static image for audio tracks)
-            if (resource?.hasVideo != true) {
+            if (song.isVideoSong) {
                 resource =
                     runCatching {
                         fetchPlaybackResource(song.id, hints, showError = false, song = song)
                     }.getOrNull()
+            } else {
+                val resolved = musicVideoResolver.resolveMusicVideo(song)
+                if (resolved is MusicVideoResult.Found) {
+                    resource =
+                        runCatching {
+                            fetchPlaybackResource(resolved.videoId, hints, showError = false, song = song.copy(id = resolved.videoId))
+                        }.getOrNull()
+                }
             }
 
             if (isCurrentPlaybackTransition(generation) && currentTrack?.id == song.id) {
-                if (resource != null) {
+                if (resource != null && resource.hasVideo) {
                     val wasVideoAvailable = isVideoAvailable
                     val oldUrl = player.currentPlaybackResource?.videoUrl
                     player.attachPlaybackResource(resource)
-                    isVideoAvailable = resource.hasVideo
-                    if (isVideoAvailable) {
-                        // Reload if URL changed or if we weren't showing video before
-                        startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
-                    } else {
-                        markVideoUnavailable()
-                    }
+                    isVideoAvailable = true
+                    startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
                 } else {
                     markVideoUnavailable()
                 }
@@ -1552,6 +1585,7 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
+                stopVideo()
                 val track = currentTrack
                 var decision =
                     decidePlaybackQueueTransition(
@@ -2012,6 +2046,7 @@ object PlayerState {
         if (isVideoActive) {
             resumeAfterVideoSeek = isPlaying
             if (isPlaying) player.pause()
+            isVideoResolving = true
             videoPlayer.seekTo(newPos)
         } else {
             player.seekTo(newPos)
@@ -2029,6 +2064,7 @@ object PlayerState {
         if (isVideoActive) {
             resumeAfterVideoSeek = isPlaying
             if (isPlaying) player.pause()
+            isVideoResolving = true
             videoPlayer.seekTo(targetMs)
         } else {
             player.seekTo(targetMs)
@@ -2063,6 +2099,7 @@ object PlayerState {
             if (isVideoActive) {
                 resumeAfterVideoSeek = isPlaying
                 if (isPlaying) player.pause()
+                isVideoResolving = true
                 videoPlayer.seekTo(targetMs)
             } else {
                 player.seekTo(targetMs)

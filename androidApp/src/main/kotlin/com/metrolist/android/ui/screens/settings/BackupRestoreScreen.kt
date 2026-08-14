@@ -302,9 +302,9 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             check(songs.isNotEmpty()) { resources.getString(R.string.playlist_import_no_matches) }
                             val destination =
                                 if (asSynced) {
-                                    PlaylistImportManager.Destination.NEW_SYNCED
+                                    PlaylistImportManager.Destination.NewSynced
                                 } else {
-                                    PlaylistImportManager.Destination.NEW_LOCAL
+                                    PlaylistImportManager.Destination.NewLocal
                                 }
                             spotifyOperationCancelable = false
                             spotifyImportProgress.value =
@@ -781,9 +781,9 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     val destination =
                                         chosenDestinationPlaylist?.let(PlaylistImportManager.Destination::EXISTING)
                                             ?: if (importAsSynced) {
-                                                PlaylistImportManager.Destination.NEW_SYNCED
+                                                PlaylistImportManager.Destination.NewSynced
                                             } else {
-                                                PlaylistImportManager.Destination.NEW_LOCAL
+                                                PlaylistImportManager.Destination.NewLocal
                                             }
                                     val importResult =
                                         if (pending is PendingPlaylistImport.Spotify) {

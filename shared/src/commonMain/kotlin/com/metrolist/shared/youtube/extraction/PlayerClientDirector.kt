@@ -185,24 +185,33 @@ class PlayerClientDirector(
                 }
                 playableResults += result
 
-                if (
+                val yieldsDirect =
                     (client.useSabr && hasUsableSabrAudio(attempt.response)) ||
-                    (
-                        !client.useSabr &&
-                            hasPlaybackReadyDirectAudioUrl(attempt.response) &&
-                            (!wantVideo || hasPlaybackReadyDirectVideoUrl(attempt.response))
-                    )
-                ) {
+                        (
+                            !client.useSabr &&
+                                hasPlaybackReadyDirectAudioUrl(attempt.response) &&
+                                (!wantVideo || hasPlaybackReadyDirectVideoUrl(attempt.response))
+                        )
+                if (yieldsDirect) {
+                    // For video, prefer a poToken client over a direct non-poToken one: YouTube 403s
+                    // direct video URLs without a poToken, attached by the extractor after cipher resolution.
+                    val preferDirect = !wantVideo || attempt.usedPoToken || playableResults.none { it.usedPoToken }
+                    if (preferDirect) {
+                        YtLogger.d(
+                            TAG,
+                            "client=${client.clientName} yielded playback-ready direct audio URL poTokenUsed=${attempt.usedPoToken}",
+                        )
+                        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                        YtLogger.d(
+                            TAG,
+                            "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
+                        )
+                        return PlayerResponseBatch(listOf(result), failures, requestFailures, attempts)
+                    }
                     YtLogger.d(
                         TAG,
-                        "client=${client.clientName} yielded playback-ready direct audio URL poTokenUsed=${attempt.usedPoToken}",
+                        "client=${client.clientName} direct but without poToken; deferring to poToken candidate for video",
                     )
-                    val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-                    YtLogger.d(
-                        TAG,
-                        "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
-                    )
-                    return PlayerResponseBatch(listOf(result), failures, requestFailures, attempts)
                 }
 
                 YtLogger.d(
@@ -224,11 +233,18 @@ class PlayerClientDirector(
 
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         if (playableResults.isNotEmpty()) {
+            // For video, order poToken clients first so the extractor can attach the GVS poToken.
+            val orderedResults =
+                if (wantVideo) {
+                    playableResults.sortedByDescending { it.usedPoToken }
+                } else {
+                    playableResults
+                }
             YtLogger.d(
                 TAG,
-                "fetchPlayerResponses done videoId=$videoId playableClients=${playableResults.size}/${clients.size} selected=${playableResults.first().clientName} elapsed=${elapsed}ms",
+                "fetchPlayerResponses done videoId=$videoId playableClients=${playableResults.size}/${clients.size} selected=${orderedResults.first().clientName} elapsed=${elapsed}ms",
             )
-            return PlayerResponseBatch(playableResults, failures, requestFailures, attempts)
+            return PlayerResponseBatch(orderedResults, failures, requestFailures, attempts)
         }
 
         YtLogger.d(

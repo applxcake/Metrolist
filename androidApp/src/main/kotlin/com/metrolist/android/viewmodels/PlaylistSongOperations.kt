@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,7 +84,7 @@ internal suspend fun addSongToPlaylist(
                             libraryRemoveToken = song.libraryRemoveToken,
                             isUploaded = song.isUploaded,
                             uploadEntityId = song.uploadEntityId,
-                            isVideo = song.musicVideoType != null && song.musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+                            isVideo = isVideoType(song.musicVideoType),
                         ),
                     )
                     song.artists.forEachIndexed { index, artist ->

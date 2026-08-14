@@ -3,6 +3,8 @@ package com.metrolist.shared.api.musicvideo
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -18,12 +20,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
+
+private fun isOfficialOrLiveVideoType(type: String?): Boolean =
+    isOfficialVideoType(type) || type?.contains("LIVE", ignoreCase = true) == true
+
+private fun acceptsMusicVideoType(type: String?): Boolean = type == null || isOfficialOrLiveVideoType(type)
 
 sealed interface MusicVideoResult {
     data class Found(
@@ -65,6 +73,7 @@ class MusicVideoResolver(
     private data class CacheEntry(
         val videoId: String?,
         val cachedAtMs: Long,
+        val positionMap: CounterpartPositionMap? = null,
     )
 
     private val cache = mutableMapOf<String, CacheEntry>()
@@ -93,11 +102,23 @@ class MusicVideoResolver(
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
         lookupAuthoritative(song)?.let { counterpart ->
-            return MusicVideoResult.Found(
-                videoId = counterpart.targetVideoId,
-                positionMap = counterpart.positionMap,
-                source = CounterpartResolutionSource.AUTHORITATIVE,
-            )
+            val type = counterpart.targetMusicVideoType
+            if (acceptsMusicVideoType(type)) {
+                cacheMutex.withLock {
+                    cache[buildCacheKey(song, true)] =
+                        CacheEntry(
+                            videoId = counterpart.targetVideoId,
+                            cachedAtMs = clock.nowMs(),
+                            positionMap = counterpart.positionMap,
+                        )
+                    evictExpiredAndOversizedLocked()
+                }
+                return MusicVideoResult.Found(
+                    videoId = counterpart.targetVideoId,
+                    positionMap = counterpart.positionMap,
+                    source = CounterpartResolutionSource.AUTHORITATIVE,
+                )
+            }
         }
         return resolveVideoBySearch(song)
     }
@@ -159,21 +180,24 @@ class MusicVideoResolver(
 
     suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
         lookupAuthoritative(video)?.let { counterpart ->
-            val song =
-                try {
-                    songLookup(counterpart.targetVideoId)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    YtLogger.w(TAG, "counterpart track metadata failed (${e::class.simpleName}): ${e.message}")
-                    null
+            val type = counterpart.targetMusicVideoType
+            if (acceptsMusicVideoType(type)) {
+                val song =
+                    try {
+                        songLookup(counterpart.targetVideoId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        YtLogger.w(TAG, "counterpart track metadata failed (${e::class.simpleName}): ${e.message}")
+                        null
+                    }
+                if (song != null) {
+                    return MusicTrackResult.Found(
+                        song = song,
+                        positionMap = counterpart.positionMap,
+                        source = CounterpartResolutionSource.AUTHORITATIVE,
+                    )
                 }
-            if (song != null) {
-                return MusicTrackResult.Found(
-                    song = song,
-                    positionMap = counterpart.positionMap,
-                    source = CounterpartResolutionSource.AUTHORITATIVE,
-                )
             }
         }
         val page =
@@ -213,18 +237,44 @@ class MusicVideoResolver(
     }
 
     private suspend fun runLookup(item: SongItem): MusicVideoResult {
-        val page =
+        val officialPage =
             try {
-                search(buildVideoSearchQuery(item), SearchFilter.VIDEO)
+                search(buildVideoSearchQuery(item, includeOfficial = true), SearchFilter.VIDEO)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 YtLogger.w(TAG, "media link search failed (${e::class.simpleName}): ${e.message}")
                 return MusicVideoResult.Error
             }
-        val match = MusicVideoMatcher.findBestMatch(item, page.items)
-        return if (match != null) MusicVideoResult.Found(match.id) else MusicVideoResult.NotFound
+        val officialMatch = MusicVideoMatcher.findBestMatch(item, officialPage.items)
+        if (officialMatch != null && acceptsMusicVideoType(officialMatch.musicVideoType)) {
+            return MusicVideoResult.Found(officialMatch.id)
+        }
+
+        val widePage =
+            try {
+                search(buildVideoSearchQuery(item, includeOfficial = false), SearchFilter.VIDEO)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "media link search (wide) failed (${e::class.simpleName}): ${e.message}")
+                return MusicVideoResult.Error
+            }
+        val wideMatch = MusicVideoMatcher.findBestMatch(item, widePage.items)
+
+        val official =
+            wideMatch?.takeIf { acceptsMusicVideoType(it.musicVideoType) }
+                ?: officialVideoFallback(widePage.items, officialPage.items)
+        return official?.let { MusicVideoResult.Found(it.id) } ?: MusicVideoResult.NotFound
     }
+
+    private fun officialVideoFallback(
+        wideItems: List<YTItem>,
+        officialItems: List<YTItem>,
+    ): SongItem? =
+        (wideItems + officialItems)
+            .filterIsInstance<SongItem>()
+            .firstOrNull { acceptsMusicVideoType(it.musicVideoType) }
 
     private suspend fun lookupAuthoritative(item: SongItem): MusicVideoCounterpart? {
         cacheMutex.withLock { authoritativeCache[item.id] }?.let { return it }
@@ -282,6 +332,7 @@ class MusicVideoResolver(
         return buildJsonObject {
             put("v", videoId)
             put("t", entry.cachedAtMs)
+            entry.positionMap?.let { put("p", json.encodeToJsonElement(it)) }
         }
     }
 
@@ -308,10 +359,15 @@ class MusicVideoResolver(
                     ?: runCatching { json.decodeFromJsonElement(SongItem.serializer(), stored).id }.getOrNull()
             }
         val cachedAtMs = obj["t"]?.jsonPrimitive?.longOrNull ?: 0L
-        return CacheEntry(videoId = videoId, cachedAtMs = cachedAtMs)
+        val positionMap =
+            obj["p"]?.let { runCatching { json.decodeFromJsonElement<CounterpartPositionMap>(it) }.getOrNull() }
+        return CacheEntry(videoId = videoId, cachedAtMs = cachedAtMs, positionMap = positionMap)
     }
 
-    private fun buildVideoSearchQuery(song: SongItem): String {
+    private fun buildVideoSearchQuery(
+        song: SongItem,
+        includeOfficial: Boolean,
+    ): String {
         val artist = song.artists.firstOrNull()?.name
         val base =
             if (artist.isNullOrBlank()) {
@@ -319,7 +375,7 @@ class MusicVideoResolver(
             } else {
                 "${song.title.trim()} $artist".trim()
             }
-        return "$base official video"
+        return if (includeOfficial) "$base official video" else base
     }
 
     private fun buildCacheKey(

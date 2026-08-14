@@ -1,20 +1,24 @@
 package com.metrolist.shared.api.musicvideo
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
+@Serializable
 data class CounterpartSegment(
     val sourceStartMs: Long,
     val targetStartMs: Long,
     val durationMs: Long,
 )
 
+@Serializable
 data class CounterpartPositionMap(
     val segments: List<CounterpartSegment>,
 ) {
@@ -39,6 +43,7 @@ data class CounterpartPositionMap(
 data class MusicVideoCounterpart(
     val sourceVideoId: String,
     val targetVideoId: String,
+    val targetMusicVideoType: String? = null,
     val positionMap: CounterpartPositionMap?,
 )
 
@@ -63,6 +68,7 @@ fun parseMusicVideoCounterpart(
             return MusicVideoCounterpart(
                 sourceVideoId = sourceVideoId,
                 targetVideoId = if (forward) counterpartId else primaryId,
+                targetMusicVideoType = if (forward) counterpart.findMusicVideoType() else null,
                 positionMap = segments.takeIf { it.isNotEmpty() }?.let(::CounterpartPositionMap),
             )
         }
@@ -111,5 +117,26 @@ private fun JsonElement.findObjects(key: String): Sequence<JsonObject> =
             else -> {
                 return@sequence
             }
+        }
+    }
+
+private fun JsonObject.findMusicVideoType(): String? = findStringValue(this, "musicVideoType")
+
+private fun findStringValue(
+    element: JsonElement,
+    key: String,
+): String? =
+    when (element) {
+        is JsonObject -> {
+            (element[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: element.values.firstNotNullOfOrNull { findStringValue(it, key) }
+        }
+
+        is JsonArray -> {
+            element.firstNotNullOfOrNull { findStringValue(it, key) }
+        }
+
+        else -> {
+            null
         }
     }

@@ -195,6 +195,13 @@ class ContentAwareFallbackStrategy(
             }
         }
 
+        if (request.hints.wantVideo && manifest.client.clientName.startsWith("WEB")) {
+            adjust(25, "web-video-preferred")
+        }
+        if (request.hints.wantVideo && manifest.client.useWebPoTokens) {
+            adjust(30, "video-potoken-preferred")
+        }
+
         when (manifest.lifecycle) {
             ClientLifecycle.STABLE -> Unit
             ClientLifecycle.CANARY -> adjust(-15, "canary")

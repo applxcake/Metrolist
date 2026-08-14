@@ -1,6 +1,8 @@
 package com.metrolist.shared.api.innertube.models.response
 
 import com.metrolist.shared.api.innertube.models.Thumbnails
+import com.metrolist.shared.model.MusicVideoType
+import com.metrolist.shared.model.parseMusicVideoType
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -91,6 +93,9 @@ data class PlayerResponse(
         val thumbnail: Thumbnails? = null,
         val isLiveContent: Boolean? = null,
     )
+
+    val PlayerResponse.VideoDetails.musicVideoTypeEnum: MusicVideoType
+        get() = parseMusicVideoType(musicVideoType)
 
     @Serializable
     data class PlaybackTracking(

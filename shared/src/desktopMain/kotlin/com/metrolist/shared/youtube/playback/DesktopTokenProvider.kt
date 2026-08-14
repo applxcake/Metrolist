@@ -100,13 +100,17 @@ class DesktopTokenProvider internal constructor(
                 try {
                     val runtime = pageBoundRuntime?.takeIf { endpoint.managed && it.available }
                     if (runtime != null) {
-                        val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
-                        val playerToken = playerRequestToken ?: minter.generate(visitorData).also { playerRequestToken = it }
-                        return@withLock PoTokenResult(
-                            playerRequestToken = playerToken,
-                            streamingDataToken = minter.generate(videoId),
-                            visitorData = visitorData,
-                        )
+                        try {
+                            val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
+                            val playerToken = playerRequestToken ?: minter.generate(visitorData).also { playerRequestToken = it }
+                            return@withLock PoTokenResult(
+                                playerRequestToken = playerToken,
+                                streamingDataToken = minter.generate(videoId),
+                                visitorData = visitorData,
+                            )
+                        } catch (e: Exception) {
+                            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar: ${e.message}")
+                        }
                     }
                     if (!ensureServerRunning()) return@withLock null
                     val playerToken = requestToken(visitorData)
