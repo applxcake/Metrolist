@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.ExpandableText
+import com.metrolist.android.ui.component.toLinkSegments
 import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.settings.Settings
@@ -291,7 +292,7 @@ fun AboutArtistScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 ExpandableText(
-                                    text = description,
+                                    runs = description.toLinkSegments(),
                                     collapsedMaxLines = 6,
                                 )
                             }

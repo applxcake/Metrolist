@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,21 +70,28 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.component.toLinkSegments
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.components.handleItemClick
@@ -1081,12 +1089,9 @@ private fun ArtistAboutSection(
                     val description = info.description?.takeIf { it.isNotBlank() } ?: lastFmBio
                     if (!description.isNullOrBlank()) {
                         Spacer(Modifier.height(12.dp))
-                        Text(
+                        LinkifiedDescription(
                             text = description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
+                            onNavigate = onAboutClick,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -1099,6 +1104,64 @@ private fun ArtistAboutSection(
             }
         }
     }
+}
+
+@Composable
+private fun LinkifiedDescription(
+    text: String,
+    onNavigate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val bodyColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val annotatedText =
+        remember(text, linkColor) {
+            buildAnnotatedString {
+                val segments = text.toLinkSegments()
+                if (segments.isEmpty()) {
+                    append(text)
+                } else {
+                    segments.forEach { segment ->
+                        if (segment.url != null) {
+                            pushStringAnnotation(tag = "URL", annotation = segment.url)
+                            withStyle(SpanStyle(color = linkColor)) {
+                                append(segment.text)
+                            }
+                            pop()
+                        } else {
+                            append(segment.text)
+                        }
+                    }
+                }
+            }
+        }
+
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    Text(
+        text = annotatedText,
+        style = MaterialTheme.typography.bodyMedium.copy(color = bodyColor),
+        maxLines = 4,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier.pointerInput(annotatedText) {
+                detectTapGestures { position ->
+                    val offset = textLayoutResult?.getOffsetForPosition(position) ?: return@detectTapGestures
+                    val link =
+                        annotatedText
+                            .getStringAnnotations(tag = "URL", start = offset, end = offset)
+                            .firstOrNull()
+                    if (link != null) {
+                        runCatching { uriHandler.openUri(link.item) }
+                    } else {
+                        onNavigate()
+                    }
+                }
+            },
+        onTextLayout = { textLayoutResult = it },
+    )
 }
 
 @Composable

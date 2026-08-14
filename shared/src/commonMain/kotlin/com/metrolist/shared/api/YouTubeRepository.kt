@@ -221,6 +221,24 @@ class YouTubeRepository(
             ?: obj["text"]?.jsonPrimitive?.contentOrNull
     }
 
+    private fun JsonArray?.runsToTextWithUrls(): String? {
+        val runs = this ?: return null
+        return runs
+            .joinToString("") { runEl ->
+                val run = runEl.jsonObject
+                val text = run["text"]?.jsonPrimitive?.contentOrNull ?: ""
+                val url =
+                    run["navigationEndpoint"]
+                        ?.jsonObject
+                        ?.get("urlEndpoint")
+                        ?.jsonObject
+                        ?.get("url")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                if (url != null && text.contains("://")) url else text
+            }.takeIf { it.isNotBlank() }
+    }
+
     private fun JsonElement?.descriptionText(): String? {
         val primitive = (this as? JsonPrimitive)?.contentOrNull?.trim()
         if (!primitive.isNullOrEmpty()) return primitive
@@ -1325,8 +1343,7 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("runs")
                     ?.jsonArray
-                    ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
-                    ?.takeIf { it.isNotBlank() }
+                    ?.runsToTextWithUrls()
 
             val monthlyListeners =
                 h
@@ -2491,7 +2508,7 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("runs")
                     ?.jsonArray
-                    ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
+                    ?.runsToTextWithUrls()
 
             val albumItem =
                 AlbumItem(

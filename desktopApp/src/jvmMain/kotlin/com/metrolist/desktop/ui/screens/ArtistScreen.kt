@@ -71,8 +71,16 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.ArtistState
@@ -553,6 +561,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             if (artistInfo?.description != null) {
                                 val desc = artistInfo.description ?: ""
                                 val isLong = desc.length > 180
+                                val uriHandler = LocalUriHandler.current
+                                val linkifiedDescription = remember(desc) { linkifyDescription(desc, uriHandler::openUri) }
                                 androidx.compose.material3.Surface(
                                     modifier =
                                         Modifier
@@ -572,7 +582,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         )
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            text = desc,
+                                            text = linkifiedDescription,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colorScheme.onSurfaceVariant,
                                             maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
@@ -907,4 +917,132 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
             }
         }
     }
+}
+
+private val DESKTOP_URL_REGEX = Regex("""(?:https?:)?//[^\s<>"')\]]+""")
+
+private fun linkifyDescription(
+    text: String,
+    onOpenUrl: (String) -> Unit,
+): AnnotatedString =
+    buildAnnotatedString {
+        var lastIndex = 0
+        DESKTOP_URL_REGEX.findAll(text).forEach { match ->
+            val matchStart = match.range.first
+            val matchEnd = match.range.last + 1
+            val url = normalizeDesktopUrl(text.substring(matchStart, matchEnd).trimEnd('.', ',', ';', ')', ']', '!', '?'))
+            val label = desktopLinkLabel(url)
+            val plainBeforeEnd = if (matchStart > 0 && text[matchStart - 1] == '(') matchStart - 1 else matchStart
+            val plainAfterStart = if (matchEnd < text.length && text[matchEnd] == ')') matchEnd + 1 else matchEnd
+            val plainText = text.substring(lastIndex, plainBeforeEnd)
+            if (isCreativeCommonsUrl(url)) {
+                val occ = findLicensePhraseStart(plainText)
+                if (occ >= 0) {
+                    if (occ > 0) append(plainText.substring(0, occ))
+                    val linkText = plainText.substring(occ)
+                    withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                            append(linkText)
+                        }
+                    }
+                } else {
+                    if (plainBeforeEnd > lastIndex) append(plainText)
+                    withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                            append(label)
+                        }
+                    }
+                }
+            } else {
+                val occ = findLastWord(plainText, label)
+                if (occ >= 0) {
+                    val wordEnd = occ + label.length
+                    if (occ > 0) append(plainText.substring(0, occ))
+                    val linkText = plainText.substring(occ, wordEnd)
+                    withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                            append(linkText)
+                        }
+                    }
+                    if (wordEnd < plainText.length) append(plainText.substring(wordEnd))
+                } else {
+                    if (plainBeforeEnd > lastIndex) append(plainText)
+                    withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                            append(label)
+                        }
+                    }
+                }
+            }
+            lastIndex = plainAfterStart
+        }
+        if (lastIndex < text.length) {
+            append(text.substring(lastIndex))
+        }
+    }
+
+private fun desktopLinkLabel(url: String): String =
+    runCatching {
+        val host =
+            java.net
+                .URI(url)
+                .host
+                ?.lowercase()
+                ?: return url
+        when {
+            host.contains("wikipedia.org") -> "Wikipedia"
+            host.contains("creativecommons.org") -> creativeCommonsLicenseLabel(url) ?: "Creative Commons"
+            host.contains("last.fm") -> "Last.fm"
+            host.contains("musicbrainz.org") -> "MusicBrainz"
+            host.contains("discogs.com") -> "Discogs"
+            host.contains("facebook.com") -> "Facebook"
+            host.contains("instagram.com") -> "Instagram"
+            host.contains("twitter.com") || host.contains("x.com") -> "X"
+            host.contains("youtube.com") || host.contains("youtu.be") -> "YouTube"
+            host.contains("tiktok.com") -> "TikTok"
+            host.contains("spotify.com") -> "Spotify"
+            else -> host.removePrefix("www.")
+        }
+    }.getOrDefault(url)
+
+private fun normalizeDesktopUrl(url: String): String = if (url.startsWith("//")) "https:$url" else url
+
+private fun isCreativeCommonsUrl(url: String): Boolean = url.contains("creativecommons.org", ignoreCase = true)
+
+private fun findLicensePhraseStart(text: String): Int {
+    val match = Regex("(?i)(creative commons|\\bcc\\b)").find(text) ?: return -1
+    return match.range.first
+}
+
+private fun creativeCommonsLicenseLabel(url: String): String? {
+    val match =
+        Regex("""creativecommons\.org/(?:licenses|publicdomain)/([^/\s]+)(?:/([^/\s]+))?""").find(url)
+            ?: return null
+    val license = match.groupValues[1]
+    val version = match.groupValues[2].takeIf { it.isNotBlank() } ?: return null
+    return when (license) {
+        "zero" -> {
+            "CC0 $version"
+        }
+
+        else -> {
+            val codes = license.split("-")
+            if (codes.isEmpty()) return null
+            "CC " + codes.joinToString("-") { it.uppercase() } + " $version"
+        }
+    }
+}
+
+private fun findLastWord(
+    text: String,
+    word: String,
+): Int {
+    var idx = text.lastIndexOf(word, ignoreCase = true)
+    while (idx >= 0) {
+        val before = if (idx == 0) ' ' else text[idx - 1]
+        val after = if (idx + word.length >= text.length) ' ' else text[idx + word.length]
+        if (!before.isLetterOrDigit() && !after.isLetterOrDigit()) return idx
+        idx = text.lastIndexOf(word, idx - 1, ignoreCase = true)
+    }
+    return -1
 }
