@@ -8,17 +8,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage as CoilAsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
+
+private const val CROSSFADE_DURATION_MS = 220
 
 @Composable
 actual fun AsyncImage(
@@ -30,52 +35,44 @@ actual fun AsyncImage(
     shape: Shape?,
     error: Painter?,
 ) {
-    var loaded by remember(url) { mutableStateOf(url.isNullOrBlank()) }
-    var failed by remember(url) { mutableStateOf(false) }
-    // Instantly hide the old image when the URL changes, only fade in once loaded.
+    val context = LocalPlatformContext.current
+    val sizeResolver = rememberConstraintsSizeResolver()
+    val request =
+        remember(url, context, sizeResolver) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(sizeResolver)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
+    val state by painter.state.collectAsState()
+    val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
+    val showImage = state is AsyncImagePainter.State.Success || errorPainter != null
     val imageAlpha by animateFloatAsState(
-        targetValue = if (loaded || (failed && error != null)) 1f else 0f,
-        animationSpec = if (loaded || (failed && error != null)) tween(220) else tween(0),
+        targetValue = if (showImage) 1f else 0f,
+        animationSpec = if (showImage) tween(CROSSFADE_DURATION_MS) else tween(0),
         label = "artworkFade",
     )
+
     Box(
         modifier =
             (if (shape != null) modifier.clip(shape) else modifier)
+                .then(sizeResolver)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        if (!loaded && !(failed && error != null)) {
+        if (!url.isNullOrBlank() && !showImage) {
             ImageLoadingPlaceholder(
                 modifier = Modifier.fillMaxSize(),
-                animated = !failed,
+                animated = state !is AsyncImagePainter.State.Error,
             )
         }
-        if (failed && error != null) {
-            Image(
-                painter = error,
-                contentDescription = contentDescription,
-                modifier = Modifier.fillMaxSize().alpha(imageAlpha),
-                contentScale = contentScale,
-                alignment = alignment,
-            )
-        }
-        CoilAsyncImage(
-            model = url,
-            contentDescription = contentDescription.takeIf { loaded },
-            modifier = Modifier.fillMaxSize().alpha(if (loaded) imageAlpha else 0f),
+        Image(
+            painter = errorPainter ?: painter,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize().alpha(imageAlpha),
             contentScale = contentScale,
             alignment = alignment,
-            onLoading = {
-                loaded = false
-                failed = false
-            },
-            onSuccess = {
-                loaded = true
-                failed = false
-            },
-            onError = {
-                loaded = false
-                failed = true
-            },
         )
     }
 }
