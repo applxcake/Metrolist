@@ -118,6 +118,8 @@ fun WordLevelLyrics(
             )
         }
 
-        LyricsAnimationStyle.NONE -> Unit
+        LyricsAnimationStyle.NONE -> {
+            Unit
+        }
     }
 }

@@ -578,4 +578,3 @@ internal fun InlineLyricsLine(
         }
     }
 }
-

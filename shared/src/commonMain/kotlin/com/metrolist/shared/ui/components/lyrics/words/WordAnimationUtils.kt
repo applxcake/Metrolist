@@ -277,8 +277,9 @@ private fun findSafeBreakOffset(
     val before = mainText.getOrNull(rawBreakAt - 1)
     val at = mainText.getOrNull(rawBreakAt)
 
-    val atCjkBoundary = (before == null || before == ' ' || isCJKChar(before)) &&
-        (at == null || at == ' ' || isCJKChar(at) || before?.let { isCJKChar(it) } == true)
+    val atCjkBoundary =
+        (before == null || before == ' ' || isCJKChar(before)) &&
+            (at == null || at == ' ' || isCJKChar(at) || before?.let { isCJKChar(it) } == true)
 
     var candidate = rawBreakAt
     if (!atCjkBoundary) {
@@ -459,7 +460,9 @@ internal fun buildRomanStartShift(
                 charXMap[lineEndOff.coerceIn(0, charXMap.size - 1)]
             }
         val mainWidth = maxOf(1f, endX - startX)
-        val romWidth = cluster.subLayout.size.width.toFloat()
+        val romWidth =
+            cluster.subLayout.size.width
+                .toFloat()
 
         if (romWidth > mainWidth) {
             val extra = romWidth - mainWidth + fontSizePx * 0.15f
@@ -638,15 +641,25 @@ internal fun DrawScope.drawRomanizedWordClusters(
             continue
         }
 
-        val firstRomX = lineClusters.first().let {
-            getX(it.startIndex) - lineStart + lineLeft + getShift(it.wordIndex)
-        }
+        val firstRomX =
+            lineClusters.first().let {
+                getX(it.startIndex) - lineStart + lineLeft + getShift(it.wordIndex)
+            }
 
         val curRomGX: Float =
             when {
-                li < activeLineIdx -> lineWidth + gradientWidth * 2f
-                li > activeLineIdx -> -gradientWidth * 2f
-                activeSylIdx == -1 -> -gradientWidth * 2f
+                li < activeLineIdx -> {
+                    lineWidth + gradientWidth * 2f
+                }
+
+                li > activeLineIdx -> {
+                    -gradientWidth * 2f
+                }
+
+                activeSylIdx == -1 -> {
+                    -gradientWidth * 2f
+                }
+
                 else -> {
                     val activeCluster = lineClusters.firstOrNull { it.wordIndex == activeSylIdx }
                     if (activeCluster != null) {
@@ -657,7 +670,9 @@ internal fun DrawScope.drawRomanizedWordClusters(
                         val activeBaseRomX = getX(activeCluster.startIndex) - lineStart + lineLeft
                         val activeGapShift = getShift(activeCluster.wordIndex)
                         val activeDrawRomX = activeBaseRomX + activeGapShift
-                        val activeRomWidth = activeCluster.subLayout.size.width.toFloat()
+                        val activeRomWidth =
+                            activeCluster.subLayout.size.width
+                                .toFloat()
                         (activeDrawRomX - firstRomX) + prog * activeRomWidth
                     } else {
                         val firstSyl = lineClusters.first().wordIndex
@@ -670,7 +685,9 @@ internal fun DrawScope.drawRomanizedWordClusters(
                             val prevCluster = lineClusters.lastOrNull { it.wordIndex < activeSylIdx } ?: lineClusters.first()
                             val prevBaseRomX = getX(prevCluster.startIndex) - lineStart + lineLeft
                             val prevDrawRomX = prevBaseRomX + getShift(prevCluster.wordIndex)
-                            val prevRomWidth = prevCluster.subLayout.size.width.toFloat()
+                            val prevRomWidth =
+                                prevCluster.subLayout.size.width
+                                    .toFloat()
                             (prevDrawRomX - firstRomX) + prevRomWidth
                         }
                     }
@@ -684,7 +701,9 @@ internal fun DrawScope.drawRomanizedWordClusters(
             val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
             val gapShift = getShift(cluster.wordIndex)
             val drawRomX = baseRomX + gapShift
-            val romWidth = cluster.subLayout.size.width.toFloat()
+            val romWidth =
+                cluster.subLayout.size.width
+                    .toFloat()
             val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
             val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
             val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
@@ -966,4 +985,3 @@ internal fun isRtlText(text: String): Boolean {
 }
 
 internal fun accelerateDecelerateInterpolation(input: Float): Float = (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()
-
