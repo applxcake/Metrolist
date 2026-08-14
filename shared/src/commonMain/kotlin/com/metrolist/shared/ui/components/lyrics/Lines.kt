@@ -273,9 +273,52 @@ internal fun InlineLyricsLine(
             val expandFromPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
             val shrinkTowardsPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
 
+            val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
+            val roman =
+                remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
+                    if (isRomanizationEnabled) {
+                        entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
+                    } else {
+                        null
+                    }
+                }
+            val translated =
+                remember(entry.translatedText, entry.text, roman) {
+                    entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
+                }
+
+            val romanMainWords =
+                remember(roman, entry.romanizedWords) {
+                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
+                }
+            val romanBgWords =
+                remember(roman, entry.romanizedWords) {
+                    entry.romanizedWords
+                        ?.filter { it.isBackground }
+                        ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
+                        ?.takeIf { !it.isNullOrEmpty() }
+                }
+            val romanMainText =
+                remember(roman, romanMainWords) {
+                    if (!romanMainWords.isNullOrEmpty()) {
+                        romanMainWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+                    } else {
+                        roman.orEmpty()
+                    }
+                }
+            val romanBgText =
+                remember(romanBgWords) {
+                    romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+                }
+
+            val isSyllableRomanizationActive =
+                isWordAnimEnabled && !mainWords.isNullOrEmpty() && isRomanizationEnabled &&
+                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                    !isRtlContent
+
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
-                if (isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty()) {
+                if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && (distance <= 2 || isSyllableRomanizationActive)) {
                     WordLevelLyrics(
                         mainText = mainText,
                         words = mainWords,
@@ -291,8 +334,8 @@ internal fun InlineLyricsLine(
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
                         animationStyle = animStyle,
-                        romanizedWords = entry.romanizedWords,
-                        romanizedText = entry.romanizedText,
+                        romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
+                        romanizedText = if (romanizeAsMain) entry.text else entry.romanizedText,
                     )
                 } else {
                     Text(
@@ -328,10 +371,6 @@ internal fun InlineLyricsLine(
                                     animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
                                     shrinkTowards = shrinkTowardsPos,
                                     clip = false,
-                                ) +
-                                slideOutVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    targetOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
                                 ),
                     ) {
                         Box(
@@ -373,49 +412,6 @@ internal fun InlineLyricsLine(
                     }
                 }
             }
-
-            val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
-            val roman =
-                remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
-                    if (isRomanizationEnabled) {
-                        entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
-                    } else {
-                        null
-                    }
-                }
-            val translated =
-                remember(entry.translatedText, entry.text, roman) {
-                    entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
-                }
-
-            val romanMainWords =
-                remember(roman, entry.romanizedWords) {
-                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
-                }
-            val romanBgWords =
-                remember(roman, entry.romanizedWords) {
-                    entry.romanizedWords
-                        ?.filter { it.isBackground }
-                        ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
-                        ?.takeIf { !it.isNullOrEmpty() }
-                }
-            val romanMainText =
-                remember(roman, romanMainWords) {
-                    if (!romanMainWords.isNullOrEmpty()) {
-                        romanMainWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
-                    } else {
-                        roman.orEmpty()
-                    }
-                }
-            val romanBgText =
-                remember(romanBgWords) {
-                    romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
-                }
-
-            val isSyllableRomanizationActive =
-                isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty() && isRomanizationEnabled && !romanizeAsMainSetting &&
-                    Settings.shared.lyricsSyllableRomanizationEnabled &&
-                    !isRtlContent
             val romanMainContent: @Composable () -> Unit = {
                 if (!isSyllableRomanizationActive) {
                     if (romanizeAsMainSetting && roman != null) {
