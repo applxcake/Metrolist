@@ -134,6 +134,30 @@ class ClientHealthTracker(
         }
     }
 
+    fun diagnosticSummary(): String {
+        val now = nowMs()
+        return state.value.entries
+            .filter { (_, health) -> health.successes > 0 || health.failures > 0 }
+            .sortedBy { it.key.clientId }
+            .joinToString("; ") { (key, health) ->
+                val scope =
+                    key.scope?.let { current ->
+                        buildString {
+                            append(current.content.name)
+                            append(if (current.authenticated) "/auth" else "/anon")
+                            if (current.wantVideo) append("/video")
+                        }
+                    } ?: "global"
+                buildString {
+                    append("${key.clientId}[$scope] ok=${health.successes} fail=${health.failures} streak=${health.consecutiveFailures}")
+                    health.lastFailure?.let { append(" last=${it.name}") }
+                    health.cooldownUntilMs?.takeIf { it > now }?.let { remaining ->
+                        append(" cooldownMs=${remaining - now}")
+                    }
+                }
+            }
+    }
+
     fun reset(
         clientId: String? = null,
         scope: ClientHealthScope? = null,

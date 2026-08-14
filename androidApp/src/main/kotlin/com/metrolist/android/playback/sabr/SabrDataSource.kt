@@ -8,6 +8,8 @@ import androidx.media3.datasource.DataSpec
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
 import com.metrolist.shared.api.innertube.sabr.SabrChunk
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,21 @@ class SabrDataSource(
         uri = dataSpec.uri
         this.bootstrap = bootstrap
         val protocolStartTimeMs = initialPlayerTimeMs(bootstrap, dataSpec.position)
+        PlaybackEventLog.info(
+            PlaybackEventKind.SABR,
+            "Opened SABR data source at byte ${dataSpec.position} (playerTime=${protocolStartTimeMs}ms, length=${resolvedLength ?: "unknown"}).",
+            videoId = bootstrap.videoId,
+            details =
+                buildMap {
+                    put("bytePosition", dataSpec.position.toString())
+                    put("playerTimeMs", protocolStartTimeMs.toString())
+                    resolvedLength?.let { put("length", it.toString()) }
+                    put("contentLength", contentLength?.toString() ?: "unknown")
+                    put("itag", bootstrap.audioFormat.itag.toString())
+                    put("clientVersion", bootstrap.clientVersion)
+                    put("poToken", bootstrap.poToken?.let { "present:${it.size}bytes" } ?: "missing")
+                },
+        )
         nextAbsolutePosition = dataSpec.position
         initialRangeLocated = resolvedLength == 0L
         bytesRemaining = resolvedLength

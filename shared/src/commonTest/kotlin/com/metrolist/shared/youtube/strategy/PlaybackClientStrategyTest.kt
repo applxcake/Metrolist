@@ -47,6 +47,47 @@ class PlaybackClientStrategyTest {
     }
 
     @Test
+    fun automaticSelectionExcludesPageBoundSabrProbes() {
+        val selectedIds =
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = ContentHints(),
+                        authenticated = true,
+                        availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                        webViewAvailable = true,
+                    ),
+                ).candidates
+                .mapNotNull { it.manifest?.id }
+
+        assertTrue(selectedIds.none { it in setOf("WEB_SABR", "TVHTML5_SIMPLY_SABR", "MWEB_SABR", "WEB_SAFARI_SABR") })
+        assertTrue(selectedIds.indexOf("WEB_REMIX") < selectedIds.indexOf("WEB_REMIX_SABR"))
+    }
+
+    @Test
+    fun automaticSelectionRanksEveryNonSabrClientBeforeSabr() {
+        val candidates =
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = ContentHints(),
+                        authenticated = true,
+                        availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                        webViewAvailable = true,
+                    ),
+                ).candidates
+        val firstSabrIndex = candidates.indexOfFirst { it.client.useSabr }
+
+        assertTrue(firstSabrIndex > 0)
+        assertTrue(candidates.take(firstSabrIndex).none { it.client.useSabr })
+        assertTrue(candidates.drop(firstSabrIndex).all { it.client.useSabr })
+        assertTrue(
+            candidates.indexOfFirst { it.manifest?.id == "TVHTML5_SIMPLY" } <
+                candidates.indexOfFirst { it.manifest?.id == "ANDROID_VR_SABR" },
+        )
+    }
+
+    @Test
     fun legacyProfileExclusionFallsBackFromOverride() {
         val manifest = checkNotNull(PlaybackClientCatalog.findManifest("ANDROID_VR_SABR"))
         val legacyNoPoProfile = PlaybackClientCatalog.profileIds(manifest, usedPoToken = false).single { "__" !in it }

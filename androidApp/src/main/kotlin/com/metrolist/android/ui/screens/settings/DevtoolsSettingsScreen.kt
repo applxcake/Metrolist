@@ -90,6 +90,7 @@ fun DevtoolsSettingsScreen(onNavigateBack: () -> Unit) {
         title = stringResource(R.string.devtools_title),
         onNavigateBack = onNavigateBack,
     ) {
+        PlaybackEventLogSection()
         ClientRadioGroup(
             title = stringResource(R.string.devtools_playback_direct_clients),
             description = stringResource(R.string.devtools_playback_direct_clients_description),

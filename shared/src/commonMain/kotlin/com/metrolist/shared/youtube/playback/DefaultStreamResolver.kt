@@ -137,6 +137,25 @@ class DefaultStreamResolver(
                 TAG,
                 "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
             )
+            PlaybackEventLog.warn(
+                PlaybackEventKind.RECOVERY,
+                buildString {
+                    append(
+                        "Recorded a playback failure for $videoId and will skip ${failureKeys.joinToString()} for ${FAILED_PROFILE_TTL_MS / 1000}s.",
+                    )
+                    responseCode?.let { append(" ").append(PlaybackErrorMessages.httpStatus(it)) }
+                },
+                videoId = videoId,
+                clientName = clientName,
+                profileId = profileId,
+                details =
+                    buildMap {
+                        put("excluded", failureKeys.joinToString(","))
+                        responseCode?.let { put("http", it.toString()) }
+                        putAll(hints.toPlaybackLogDetails())
+                        putAll(innerTube.toPlaybackSessionLogDetails())
+                    },
+            )
         }
         PlaybackClientCatalog.manifestIdFromProfileId(profileId)?.let { manifestId ->
             clientHealthTracker.recordFailure(
@@ -169,6 +188,14 @@ class DefaultStreamResolver(
                             resourceCache.remove(key)
                             resourceCache[key] = cached
                             YtLogger.d(TAG, "resolve cacheHit videoId=$videoId client=${cached.resource.clientName}")
+                            PlaybackEventLog.info(
+                                PlaybackEventKind.RESOLVE,
+                                "Reused a cached ${if (cached.resource.isSabr) "SABR" else "direct"} stream from ${cached.resource.clientName}.",
+                                videoId = videoId,
+                                clientName = cached.resource.clientName,
+                                profileId = cached.resource.profileId,
+                                details = cached.resource.toPlaybackLogDetails(),
+                            )
                             return cached.resource
                         }
                         resourceCache.remove(key)
@@ -244,6 +271,13 @@ class DefaultStreamResolver(
         } catch (e: CancellationException) {
             flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {
+            PlaybackEventLog.error(
+                PlaybackEventKind.RESOLVE,
+                PlaybackErrorMessages.describe(e),
+                videoId = videoId,
+                details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
+                error = e,
+            )
             flight.deferred.completeExceptionally(e)
         } catch (e: Exception) {
             val wrapped =
@@ -252,6 +286,13 @@ class DefaultStreamResolver(
                     message = "Unable to fetch stream data from YouTube.",
                     cause = e,
                 )
+            PlaybackEventLog.error(
+                PlaybackEventKind.RESOLVE,
+                PlaybackErrorMessages.describe(wrapped),
+                videoId = videoId,
+                details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
+                error = wrapped,
+            )
             flight.deferred.completeExceptionally(wrapped)
         } finally {
             stateMutex.withLock {
@@ -302,6 +343,25 @@ class DefaultStreamResolver(
                 active.keys
             }
         YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints quality=$audioQuality")
+        PlaybackEventLog.info(
+            PlaybackEventKind.RESOLVE,
+            buildString {
+                append("Resolving stream for $videoId at $audioQuality")
+                hints.playbackClientOverrideId?.let { append(" with DevTools client override $it") }
+                if (excludedClients.isNotEmpty()) append(" excluding ${excludedClients.joinToString()}")
+                append('.')
+            },
+            videoId = videoId,
+            details =
+                buildMap {
+                    put("quality", audioQuality.name)
+                    if (excludedClients.isNotEmpty()) put("excluded", excludedClients.joinToString(","))
+                    putAll(hints.toPlaybackLogDetails())
+                    putAll(innerTube.toPlaybackSessionLogDetails())
+                    tokenProvider?.capabilities?.let { putAll(it.toPlaybackLogDetails()) }
+                    putAll(clientHealthTracker.toPlaybackLogDetails())
+                },
+        )
         val stream = extractor.extract(videoId, hints, excludedClients, audioQuality)
         stream
             ?: throw StreamResolveException(
@@ -318,13 +378,31 @@ class DefaultStreamResolver(
             "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
                 "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
         )
+        val resource = stream.toPlaybackResource(videoId)
+        PlaybackEventLog.info(
+            PlaybackEventKind.RESOLVE,
+            buildString {
+                append("Resolved a ${if (resource.isSabr) "SABR" else "direct"} stream from ${resource.clientName}")
+                append(" (profile ${resource.profileId}")
+                resource.itag?.let { append(", itag $it") }
+                append(") in ${Clock.System.now().toEpochMilliseconds() - startTime}ms.")
+            },
+            videoId = videoId,
+            clientName = resource.clientName,
+            profileId = resource.profileId,
+            details =
+                resource.toPlaybackLogDetails() +
+                    mapOf("elapsedMs" to (Clock.System.now().toEpochMilliseconds() - startTime).toString()) +
+                    hints.toPlaybackLogDetails() +
+                    innerTube.toPlaybackSessionLogDetails(),
+        )
         PlaybackClientCatalog.manifestIdFromProfileId(stream.profileId)?.let { manifestId ->
             clientHealthTracker.recordSuccess(
                 manifestId,
                 ClientHealthScope.from(hints, innerTube.hasSapCookieAuth()),
             )
         }
-        return stream.toPlaybackResource(videoId)
+        return resource
     }
 
     private fun playbackSessionFingerprint(): String {

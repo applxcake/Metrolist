@@ -394,7 +394,7 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.WEB_SABR,
                 displayName = "Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -403,15 +403,15 @@ object PlaybackClientCatalog {
                 priority = 44,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Automatic " +
-                        "selection requires compatible attestation; without it, media stops after about one minute.",
+                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
+                        "because playback without compatible attestation stops after about one minute.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_SABR",
                 client = YouTubeClient.TVHTML5_SIMPLY_SABR,
                 displayName = "TV HTML5 Simply (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false),
@@ -425,8 +425,8 @@ object PlaybackClientCatalog {
                 priority = 36,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "Page-bound player and GVS tokens passed normal and made-for-kids playback. Automatic selection " +
-                        "requires compatible attestation; explicit media is unsupported.",
+                    "Page-bound player and GVS tokens passed normal and made-for-kids playback. Probe-only because " +
+                        "playback requires compatible attestation; explicit media is unsupported.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -485,7 +485,7 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.MWEB_SABR,
                 displayName = "Mobile Web (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -494,15 +494,15 @@ object PlaybackClientCatalog {
                 priority = 32,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Automatic " +
-                        "selection requires compatible attestation; without it, media stops after about one minute.",
+                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
+                        "because playback without compatible attestation stops after about one minute.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",
                 client = YouTubeClient.WEB_SAFARI_SABR,
                 displayName = "Web Safari (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -511,8 +511,8 @@ object PlaybackClientCatalog {
                 priority = 28,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Automatic " +
-                        "selection requires compatible attestation; without it, media stops after about one minute.",
+                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
+                        "because playback without compatible attestation stops after about one minute.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.

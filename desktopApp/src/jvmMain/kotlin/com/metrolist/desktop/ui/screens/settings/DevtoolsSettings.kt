@@ -67,6 +67,9 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
             )
         }
         item {
+            PlaybackEventLogSection(colorScheme)
+        }
+        item {
             Material3SettingsGroup(
                 title = "Playback client",
                 colorScheme = colorScheme,

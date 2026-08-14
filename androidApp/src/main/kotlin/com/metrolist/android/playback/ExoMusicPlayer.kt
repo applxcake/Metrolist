@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -28,6 +29,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaLoadData
 import com.metrolist.android.extensions.toPlatformMediaMetadata
 import com.metrolist.android.playback.sabr.PlaybackDataSource
 import com.metrolist.android.playback.sabr.SabrDataSource
@@ -42,7 +44,11 @@ import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -462,11 +468,44 @@ class ExoMusicPlayer {
                         object : Player.Listener {
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
                                 _isPlaying.value = isPlaying
+                                val resource = _currentPlaybackResource.value
+                                PlaybackEventLog.info(
+                                    PlaybackEventKind.PLAYER,
+                                    if (isPlaying) {
+                                        "Audio is actually playing."
+                                    } else {
+                                        "Audio is not rendering (paused, buffering, or stalled)."
+                                    },
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                )
                             }
 
                             override fun onPlaybackStateChanged(playbackState: Int) {
                                 _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
                                 updateBufferRecovery(playbackState)
+                                val resource = _currentPlaybackResource.value
+                                val stateMessage = "Player state is now ${playbackStateName(playbackState)}."
+                                val videoId = resource?.videoId ?: _currentSong.value?.id
+                                if (playbackState == Player.STATE_BUFFERING && currentPosition > 5_000L && playWhenReady) {
+                                    PlaybackEventLog.warn(
+                                        PlaybackEventKind.PLAYER,
+                                        "Playback stalled. $stateMessage",
+                                        videoId = videoId,
+                                        clientName = resource?.clientName,
+                                        profileId = resource?.profileId,
+                                        details = currentPlayerLogDetails(),
+                                    )
+                                } else {
+                                    PlaybackEventLog.info(
+                                        PlaybackEventKind.PLAYER,
+                                        stateMessage,
+                                        videoId = videoId,
+                                        clientName = resource?.clientName,
+                                        profileId = resource?.profileId,
+                                    )
+                                }
                                 when (playbackState) {
                                     Player.STATE_ENDED -> {
                                         _onEOF.tryEmit(Unit)
@@ -486,6 +525,18 @@ class ExoMusicPlayer {
                             ) {
                                 _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
                                 updateBufferRecovery(playbackState)
+                                val resource = _currentPlaybackResource.value
+                                PlaybackEventLog.info(
+                                    PlaybackEventKind.PLAYER,
+                                    if (playWhenReady) {
+                                        "Play requested (${playWhenReadyReasonName(reason)})."
+                                    } else {
+                                        "Pause requested (${playWhenReadyReasonName(reason)})."
+                                    },
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                )
                             }
 
                             override fun onPositionDiscontinuity(
@@ -494,6 +545,18 @@ class ExoMusicPlayer {
                                 reason: Int,
                             ) {
                                 _currentPosition.value = newPosition.positionMs.coerceAtLeast(0L)
+                                val resource = _currentPlaybackResource.value
+                                PlaybackEventLog.info(
+                                    PlaybackEventKind.PLAYER,
+                                    buildString {
+                                        append("Position jumped from ${oldPosition.positionMs}ms ")
+                                        append("to ${newPosition.positionMs}ms ")
+                                        append("(${discontinuityReasonName(reason)}).")
+                                    },
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                )
                                 if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                                     exoPlayer
                                         ?.currentMediaItem
@@ -509,6 +572,18 @@ class ExoMusicPlayer {
 
                             override fun onPlayerError(error: PlaybackException) {
                                 Timber.tag(TAG).w(error, "player error code=%d message=%s", error.errorCode, error.message)
+                                val resource = exoPlayer?.currentMediaItem?.let(::resourceForMediaItem) ?: _currentPlaybackResource.value
+                                PlaybackEventLog.error(
+                                    PlaybackEventKind.PLAYER,
+                                    describePlaybackException(error, resource),
+                                    videoId = resource?.videoId ?: exoPlayer?.currentMediaItem?.mediaId,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                    details =
+                                        currentPlayerLogDetails() +
+                                            playbackExceptionLogDetails(error, resource),
+                                    error = error,
+                                )
                                 onObservedPlaybackError?.invoke(exoPlayer?.currentMediaItem?.mediaId, error)
                                 var handledByStreamRefresh = false
                                 val sabrFailure = error.findSabrProtocolException()
@@ -606,6 +681,81 @@ class ExoMusicPlayer {
                             onPlaybackStatsReady?.invoke(eventTime, playbackStats)
                         }
                     playbackStatsListener?.let { addAnalyticsListener(it) }
+                    addAnalyticsListener(
+                        object : AnalyticsListener {
+                            override fun onAudioDecoderInitialized(
+                                eventTime: AnalyticsListener.EventTime,
+                                decoderName: String,
+                                initializedTimestampMs: Long,
+                                initializationDurationMs: Long,
+                            ) {
+                                val resource = _currentPlaybackResource.value
+                                PlaybackEventLog.info(
+                                    PlaybackEventKind.PLAYER,
+                                    "Audio decoder initialized: $decoderName (${initializationDurationMs}ms).",
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                    details =
+                                        mapOf(
+                                            "decoder" to decoderName,
+                                            "decoderInitMs" to initializationDurationMs.toString(),
+                                        ) + currentPlayerLogDetails(),
+                                )
+                            }
+
+                            override fun onAudioCodecError(
+                                eventTime: AnalyticsListener.EventTime,
+                                audioCodecError: Exception,
+                            ) {
+                                val resource = _currentPlaybackResource.value
+                                PlaybackEventLog.error(
+                                    PlaybackEventKind.PLAYER,
+                                    "Audio codec error. ${PlaybackErrorMessages.describe(audioCodecError)}",
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                    details = currentPlayerLogDetails(),
+                                    error = audioCodecError,
+                                )
+                            }
+
+                            override fun onDownstreamFormatChanged(
+                                eventTime: AnalyticsListener.EventTime,
+                                mediaLoadData: MediaLoadData,
+                            ) {
+                                val format = mediaLoadData.trackFormat ?: return
+                                val resource = _currentPlaybackResource.value
+                                val track =
+                                    when (mediaLoadData.trackType) {
+                                        C.TRACK_TYPE_AUDIO -> "audio"
+                                        C.TRACK_TYPE_VIDEO -> "video"
+                                        else -> "track${mediaLoadData.trackType}"
+                                    }
+                                PlaybackEventLog.info(
+                                    PlaybackEventKind.PLAYER,
+                                    "Selected $track format ${format.sampleMimeType ?: format.containerMimeType ?: "unknown"}.",
+                                    videoId = resource?.videoId ?: _currentSong.value?.id,
+                                    clientName = resource?.clientName,
+                                    profileId = resource?.profileId,
+                                    details =
+                                        buildMap {
+                                            put("trackType", track)
+                                            format.id?.let { put("formatId", it) }
+                                            format.sampleMimeType?.let { put("mime", it) }
+                                            format.codecs?.let { put("codecs", it) }
+                                            if (format.bitrate != Format.NO_VALUE) put("bitrate", format.bitrate.toString())
+                                            if (format.sampleRate != Format.NO_VALUE) put("sampleRate", format.sampleRate.toString())
+                                            if (format.channelCount != Format.NO_VALUE) {
+                                                put("channels", format.channelCount.toString())
+                                            }
+                                            if (format.width != Format.NO_VALUE) put("width", format.width.toString())
+                                            if (format.height != Format.NO_VALUE) put("height", format.height.toString())
+                                        },
+                                )
+                            }
+                        },
+                    )
                 }
 
         outgoingCrossfadePlayer =
@@ -660,6 +810,19 @@ class ExoMusicPlayer {
             sabrSeekCoordinator.clear(resource.videoId)
         }
         PlaybackErrorReporter.setActivePlayback(song, resource)
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            buildString {
+                append("Preparing ${if (resource.isSabr) "SABR" else "direct"} playback")
+                append(" via ${resource.clientName}/${resource.profileId}")
+                if (startPositionMs > 0L) append(" starting at ${startPositionMs}ms")
+                append(if (playWhenReady) "." else " paused.")
+            },
+            videoId = resource.videoId,
+            clientName = resource.clientName,
+            profileId = resource.profileId,
+            details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
+        )
         lastResolvedRangeHeader = null
         if (resource.requireBoundedRange) {
             lastRangeRecoveryKey = null
@@ -759,10 +922,24 @@ class ExoMusicPlayer {
 
     fun pause() {
         cancelCrossfade()
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Pause requested.",
+            videoId = _currentSong.value?.id,
+            clientName = _currentPlaybackResource.value?.clientName,
+            profileId = _currentPlaybackResource.value?.profileId,
+        )
         exoPlayer?.pause()
     }
 
     fun resume() {
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Resume requested.",
+            videoId = _currentSong.value?.id,
+            clientName = _currentPlaybackResource.value?.clientName,
+            profileId = _currentPlaybackResource.value?.profileId,
+        )
         exoPlayer?.let { player ->
             when (player.playbackState) {
                 Player.STATE_IDLE -> if (player.mediaItemCount > 0) player.prepare()
@@ -847,6 +1024,13 @@ class ExoMusicPlayer {
 
     fun seekTo(position: Long) {
         cancelCrossfade()
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Seek requested to ${position.coerceAtLeast(0L)}ms.",
+            videoId = _currentSong.value?.id,
+            clientName = _currentPlaybackResource.value?.clientName,
+            profileId = _currentPlaybackResource.value?.profileId,
+        )
         exoPlayer?.seekTo(position.coerceAtLeast(0L))
         _currentPosition.value = position.coerceAtLeast(0L)
     }
@@ -854,6 +1038,21 @@ class ExoMusicPlayer {
     fun currentPositionForRecovery(): Long = exoPlayer?.currentPosition?.coerceAtLeast(0L) ?: _currentPosition.value
 
     fun sabrTelemetry(videoId: String): SabrPlaybackTelemetry? = sabrPlaybackDiagnostics.snapshot(videoId)
+
+    internal fun currentPlayerLogDetails(extra: Map<String, String> = emptyMap()): Map<String, String> {
+        val resource = _currentPlaybackResource.value
+        return playerRuntimeLogDetails(
+            player = exoPlayer,
+            resource = resource,
+            song = _currentSong.value,
+            sabrTelemetry = resource?.takeIf { it.isSabr }?.let { sabrPlaybackDiagnostics.snapshot(it.videoId) },
+            extra =
+                buildMap {
+                    lastResolvedRangeHeader?.let { put("lastRangeHeader", it) }
+                    putAll(extra)
+                },
+        )
+    }
 
     fun clearSabrTelemetry(videoId: String) {
         sabrPlaybackDiagnostics.clear(videoId)
@@ -1111,16 +1310,31 @@ class ExoMusicPlayer {
 
     fun skipToNext() {
         cancelCrossfade()
+        PlaybackEventLog.info(
+            PlaybackEventKind.QUEUE,
+            "Skip to next requested.",
+            videoId = _currentSong.value?.id,
+        )
         exoPlayer?.seekToNext()
     }
 
     fun skipToPrevious() {
         cancelCrossfade()
+        PlaybackEventLog.info(
+            PlaybackEventKind.QUEUE,
+            "Skip to previous requested.",
+            videoId = _currentSong.value?.id,
+        )
         exoPlayer?.seekToPrevious()
     }
 
     fun skipToQueueItem(index: Int) {
         cancelCrossfade()
+        PlaybackEventLog.info(
+            PlaybackEventKind.QUEUE,
+            "Skip to queue index $index requested.",
+            videoId = _songQueue.value.getOrNull(index)?.id,
+        )
         exoPlayer?.seekToDefaultPosition(index)
     }
 
@@ -1664,6 +1878,14 @@ class ExoMusicPlayer {
                     resource.profileId,
                     activePlayer.currentPosition,
                     resource.hasVideo,
+                )
+                PlaybackEventLog.warn(
+                    PlaybackEventKind.RECOVERY,
+                    "Playback stalled for ${stallTimeoutMs}ms while buffering. Requesting a stream refresh for ${resource.clientName}/${resource.profileId} at ${activePlayer.currentPosition}ms.",
+                    videoId = resource.videoId,
+                    clientName = resource.clientName,
+                    profileId = resource.profileId,
+                    details = currentPlayerLogDetails(mapOf("stallTimeoutMs" to stallTimeoutMs.toString())),
                 )
                 onStreamExpired?.invoke(
                     StreamFailure(

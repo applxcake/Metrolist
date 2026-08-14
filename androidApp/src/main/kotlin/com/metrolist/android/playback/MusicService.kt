@@ -98,10 +98,14 @@ import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.extraction.selectFallbackVideoQuality
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -483,6 +487,25 @@ class MusicService :
                         failure.responseCode?.toString() ?: "none",
                         refreshAttestation,
                     )
+                    PlaybackEventLog.warn(
+                        PlaybackEventKind.RECOVERY,
+                        buildString {
+                            append(
+                                "Stream failed; refreshing ${failure.videoId} from ${failure.clientName ?: "unknown"}/${failure.profileId ?: "unknown"}.",
+                            )
+                            failure.responseCode?.let { append(" ").append(PlaybackErrorMessages.httpStatus(it)) }
+                            failure.sabrFailureKind?.let { append(" ").append(PlaybackErrorMessages.sabrFailureKind(it)) }
+                            if (refreshAttestation) append(" Retrying with a fresh SABR attestation token.")
+                        },
+                        videoId = failure.videoId,
+                        clientName = failure.clientName,
+                        profileId = failure.profileId,
+                        details =
+                            failure.toPlaybackLogDetails() +
+                                mapOf("attestationRefresh" to refreshAttestation.toString()) +
+                                player.currentPlayerLogDetails(),
+                        error = failure.error,
+                    )
                     val resource =
                         try {
                             streamResolver.refresh(failure.videoId, hints, resolveAudioQuality())
@@ -513,6 +536,14 @@ class MusicService :
                         resource.clientName,
                         resource.profileId,
                     )
+                    PlaybackEventLog.info(
+                        PlaybackEventKind.RECOVERY,
+                        "Stream refresh succeeded via ${resource.clientName}/${resource.profileId}; resuming at ${resumePosition}ms.",
+                        videoId = failure.videoId,
+                        clientName = resource.clientName,
+                        profileId = resource.profileId,
+                        details = resource.toPlaybackLogDetails(),
+                    )
                     if (!player.replaceCurrentResource(target, song, resource, resumePosition, resumePlayback)) return@launch
                     PlaybackErrorReporter.report(
                         error = failure.error ?: IOException("Playback stalled and was refreshed."),
@@ -530,6 +561,15 @@ class MusicService :
                     throw e
                 } catch (e: Exception) {
                     Timber.tag(TAG).w(e, "refresh failed videoId=%s", failure.videoId)
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.RECOVERY,
+                        "Stream refresh failed for ${failure.videoId}. ${PlaybackErrorMessages.describe(e)}",
+                        videoId = failure.videoId,
+                        clientName = failure.clientName,
+                        profileId = failure.profileId,
+                        details = failure.toPlaybackLogDetails() + player.currentPlayerLogDetails(),
+                        error = e,
+                    )
                     PlaybackErrorReporter.report(
                         error = e,
                         context =
@@ -880,6 +920,21 @@ class MusicService :
             player.mediaItemCount,
             player.exoPlayerInstance?.playbackState ?: Player.STATE_IDLE,
             player.exoPlayerInstance?.playWhenReady ?: false,
+        )
+        val resource = diagnosticResource ?: player.currentPlaybackResource.value
+        PlaybackEventLog.error(
+            PlaybackEventKind.PLAYER,
+            buildString {
+                append("Terminal playback error")
+                mediaId?.let { append(" for $it") }
+                append(". ${describePlaybackException(error, resource)}")
+                diagnosticError?.let { append(" Recovery also failed: ${PlaybackErrorMessages.describe(it)}") }
+            },
+            videoId = mediaId,
+            clientName = resource?.clientName,
+            profileId = resource?.profileId,
+            details = resource?.toPlaybackLogDetails().orEmpty() + player.currentPlayerLogDetails(),
+            error = diagnosticError ?: error,
         )
         val reportError =
             diagnosticError?.let { diagnostic ->
@@ -3372,6 +3427,19 @@ class MusicService :
                         exoPlayer.currentMediaItemIndex,
                         exoPlayer.mediaItemCount,
                     )
+                    PlaybackEventLog.info(
+                        PlaybackEventKind.QUEUE,
+                        "Queue advanced to ${mediaItem?.mediaId ?: "none"} (${mediaTransitionReasonName(
+                            reason,
+                        )}) at index ${exoPlayer.currentMediaItemIndex}/${exoPlayer.mediaItemCount}.",
+                        videoId = mediaItem?.mediaId,
+                        details =
+                            mapOf(
+                                "reason" to mediaTransitionReasonName(reason),
+                                "queueIndex" to exoPlayer.currentMediaItemIndex.toString(),
+                                "queueSize" to exoPlayer.mediaItemCount.toString(),
+                            ),
+                    )
                     handleVideoModeMediaTransition(mediaItem?.mediaId)
                     resolveCurrentQueuePlaceholder(mediaItem)
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
@@ -4243,9 +4311,32 @@ class MusicService :
             if (currentIndex !in 0 until player.mediaItemCount) return@launch
 
             if (!Settings.shared.autoSkipNextOnError) {
+                PlaybackEventLog.warn(
+                    PlaybackEventKind.QUEUE,
+                    "Playback failed for $songId; auto-skip is disabled so playback was paused.",
+                    videoId = songId,
+                    details =
+                        mapOf(
+                            "autoSkipNextOnError" to "false",
+                            "queueIndex" to currentIndex.toString(),
+                            "queueSize" to player.mediaItemCount.toString(),
+                        ) + (player.currentSong.value?.toPlaybackLogDetails() ?: emptyMap()),
+                )
                 player.pause()
                 return@launch
             }
+
+            PlaybackEventLog.warn(
+                PlaybackEventKind.QUEUE,
+                "Skipping $songId after a terminal playback error and trying the next playable queue item.",
+                videoId = songId,
+                details =
+                    mapOf(
+                        "autoSkipNextOnError" to "true",
+                        "queueIndex" to currentIndex.toString(),
+                        "queueSize" to player.mediaItemCount.toString(),
+                    ) + (currentSong.toPlaybackLogDetails()),
+            )
 
             player.removeQueueItem(currentIndex)
             queuedSongIds.remove(songId)
@@ -4495,6 +4586,15 @@ class MusicService :
                     "fetchPlaybackResource failed videoId=%s elapsed=%dms",
                     videoId,
                     SystemClock.elapsedRealtime() - startTime,
+                )
+                PlaybackEventLog.error(
+                    PlaybackEventKind.RESOLVE,
+                    "Failed to fetch a playback resource for $videoId. ${PlaybackErrorMessages.describe(e)}",
+                    videoId = videoId,
+                    details =
+                        hints.toPlaybackLogDetails() +
+                            mapOf("elapsedMs" to (SystemClock.elapsedRealtime() - startTime).toString()),
+                    error = e,
                 )
                 PlaybackFetchResult(errorReason = reason, failure = e)
             }

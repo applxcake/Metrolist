@@ -444,6 +444,17 @@
     <string name="devtools_benchmark_stage_seeking_forward" tools:ignore="MissingTranslation">Seeking forward 40 seconds</string>
     <string name="devtools_benchmark_stage_complete" tools:ignore="MissingTranslation">Complete</string>
     <string name="devtools_benchmark_stage_waiting" tools:ignore="MissingTranslation">Waiting</string>
+    <string name="devtools_playback_log_title" tools:ignore="MissingTranslation">Playback event log</string>
+    <string name="devtools_playback_log_description" tools:ignore="MissingTranslation">Always-on timeline of stream resolve, InnerTube clients, SABR, player state, and errors. Copy or export this when playback breaks.</string>
+    <string name="devtools_playback_log_empty" tools:ignore="MissingTranslation">No playback events recorded yet. Play a track to capture client, SABR, and player events.</string>
+    <string name="devtools_playback_log_count" tools:ignore="MissingTranslation">%1$d events captured</string>
+    <string name="devtools_playback_log_export" tools:ignore="MissingTranslation">Export</string>
+    <string name="devtools_playback_log_filter_all" tools:ignore="MissingTranslation">All</string>
+    <string name="devtools_playback_log_filter_warnings" tools:ignore="MissingTranslation">Warnings+</string>
+    <string name="devtools_playback_log_filter_errors" tools:ignore="MissingTranslation">Errors</string>
+    <string name="devtools_playback_log_cleared" tools:ignore="MissingTranslation">Playback log cleared</string>
+    <string name="devtools_playback_log_export_failed" tools:ignore="MissingTranslation">Could not export the playback log</string>
+    <string name="devtools_playback_log_share_title" tools:ignore="MissingTranslation">Export playback log</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>

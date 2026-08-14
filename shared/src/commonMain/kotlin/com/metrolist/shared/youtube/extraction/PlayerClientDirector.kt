@@ -8,9 +8,14 @@ import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.TokenProvider
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
+import com.metrolist.shared.youtube.playback.toPlaybackSessionLogDetails
 import com.metrolist.shared.youtube.strategy.ClientFailureKind
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ClientHealthScope
@@ -97,6 +102,45 @@ class PlayerClientDirector(
                 }
         val clients =
             selection.candidates.filterNot { selected -> selected.isExcluded(excludedClients) }
+        PlaybackEventLog.info(
+            PlaybackEventKind.CLIENT,
+            buildString {
+                append("Selecting InnerTube clients for $videoId: ")
+                append(
+                    clients
+                        .joinToString { selected ->
+                            val transport = if (selected.client.useSabr) "SABR" else "Direct"
+                            "${selected.manifest?.id ?: selected.client.clientName} ($transport, score ${selected.score})"
+                        }.ifBlank { "none" },
+                )
+                append('.')
+                if (selection.rejected.isNotEmpty()) {
+                    append(" Skipped: ")
+                    append(
+                        selection.rejected.joinToString { rejected ->
+                            "${rejected.manifest.id} (${rejected.reasons.joinToString()})"
+                        },
+                    )
+                    append('.')
+                }
+            },
+            videoId = videoId,
+            details =
+                buildMap {
+                    put("candidates", clients.joinToString(",") { it.manifest?.id ?: it.client.clientName })
+                    if (excludedClients.isNotEmpty()) put("excluded", excludedClients.joinToString(","))
+                    if (selection.rejected.isNotEmpty()) {
+                        put(
+                            "rejected",
+                            selection.rejected.joinToString(",") { "${it.manifest.id}:${it.reasons.joinToString("+")}" },
+                        )
+                    }
+                    put("wantVideo", hints.wantVideo.toString())
+                    put("directAudioOnly", directAudioOnlyClients.toString())
+                    putAll(hints.toPlaybackLogDetails())
+                    putAll(innerTube.toPlaybackSessionLogDetails())
+                },
+        )
         YtLogger.d(
             TAG,
             "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString {
@@ -181,6 +225,13 @@ class PlayerClientDirector(
                     )
                 if (result.profileId in excludedClients) {
                     YtLogger.d(TAG, "client=${client.clientName} profile=${result.profileId} skipped; recently failed")
+                    PlaybackEventLog.warn(
+                        PlaybackEventKind.CLIENT,
+                        "Skipping ${client.clientName} profile ${result.profileId} because it recently failed for this video.",
+                        videoId = videoId,
+                        clientName = client.clientName,
+                        profileId = result.profileId,
+                    )
                     continue
                 }
                 playableResults += result
@@ -201,12 +252,38 @@ class PlayerClientDirector(
                             TAG,
                             "client=${client.clientName} yielded playback-ready direct audio URL poTokenUsed=${attempt.usedPoToken}",
                         )
+                        PlaybackEventLog.info(
+                            PlaybackEventKind.CLIENT,
+                            buildString {
+                                append("${client.clientName} returned a playback-ready ${if (client.useSabr) "SABR" else "direct"} stream")
+                                append(if (attempt.usedPoToken) " with a poToken." else " without a poToken.")
+                            },
+                            videoId = videoId,
+                            clientName = client.clientName,
+                            profileId = result.profileId,
+                            details =
+                                mapOf(
+                                    "transport" to if (client.useSabr) "SABR" else "Direct",
+                                    "poToken" to attempt.usedPoToken.toString(),
+                                    "clientVersion" to client.clientVersion,
+                                ),
+                        )
+                        val selectedResults =
+                            if (acceptCipherOnlyResponse) {
+                                if (wantVideo) {
+                                    playableResults.sortedByDescending(ClientResult::usedPoToken)
+                                } else {
+                                    playableResults.toList()
+                                }
+                            } else {
+                                listOf(result)
+                            }
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(
                             TAG,
-                            "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
+                            "fetchPlayerResponses done videoId=$videoId playableClients=${selectedResults.size}/${clients.size} selected=${selectedResults.first().clientName} elapsed=${elapsed}ms",
                         )
-                        return PlayerResponseBatch(listOf(result), failures, requestFailures, attempts)
+                        return PlayerResponseBatch(selectedResults, failures, requestFailures, attempts)
                     }
                     YtLogger.d(
                         TAG,
@@ -222,6 +299,42 @@ class PlayerClientDirector(
                 attemptResult.failure?.let(failures::add)
                 attemptResult.requestFailure?.let(requestFailures::add)
                 YtLogger.d(TAG, "client=${client.clientName} returned no playable response")
+                PlaybackEventLog.warn(
+                    PlaybackEventKind.CLIENT,
+                    buildString {
+                        append("${client.clientName} did not yield a playable stream. ")
+                        append(
+                            when {
+                                attemptResult.failure != null -> {
+                                    PlaybackErrorMessages.playabilityStatus(
+                                        attemptResult.failure.status,
+                                        attemptResult.failure.reason,
+                                    )
+                                }
+
+                                attemptResult.requestFailure != null -> {
+                                    PlaybackErrorMessages.describe(attemptResult.requestFailure)
+                                }
+
+                                else -> {
+                                    "YouTube returned no playable player response for this client."
+                                }
+                            },
+                        )
+                    },
+                    videoId = videoId,
+                    clientName = client.clientName,
+                    profileId = selectedClient.manifest?.id,
+                    details =
+                        buildMap {
+                            put("transport", if (client.useSabr) "SABR" else "Direct")
+                            put("clientVersion", client.clientVersion)
+                            put("userAgent", client.userAgent)
+                            attemptResult.failure?.status?.let { put("playabilityStatus", it) }
+                            attemptResult.failure?.reason?.let { put("playabilityReason", it) }
+                        },
+                    error = attemptResult.requestFailure,
+                )
                 if (client == YouTubeClient.ANDROID_VR_1_43_32 &&
                     attemptResult.failure?.status == "UNPLAYABLE"
                 ) {
@@ -338,6 +451,20 @@ class PlayerClientDirector(
             throw e
         } catch (e: Exception) {
             YtLogger.w(TAG, "client=${selectedClient.client.clientName} request failed: ${e.message}")
+            PlaybackEventLog.warn(
+                PlaybackEventKind.CLIENT,
+                "${selectedClient.client.clientName} InnerTube player request failed. ${PlaybackErrorMessages.describe(e)}",
+                videoId = videoId,
+                clientName = selectedClient.client.clientName,
+                profileId = selectedClient.manifest?.id,
+                details =
+                    mapOf(
+                        "transport" to if (selectedClient.client.useSabr) "SABR" else "Direct",
+                        "clientVersion" to selectedClient.client.clientVersion,
+                        "userAgent" to selectedClient.client.userAgent,
+                    ),
+                error = e,
+            )
             ClientAttemptResult(attempt = null, failure = null, requestFailure = e)
         }
 

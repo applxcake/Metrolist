@@ -53,8 +53,15 @@ class ContentAwareFallbackStrategy(
             candidates += SelectedClient(manifest.client, manifest, score, reasons)
         }
 
+        val orderedCandidates =
+            candidates.sortedWith(
+                compareBy<SelectedClient> {
+                    if (request.transportPreference == PlaybackTransportPreference.AUTO && it.client.useSabr) 1 else 0
+                }.thenByDescending { it.score }
+                    .thenBy { it.manifest?.id },
+            )
         return ClientSelectionResult(
-            candidates = candidates.sortedWith(compareByDescending<SelectedClient> { it.score }.thenBy { it.manifest?.id }),
+            candidates = orderedCandidates,
             rejected = rejected.distinctBy { it.manifest.id }.sortedBy { it.manifest.id },
         )
     }

@@ -1,5 +1,9 @@
 package com.metrolist.shared.api.innertube.sabr
 
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
@@ -15,6 +19,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.abs
@@ -34,6 +39,17 @@ class SabrAudioStream(
 
     fun chunks(): Flow<SabrChunk> =
         flow {
+            PlaybackEventLog.info(
+                PlaybackEventKind.SABR,
+                buildString {
+                    append("Opened SABR stream itag=${bootstrap.audioFormat.itag}")
+                    append(", duration=${bootstrap.durationMs}ms")
+                    append(", poToken=${if (bootstrap.poToken == null) "missing" else "present"}")
+                    append(", clientVersion=${bootstrap.clientVersion}.")
+                },
+                videoId = bootstrap.videoId,
+                details = bootstrap.toPlaybackLogDetails(),
+            )
             var streamingUrl = requireAllowedSabrUrl(bootstrap.serverAbrStreamingUrl)
             var requestNumber = 0
             var playerTimeMs = initialPlayerTimeMs.coerceIn(0L, (bootstrap.durationMs - 1L).coerceAtLeast(0L))
@@ -114,6 +130,22 @@ class SabrAudioStream(
                                 ) {
                                     consecutiveTransientFailures++
                                     transientRetryCount++
+                                    PlaybackEventLog.warn(
+                                        PlaybackEventKind.SABR,
+                                        buildString {
+                                            append("SABR HTTP ${response.status.value} is transient; ")
+                                            append("retry $consecutiveTransientFailures/$MAX_TRANSIENT_RETRIES. ")
+                                            append(PlaybackErrorMessages.httpStatus(response.status.value))
+                                        },
+                                        videoId = bootstrap.videoId,
+                                        details =
+                                            buildMap {
+                                                put("http", response.status.value.toString())
+                                                put("transientRetry", "$consecutiveTransientFailures/$MAX_TRANSIENT_RETRIES")
+                                                if (responseDetails.isNotEmpty()) put("responseHeaders", responseDetails)
+                                                putAll(bootstrap.toPlaybackLogDetails())
+                                            },
+                                    )
                                     val retryDelayMs =
                                         response.headers[HttpHeaders.RetryAfter]
                                             ?.toLongOrNull()
@@ -351,7 +383,7 @@ class SabrAudioStream(
                                 }
                             }
 
-                            onResponse?.invoke(
+                            val diagnostics =
                                 SabrResponseDiagnostics(
                                     requestNumber = currentRequestNumber,
                                     requestPlayerTimeMs = requestPlayerTimeMs,
@@ -377,8 +409,9 @@ class SabrAudioStream(
                                     noProgressRequestCount = requestsWithoutProgress,
                                     protectionStatus = responseProtectionStatus,
                                     protectionMaxRetries = responseProtectionMaxRetries,
-                                ),
-                            )
+                                )
+                            onResponse?.invoke(diagnostics)
+                            PlaybackEventLog.sabrResponse(bootstrap.videoId, null, diagnostics)
 
                             val protectionRetriesExhausted =
                                 protectionRetryLimit?.let { protectionRetryCount > it } == true
@@ -421,6 +454,29 @@ class SabrAudioStream(
                 lastSequenceNumber = lastSequenceNumber,
                 downloadedDurationMs = playerTimeMs,
             )
+            PlaybackEventLog.info(
+                PlaybackEventKind.SABR,
+                "SABR stream finished after $requestNumber UMP requests, $cumulativeSegmentCount segments, $cumulativeMediaBytes bytes.",
+                videoId = bootstrap.videoId,
+                details =
+                    mapOf(
+                        "requestCount" to requestNumber.toString(),
+                        "segments" to cumulativeSegmentCount.toString(),
+                        "mediaBytes" to cumulativeMediaBytes.toString(),
+                        "transientRetries" to transientRetryCount.toString(),
+                        "protectionRetries" to protectionRetryCount.toString(),
+                    ) + bootstrap.toPlaybackLogDetails(),
+            )
+        }.catch { error ->
+            if (error is CancellationException) throw error
+            PlaybackEventLog.error(
+                PlaybackEventKind.SABR,
+                "SABR stream failed. ${PlaybackErrorMessages.describe(error)}",
+                videoId = bootstrap.videoId,
+                details = bootstrap.toPlaybackLogDetails(),
+                error = error,
+            )
+            throw error
         }
 
     private suspend fun awaitPlaybackProgress(

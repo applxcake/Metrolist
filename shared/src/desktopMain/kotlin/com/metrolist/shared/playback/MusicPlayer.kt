@@ -8,7 +8,11 @@ import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,8 +94,21 @@ actual class MusicPlayer actual constructor() {
         audioPlayer = createAudioPlayer()
 
         scope.launch {
+            var lastPlaying = false
             while (isActive) {
-                _isPlaying.value = audioPlayer.isPlaying()
+                val playing = audioPlayer.isPlaying()
+                if (playing != lastPlaying) {
+                    lastPlaying = playing
+                    val resource = currentPlaybackResource
+                    PlaybackEventLog.info(
+                        PlaybackEventKind.PLAYER,
+                        if (playing) "Audio is actually playing." else "Audio is not rendering (paused or stalled).",
+                        videoId = resource?.videoId ?: _currentSong.value?.id,
+                        clientName = resource?.clientName,
+                        profileId = resource?.profileId,
+                    )
+                }
+                _isPlaying.value = playing
                 _currentPosition.value = audioPlayer.getCurrentPosition()
                 _duration.value = audioPlayer.getDuration()
                 delay(50)
@@ -129,6 +146,14 @@ actual class MusicPlayer actual constructor() {
         _duration.value = 0L
         currentPlaybackResource = resource
         _currentSong.value = song
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Preparing ${if (resource.isSabr) "SABR" else "direct"} playback via ${resource.clientName}/${resource.profileId}.",
+            videoId = resource.videoId,
+            clientName = resource.clientName,
+            profileId = resource.profileId,
+            details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
+        )
         val prepared = playbackPlayer.loadResource(resource)
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
             playbackPlayer.close()
@@ -196,10 +221,24 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun pause() {
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Pause requested.",
+            videoId = _currentSong.value?.id,
+            clientName = currentPlaybackResource?.clientName,
+            profileId = currentPlaybackResource?.profileId,
+        )
         audioPlayer.pause()
     }
 
     actual fun resume() {
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Resume requested.",
+            videoId = _currentSong.value?.id,
+            clientName = currentPlaybackResource?.clientName,
+            profileId = currentPlaybackResource?.profileId,
+        )
         audioPlayer.resume()
     }
 
@@ -216,6 +255,13 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun seekTo(position: Long) {
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Seek requested to ${position}ms.",
+            videoId = _currentSong.value?.id,
+            clientName = currentPlaybackResource?.clientName,
+            profileId = currentPlaybackResource?.profileId,
+        )
         audioPlayer.seekTo(position)
     }
 
@@ -331,8 +377,27 @@ actual class MusicPlayer actual constructor() {
                     playbackInstanceId = playbackInstanceId,
                 ),
             )
+            PlaybackEventLog.error(
+                PlaybackEventKind.PLAYER,
+                "Unable to prepare audio for $videoId. ${PlaybackErrorMessages.describe(cause)}",
+                videoId = videoId,
+                clientName = currentPlaybackResource?.clientName,
+                profileId = currentPlaybackResource?.profileId,
+                details = desktopPlayerLogDetails(),
+                error = cause,
+            )
         }
     }
+
+    private fun desktopPlayerLogDetails(extra: Map<String, String> = emptyMap()): Map<String, String> =
+        buildMap {
+            putAll(extra)
+            _currentSong.value?.let { putAll(it.toPlaybackLogDetails()) }
+            currentPlaybackResource?.let { putAll(it.toPlaybackLogDetails()) }
+            put("positionMs", audioPlayer.getCurrentPosition().toString())
+            put("durationMs", audioPlayer.getDuration().toString())
+            put("isPlaying", audioPlayer.isPlaying().toString())
+        }
 
     private fun createAudioPlayer(): AudioPlayer =
         AudioPlayer(
@@ -389,6 +454,24 @@ actual class MusicPlayer actual constructor() {
                                 playbackPositionMs = failedPositionMs,
                                 resumePlayback = resumePlayback,
                             ),
+                        )
+                        val resource = currentPlaybackResource
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.STREAM,
+                            "Audio stream failed for ${failedPlayback.first} at ${failedPositionMs}ms. ${PlaybackErrorMessages.describe(
+                                error,
+                            )}",
+                            videoId = failedPlayback.first,
+                            clientName = resource?.clientName,
+                            profileId = resource?.profileId,
+                            details =
+                                desktopPlayerLogDetails(
+                                    mapOf(
+                                        "failedPositionMs" to failedPositionMs.toString(),
+                                        "resumePlayback" to resumePlayback.toString(),
+                                    ),
+                                ),
+                            error = error,
                         )
                     }
                 }

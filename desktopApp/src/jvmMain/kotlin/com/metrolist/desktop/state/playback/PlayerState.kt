@@ -45,8 +45,12 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -376,6 +380,24 @@ object PlayerState {
                     )
                     playerErrorMessage = failure.message
                     showPlayerError = true
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.PLAYER,
+                        "Terminal load failure (${failure.stage}): ${failure.message}. ${PlaybackErrorMessages.describe(failure.cause)}",
+                        videoId = currentTrack?.id ?: failure.videoId,
+                        clientName = resource?.clientName,
+                        profileId = resource?.profileId,
+                        details =
+                            buildMap {
+                                put("stage", failure.stage)
+                                failure.sourceName?.let { put("sourceName", it) }
+                                failure.code?.let { put("code", it) }
+                                failure.sabrFailureKind?.let { put("sabrKind", it.name) }
+                                put("playbackPositionMs", failure.playbackPositionMs.toString())
+                                resource?.let { putAll(it.toPlaybackLogDetails()) }
+                                currentTrack?.let { putAll(it.toPlaybackLogDetails()) }
+                            },
+                        error = failure.cause,
+                    )
                 } else {
                     showPlayerError = false
                 }
@@ -411,6 +433,25 @@ object PlayerState {
                     println("[PlayerState] Stream error; retrying ($retries/$MAX_STREAM_RETRIES)")
 
                     val currentResource = player.currentPlaybackResource
+                    PlaybackEventLog.warn(
+                        PlaybackEventKind.RECOVERY,
+                        "Stream error for $videoId; retrying ${retries + 1}/$MAX_STREAM_RETRIES. ${PlaybackErrorMessages.describe(
+                            failure.cause ?: Exception(failure.message),
+                        )}",
+                        videoId = videoId,
+                        clientName = currentResource?.clientName,
+                        profileId = currentResource?.profileId,
+                        details =
+                            buildMap {
+                                put("retry", "${retries + 1}/$MAX_STREAM_RETRIES")
+                                put("stage", failure.stage)
+                                failure.sabrFailureKind?.let { put("sabrKind", it.name) }
+                                put("playbackPositionMs", failure.playbackPositionMs.toString())
+                                currentResource?.let { putAll(it.toPlaybackLogDetails()) }
+                                putAll(track.toPlaybackLogDetails())
+                            },
+                        error = failure.cause,
+                    )
                     var refreshAttestation = false
                     if (currentResource != null) {
                         val isForbidden = failure.message.contains("Forbidden", ignoreCase = true) || failure.message.contains("403")
@@ -1305,6 +1346,19 @@ object PlayerState {
     private fun showPlaybackFetchError(error: Throwable) {
         playerErrorMessage = playbackFetchErrorMessage(error)
         showPlayerError = true
+        PlaybackEventLog.error(
+            PlaybackEventKind.RESOLVE,
+            PlaybackErrorMessages.describe(error),
+            videoId = currentTrack?.id,
+            clientName = player.currentPlaybackResource?.clientName,
+            profileId = player.currentPlaybackResource?.profileId,
+            details =
+                buildMap {
+                    currentTrack?.let { putAll(it.toPlaybackLogDetails()) }
+                    player.currentPlaybackResource?.let { putAll(it.toPlaybackLogDetails()) }
+                },
+            error = error,
+        )
     }
 
     private fun playbackFetchErrorMessage(error: Throwable): String =
