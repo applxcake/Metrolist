@@ -104,7 +104,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         onDismiss = { UiState.showIntegrationsSettings = false },
         sections = sections,
         colorScheme = colorScheme,
-        searchLabel = "Search integrations",
+        searchEnabled = false,
     )
 }
 

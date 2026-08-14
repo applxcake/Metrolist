@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.BorderStroke
@@ -11,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +23,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,410 +67,506 @@ private enum class PaletteOption { DYNAMIC, CUSTOM }
 
 @Composable
 fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
-    SettingsLayout {
-        SettingsSectionHeader(
-            title = "Theme & Colors",
-            icon = MetrolistIcons.Outlined.Palette,
-            colorScheme = colorScheme,
-            searchKeywords =
-                listOf(
-                    "theme",
-                    "colors",
-                    "display",
-                    "mode",
-                    "auto",
-                    "black",
-                    "dark",
-                    "light",
-                    "pure",
-                    "dynamic",
-                    "custom",
-                    "palette",
-                    "color",
-                    "seed",
-                ),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = "Theme mode",
-                    style = MaterialTheme.typography.titleSmall,
+                    "Appearance",
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
-
-                SettingsButtonGroup(
-                    options = listOf(ThemeMode.AUTO, null),
-                    selectedOption =
-                        when {
-                            Settings.shared.pureBlack -> null
-                            Settings.shared.themeMode == ThemeMode.AUTO -> ThemeMode.AUTO
-                            else -> null
-                        },
-                    onOptionSelected = { mode: ThemeMode? ->
-                        if (mode == null) {
-                            Settings.shared.themeMode = ThemeMode.DARK
-                            Settings.shared.pureBlack = true
-                        } else {
-                            Settings.shared.themeMode = mode
-                            Settings.shared.pureBlack = false
-                        }
-                    },
-                    iconProvider = { mode, isSelected ->
-                        when (mode) {
-                            ThemeMode.AUTO -> {
-                                if (isSelected) MetrolistIcons.Filled.Sync else MetrolistIcons.Outlined.Sync
-                            }
-
-                            null -> {
-                                if (isSelected) MetrolistIcons.Filled.Bedtime else MetrolistIcons.Outlined.Bedtime
-                            }
-
-                            else -> {
-                                null
-                            }
-                        }
-                    },
-                    labelProvider = { mode -> if (mode == ThemeMode.AUTO) "Auto" else "Pure Black" },
-                )
-
-                SettingsLargeButtonGroup(
-                    options = listOf(ThemeMode.LIGHT, ThemeMode.DARK),
-                    selectedOption = if (Settings.shared.themeMode == ThemeMode.LIGHT) ThemeMode.LIGHT else ThemeMode.DARK,
-                    onOptionSelected = { mode ->
-                        Settings.shared.themeMode = mode
-                        Settings.shared.pureBlack = false
-                    },
-                    iconProvider = { mode, _ ->
-                        when (mode) {
-                            ThemeMode.LIGHT -> MetrolistIcons.Outlined.LightMode
-                            else -> MetrolistIcons.Outlined.DarkMode
-                        }
-                    },
-                    labelProvider = { mode -> if (mode == ThemeMode.LIGHT) "Light" else "Dark" },
                 )
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Color palette",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
+        item {
+            var lastCustomColor by remember { mutableStateOf<Color?>(null) }
+            val isDynamicPalette = Settings.shared.dynamicTheme
+            val customSeedColor =
+                if (!Settings.shared.dynamicTheme && Settings.shared.selectedThemeColor != 0L) {
+                    Color(Settings.shared.selectedThemeColor.toULong())
+                } else {
+                    UiState.seedColor
+                }
 
-                var lastCustomColor by remember { mutableStateOf<Color?>(null) }
-                val isDynamicPalette = Settings.shared.dynamicTheme
-                val customSeedColor =
-                    if (!Settings.shared.dynamicTheme && Settings.shared.selectedThemeColor != 0L) {
-                        Color(Settings.shared.selectedThemeColor.toULong())
-                    } else {
-                        UiState.seedColor
-                    }
+            Material3SettingsGroup(
+                title = "Theme & Colors",
+                colorScheme = colorScheme,
+                searchKeywords =
+                    listOf(
+                        "theme",
+                        "colors",
+                        "display",
+                        "mode",
+                        "auto",
+                        "black",
+                        "dark",
+                        "light",
+                        "pure",
+                        "dynamic",
+                        "custom",
+                        "palette",
+                        "color",
+                        "seed",
+                    ),
+                items =
+                    buildList {
+                        add(
+                            Material3SettingsItem(
+                                title = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = "Theme mode",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsButtonGroupCustomIcon(
-                        options = PaletteOption.entries.toList(),
-                        selectedOption = if (isDynamicPalette) PaletteOption.DYNAMIC else PaletteOption.CUSTOM,
-                        onOptionSelected = { option ->
-                            if (option == PaletteOption.DYNAMIC) {
-                                Settings.shared.dynamicTheme = true
-                                Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
-                                UiState.seedColor = DefaultThemeColor
-                            } else {
-                                val color = lastCustomColor ?: customSeedColor
-                                lastCustomColor = color
-                                Settings.shared.dynamicTheme = false
-                                Settings.shared.selectedThemeColor = color.value.toLong()
-                                UiState.seedColor = color
-                            }
-                        },
-                        iconProvider = { option, isSelected ->
-                            when (option) {
-                                PaletteOption.DYNAMIC -> {
-                                    Icon(
-                                        MetrolistIcons.Outlined.AutoAwesome,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint =
-                                            if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
+                                        SettingsButtonGroup(
+                                            options = listOf(ThemeMode.AUTO, ThemeMode.LIGHT, ThemeMode.DARK),
+                                            selectedOption =
+                                                when {
+                                                    Settings.shared.themeMode == ThemeMode.LIGHT -> ThemeMode.LIGHT
+
+                                                    Settings.shared.themeMode == ThemeMode.DARK ||
+                                                        Settings.shared.pureBlack -> ThemeMode.DARK
+
+                                                    else -> ThemeMode.AUTO
+                                                },
+                                            onOptionSelected = { mode ->
+                                                Settings.shared.themeMode = mode
+                                                if (mode == ThemeMode.LIGHT) {
+                                                    Settings.shared.pureBlack = false
+                                                }
                                             },
+                                            iconProvider = { mode, _ ->
+                                                when (mode) {
+                                                    ThemeMode.AUTO -> MetrolistIcons.Outlined.Sync
+                                                    ThemeMode.LIGHT -> MetrolistIcons.Outlined.LightMode
+                                                    ThemeMode.DARK -> MetrolistIcons.Outlined.DarkMode
+                                                    else -> null
+                                                }
+                                            },
+                                            labelProvider = { mode ->
+                                                when (mode) {
+                                                    ThemeMode.AUTO -> "Auto"
+                                                    ThemeMode.LIGHT -> "Light"
+                                                    ThemeMode.DARK -> "Dark"
+                                                    else -> ""
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                            ),
+                        )
+
+                        if (Settings.shared.themeMode != ThemeMode.LIGHT) {
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text("Pure Black") },
+                                    description = { Text("Use pitch-black background in dark mode (ideal for OLED screens)") },
+                                    checked = Settings.shared.pureBlack,
+                                    onClick = {
+                                        val isChecked = !Settings.shared.pureBlack
+                                        Settings.shared.pureBlack = isChecked
+                                        if (isChecked && Settings.shared.themeMode != ThemeMode.AUTO) {
+                                            Settings.shared.themeMode = ThemeMode.DARK
+                                        }
+                                    },
+                                    trailingContent = { SettingsSwitch(checked = Settings.shared.pureBlack) },
+                                ),
+                            )
+                        }
+
+                        add(
+                            Material3SettingsItem(
+                                title = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = "Color palette",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            SettingsButtonGroupCustomIcon(
+                                                options = PaletteOption.entries.toList(),
+                                                selectedOption = if (isDynamicPalette) PaletteOption.DYNAMIC else PaletteOption.CUSTOM,
+                                                onOptionSelected = { option ->
+                                                    if (option == PaletteOption.DYNAMIC) {
+                                                        Settings.shared.dynamicTheme = true
+                                                        Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
+                                                        UiState.seedColor = DefaultThemeColor
+                                                    } else {
+                                                        val color = lastCustomColor ?: customSeedColor
+                                                        lastCustomColor = color
+                                                        Settings.shared.dynamicTheme = false
+                                                        Settings.shared.selectedThemeColor = color.value.toLong()
+                                                        UiState.seedColor = color
+                                                    }
+                                                },
+                                                iconProvider = { option, isSelected ->
+                                                    when (option) {
+                                                        PaletteOption.DYNAMIC -> {
+                                                            Icon(
+                                                                MetrolistIcons.Outlined.AutoAwesome,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp),
+                                                                tint =
+                                                                    if (isSelected) {
+                                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.primary
+                                                                    },
+                                                            )
+                                                        }
+
+                                                        PaletteOption.CUSTOM -> {
+                                                            val swatchColor = lastCustomColor ?: customSeedColor
+                                                            Box(
+                                                                modifier =
+                                                                    Modifier
+                                                                        .size(18.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                        .background(swatchColor)
+                                                                        .border(
+                                                                            1.dp,
+                                                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                                                            RoundedCornerShape(4.dp),
+                                                                        ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                labelProvider = { option ->
+                                                    when (option) {
+                                                        PaletteOption.DYNAMIC -> "Dynamic"
+                                                        PaletteOption.CUSTOM -> "Custom"
+                                                    }
+                                                },
+                                            )
+
+                                            if (!isDynamicPalette) {
+                                                ColorHexPicker(
+                                                    color = lastCustomColor ?: customSeedColor,
+                                                    onColorSelected = { color ->
+                                                        lastCustomColor = color
+                                                        Settings.shared.dynamicTheme = false
+                                                        Settings.shared.selectedThemeColor = color.value.toLong()
+                                                        UiState.seedColor = color
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                            ),
+                        )
+
+                        if (Settings.shared.dynamicTheme) {
+                            add(
+                                Material3SettingsItem(
+                                    title = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                text = "Dynamic palette style",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colorScheme.onSurfaceVariant,
+                                            )
+
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                ThemePaletteStyle.entries.forEach { style ->
+                                                    val isSelected = Settings.shared.themePaletteStyle == style
+                                                    FilterChip(
+                                                        selected = isSelected,
+                                                        onClick = { Settings.shared.themePaletteStyle = style },
+                                                        colors =
+                                                            FilterChipDefaults.filterChipColors(
+                                                                containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+                                                                labelColor = colorScheme.onSurfaceVariant,
+                                                                selectedContainerColor = colorScheme.secondaryContainer,
+                                                                selectedLabelColor = colorScheme.onSecondaryContainer,
+                                                                selectedLeadingIconColor = colorScheme.onSecondaryContainer,
+                                                            ),
+                                                        border =
+                                                            FilterChipDefaults.filterChipBorder(
+                                                                enabled = true,
+                                                                selected = isSelected,
+                                                                borderColor = Color.Transparent,
+                                                                selectedBorderColor = Color.Transparent,
+                                                            ),
+                                                        label = {
+                                                            Text(
+                                                                style.name
+                                                                    .lowercase()
+                                                                    .replace('_', ' ')
+                                                                    .split(' ')
+                                                                    .joinToString(" ") { it.replaceFirstChar(Char::uppercase) },
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                            )
+                                                        },
+                                                        leadingIcon =
+                                                            if (isSelected) {
+                                                                {
+                                                                    Icon(
+                                                                        imageVector = MetrolistIcons.Filled.Check,
+                                                                        contentDescription = null,
+                                                                        modifier = Modifier.size(16.dp),
+                                                                    )
+                                                                }
+                                                            } else {
+                                                                null
+                                                            },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                ),
+                            )
+                        }
+                    },
+            )
+        }
+
+        item {
+            Material3SettingsGroup(
+                title = "Typography",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("font", "typography", "text", "system", "inter", "google", "maple"),
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "App Font",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+
+                                    SettingsButtonGroup(
+                                        options = FontOption.entries.toList(),
+                                        selectedOption = Settings.shared.appFont,
+                                        onOptionSelected = { Settings.shared.appFont = it },
+                                        labelProvider = { option ->
+                                            when (option) {
+                                                FontOption.SYSTEM -> "System Default"
+                                                FontOption.INTER -> "Inter"
+                                                FontOption.GOOGLE_SANS -> "Google Sans"
+                                                FontOption.MAPLE_MONO -> "Maple Mono"
+                                            }
+                                        },
                                     )
                                 }
+                            },
+                        ),
+                    ),
+            )
+        }
 
-                                PaletteOption.CUSTOM -> {
-                                    val swatchColor = lastCustomColor ?: customSeedColor
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .size(18.dp)
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(swatchColor)
-                                                .border(
-                                                    1.dp,
-                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                                                    RoundedCornerShape(4.dp),
-                                                ),
+        item {
+            Material3SettingsGroup(
+                title = "Layouts",
+                colorScheme = colorScheme,
+                searchKeywords =
+                    listOf(
+                        "layout",
+                        "canvas",
+                        "studio",
+                        "stage",
+                        "flow",
+                        "drawer",
+                        "sidebar",
+                        "gradient",
+                        "search",
+                        "window",
+                        "frame",
+                        "position",
+                    ),
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "App Layout",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+
+                                    SettingsButtonGroup(
+                                        options = listOf(AppLayout.EXPRESS, AppLayout.COMFORTABLE, AppLayout.FOCUSED, AppLayout.DYNAMIC),
+                                        selectedOption = Settings.shared.appLayout,
+                                        onOptionSelected = { Settings.shared.appLayout = it },
+                                        labelProvider = { layout ->
+                                            when (layout) {
+                                                AppLayout.EXPRESS -> "Canvas"
+                                                AppLayout.COMFORTABLE -> "Studio"
+                                                AppLayout.FOCUSED -> "Stage"
+                                                AppLayout.DYNAMIC -> "Flow"
+                                            }
+                                        },
                                     )
                                 }
-                            }
-                        },
-                        labelProvider = { option ->
-                            when (option) {
-                                PaletteOption.DYNAMIC -> "Dynamic"
-                                PaletteOption.CUSTOM -> "Custom"
-                            }
-                        },
-                    )
-
-                    if (!isDynamicPalette) {
-                        ColorHexPicker(
-                            color = lastCustomColor ?: customSeedColor,
-                            onColorSelected = { color ->
-                                lastCustomColor = color
-                                Settings.shared.dynamicTheme = false
-                                Settings.shared.selectedThemeColor = color.value.toLong()
-                                UiState.seedColor = color
                             },
-                        )
-                    }
-                }
-
-                if (Settings.shared.dynamicTheme) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Dynamic palette style",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                        )
-
-                        SettingsButtonGroup(
-                            options = ThemePaletteStyle.entries.toList(),
-                            selectedOption = Settings.shared.themePaletteStyle,
-                            onOptionSelected = { Settings.shared.themePaletteStyle = it },
-                            labelProvider = { style ->
-                                style.name
-                                    .lowercase()
-                                    .replace('_', ' ')
-                                    .split(' ')
-                                    .joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Floating search") },
+                            description = { Text("Opens search into a spotlight popup") },
+                            checked = Settings.shared.floatingSearch,
+                            onClick = { Settings.shared.floatingSearch = !Settings.shared.floatingSearch },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.floatingSearch) },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("System window frame") },
+                            description = { Text("Use the system window frame instead of custom decorations (requires restart)") },
+                            checked = Settings.shared.enableSystemWindowFrame,
+                            onClick = {
+                                Settings.shared.enableSystemWindowFrame = !Settings.shared.enableSystemWindowFrame
+                                UiState.restartRequested = true
                             },
-                        )
-                    }
-                }
-            }
-        }
-
-        SettingsSectionHeader(
-            title = "Typography",
-            icon = MetrolistIcons.Outlined.FormatAlignCenter,
-            colorScheme = colorScheme,
-            searchKeywords = listOf("font", "typography", "text", "system", "inter", "google", "maple"),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "App Font",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
-
-                SettingsButtonGroup(
-                    options = FontOption.entries.toList(),
-                    selectedOption = Settings.shared.appFont,
-                    onOptionSelected = { Settings.shared.appFont = it },
-                    labelProvider = { option ->
-                        when (option) {
-                            FontOption.SYSTEM -> "System Default"
-                            FontOption.INTER -> "Inter"
-                            FontOption.GOOGLE_SANS -> "Google Sans"
-                            FontOption.MAPLE_MONO -> "Maple Mono"
-                        }
-                    },
-                )
-            }
-        }
-
-        SettingsSectionHeader(
-            title = "Layouts",
-            icon = MetrolistIcons.Outlined.GridView,
-            colorScheme = colorScheme,
-            searchKeywords =
-                listOf(
-                    "layout",
-                    "canvas",
-                    "studio",
-                    "stage",
-                    "flow",
-                    "drawer",
-                    "sidebar",
-                    "gradient",
-                    "search",
-                    "window",
-                    "frame",
-                    "position",
-                ),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "App Layout",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
-
-                SettingsButtonGroup(
-                    options = listOf(AppLayout.EXPRESS, AppLayout.COMFORTABLE, AppLayout.FOCUSED, AppLayout.DYNAMIC),
-                    selectedOption = Settings.shared.appLayout,
-                    onOptionSelected = { Settings.shared.appLayout = it },
-                    labelProvider = { layout ->
-                        when (layout) {
-                            AppLayout.EXPRESS -> "Canvas"
-                            AppLayout.COMFORTABLE -> "Studio"
-                            AppLayout.FOCUSED -> "Stage"
-                            AppLayout.DYNAMIC -> "Flow"
-                        }
-                    },
-                )
-            }
-
-            SettingsToggle(
-                title = "Floating search",
-                subtitle = "Opens search into a spotlight popup",
-                checked = Settings.shared.floatingSearch,
-                onCheckedChange = { Settings.shared.floatingSearch = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "System window frame",
-                subtitle = "Use the system window frame instead of custom decorations (requires restart)",
-                checked = Settings.shared.enableSystemWindowFrame,
-                onCheckedChange = {
-                    Settings.shared.enableSystemWindowFrame = it
-                    UiState.restartRequested = true
-                },
-                colorScheme = colorScheme,
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.enableSystemWindowFrame) },
+                        ),
+                    ),
             )
         }
 
-        SettingsSectionHeader(
-            title = "Player",
-            icon = MetrolistIcons.Outlined.PlayArrow,
-            colorScheme = colorScheme,
-            searchKeywords =
-                listOf(
-                    "player",
-                    "panel",
-                    "card",
-                    "artist",
-                    "art",
-                    "crop",
-                    "slider",
-                    "track",
-                    "thickness",
-                    "background",
-                    "swap",
-                    "controls",
-                ),
-        ) {
-            SettingsToggle(
-                title = "Crop album art",
-                subtitle = "Crop album artwork to fit player interface",
-                checked = Settings.shared.cropAlbumArt,
-                onCheckedChange = { Settings.shared.cropAlbumArt = it },
+        item {
+            Material3SettingsGroup(
+                title = "Player",
                 colorScheme = colorScheme,
-            )
+                searchKeywords =
+                    listOf(
+                        "player",
+                        "panel",
+                        "card",
+                        "artist",
+                        "art",
+                        "crop",
+                        "slider",
+                        "track",
+                        "thickness",
+                        "background",
+                        "swap",
+                        "controls",
+                    ),
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text("Crop album art") },
+                            description = { Text("Crop album artwork to fit player interface") },
+                            checked = Settings.shared.cropAlbumArt,
+                            onClick = { Settings.shared.cropAlbumArt = !Settings.shared.cropAlbumArt },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.cropAlbumArt) },
+                        ),
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Slider style",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Slider style",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
+                                    val sliderStyles =
+                                        listOf(
+                                            SliderStyle.DEFAULT,
+                                            SliderStyle.WAVY,
+                                            SliderStyle.SLIM,
+                                            SliderStyle.SQUIGGLY,
+                                        )
+                                    val selectedSliderStyle =
+                                        when (Settings.shared.sliderStyle) {
+                                            SliderStyle.LINEAR -> SliderStyle.SLIM
+                                            SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
+                                            else -> Settings.shared.sliderStyle
+                                        }
+                                    SettingsButtonGroup(
+                                        options = sliderStyles,
+                                        selectedOption = selectedSliderStyle,
+                                        onOptionSelected = { style ->
+                                            Settings.shared.sliderStyle =
+                                                when (style) {
+                                                    SliderStyle.WAVY -> SliderStyle.LINEAR_WAVY
+                                                    SliderStyle.SLIM -> SliderStyle.LINEAR
+                                                    else -> style
+                                                }
+                                        },
+                                        labelProvider = { style ->
+                                            when (style) {
+                                                SliderStyle.DEFAULT -> "Default"
+                                                SliderStyle.WAVY -> "Wavy"
+                                                SliderStyle.SLIM -> "Slim"
+                                                SliderStyle.SQUIGGLY -> "Squiggly"
+                                                else -> style.name.lowercase().replaceFirstChar(Char::uppercase)
+                                            }
+                                        },
+                                    )
 
-                val sliderStyles = listOf(SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM, SliderStyle.SQUIGGLY)
-                val selectedSliderStyle =
-                    when (Settings.shared.sliderStyle) {
-                        SliderStyle.LINEAR -> SliderStyle.SLIM
-                        SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
-                        else -> Settings.shared.sliderStyle
-                    }
-                SettingsButtonGroup(
-                    options = sliderStyles,
-                    selectedOption = selectedSliderStyle,
-                    onOptionSelected = { style ->
-                        Settings.shared.sliderStyle =
-                            when (style) {
-                                SliderStyle.WAVY -> SliderStyle.LINEAR_WAVY
-                                SliderStyle.SLIM -> SliderStyle.LINEAR
-                                else -> style
-                            }
-                    },
-                    labelProvider = { style ->
-                        when (style) {
-                            SliderStyle.DEFAULT -> "Default"
-                            SliderStyle.WAVY -> "Wavy"
-                            SliderStyle.SLIM -> "Slim"
-                            SliderStyle.SQUIGGLY -> "Squiggly"
-                            else -> style.name.lowercase().replaceFirstChar(Char::uppercase)
-                        }
-                    },
-                )
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "Slider thickness: ${Settings.shared.sliderTrackThicknessDp.toInt()} dp",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                        Slider(
+                                            value = Settings.shared.sliderTrackThicknessDp.coerceIn(2f, 10f),
+                                            onValueChange = { Settings.shared.sliderTrackThicknessDp = it },
+                                            valueRange = 2f..10f,
+                                            steps = 7,
+                                        )
+                                    }
+                                }
+                            },
+                        ),
+                        Material3SettingsItem(
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Player background style",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Slider thickness: ${Settings.shared.sliderTrackThicknessDp.toInt()} dp",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurface,
-                    )
-                    Slider(
-                        value = Settings.shared.sliderTrackThicknessDp.coerceIn(2f, 10f),
-                        onValueChange = { Settings.shared.sliderTrackThicknessDp = it },
-                        valueRange = 2f..10f,
-                        steps = 7,
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Player background style",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                )
-
-                SettingsButtonGroup(
-                    options = PlayerBackgroundStyle.entries.toList(),
-                    selectedOption = Settings.shared.playerBackgroundStyle,
-                    onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
-                    labelProvider = { style ->
-                        when (style) {
-                            PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
-                            PlayerBackgroundStyle.SOLID -> "Solid"
-                            PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                            PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
-                            PlayerBackgroundStyle.LIQUID -> "Liquid"
-                        }
-                    },
-                )
-            }
-
-            SettingsToggle(
-                title = "Swap player buttons and song info",
-                subtitle = "Places the player controls in the middle and song info on the left",
-                checked = Settings.shared.swapPlayerControls,
-                onCheckedChange = { Settings.shared.swapPlayerControls = it },
-                colorScheme = colorScheme,
+                                    SettingsButtonGroup(
+                                        options = PlayerBackgroundStyle.entries.toList(),
+                                        selectedOption = Settings.shared.playerBackgroundStyle,
+                                        onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
+                                        labelProvider = { style ->
+                                            when (style) {
+                                                PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                                                PlayerBackgroundStyle.SOLID -> "Solid"
+                                                PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                                                PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                                                PlayerBackgroundStyle.LIQUID -> "Liquid"
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text("Swap player buttons and song info") },
+                            description = { Text("Places the player controls in the middle and song info on the left") },
+                            checked = Settings.shared.swapPlayerControls,
+                            onClick = { Settings.shared.swapPlayerControls = !Settings.shared.swapPlayerControls },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.swapPlayerControls) },
+                        ),
+                    ),
             )
         }
     }

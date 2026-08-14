@@ -761,7 +761,15 @@ fun ConnectedTopBarNavButtons(
                     action.icon,
                     contentDescription = action.contentDescription,
                     modifier = Modifier.size(iconSize),
-                    tint = if (action.enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                    tint =
+                        if (action.enabled) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                                .copy(
+                                    alpha = 0.38f,
+                                )
+                        },
                 )
             }
         }

@@ -88,7 +88,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         onDismiss = { UiState.showSettings = false },
         sections = sections,
         colorScheme = colorScheme,
-        searchLabel = "Search settings",
+        searchLabel = "Search",
         sectionVisible = { index ->
             SettingsSection.entries[index] != SettingsSection.DEVTOOLS || devtoolsUnlocked
         },

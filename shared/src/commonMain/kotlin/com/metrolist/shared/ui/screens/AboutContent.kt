@@ -153,6 +153,7 @@ object AboutContributors {
                 name = "applxcake",
                 role = AboutContributorRole.MACOS_DEVELOPMENT,
                 githubHandle = "applxcake",
+                sponsorUrl = "https://github.com/sponsors/applxcake",
                 avatarShape = AboutAvatarShape.PUFFY_DIAMOND,
             ),
             AboutContributor(

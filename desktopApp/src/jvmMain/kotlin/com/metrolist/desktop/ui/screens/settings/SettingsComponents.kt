@@ -126,13 +126,18 @@ fun SettingsToggle(
             checked = checked,
             enabled = enabled,
             onCheckedChange = null,
-            thumbContent = {
-                Icon(
-                    imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            },
+            thumbContent =
+                if (checked) {
+                    {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                        )
+                    }
+                } else {
+                    null
+                },
         )
     }
 }
@@ -337,9 +342,10 @@ fun SettingsLayout(content: @Composable ColumnScope.() -> Unit) {
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (isCompact) 16.dp else 48.dp)
                     .padding(
-                        horizontal = if (isCompact) 16.dp else 48.dp,
-                        vertical = if (isCompact) 16.dp else 24.dp,
+                        top = if (isCompact) 20.dp else 28.dp,
+                        bottom = if (isCompact) 20.dp else 28.dp,
                     ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
