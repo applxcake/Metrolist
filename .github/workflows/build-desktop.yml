@@ -80,8 +80,8 @@ jobs:
         shell: bash
         run: ./gradlew :shared:desktopTest --no-daemon
 
-  lint:
-    name: Desktop Kotlin checks
+  desktoplint:
+    name: Desktop lint
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
