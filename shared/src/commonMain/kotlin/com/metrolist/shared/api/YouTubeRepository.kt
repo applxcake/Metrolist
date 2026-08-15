@@ -3298,9 +3298,7 @@ class YouTubeRepository(
                             element.forEach(::collectNested)
                         }
 
-                        else -> {
-                            Unit
-                        }
+                        else -> {}
                     }
                 }
                 collectNested(response)
@@ -3599,9 +3597,7 @@ class YouTubeRepository(
                             element.forEach(::visit)
                         }
 
-                        else -> {
-                            Unit
-                        }
+                        else -> {}
                     }
                 }
                 visit(response)
