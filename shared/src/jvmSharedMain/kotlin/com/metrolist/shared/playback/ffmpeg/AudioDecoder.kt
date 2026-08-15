@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -9,6 +10,13 @@ import java.nio.ShortBuffer
 class AudioDecoder private constructor(
     val frameGrabber: FFmpegFrameGrabber,
 ) {
+    var wantVideo: Boolean = false
+        set(value) {
+            field = value
+            if (frameGrabber.started) {
+                frameGrabber.videoStream = if (value) -1 else -2
+            }
+        }
     constructor(
         path: String,
         headers: Map<String, String> = emptyMap(),
@@ -38,8 +46,9 @@ class AudioDecoder private constructor(
 
     init {
         try {
-            frameGrabber.videoStream = -2 // Disable video
+            frameGrabber.videoStream = if (wantVideo) -1 else -2
             frameGrabber.sampleFormat = AV_SAMPLE_FMT_S16
+            frameGrabber.pixelFormat = AV_PIX_FMT_RGBA
             frameGrabber.start()
         } catch (error: Throwable) {
             runCatching { frameGrabber.stop() }
@@ -53,27 +62,37 @@ class AudioDecoder private constructor(
 
     val duration = frameGrabber.getLengthInTime() / 1000
 
-    fun readPCMFrame(): ByteArray? {
-        val frame = frameGrabber.grabSamples() ?: return null
-        val samples = frame.samples ?: return null
-        if (samples.isEmpty()) return null
+    fun readFrame(videoEnabled: Boolean): Frame? {
+        return frameGrabber.grabFrame(true, videoEnabled, true, false, false)
+    }
 
-        return when (val buffer = samples[0]) {
-            is ShortBuffer -> {
-                val byteArray = ByteArray(buffer.remaining() * 2)
-                val resultByteBuffer = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
-                resultByteBuffer.asShortBuffer().put(buffer)
-                byteArray
+    fun readPCMFrame(videoListener: ((Frame) -> Unit)? = null): ByteArray? {
+        while (true) {
+            val frame = readFrame(videoListener != null) ?: return null
+            if (frame.image != null) {
+                videoListener?.invoke(frame)
             }
 
-            is ByteBuffer -> {
-                val byteArray = ByteArray(buffer.remaining())
-                buffer.get(byteArray)
-                byteArray
-            }
+            val samples = frame.samples ?: continue
+            if (samples.isEmpty()) continue
 
-            else -> {
-                null
+            return when (val buffer = samples[0]) {
+                is ShortBuffer -> {
+                    val byteArray = ByteArray(buffer.remaining() * 2)
+                    val resultByteBuffer = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
+                    resultByteBuffer.asShortBuffer().put(buffer)
+                    byteArray
+                }
+
+                is ByteBuffer -> {
+                    val byteArray = ByteArray(buffer.remaining())
+                    buffer.get(byteArray)
+                    byteArray
+                }
+
+                else -> {
+                    null
+                }
             }
         }
     }

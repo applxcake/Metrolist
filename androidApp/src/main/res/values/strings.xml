@@ -295,6 +295,7 @@
     <string name="hidden_playlists_count">Hidden: %d</string>
     <string name="hidden_playlists_empty">No hidden library items</string>
     <string name="hidden_playlists_empty_desc">Items you hide from the Library screen will appear here.</string>
+    <string name="library_settings_title">Library Settings</string>
     <string name="hide_from_library">Hide from library</string>
     <string name="hide_explicit">Hide explicit content</string>
     <string name="hide_explicit_desc">Hide explicit songs from browsing, search, and playback.</string>

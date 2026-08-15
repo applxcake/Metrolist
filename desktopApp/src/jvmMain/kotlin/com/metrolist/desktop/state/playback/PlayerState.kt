@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import com.metrolist.desktop.playback.PlaybackErrorContext
 import com.metrolist.desktop.playback.PlaybackErrorReporter
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
@@ -252,7 +252,7 @@ object PlayerState {
                 isVideoResolving = true
                 val wasPlaying = isPlaying
                 try {
-                    val resource = player.currentPlaybackResource
+                    val resource = player.currentPlaybackResource.value
                     if (resource == null) {
                         // Cached playback is resolving resource asynchronously, wait for it
                         return@launch
@@ -366,7 +366,7 @@ object PlayerState {
         scope.launch {
             player.loadFailure.collectLatest { failure ->
                 if (failure != null) {
-                    val resource = player.currentPlaybackResource
+                    val resource = player.currentPlaybackResource.value
                     PlaybackErrorReporter.report(
                         failure = failure,
                         context =
@@ -432,7 +432,7 @@ object PlayerState {
                     streamRetryCount[videoId] = retries + 1
                     println("[PlayerState] Stream error; retrying ($retries/$MAX_STREAM_RETRIES)")
 
-                    val currentResource = player.currentPlaybackResource
+                    val currentResource = player.currentPlaybackResource.value
                     PlaybackEventLog.warn(
                         PlaybackEventKind.RECOVERY,
                         "Stream error for $videoId; retrying ${retries + 1}/$MAX_STREAM_RETRIES. ${PlaybackErrorMessages.describe(
@@ -581,7 +581,7 @@ object PlayerState {
                         playerErrorMessage = "Failed to resolve stream after expiry"
                     }
                 } else {
-                    val currentResource = player.currentPlaybackResource
+                    val currentResource = player.currentPlaybackResource.value
                     PlaybackErrorReporter.report(
                         failure = failure,
                         context =
@@ -665,7 +665,7 @@ object PlayerState {
 
                     PlaybackErrorReporter.setActivePlayback(
                         song = it,
-                        resource = player.currentPlaybackResource?.takeIf { resource -> resource.videoId == it.id },
+                        resource = player.currentPlaybackResource.value?.takeIf { resource -> resource.videoId == it.id },
                     )
                 } ?: run {
                     isVideoAvailable = false
@@ -814,7 +814,7 @@ object PlayerState {
             }.collectLatest { (playing, song) ->
                 scrobbleManager.onPlayerStateChanged(playing, song)
                 if (playing && song != null) {
-                    player.currentPlaybackResource
+                    player.currentPlaybackResource.value
                         ?.takeIf { it.videoId == song.id }
                         ?.let { scheduleAutomaticCache(song, it) }
                 } else {
@@ -1129,7 +1129,7 @@ object PlayerState {
         crossfadeJob =
             scope.launch {
                 crossfadeOriginalSong = player.currentSong.value
-                crossfadeOriginalResource = player.currentPlaybackResource
+                crossfadeOriginalResource = player.currentPlaybackResource.value
                 crossfadeOriginalPlaybackInstanceId = player.currentPlaybackInstanceId
                 isCrossfading = true
                 player.isCrossfading = true
@@ -1350,12 +1350,12 @@ object PlayerState {
             PlaybackEventKind.RESOLVE,
             PlaybackErrorMessages.describe(error),
             videoId = currentTrack?.id,
-            clientName = player.currentPlaybackResource?.clientName,
-            profileId = player.currentPlaybackResource?.profileId,
+            clientName = player.currentPlaybackResource.value?.clientName,
+            profileId = player.currentPlaybackResource.value?.profileId,
             details =
                 buildMap {
                     currentTrack?.let { putAll(it.toPlaybackLogDetails()) }
-                    player.currentPlaybackResource?.let { putAll(it.toPlaybackLogDetails()) }
+                    player.currentPlaybackResource.value?.let { putAll(it.toPlaybackLogDetails()) }
                 },
             error = error,
         )
@@ -1602,7 +1602,7 @@ object PlayerState {
             if (isCurrentPlaybackTransition(generation) && currentTrack?.id == song.id) {
                 if (resource != null && resource.hasVideo) {
                     val wasVideoAvailable = isVideoAvailable
-                    val oldUrl = player.currentPlaybackResource?.videoUrl
+                    val oldUrl = player.currentPlaybackResource.value?.videoUrl
                     player.attachPlaybackResource(resource)
                     isVideoAvailable = true
                     startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
@@ -2165,7 +2165,7 @@ object PlayerState {
     fun resetPlaybackTracking(songId: String) {
         currentPlaybackSongId = songId
         currentPlaybackTrackingUrl =
-            player.currentPlaybackResource
+            player.currentPlaybackResource.value
                 ?.takeIf { it.videoId == songId }
                 ?.playbackTrackingUrl
         currentPlaybackTrackingSession =

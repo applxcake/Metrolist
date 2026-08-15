@@ -218,7 +218,8 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var default_layout: AVChannelLayout? = null
 
     @Volatile
-    private var started = false
+    internal var started = false
+        private set
 
     protected var _frameNumber = 0
     protected var _timestamp = 0L

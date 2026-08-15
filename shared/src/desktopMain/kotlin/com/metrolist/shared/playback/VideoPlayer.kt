@@ -110,15 +110,7 @@ class VideoPlayer(
                 return false
             }
             if (g.hasAudio()) {
-                val audioFormat =
-                    AudioFormat(
-                        g.sampleRate.toFloat(),
-                        16,
-                        g.audioChannels,
-                        true,
-                        false,
-                    )
-                audioRenderer = AudioRenderer(audioFormat).also { it.setVolume(volume) }
+                audioRenderer = AudioRenderer(g.sampleRate, g.audioChannels).also { it.setVolume(volume) }
             }
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight

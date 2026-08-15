@@ -50,6 +50,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -116,6 +119,9 @@ class InnerTube(
     )
 
     private val session = AtomicReference(SessionSnapshot())
+    private val _sessionFlow = MutableStateFlow(session.load())
+    internal val sessionFlow: StateFlow<SessionSnapshot> = _sessionFlow.asStateFlow()
+
     private val visitorDataFetchMutex = Mutex()
     private val visitorDataScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var visitorDataFlight: VisitorDataFlight? = null
@@ -193,6 +199,7 @@ class InnerTube(
         if (updated == expected) return session.load() == expected
         val versioned = updated.copy(generation = expected.generation + 1)
         if (!session.compareAndSet(expected, versioned)) return false
+        _sessionFlow.value = versioned
         cancelStaleSessionRequests(versioned.generation)
         return true
     }

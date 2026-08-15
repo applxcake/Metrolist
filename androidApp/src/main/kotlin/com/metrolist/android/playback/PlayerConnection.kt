@@ -8,6 +8,7 @@ import android.os.IBinder
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -78,8 +79,8 @@ class PlayerConnection(
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
 
-    private val _isVideoViewerVisible = MutableStateFlow(false)
-    val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
+    private val _videoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
+    val isVideoViewerVisible: StateFlow<Boolean> = _videoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
@@ -305,11 +306,14 @@ class PlayerConnection(
     }
 
     fun setVideoViewerActive(active: Boolean) {
-        _isVideoViewerVisible.value = active
+        Settings.shared.videoViewerVisible = active
+        _videoViewerVisible.value = active
     }
 
     fun toggleVideoViewer() {
-        _isVideoViewerVisible.value = !_isVideoViewerVisible.value
+        val next = !Settings.shared.videoViewerVisible
+        Settings.shared.videoViewerVisible = next
+        _videoViewerVisible.value = next
     }
 
     fun changeMusicVideoResolution(quality: com.metrolist.shared.settings.MusicVideoQuality) {

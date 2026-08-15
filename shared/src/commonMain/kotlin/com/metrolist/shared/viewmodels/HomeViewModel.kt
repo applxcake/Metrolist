@@ -190,6 +190,21 @@ class HomeViewModel(
         }
 
         scope.launch {
+            GlobalYouTube.innerTube.sessionFlow
+                .map { it.cookie }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    val selectedChip = _uiState.value.selectedChip
+                    loadHomeData(
+                        params = selectedChip?.params,
+                        browseId = selectedChip?.browseId ?: "FEmusic_home",
+                        isRefresh = true,
+                    )
+                }
+        }
+
+        scope.launch {
             GlobalYouTube.regionApplied
                 .map { "${it.hl}:${it.gl}" }
                 .distinctUntilChanged()

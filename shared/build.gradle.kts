@@ -94,7 +94,7 @@ kotlin {
                     implementation(project(":listenTogetherProto"))
                     implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
-                    implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13")
+                    api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
         getByName("androidMain") {

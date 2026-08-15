@@ -1,8 +1,8 @@
 package com.metrolist.desktop.playback
 
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.playback.DesktopPlaybackFailure
 import com.metrolist.shared.playback.PlaybackErrorContext
+import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -74,7 +74,7 @@ internal object PlaybackErrorReporter {
     }
 
     fun report(
-        failure: DesktopPlaybackFailure,
+        failure: PlaybackFailure,
         context: PlaybackErrorContext,
     ) {
         if (context.recovered == true) return

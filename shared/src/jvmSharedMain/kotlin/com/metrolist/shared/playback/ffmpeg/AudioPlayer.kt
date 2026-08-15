@@ -38,6 +38,13 @@ class AudioPlayer(
     private var currentVolume = 1.0f
     private val playbackFailed = AtomicBoolean(false)
 
+    var videoFrameListener: ((Frame) -> Unit)? = null
+    var videoEnabled = false
+        set(value) {
+            field = value
+            decoder?.wantVideo = value
+        }
+
     @Volatile
     private var lastPrepareFailure: Throwable? = null
 
@@ -128,11 +135,13 @@ class AudioPlayer(
                     val reachedEnd =
                         playDecodedFrames(
                             isRunning = { isRunning && decoder === d },
-                            readFrame = readFrame@{
+                            readFrame = {
                                 while (isRunning && decoder === d && (isSeeking || isPaused)) {
                                     Thread.sleep(10)
                                 }
-                                if (isRunning && decoder === d) d.readPCMFrame() else null
+                                if (isRunning && decoder === d) {
+                                    d.readPCMFrame(videoFrameListener)
+                                } else null
                             },
                             writeFrame = { frame ->
                                 var pushed = false

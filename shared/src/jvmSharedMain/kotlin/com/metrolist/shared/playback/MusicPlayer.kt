@@ -5,6 +5,7 @@ import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
+import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
@@ -48,6 +49,22 @@ actual class MusicPlayer actual constructor() {
 
     private var nextPlaybackInstanceId = 0L
     private var currentVolume = 1f
+
+    actual var videoFrameListener: ((Any) -> Unit)? = null
+        @Suppress("UNCHECKED_CAST")
+        set(value) {
+            field = value
+            val listener = value as? ((Frame) -> Unit)
+            audioPlayer.videoFrameListener = listener
+            nextPlayer?.videoFrameListener = listener
+        }
+
+    actual var videoEnabled = false
+        set(value) {
+            field = value
+            audioPlayer.videoEnabled = value
+            nextPlayer?.videoEnabled = value
+        }
 
     @Volatile
     private var reportedNextPlayerFailure = false
@@ -296,7 +313,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun addToQueue(song: SongItem, playNext: Boolean) {
-        queue.addToQueue(song, playNext)
+        if (playNext) queue.playNext(song) else queue.addToQueue(song)
     }
 
     actual fun removeQueueItem(index: Int) {
@@ -332,7 +349,10 @@ actual class MusicPlayer actual constructor() {
         cancelNext()
         return try {
             val player =
-                createAudioPlayer()
+                createAudioPlayer().also {
+                    it.videoEnabled = videoEnabled
+                    it.videoFrameListener = videoFrameListener
+                }
             synchronized(playerLock) {
                 nextPlayer = player
                 nextVideoId = resource.videoId
@@ -521,7 +541,11 @@ actual class MusicPlayer actual constructor() {
     private fun replacePrimaryPlayer(videoId: String): Pair<AudioPlayer, Long> =
         synchronized(playerLock) {
             audioPlayer.close()
-            audioPlayer = createAudioPlayer().also { it.setVolume(currentVolume) }
+            audioPlayer = createAudioPlayer().also {
+                it.setVolume(currentVolume)
+                it.videoEnabled = videoEnabled
+                it.videoFrameListener = videoFrameListener
+            }
             currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
             primaryVideoId = videoId
             audioPlayer to currentPlaybackInstanceId

@@ -13,6 +13,7 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
@@ -125,6 +126,7 @@ class Settings(
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
+    var videoViewerVisible by preference(VideoViewerVisibleKey.name, false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey.name, false)
 
     var miniplayerFocusMode by preference(false)

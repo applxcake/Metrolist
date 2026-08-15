@@ -1,19 +1,17 @@
 package com.metrolist.android.ui.components
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,17 +29,16 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,23 +48,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.metrolist.android.LocalSharedTransitionScope
-import com.metrolist.android.LocalSideMenuVisibilityScope
+import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.screens.settings.SettingsSubScreenGroup
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.viewmodels.FriendsViewModel
@@ -82,11 +75,9 @@ import com.metrolist.shared.viewmodels.FRIENDS_REFRESH_INTERVAL_MS
 import com.metrolist.shared.viewmodels.FriendEntry
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SideMenu(
-    progress: Float,
-    isOpen: Boolean,
+fun AccountMenu(
     onClose: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
@@ -109,98 +100,54 @@ fun SideMenu(
 
     val friendsViewModel: FriendsViewModel = koinViewModel()
     val friendsState by friendsViewModel.uiState.collectAsState()
-    // Re-assert the interval on every open/close AND foreground transition, so a
-    // background/foreground cycle with the menu open keeps the fast refresh rate.
-    LifecycleStartEffect(isOpen) {
-        val interval =
-            if (isOpen) {
-                FRIENDS_REFRESH_INTERVAL_MS
-            } else {
-                FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
-            }
-        friendsViewModel.startPolling(interval)
-        onStopOrDispose { }
+
+    // Always poll at high rate when the menu is active
+    LifecycleStartEffect(Unit) {
+        friendsViewModel.startPolling(FRIENDS_REFRESH_INTERVAL_MS)
+        onStopOrDispose {
+            friendsViewModel.startPolling(FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS)
+        }
     }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var horizontalSwipe by remember(isOpen) { mutableFloatStateOf(0f) }
-    val swipeDismissThreshold = with(LocalDensity.current) { 72.dp.toPx() }
-    val layoutDirection = LocalLayoutDirection.current
-    val morphAvatar = isOpen
-    val scrimColor = if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainerLow
     val showWelcome = remember { !Settings.shared.sideMenuWelcomeSeen }
     val initialFocusRequester = remember { FocusRequester() }
     var selectedFriend by remember { mutableStateOf<FriendEntry?>(null) }
     var showListeningActivitySheet by remember { mutableStateOf(false) }
 
-    RequestTvFocus(initialFocusRequester, isOpen, isLoggedIn)
+    RequestTvFocus(initialFocusRequester, true, isLoggedIn)
 
     LaunchedEffect(Unit) {
         Settings.shared.sideMenuWelcomeSeen = true
     }
 
     Column(
-        modifier =
-            modifier
-                .fillMaxHeight()
-                .background(scrimColor)
-                .pointerInput(isOpen, swipeDismissThreshold) {
-                    if (isOpen) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { horizontalSwipe = 0f },
-                            onDragCancel = { horizontalSwipe = 0f },
-                            onDragEnd = {
-                                if (horizontalSwipe >= swipeDismissThreshold) onClose()
-                                horizontalSwipe = 0f
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                val outwardDrag = if (layoutDirection == LayoutDirection.Ltr) dragAmount else -dragAmount
-                                horizontalSwipe = (horizontalSwipe + outwardDrag).coerceAtLeast(0f)
-                                change.consume()
-                            },
-                        )
-                    }
-                }.verticalScroll(rememberScrollState())
-                .focusGroup()
-                .graphicsLayer { alpha = progress }
-                .padding(top = 64.dp, bottom = 28.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 28.dp),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                val sharedScope = LocalSharedTransitionScope.current
-                val menuVisibilityScope = LocalSideMenuVisibilityScope.current
-                val avatarSharedModifier =
-                    if (sharedScope != null && menuVisibilityScope != null && morphAvatar) {
-                        with(sharedScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState(key = "profileAvatar"),
-                                animatedVisibilityScope = menuVisibilityScope,
-                                boundsTransform = { _, _ -> tween(durationMillis = 350) },
-                            )
-                        }
-                    } else {
-                        Modifier
-                    }
                 Box(modifier = Modifier.size(width = 104.dp, height = 88.dp)) {
                     Box(
-                        modifier =
-                            avatarSharedModifier
-                                .align(Alignment.Center)
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
-                                .clickable {
-                                    if (!isLoggedIn) {
-                                        onClose()
-                                        onNavigateToLogin()
-                                    }
-                                },
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
+                            .clickable {
+                                if (!isLoggedIn) {
+                                    onClose()
+                                    onNavigateToLogin()
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isLoggedIn && accountImageUrl.isNotEmpty()) {
@@ -224,11 +171,10 @@ fun SideMenu(
                                 onClose()
                                 onNavigateToSwitchChannel()
                             },
-                            modifier =
-                                Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .size(40.dp)
-                                    .tvFocusHighlight(CircleShape),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(40.dp)
+                                .tvFocusHighlight(CircleShape),
                         ) {
                             Icon(
                                 MetrolistIcons.Rounded.Shuffle,
@@ -241,11 +187,10 @@ fun SideMenu(
                 if (isLoggedIn) {
                     IconButton(
                         onClick = { showLogoutDialog = true },
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .focusRequester(initialFocusRequester)
-                                .tvFocusHighlight(CircleShape),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .focusRequester(initialFocusRequester)
+                            .tvFocusHighlight(CircleShape),
                     ) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Outlined.Logout,
@@ -334,85 +279,72 @@ fun SideMenu(
         }
 
         if (isLoggedIn) {
-            Spacer(Modifier.height(MdSpacing.xs))
-            SectionLabel(stringResource(R.string.account))
-            SideMenuItem(
-                icon = MetrolistIconsBrand.Token,
-                iconTint = palette.onSurfaceVariant,
-                label = stringResource(R.string.token_login_title),
-                onClick = {
-                    onClose()
-                    onNavigateToTokenLogin()
-                },
-            )
-            Spacer(Modifier.height(MdSpacing.xs))
-            HorizontalDivider(
-                color = palette.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = MdSpacing.md),
-            )
-            Spacer(Modifier.height(MdSpacing.xs))
-        } else {
-            Spacer(Modifier.height(MdSpacing.sm))
-            HorizontalDivider(
-                color = palette.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = MdSpacing.md),
-            )
-            Spacer(Modifier.height(MdSpacing.xs))
+            SettingsSubScreenGroup(
+                title = stringResource(R.string.account),
+            ) {
+                AccountMenuItem(
+                    icon = MetrolistIconsBrand.Token,
+                    label = stringResource(R.string.token_login_title),
+                    isFirst = true,
+                    isLast = true,
+                    onClick = {
+                        onClose()
+                        onNavigateToTokenLogin()
+                    },
+                )
+            }
         }
-        SectionLabel(stringResource(R.string.side_menu_section_app))
-        SideMenuItem(
-            icon = MetrolistIcons.Filled.History,
-            iconTint = palette.onSurfaceVariant,
-            label = stringResource(R.string.history),
-            pinnableId = PinnableAppItem.HISTORY.id,
-            onClick = {
-                onClose()
-                onNavigateToHistory()
-            },
-        )
-        SideMenuItem(
-            icon = MetrolistIcons.Filled.BarChart4Bars,
-            iconTint = palette.onSurfaceVariant,
-            label = stringResource(R.string.statistics),
-            pinnableId = PinnableAppItem.STATISTICS.id,
-            onClick = {
-                onClose()
-                onNavigateToStatistics()
-            },
-        )
-        SideMenuItem(
-            icon = MetrolistIcons.Outlined.Extension,
-            iconTint = palette.onSurfaceVariant,
-            label = stringResource(R.string.integrations),
-            pinnableId = PinnableAppItem.INTEGRATIONS.id,
-            onClick = {
-                onClose()
-                onNavigateToIntegrations()
-            },
-        )
-        SideMenuItem(
-            icon = MetrolistIcons.Outlined.Settings,
-            iconTint = palette.onSurfaceVariant,
-            label = stringResource(R.string.settings),
-            pinnableId = PinnableAppItem.SETTINGS.id,
-            onClick = {
-                onClose()
-                onNavigateToSettings()
-            },
-        )
-        Spacer(Modifier.height(MdSpacing.xs))
-        HorizontalDivider(
-            color = palette.outlineVariant.copy(alpha = 0.5f),
-            modifier = Modifier.padding(horizontal = MdSpacing.md),
-        )
-        Spacer(Modifier.height(MdSpacing.xs))
-        if (Settings.shared.lastFmShowFriends) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.side_menu_section_app),
+        ) {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                AccountMenuItem(
+                    icon = MetrolistIcons.Filled.History,
+                    label = stringResource(R.string.history),
+                    pinnableId = PinnableAppItem.HISTORY.id,
+                    isFirst = true,
+                    onClick = {
+                        onClose()
+                        onNavigateToHistory()
+                    },
+                )
+                AccountMenuItem(
+                    icon = MetrolistIcons.Filled.BarChart4Bars,
+                    label = stringResource(R.string.statistics),
+                    pinnableId = PinnableAppItem.STATISTICS.id,
+                    onClick = {
+                        onClose()
+                        onNavigateToStatistics()
+                    },
+                )
+                AccountMenuItem(
+                    icon = MetrolistIcons.Outlined.Extension,
+                    label = stringResource(R.string.integrations),
+                    pinnableId = PinnableAppItem.INTEGRATIONS.id,
+                    onClick = {
+                        onClose()
+                        onNavigateToIntegrations()
+                    },
+                )
+                AccountMenuItem(
+                    icon = MetrolistIcons.Outlined.Settings,
+                    label = stringResource(R.string.settings),
+                    pinnableId = PinnableAppItem.SETTINGS.id,
+                    isLast = true,
+                    onClick = {
+                        onClose()
+                        onNavigateToSettings()
+                    },
+                )
+            }
+        }
+        if (Settings.shared.lastFmShowFriends && friendsState.isEnabled) {
             FriendActivitySection(
                 friends = friendsState.friends,
                 isEnabled = friendsState.isEnabled,
                 isLoading = friendsState.isLoading,
                 error = friendsState.error,
-                isVisible = isOpen,
+                isVisible = true,
                 onFriendClick = { friend ->
                     if (friend.isSelf) {
                         showListeningActivitySheet = true
@@ -456,7 +388,7 @@ fun SideMenu(
             onPlaySong = { song ->
                 selectedFriend = null
                 onClose()
-                playerConnection?.playSong(song, "")
+                playerConnection?.playQueue(listOf(song), finite = true)
             },
         )
     }
@@ -469,25 +401,15 @@ fun SideMenu(
     }
 }
 
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 28.dp, bottom = 6.dp, top = 4.dp),
-    )
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SideMenuItem(
+private fun AccountMenuItem(
     icon: ImageVector,
-    iconTint: Color,
     label: String,
     pinnableId: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    isFirst: Boolean = false,
+    isLast: Boolean = false,
     onClick: () -> Unit,
 ) {
     var showPinMenu by remember { mutableStateOf(false) }
@@ -499,34 +421,103 @@ private fun SideMenuItem(
             stringResource(R.string.side_menu_pin_to_app_bar)
         }
 
-    Box {
+    val cornerRadius = 20.dp
+    val reducedRadius = 5.dp
+
+    val shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) cornerRadius else reducedRadius,
+            topEnd = if (isFirst) cornerRadius else reducedRadius,
+            bottomStart = if (isLast) cornerRadius else reducedRadius,
+            bottomEnd = if (isLast) cornerRadius else reducedRadius,
+        )
+
+    val showIconContainer = LocalShowIconContainer.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val backgroundColor by animateColorAsState(
+        targetValue =
+            if (isPressed) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+        label = "backgroundColor",
+    )
+
+    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .tvFocusHighlight(RoundedCornerShape(percent = 50))
-                    .clip(RoundedCornerShape(percent = 50))
+                    .background(
+                        color = backgroundColor,
+                        shape = shape,
+                    ).tvFocusHighlight(shape)
+                    .clip(shape)
                     .then(
                         if (pinnableId != null) {
                             Modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
                                 onClick = onClick,
                                 onLongClick = { showPinMenu = true },
                             )
                         } else {
-                            Modifier.clickable(onClick = onClick)
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = onClick,
+                            )
                         },
-                    ).heightIn(min = 52.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ).heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
+            if (showIconContainer) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = CircleShape,
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
             Spacer(Modifier.width(16.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
+                style =
+                    MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.W500,
+                        fontSize = 16.sp,
+                        lineHeight = 24.sp,
+                        letterSpacing = 0.15.sp,
+                    ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

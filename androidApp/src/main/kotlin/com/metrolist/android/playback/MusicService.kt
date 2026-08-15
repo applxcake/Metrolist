@@ -43,6 +43,7 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.settings.BlockedContent
@@ -172,8 +173,28 @@ class MusicService : MediaLibraryService(), KoinComponent {
         restorePersistedPlayback()
         startPlaybackPersistence()
         startWidgetUpdates()
+        observeSettingsChanges()
 
         Timber.tag(TAG).d("MusicService created with shared engine")
+    }
+
+    private fun observeSettingsChanges() {
+        serviceScope.launch {
+            snapshotFlow { Settings.shared.videoViewerVisible }
+                .collectLatest { wantVideo ->
+                    val currentSong = player.currentSong.value ?: return@collectLatest
+                    val currentResource = player.currentPlaybackResource.value ?: return@collectLatest
+
+                    if (currentSong.isVideoSong && (currentResource.videoUrl != null) != wantVideo) {
+                        val position = player.currentPosition.value
+                        val result = withQueueLoading { fetchPlaybackResource(currentSong.id) }
+                        if (result.resource != null) {
+                            player.play(currentSong, result.resource)
+                            player.seekTo(position)
+                        }
+                    }
+                }
+        }
     }
 
     private fun setupNotificationChannel() {
@@ -477,7 +498,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
             try {
                 val resource = GlobalYouTubeRepository.streamResolver?.resolve(
                     videoId,
-                    ContentHints(wantVideo = false),
+                    ContentHints(wantVideo = Settings.shared.videoViewerVisible),
                     com.metrolist.shared.youtube.playback.AudioQuality.AUTO
                 )
                 PlaybackFetchResult(resource = resource)

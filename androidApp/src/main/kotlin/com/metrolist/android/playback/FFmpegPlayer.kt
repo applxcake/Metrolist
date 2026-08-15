@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Looper
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -18,11 +20,13 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.playback.ffmpeg.Frame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.nio.ByteBuffer
 
 /**
  * A Media3 Player implementation that wraps our custom FFmpeg-based MusicPlayer.
@@ -32,6 +36,10 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val listeners = mutableListOf<Player.Listener>()
+
+    private var videoSurface: Surface? = null
+    private var videoBitmap: Bitmap? = null
+    private val drawRect = Rect()
 
     init {
         scope.launch {
@@ -43,6 +51,60 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
         scope.launch {
             musicPlayer.currentSong.collectLatest { song ->
                 listeners.forEach { it.onMediaItemTransition(getCurrentMediaItem(), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+            }
+        }
+        
+        musicPlayer.videoFrameListener = videoFrame@{ anyFrame: Any ->
+            val frame = anyFrame as? Frame ?: return@videoFrame
+            val surface = videoSurface ?: return@videoFrame
+            val buffer = frame.image?.get(0) as? ByteBuffer ?: return@videoFrame
+
+            val width = frame.imageWidth
+            val height = frame.imageHeight
+            if (width <= 0 || height <= 0) return@videoFrame
+
+            if (videoBitmap?.width != width || videoBitmap?.height != height) {
+                videoBitmap?.recycle()
+                videoBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val size = VideoSize(width, height)
+                listeners.forEach { it.onVideoSizeChanged(size) }
+            }
+
+            val bitmap = videoBitmap ?: return@videoFrame
+            buffer.rewind()
+            bitmap.copyPixelsFromBuffer(buffer)
+
+            try {
+                val canvas = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    surface.lockHardwareCanvas()
+                } else {
+                    surface.lockCanvas(null)
+                } ?: return@videoFrame
+                
+                // Maintain aspect ratio
+                val canvasWidth = canvas.width.toFloat()
+                val canvasHeight = canvas.height.toFloat()
+                val bitmapWidth = width.toFloat()
+                val bitmapHeight = height.toFloat()
+                
+                val canvasAspect = canvasWidth / canvasHeight
+                val bitmapAspect = bitmapWidth / bitmapHeight
+                
+                if (bitmapAspect > canvasAspect) {
+                    val h = canvasWidth / bitmapAspect
+                    val y = (canvasHeight - h) / 2
+                    drawRect.set(0, y.toInt(), canvasWidth.toInt(), (y + h).toInt())
+                } else {
+                    val w = canvasHeight * bitmapAspect
+                    val x = (canvasWidth - w) / 2
+                    drawRect.set(x.toInt(), 0, (x + w).toInt(), canvasHeight.toInt())
+                }
+
+                canvas.drawColor(android.graphics.Color.BLACK)
+                canvas.drawBitmap(bitmap, null, drawRect, null)
+                surface.unlockCanvasAndPost(canvas)
+            } catch (e: Exception) {
+                // Surface might be destroyed
             }
         }
     }
@@ -132,14 +194,38 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
     override fun setDeviceVolume(volume: Int, flags: Int) {}
     override fun setDeviceMuted(muted: Boolean, flags: Int) {}
     override fun getAudioAttributes(): AudioAttributes = AudioAttributes.DEFAULT
-    override fun getVideoSize(): VideoSize = VideoSize.UNKNOWN
-    override fun setVideoSurface(surface: Surface?) {}
-    override fun setVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {}
-    override fun clearVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {}
-    override fun setVideoSurfaceView(surfaceView: SurfaceView?) {}
-    override fun clearVideoSurfaceView(surfaceView: SurfaceView?) {}
-    override fun setVideoTextureView(textureView: TextureView?) {}
-    override fun clearVideoTextureView(textureView: TextureView?) {}
+    override fun getVideoSize(): VideoSize {
+        val bitmap = videoBitmap
+        return if (bitmap != null) VideoSize(bitmap.width, bitmap.height) else VideoSize.UNKNOWN
+    }
+    override fun setVideoSurface(surface: Surface?) {
+        this.videoSurface = surface
+        musicPlayer.videoEnabled = surface != null
+    }
+    override fun setVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
+        setVideoSurface(surfaceHolder?.surface)
+    }
+    override fun clearVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
+        if (videoSurface === surfaceHolder?.surface) {
+            setVideoSurface(null)
+        }
+    }
+    override fun setVideoSurfaceView(surfaceView: SurfaceView?) {
+        setVideoSurfaceHolder(surfaceView?.holder)
+    }
+    override fun clearVideoSurfaceView(surfaceView: SurfaceView?) {
+        clearVideoSurfaceHolder(surfaceView?.holder)
+    }
+    override fun setVideoTextureView(textureView: TextureView?) {
+        if (textureView != null) {
+            setVideoSurface(Surface(textureView.surfaceTexture))
+        } else {
+            setVideoSurface(null)
+        }
+    }
+    override fun clearVideoTextureView(textureView: TextureView?) {
+        setVideoSurface(null)
+    }
     override fun getCurrentPeriodIndex(): Int = 0
     override fun getNextMediaItemIndex(): Int = -1
     override fun getPreviousMediaItemIndex(): Int = -1
@@ -156,8 +242,14 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
         musicPlayer.setVolume((volume * 100).toInt())
     }
     override fun getVolume(): Float = 1.0f
-    override fun clearVideoSurface() {}
-    override fun clearVideoSurface(surface: Surface?) {}
+    override fun clearVideoSurface() {
+        setVideoSurface(null)
+    }
+    override fun clearVideoSurface(surface: Surface?) {
+        if (videoSurface === surface) {
+            setVideoSurface(null)
+        }
+    }
     override fun getAvailableCommands(): Player.Commands = Player.Commands.EMPTY
     override fun isCommandAvailable(command: Int): Boolean = false
     override fun getBufferedPercentage(): Int = 0

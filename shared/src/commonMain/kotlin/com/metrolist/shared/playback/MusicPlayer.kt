@@ -66,4 +66,7 @@ expect class MusicPlayer() {
     val currentPlaybackResource: StateFlow<PlaybackResource?>
     val onEOF: SharedFlow<Unit>
     val loadError: StateFlow<String?>
+
+    var videoEnabled: Boolean
+    var videoFrameListener: ((Any) -> Unit)?
 }
