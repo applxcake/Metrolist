@@ -4,12 +4,23 @@
  */
 
 package com.metrolist.desktop.ui.screens
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,6 +42,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.ChipsRow
+import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -41,9 +53,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.HomeContentText
+import com.metrolist.shared.ui.screens.HomeShelf
+import com.metrolist.shared.ui.screens.HomeShelfStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -103,6 +119,26 @@ fun HomeScreen(colorScheme: ColorScheme) {
         listState = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
+        shelfContent = { shelf ->
+            when (shelf.style) {
+                HomeShelfStyle.CAROUSEL,
+                HomeShelfStyle.ALBUM_CAROUSEL,
+                HomeShelfStyle.SIMILAR_TO,
+                -> {
+                    DesktopCarouselShelf(
+                        shelf = shelf,
+                        colorScheme = colorScheme,
+                        onItemClick = { item -> openHomeItem(item, emptyList()) },
+                        onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
+                    )
+                    true
+                }
+
+                else -> {
+                    false
+                }
+            }
+        },
         header = {
             if (uiState.chips.isNotEmpty()) {
                 item(key = "chips") {
@@ -115,6 +151,60 @@ fun HomeScreen(colorScheme: ColorScheme) {
             }
         },
     )
+}
+
+@Composable
+private fun DesktopCarouselShelf(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    onItemClick: (YTItem) -> Unit,
+    onNavigateToBrowse: (String, String?, String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val visibleItemCount = remember { 4 }
+
+    Column(Modifier.fillMaxWidth()) {
+        NavigationTitleWithCarousel(
+            title = shelf.title,
+            onClick =
+                shelf.browseId?.let { browseId ->
+                    { onNavigateToBrowse(browseId, shelf.params, shelf.title) }
+                },
+            onPrevious = {
+                scope.launch {
+                    listState.animateScrollToItem(
+                        (listState.firstVisibleItemIndex - visibleItemCount).coerceAtLeast(0),
+                    )
+                }
+            },
+            onNext = {
+                scope.launch {
+                    listState.animateScrollToItem(
+                        (listState.firstVisibleItemIndex + visibleItemCount).coerceAtMost(shelf.items.size - 1),
+                    )
+                }
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(shelf.items, key = { index, item -> "${shelf.key}_${item.id}_$index" }) { _, item: YTItem ->
+                Box(Modifier.width(150.dp)) {
+                    YTGridItem(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun openHomeItem(

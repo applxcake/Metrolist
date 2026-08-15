@@ -448,13 +448,15 @@ private fun SearchResultsList(
         } else {
             summaries.forEachIndexed { index, summary ->
                 if (summary.items.isNotEmpty()) {
-                    item(key = "section_${index}_${summary.title}") {
-                        Text(
-                            text = summary.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(16.dp),
-                        )
+                    if (summary.title.isNotBlank()) {
+                        item(key = "section_${index}_${summary.title}") {
+                            Text(
+                                text = summary.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                            )
+                        }
                     }
                     items(summary.items) { item ->
                         YTListItem(
@@ -464,7 +466,7 @@ private fun SearchResultsList(
                         )
                     }
                     item(key = "section_gap_$index") {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
