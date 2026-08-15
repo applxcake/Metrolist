@@ -76,6 +76,30 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun nopoProfile403ExcludesOnlyTheProfileNotTheClientFamily() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+
+            resolver.reportPlaybackFailure("video", "ANDROID_VR", 403, "ANDROID_VR_1_65_10__nopo")
+            resolver.resolve("video")
+
+            assertEquals(setOf("ANDROID_VR_1_65_10__nopo"), extractor.lastExcludedClients)
+        }
+
+    @Test
+    fun tokenizedProfile403ExcludesTheClientFamily() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+
+            resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
+            resolver.resolve("video")
+
+            assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+        }
+
+    @Test
     fun resourceCacheIsBoundedAndRetainsRecentlyUsedEntries() =
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
@@ -185,6 +209,39 @@ class DefaultStreamResolverTest {
 
             assertFailsWith<CancellationException> { caller.await() }
             assertFailsWith<IllegalStateException> { resolver.resolve("other-video") }
+        }
+    }
+
+    private class RecordingStreamExtractor : StreamExtractor {
+        var lastExcludedClients: Set<String>? = null
+
+        override suspend fun prewarm() = Unit
+
+        override suspend fun extract(
+            videoId: String,
+            hints: ContentHints,
+            excludedClients: Set<String>,
+            audioQuality: AudioQuality,
+        ): ExtractedStream? {
+            lastExcludedClients = excludedClients
+            return ExtractedStream(
+                videoId = videoId,
+                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$excludedClients",
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+                contentLengthBytes = null,
+                itag = 251,
+                mimeType = "audio/webm",
+                codecs = "opus",
+                bitrate = null,
+                sampleRate = null,
+                clientName = "client",
+                profileId = "profile",
+                requireBoundedRange = false,
+                rangeChunkSizeBytes = 0L,
+                streamDiagnostics = null,
+            )
         }
     }
 

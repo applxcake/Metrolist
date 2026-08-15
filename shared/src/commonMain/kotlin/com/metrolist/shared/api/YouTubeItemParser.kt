@@ -21,9 +21,10 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal object YouTubeItemParser {
     private val yearRegex = Regex("\\d{4}")
-    private val podcastDateRegex = Regex(
-        "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
-    )
+    private val podcastDateRegex =
+        Regex(
+            "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
+        )
 
     private fun String.isPodcastDateText(): Boolean =
         trim().replace(Regex("\\s+"), " ").matches(podcastDateRegex) ||
@@ -115,10 +116,11 @@ internal object YouTubeItemParser {
                     ?.string("text"),
             )
         val artists =
-            (item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
-                ?: item["secondarySubtitle"].runs()?.takeIf { it.isNotEmpty() }
-                ?: item["secondTitle"].runs())
-                .toArtists()
+            (
+                item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                    ?: item["secondarySubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                    ?: item["secondTitle"].runs()
+            ).toArtists()
         val thumbnail = item.musicThumbnail()
         return if (item.isPodcastEpisodeRenderer()) {
             EpisodeItem(

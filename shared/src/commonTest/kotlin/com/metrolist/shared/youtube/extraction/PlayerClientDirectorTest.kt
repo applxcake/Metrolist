@@ -198,8 +198,7 @@ class PlayerClientDirectorTest {
                     innerTube = InnerTube(client, retryDelay = {}),
                     fallbackStrategy =
                         object : ClientFallbackStrategy {
-                            override fun resolveClients(hints: ContentHints) =
-                                listOf(directManifest.client, sabrManifest.client)
+                            override fun resolveClients(hints: ContentHints) = listOf(directManifest.client, sabrManifest.client)
 
                             override fun selectClients(request: ClientSelectionRequest) =
                                 ClientSelectionResult(

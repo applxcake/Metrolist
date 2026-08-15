@@ -35,9 +35,9 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -155,8 +155,7 @@ fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
                 is EpisodeItem -> item.toSongItem()
                 else -> null
             }
-        }
-        .distinctBy { it.id }
+        }.distinctBy { it.id }
         .toList()
 }
 
@@ -237,8 +236,13 @@ private fun JsonObject?.bestChannelThumbnailUrl(): String? {
                 }
             }
 
-            is JsonArray -> element.firstNotNullOfOrNull(::findAvatar)
-            else -> null
+            is JsonArray -> {
+                element.firstNotNullOfOrNull(::findAvatar)
+            }
+
+            else -> {
+                null
+            }
         }
 
     val root = this ?: return null
@@ -1537,17 +1541,29 @@ class YouTubeRepository(
                     .flatten()
                     .mapNotNull { item ->
                         when (item) {
-                            is ArtistItem -> item.title.takeIf { item.id == channelId || item.id.startsWith("UC") }
-                            is SongItem ->
+                            is ArtistItem -> {
+                                item.title.takeIf { item.id == channelId || item.id.startsWith("UC") }
+                            }
+
+                            is SongItem -> {
                                 item.artists
                                     .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
                                     ?.name
-                            is AlbumItem ->
+                            }
+
+                            is AlbumItem -> {
                                 item.artists
                                     .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
                                     ?.name
-                            is PodcastItem -> item.author
-                            else -> null
+                            }
+
+                            is PodcastItem -> {
+                                item.author
+                            }
+
+                            else -> {
+                                null
+                            }
                         }
                     }.firstOrNull { it.isNotBlank() }
             val title =
@@ -1580,16 +1596,25 @@ class YouTubeRepository(
                         .flatten()
                         .mapNotNull { item ->
                             when (item) {
-                                is ArtistItem -> item.thumbnail.takeIf { item.id == channelId || item.id.startsWith("UC") }
-                                is SongItem ->
+                                is ArtistItem -> {
+                                    item.thumbnail.takeIf { item.id == channelId || item.id.startsWith("UC") }
+                                }
+
+                                is SongItem -> {
                                     item.artists
                                         .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
                                         ?.thumbnail
-                                is AlbumItem ->
+                                }
+
+                                is AlbumItem -> {
                                     item.artists
                                         .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
                                         ?.thumbnail
-                                else -> null
+                                }
+
+                                else -> {
+                                    null
+                                }
                             }
                         }.firstOrNull { it.isNotBlank() }
 
@@ -3268,8 +3293,14 @@ class YouTubeRepository(
                             }
                             element.values.forEach(::collectNested)
                         }
-                        is JsonArray -> element.forEach(::collectNested)
-                        else -> Unit
+
+                        is JsonArray -> {
+                            element.forEach(::collectNested)
+                        }
+
+                        else -> {
+                            Unit
+                        }
                     }
                 }
                 collectNested(response)
@@ -3277,7 +3308,8 @@ class YouTubeRepository(
 
             val nextContinuation =
                 continuationShelf?.continuation
-                    ?: shelves.lastOrNull()
+                    ?: shelves
+                        .lastOrNull()
                         ?.get("continuations")
                         ?.jsonArray
                         ?.getOrNull(0)
@@ -3331,18 +3363,18 @@ class YouTubeRepository(
                     ?.let { runsElement ->
                         (runsElement as? JsonArray)
                             ?.joinToString("") { run ->
-                                (run as? JsonObject)?.get("text")?.let { textElement ->
-                                    (textElement as? JsonPrimitive)?.contentOrNull
-                                }.orEmpty()
-                            }
-                            ?.takeIf { it.isNotBlank() }
+                                (run as? JsonObject)
+                                    ?.get("text")
+                                    ?.let { textElement ->
+                                        (textElement as? JsonPrimitive)?.contentOrNull
+                                    }.orEmpty()
+                            }?.takeIf { it.isNotBlank() }
                     }
                     ?: (element as? JsonObject)
                         ?.get("simpleText")
                         ?.let { (it as? JsonPrimitive)?.contentOrNull }
 
-            fun stringValue(element: JsonElement?): String? =
-                (element as? JsonPrimitive)?.contentOrNull
+            fun stringValue(element: JsonElement?): String? = (element as? JsonPrimitive)?.contentOrNull
 
             fun watchEndpoint(renderer: JsonObject): JsonObject? {
                 fun findEndpoint(candidate: JsonElement?): JsonObject? {
@@ -3430,7 +3462,9 @@ class YouTubeRepository(
                             val name = runObject["text"]?.let(::stringValue)?.trim().orEmpty()
                             val isDate =
                                 name.matches(
-                                    Regex("(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$"),
+                                    Regex(
+                                        "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
+                                    ),
                                 ) || name.matches(Regex("\\d{4}"))
                             if (name.isBlank() || name == "•" || name == "|" || isDate) return@mapNotNull null
                             ArtistTiny(
@@ -3442,8 +3476,7 @@ class YouTubeRepository(
                                     ?.let(::stringValue),
                                 name,
                             )
-                        }
-                        .orEmpty()
+                        }.orEmpty()
                 val durationText =
                     renderer["fixedColumns"]
                         ?.jsonArray
@@ -3496,7 +3529,10 @@ class YouTubeRepository(
                     }
             }
 
-            fun addSectionContents(contents: JsonArray?, target: MutableList<JsonObject>) {
+            fun addSectionContents(
+                contents: JsonArray?,
+                target: MutableList<JsonObject>,
+            ) {
                 contents?.forEach { section ->
                     (section as? JsonObject)?.let(target::add)
                 }
@@ -3507,9 +3543,10 @@ class YouTubeRepository(
             val twoColumn = contents?.get("twoColumnBrowseResultsRenderer") as? JsonObject
 
             val tabSectionContents =
-                ((twoColumn?.get("tabs") as? JsonArray)
-                    ?.firstOrNull() as? JsonObject)
-                    ?.get("tabRenderer")
+                (
+                    (twoColumn?.get("tabs") as? JsonArray)
+                        ?.firstOrNull() as? JsonObject
+                )?.get("tabRenderer")
                     ?.let { it as? JsonObject }
                     ?.get("content")
                     ?.let { it as? JsonObject }
@@ -3529,9 +3566,10 @@ class YouTubeRepository(
 
             val singleColumn = contents?.get("singleColumnBrowseResultsRenderer") as? JsonObject
             val singleColumnSectionContents =
-                ((singleColumn?.get("tabs") as? JsonArray)
-                    ?.firstOrNull() as? JsonObject)
-                    ?.get("tabRenderer")
+                (
+                    (singleColumn?.get("tabs") as? JsonArray)
+                        ?.firstOrNull() as? JsonObject
+                )?.get("tabRenderer")
                     ?.let { it as? JsonObject }
                     ?.get("content")
                     ?.let { it as? JsonObject }
@@ -3556,8 +3594,14 @@ class YouTubeRepository(
                             }
                             element.values.forEach(::visit)
                         }
-                        is JsonArray -> element.forEach(::visit)
-                        else -> Unit
+
+                        is JsonArray -> {
+                            element.forEach(::visit)
+                        }
+
+                        else -> {
+                            Unit
+                        }
                     }
                 }
                 visit(response)

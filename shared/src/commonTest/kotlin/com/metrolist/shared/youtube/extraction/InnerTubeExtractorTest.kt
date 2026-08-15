@@ -7,6 +7,7 @@ import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PoTokenResult
+import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.playback.TokenProviderCapabilities
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
@@ -21,6 +22,8 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.async
@@ -31,6 +34,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -220,6 +224,58 @@ class InnerTubeExtractorTest {
             assertEquals(60_000, stream.sabrBootstrap?.durationMs)
             assertContentEquals(byteArrayOf(1, 2, 3), stream.sabrBootstrap?.poToken)
             assertEquals("https://example.googlevideo.com/videoplayback?sabr=1", stream.sabrBootstrap?.serverAbrStreamingUrl)
+        }
+
+    @Test
+    fun optimisticPassRejectsSabrEndpointWithUnsolvableNWithoutCipherWork() =
+        runBlocking {
+            val httpClient =
+                HttpClient(
+                    MockEngine { request ->
+                        if (request.method == HttpMethod.Post) {
+                            respond(
+                                content = SABR_PLAYER_RESPONSE_WITH_N,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        } else {
+                            respond(
+                                content = "not found",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Text.Plain.toString()),
+                            )
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(httpClient).also { it.visitorData = "visitor-data" }
+            val extractor =
+                InnerTubeExtractor(
+                    configParser = CountingConfigParser(),
+                    clientDirector =
+                        PlayerClientDirector(
+                            innerTube = innerTube,
+                            fallbackStrategy = SabrClientFallbackStrategy,
+                            tokenProvider = TestTokenProvider,
+                        ),
+                    cipherService = YouTubeCipherService(httpClient),
+                    innerTube = innerTube,
+                )
+
+            val failure =
+                assertFailsWith<StreamResolveException> {
+                    extractor.extract(
+                        videoId = "video-1",
+                        hints = ContentHints(),
+                        excludedClients = emptySet(),
+                        audioQuality = AudioQuality.AUTO,
+                    )
+                }
+
+            // The optimistic pass skips n-solving for SABR endpoints (no cipher work with a
+            // placeholder player URL) and the watch-page fallback rejects the unsolvable format
+            // instead of aborting the whole extraction on a dead player script.
+            assertEquals(StreamResolveException.Reason.NO_PLAYABLE_STREAM, failure.reason)
         }
 
     @Test
@@ -673,6 +729,35 @@ class InnerTubeExtractorTest {
                     "width": 256,
                     "height": 144,
                     "lastModified": "200"
+                  }
+                ]
+              },
+              "playerConfig": {
+                "mediaCommonConfig": {
+                  "mediaUstreamerRequestConfig": {
+                    "videoPlaybackUstreamerConfig": "AQID"
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+
+        val SABR_PLAYER_RESPONSE_WITH_N =
+            """
+            {
+              "playabilityStatus": {"status": "OK"},
+              "videoDetails": {"videoId": "video-1", "lengthSeconds": "60"},
+              "streamingData": {
+                "serverAbrStreamingUrl": "https://example.googlevideo.com/videoplayback?sabr=1&n=Qabc12XYZ",
+                "adaptiveFormats": [
+                  {
+                    "itag": 140,
+                    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+                    "bitrate": 129000,
+                    "contentLength": 1234,
+                    "lastModified": "100",
+                    "approxDurationMs": "60000",
+                    "audioSampleRate": "44100"
                   }
                 ]
               },

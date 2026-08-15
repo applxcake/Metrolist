@@ -35,7 +35,6 @@ class InnerTubeExtractor(
         private const val TAG = "InnerTubeExtractor"
         private const val DEFAULT_BOUNDED_RANGE_CHUNK_BYTES = 1_048_576L
         private const val PLAYER_CONFIG_CACHE_TTL_MS = 30 * 60 * 1000L
-        private const val DEFAULT_PLAYER_URL = "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
         private const val PREWARM_VIDEO_ID = "dQw4w9WgXcQ"
         private const val WEB_EMBEDDED_PLAYER_ID = "WEB_EMBEDDED_PLAYER"
         private const val WEB_KIDS_ID = "WEB_KIDS"
@@ -491,7 +490,7 @@ class InnerTubeExtractor(
 
     private fun buildOptimisticPlayerConfig(): PlayerConfig =
         PlayerConfig(
-            playerUrl = DEFAULT_PLAYER_URL,
+            playerUrl = "",
             signatureTimestamp = null,
             visitorData = innerTube.visitorData,
             clientVersion = null,
@@ -582,6 +581,13 @@ class InnerTubeExtractor(
                     continue
                 }
                 val rawSabrUrl = streamingData.serverAbrStreamingUrl
+                if (rawSabrUrl?.hasNParameter() == true && !allowCipherProcessing) {
+                    YtLogger.d(
+                        TAG,
+                        "extract skip SABR n-solving in optimistic pass videoId=$videoId client=${result.clientName}",
+                    )
+                    continue
+                }
                 val processedSabrUrl =
                     if (rawSabrUrl?.hasNParameter() == true) {
                         cipherService

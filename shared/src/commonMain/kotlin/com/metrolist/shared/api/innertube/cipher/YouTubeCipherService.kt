@@ -146,17 +146,30 @@ class YouTubeCipherService(
 
                 val working = formats.toMutableList()
                 var playerCodeResult: PlayerCodeResult? = null
+                var playerCodeFailed: Throwable? = null
 
-                suspend fun requirePlayerCode(): String {
+                suspend fun playerCode(): String? {
                     playerCodeResult?.let { return it.code }
-                    val playerCodeStartMs = Clock.System.now().toEpochMilliseconds()
-                    val result = getOrDownloadPlayerCode(playerUrl, cached)
-                    playerCodeResult = result
-                    YtLogger.d(
-                        TAG,
-                        "player JS ready source=${result.source} size=${result.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - playerCodeStartMs}ms playerUrl=$playerUrl",
-                    )
-                    return result.code
+                    playerCodeFailed?.let { return null }
+                    return try {
+                        val playerCodeStartMs = Clock.System.now().toEpochMilliseconds()
+                        val result = getOrDownloadPlayerCode(playerUrl, cached)
+                        playerCodeResult = result
+                        YtLogger.d(
+                            TAG,
+                            "player JS ready source=${result.source} size=${result.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - playerCodeStartMs}ms playerUrl=$playerUrl",
+                        )
+                        result.code
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        playerCodeFailed = e
+                        YtLogger.w(
+                            TAG,
+                            "player JS unavailable, challenges unsolvable playerUrl=$playerUrl: ${e.message}",
+                        )
+                        null
+                    }
                 }
 
                 // --- Signature ciphers (batch EJS, then parser fallback) ---
@@ -235,18 +248,22 @@ class YouTubeCipherService(
                     if (missingSigChallenges.isNotEmpty()) {
                         val sigStartMs = Clock.System.now().toEpochMilliseconds()
                         val ejsSig =
-                            ejs.solve(
-                                playerUrl = playerUrl,
-                                fullPlayerJs = requirePlayerCode(),
-                                requestOrder = listOf("sig" to missingSigChallenges),
-                                preferPreprocessed = preferLocalPreprocessed,
+                            playerCode()?.let { code ->
+                                ejs.solve(
+                                    playerUrl = playerUrl,
+                                    fullPlayerJs = code,
+                                    requestOrder = listOf("sig" to missingSigChallenges),
+                                    preferPreprocessed = preferLocalPreprocessed,
+                                )
+                            }
+                        if (ejsSig != null) {
+                            solvedSig += ejsSig.sigByChallenge
+                            solvedNFromSignaturePass += ejsSig.nByChallenge
+                            YtLogger.d(
+                                TAG,
+                                "signature EJS done tasks=${sigTasks.size} unique=${sigChallenges.size} missing=${missingSigChallenges.size} solved=${ejsSig.sigByChallenge.size} nRemote=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - sigStartMs}ms playerUrl=$playerUrl",
                             )
-                        solvedSig += ejsSig.sigByChallenge
-                        solvedNFromSignaturePass += ejsSig.nByChallenge
-                        YtLogger.d(
-                            TAG,
-                            "signature EJS done tasks=${sigTasks.size} unique=${sigChallenges.size} missing=${missingSigChallenges.size} solved=${ejsSig.sigByChallenge.size} nRemote=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - sigStartMs}ms playerUrl=$playerUrl",
-                        )
+                        }
                     } else {
                         YtLogger.d(
                             TAG,
@@ -275,15 +292,20 @@ class YouTubeCipherService(
                     val failedSig = sigTasks.filter { it.params["s"] != null && solvedSig[it.params["s"]] == null }
                     if (failedSig.isNotEmpty()) {
                         val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
-                        val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
-                        for (task in failedSig) {
-                            val fmt = working[task.index]
-                            working[task.index] = processFormatWithSolver(solver, fmt)
+                        val solver =
+                            playerCode()?.let { code ->
+                                getOrCreateSolver(playerUrl, code)
+                            }
+                        if (solver != null) {
+                            for (task in failedSig) {
+                                val fmt = working[task.index]
+                                working[task.index] = processFormatWithSolver(solver, fmt)
+                            }
+                            YtLogger.d(
+                                TAG,
+                                "signature fallback done failed=${failedSig.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
+                            )
                         }
-                        YtLogger.d(
-                            TAG,
-                            "signature fallback done failed=${failedSig.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
-                        )
                     }
                 }
 
@@ -328,17 +350,21 @@ class YouTubeCipherService(
                     if (missingNChallenges.isNotEmpty()) {
                         val nStartMs = Clock.System.now().toEpochMilliseconds()
                         val ejsN =
-                            ejs.solve(
-                                playerUrl = playerUrl,
-                                fullPlayerJs = requirePlayerCode(),
-                                requestOrder = listOf("n" to missingNChallenges),
-                                preferPreprocessed = preferLocalPreprocessed,
+                            playerCode()?.let { code ->
+                                ejs.solve(
+                                    playerUrl = playerUrl,
+                                    fullPlayerJs = code,
+                                    requestOrder = listOf("n" to missingNChallenges),
+                                    preferPreprocessed = preferLocalPreprocessed,
+                                )
+                            }
+                        if (ejsN != null) {
+                            solvedN += ejsN.nByChallenge
+                            YtLogger.d(
+                                TAG,
+                                "n EJS done tasks=${nTasks.size} unique=${nChallenges.size} missing=${missingNChallenges.size} solved=${ejsN.nByChallenge.size} reused=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - nStartMs}ms playerUrl=$playerUrl",
                             )
-                        solvedN += ejsN.nByChallenge
-                        YtLogger.d(
-                            TAG,
-                            "n EJS done tasks=${nTasks.size} unique=${nChallenges.size} missing=${missingNChallenges.size} solved=${ejsN.nByChallenge.size} reused=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - nStartMs}ms playerUrl=$playerUrl",
-                        )
+                        }
                     } else {
                         YtLogger.d(
                             TAG,
@@ -358,15 +384,20 @@ class YouTubeCipherService(
                     val failedN = nTasks.filter { solvedN[it.nValue] == null }
                     if (failedN.isNotEmpty()) {
                         val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
-                        val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
-                        for (task in failedN) {
-                            val fmt = working[task.index]
-                            working[task.index] = processFormatWithSolver(solver, fmt)
+                        val solver =
+                            playerCode()?.let { code ->
+                                getOrCreateSolver(playerUrl, code)
+                            }
+                        if (solver != null) {
+                            for (task in failedN) {
+                                val fmt = working[task.index]
+                                working[task.index] = processFormatWithSolver(solver, fmt)
+                            }
+                            YtLogger.d(
+                                TAG,
+                                "n fallback done failed=${failedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
+                            )
                         }
-                        YtLogger.d(
-                            TAG,
-                            "n fallback done failed=${failedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
-                        )
                     }
 
                     for (task in nTasks) {

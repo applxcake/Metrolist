@@ -128,6 +128,7 @@ internal fun playbackExceptionLogDetails(
                 put("byteLength", invalid.dataSpec.length.toString())
             }
             invalid.headerFields.keys
+                .filterNotNull()
                 .filter { header ->
                     val lower = header.lowercase()
                     lower != "cookie" && lower != "set-cookie" && lower != "authorization"
@@ -135,7 +136,7 @@ internal fun playbackExceptionLogDetails(
                 .takeIf { it.isNotEmpty() }
                 ?.let { put("httpResponseHeaderKeys", it.joinToString(",")) }
             invalid.headerFields.entries
-                .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
+                .firstOrNull { "content-type".equals(it.key, ignoreCase = true) }
                 ?.value
                 ?.firstOrNull()
                 ?.let { put("httpContentType", it) }

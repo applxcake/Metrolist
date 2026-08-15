@@ -57,8 +57,12 @@ fun Song.toSongItem(): SongItem =
                 }.ifEmpty {
                     song.albumName
                         ?.takeIf { name -> name.isNotBlank() && !name.equals("Unknown", ignoreCase = true) }
-                        ?.let { name -> listOf(com.metrolist.shared.model.ArtistTiny(null, name)) }
-                        .orEmpty()
+                        ?.let { name ->
+                            listOf(
+                                com.metrolist.shared.model
+                                    .ArtistTiny(null, name),
+                            )
+                        }.orEmpty()
                 },
         album =
             song.albumId?.let {
