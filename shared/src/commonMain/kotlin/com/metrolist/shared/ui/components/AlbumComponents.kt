@@ -98,7 +98,12 @@ private fun AlbumHeaderCompact(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(240.dp).clip(RoundedCornerShape(12.dp)),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(22.dp)),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
 

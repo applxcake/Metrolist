@@ -135,10 +135,6 @@ fun AlbumScreen(
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
-    val selectedAlbumId by viewModel.selectedAlbumId
-    var galleryItems by remember(initialGallery) {
-        mutableStateOf(initialGallery.map { DetailGalleryItem(it.id, it.title, it.thumbnail) })
-    }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
@@ -172,16 +168,6 @@ fun AlbumScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
-
-    androidx.compose.runtime.LaunchedEffect(albumPage) {
-        val page = albumPage ?: return@LaunchedEffect
-        if (galleryItems.isEmpty()) {
-            galleryItems =
-                (listOf(page.album) + page.artistAlbums)
-                    .distinctBy { it.id }
-                    .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
-        }
-    }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -301,19 +287,10 @@ fun AlbumScreen(
                             onAlbumClick = onAlbumClick,
                             contentPadding =
                                 androidx.compose.foundation.layout
-                                    .PaddingValues(bottom = 16.dp),
-                            header = {
-                                DetailArtGallery(
-                                    items =
-                                        if (galleryItems.isEmpty()) {
-                                            listOf(DetailGalleryItem(info.id, info.title, info.thumbnail))
-                                        } else {
-                                            galleryItems
-                                        },
-                                    selectedId = selectedAlbumId,
-                                    onItemSelected = { viewModel.loadAlbum(it.id) },
-                                )
-                            },
+                                    .PaddingValues(
+                                        top = paddingValues.calculateTopPadding() + 16.dp,
+                                        bottom = 16.dp,
+                                    ),
                         )
                     }
                 }
