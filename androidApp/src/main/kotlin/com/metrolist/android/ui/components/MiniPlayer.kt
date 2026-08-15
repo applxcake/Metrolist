@@ -423,7 +423,7 @@ internal fun MiniPlayerCard(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
@@ -637,7 +637,7 @@ private fun MiniPlayerContent(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
     if (miniPlayerType == MiniPlayerType.MODERN) {
@@ -682,7 +682,7 @@ private fun ModernMiniPlayerContent(
     buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
     onLike: (songId: String) -> Unit,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -771,7 +771,7 @@ private fun VintageMiniPlayerContent(
     secondaryContentColor: Color,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
     Row(
@@ -870,7 +870,7 @@ private fun PlayButtonWithProgress(
     outlineColor: Color,
     onClick: () -> Unit,
     arcAlpha: Float = 1f,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
     val trackColor = outlineColor.copy(alpha = 0.2f)

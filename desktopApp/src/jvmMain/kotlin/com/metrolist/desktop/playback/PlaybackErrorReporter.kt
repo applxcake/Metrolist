@@ -2,6 +2,7 @@ package com.metrolist.desktop.playback
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.DesktopPlaybackFailure
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -9,19 +10,6 @@ import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
-
-internal data class PlaybackErrorContext(
-    val stage: String,
-    val videoId: String? = null,
-    val clientName: String? = null,
-    val profileId: String? = null,
-    val sourceName: String? = null,
-    val code: String? = null,
-    val recovered: Boolean? = null,
-    val retryCount: Int? = null,
-    val song: SongItem? = null,
-    val resource: PlaybackResource? = null,
-)
 
 internal object PlaybackErrorReporter {
     private val resourceExtraKeys =

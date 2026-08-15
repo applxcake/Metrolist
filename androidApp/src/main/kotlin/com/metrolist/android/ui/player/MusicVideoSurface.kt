@@ -42,7 +42,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
@@ -57,7 +56,7 @@ import com.metrolist.shared.ui.icons.PictureInPictureIcon
  */
 @Composable
 fun MusicVideoSurface(
-    player: ExoPlayer?,
+    player: Player?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
     fillContainer: Boolean = false,

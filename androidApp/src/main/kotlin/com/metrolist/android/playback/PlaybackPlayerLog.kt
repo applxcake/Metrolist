@@ -5,10 +5,9 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import com.metrolist.android.playback.sabr.SabrPlaybackTelemetry
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
@@ -147,17 +146,15 @@ internal fun playbackExceptionLogDetails(
 }
 
 internal fun playerRuntimeLogDetails(
-    player: ExoPlayer?,
+    player: Player?,
     resource: PlaybackResource?,
     song: SongItem?,
-    sabrTelemetry: SabrPlaybackTelemetry? = null,
     extra: Map<String, String> = emptyMap(),
 ): Map<String, String> =
     buildMap {
         putAll(extra)
         song?.let { putAll(it.toPlaybackLogDetails()) }
         resource?.let { putAll(it.toPlaybackLogDetails()) }
-        sabrTelemetry?.let { putAll(it.toPlaybackLogDetails()) }
         if (player == null) return@buildMap
         put("playWhenReady", player.playWhenReady.toString())
         put("playbackState", playbackStateName(player.playbackState))
@@ -170,34 +167,16 @@ internal fun playerRuntimeLogDetails(
         put("repeatMode", player.repeatMode.toString())
         put("mediaItemIndex", player.currentMediaItemIndex.toString())
         put("mediaItemCount", player.mediaItemCount.toString())
-        player.audioFormat?.let { putAll(it.toPlaybackFormatLogDetails("audio")) }
-        player.videoFormat?.let { putAll(it.toPlaybackFormatLogDetails("video")) }
     }
 
-internal fun SabrPlaybackTelemetry.toPlaybackLogDetails(): Map<String, String> =
+internal fun PlaybackFailure.toPlaybackLogDetails(): Map<String, String> =
     buildMap {
-        put("sabrTokenSource", tokenSource.name)
-        put("sabrTokenProfile", tokenProfile.name)
-        put("sabrTokenRefreshCount", tokenRefreshCount.toString())
-        protectionStatus?.let { put("sabrTelemetryProtection", it.toString()) }
-        protectionMaxRetries?.let { put("sabrTelemetryProtectionMaxRetries", it.toString()) }
-        put("sabrUmpRequests", umpRequestCount.toString())
-        put("sabrSegments", segmentCount.toString())
-        firstSegmentSequence?.let { put("sabrFirstSequence", it.toString()) }
-        lastSegmentSequence?.let { put("sabrLastSequence", it.toString()) }
-        put("sabrDownloadedTimeMs", downloadedTimeMs.toString())
-        put("sabrTransientRetries", transientRetryCount.toString())
-        put("sabrNoProgressRequests", noProgressRequestCount.toString())
-        put("sabrBytesTransferred", bytesTransferred.toString())
-    }
-
-internal fun ExoMusicPlayer.StreamFailure.toPlaybackLogDetails(): Map<String, String> =
-    buildMap {
-        responseCode?.let { put("http", it.toString()) }
-        urlHost?.let { put("urlHost", it) }
-        rangeHeader?.let { put("range", it) }
+        put("stage", stage)
+        put("message", message)
+        code?.let { put("code", it) }
+        sourceName?.let { put("source", it) }
         sabrFailureKind?.let { put("sabrKind", it.name) }
-        put("playbackGeneration", playbackGeneration.toString())
+        put("playbackPositionMs", playbackPositionMs.toString())
     }
 
 private fun Format.toPlaybackFormatLogDetails(prefix: String): Map<String, String> =

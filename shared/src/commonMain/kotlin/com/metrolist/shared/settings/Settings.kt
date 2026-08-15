@@ -209,6 +209,8 @@ class Settings(
     var lyricsRomanizeLanguages by preference(
         "Japanese:true,Korean:true,Chinese:true,Arabic:true,Hindi:true,Punjabi:true,Thai:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true",
     )
+    var highQualityJapaneseRomanization by preference(false)
+    var japaneseDictionaryStatus by preference("MISSING") // MISSING, DOWNLOADING, READY, ERROR
 
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)

@@ -1688,6 +1688,12 @@
 
     <!-- Romanization Settings -->
     <string name="lyrics_romanize_title">Romanization</string>
+    <string name="offline_content">Offline content</string>
+    <string name="romanizer_feature_name">Romanization Libraries</string>
+    <string name="romanizer_download_description">Download local Japanese (15MB) and Chinese romanization libraries for better offline performance.</string>
+    <string name="romanizer_download">Download</string>
+    <string name="romanizer_downloading">Downloading (%1$d%%)…</string>
+    <string name="romanizer_installed">Installed</string>
 
     <!-- Lyrics Offset Settings -->
     <string name="lyrics_offset">Lyrics Offset</string>

@@ -13,8 +13,8 @@ import androidx.media3.datasource.cache.SimpleCache
 import coil3.ImageLoader
 import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
-import com.metrolist.android.playback.PlaybackClientBenchmark
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
@@ -75,6 +75,12 @@ val appModule =
             )
         }
 
+        single<RomanizerDownloadManager> {
+            RomanizerDownloadManager(androidContext()).also {
+                it.initIfInstalled()
+            }
+        }
+
         single<ImageLoader> {
             androidContext().imageLoader
         }
@@ -82,13 +88,6 @@ val appModule =
         single<PlayerConnection> {
             PlayerConnection(
                 context = androidContext(),
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            )
-        }
-
-        single<PlaybackClientBenchmark> {
-            PlaybackClientBenchmark(
-                playerConnection = get(),
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             )
         }

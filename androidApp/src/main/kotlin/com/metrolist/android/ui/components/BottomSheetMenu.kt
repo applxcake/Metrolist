@@ -1,96 +1,98 @@
 package com.metrolist.android.ui.components
 
-import androidx.compose.animation.*;
-import androidx.compose.foundation.*;
-import androidx.compose.foundation.layout.*;
-import androidx.compose.material3.*;
-import androidx.compose.runtime.*;
-import androidx.compose.ui.*;
-import androidx.compose.ui.unit.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
-import com.metrolist.android.ui.tv.RequestTvFocus
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.shared.auth.AuthManager
-import com.metrolist.shared.model.FriendEntry
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
-import com.metrolist.shared.viewmodels.FRIENDS_REFRESH_INTERVAL_MS
-import com.metrolist.shared.viewmodels.FriendEntry
-import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomSheetMenu(
-    progress: Float = 1f,
     isOpen: Boolean,
     onClose: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
-    onNavigateToSwitchChannel: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val authManager = remember(context) { AuthManager() }
-    val accountName = authManager.accountName
-    val accountHandle = authManager.accountChannelHandle
-    val accountImageUrl = authManager.accountThumbnail
-    val isLoggedIn = authManager.isLoggedIn
-    val palette = MaterialTheme.colorScheme
-    val playerConnection = remember { LocalPlayerConnection.current }
+    if (!isOpen) return
 
-    val friendsViewModel: FriendsViewModel = koinViewModel()
-    val friendsState by friendsViewModel.uiState.collectAsState()
-    // Note: Friends section removed per design - no placeholder text
-
-    // Scrim behind the bottom sheet
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                if (isOpen) {
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
-                } else {
-                    Color.Transparent
-                }
-            )
-    )
-
-    // Bottom sheet content
-    BottomSheetSheet(
-        modifier = Modifier.fillMaxSize(),
-        expandable = true,
-        halfExpandedPx = 320,
-        sheetPeek = BottomSheetPeek.Hidden,
-        state = rememberBottomSheetState(
-            initialState = if (isOpen) BottomSheetState.Expanded else BottomSheetState.Hidden
-        ) { onClose() },
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        val context = LocalContext.current
+        val authManager = remember(context) { AuthManager() }
+        val accountName = authManager.accountName
+        val accountHandle = authManager.accountChannelHandle
+        val accountImageUrl = authManager.accountThumbnail
+        val isLoggedIn = authManager.isLoggedIn
+        val palette = MaterialTheme.colorScheme
+
         Column(
-            modifier = Modifier.fillMaxSize().padding(vertical = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Top,
         ) {
             // Profile header area
             if (isLoggedIn) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(80.dp)
-                        .padding(bottom = 16.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainer),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (accountImageUrl.isNotEmpty()) {
                             AsyncImage(
@@ -107,89 +109,85 @@ fun BottomSheetMenu(
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = accountName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.onSurface,
-                        textAlign = Alignment.Center,
-                    )
-                    if (accountHandle.isNotEmpty()) {
+                    Spacer(Modifier.width(16.dp))
+                    Column {
                         Text(
-                            text = accountHandle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.onSurfaceVariant,
-                            textAlign = Alignment.Center,
+                            text = accountName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onSurface,
                         )
+                        if (accountHandle.isNotEmpty()) {
+                            Text(
+                                text = accountHandle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onLogout) {
+                        Icon(MetrolistIcons.AutoMirrored.Outlined.Logout, contentDescription = "Logout")
                     }
                 }
             } else {
-                Spacer(Modifier.height(32.dp))
-                Text(
-                    text = stringResource(R.string.guest),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.onSurface,
-                    textAlign = Alignment.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.side_menu_sign_in_prompt),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant,
-                    textAlign = Alignment.Center,
-                )
-                Spacer(Modifier.height(24.dp))
-                FilledTonalButton(
-                    onClick = {
-                        onClose()
-                        onNavigateToLogin()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    shape = RoundedCornerShape(16.dp),
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Outlined.Login,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.login),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = stringResource(R.string.guest),
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        color = palette.onSurface,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.side_menu_sign_in_prompt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            onClose()
+                            onNavigateToLogin()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Outlined.Login,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.login),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            SectionLabel(stringResource(R.string.side_menu_section_app))
-            Spacer(Modifier.height(4.dp))
-            NavigationMenuItems(
-                onNavigateToHistory = onNavigateToHistory,
-                onNavigateToStatistics = onNavigateToStatistics,
-                onNavigateToIntegrations = onNavigateToIntegrations,
-                onNavigateToSettings = onNavigateToSettings,
-            )
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(
-                color = palette.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
             Spacer(Modifier.height(8.dp))
+            SectionLabel(stringResource(R.string.side_menu_section_app))
 
-            // Login/token options (only show when not logged in)
+            NavigationMenuItems(
+                onNavigateToHistory = { onClose(); onNavigateToHistory() },
+                onNavigateToStatistics = { onClose(); onNavigateToStatistics() },
+                onNavigateToIntegrations = { onClose(); onNavigateToIntegrations() },
+                onNavigateToSettings = { onClose(); onNavigateToSettings() },
+            )
+
             if (!isLoggedIn) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 TextButton(
                     onClick = {
                         onClose()
                         onNavigateToTokenLogin()
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                 ) {
                     Text(
                         text = stringResource(R.string.token_login_title),
@@ -197,7 +195,6 @@ fun BottomSheetMenu(
                         color = palette.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -210,41 +207,35 @@ private fun NavigationMenuItems(
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val palette = MaterialTheme.colorScheme
-
     val menuItems = remember {
         listOf(
             MenuItem(
-                id = "history",
                 icon = MetrolistIcons.Filled.History,
-                label = stringResource(R.string.history),
+                label = R.string.history,
                 onClick = onNavigateToHistory,
             ),
             MenuItem(
-                id = "statistics",
                 icon = MetrolistIcons.Filled.BarChart4Bars,
-                label = stringResource(R.string.statistics),
+                label = R.string.statistics,
                 onClick = onNavigateToStatistics,
             ),
             MenuItem(
-                id = "integrations",
                 icon = MetrolistIcons.Outlined.Extension,
-                label = stringResource(R.string.integrations),
+                label = R.string.integrations,
                 onClick = onNavigateToIntegrations,
             ),
             MenuItem(
-                id = "settings",
                 icon = MetrolistIcons.Outlined.Settings,
-                label = stringResource(R.string.settings),
+                label = R.string.settings,
                 onClick = onNavigateToSettings,
             ),
         )
     }
 
-    items(menuItems) { item ->
+    menuItems.forEach { item ->
         ExpressiveMenuItem(
             icon = item.icon,
-            label = item.label,
+            label = stringResource(item.label),
             onClick = item.onClick,
         )
     }
@@ -256,24 +247,26 @@ private fun ExpressiveMenuItem(
     label: String,
     onClick: () -> Unit,
 ) {
-    FilledTonalButton(
+    Surface(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(16.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
@@ -289,9 +282,15 @@ private fun ExpressiveMenuItem(
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 24.dp, bottom = 6.dp, top = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 24.dp, bottom = 8.dp, top = 16.dp),
     )
 }
+
+private data class MenuItem(
+    val icon: ImageVector,
+    val label: Int,
+    val onClick: () -> Unit,
+)

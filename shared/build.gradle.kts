@@ -75,15 +75,13 @@ kotlin {
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
 
-                implementation(libs.kuromoji.ipadic)
-
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
             }
         }
         getByName("commonTest") {
- --            dependencies {
+            dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.ktor.client.mock)
                 implementation(libs.multiplatform.settings.test)
@@ -96,6 +94,7 @@ kotlin {
                     implementation(project(":listenTogetherProto"))
                     implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
+                    implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
         getByName("androidMain") {
@@ -114,7 +113,9 @@ kotlin {
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
-                implementation(libs.pinyin)
+
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-arm64")
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-x86_64")
             }
         }
         getByName("desktopMain") {
@@ -140,8 +141,8 @@ kotlin {
                             else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
                         }
                     }
-                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
+                implementation(libs.kuromoji.ipadic)
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)

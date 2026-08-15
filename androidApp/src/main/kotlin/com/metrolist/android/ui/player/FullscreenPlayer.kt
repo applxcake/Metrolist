@@ -82,7 +82,7 @@ fun FullscreenPlayerContent(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     textBackgroundColor: Color,
-    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    videoPlayer: androidx.media3.common.Player?,
     playbackResource: com.metrolist.shared.youtube.playback.PlaybackResource?,
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,

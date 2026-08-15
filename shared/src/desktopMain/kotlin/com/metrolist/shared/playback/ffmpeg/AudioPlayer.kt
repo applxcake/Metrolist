@@ -98,7 +98,7 @@ class AudioPlayer(
     private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? {
         renderer?.let { return it }
         return try {
-            AudioRenderer(decoder.audioFormat).also {
+            AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
                 it.setVolume(currentVolume)
                 renderer = it
             }

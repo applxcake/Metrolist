@@ -1299,7 +1299,7 @@ fun PlayerScreen(
             if (showPlayerMenu) {
                 val pc = LocalPlayerConnection.current
                 val volume by pc?.volume?.collectAsState() ?: remember { mutableStateOf(1f) }
-                val playbackSpeed by pc?.playbackSpeed?.collectAsState() ?: remember { mutableStateOf(1f) }
+                val playbackSpeed by pc?.playbackSpeedFlow?.collectAsState() ?: remember { mutableStateOf(1f) }
                 PlayerMenu(
                     playerViewModel = viewModel,
                     volume = volume,

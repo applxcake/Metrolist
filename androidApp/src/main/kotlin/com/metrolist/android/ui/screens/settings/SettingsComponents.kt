@@ -59,6 +59,34 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.components.ExpressiveSwitch as SharedExpressiveSwitch
 
 /**
+ * Simple clickable settings item.
+ *
+ * @param title The main title text
+ * @param description Optional description text
+ * @param trailingContent Optional content on the right
+ * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
+ * @param onClick Callback when the item is clicked
+ */
+@Composable
+fun ClickableSettingsItem(
+    title: String,
+    description: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    isBeta: Boolean = false,
+    onClick: () -> Unit,
+): SettingsSubScreenItem =
+    SettingsSubScreenItem(
+        title = title,
+        description = description,
+        enabled = enabled,
+        isBeta = isBeta,
+        trailingContent = trailingContent,
+        onClick = if (enabled) onClick else null,
+    )
+
+/**
  * Text input dialog item that opens a dialog with a text field.
  *
  * @param title The main title text

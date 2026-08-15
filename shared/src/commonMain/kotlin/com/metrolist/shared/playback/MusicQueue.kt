@@ -2,261 +2,67 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.Serializable
 
 class MusicQueue {
-    private val _items = MutableStateFlow<List<SongItem>>(emptyList())
-    val items = _items.asStateFlow()
+    private val _songs = MutableStateFlow<List<SongItem>>(emptyList())
+    val songs: StateFlow<List<SongItem>> = _songs.asStateFlow()
 
     private val _currentIndex = MutableStateFlow(-1)
-    val currentIndex = _currentIndex.asStateFlow()
+    val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
 
-    private var originalItems = emptyList<SongItem>()
-    var isShuffled = false
-        private set
-
-    fun snapshot(): MusicQueueSnapshot =
-        MusicQueueSnapshot(
-            displayedItems = _items.value,
-            originalItems = originalItems,
-            currentIndex = _currentIndex.value,
-            isShuffled = isShuffled,
-        )
-
-    fun restore(snapshot: MusicQueueSnapshot) {
-        val displayed = snapshot.displayedItems
-        val canonical = snapshot.originalItems.takeIf { it.hasSameOccurrencesAs(displayed) } ?: displayed
-        _items.value = displayed
-        originalItems = canonical
-        _currentIndex.value =
-            if (displayed.isEmpty()) {
-                -1
-            } else {
-                snapshot.currentIndex.coerceIn(-1, displayed.lastIndex)
-            }
-        isShuffled = snapshot.isShuffled && displayed.isNotEmpty()
+    fun setQueue(songs: List<SongItem>, startIndex: Int = 0) {
+        _songs.value = songs
+        _currentIndex.value = startIndex.coerceIn(-1, songs.size - 1)
     }
 
-    fun setQueue(
-        songs: List<SongItem>,
-        startIndex: Int = 0,
-    ) {
-        originalItems = songs
-        _items.value = songs
-        _currentIndex.value = startIndex
-        isShuffled = false
-    }
-
-    fun peekNext(): SongItem? {
-        val nextIdx = _currentIndex.value + 1
-        return _items.value.getOrNull(nextIdx)
-    }
-
-    fun getNext(): SongItem? {
-        val nextIdx = _currentIndex.value + 1
-        return if (nextIdx < _items.value.size) {
-            _currentIndex.value = nextIdx
-            _items.value[nextIdx]
+    fun addToQueue(song: SongItem, playNext: Boolean = false) {
+        val currentList = _songs.value.toMutableList()
+        if (playNext && _currentIndex.value >= 0) {
+            currentList.add(_currentIndex.value + 1, song)
         } else {
-            null
+            currentList.add(song)
         }
+        _songs.value = currentList
     }
 
-    fun getPrevious(): SongItem? {
-        val prevIdx = _currentIndex.value - 1
-        return if (prevIdx >= 0) {
-            _currentIndex.value = prevIdx
-            _items.value[prevIdx]
-        } else {
-            null
-        }
-    }
-
-    fun currentItem(): SongItem? {
-        val idx = _currentIndex.value
-        return if (idx in _items.value.indices) _items.value[idx] else null
-    }
-
-    fun addToQueue(
-        songs: List<SongItem>,
-        preventDuplicates: Boolean = false,
-    ) {
-        if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
-        val currentId = currentItem()?.id
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
-        if (newSongs.isNotEmpty()) {
-            _items.value += newSongs
-            originalItems += newSongs
-        }
-    }
-
-    fun addToQueue(
-        song: SongItem,
-        preventDuplicates: Boolean = false,
-    ) = addToQueue(listOf(song), preventDuplicates)
-
-    fun playNext(
-        songs: List<SongItem>,
-        preventDuplicates: Boolean = false,
-    ) {
-        if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
-        val insertAt = (_currentIndex.value + 1).coerceAtLeast(0)
-        val current = _items.value.toMutableList()
-        val currentId = currentItem()?.id
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
-        if (newSongs.isNotEmpty()) {
-            current.addAll(insertAt, newSongs)
-            _items.value = current
-            if (isShuffled) {
-                originalItems += newSongs
-            } else {
-                originalItems = originalItems.toMutableList().apply { addAll(insertAt.coerceIn(0, size), newSongs) }
+    fun removeQueueItem(index: Int) {
+        val currentList = _songs.value.toMutableList()
+        if (index in currentList.indices) {
+            currentList.removeAt(index)
+            _songs.value = currentList
+            if (_currentIndex.value >= index) {
+                _currentIndex.value = (_currentIndex.value - 1).coerceAtLeast(-1)
             }
         }
     }
 
-    fun playNext(
-        song: SongItem,
-        preventDuplicates: Boolean = false,
-    ) = playNext(listOf(song), preventDuplicates)
-
-    fun removeAt(indices: Set<Int>): QueueRemoval? {
-        val validIndices = indices.filter { it in _items.value.indices }.sorted()
-        if (validIndices.isEmpty()) return null
-
-        val previousItems = _items.value
-        val previousCurrentIndex = _currentIndex.value
-        val previousOriginalItems = originalItems
-        val removed = validIndices.map { IndexedQueueItem(it, previousItems[it]) }
-        val removedSet = validIndices.toSet()
-        val updatedOriginalItems = previousOriginalItems.toMutableList()
-        val removedOriginalItems =
-            removed.mapNotNull { entry ->
-                val matchingIndex =
-                    updatedOriginalItems.indexOfFirst { it === entry.song }.takeIf { it >= 0 }
-                        ?: updatedOriginalItems.indexOf(entry.song)
-                matchingIndex.takeIf { it >= 0 }?.let { index ->
-                    IndexedQueueItem(index, updatedOriginalItems.removeAt(index))
-                }
-            }
-        _items.value = previousItems.filterIndexed { index, _ -> index !in removedSet }
-        _currentIndex.value =
-            when {
-                previousCurrentIndex < 0 -> -1
-                previousCurrentIndex in removedSet -> previousCurrentIndex.coerceAtMost(_items.value.lastIndex)
-                else -> previousCurrentIndex - validIndices.count { it < previousCurrentIndex }
-            }
-        originalItems = if (isShuffled) updatedOriginalItems else _items.value
-        return QueueRemoval(removed, removedOriginalItems, previousCurrentIndex, _currentIndex.value)
-    }
-
-    fun restore(removal: QueueRemoval) {
-        val restored = _items.value.toMutableList()
-        val currentIndexBeforeRestore = _currentIndex.value
-        var shiftedCurrentIndex = currentIndexBeforeRestore
-        removal.items.sortedBy { it.index }.forEach { entry ->
-            val insertionIndex = entry.index.coerceIn(0, restored.size)
-            restored.add(insertionIndex, entry.song)
-            if (insertionIndex <= shiftedCurrentIndex) shiftedCurrentIndex++
+    fun next(): SongItem? {
+        val nextIndex = _currentIndex.value + 1
+        if (nextIndex in _songs.value.indices) {
+            _currentIndex.value = nextIndex
+            return _songs.value[nextIndex]
         }
-        _items.value = restored
-        _currentIndex.value =
-            if (currentIndexBeforeRestore == removal.currentIndexAfterRemoval) {
-                removal.previousCurrentIndex
-            } else {
-                shiftedCurrentIndex
-            }.coerceIn(-1, restored.lastIndex)
-        val restoredOriginalItems = originalItems.toMutableList()
-        removal.originalItems.sortedBy { it.index }.forEach { entry ->
-            restoredOriginalItems.add(entry.index.coerceIn(0, restoredOriginalItems.size), entry.song)
+        return null
+    }
+
+    fun previous(): SongItem? {
+        val prevIndex = _currentIndex.value - 1
+        if (prevIndex in _songs.value.indices) {
+            _currentIndex.value = prevIndex
+            return _songs.value[prevIndex]
         }
-        originalItems = restoredOriginalItems
+        return null
     }
 
-    fun removeSongs(
-        songIds: Set<String>,
-        keepCurrent: Boolean = true,
-    ) {
-        if (songIds.isEmpty()) return
-
-        val previousItems = _items.value
-        val currentIndex = _currentIndex.value
-        val current = currentItem()
-        val retainedIndices =
-            previousItems.indices.filter { index ->
-                val song = previousItems[index]
-                song.id !in songIds || (keepCurrent && index == currentIndex)
-            }
-        if (retainedIndices.size == previousItems.size) return
-
-        val currentOriginalIndex =
-            current?.let { item ->
-                originalItems.indexOfFirst { it === item }.takeIf { it >= 0 }
-                    ?: originalItems.indexOfOccurrence(
-                        item,
-                        previousItems.take(currentIndex + 1).count { it == item },
-                    )
-            }
-
-        _items.value = retainedIndices.map(previousItems::get)
-        _currentIndex.value = retainedIndices.indexOf(currentIndex)
-        originalItems =
-            originalItems.filterIndexed { index, song ->
-                song.id !in songIds || (keepCurrent && index == currentOriginalIndex)
-            }
-    }
-
-    fun toggleShuffle() {
-        isShuffled = !isShuffled
-        if (isShuffled) {
-            val current = currentItem()
-            val shuffled = originalItems.shuffled().toMutableList()
-            if (current != null) {
-                shuffled.remove(current)
-                shuffled.add(0, current)
-            }
-            _items.value = shuffled
-            _currentIndex.value = 0
-        } else {
-            val current = currentItem()
-            _items.value = originalItems
-            _currentIndex.value = if (current != null) originalItems.indexOf(current) else -1
+    fun skipTo(index: Int): SongItem? {
+        if (index in _songs.value.indices) {
+            _currentIndex.value = index
+            return _songs.value[index]
         }
+        return null
     }
+
+    fun currentSong(): SongItem? = _songs.value.getOrNull(_currentIndex.value)
 }
-
-private fun <T> List<T>.indexOfOccurrence(
-    value: T,
-    occurrence: Int,
-): Int {
-    if (occurrence <= 0) return -1
-    var seen = 0
-    forEachIndexed { index, item ->
-        if (item == value && ++seen == occurrence) return index
-    }
-    return -1
-}
-
-private fun <T> List<T>.hasSameOccurrencesAs(other: List<T>): Boolean =
-    size == other.size && groupingBy { it }.eachCount() == other.groupingBy { it }.eachCount()
-
-@Serializable
-data class MusicQueueSnapshot(
-    val displayedItems: List<SongItem> = emptyList(),
-    val originalItems: List<SongItem> = emptyList(),
-    val currentIndex: Int = -1,
-    val isShuffled: Boolean = false,
-)
-
-data class IndexedQueueItem(
-    val index: Int,
-    val song: SongItem,
-)
-
-data class QueueRemoval(
-    val items: List<IndexedQueueItem>,
-    val originalItems: List<IndexedQueueItem>,
-    val previousCurrentIndex: Int,
-    val currentIndexAfterRemoval: Int,
-)
