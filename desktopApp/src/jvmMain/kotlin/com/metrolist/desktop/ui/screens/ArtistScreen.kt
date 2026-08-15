@@ -83,6 +83,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.artist_subscribers
 import com.metrolist.desktop.generated.resources.library_filter_albums
 import com.metrolist.desktop.generated.resources.library_filter_playlists
 import com.metrolist.desktop.generated.resources.new_releases
@@ -311,9 +312,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     }
 
                                     if (Settings.shared.showArtistSubscriberCount) {
-                                        artistInfo?.subscribers?.let { subscribers ->
+                                        artistInfo?.subscribers?.let { rawSubscribers ->
+                                            val subscribersText =
+                                                if (rawSubscribers.contains("subscriber", ignoreCase = true)) {
+                                                    rawSubscribers
+                                                } else {
+                                                    "$rawSubscribers ${stringResource(Res.string.artist_subscribers)}"
+                                                }
                                             Text(
-                                                text = "$subscribers subscribers",
+                                                text = subscribersText,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = Color.White.copy(alpha = 0.85f),
                                             )
@@ -323,7 +330,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     if (Settings.shared.showMonthlyListeners) {
                                         artistInfo?.monthlyListeners?.let { listeners ->
                                             Text(
-                                                text = "$listeners monthly listeners",
+                                                text = listeners,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = Color.White.copy(alpha = 0.85f),
                                             )

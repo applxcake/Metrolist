@@ -544,4 +544,5 @@
     <string name="settings_content_hide_non_musical_videos_description">Keep official music videos but hide other video content such as vlogs and trailers</string>
     <string name="settings_content_enable_music_videos">Music videos</string>
     <string name="settings_content_enable_music_videos_description">Show the music video button and play the official video when available</string>
+    <string name="artist_subscribers">subscribers</string>
 </resources>
