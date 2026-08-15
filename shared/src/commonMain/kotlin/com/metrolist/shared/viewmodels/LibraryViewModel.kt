@@ -225,7 +225,7 @@ class LibraryViewModel(
             }
         val podcasts =
             dao.subscribedPodcasts().first().map {
-                PodcastItem(it.id, it.title, it.thumbnailUrl, author = it.author)
+                PodcastItem(it.id, it.title, it.thumbnailUrl, author = it.author, channelId = it.channelId)
             }
         return (playlists + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }

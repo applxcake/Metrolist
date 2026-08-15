@@ -1359,6 +1359,10 @@ private fun SearchResultsList(
         modifier = modifier.focusGroup().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
+        item(key = "search_filter_top_safe_space") {
+            Spacer(Modifier.height(12.dp))
+        }
+
         item(key = "search_filter_chips") {
             ChipShelf(
                 options = searchFilterOptions.filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs },

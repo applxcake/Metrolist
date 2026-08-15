@@ -92,6 +92,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -140,6 +141,7 @@ fun AutoPlaylistScreen(
                 "cached" -> R.string.cached_playlist
                 "uploaded" -> R.string.uploaded_playlist_name
                 "podcasts" -> R.string.podcasts
+                "SE" -> R.string.episodes_for_later
                 else -> R.string.songs
             },
         )
@@ -152,6 +154,7 @@ fun AutoPlaylistScreen(
             "cached" -> MetrolistIcons.Outlined.Cached
             "uploaded" -> MetrolistIcons.Outlined.CloudUpload
             "podcasts" -> MetrolistIcons.Filled.Podcasts
+            "SE" -> MetrolistIcons.AutoMirrored.Outlined.QueueMusic
             else -> MetrolistIcons.Outlined.LibraryMusic
         }
 
@@ -163,6 +166,7 @@ fun AutoPlaylistScreen(
             DetailGalleryItem("cached", autoPlaylistTitle("cached"), null),
             DetailGalleryItem("uploaded", autoPlaylistTitle("uploaded"), null),
             DetailGalleryItem("podcasts", autoPlaylistTitle("podcasts"), null),
+            DetailGalleryItem("SE", autoPlaylistTitle("SE"), null),
         )
 
     // Load songs based on type
@@ -382,12 +386,41 @@ fun AutoPlaylistScreen(
             }
 
             "podcasts" -> {
+                val remoteEpisodes =
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.getNewPodcastEpisodes()
+                        }
+                    }.getOrDefault(emptyList())
                 songs =
-                    database
-                        .dao()
-                        .savedPodcastEpisodesByCreateDateAsc()
-                        .first()
-                        .map { it.toSongItem() }
+                    if (remoteEpisodes.isNotEmpty()) {
+                        remoteEpisodes
+                    } else {
+                        database
+                            .dao()
+                            .savedPodcastEpisodesByCreateDateAsc()
+                            .first()
+                            .map { it.toSongItem() }
+                    }
+            }
+
+            "SE" -> {
+                val remoteEpisodes =
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.getSavedEpisodes(limit = null)
+                        }
+                    }.getOrDefault(emptyList())
+                songs =
+                    if (remoteEpisodes.isNotEmpty()) {
+                        remoteEpisodes.map { it.toSongItem() }
+                    } else {
+                        database
+                            .dao()
+                            .savedPodcastEpisodesByCreateDateAsc()
+                            .first()
+                            .map { it.toSongItem() }
+                    }
             }
         }
         songs = BlockedContent.filterSongs(songs)

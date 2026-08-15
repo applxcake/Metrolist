@@ -1,0 +1,496 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+package com.metrolist.android.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.R
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.PodcastEntity
+import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.viewmodels.toSongItem
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+private enum class PodcastLibraryTab { EPISODES, CHANNELS, DOWNLOADED }
+private enum class DownloadSort { CREATE_DATE, NAME, ARTIST }
+
+@Composable
+fun PodcastLibraryScreen(
+    onNavigateToPodcast: (String) -> Unit,
+    onNavigateToArtist: (String) -> Unit,
+    onNavigateToAutoPlaylist: (String) -> Unit = {},
+) {
+    val database: MusicDatabase = koinInject()
+    val playerConnection = LocalPlayerConnection.current
+    val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadPermission = rememberDownloadPermissionGate()
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val bottomInset = LocalMiniPlayerBottomInset.current
+
+    val subscribedPodcasts by database.dao().subscribedPodcasts().collectAsState(initial = emptyList())
+    val savedEpisodes by database.dao().savedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
+    val downloadedEpisodes by database.dao().downloadedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
+    val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsState(initial = emptyList())
+
+    var selectedTab by remember { mutableStateOf(PodcastLibraryTab.EPISODES) }
+    var downloadSort by remember { mutableStateOf(DownloadSort.CREATE_DATE) }
+    var sortDescending by remember { mutableStateOf(true) }
+    val podcastQueueTitle = stringResource(R.string.downloaded_episodes)
+
+    val podcastChannels = remember(subscribedPodcasts, bookmarkedChannels) {
+        val bookmarked = bookmarkedChannels.map {
+            ArtistItem(
+                id = it.artist.id,
+                title = it.artist.name,
+                thumbnail = it.artist.thumbnailUrl,
+                isSubscribed = true,
+            )
+        }
+        val subscribed = subscribedPodcasts.map { podcast ->
+            ArtistItem(
+                // Older saved shows may not have a channelId. Keep them visible
+                // and use the show route as a safe fallback when opened.
+                id = podcast.channelId ?: podcast.id,
+                title = podcast.author ?: podcast.title,
+                thumbnail = podcast.thumbnailUrl,
+                isSubscribed = true,
+            )
+        }
+        (bookmarked + subscribed).distinctBy { it.id }
+    }
+
+    val sortedDownloaded = remember(downloadedEpisodes, downloadSort, sortDescending) {
+        val sorted = when (downloadSort) {
+            DownloadSort.CREATE_DATE -> downloadedEpisodes
+            DownloadSort.NAME -> downloadedEpisodes.sortedBy { it.song.title.lowercase() }
+            DownloadSort.ARTIST -> downloadedEpisodes.sortedBy {
+                it.orderedArtists.joinToString { artist -> artist.name }.ifBlank { it.song.albumName.orEmpty() }.lowercase()
+            }
+        }
+        if (sortDescending) sorted.asReversed() else sorted
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomInset + 96.dp),
+        ) {
+            item(key = "podcast_filters") {
+                PodcastFilterChips(
+                    selectedTab = selectedTab,
+                    onSelected = { selectedTab = it },
+                )
+            }
+
+            when (selectedTab) {
+                    PodcastLibraryTab.EPISODES -> {
+                        item(key = "rdpn_playlist") {
+                            AutoPlaylistCard(
+                                title = stringResource(R.string.new_episodes),
+                                subtitle = stringResource(R.string.auto_playlist),
+                                icon = MetrolistIcons.Outlined.Podcasts,
+                                onClick = { onNavigateToAutoPlaylist("podcasts") },
+                            )
+                        }
+                        item(key = "se_playlist") {
+                            AutoPlaylistCard(
+                                title = stringResource(R.string.episodes_for_later),
+                                subtitle = stringResource(R.string.auto_playlist),
+                                icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                onClick = { onNavigateToAutoPlaylist("SE") },
+                            )
+                        }
+                        if (subscribedPodcasts.isNotEmpty()) {
+                            item(key = "saved_shows_header") {
+                                SectionLabel(text = stringResource(R.string.podcasts))
+                            }
+                            items(subscribedPodcasts, key = { "podcast_${it.id}" }) { podcast ->
+                                PodcastShowRow(
+                                    podcast = podcast,
+                                    onClick = { onNavigateToPodcast(podcast.id) },
+                                )
+                            }
+                        } else if (savedEpisodes.isEmpty()) {
+                            item(key = "episodes_empty") {
+                                EmptyPodcastLibrary(stringResource(R.string.library_empty))
+                            }
+                        }
+                    }
+
+                    PodcastLibraryTab.CHANNELS -> {
+                        item(key = "channels_header") {
+                            SectionLabel(text = stringResource(R.string.artists))
+                        }
+                        if (podcastChannels.isEmpty()) {
+                            item(key = "channels_empty") {
+                                EmptyPodcastLibrary(stringResource(R.string.no_subscribed_channels))
+                            }
+                        } else {
+                            items(podcastChannels, key = { "channel_${it.id}" }) { channel ->
+                                PodcastLibraryChannelRow(
+                                    channel = channel,
+                                    onClick = {
+                                        if (channel.id.startsWith("MPSP")) {
+                                            onNavigateToPodcast(channel.id)
+                                        } else {
+                                            onNavigateToArtist(channel.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    PodcastLibraryTab.DOWNLOADED -> {
+                        item(key = "downloaded_sort") {
+                            DownloadSortHeader(
+                                sort = downloadSort,
+                                descending = sortDescending,
+                                onSortSelected = { downloadSort = it },
+                                onToggleDirection = { sortDescending = !sortDescending },
+                                count = sortedDownloaded.size,
+                            )
+                        }
+                        if (sortedDownloaded.isEmpty()) {
+                            item(key = "downloaded_empty") {
+                                EmptyPodcastLibrary(stringResource(R.string.no_downloaded_episodes))
+                            }
+                        } else {
+                            items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
+                                PodcastLibraryEpisodeRow(
+                                    song = song,
+                                    onClick = {
+                                        playerConnection?.playQueue(
+                                            sortedDownloaded.map { it.toSongItem() },
+                                            sortedDownloaded.indexOf(song).coerceAtLeast(0),
+                                            podcastQueueTitle,
+                                            finite = true,
+                                        )
+                                    },
+                                    onPlayNext = { playerConnection?.addToQueue(song.toSongItem(), playNext = true) },
+                                    onDownload = null,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+        if (selectedTab == PodcastLibraryTab.DOWNLOADED && sortedDownloaded.isNotEmpty()) {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    playerConnection?.playQueue(
+                        sortedDownloaded.shuffled().map { it.toSongItem() },
+                        0,
+                        podcastQueueTitle,
+                        finite = true,
+                    )
+                },
+                icon = { Icon(MetrolistIcons.Outlined.Shuffle, contentDescription = null) },
+                text = { Text(stringResource(R.string.shuffle)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PodcastFilterChips(
+    selectedTab: PodcastLibraryTab,
+    onSelected: (PodcastLibraryTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PodcastLibraryTab.entries.forEach { tab ->
+            FilterChip(
+                selected = selectedTab == tab,
+                onClick = { onSelected(tab) },
+                label = {
+                    Text(
+                        when (tab) {
+                            PodcastLibraryTab.EPISODES -> stringResource(R.string.filter_episodes)
+                            PodcastLibraryTab.CHANNELS -> stringResource(R.string.filter_channels)
+                            PodcastLibraryTab.DOWNLOADED -> stringResource(R.string.filter_downloaded)
+                        },
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        when (tab) {
+                            PodcastLibraryTab.EPISODES -> MetrolistIcons.Outlined.Podcasts
+                            PodcastLibraryTab.CHANNELS -> MetrolistIcons.Outlined.Person
+                            PodcastLibraryTab.DOWNLOADED -> MetrolistIcons.Outlined.Download
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoPlaylistCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun PodcastShowRow(podcast: PodcastEntity, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(
+                model = podcast.thumbnailUrl,
+                contentDescription = podcast.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(podcast.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    podcast.author ?: stringResource(R.string.podcast),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun PodcastLibraryChannelRow(channel: ArtistItem, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(
+                model = channel.thumbnail,
+                contentDescription = channel.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(50.dp)),
+            )
+            Text(channel.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun DownloadSortHeader(
+    sort: DownloadSort,
+    descending: Boolean,
+    onSortSelected: (DownloadSort) -> Unit,
+    onToggleDirection: () -> Unit,
+    count: Int,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            Text(
+                text = when (sort) {
+                    DownloadSort.CREATE_DATE -> stringResource(R.string.sort_by_create_date)
+                    DownloadSort.NAME -> stringResource(R.string.sort_by_name)
+                    DownloadSort.ARTIST -> stringResource(R.string.sort_by_artist)
+                },
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.clickable { expanded = true }.padding(8.dp),
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DownloadSort.entries.forEach { candidate ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                when (candidate) {
+                                    DownloadSort.CREATE_DATE -> stringResource(R.string.sort_by_create_date)
+                                    DownloadSort.NAME -> stringResource(R.string.sort_by_name)
+                                    DownloadSort.ARTIST -> stringResource(R.string.sort_by_artist)
+                                },
+                            )
+                        },
+                        onClick = { onSortSelected(candidate); expanded = false },
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onToggleDirection) {
+            Icon(
+                if (descending) MetrolistIcons.Outlined.KeyboardArrowDown else MetrolistIcons.Outlined.KeyboardArrowUp,
+                contentDescription = null,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text("$count", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+    }
+}
+
+@Composable
+private fun PodcastLibraryEpisodeRow(
+    song: Song,
+    onClick: () -> Unit,
+    onPlayNext: () -> Unit,
+    onDownload: (() -> Unit)?,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(
+                model = song.song.thumbnailUrl,
+                contentDescription = song.song.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(song.song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val author = song.orderedArtists.joinToString { it.name }.ifBlank { song.song.albumName.orEmpty() }
+                Text(
+                    listOfNotNull(author.takeIf { it.isNotBlank() }, song.song.duration.takeIf { it > 0 }?.let(::formatPodcastDuration)).joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box {
+                IconButton(onClick = { expanded = true }) {
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.play_next)) },
+                        onClick = { expanded = false; onPlayNext() },
+                        leadingIcon = { Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null) },
+                    )
+                    onDownload?.let { download ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_download)) },
+                            onClick = { expanded = false; download() },
+                            leadingIcon = { Icon(MetrolistIcons.Outlined.Download, contentDescription = null) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyPodcastLibrary(text: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun formatPodcastDuration(seconds: Int): String {
+    val totalMinutes = seconds / 60
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    val remainingSeconds = seconds % 60
+    return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}" else "$minutes:${remainingSeconds.toString().padStart(2, '0')}"
+}

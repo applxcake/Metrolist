@@ -21,12 +21,20 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal object YouTubeItemParser {
     private val yearRegex = Regex("\\d{4}")
+    private val podcastDateRegex = Regex(
+        "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
+    )
+
+    private fun String.isPodcastDateText(): Boolean =
+        trim().replace(Regex("\\s+"), " ").matches(podcastDateRegex) ||
+            trim().matches(yearRegex)
 
     fun parseItem(item: JsonObject?): YTItem? {
         if (item == null) return null
         return try {
             item["musicCategoryListItemRenderer"]?.jsonObject?.let(::parseCategoryItem)
                 ?: item["musicNavigationButtonRenderer"]?.jsonObject?.let(::parseCategoryItem)
+                ?: item["musicMultiRowListItemRenderer"]?.jsonObject?.let(::parseMultiRow)
                 ?: unwrapRenderer(item)?.let(::parseRenderer)
         } catch (_: Exception) {
             null
@@ -35,6 +43,11 @@ internal object YouTubeItemParser {
 
     private fun parseRenderer(item: JsonObject): YTItem? {
         parseNavigationButton(item)?.let { return it }
+        if (item["onTap"]?.jsonObject?.watchEndpoint()?.string("videoId") != null &&
+            item["title"] != null
+        ) {
+            parseMultiRow(item)?.let { return it }
+        }
         if (item.containsKey("playbackProgress")) parseMultiRow(item)?.let { return it }
         if (item["flexColumns"] != null) return parseResponsiveItem(item)
         return parseTwoRowItem(item)
@@ -70,8 +83,21 @@ internal object YouTubeItemParser {
             item["title"].firstRunText()
                 ?: item["secondTitle"].firstRunText()
                 ?: return null
-        val endpoint = item["onTap"]?.jsonObject
-        val watchEndpoint = endpoint?.get("watchEndpoint")?.jsonObject
+        val endpoint =
+            item["onTap"]?.jsonObject
+                ?: item["navigationEndpoint"]?.jsonObject
+                ?: item["playNavigationEndpoint"]?.jsonObject
+                ?: item["overlay"]
+                    ?.jsonObject
+                    ?.get("musicItemThumbnailOverlayRenderer")
+                    ?.jsonObject
+                    ?.get("content")
+                    ?.jsonObject
+                    ?.get("musicPlayButtonRenderer")
+                    ?.jsonObject
+                    ?.get("playNavigationEndpoint")
+                    ?.jsonObject
+        val watchEndpoint = endpoint?.watchEndpoint()
         val videoId = watchEndpoint?.string("videoId") ?: return null
         val playlistSetVideoId = watchEndpoint.string("playlistSetVideoId")
         val duration =
@@ -88,7 +114,11 @@ internal object YouTubeItemParser {
                     ?.jsonObject
                     ?.string("text"),
             )
-        val artists = item["secondTitle"].runs().toArtists()
+        val artists =
+            (item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                ?: item["secondarySubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                ?: item["secondTitle"].runs())
+                .toArtists()
         val thumbnail = item.musicThumbnail()
         return if (item.isPodcastEpisodeRenderer()) {
             EpisodeItem(
@@ -203,7 +233,10 @@ internal object YouTubeItemParser {
             item["title"].firstRunText()
                 ?: (item["title"] as? JsonPrimitive)?.contentOrNull
                 ?: return null
-        val endpoint = item["navigationEndpoint"]?.jsonObject
+        val endpoint =
+            item["navigationEndpoint"]?.jsonObject
+                ?: item["onTap"]?.jsonObject
+                ?: item["playNavigationEndpoint"]?.jsonObject
         val browseId = endpoint.browseId()
         val videoId = endpoint.watchEndpoint()?.string("videoId")
         val playlistSetVideoId = endpoint.watchEndpoint()?.string("playlistSetVideoId")
@@ -283,7 +316,13 @@ internal object YouTubeItemParser {
     ): YTItem =
         when {
             pageType.isPodcastPageType() || browseId.startsWith("MPSP") -> {
-                PodcastItem(browseId, title, thumbnail, author = subtitle)
+                PodcastItem(
+                    browseId,
+                    title,
+                    thumbnail,
+                    author = subtitle,
+                    channelId = artists.firstOrNull { it.id?.startsWith("UC") == true }?.id,
+                )
             }
 
             pageType.isArtistPageType() || browseId.startsWith("UC") -> {
@@ -312,7 +351,7 @@ internal object YouTubeItemParser {
         runs?.forEach { element ->
             val run = element.jsonObject
             val text = run.string("text")?.trim().orEmpty()
-            if (text.isBlank() || text in setOf("•", "&", ",")) return@forEach
+            if (text.isBlank() || text in setOf("•", "&", ",") || text.isPodcastDateText()) return@forEach
             val lower = text.lowercase()
             if (lower in setOf("song", "video") || listOf("views", "likes", "play count", "subscribers").any(lower::contains)) {
                 return@forEach
@@ -360,7 +399,9 @@ internal object YouTubeItemParser {
 
     private fun JsonObject.isPodcastEpisodeRenderer(): Boolean {
         val value = toString()
-        return "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" in value || "MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE" in value
+        return "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" in value ||
+            "MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE" in value ||
+            "PODCAST_EPISODE" in value
     }
 
     private fun JsonObject.musicThumbnail(): String? {
@@ -378,7 +419,14 @@ internal object YouTubeItemParser {
             ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
     }
 
-    private fun JsonObject?.watchEndpoint(): JsonObject? = this?.get("watchEndpoint")?.jsonObject
+    private fun JsonObject?.watchEndpoint(): JsonObject? {
+        val value = this ?: return null
+        value["watchEndpoint"]?.jsonObject?.let { return it }
+        listOf("innertubeCommand", "playNavigationEndpoint", "navigationEndpoint", "command")
+            .firstNotNullOfOrNull { key -> value[key]?.jsonObject?.watchEndpoint() }
+            ?.let { return it }
+        return null
+    }
 
     private fun JsonObject?.browseEndpoint(): JsonObject? = this?.get("browseEndpoint")?.jsonObject
 
@@ -418,7 +466,9 @@ internal object YouTubeItemParser {
         this
             ?.mapNotNull { run ->
                 val value = run.jsonObject
-                value.string("text")?.let { ArtistTiny(value["navigationEndpoint"]?.jsonObject.browseId(), it) }
+                val name = value.string("text")?.trim().orEmpty()
+                if (name.isBlank() || name == "•" || name == "|" || name.isPodcastDateText()) return@mapNotNull null
+                name.let { ArtistTiny(value["navigationEndpoint"]?.jsonObject.browseId(), it) }
             }.orEmpty()
 
     private fun JsonArray?.extractYear(): String? =

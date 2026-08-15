@@ -14,6 +14,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -50,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -112,6 +115,7 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
+    topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -131,6 +135,10 @@ fun LibraryScreen(
                 },
             )
         }
+
+    BackHandler(enabled = selectedFilter != null) {
+        selectedFilter = null
+    }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
@@ -154,7 +162,14 @@ fun LibraryScreen(
             isLandscape -> systemNavigationInset
             else -> systemNavigationInset + NavigationBarHeight
         }
-    val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topBarOffset =
+        with(LocalDensity.current) {
+            (topAppBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
+        }
+    // The shared TopAppBar is part of the parent Scaffold. Follow its collapse offset
+    // so the library content does not retain a fixed empty bar-sized gap.
+    val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
     val likedTitle = stringResource(R.string.liked)
     val favoriteSongsSubtitle = stringResource(R.string.library_favorite_songs)
     val downloadedTitle = stringResource(R.string.offline)
@@ -384,7 +399,20 @@ fun LibraryScreen(
     }
 
     val content: @Composable () -> Unit = {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+        if (selectedFilter == LibraryFilter.PODCASTS) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topPadding),
+            ) {
+                PodcastLibraryScreen(
+                    onNavigateToPodcast = onNavigateToPodcast,
+                    onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                )
+            }
+        } else {
+            SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
             LibraryContent(
                 text =
                     LibraryContentText(
@@ -457,6 +485,7 @@ fun LibraryScreen(
                 bottomPadding = bottomInset,
                 extraBottomPadding = 0.dp,
             )
+            }
         }
     }
 

@@ -1910,4 +1910,11 @@
     <string name="lastfm_friend_play_on_ytm">Play on YouTube Music</string>
     <string name="lastfm_friend_resolving">Resolving on YouTube Music…</string>
     <string name="lastfm_friend_not_found">Could not find this track on YouTube Music</string>
+    <string name="new_episodes">New episodes</string>
+    <string name="episodes_for_later">Episodes for later</string>
+    <string name="downloaded_episodes">Downloaded episodes</string>
+    <string name="no_subscribed_channels">No subscribed channels</string>
+    <string name="no_downloaded_episodes">No downloaded episodes</string>
+    <string name="filter_episodes">Episodes</string>
+    <string name="filter_channels">Channels</string>
 </resources>

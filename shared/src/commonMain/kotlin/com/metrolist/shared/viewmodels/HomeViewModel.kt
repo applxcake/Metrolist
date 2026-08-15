@@ -50,10 +50,16 @@ fun Song.toSongItem(): SongItem =
         title = song.title,
         thumbnail = song.thumbnailUrl,
         artists =
-            orderedArtists.map {
-                com.metrolist.shared.model
-                    .ArtistTiny(it.id, it.name, it.thumbnailUrl)
-            },
+            orderedArtists
+                .map {
+                    com.metrolist.shared.model
+                        .ArtistTiny(it.id, it.name, it.thumbnailUrl)
+                }.ifEmpty {
+                    song.albumName
+                        ?.takeIf { name -> name.isNotBlank() && !name.equals("Unknown", ignoreCase = true) }
+                        ?.let { name -> listOf(com.metrolist.shared.model.ArtistTiny(null, name)) }
+                        .orEmpty()
+                },
         album =
             song.albumId?.let {
                 com.metrolist.shared.model

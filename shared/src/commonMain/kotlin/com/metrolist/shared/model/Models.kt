@@ -79,6 +79,7 @@ data class PodcastItem(
     override val thumbnail: String?,
     val author: String? = null,
     val episodeCount: String? = null,
+    val channelId: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -213,9 +214,9 @@ enum class SearchFilter(
     ARTIST("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D", "Artists"),
     FEATURED_PLAYLIST("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D", "Playlists"),
     COMMUNITY_PLAYLIST("EgeKAQQoAEABagoQAxAEEAoQCRAF", "Community Playlists"),
-    PODCAST("EgWKAQioAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
-    EPISODE("EgWKAQisAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
-    PROFILE("", "Profiles"),
+    PODCAST("EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
+    EPISODE("EgWKAQJYAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
+    PROFILE("EgWKAQJYAWoSEAUQCRADEAQQEBAVEAoQDhAR", "Profiles"),
 }
 
 @Serializable

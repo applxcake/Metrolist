@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -872,6 +873,7 @@ fun MetrolistApp(
                                                     coroutineScope,
                                                     pendingSearchQuery,
                                                     libraryViewModel,
+                                                    topAppBarScrollBehavior,
                                                 ),
                                             ),
                                         onBack = {
@@ -1583,6 +1585,7 @@ fun getEntryProvider(
     coroutineScope: CoroutineScope,
     pendingSearchQuery: String? = null,
     libraryViewModel: LibraryViewModel,
+    topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
 ): (NavKey) -> (NavEntry<NavKey>) =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -1680,6 +1683,7 @@ fun getEntryProvider(
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
                 viewModel = libraryViewModel,
+                topAppBarScrollBehavior = topAppBarScrollBehavior,
                 onNavigateToAlbum = { albumId ->
                     navigator.navigate(Screen.Album(albumId))
                 },
@@ -1690,6 +1694,9 @@ fun getEntryProvider(
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
                 onNavigateToAutoPlaylist = { type ->
+                    // Keep auto playlists opened from Library on the Library stack,
+                    // so system/back navigation returns to the podcast library.
+                    navigator.navigate(Screen.Library)
                     navigator.navigate(Screen.AutoPlaylist(type))
                 },
                 onNavigateToPodcast = { podcastId ->
