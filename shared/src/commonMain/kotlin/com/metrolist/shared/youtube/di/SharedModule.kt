@@ -59,7 +59,15 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> { DefaultStreamResolver(get(), get(), getOrNull(), get()) }
+        single<StreamResolver> {
+            DefaultStreamResolver(
+                extractor = get(),
+                innerTube = get(),
+                tokenProvider = getOrNull(),
+                clientHealthTracker = get(),
+                playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
+            )
+        }
 
         single<MusicVideoResolver> { MusicVideoResolver() }
 

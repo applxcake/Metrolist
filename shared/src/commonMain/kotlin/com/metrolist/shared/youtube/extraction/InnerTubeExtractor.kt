@@ -174,6 +174,23 @@ class InnerTubeExtractor(
             if (authenticatedStream != null) return authenticatedStream
         }
 
+        // Age-restricted videos can require the embedded player context even when
+        // the regular watch-page clients have already been retried with cookies.
+        // Uploaded songs intentionally do not use this path because embedded
+        // playback does not expose the user's private upload library.
+        if (hints.isAgeRestricted == true && hints.playbackClientOverrideId == null) {
+            val embeddedStream =
+                extractWithEmbeddedConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
+            if (embeddedStream != null) return embeddedStream
+        }
+
         val classifiedFailure = classifyPlayabilityFailures(diagnostics.failures)
         if (shouldTryUnknownKidsFallback(hints, classifiedFailure)) {
             val kidsStream =

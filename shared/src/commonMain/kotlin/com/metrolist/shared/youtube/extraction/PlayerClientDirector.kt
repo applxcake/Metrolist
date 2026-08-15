@@ -162,6 +162,7 @@ class PlayerClientDirector(
                     selectedClient = selectedClient,
                     videoId = videoId,
                     playerConfig = playerConfig,
+                    hints = hints,
                     allowUntokenizedWebPoClient =
                         selectedClient.allowsUntokenizedPlayback(
                             authenticated = !requestSession.sapisid.isNullOrBlank(),
@@ -371,6 +372,7 @@ class PlayerClientDirector(
         selectedClient: SelectedClient,
         videoId: String,
         playerConfig: PlayerConfig,
+        hints: ContentHints,
         allowUntokenizedWebPoClient: Boolean,
         forcePoToken: Boolean,
         requestSession: InnerTube.SessionSnapshot,
@@ -428,15 +430,25 @@ class PlayerClientDirector(
             }
 
             if (!tokenPlan.canMint) return ClientAttemptResult(null, initialFailure)
-            // Only attempt PO token extraction if the response was playable but needed
-            // a PO token for GVS stability. For non-playable responses (UNPLAYABLE,
-            // LOGIN_REQUIRED, etc.), a PO token won't help.
-            if (!initialPlayable) {
+            // Zemer-style recovery: restricted and uploaded media can return a non-OK
+            // response until the same client is retried with a fresh PO token. Keep the
+            // historical fast path for ordinary media, but do not stop this client early
+            // for the content classes that commonly require authenticated attestation.
+            val retryRestrictedWithPoToken =
+                !initialPlayable &&
+                    (hints.isUploaded == true || hints.isAgeRestricted == true)
+            if (!initialPlayable && !retryRestrictedWithPoToken) {
                 YtLogger.d(
                     TAG,
                     "client=${client.clientName} skipping poToken fetch because response not playable status=${initialResponse.playabilityStatus.status}",
                 )
                 return ClientAttemptResult(null, initialFailure)
+            }
+            if (retryRestrictedWithPoToken) {
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} retrying restricted/uploaded response with poToken status=${initialResponse.playabilityStatus.status}",
+                )
             }
 
             tryTokenizedPlayer(

@@ -26,6 +26,7 @@ class DefaultStreamResolver(
     private val innerTube: InnerTube,
     private val tokenProvider: TokenProvider? = null,
     private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
+    private val playerConfigRefresh: suspend () -> Boolean = { false },
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -92,6 +93,11 @@ class DefaultStreamResolver(
     override suspend fun invalidateAttestation() {
         tokenProvider?.invalidateAttestation()
     }
+
+    override suspend fun refreshPlayerConfigAfterStreamRejection(): Boolean =
+        runCatching { playerConfigRefresh() }
+            .onFailure { YtLogger.d(TAG, "player config rejection refresh failed: ${it.message}") }
+            .getOrDefault(false)
 
     override suspend fun resolve(
         videoId: String,

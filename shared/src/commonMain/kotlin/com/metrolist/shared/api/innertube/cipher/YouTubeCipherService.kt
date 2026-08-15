@@ -66,6 +66,7 @@ class YouTubeCipherService(
 
     private data class CachedZemerSolver(
         val config: RemotePlayerConfigParser.HardcodedPlayerConfig,
+        val configEpoch: Long,
         val solver: ZemerCipherSolver,
     )
 
@@ -84,6 +85,20 @@ class YouTubeCipherService(
     }
 
     suspend fun prewarmEjs() = operationMutex.withLock { ejs.ensureLoaded() }
+
+    /**
+     * Notify the remote config workflow that a deciphered stream was rejected by
+     * the CDN. Zemer treats this as a distinct signal from an unknown player hash
+     * because a stale solver can return a syntactically valid but wrong signature.
+     */
+    suspend fun refreshAfterStreamRejection(): Boolean =
+        remotePlayerConfigStore.refreshAfterStreamRejection()
+
+    /** Force a single remote-config refresh when a rotated player hash is unknown. */
+    suspend fun refreshForUnknownPlayer(playerUrl: String): Boolean {
+        val hash = RemotePlayerConfigParser.extractPlayerHash(playerUrl) ?: return false
+        return remotePlayerConfigStore.forceRefresh(missingHash = hash)
+    }
 
     suspend fun preloadPlayerCode(playerUrl: String) =
         operationMutex.withLock {
@@ -580,12 +595,19 @@ class YouTubeCipherService(
         nValues: List<String>,
     ): RemoteSolveResult {
         if (sigValues.isEmpty() && nValues.isEmpty()) return RemoteSolveResult(emptyMap(), emptyMap())
-        val config = remotePlayerConfigStore.getConfig(playerUrl) ?: return RemoteSolveResult(emptyMap(), emptyMap())
+        var config = remotePlayerConfigStore.getConfig(playerUrl)
+        if (config == null) {
+            remotePlayerConfigStore.forceRefresh(
+                missingHash = RemotePlayerConfigParser.extractPlayerHash(playerUrl),
+            )
+            config = remotePlayerConfigStore.getConfig(playerUrl)
+        }
+        val activeConfig = config ?: return RemoteSolveResult(emptyMap(), emptyMap())
         val faradayPlayerUrl = faradayCipherPlayerUrl(playerUrl) ?: return RemoteSolveResult(emptyMap(), emptyMap())
 
         return try {
             val playerCode = getOrDownloadPlayerCode(faradayPlayerUrl, cached = null).code
-            val solver = getOrCreateZemerSolver(faradayPlayerUrl, playerCode, config)
+            val solver = getOrCreateZemerSolver(faradayPlayerUrl, playerCode, activeConfig)
             RemoteSolveResult(
                 sigByChallenge =
                     sigValues
@@ -618,7 +640,7 @@ class YouTubeCipherService(
         val solver =
             cacheMutex.withLock {
                 zemerCache[playerUrl]?.let { cached ->
-                    if (cached.config == config) {
+                    if (cached.config == config && cached.configEpoch == remotePlayerConfigStore.configEpoch) {
                         zemerCache.remove(playerUrl)
                         zemerCache[playerUrl] = cached
                         return@withLock cached.solver
@@ -626,7 +648,12 @@ class YouTubeCipherService(
                 }
                 ZemerCipherSolver.create(playerCode, config).also { created ->
                     replaced = zemerCache.remove(playerUrl)
-                    zemerCache[playerUrl] = CachedZemerSolver(config, created)
+                    zemerCache[playerUrl] =
+                        CachedZemerSolver(
+                            config = config,
+                            configEpoch = remotePlayerConfigStore.configEpoch,
+                            solver = created,
+                        )
                     evicted = trimZemerCacheLocked()
                 }
             }

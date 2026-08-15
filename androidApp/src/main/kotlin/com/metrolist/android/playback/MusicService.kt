@@ -451,6 +451,13 @@ class MusicService :
                                 currentHints.copy(videoQuality = selectFallbackVideoQuality(height))
                             } ?: currentHints
                         }
+                    val playerConfigRefreshEligible = failure.responseCode in setOf(403, 410, 416)
+                    val playerConfigChanged =
+                        if (playerConfigRefreshEligible) {
+                            streamResolver.refreshPlayerConfigAfterStreamRejection()
+                        } else {
+                            false
+                        }
                     val attestationKey = "$queueSessionId:${failure.videoId}:${failure.profileId}"
                     val refreshAttempted = attestationKey in refreshedAttestationProfiles
                     val refreshAttestation =
@@ -479,13 +486,14 @@ class MusicService :
                         )
                     }
                     Timber.tag(TAG).w(
-                        "stream failed, refreshing videoId=%s client=%s profile=%s kind=%s httpCode=%s attestationRefresh=%s",
+                        "stream failed, refreshing videoId=%s client=%s profile=%s kind=%s httpCode=%s attestationRefresh=%s playerConfigChanged=%s",
                         failure.videoId,
                         failure.clientName ?: "unknown",
                         failure.profileId ?: "unknown",
                         failure.sabrFailureKind?.name ?: "HTTP",
                         failure.responseCode?.toString() ?: "none",
                         refreshAttestation,
+                        playerConfigChanged,
                     )
                     PlaybackEventLog.warn(
                         PlaybackEventKind.RECOVERY,
@@ -496,13 +504,17 @@ class MusicService :
                             failure.responseCode?.let { append(" ").append(PlaybackErrorMessages.httpStatus(it)) }
                             failure.sabrFailureKind?.let { append(" ").append(PlaybackErrorMessages.sabrFailureKind(it)) }
                             if (refreshAttestation) append(" Retrying with a fresh SABR attestation token.")
+                            if (playerConfigChanged) append(" Refreshed the remote player config after CDN rejection.")
                         },
                         videoId = failure.videoId,
                         clientName = failure.clientName,
                         profileId = failure.profileId,
                         details =
                             failure.toPlaybackLogDetails() +
-                                mapOf("attestationRefresh" to refreshAttestation.toString()) +
+                                mapOf(
+                                    "attestationRefresh" to refreshAttestation.toString(),
+                                    "playerConfigRefresh" to playerConfigChanged.toString(),
+                                ) +
                                 player.currentPlayerLogDetails(),
                         error = failure.error,
                     )

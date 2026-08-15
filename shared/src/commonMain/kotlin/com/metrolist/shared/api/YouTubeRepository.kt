@@ -370,6 +370,25 @@ class YouTubeRepository(
         return null
     }
 
+    private fun JsonElement?.findAllObjects(key: String): List<JsonObject> {
+        val matches = mutableListOf<JsonObject>()
+
+        fun visit(element: JsonElement) {
+            when (element) {
+                is JsonObject -> {
+                    element[key].asObject()?.let(matches::add)
+                    element.values.forEach(::visit)
+                }
+
+                is JsonArray -> element.forEach(::visit)
+                else -> Unit
+            }
+        }
+
+        this?.let(::visit)
+        return matches
+    }
+
     private fun JsonObject.longValue(key: String): Long? = this[key].primitiveLong()
 
     private fun String?.parseIntegerCount(): Long? =
@@ -675,6 +694,9 @@ class YouTubeRepository(
                 .asObject()
                 ?.get("videoId")
                 .primitiveText()
+            ?: findFirstObject("watchEndpoint")
+                ?.get("videoId")
+                .primitiveText()
 
     private fun JsonObject.uploadEntityId(): String? =
         findFirstObject("musicDeletePrivatelyOwnedEntityCommand")
@@ -725,27 +747,52 @@ class YouTubeRepository(
                 AlbumTiny(runObj["navigationEndpoint"].asObject().browseId(), name)
             }
 
+    private fun parseUploadedSongRenderer(renderer: JsonObject): SongItem? {
+        val videoId = renderer.uploadVideoId() ?: return null
+        val title = renderer.flexColumnTextObject(0).runText() ?: return null
+        val artistRuns = renderer.flexColumnTextObject(1)?.get("runs").asArray()
+        val albumRuns = renderer.flexColumnTextObject(2)?.get("runs").asArray()
+        return SongItem(
+            id = videoId,
+            title = title,
+            thumbnail = renderer.thumbnailUrl(),
+            artists = artistRuns.uploadArtists(),
+            album = albumRuns.uploadAlbum(),
+            duration = parseDurationSeconds(renderer.fixedColumnText(0)),
+            isExplicit = renderer.hasExplicitBadge(),
+            isUploaded = true,
+            uploadEntityId = renderer.uploadEntityId(),
+            musicVideoType = renderer.musicVideoType(),
+        )
+    }
+
     private fun parseUploadedSongItems(contents: JsonArray?): List<SongItem> =
         contents
             ?.mapNotNull { item ->
-                val renderer = item.asObject()?.get("musicResponsiveListItemRenderer").asObject() ?: return@mapNotNull null
-                val videoId = renderer.uploadVideoId() ?: return@mapNotNull null
-                val title = renderer.flexColumnTextObject(0).runText() ?: return@mapNotNull null
-                val artistRuns = renderer.flexColumnTextObject(1)?.get("runs").asArray()
-                val albumRuns = renderer.flexColumnTextObject(2)?.get("runs").asArray()
-                SongItem(
-                    id = videoId,
-                    title = title,
-                    thumbnail = renderer.thumbnailUrl(),
-                    artists = artistRuns.uploadArtists(),
-                    album = albumRuns.uploadAlbum(),
-                    duration = parseDurationSeconds(renderer.fixedColumnText(0)),
-                    isExplicit = renderer.hasExplicitBadge(),
-                    isUploaded = true,
-                    uploadEntityId = renderer.uploadEntityId(),
-                    musicVideoType = renderer.musicVideoType(),
-                )
+                val itemObject = item.asObject() ?: return@mapNotNull null
+                val renderer =
+                    itemObject["musicResponsiveListItemRenderer"].asObject()
+                        ?: itemObject.takeIf { it.containsKey("flexColumns") }
+                        ?: return@mapNotNull null
+                parseUploadedSongRenderer(renderer)
             }.orEmpty()
+
+    private fun BrowseResponse.uploadShelfObjects(): List<JsonObject> {
+        val roots =
+            listOfNotNull(
+                contents?.singleColumnBrowseResultsRenderer,
+                contents?.twoColumnBrowseResultsRenderer,
+                contents?.sectionListRenderer,
+                contents?.twoColumnBrowseResultsRenderer?.get("secondaryContents").asObject(),
+                continuationContents?.sectionListContinuation,
+                continuationContents?.musicShelfContinuation,
+            )
+        return roots
+            .flatMap { root ->
+                root.findAllObjects("musicShelfRenderer") +
+                    root.findAllObjects("musicPlaylistShelfRenderer")
+            }.distinctBy { it.toString() }
+    }
 
     fun setCookie(cookie: String?) {
         innerTube.cookie = cookie
@@ -1268,7 +1315,7 @@ class YouTubeRepository(
     suspend fun getLibraryUploadSongs(limit: Int? = 100): List<SongItem> =
         try {
             if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
-            val songs = mutableListOf<SongItem>()
+                        val songs = mutableListOf<SongItem>()
             val response =
                 innerTube
                     .browse(
@@ -1276,10 +1323,25 @@ class YouTubeRepository(
                         browseId = UPLOAD_TRACKS_BROWSE_ID,
                         setLogin = true,
                     ).body<BrowseResponse>()
-            val shelf = response.firstMusicShelf(tabIndex = 1)
-            songs += parseUploadedSongItems(shelf?.get("contents").asArray())
-            var continuation = shelf?.continuationToken()
-
+            val shelves = response.uploadShelfObjects()
+            shelves.forEach { shelf ->
+                songs += parseUploadedSongItems(shelf["contents"].asArray())
+            }
+            // Some accounts return upload rows outside the expected tab/shelf path.
+            if (songs.isEmpty()) {
+                val roots =
+                    listOfNotNull(
+                        response.contents?.singleColumnBrowseResultsRenderer,
+                        response.contents?.twoColumnBrowseResultsRenderer,
+                        response.contents?.sectionListRenderer,
+                    )
+                roots.forEach { root ->
+                    root.findAllObjects("musicResponsiveListItemRenderer").forEach { renderer ->
+                        parseUploadedSongRenderer(renderer)?.let(songs::add)
+                    }
+                }
+            }
+            var continuation = shelves.firstNotNullOfOrNull { it.continuationToken() }
             while (continuation != null && (limit == null || songs.size < limit)) {
                 val continuationResponse =
                     innerTube
@@ -1288,10 +1350,18 @@ class YouTubeRepository(
                             continuation = continuation,
                             setLogin = true,
                         ).body<BrowseResponse>()
-                val continuationShelf = continuationResponse.continuationContents?.musicShelfContinuation
-                songs += parseUploadedSongItems(continuationShelf?.get("contents").asArray())
-                continuation = continuationShelf?.continuationToken()
+                val continuationShelves = continuationResponse.uploadShelfObjects()
+                continuationShelves.forEach { shelf ->
+                    songs += parseUploadedSongItems(shelf["contents"].asArray())
+                }
+                if (continuationShelves.isEmpty()) {
+                    continuationResponse.continuationContents?.musicShelfContinuation?.let { shelf ->
+                        songs += parseUploadedSongItems(shelf["contents"].asArray())
+                    }
+                }
+                continuation = continuationShelves.firstNotNullOfOrNull { it.continuationToken() }
             }
+
 
             val distinctSongs = songs.distinctBy { it.id }
             if (limit == null) distinctSongs else distinctSongs.take(limit)

@@ -143,9 +143,10 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.ANDROID_VR_NO_AUTH,
                 displayName = "Android VR 1.61.48 (minimal)",
                 lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.MANUAL_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 transports = setOf(PlaybackTransport.DIRECT),
-                content = vrContent(),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
+                content = restrictedFallbackVrContent(),
                 priority = 60,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes = "Passed normal playback with backward and forward seeks; other benchmark content was rejected.",
@@ -155,9 +156,10 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.ANDROID_VR_1_61_48,
                 displayName = "Android VR 1.61.48",
                 lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.MANUAL_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 transports = setOf(PlaybackTransport.DIRECT),
-                content = vrContent(),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
+                content = restrictedFallbackVrContent(),
                 priority = 64,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes = "Passed normal playback with backward and forward seeks; other benchmark content was rejected.",
@@ -732,6 +734,15 @@ object PlaybackClientCatalog {
         evidence = evidence,
         notes = notes,
     )
+
+    private fun restrictedFallbackVrContent() =
+        ClientContentCapabilities(
+            explicit = CapabilitySupport.UNKNOWN,
+            kids = CapabilitySupport.UNSUPPORTED,
+            ageRestricted = CapabilitySupport.UNKNOWN,
+            live = CapabilitySupport.LIMITED,
+            uploads = CapabilitySupport.UNKNOWN,
+        )
 
     private fun vrContent() =
         ClientContentCapabilities(

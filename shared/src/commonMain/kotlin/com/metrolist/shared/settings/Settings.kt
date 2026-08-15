@@ -38,6 +38,7 @@ import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
+import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
@@ -361,6 +362,7 @@ class Settings(
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
+    var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey.name, "")
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
