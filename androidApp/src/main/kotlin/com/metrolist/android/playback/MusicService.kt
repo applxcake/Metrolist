@@ -4623,14 +4623,11 @@ class MusicService :
         song: SongItem,
         resource: PlaybackResource,
     ) {
-        if (
-            resource.profileId == "cached-audio" ||
-            resource.isSabr ||
-            resource.hasVideo ||
-            PlaybackClientCatalog.find(Settings.shared.devtoolsPlaybackClient) != null
-        ) {
+        if (resource.profileId == "cached-audio") {
             return
         }
+        // `url` is always the audio URL. SABR and optional video variants do not
+        // prevent AudioCacheManager from storing the audio resource locally.
         audioCacheManager.cacheInBackground(song, resource)
     }
 
