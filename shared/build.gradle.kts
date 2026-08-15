@@ -83,7 +83,7 @@ kotlin {
             }
         }
         getByName("commonTest") {
-            dependencies {
+ --            dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.ktor.client.mock)
                 implementation(libs.multiplatform.settings.test)
