@@ -68,9 +68,13 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
 
         scope.launch {
             combine(videoMode, musicPlayer.currentPlaybackResource) { mode, resource ->
-                if (mode) resource else null
-            }.collectLatest { resource ->
-                manageVideoSource(resource?.videoUrl, resource?.headers.orEmpty())
+                mode to resource
+            }.collectLatest { (mode, resource) ->
+                if (mode && resource?.hasVideo != true) {
+                    musicPlayer.refreshPlaybackResource(wantVideo = true)
+                } else {
+                    manageVideoSource(if (mode) resource?.videoUrl else null, resource?.headers.orEmpty())
+                }
             }
         }
     }

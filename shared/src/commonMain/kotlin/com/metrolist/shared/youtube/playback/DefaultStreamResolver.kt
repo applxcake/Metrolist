@@ -2,6 +2,8 @@ package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
@@ -15,7 +17,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +31,7 @@ class DefaultStreamResolver(
     private val tokenProvider: TokenProvider? = null,
     private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
     private val playerConfigRefresh: suspend () -> Boolean = { false },
+    private val musicVideoResolver: MusicVideoResolver? = null,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -371,8 +376,34 @@ class DefaultStreamResolver(
                     putAll(clientHealthTracker.toPlaybackLogDetails())
                 },
         )
-        val stream = extractor.extract(videoId, hints, excludedClients, audioQuality)
-        stream
+
+        val sourceSong = hints.sourceSong
+        val mappingActive = hints.wantVideo && musicVideoResolver != null && sourceSong != null
+
+        val (audioStream, videoStream) = coroutineScope {
+            val audioAsync = async {
+                extractor.extract(videoId, hints, excludedClients, audioQuality)
+            }
+
+            val videoAsync = if (mappingActive) {
+                async {
+                    try {
+                        val mvResult = musicVideoResolver.resolveMusicVideo(sourceSong)
+                        if (mvResult is MusicVideoResult.Found && mvResult.videoId != videoId) {
+                            YtLogger.d(TAG, "resolving video counterpart videoId=${mvResult.videoId} for $videoId")
+                            extractor.extract(mvResult.videoId, hints.copy(wantVideo = true), excludedClients, audioQuality)
+                        } else null
+                    } catch (e: Exception) {
+                        YtLogger.w(TAG, "video mapping failed for $videoId: ${e.message}")
+                        null
+                    }
+                }
+            } else null
+
+            audioAsync.await() to videoAsync?.await()
+        }
+
+        val stream = audioStream
             ?: throw StreamResolveException(
                 reason =
                     if (hints.isExplicit == true) {
@@ -382,18 +413,36 @@ class DefaultStreamResolver(
                     },
                 message = "No playable stream found for this track.",
             )
+
         YtLogger.d(
             TAG,
             "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
-                "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
+                "videoItag=${stream.videoItag ?: videoStream?.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
         )
-        val resource = stream.toPlaybackResource(videoId)
+
+        val resource = if (videoStream != null) {
+            stream.toPlaybackResource(videoId).copy(
+                videoUrl = videoStream.videoUrl,
+                videoWidth = videoStream.videoWidth,
+                videoHeight = videoStream.videoHeight,
+                videoMimeType = videoStream.videoMimeType,
+                videoCodecs = videoStream.videoCodecs,
+                videoBitrate = videoStream.videoBitrate,
+                videoItag = videoStream.videoItag,
+                videoContentLengthBytes = videoStream.videoContentLengthBytes,
+                availableVideoHeights = videoStream.availableVideoHeights
+            )
+        } else {
+            stream.toPlaybackResource(videoId)
+        }
+
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,
             buildString {
                 append("Resolved a ${if (resource.isSabr) "SABR" else "direct"} stream from ${resource.clientName}")
                 append(" (profile ${resource.profileId}")
                 resource.itag?.let { append(", itag $it") }
+                if (videoStream != null) append(", merged video from ${videoStream.clientName}")
                 append(") in ${Clock.System.now().toEpochMilliseconds() - startTime}ms.")
             },
             videoId = videoId,

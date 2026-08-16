@@ -160,7 +160,6 @@ object PlayerState {
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
     private var audioPausedForVideo = false
-    private val musicVideoResolver = CounterpartResolution
     private var videoPlaybackJob: Job? = null
 
     fun toggleVideoViewer() {
@@ -181,19 +180,11 @@ object PlayerState {
             return
         }
         scope.launch {
-            val resolved = musicVideoResolver.resolveMusicVideo(song)
-            if (resolved !is MusicVideoResult.Found || currentTrack?.id != song.id) return@launch
-            val hints = song.toContentHints().copy(wantVideo = true)
-            val resource =
-                runCatching {
-                    fetchPlaybackResource(resolved.videoId, hints, showError = false, song = song.copy(id = resolved.videoId))
-                }.getOrNull()
-                    ?: return@launch
-            if (!resource.hasVideo || currentTrack?.id != song.id) return@launch
-            player.attachPlaybackResource(resource)
-            isVideoAvailable = true
-            UiState.showVideoViewer = true
-            startVideo(force = true)
+            if (player.refreshPlaybackResource(wantVideo = true)) {
+                isVideoAvailable = true
+                UiState.showVideoViewer = true
+                startVideo(force = true)
+            }
         }
     }
 

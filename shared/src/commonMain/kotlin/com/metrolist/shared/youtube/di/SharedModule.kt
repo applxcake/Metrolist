@@ -66,6 +66,7 @@ val sharedModule =
                 tokenProvider = getOrNull(),
                 clientHealthTracker = get(),
                 playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
+                musicVideoResolver = get(),
             )
         }
 

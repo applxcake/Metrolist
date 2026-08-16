@@ -9,6 +9,8 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -420,6 +422,21 @@ actual class MusicPlayer actual constructor() {
 
     fun attachPlaybackResource(resource: PlaybackResource) {
         _currentPlaybackResource.value = resource
+    }
+
+    suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
+        val song = _currentSong.value ?: return false
+        val resource = _currentPlaybackResource.value ?: return false
+        val resolver = GlobalYouTube.repository.streamResolver ?: return false
+        
+        return try {
+            val hints = song.toContentHints().copy(wantVideo = wantVideo)
+            val refreshed = resolver.refresh(resource.videoId, hints)
+            _currentPlaybackResource.value = refreshed
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun reportPrepareFailure(

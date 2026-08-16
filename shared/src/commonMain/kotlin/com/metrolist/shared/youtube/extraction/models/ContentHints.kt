@@ -16,6 +16,7 @@ data class ContentHints(
     val wantVideo: Boolean = false,
     val playbackClientOverrideId: String? = null,
     val videoQuality: MusicVideoQuality = MusicVideoQuality.AUTO,
+    val sourceSong: SongItem? = null,
 )
 
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
@@ -45,5 +46,6 @@ fun SongItem.toContentHints(): ContentHints {
         endpointParams = endpointParams,
         wantVideo = isVideoSong || liveHint == true,
         videoQuality = Settings.shared.musicVideoQuality,
+        sourceSong = this,
     )
 }
