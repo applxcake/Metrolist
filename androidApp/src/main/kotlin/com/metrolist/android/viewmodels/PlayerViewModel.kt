@@ -767,6 +767,7 @@ class PlayerViewModel(
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
+        prioritizeSubtitles: Boolean = false,
     ) {
         lyricsFetchJob?.cancel()
         lyricsFetchJob =
@@ -774,11 +775,16 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
                 val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
-
                 val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
 
-                val preferredProviders =
+                val baseProviders =
                     LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
+                
+                val preferredProviders = if (prioritizeSubtitles) {
+                    listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
+                } else {
+                    baseProviders
+                }
 
                 val result =
                     lyricsRepository.getLyrics(

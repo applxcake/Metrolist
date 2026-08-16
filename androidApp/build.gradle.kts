@@ -181,9 +181,9 @@ dependencies {
     implementation(libs.sqlite.bundled)
 
     // UI Utilities
-    implementation(libs.shimmer)
     implementation(libs.palette)
     implementation(libs.materialKolor)
+    implementation(libs.shimmer)
     implementation(libs.compose.reorderable)
 
     implementation(libs.timber)

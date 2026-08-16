@@ -1,8 +1,29 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,27 +37,50 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -44,17 +88,21 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.YTGridItem
-import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
+import com.metrolist.shared.viewmodels.searchPresentation
+import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 data class SearchContentText(
@@ -75,6 +123,31 @@ data class SearchContentText(
     val filterPlaylists: String,
     val filterVideos: String,
     val filterPodcasts: String,
+    val filterFeaturedPlaylists: String,
+    val filterCommunityPlaylists: String,
+    val filterProfiles: String,
+    val topResults: String,
+    val moreOptions: String,
+    val clearSection: (String) -> String,
+    val removeRecentSearchQuestion: String,
+    val removeRecentSearchDescription: (String) -> String,
+    val removeFromRecentQuestion: String,
+    val removeRecentItemDescription: (String) -> String,
+    val clearRecentSearchesQuestion: String,
+    val deleteAllRecentSearchesQuestion: String,
+    val clearRecentFromSearchesQuestion: String,
+    val deleteAllRecentFromSearchesQuestion: String,
+    val removeRecentSearchAction: String,
+    val removeRecentSearchItemAction: String,
+    val delete: String,
+    val cancel: String,
+    val useSuggestion: String,
+    val track: String,
+    val album: String,
+    val artist: String,
+    val playlist: String,
+    val podcast: String,
+    val episode: String,
 )
 
 @Composable
@@ -91,54 +164,111 @@ fun SearchContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    onRemoveHistoryItem: (String) -> Unit = {},
+    onRemoveRecentItem: (YTItem) -> Unit = {},
+    onClearRecentItems: () -> Unit = {},
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
 ) {
-    val isSearching = uiState.isSearching
-    val hasSearched = uiState.hasSearched
     val query = uiState.query
-    val suggestions = uiState.searchSuggestions
+    val isQuerySubmitted = uiState.isQuerySubmitted
+    val searchSuggestions = uiState.searchSuggestions
 
-    when {
-        !hasSearched && query.isEmpty() -> {
-            SearchEmptyState(
-                recentSearchItems = uiState.recentSearchItems,
-                searchHistory = uiState.searchHistory,
-                onRecentItemClick = onItemClick,
-                onHistoryItemClick = onHistoryItemClick,
-                onHistoryItemInsert = onHistoryItemInsert,
-                onClearHistory = onClearHistory,
-                text = text,
-                modifier = modifier,
-                contentPadding = contentPadding,
-            )
-        }
+    val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
 
-        !hasSearched && query.isNotEmpty() && suggestions != null -> {
-            SearchSuggestionsList(
-                suggestions = suggestions,
-                onSuggestionClick = onHistoryItemClick,
-                onSuggestionInsert = onHistoryItemInsert,
-                text = text,
-                modifier = modifier,
-                contentPadding = contentPadding,
-            )
-        }
+    AnimatedContent(
+        targetState = contentState,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            (
+                fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                    slideInVertically(
+                        animationSpec =
+                            spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                    ) { it / 18 }
+            ) togetherWith
+                (
+                    fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                        slideOutVertically(
+                            animationSpec =
+                                spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                        ) { -it / 24 }
+                ) using SizeTransform(clip = false)
+        },
+        label = "Search content transition",
+    ) { state ->
+        when (state) {
+            SearchPresentation.SUGGESTIONS -> {
+                searchSuggestions?.let { suggestions ->
+                    SearchSuggestionsList(
+                        suggestions = suggestions,
+                        onSuggestionClick = onHistoryItemClick,
+                        onSuggestionInsert = onHistoryItemInsert,
+                        text = text,
+                        bottomContentPadding = contentPadding.calculateBottomPadding(),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
 
-        else -> {
-            SearchResultsList(
-                uiState = uiState,
-                onFilterSelected = onFilterSelected,
-                onItemClick = onItemClick,
-                onItemLongClick = onItemLongClick,
-                onLoadMore = onLoadMore,
-                text = text,
-                listState = listState,
-                modifier = modifier,
-                contentPadding = contentPadding,
-            )
+            SearchPresentation.IDLE -> {
+                SearchEmptyState(
+                    recentSearchItems = uiState.recentSearchItems,
+                    searchHistory = uiState.searchHistory,
+                    onRecentItemClick = onItemClick,
+                    onHistoryItemClick = onHistoryItemClick,
+                    onHistoryItemInsert = onHistoryItemInsert,
+                    onRemoveHistoryItem = onRemoveHistoryItem,
+                    onClearHistory = onClearHistory,
+                    onRemoveRecentItem = onRemoveRecentItem,
+                    onClearRecentItems = onClearRecentItems,
+                    text = text,
+                    bottomContentPadding = contentPadding.calculateBottomPadding(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            SearchPresentation.RESULTS -> {
+                SearchResultsList(
+                    uiState = uiState,
+                    onFilterSelected = onFilterSelected,
+                    onItemClick = onItemClick,
+                    onItemLongClick = onItemLongClick,
+                    onLoadMore = onLoadMore,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    text = text,
+                    listState = listState,
+                    bottomContentPadding = contentPadding.calculateBottomPadding(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
 
+@Composable
+private fun SearchEnterMotion(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
+        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)),
+        modifier = modifier,
+    ) {
+        content()
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SearchEmptyState(
     recentSearchItems: List<YTItem>,
@@ -146,44 +276,97 @@ private fun SearchEmptyState(
     onRecentItemClick: (YTItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
     onHistoryItemInsert: (String) -> Unit,
+    onRemoveHistoryItem: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onRemoveRecentItem: (YTItem) -> Unit,
+    onClearRecentItems: () -> Unit,
     text: SearchContentText,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
+    var historyItemToRemove by remember { mutableStateOf<String?>(null) }
+    var recentItemToRemove by remember { mutableStateOf<YTItem?>(null) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
+    var confirmClearRecent by remember { mutableStateOf(false) }
+
+    historyItemToRemove?.let { item ->
+        ConfirmDeleteDialog(
+            title = text.removeRecentSearchQuestion,
+            text = text.removeRecentSearchDescription(item),
+            textData = text,
+            onConfirm = {
+                onRemoveHistoryItem(item)
+                historyItemToRemove = null
+            },
+            onDismiss = { historyItemToRemove = null },
+        )
+    }
+
+    recentItemToRemove?.let { item ->
+        ConfirmDeleteDialog(
+            title = text.removeFromRecentQuestion,
+            text = text.removeRecentItemDescription(item.title),
+            textData = text,
+            onConfirm = {
+                onRemoveRecentItem(item)
+                recentItemToRemove = null
+            },
+            onDismiss = { recentItemToRemove = null },
+        )
+    }
+
+    if (confirmClearHistory) {
+        ConfirmDeleteDialog(
+            title = text.clearRecentSearchesQuestion,
+            text = text.deleteAllRecentSearchesQuestion,
+            textData = text,
+            onConfirm = {
+                onClearHistory()
+                confirmClearHistory = false
+            },
+            onDismiss = { confirmClearHistory = false },
+        )
+    }
+
+    if (confirmClearRecent) {
+        ConfirmDeleteDialog(
+            title = text.clearRecentFromSearchesQuestion,
+            text = text.deleteAllRecentFromSearchesQuestion,
+            textData = text,
+            onConfirm = {
+                onClearRecentItems()
+                confirmClearRecent = false
+            },
+            onDismiss = { confirmClearRecent = false },
+        )
+    }
+
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         if (recentSearchItems.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = text.recentFromSearches,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                RecentSectionTitle(
+                    title = text.recentFromSearches,
+                    onClearClick = { confirmClearRecent = true },
+                    text = text,
+                )
                 Spacer(Modifier.height(12.dp))
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.focusGroup().focusRestorer(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
                     items(recentSearchItems.take(10), key = { it.id }) { item ->
-                        Box(Modifier.width(120.dp)) {
-                            YTGridItem(
-                                item = item,
-                                onClick = { onRecentItemClick(item) },
-                                onLongClick = { /* TODO */ },
-                                imageSize = 120.dp,
-                            )
-                        }
+                        RecentSearchItemCard(
+                            item = item,
+                            text = text,
+                            onClick = { onRecentItemClick(item) },
+                            onLongClickLabel = text.removeRecentSearchItemAction,
+                            onLongClick = { recentItemToRemove = item },
+                        )
                     }
                 }
             }
@@ -191,34 +374,28 @@ private fun SearchEmptyState(
 
         if (searchHistory.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = text.recentSearches,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = text.clear,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(onClick = onClearHistory),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
+                RecentSectionTitle(
+                    title = text.recentSearches,
+                    onClearClick = { confirmClearHistory = true },
+                    text = text,
+                )
+                Spacer(Modifier.height(12.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     searchHistory.take(8).forEach { historyItem ->
                         Row(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable { onHistoryItemClick(historyItem) },
+                                    .heightIn(min = 60.dp)
+                                    .clip(RoundedCornerShape(ComponentShapes.SearchItemCornerRadius))
+                                    .combinedClickable(
+                                        onClick = { onHistoryItemClick(historyItem) },
+                                        onLongClickLabel = text.removeRecentSearchAction,
+                                        onLongClick = { historyItemToRemove = historyItem },
+                                    ).padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
@@ -230,10 +407,11 @@ private fun SearchEmptyState(
                             )
                             Text(
                                 text = historyItem,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             IconButton(
                                 onClick = { onHistoryItemInsert(historyItem) },
@@ -242,7 +420,7 @@ private fun SearchEmptyState(
                                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = text.useSearchText,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp).rotate(45f),
+                                    modifier = Modifier.size(22.dp).rotate(45f),
                                 )
                             }
                         }
@@ -257,11 +435,111 @@ private fun SearchEmptyState(
                 ) {
                     Text(
                         text = text.startTypingToSearch,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentSectionTitle(
+    title: String,
+    onClearClick: () -> Unit,
+    text: SearchContentText,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onClearClick) {
+            Icon(
+                imageVector = MetrolistIcons.Default.Close,
+                contentDescription = text.clearSection(title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDeleteDialog(
+    title: String,
+    text: String,
+    textData: SearchContentText,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(textData.delete)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(textData.cancel)
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentSearchItemCard(
+    item: YTItem,
+    text: SearchContentText,
+    onClick: () -> Unit,
+    onLongClickLabel: String,
+    onLongClick: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .width(115.dp)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClickLabel = onLongClickLabel,
+                    onLongClick = onLongClick,
+                ),
+    ) {
+        AsyncImage(
+            url = item.thumbnail,
+            modifier = Modifier.size(115.dp),
+            shape = ComponentShapes.ThumbnailShape,
+            contentScale = ContentScale.Crop,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        val subtitle = searchItemSubtitle(item, text)
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -272,76 +550,60 @@ private fun SearchSuggestionsList(
     onSuggestionClick: (String) -> Unit,
     onSuggestionInsert: (String) -> Unit,
     text: SearchContentText,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    val querySuggestions = suggestions.queries.take(10)
-    val recommendedItems = suggestions.recommendedItems.take(5)
+    val querySuggestions = suggestions.queries.take(5)
+    val recommendedItems = suggestions.recommendedItems.take(6)
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .focusGroup()
+                .focusRestorer(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // Query suggestions
         if (querySuggestions.isNotEmpty()) {
             item {
                 Text(
                     text = text.suggestions,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
                 )
             }
-            items(querySuggestions) { suggestion ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { onSuggestionClick(suggestion) }
-                            .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        text = suggestion,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(
-                        onClick = { onSuggestionInsert(suggestion) },
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = text.useSearchText,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp).rotate(45f),
-                        )
-                    }
-                }
+            itemsIndexed(querySuggestions, key = { index, suggestion -> "${suggestion}_$index" }) { index, suggestion ->
+                SearchSuggestionRow(
+                    suggestion = suggestion,
+                    text = text,
+                    shape = searchListItemShape(index, querySuggestions.size),
+                    onClick = { onSuggestionClick(suggestion) },
+                    onInsertClick = { onSuggestionInsert(suggestion) },
+                )
             }
         }
 
+        // Recommended items
         if (recommendedItems.isNotEmpty()) {
             item {
                 Text(
                     text = text.recommended,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
                 )
             }
-            items(recommendedItems) { item ->
-                YTListItem(
+            itemsIndexed(recommendedItems, key = { index, item -> "${item.id}_$index" }) { index, item ->
+                SearchRecommendationRow(
                     item = item,
+                    index = index,
+                    text = text,
+                    shape = searchListItemShape(index, recommendedItems.size),
                     onClick = { onSuggestionClick(item.title) },
                 )
             }
@@ -350,16 +612,190 @@ private fun SearchSuggestionsList(
 }
 
 @Composable
+private fun SearchSuggestionRow(
+    suggestion: String,
+    text: SearchContentText,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    onInsertClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .border(
+                        width = if (isFocused) 2.dp else 0.dp,
+                        color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        shape = shape,
+                    ).onPreviewKeyEvent { event ->
+                        if (isFocused &&
+                            event.type == KeyEventType.KeyUp &&
+                            (event.key == Key.Enter || event.key == Key.DirectionCenter)
+                        ) {
+                            onClick()
+                            true
+                        } else {
+                            false
+                        }
+                    }.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    ).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        MetrolistIcons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = suggestion,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onInsertClick,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = text.useSuggestion,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp).rotate(45f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchRecommendationRow(
+    item: YTItem,
+    index: Int,
+    text: SearchContentText,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+) {
+    val artworkShape =
+        when (item) {
+            is ArtistItem -> artistArtworkShape(index, item.title)
+            is PodcastItem -> RoundedCornerShape(100.dp)
+            else -> ComponentShapes.ThumbnailShape
+        }
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(
+                url = item.thumbnail,
+                modifier = Modifier.size(52.dp),
+                shape = artworkShape,
+                contentScale = ContentScale.Crop,
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = quickSearchItemSubtitle(item, text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun searchListItemShape(
+    index: Int,
+    itemCount: Int,
+): RoundedCornerShape =
+    when {
+        itemCount == 1 -> {
+            RoundedCornerShape(ComponentShapes.SearchExteriorCornerRadius)
+        }
+
+        index == 0 -> {
+            RoundedCornerShape(
+                topStart = ComponentShapes.SearchExteriorCornerRadius,
+                topEnd = ComponentShapes.SearchExteriorCornerRadius,
+                bottomStart = ComponentShapes.SearchItemCornerRadius,
+                bottomEnd = ComponentShapes.SearchItemCornerRadius,
+            )
+        }
+
+        index == itemCount - 1 -> {
+            RoundedCornerShape(
+                topStart = ComponentShapes.SearchItemCornerRadius,
+                topEnd = ComponentShapes.SearchItemCornerRadius,
+                bottomStart = ComponentShapes.SearchExteriorCornerRadius,
+                bottomEnd = ComponentShapes.SearchExteriorCornerRadius,
+            )
+        }
+
+        else -> {
+            RoundedCornerShape(ComponentShapes.SearchItemCornerRadius)
+        }
+    }
+
+@Composable
 private fun SearchResultsList(
     uiState: SearchUiState,
     onFilterSelected: (SearchFilter?) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     onLoadMore: () -> Unit,
+    currentSongId: String?,
+    isPlaying: Boolean,
     text: SearchContentText,
     listState: LazyListState,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val selectedFilter = uiState.selectedFilter
     val isSearching = uiState.isSearching
@@ -386,12 +822,16 @@ private fun SearchResultsList(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize().focusGroup().focusRestorer(),
-        contentPadding = contentPadding,
+        modifier = modifier.focusGroup().focusRestorer(),
+        contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
+        item(key = "search_filter_top_safe_space") {
+            Spacer(Modifier.height(12.dp))
+        }
+
         item(key = "search_filter_chips") {
             ChipShelf(
-                options = SearchFilter.entries.toList(),
+                options = SearchFilter.entries.toList().filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs },
                 selectedOption = selectedFilter,
                 onSelectionChange = onFilterSelected,
                 label = { filter ->
@@ -399,9 +839,11 @@ private fun SearchResultsList(
                         SearchFilter.SONG -> text.filterSongs
                         SearchFilter.ALBUM -> text.filterAlbums
                         SearchFilter.ARTIST -> text.filterArtists
-                        SearchFilter.COMMUNITY_PLAYLIST, SearchFilter.FEATURED_PLAYLIST -> text.filterPlaylists
+                        SearchFilter.FEATURED_PLAYLIST -> text.filterFeaturedPlaylists
+                        SearchFilter.COMMUNITY_PLAYLIST -> text.filterCommunityPlaylists
                         SearchFilter.VIDEO -> text.filterVideos
                         SearchFilter.PODCAST -> text.filterPodcasts
+                        SearchFilter.PROFILE -> text.filterProfiles
                         else -> filter.name
                     }
                 },
@@ -410,9 +852,9 @@ private fun SearchResultsList(
         }
 
         if (isSearching) {
-            item(key = "search_loading") {
-                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                    ContainedLoadingIndicator()
+            item(key = "search_shimmer") {
+                SearchEnterMotion {
+                    SearchResultsShimmer()
                 }
             }
             return@LazyColumn
@@ -420,20 +862,25 @@ private fun SearchResultsList(
 
         if (showNoResults) {
             item(key = "no_results") {
-                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text.noResultsFound, style = MaterialTheme.typography.titleMedium)
+                SearchEnterMotion(modifier = Modifier.fillParentMaxSize()) {
+                    NoResultsFound(text = text, modifier = Modifier.fillParentMaxSize())
                 }
             }
             return@LazyColumn
         }
 
         if (showingFilteredResults) {
-            items(filteredItems) { item ->
-                YTListItem(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) },
-                )
+            item(key = "filtered_results") {
+                SearchEnterMotion {
+                    SearchResultGroup(
+                        items = filteredItems,
+                        onItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        text = text,
+                    )
+                }
             }
             if (isLoadingMore) {
                 item(key = "filtered_results_loading") {
@@ -448,28 +895,327 @@ private fun SearchResultsList(
         } else {
             summaries.forEachIndexed { index, summary ->
                 if (summary.items.isNotEmpty()) {
-                    if (summary.title.isNotBlank()) {
-                        item(key = "section_${index}_${summary.title}") {
-                            Text(
-                                text = summary.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                    item(key = "section_${index}_${summary.title}") {
+                        SearchEnterMotion {
+                            SearchResultGroup(
+                                title = searchSectionTitle(summary.title, index, text),
+                                items = summary.items,
+                                onItemClick = onItemClick,
+                                onItemLongClick = onItemLongClick,
+                                currentSongId = currentSongId,
+                                isPlaying = isPlaying,
+                                text = text,
                             )
                         }
                     }
-                    items(summary.items) { item ->
-                        YTListItem(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) },
-                        )
-                    }
                     item(key = "section_gap_$index") {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultGroup(
+    title: String? = null,
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+    onItemLongClick: (YTItem) -> Unit,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    text: SearchContentText,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (title != null) {
+            SectionHeader(title = title)
+        }
+        items.forEach { item ->
+            SearchResultItem(
+                item = item,
+                textData = text,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
+                onClick = { onItemClick(item) },
+                onMenuClick = { onItemLongClick(item) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchResultsShimmer() {
+    Column(
+        modifier = Modifier.fillMaxWidth().shimmer(),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        repeat(3) { sectionIndex ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Spacer(
+                    modifier =
+                        Modifier
+                            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                            .width(if (sectionIndex == 0) 160.dp else 112.dp)
+                            .height(30.dp)
+                            .clip(ComponentShapes.SmallThumbnailShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                repeat(if (sectionIndex == 0) 2 else 4) {
+                    SearchResultItemPlaceholder()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultItemPlaceholder() {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(ComponentShapes.MenuItemShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Spacer(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.78f)
+                        .height(14.dp)
+                        .clip(ComponentShapes.MenuItemShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Spacer(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.48f)
+                        .height(12.dp)
+                        .clip(ComponentShapes.MenuItemShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
+        Spacer(
+            modifier =
+                Modifier
+                    .size(width = 4.dp, height = 28.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+    }
+}
+
+@Composable
+private fun SearchResultItem(
+    item: YTItem,
+    textData: SearchContentText,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+) {
+    val isCurrentSong = item is SongItem && item.id == currentSongId
+    val isActiveSong = isPlaying && isCurrentSong
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(onClick = onClick)
+                .semantics { role = Role.Button }
+                .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AsyncImage(
+            url = item.thumbnail,
+            modifier = Modifier.size(48.dp),
+            shape = ComponentShapes.MenuItemShape,
+            contentScale = ContentScale.Crop,
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (isActiveSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = searchItemSubtitle(item, textData)
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem) {
+            IconButton(
+                onClick = onMenuClick,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.MoreVert,
+                    contentDescription = textData.moreOptions,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+    }
+}
+
+private fun searchSectionTitle(
+    title: String,
+    index: Int,
+    text: SearchContentText,
+): String =
+    when {
+        index == 0 -> text.topResults
+        title.equals("Songs", ignoreCase = true) -> text.filterSongs
+        else -> title
+    }
+
+private fun searchItemSubtitle(item: YTItem, text: SearchContentText): String =
+    when (item) {
+        is SongItem -> {
+            listOfNotNull(
+                item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                item.duration?.let(::formatDuration),
+            ).joinToString(" · ")
+        }
+
+        is AlbumItem -> {
+            listOfNotNull(
+                item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                item.year,
+            ).joinToString(" · ")
+        }
+
+        is ArtistItem -> {
+            item.monthlyListeners ?: item.subscribers.orEmpty()
+        }
+
+        is PlaylistItem -> {
+            listOfNotNull(item.author, item.songCount).joinToString(" · ")
+        }
+
+        is PodcastItem -> {
+            listOfNotNull(item.author, item.episodeCount).joinToString(" · ")
+        }
+
+        is EpisodeItem -> {
+            listOfNotNull(
+                item.author?.name,
+                item.publishDateText,
+                item.duration?.let(::formatDuration),
+            ).joinToString(" · ")
+        }
+
+        else -> {
+            ""
+        }
+    }
+
+private fun quickSearchItemSubtitle(item: YTItem, text: SearchContentText): String {
+    val type =
+        when (item) {
+            is SongItem -> text.track
+            is AlbumItem -> text.album
+            is ArtistItem -> text.artist
+            is PlaylistItem -> text.playlist
+            is PodcastItem -> text.podcast
+            is EpisodeItem -> text.episode
+            else -> null
+        }
+    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" · ")
+}
+
+private fun formatDuration(durationSec: Long): String {
+    val minutes = durationSec / 60
+    val seconds = durationSec % 60
+    return "$minutes:${seconds.toString().padStart(2, '0')}"
+}
+
+@Composable
+private fun NoResultsFound(text: SearchContentText, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize().padding(top = 72.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Surface(
+                shape = ComponentShapes.AlbumArtShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(width = 136.dp, height = 112.dp).rotate(-45f),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).rotate(45f),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+            Text(
+                text = text.noResultsFound,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

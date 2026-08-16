@@ -340,6 +340,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> player.resume()
             ACTION_PAUSE -> player.pause()

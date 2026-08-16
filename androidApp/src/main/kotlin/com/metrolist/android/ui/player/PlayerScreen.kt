@@ -418,11 +418,13 @@ fun PlayerScreen(
     // side button colors are defined below based on `playerBackground`
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+    var lastWasSubtitleActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentSong?.id, uiState.isLyricsVisible, Settings.shared.showLyricsOnPlayer, uiState.isSubtitleActive) {
         if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || uiState.isSubtitleActive) && currentSong != null) {
-            if (lastFetchedSongId != currentSong.id) {
+            if (lastFetchedSongId != currentSong.id || lastWasSubtitleActive != uiState.isSubtitleActive) {
                 lastFetchedSongId = currentSong.id
+                lastWasSubtitleActive = uiState.isSubtitleActive
                 viewModel.loadLyrics(
                     songId = currentSong.id,
                     title = currentSong.title,
@@ -431,6 +433,7 @@ fun PlayerScreen(
                     album = currentSong.album,
                     providerOrder = Settings.shared.lyricsProviderOrder,
                     enabledProviders = Settings.shared.lyricsEnabledProviders,
+                    prioritizeSubtitles = uiState.isSubtitleActive,
                 )
             }
         }

@@ -243,6 +243,10 @@ fun PlayerCoreContent(
                                 null
                             },
                         isVideoActive = UiState.showVideoViewer,
+                        onSubtitleClick = {
+                            PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+                        },
+                        isSubtitleActive = PlayerState.isSubtitleActive,
                     )
                 }
 

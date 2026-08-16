@@ -82,7 +82,7 @@ import com.metrolist.android.ui.component.ChipsRow
 import com.metrolist.android.ui.components.SquareImageStyleCarousel
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.ui.utils.artistArtworkShape
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsUiState
 import com.metrolist.android.viewmodels.StatsViewModel

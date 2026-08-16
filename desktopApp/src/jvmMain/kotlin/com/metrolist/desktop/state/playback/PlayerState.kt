@@ -140,6 +140,7 @@ object PlayerState {
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
+    var isSubtitleActive by mutableStateOf(false)
 
     // Video Viewer
     private val videoPlayer =
