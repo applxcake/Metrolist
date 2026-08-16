@@ -132,6 +132,10 @@ class AudioPlayer(
         decodeThread =
             Thread {
                 try {
+                    println(
+                        "AudioPlayer: decode start; " +
+                            "videoFrameListener=${videoFrameListener != null} videoEnabled=$videoEnabled",
+                    )
                     val reachedEnd =
                         playDecodedFrames(
                             isRunning = { isRunning && decoder === d },

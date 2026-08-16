@@ -62,15 +62,34 @@ class AudioDecoder private constructor(
 
     val duration = frameGrabber.getLengthInTime() / 1000
 
+    private var loggedDecodeState = false
+    private var loggedImageMissing = false
+    private var videoFrameCount = 0
+
     fun readFrame(videoEnabled: Boolean): Frame? {
         return frameGrabber.grabFrame(true, videoEnabled, true, false, false)
     }
 
     fun readPCMFrame(videoListener: ((Frame) -> Unit)? = null): ByteArray? {
+        if (!loggedDecodeState) {
+            loggedDecodeState = true
+            println(
+                "AudioDecoder: readPCMFrame listenerSet=${videoListener != null} " +
+                    "started=${frameGrabber.started} hasVideo=${frameGrabber.hasVideo()} " +
+                    "videoStream=${frameGrabber.videoStream} imageWidth=${frameGrabber.imageWidth}",
+            )
+        }
         while (true) {
             val frame = readFrame(videoListener != null) ?: return null
             if (frame.image != null) {
+                videoFrameCount++
+                if (videoFrameCount == 1) {
+                    println("AudioDecoder: first video frame ${frame.imageWidth}x${frame.imageHeight}")
+                }
                 videoListener?.invoke(frame)
+            } else if (videoListener != null && !loggedImageMissing) {
+                loggedImageMissing = true
+                println("AudioDecoder: video requested but frame.image is null (streamIndex=${frame.streamIndex})")
             }
 
             val samples = frame.samples ?: continue

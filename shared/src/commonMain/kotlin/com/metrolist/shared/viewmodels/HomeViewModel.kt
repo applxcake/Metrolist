@@ -191,9 +191,8 @@ class HomeViewModel(
 
         scope.launch {
             GlobalYouTube.innerTube.sessionFlow
-                .map { it.cookie }
+                .map { it.cookie to it.visitorData }
                 .distinctUntilChanged()
-                .drop(1)
                 .collect {
                     val selectedChip = _uiState.value.selectedChip
                     loadHomeData(
@@ -213,16 +212,6 @@ class HomeViewModel(
                         invalidateCacheForLocaleChange()
                     }
                 }
-        }
-
-        if (restoredState != null) {
-            loadHomeData(
-                params = restoredState.selectedChip?.params,
-                browseId = restoredState.selectedChip?.browseId ?: "FEmusic_home",
-                isRefresh = true,
-            )
-        } else {
-            loadHomeData()
         }
     }
 

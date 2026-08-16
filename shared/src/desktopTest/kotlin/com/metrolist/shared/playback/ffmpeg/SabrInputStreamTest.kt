@@ -30,7 +30,7 @@ class SabrInputStreamTest {
                     playbackPositionMs = position
                     flowOf(chunk("abc", 0), chunk("def", 3))
                 },
-                tempDirectory = directory,
+                tempDirectory = directory.toFile(),
             )
         val cacheFile = input.cacheFileForTest()
 
@@ -50,7 +50,7 @@ class SabrInputStreamTest {
             assertEquals(-1, input.read())
         } finally {
             input.close()
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
             Files.deleteIfExists(directory)
         }
     }
@@ -62,7 +62,7 @@ class SabrInputStreamTest {
             SabrInputStream(
                 mediaSize = null,
                 streamFactory = { _, _ -> flow { awaitCancellation() } },
-                tempDirectory = directory,
+                tempDirectory = directory.toFile(),
             )
         val cacheFile = input.cacheFileForTest()
         val executor = Executors.newSingleThreadExecutor()
@@ -72,7 +72,7 @@ class SabrInputStreamTest {
             input.close()
 
             assertEquals(-1, pendingRead.get(2, TimeUnit.SECONDS))
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
         } finally {
             input.close()
             executor.shutdownNow()
@@ -117,13 +117,13 @@ class SabrInputStreamTest {
         val cacheFile = input.cacheFileForTest()
         val decoder = AudioDecoder(input, wav.size)
         try {
-            assertEquals(8_000f, decoder.audioFormat.sampleRate)
+            assertEquals(8_000, decoder.sampleRate)
             assertNotNull(decoder.readPCMFrame())
             decoder.seekTo(500L)
             assertNotNull(decoder.readPCMFrame())
         } finally {
             decoder.close()
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
         }
     }
 

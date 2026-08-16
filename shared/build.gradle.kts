@@ -114,6 +114,10 @@ kotlin {
                 implementation(libs.koin.android)
                 implementation(libs.timber)
 
+                implementation(libs.media3.exoplayer)
+                implementation(libs.media3.common)
+                implementation(libs.media3.datasource)
+
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-arm64")
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-x86_64")
             }

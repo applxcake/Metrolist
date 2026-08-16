@@ -51,7 +51,7 @@ class MusicPlayerRestoreTest {
             )
             assertFalse(player.playRecovered(song, resource(song.id, "/missing/recovery.wav"), 500, false))
 
-            assertSame(original, player.currentPlaybackResource)
+            assertSame(original, player.currentPlaybackResource.value)
             assertSame(song, player.currentSong.value)
         } finally {
             player.release()
