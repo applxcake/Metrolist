@@ -986,3 +986,9 @@ internal fun isRtlText(text: String): Boolean {
 }
 
 internal fun accelerateDecelerateInterpolation(input: Float): Float = (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()
+
+internal fun Char.isDash(): Boolean =
+    when (this) {
+        '-', '—', '–', '−', '―', '‐', '‑', '~', '〜', '〰', '\uFF0D' -> true
+        else -> false
+    }

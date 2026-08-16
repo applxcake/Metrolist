@@ -268,6 +268,28 @@ internal fun ExpressiveWordAnimation(
             }
         }
 
+        val sylIsNextOfDash =
+            remember(alignedSyllables, formattedMainText) {
+                BooleanArray(alignedSyllables.size) { i ->
+                    if (i == 0) {
+                        false
+                    } else {
+                        val prev = alignedSyllables[i - 1]
+                        val current = alignedSyllables[i]
+                        val prevHasDash = prev.syllable.text.any { it.isDash() }
+                        val gapHasDash =
+                            if (current.startOffset > prev.endOffset) {
+                                formattedMainText.substring(
+                                    prev.endOffset.coerceIn(0, formattedMainText.length),
+                                    current.startOffset.coerceIn(0, formattedMainText.length),
+                                ).any { it.isDash() }
+                            } else {
+                                false
+                            }
+                        prevHasDash || gapHasDash
+                    }
+                }
+            }
         val sylTextLen =
             remember(alignedSyllables) {
                 IntArray(alignedSyllables.size) { i ->
@@ -839,7 +861,6 @@ internal fun ExpressiveWordAnimation(
                         } else {
                             0f
                         }
-
                     val timeSinceStart = (currentPosition - wStartMs).toFloat()
                     val wobble =
                         if (isActiveLine && timeSinceStart in 0f..750f) {
@@ -873,31 +894,32 @@ internal fun ExpressiveWordAnimation(
                     var crescendoDeltaY = 0f
                     val sylIdx = vc.syllableIndex
                     val inWordGroup = sylIdx != -1 && sylGroupSize[sylIdx] > 1
-                    if (isActiveLine && inWordGroup) {
-                        val groupPos = sylGroupPos[sylIdx]
-                        val groupEndMs = sylGroupEndMs[sylIdx]
-                        val isLastOfGroup = sylGroupIsLast[sylIdx]
-                        val timeSinceEnd = (currentPosition - groupEndMs).toFloat()
+                    val isNextOfDash = sylIdx != -1 && sylIsNextOfDash[sylIdx]
+                    if (isActiveLine && (inWordGroup || isNextOfDash)) {
+                        val groupPos = if (sylIdx != -1) sylGroupPos[sylIdx] else 0
+                        val timeSinceEnd = (currentPosition - wEndMs).toFloat()
                         val exitDuration = 600f
                         val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
                         val peakScale = 0.06f
                         val decay = 3.5f
                         val freq = 5.0f
                         val baseScalePerSegment = 0.012f
-                        if (pOut > 0f) {
-                            val baseAtEnd = groupPos * baseScalePerSegment
-                            val totalAtEnd = baseAtEnd + peakScale
-                            val springOut = totalAtEnd * kotlin.math.exp(-decay * pOut) * cos(freq * pOut * PI.toFloat()) * (1f - pOut)
-                            crescendoDeltaX = springOut
-                            crescendoDeltaY = springOut
-                        } else if (isLastOfGroup) {
-                            val base = groupPos * baseScalePerSegment
-                            val springPart =
-                                peakScale *
-                                    (1f - kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) * (1f - sungFactor))
-                            crescendoDeltaX = base + springPart
-                            crescendoDeltaY = base + springPart
-                        } else {
+                        if (isNextOfDash) {
+                            if (pOut > 0f) {
+                                val baseAtEnd = groupPos * baseScalePerSegment
+                                val totalAtEnd = baseAtEnd + peakScale
+                                val springOut = totalAtEnd * kotlin.math.exp(-decay * pOut) * cos(freq * pOut * PI.toFloat()) * (1f - pOut)
+                                crescendoDeltaX = springOut
+                                crescendoDeltaY = springOut
+                            } else {
+                                val base = groupPos * baseScalePerSegment
+                                val springPart =
+                                    peakScale *
+                                        (1f - kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) * (1f - sungFactor))
+                                crescendoDeltaX = base + springPart
+                                crescendoDeltaY = base + springPart
+                            }
+                        } else if (inWordGroup) {
                             val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
                             val base = (groupPos * baseScalePerSegment) + boost
                             crescendoDeltaX = base
