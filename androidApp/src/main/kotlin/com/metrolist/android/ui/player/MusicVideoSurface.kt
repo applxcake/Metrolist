@@ -206,11 +206,11 @@ fun MusicVideoSurface(
                         onClick = onPiPClick,
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.5f),
+                                containerColor = Color.White.copy(alpha = 0.15f),
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.size(32.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.size(40.dp, 32.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Icon(
                             imageVector = PictureInPictureIcon,
@@ -225,11 +225,11 @@ fun MusicVideoSurface(
                         onClick = onFullscreenClick,
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.5f),
+                                containerColor = Color.White.copy(alpha = 0.15f),
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.size(32.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.size(40.dp, 32.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Fullscreen,

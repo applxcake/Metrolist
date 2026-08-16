@@ -56,6 +56,7 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
     init {
         scope.launch {
             musicPlayer.isPlaying.collectLatest { isPlaying ->
+                if (isPlaying) videoPlayer?.resume() else videoPlayer?.pause()
                 listeners.forEach { it.onIsPlayingChanged(isPlaying) }
                 listeners.forEach { it.onPlaybackStateChanged(if (isPlaying) Player.STATE_READY else Player.STATE_BUFFERING) }
             }

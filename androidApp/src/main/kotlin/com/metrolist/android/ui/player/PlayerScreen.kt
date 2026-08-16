@@ -419,8 +419,8 @@ fun PlayerScreen(
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible, Settings.shared.showLyricsOnPlayer) {
-        if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer) && currentSong != null) {
+    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible, Settings.shared.showLyricsOnPlayer, uiState.isSubtitleActive) {
+        if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || uiState.isSubtitleActive) && currentSong != null) {
             if (lastFetchedSongId != currentSong.id) {
                 lastFetchedSongId = currentSong.id
                 viewModel.loadLyrics(
@@ -756,6 +756,7 @@ fun PlayerScreen(
                         onToggleLike = viewModel::toggleLike,
                         onShareSong = viewModel::shareSong,
                         onToggleFullscreen = viewModel::toggleFullscreen,
+                        onShowPlayerMenu = { showPlayerMenu = true },
                     )
                 } else if (useLandscapeLayout) {
                     if (useTabletLayout) {

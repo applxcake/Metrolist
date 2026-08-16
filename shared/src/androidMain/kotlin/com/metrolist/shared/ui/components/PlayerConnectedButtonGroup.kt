@@ -55,6 +55,8 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
+    onSubtitleClick: (() -> Unit)?,
+    isSubtitleActive: Boolean,
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
@@ -114,6 +116,14 @@ actual fun PlayerConnectedButtonGroup(
                     contentDescription = "Video Viewer",
                     onClick = it,
                     checked = isVideoActive,
+                )
+            },
+            onSubtitleClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Default.ClosedCaption,
+                    contentDescription = "Subtitles",
+                    onClick = it,
+                    checked = isSubtitleActive,
                 )
             },
             onFullscreenClick?.let {

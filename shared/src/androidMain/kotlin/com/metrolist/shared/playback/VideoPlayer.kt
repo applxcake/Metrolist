@@ -156,7 +156,7 @@ actual class VideoPlayer actual constructor(
         syncJob = scope.launch {
             while (isActive) {
                 val player = exoPlayer ?: break
-                if (!player.isPlaying && player.playbackState != Player.STATE_BUFFERING) {
+                if (!player.isPlaying && !player.playWhenReady && player.playbackState != Player.STATE_BUFFERING) {
                     delay(100)
                     continue
                 }

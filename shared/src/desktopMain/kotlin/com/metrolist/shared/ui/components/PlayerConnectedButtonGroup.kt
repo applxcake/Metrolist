@@ -92,6 +92,8 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
+    onSubtitleClick: (() -> Unit)?,
+    isSubtitleActive: Boolean,
     @Suppress("UNUSED_PARAMETER") touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
@@ -142,6 +144,9 @@ actual fun PlayerConnectedButtonGroup(
             PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
+            },
+            onSubtitleClick?.let {
+                PlayerControlAction(MetrolistIcons.Default.ClosedCaption, "Subtitles", it, isSubtitleActive)
             },
             onSleepTimerClick?.let {
                 PlayerControlAction(

@@ -30,5 +30,7 @@ expect fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String? = null,
     onVideoClick: (() -> Unit)? = null,
     isVideoActive: Boolean = false,
+    onSubtitleClick: (() -> Unit)? = null,
+    isSubtitleActive: Boolean = false,
     touchTarget: Dp = 40.dp,
 )

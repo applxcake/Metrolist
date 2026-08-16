@@ -653,6 +653,10 @@ class PlayerViewModel(
             )
     }
 
+    fun setSubtitleActive(active: Boolean) {
+        _uiState.value = _uiState.value.copy(isSubtitleActive = active)
+    }
+
     fun shareSong() {
         val song = _uiState.value.currentSong ?: return
         shareSong(song.id)
@@ -1011,6 +1015,7 @@ class PlayerViewModel(
         val isFullscreen: Boolean = false,
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
+        val isSubtitleActive: Boolean = false,
     )
 
     data class SongUiModel(
