@@ -271,7 +271,11 @@ fun PlayerScreen(
 
     if (isPlayerBackHandlerEnabled) {
         BackHandler {
-            onClose()
+            if (uiState.isFullscreen) {
+                viewModel.toggleFullscreen()
+            } else {
+                onClose()
+            }
         }
     }
 
@@ -555,6 +559,13 @@ fun PlayerScreen(
 
         var showQueue by rememberSaveable { mutableStateOf(false) }
 
+        val showVideoSurface =
+            isVideoViewerVisible &&
+                currentSong?.isVideoSong == true &&
+                !bottomSheetState.isCollapsed &&
+                playbackResource?.hasVideo == true &&
+                !uiState.isLyricsVisible
+
         var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
         var songTitleTopPx by remember { mutableFloatStateOf(Float.NaN) }
         var artistBottomPx by remember { mutableFloatStateOf(Float.NaN) }
@@ -597,7 +608,7 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
+            if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null && !showVideoSurface) {
                 FullscreenThumbnailBackground(
                     thumbnailUrl = currentSong.displayThumbnail!!,
                     playerBackground = playerBackground,
@@ -609,7 +620,7 @@ fun PlayerScreen(
                     isLandscape = useLandscapeLayout,
                     animatedCoverUrl = currentSong.displayAnimatedCover,
                 )
-            } else if (isImmersive && currentSong?.displayThumbnail != null) {
+            } else if (isImmersive && currentSong?.displayThumbnail != null && !showVideoSurface) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
                     if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
@@ -665,7 +676,7 @@ fun PlayerScreen(
                                 ),
                     )
                 }
-            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
+            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null && !showVideoSurface) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
                     if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
@@ -690,7 +701,7 @@ fun PlayerScreen(
                                 ),
                             ),
                 )
-            } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
+            } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null && !showVideoSurface) {
                 LiquidBackground(
                     artworkUrl = currentSong.displayThumbnail,
                     modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
@@ -780,6 +791,7 @@ fun PlayerScreen(
                             isVideoAvailable = uiState.isVideoAvailable,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
+                            showVideoSurface = showVideoSurface,
                         )
                     } else {
                         LandscapePlayerContent(
@@ -814,6 +826,7 @@ fun PlayerScreen(
                             isVideoAvailable = uiState.isVideoAvailable,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
+                            showVideoSurface = showVideoSurface,
                         )
                     }
                 } else {
@@ -897,14 +910,6 @@ fun PlayerScreen(
                                                     onNext = viewModel::next,
                                                 ),
                                         ) {
-                                            val showVideoSurface =
-                                                isVideoViewerVisible &&
-                                                    currentSong?.isVideoSong == true &&
-                                                    !bottomSheetState.isCollapsed &&
-                                                    playbackResource?.hasVideo == true &&
-                                                    !uiState.isLyricsVisible &&
-                                                    !isImmersive &&
-                                                    !usesFullscreenThumbnail
                                             if (showVideoSurface) {
                                                 MusicVideoSurface(
                                                     player = videoPlayer,
@@ -1476,8 +1481,11 @@ private fun TabletPlayerContent(
     isVideoAvailable: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
+    showVideoSurface: Boolean = false,
 ) {
     val hapticManager = rememberHapticManager()
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
 
     BoxWithConstraints(
         modifier =
@@ -1537,21 +1545,44 @@ private fun TabletPlayerContent(
                     Box(Modifier.widthIn(max = 760.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
-                                AsyncImage(
-                                    url = currentSong.thumbnail,
-                                    contentDescription = stringResource(R.string.album_art),
-                                    modifier =
-                                        Modifier
-                                            .size(artworkSize)
-                                            .clip(RoundedCornerShape(28.dp))
-                                            .artworkSwipe(
-                                                enabled = artworkSwipeEnabled,
-                                                sensitivity = artworkSwipeSensitivity,
-                                                onPrevious = viewModel::previous,
-                                                onNext = viewModel::next,
-                                            ),
-                                    contentScale = ContentScale.Crop,
-                                )
+                                val playerConnection = LocalPlayerConnection.current
+                                val videoPlayer = playerConnection?.videoPlayer
+
+                                if (showVideoSurface) {
+                                    MusicVideoSurface(
+                                        player = videoPlayer,
+                                        modifier = Modifier.size(artworkSize),
+                                        cornerRadius = 28.dp,
+                                        onFullscreenClick = viewModel::toggleFullscreen,
+                                        onPiPClick = {
+                                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                                try {
+                                                    activity?.enterPictureInPictureMode(
+                                                        android.app.PictureInPictureParams.Builder().build()
+                                                    )
+                                                } catch (e: Exception) {
+                                                    Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
+                                                }
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    AsyncImage(
+                                        url = currentSong.thumbnail,
+                                        contentDescription = stringResource(R.string.album_art),
+                                        modifier =
+                                            Modifier
+                                                .size(artworkSize)
+                                                .clip(RoundedCornerShape(28.dp))
+                                                .artworkSwipe(
+                                                    enabled = artworkSwipeEnabled,
+                                                    sensitivity = artworkSwipeSensitivity,
+                                                    onPrevious = viewModel::previous,
+                                                    onNext = viewModel::next,
+                                                ),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(24.dp))
@@ -1784,8 +1815,11 @@ private fun LandscapePlayerContent(
     isVideoAvailable: Boolean = false,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
+    showVideoSurface: Boolean = false,
 ) {
     val hapticManager = rememberHapticManager()
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
 
     BoxWithConstraints(
@@ -1835,21 +1869,44 @@ private fun LandscapePlayerContent(
                             textColor = textBackgroundColor,
                         )
                     } else if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
-                        AsyncImage(
-                            url = currentSong.thumbnail,
-                            contentDescription = stringResource(R.string.album_art),
-                            modifier =
-                                Modifier
-                                    .requiredSize(artworkSize)
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .artworkSwipe(
-                                        enabled = artworkSwipeEnabled,
-                                        sensitivity = artworkSwipeSensitivity,
-                                        onPrevious = viewModel::previous,
-                                        onNext = viewModel::next,
-                                    ),
-                            contentScale = ContentScale.Crop,
-                        )
+                        val playerConnection = LocalPlayerConnection.current
+                        val videoPlayer = playerConnection?.videoPlayer
+
+                        if (showVideoSurface) {
+                            MusicVideoSurface(
+                                player = videoPlayer,
+                                modifier = Modifier.requiredSize(artworkSize),
+                                cornerRadius = 28.dp,
+                                onFullscreenClick = viewModel::toggleFullscreen,
+                                onPiPClick = {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                        try {
+                                            activity?.enterPictureInPictureMode(
+                                                android.app.PictureInPictureParams.Builder().build()
+                                            )
+                                        } catch (e: Exception) {
+                                            Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
+                                        }
+                                    }
+                                }
+                            )
+                        } else {
+                            AsyncImage(
+                                url = currentSong.thumbnail,
+                                contentDescription = stringResource(R.string.album_art),
+                                modifier =
+                                    Modifier
+                                        .requiredSize(artworkSize)
+                                        .clip(RoundedCornerShape(28.dp))
+                                        .artworkSwipe(
+                                            enabled = artworkSwipeEnabled,
+                                            sensitivity = artworkSwipeSensitivity,
+                                            onPrevious = viewModel::previous,
+                                            onNext = viewModel::next,
+                                        ),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                     }
                 }
             }

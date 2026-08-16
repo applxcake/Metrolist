@@ -24,6 +24,7 @@ import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
 import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
@@ -75,6 +76,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
+    private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()

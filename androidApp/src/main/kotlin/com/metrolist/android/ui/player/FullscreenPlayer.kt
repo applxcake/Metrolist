@@ -18,13 +18,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -32,11 +37,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,12 +55,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
@@ -89,12 +99,32 @@ fun FullscreenPlayerContent(
     onShareSong: () -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
-    val smoothPosition =
-        rememberSmoothLyricsPosition(
-            viewModel.currentPosition.collectAsState().value,
-            isPlaying,
-            currentSong?.id,
-        )
+    val context = LocalContext.current
+    val view = LocalView.current
+    val activity = remember(context) { context.findActivity() }
+    
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    DisposableEffect(activity, view) {
+        val window = activity?.window ?: return@DisposableEffect onDispose {}
+        val insetsController = WindowCompat.getInsetsController(window, view)
+        
+        insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        
+        onDispose {
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    LaunchedEffect(controlsVisible) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val insetsController = WindowCompat.getInsetsController(window, view)
+        if (!controlsVisible) {
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 
     Box(
         modifier =
@@ -103,7 +133,7 @@ fun FullscreenPlayerContent(
                 .background(Color.Black),
     ) {
         // Background
-        if (currentSong?.displayThumbnail != null) {
+        if (currentSong?.displayThumbnail != null && !(currentSong.isVideoSong && playbackResource?.hasVideo == true)) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
@@ -130,7 +160,7 @@ fun FullscreenPlayerContent(
                         player = videoPlayer,
                         showControls = false,
                         modifier = Modifier.fillMaxSize(),
-                        fillContainer = false,
+                        fillContainer = true, // LibreTube style: fill the container
                     )
                 } else if (currentSong?.displayThumbnail != null) {
                     AsyncImage(
@@ -189,13 +219,11 @@ fun FullscreenPlayerContent(
             currentSong = currentSong,
             isPlaying = isPlaying,
             duration = duration,
-            position = smoothPosition,
             isLiked = isLiked,
             uiState = uiState,
             onTogglePlay = viewModel::togglePlayPause,
             onSkipNext = viewModel::next,
             onSkipPrevious = viewModel::previous,
-            onSeek = viewModel::seekTo,
             onToggleLike = onToggleLike,
             onShareSong = onShareSong,
             onToggleFullscreen = onToggleFullscreen,
@@ -203,6 +231,9 @@ fun FullscreenPlayerContent(
             onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
             onToggleShuffle = viewModel::toggleShuffle,
             onToggleRepeat = viewModel::toggleRepeat,
+            visible = controlsVisible,
+            onVisibilityChange = { controlsVisible = it },
+            viewModel = viewModel,
         )
     }
 }
@@ -212,13 +243,11 @@ private fun FullscreenControlsOverlay(
     currentSong: PlayerViewModel.SongUiModel?,
     isPlaying: Boolean,
     duration: Long,
-    position: Long,
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-    onSeek: (Float) -> Unit,
     onToggleLike: () -> Unit,
     onShareSong: () -> Unit,
     onToggleFullscreen: () -> Unit,
@@ -226,14 +255,14 @@ private fun FullscreenControlsOverlay(
     onToggleQueue: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
+    visible: Boolean,
+    onVisibilityChange: (Boolean) -> Unit,
+    viewModel: PlayerViewModel,
 ) {
-    var visible by remember { mutableStateOf(true) }
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
+    LaunchedEffect(isPlaying, visible) {
+        if (isPlaying && visible) {
             delay(3000)
-            visible = false
-        } else {
-            visible = true
+            onVisibilityChange(false)
         }
     }
 
@@ -249,7 +278,7 @@ private fun FullscreenControlsOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) { visible = !visible },
+                ) { onVisibilityChange(!visible) },
     ) {
         AnimatedVisibility(
             visible = visible,
@@ -263,13 +292,16 @@ private fun FullscreenControlsOverlay(
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.4f)),
             ) {
+                val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
                 // Top: Close Button
                 IconButton(
                     onClick = onToggleFullscreen,
                     modifier =
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(24.dp)
+                            .padding(top = statusBarPadding + 16.dp, end = 24.dp)
                             .size(48.dp),
                 ) {
                     Icon(
@@ -281,7 +313,7 @@ private fun FullscreenControlsOverlay(
 
                 // Middle: Primary Controls
                 Box(
-                    modifier = Modifier.align(Alignment.Center).widthIn(max = 320.dp).fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.Center).widthIn(max = 400.dp).fillMaxWidth(),
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
@@ -290,7 +322,9 @@ private fun FullscreenControlsOverlay(
                         onSkipPrevious = onSkipPrevious,
                         onTogglePlay = onTogglePlay,
                         onSkipNext = onSkipNext,
-                        buttonHeight = 72.dp,
+                        buttonHeight = 88.dp,
+                        sideButtonContainerColor = Color.Transparent,
+                        sideButtonContentColor = Color.White,
                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                     )
                 }
@@ -301,7 +335,8 @@ private fun FullscreenControlsOverlay(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 32.dp),
+                            .padding(horizontal = 48.dp)
+                            .padding(bottom = navBarPadding + 24.dp),
                     horizontalAlignment = Alignment.Start,
                 ) {
                     // Song Info
@@ -321,12 +356,14 @@ private fun FullscreenControlsOverlay(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Slider
-                    FullscreenProgressSection(
-                        position = position,
+                    // Slider (LibreTube style: use standard configured slider)
+                    PlayerProgressSlider(
+                        viewModel = viewModel,
                         duration = duration,
-                        onSeek = onSeek,
-                        textColor = Color.White,
+                        isPlaying = isPlaying,
+                        textBackgroundColor = Color.White,
+                        reduceVisualEffects = false,
+                        canSeek = true,
                     )
 
                     Spacer(modifier = Modifier.height(28.dp))
@@ -408,34 +445,3 @@ private fun FullscreenControlsOverlay(
     }
 }
 
-@Composable
-private fun FullscreenProgressSection(
-    position: Long,
-    duration: Long,
-    onSeek: (Float) -> Unit,
-    textColor: Color,
-) {
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-    Column {
-        androidx.compose.material3.Slider(
-            value = progress,
-            onValueChange = onSeek,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = formatQueueTime(position),
-                style = MaterialTheme.typography.bodySmall,
-                color = textColor.copy(alpha = 0.7f),
-            )
-            Text(
-                text = formatQueueTime(duration),
-                style = MaterialTheme.typography.bodySmall,
-                color = textColor.copy(alpha = 0.7f),
-            )
-        }
-    }
-}

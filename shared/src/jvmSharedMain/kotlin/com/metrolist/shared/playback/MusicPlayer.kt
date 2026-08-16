@@ -427,7 +427,7 @@ actual class MusicPlayer actual constructor() {
     suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
         val song = _currentSong.value ?: return false
         val resource = _currentPlaybackResource.value ?: return false
-        val resolver = GlobalYouTube.repository.streamResolver ?: return false
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return false
         
         return try {
             val hints = song.toContentHints().copy(wantVideo = wantVideo)

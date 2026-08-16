@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,13 +81,14 @@ fun PlayerContentColumn(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = if (PlayerState.isExpanded) Arrangement.Top else Arrangement.Center,
     ) {
         PlayerCoreContent(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
             artworkSize = artworkSize,
             toggleWindowFullscreen = toggleWindowFullscreen,
+            isExpanded = PlayerState.isExpanded,
         )
     }
 }
@@ -97,15 +99,22 @@ fun PlayerCoreContent(
     isPlaying: Boolean,
     artworkSize: Dp,
     toggleWindowFullscreen: () -> Unit,
+    isExpanded: Boolean = false,
 ) {
     val playerMenu = rememberCursorContextMenuState()
 
     Box(
-        modifier = Modifier.widthIn(max = 700.dp).padding(horizontal = 24.dp).cursorContextMenu(playerMenu),
+        modifier =
+            Modifier
+                .then(if (isExpanded) Modifier.fillMaxHeight().padding(vertical = 48.dp) else Modifier)
+                .widthIn(max = 700.dp)
+                .padding(horizontal = 24.dp)
+                .cursorContextMenu(playerMenu),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = if (isExpanded) Modifier.fillMaxHeight() else Modifier,
         ) {
             Box(
                 modifier =
@@ -158,7 +167,11 @@ fun PlayerCoreContent(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(Modifier.height(24.dp))
+            if (isExpanded) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.height(24.dp))
+            }
 
             PlayerProgressSection()
 

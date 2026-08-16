@@ -108,12 +108,16 @@ actual class VideoPlayer actual constructor(
         }
     }
 
+    private var isPausedByUser = false
+
     actual fun pause() {
+        isPausedByUser = true
         exoPlayer?.pause()
         syncJob?.cancel()
     }
 
     actual fun resume() {
+        isPausedByUser = false
         exoPlayer?.play()
         startSync()
     }
@@ -161,24 +165,29 @@ actual class VideoPlayer actual constructor(
                 val videoClock = player.currentPosition
                 val diff = masterClock - videoClock
                 
-                // If drift is significant, seek. If minor, adjust playback speed.
-                when {
-                    Math.abs(diff) > 2000 -> {
-                        player.seekTo(masterClock)
-                        player.setPlaybackSpeed(1.0f)
-                    }
-                    Math.abs(diff) > 500 -> {
-                        // Coarse sync via seek
-                        player.seekTo(masterClock)
-                        player.setPlaybackSpeed(1.0f)
-                    }
-                    Math.abs(diff) > 50 -> {
-                        // Fine sync via speed adjustment (5% increments)
-                        val speed = if (diff > 0) 1.05f else 0.95f
-                        player.setPlaybackSpeed(speed)
-                    }
-                    else -> {
-                        player.setPlaybackSpeed(1.0f)
+                // If video was paused by user, allow slight drift without seeking on resume
+                if (isPausedByUser && Math.abs(diff) < 5000) {
+                    player.setPlaybackSpeed(1.0f)
+                } else {
+                    // If drift is significant, seek. If minor, adjust playback speed.
+                    when {
+                        Math.abs(diff) > 2000 -> {
+                            player.seekTo(masterClock)
+                            player.setPlaybackSpeed(1.0f)
+                        }
+                        Math.abs(diff) > 500 -> {
+                            // Coarse sync via seek
+                            player.seekTo(masterClock)
+                            player.setPlaybackSpeed(1.0f)
+                        }
+                        Math.abs(diff) > 50 -> {
+                            // Fine sync via speed adjustment (5% increments)
+                            val speed = if (diff > 0) 1.05f else 0.95f
+                            player.setPlaybackSpeed(speed)
+                        }
+                        else -> {
+                            player.setPlaybackSpeed(1.0f)
+                        }
                     }
                 }
                 delay(200)
