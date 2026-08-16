@@ -370,7 +370,15 @@ fun SearchScreen(
                                 else -> Unit
                             }
                         },
-                        onItemLongClick = { /* TODO */ },
+                        onItemLongClick = { item ->
+                            when (item) {
+                                is SongItem -> showSongMenu = item
+                                is AlbumItem -> showAlbumMenu = item
+                                is ArtistItem -> showArtistMenu = item
+                                is PlaylistItem -> showPlaylistMenu = item
+                                else -> Unit
+                            }
+                        },
                         onHistoryItemClick = searchViewModel::searchFromHistory,
                         onHistoryItemInsert = { historyItem ->
                             searchViewModel.onQueryChange(historyItem)

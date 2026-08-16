@@ -41,8 +41,12 @@ import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
@@ -174,6 +178,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         startPlaybackPersistence()
         startWidgetUpdates()
         observeSettingsChanges()
+        startDiscordSync()
 
         Timber.tag(TAG).d("MusicService created with shared engine")
     }
@@ -192,6 +197,16 @@ class MusicService : MediaLibraryService(), KoinComponent {
                             player.play(currentSong, result.resource)
                             player.seekTo(position)
                         }
+                    }
+                }
+        }
+        serviceScope.launch {
+            snapshotFlow { Settings.shared.enableDiscordIntegration }
+                .collectLatest { enabled ->
+                    if (enabled) {
+                        syncDiscordState()
+                    } else {
+                        DiscordRpcManager.clear()
                     }
                 }
         }
@@ -253,6 +268,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
                 updateWidgetsSnapshot()
                 if (isPlaying) scheduleYouTubeHistoryRegistration(player.currentSong.value)
+                if (Settings.shared.enableDiscordIntegration) {
+                    syncDiscordState()
+                }
             }
         }
 
@@ -515,6 +533,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
 
     override fun onDestroy() {
         isRunning = false
+        if (Settings.shared.enableDiscordIntegration) {
+            DiscordRpcManager.clear()
+        }
         serviceScope.cancel()
         mediaController?.release()
         mediaSession?.release()
@@ -574,7 +595,55 @@ class MusicService : MediaLibraryService(), KoinComponent {
     }
 
     private fun syncDiscordState() {
-        val song = player.currentSong.value ?: return
-        // Shared Discord logic...
+        if (!Settings.shared.enableDiscordIntegration) {
+            DiscordRpcManager.clear()
+            return
+        }
+
+        val song = player.currentSong.value ?: run {
+            DiscordRpcManager.clear()
+            return
+        }
+        val isPlaying = player.isPlaying.value
+
+        val now = System.currentTimeMillis()
+        val currentPosition = player.currentPosition.value
+        val startTime = if (isPlaying) now - currentPosition else 0L
+        val durationMs = player.duration.value
+        val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
+        val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
+
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+        val songTitle = song.title
+
+        val settings = Settings.shared
+        val activity =
+            DiscordActivityBuilder.build(
+                song = song,
+                artistName = artistName,
+                albumName = song.album?.name,
+                artistThumbnail = song.artists.firstOrNull()?.thumbnail,
+                songTitle = songTitle,
+                startTimestamp = startTime,
+                endTimestamp = endTime,
+                advancedMode = settings.discordAdvancedMode,
+                activityType = settings.discordActivityType.toIntOrNull() ?: 2,
+                activityName = settings.discordActivityName,
+                stateTemplate = settings.discordStateTemplate,
+                detailsTemplate = settings.discordDetailsTemplate,
+                btn1Enabled = settings.discordButton1Enabled,
+                btn1Label = settings.discordButton1Text,
+                btn1Url = settings.discordButton1Url,
+                btn2Enabled = settings.discordButton2Enabled,
+                btn2Label = settings.discordButton2Text,
+                btn2Url = settings.discordButton2Url,
+            )
+
+        DiscordRpcManager.setActivity(
+            activity = activity,
+            songId = song.id,
+            isPlaying = isPlaying,
+            status = PresenceStatus.Online,
+        )
     }
 }
