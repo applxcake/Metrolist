@@ -5,6 +5,12 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal enum class AudioPlayerFailureSource {
+    DECODER,
+    RENDERER,
+    STREAM,
+}
+
 class AudioPlayer(
     private val onPlaybackCompleted: (AudioPlayer) -> Unit = {},
     private val onPlaybackFailed: (AudioPlayer, Throwable) -> Unit = { _, _ -> },
@@ -54,6 +60,10 @@ class AudioPlayer(
     internal val prepareFailure: Throwable?
         get() = lastPrepareFailure
 
+    @Volatile
+    internal var failureSource: AudioPlayerFailureSource? = null
+        private set
+
     fun loadFile(
         path: String,
         headers: Map<String, String> = emptyMap(),
@@ -76,7 +86,10 @@ class AudioPlayer(
         startPaused: Boolean = true,
     ): Boolean {
         val prepared = prepareDecoder(startPaused) { AudioDecoder(inputStream, maximumSize) }
-        if (!prepared) runCatching { inputStream.close() }
+        if (!prepared) {
+            (inputStream as? PlaybackPositionInput)?.streamFailure?.let { lastPrepareFailure = it }
+            runCatching { inputStream.close() }
+        }
         return prepared
     }
 
@@ -87,6 +100,7 @@ class AudioPlayer(
         close()
         playbackFailed.set(false)
         lastPrepareFailure = null
+        failureSource = null
         return try {
             val d = createDecoder()
             decoder = d
@@ -111,7 +125,7 @@ class AudioPlayer(
             }
         } catch (error: Exception) {
             lastPrepareFailure = error
-            reportPlaybackFailure(error)
+            reportPlaybackFailure(error, AudioPlayerFailureSource.RENDERER)
             null
         }
     }
@@ -157,7 +171,7 @@ class AudioPlayer(
                     if (reachedEnd) {
                         if (decoder !== d) return@Thread
                         d.streamFailure?.let { error ->
-                            reportPlaybackFailure(error)
+                            reportPlaybackFailure(error, AudioPlayerFailureSource.STREAM)
                             return@Thread
                         }
                         while (isRunning && decoder === d && !playbackQueue.offer(eofSentinel, 50, TimeUnit.MILLISECONDS)) {
@@ -167,7 +181,13 @@ class AudioPlayer(
                 } catch (_: InterruptedException) {
                     // Thread interrupted on stop/close
                 } catch (e: Exception) {
-                    if (decoder === d && isRunning) reportPlaybackFailure(e)
+                    if (decoder === d && isRunning) {
+                        val streamFailure = d.streamFailure
+                        reportPlaybackFailure(
+                            streamFailure ?: e,
+                            if (streamFailure != null) AudioPlayerFailureSource.STREAM else AudioPlayerFailureSource.DECODER,
+                        )
+                    }
                 }
             }.apply {
                 priority = Thread.MAX_PRIORITY
@@ -201,7 +221,7 @@ class AudioPlayer(
                 } catch (_: InterruptedException) {
                     // Thread interrupted on stop/close
                 } catch (e: Exception) {
-                    if (renderer === r && isRunning) reportPlaybackFailure(e)
+                    if (renderer === r && isRunning) reportPlaybackFailure(e, AudioPlayerFailureSource.RENDERER)
                 } finally {
                     if (renderer === r) {
                         isRunning = false
@@ -278,7 +298,13 @@ class AudioPlayer(
                         } catch (_: InterruptedException) {
                             Thread.currentThread().interrupt()
                         } catch (error: Exception) {
-                            if (decoder === d && isRunning) reportPlaybackFailure(error)
+                            if (decoder === d && isRunning) {
+                                val streamFailure = d.streamFailure
+                                reportPlaybackFailure(
+                                    streamFailure ?: error,
+                                    if (streamFailure != null) AudioPlayerFailureSource.STREAM else AudioPlayerFailureSource.DECODER,
+                                )
+                            }
                         } finally {
                             synchronized(seekLock) {
                                 if (seekThread === Thread.currentThread()) {
@@ -384,8 +410,12 @@ class AudioPlayer(
         }
     }
 
-    private fun reportPlaybackFailure(error: Throwable) {
+    private fun reportPlaybackFailure(
+        error: Throwable,
+        source: AudioPlayerFailureSource,
+    ) {
         if (playbackFailed.compareAndSet(false, true)) {
+            failureSource = source
             isRunning = false
             onPlaybackFailed(this, error)
         }

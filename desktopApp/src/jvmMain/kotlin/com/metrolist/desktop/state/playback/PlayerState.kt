@@ -421,6 +421,7 @@ object PlayerState {
                         currentTrack ?: return@collect
                     }
                 val videoId = track.id
+                if (!failure.isMediaSourceFailure) return@collect
                 val retries = streamRetryCount.getOrDefault(videoId, 0)
                 if (retries < MAX_STREAM_RETRIES) {
                     streamRetryCount[videoId] = retries + 1
@@ -457,7 +458,7 @@ object PlayerState {
                         if (refreshAttestation) {
                             refreshedAttestationProfiles += attestationKey
                             GlobalYouTubeRepository.streamResolver?.invalidateAttestation()
-                        } else {
+                        } else if (failure.shouldExcludePlaybackProfile) {
                             GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
                                 videoId = videoId,
                                 clientName = currentResource.clientName,

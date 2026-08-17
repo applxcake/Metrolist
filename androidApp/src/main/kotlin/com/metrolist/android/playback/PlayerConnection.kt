@@ -191,7 +191,11 @@ class PlayerConnection(
     }
 
     fun playSong(song: SongItem, url: String) {
-        musicService?.player?.play(song, url)
+        if (url.isBlank()) {
+            musicService?.playQueue(listOf(song), finite = false)
+        } else {
+            musicService?.player?.play(song, url)
+        }
     }
 
     fun playNext(song: SongItem) {

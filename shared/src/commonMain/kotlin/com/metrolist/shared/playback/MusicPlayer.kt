@@ -35,6 +35,7 @@ expect class MusicPlayer() {
 
     fun setQueue(
         songs: List<SongItem>,
+        startIndex: Int = 0,
         startPlaying: Boolean = false,
     )
 
@@ -64,9 +65,16 @@ expect class MusicPlayer() {
     val currentPosition: StateFlow<Long>
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
+    val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest>
+    val latestQueuePlaybackRequestId: Long
     val onEOF: SharedFlow<Unit>
     val loadError: StateFlow<String?>
 
     var videoEnabled: Boolean
     var videoFrameListener: ((Any) -> Unit)?
 }
+
+data class QueuePlaybackRequest(
+    val requestId: Long,
+    val song: SongItem,
+)

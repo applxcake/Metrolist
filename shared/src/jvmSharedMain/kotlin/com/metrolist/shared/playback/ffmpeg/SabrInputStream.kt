@@ -14,11 +14,13 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption.DELETE_ON_CLOSE
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.WRITE
+import java.util.concurrent.TimeUnit
 
 internal interface SeekableMediaInput {
     val mediaSize: Long?
@@ -41,6 +43,8 @@ internal interface PlaybackPositionInput {
 internal class SabrInputStream(
     override val mediaSize: Long?,
     private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
+    private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,
+    private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,
     tempDirectory: File = File(System.getProperty("java.io.tmpdir")),
 ) : InputStream(),
     SeekableMediaInput,
@@ -66,10 +70,14 @@ internal class SabrInputStream(
     private var readPosition = 0L
     private var completed = false
     private var failureReported = false
+    private var receivedMedia = false
     private var producerGeneration = 0L
     private var producer: Job? = null
+    private val startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
 
     init {
+        require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
+        require(readTimeoutMs > 0L) { "SABR read timeout must be positive" }
         startProducer(0L)
     }
 
@@ -124,9 +132,32 @@ internal class SabrInputStream(
         val count: Int
         synchronized(stateLock) {
             var availableEnd = cachedEndAt(readPosition)
+            val readDeadlineNanos =
+                if (receivedMedia) {
+                    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readTimeoutMs)
+                } else {
+                    startupDeadlineNanos
+                }
             while (!closed && failure == null && !completed && availableEnd == null) {
                 try {
-                    stateLock.wait()
+                    val remainingNanos = readDeadlineNanos - System.nanoTime()
+                    if (remainingNanos <= 0L) {
+                        failure =
+                            SocketTimeoutException(
+                                if (receivedMedia) {
+                                    "SABR stream stalled while waiting for media"
+                                } else {
+                                    "SABR stream produced no media before the startup deadline"
+                                },
+                            )
+                        completed = true
+                        break
+                    }
+                    val remainingMillis =
+                        TimeUnit.NANOSECONDS
+                            .toMillis(remainingNanos)
+                            .coerceAtLeast(1L)
+                    stateLock.wait(remainingMillis)
                 } catch (error: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw InterruptedIOException("SABR read interrupted").apply { initCause(error) }
@@ -232,6 +263,7 @@ internal class SabrInputStream(
         }
         synchronized(stateLock) {
             if (closed || producerGeneration != generation) return
+            receivedMedia = true
             addCachedRange(chunk.startRange until endRangeExclusive)
             stateLock.notifyAll()
         }
@@ -276,6 +308,8 @@ internal class SabrInputStream(
 
     private companion object {
         const val SEEK_PREROLL_MS = 10_000L
+        const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
+        const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 
         fun createCache(
             tempDirectory: File,

@@ -5,6 +5,7 @@ import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
+import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(ExperimentalSabrApi::class)
@@ -44,6 +48,7 @@ actual class MusicPlayer actual constructor() {
     private var primaryVideoId: String? = null
     private var nextVideoId: String? = null
     private val playbackInstanceCounter = AtomicLong(0L)
+    private val queuePlaybackRequestCounter = AtomicLong(0L)
 
     @Volatile
     var currentPlaybackInstanceId = 0L
@@ -112,6 +117,16 @@ actual class MusicPlayer actual constructor() {
 
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     actual val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
+
+    private val _queuePlaybackRequests =
+        MutableSharedFlow<QueuePlaybackRequest>(
+            replay = 1,
+            extraBufferCapacity = 1,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+    actual val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest> = _queuePlaybackRequests.asSharedFlow()
+    actual val latestQueuePlaybackRequestId: Long
+        get() = queuePlaybackRequestCounter.get()
 
     private val queue = MusicQueue()
     actual val songQueue: StateFlow<List<SongItem>> = queue.songs
@@ -220,23 +235,42 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
         positionMs: Long,
         resumePlayback: Boolean,
+        shouldCommit: () -> Boolean = { true },
+        onPrepareFailure: (Throwable?) -> Unit = {},
     ): Boolean {
-        cancelNext()
-        val candidate = createAudioPlayer().also { it.setVolume(currentVolume) }
+        val candidate =
+            createAudioPlayer().also {
+                it.setVolume(currentVolume)
+                it.videoEnabled = videoEnabled
+                it.videoFrameListener = audioPlayer.videoFrameListener
+            }
         if (!candidate.prepareResource(resource, startPaused = true)) {
+            onPrepareFailure(candidate.prepareFailure)
             candidate.close()
             return false
         }
         if (positionMs > 0L) candidate.seekTo(positionMs)
+        if (!shouldCommit()) {
+            candidate.close()
+            return false
+        }
+        cancelNext()
+        var committed = false
         val previous =
             synchronized(playerLock) {
+                if (!shouldCommit()) return@synchronized null
                 val old = audioPlayer
                 audioPlayer = candidate
                 currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 primaryVideoId = resource.videoId
+                committed = true
                 old
             }
-        previous.close()
+        if (!committed) {
+            candidate.close()
+            return false
+        }
+        previous?.close()
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = positionMs.coerceAtLeast(0L)
@@ -246,6 +280,18 @@ actual class MusicPlayer actual constructor() {
         if (resumePlayback) candidate.resume()
         return true
     }
+
+    suspend fun prepareAndPlay(
+        song: SongItem,
+        resource: PlaybackResource,
+        positionMs: Long = 0L,
+        resumePlayback: Boolean = true,
+        shouldCommit: () -> Boolean = { true },
+        onPrepareFailure: (Throwable?) -> Unit = {},
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            playRecovered(song, resource, positionMs, resumePlayback, shouldCommit, onPrepareFailure)
+        }
 
     actual fun pause() {
         PlaybackEventLog.info(
@@ -306,12 +352,11 @@ actual class MusicPlayer actual constructor() {
 
     actual fun setQueue(
         songs: List<SongItem>,
+        startIndex: Int,
         startPlaying: Boolean,
     ) {
-        queue.setQueue(songs)
-        if (startPlaying) {
-            queue.currentSong()?.let { play(it, "") }
-        }
+        queue.setQueue(songs, startIndex)
+        if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
     }
 
     actual fun addToQueue(song: SongItem, playNext: Boolean) {
@@ -319,19 +364,42 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun removeQueueItem(index: Int) {
-        queue.removeQueueItem(index)
+        val removal = queue.removeAt(setOf(index)) ?: return
+        val current = queue.currentSong()
+        if (current == null) {
+            if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
+            return
+        }
+
+        val pending = _queuePlaybackRequests.replayCache.lastOrNull()
+        val requestAlreadyMatches = pending?.song === current
+        if (_currentSong.value !== current && !requestAlreadyMatches) {
+            requestQueuePlayback(current)
+        }
     }
 
     actual fun skipToNext() {
-        queue.next()?.let { play(it, "") }
+        queue.next()?.let(::requestQueuePlayback)
     }
 
     actual fun skipToPrevious() {
-        queue.previous()?.let { play(it, "") }
+        queue.previous()?.let(::requestQueuePlayback)
     }
 
     actual fun skipToQueueItem(index: Int) {
-        queue.skipTo(index)?.let { play(it, "") }
+        queue.skipTo(index)?.let(::requestQueuePlayback)
+    }
+
+    private fun requestQueuePlayback(song: SongItem) {
+        val request =
+            QueuePlaybackRequest(
+                requestId = queuePlaybackRequestCounter.incrementAndGet(),
+                song = song,
+            )
+        stop()
+        _queuePlaybackRequests.tryEmit(
+            request,
+        )
     }
 
     actual fun setPreferredDevice(device: Any?) {
@@ -452,6 +520,7 @@ actual class MusicPlayer actual constructor() {
                     cause = cause,
                     videoId = videoId,
                     playbackInstanceId = playbackInstanceId,
+                    shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
                 ),
             )
             PlaybackEventLog.error(
@@ -475,6 +544,17 @@ actual class MusicPlayer actual constructor() {
             put("durationMs", audioPlayer.getDuration().toString())
             put("isPlaying", audioPlayer.isPlaying().toString())
         }
+
+    private fun Throwable.isMediaTransportFailure(): Boolean {
+        if (findSabrProtocolException() != null) return true
+        val visited = mutableSetOf<Throwable>()
+        var current: Throwable? = this
+        while (current != null && visited.add(current)) {
+            if (current is IOException) return true
+            current = current.cause
+        }
+        return false
+    }
 
     private fun createAudioPlayer(): AudioPlayer =
         AudioPlayer(
@@ -525,11 +605,14 @@ actual class MusicPlayer actual constructor() {
                                 stage = "audio_stream",
                                 message = "Audio stream failed",
                                 cause = error,
+                                sourceName = failedPlayer.failureSource?.name,
                                 videoId = failedPlayback.first,
                                 playbackInstanceId = failedPlayback.second,
                                 sabrFailureKind = error.findSabrProtocolException()?.kind,
                                 playbackPositionMs = failedPositionMs,
                                 resumePlayback = resumePlayback,
+                                isMediaSourceFailure = failedPlayer.failureSource != AudioPlayerFailureSource.RENDERER,
+                                shouldExcludePlaybackProfile = failedPlayer.failureSource == AudioPlayerFailureSource.STREAM,
                             ),
                         )
                         val resource = currentPlaybackResource.value

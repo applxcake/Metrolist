@@ -5,6 +5,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -19,6 +20,44 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SabrInputStreamTest {
+    @Test
+    fun stalledInitialProducerTimesOut() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ -> flow { awaitCancellation() } },
+                startupTimeoutMs = 50L,
+            )
+        try {
+            val error = assertFailsWith<IOException> { input.read() }
+            assertTrue(error.cause is SocketTimeoutException)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun producerStallAfterInitialMediaTimesOut() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        awaitCancellation()
+                    }
+                },
+                readTimeoutMs = 50L,
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            val error = assertFailsWith<IOException> { input.read() }
+            assertTrue(error.cause is SocketTimeoutException)
+        } finally {
+            input.close()
+        }
+    }
+
     @Test
     fun readsAndSeeksThroughGrowingCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-test")

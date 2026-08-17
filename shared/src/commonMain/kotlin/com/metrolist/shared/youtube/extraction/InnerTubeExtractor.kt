@@ -9,6 +9,7 @@ import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.extraction.models.diagnosticSummary
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
@@ -119,7 +120,7 @@ class InnerTubeExtractor(
         totalStart: Long,
         diagnostics: ExtractionDiagnostics,
     ): ExtractedStream? {
-        YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
+        YtLogger.d(TAG, "extract start videoId=$videoId hints=${hints.diagnosticSummary()} quality=$audioQuality")
 
         val embeddedOverrideId =
             hints.playbackClientOverrideId?.takeIf { id ->

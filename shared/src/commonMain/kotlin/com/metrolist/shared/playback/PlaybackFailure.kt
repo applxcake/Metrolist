@@ -14,4 +14,6 @@ data class PlaybackFailure(
     val sabrFailureKind: SabrFailureKind? = null,
     val playbackPositionMs: Long = 0L,
     val resumePlayback: Boolean = true,
+    val isMediaSourceFailure: Boolean = true,
+    val shouldExcludePlaybackProfile: Boolean = false,
 )

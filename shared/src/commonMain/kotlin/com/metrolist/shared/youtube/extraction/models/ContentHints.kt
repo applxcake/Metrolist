@@ -19,6 +19,21 @@ data class ContentHints(
     val sourceSong: SongItem? = null,
 )
 
+fun ContentHints.diagnosticSummary(): String =
+    listOf(
+        "explicit=$isExplicit",
+        "kids=$isKidsContent",
+        "ageRestricted=$isAgeRestricted",
+        "live=$isLive",
+        "uploaded=$isUploaded",
+        "local=$isLocal",
+        "endpointParamsPresent=${endpointParams != null}",
+        "wantVideo=$wantVideo",
+        "clientOverride=$playbackClientOverrideId",
+        "videoQuality=$videoQuality",
+        "sourceSongPresent=${sourceSong != null}",
+    ).joinToString(prefix = "{", postfix = "}")
+
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
 
 fun SongItem.toContentHints(): ContentHints {

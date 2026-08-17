@@ -39,6 +39,8 @@ import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
+import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordActivityBuilder
@@ -50,16 +52,18 @@ import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +86,7 @@ import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -103,6 +108,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         const val ACTION_PREVIOUS = "action_previous"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
+        private const val MAX_STREAM_RECOVERY_ATTEMPTS = 2
 
         @Volatile
         var isRunning: Boolean = false
@@ -138,6 +144,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private var recommendationCursor = 0
     private val queuedSongIds = linkedSetOf<String>()
     private var isFiniteQueue = false
+
+    @Volatile
+    private var queueSessionId = 0L
+    private var streamRecoveryVideoId: String? = null
+    private var streamRecoveryAttempts = 0
 
     private val persistenceJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -192,10 +203,22 @@ class MusicService : MediaLibraryService(), KoinComponent {
 
                     if (currentSong.isVideoSong && (currentResource.videoUrl != null) != wantVideo) {
                         val position = player.currentPosition.value
-                        val result = withQueueLoading { fetchPlaybackResource(currentSong.id) }
+                        val resumePlayback = player.isPlaying.value
+                        val playbackInstanceId = player.currentPlaybackInstanceId
+                        val queueRequestId = player.latestQueuePlaybackRequestId
+                        val result = withQueueLoading { fetchPlaybackResource(currentSong, wantVideo) }
                         if (result.resource != null) {
-                            player.play(currentSong, result.resource)
-                            player.seekTo(position)
+                            player.prepareAndPlay(
+                                song = currentSong,
+                                resource = result.resource,
+                                positionMs = position,
+                                resumePlayback = resumePlayback,
+                                shouldCommit = {
+                                    player.currentPlaybackInstanceId == playbackInstanceId &&
+                                        player.latestQueuePlaybackRequestId == queueRequestId &&
+                                        player.currentSong.value?.id == currentSong.id
+                                },
+                            )
                         }
                     }
                 }
@@ -289,6 +312,12 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }
 
         serviceScope.launch {
+            player.queuePlaybackRequests.collectLatest { request ->
+                playQueueRequest(request)
+            }
+        }
+
+        serviceScope.launch {
             player.streamFailure.collectLatest { failure ->
                 handleStreamFailure(failure)
             }
@@ -297,6 +326,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         serviceScope.launch {
             player.onEOF.collect {
                 if (!isFiniteQueue) maybeLoadMore()
+                player.skipToNext()
             }
         }
     }
@@ -334,17 +364,199 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private suspend fun handleStreamFailure(failure: PlaybackFailure) {
         Timber.tag(TAG).e("Playback failure: ${failure.message} in stage ${failure.stage}")
         val song = player.currentSong.value ?: return
-        try {
-            val result = fetchPlaybackResource(song.id)
-            if (result.resource != null) {
-                player.play(song, result.resource)
-            } else {
-                player.skipToNext()
+        val videoId = failure.videoId ?: song.id
+        val failedPlaybackInstanceId = failure.playbackInstanceId ?: return
+        val queueRequestId = player.latestQueuePlaybackRequestId
+        if (
+            videoId != song.id ||
+            failedPlaybackInstanceId != player.currentPlaybackInstanceId
+        ) {
+            return
+        }
+        if (!failure.isMediaSourceFailure) return
+        if (failure.sabrFailureKind == SabrFailureKind.ATTESTATION_REQUIRED) {
+            streamResolver.invalidateAttestation()
+        }
+
+        if (streamRecoveryVideoId != videoId) {
+            streamRecoveryVideoId = videoId
+            streamRecoveryAttempts = 0
+        }
+
+        val hints = song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible)
+        var failedResource = player.currentPlaybackResource.value
+        var lastFailure = failure.cause ?: IllegalStateException(failure.message)
+        var shouldExcludeFailedResource = failure.shouldExcludePlaybackProfile
+
+        while (
+            streamRecoveryAttempts < MAX_STREAM_RECOVERY_ATTEMPTS &&
+            player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+            player.latestQueuePlaybackRequestId == queueRequestId &&
+            player.currentSong.value?.id == videoId
+        ) {
+            streamRecoveryAttempts++
+            if (lastFailure.findSabrProtocolException()?.kind == SabrFailureKind.ATTESTATION_REQUIRED) {
+                streamResolver.invalidateAttestation()
             }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to recover stream")
+            failedResource?.takeIf { shouldExcludeFailedResource }?.let { resource ->
+                streamResolver.reportPlaybackFailure(
+                    videoId = videoId,
+                    clientName = resource.clientName,
+                    responseCode = lastFailure.findHttpStatusCode(),
+                    profileId = resource.profileId,
+                    hints = hints,
+                )
+            }
+
+            val freshResource =
+                try {
+                    withContext(Dispatchers.IO) {
+                        streamResolver.refresh(videoId, hints, AudioQuality.AUTO)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lastFailure = e
+                    Timber.tag(TAG).e(e, "Failed to refresh stream")
+                    break
+                }
+
+            var prepareFailure: Throwable? = null
+            val recovered =
+                player.prepareAndPlay(
+                    song = song,
+                    resource = freshResource,
+                    positionMs = failure.playbackPositionMs,
+                    resumePlayback = failure.resumePlayback,
+                    shouldCommit = {
+                        player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                            player.latestQueuePlaybackRequestId == queueRequestId &&
+                            player.currentSong.value?.id == videoId
+                    },
+                    onPrepareFailure = { prepareFailure = it },
+                )
+            if (recovered) return
+
+            failedResource = freshResource
+            lastFailure = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
+            shouldExcludeFailedResource = prepareFailure?.isMediaTransportFailure() == true
+        }
+
+        if (
+            player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+            player.latestQueuePlaybackRequestId == queueRequestId &&
+            player.currentSong.value?.id == videoId
+        ) {
+            Timber.tag(TAG).e(lastFailure, "Stream recovery exhausted")
             player.skipToNext()
         }
+    }
+
+    private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
+        val sessionId = queueSessionId
+        val hints = request.song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible)
+        var errorReason: String? = null
+        val started =
+            withQueueLoading {
+                val result = fetchPlaybackResource(request.song)
+                errorReason = result.errorReason
+                var resource = result.resource ?: return@withQueueLoading false
+
+                repeat(MAX_STREAM_RECOVERY_ATTEMPTS) { attempt ->
+                    if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
+                    var prepareFailure: Throwable? = null
+                    if (
+                        player.prepareAndPlay(
+                            song = request.song,
+                            resource = resource,
+                            shouldCommit = { isCurrentQueueRequest(sessionId, request) },
+                            onPrepareFailure = { prepareFailure = it },
+                        )
+                    ) {
+                        return@withQueueLoading true
+                    }
+                    if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
+
+                    val transportFailure = prepareFailure
+                    if (transportFailure?.isMediaTransportFailure() == true) {
+                        if (
+                            transportFailure.findSabrProtocolException()?.kind ==
+                            SabrFailureKind.ATTESTATION_REQUIRED
+                        ) {
+                            streamResolver.invalidateAttestation()
+                        }
+                        streamResolver.reportPlaybackFailure(
+                            videoId = request.song.id,
+                            clientName = resource.clientName,
+                            responseCode = transportFailure.findHttpStatusCode(),
+                            profileId = resource.profileId,
+                            hints = hints,
+                        )
+                    }
+                    if (attempt + 1 < MAX_STREAM_RECOVERY_ATTEMPTS) {
+                        resource =
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    streamResolver.refresh(request.song.id, hints, AudioQuality.AUTO)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                errorReason = e.message
+                                return@withQueueLoading false
+                            }
+                    }
+                }
+                false
+            }
+
+        if (!isCurrentQueueRequest(sessionId, request)) return
+        if (!started) {
+            showPlaybackErrorToast(
+                errorReason ?: getString(R.string.playback_unable_to_play_queued_track),
+            )
+            return
+        }
+
+        streamRecoveryVideoId = null
+        streamRecoveryAttempts = 0
+        if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationPool.isEmpty()) {
+            bootstrapRecommendations(request.song.id)
+        }
+    }
+
+    private fun isCurrentQueueRequest(
+        sessionId: Long,
+        request: QueuePlaybackRequest,
+    ): Boolean =
+        sessionId == queueSessionId &&
+            player.latestQueuePlaybackRequestId == request.requestId &&
+            player.songQueue.value.getOrNull(player.currentMediaItemIndex.value) === request.song
+
+    private fun Throwable.findHttpStatusCode(): Int? {
+        val visited = mutableSetOf<Throwable>()
+        var current: Throwable? = this
+        while (current != null && visited.add(current)) {
+            Regex("\\bHTTP (\\d{3})\\b")
+                .find(current.message.orEmpty())
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.toIntOrNull()
+                ?.let { return it }
+            current = current.cause
+        }
+        return null
+    }
+
+    private fun Throwable.isMediaTransportFailure(): Boolean {
+        if (findSabrProtocolException() != null) return true
+        val visited = mutableSetOf<Throwable>()
+        var current: Throwable? = this
+        while (current != null && visited.add(current)) {
+            if (current is IOException) return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun createLikeButton(): CommandButton {
@@ -414,7 +626,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         
         val state = PersistPlayerState(
             playWhenReady = player.isPlaying.value,
-            currentMediaItemIndex = player.songQueue.value.indexOf(player.currentSong.value).coerceAtLeast(0),
+            currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
             currentPosition = player.currentPosition.value,
             queueSongs = queue,
             playbackState = if (player.isPlaying.value) 3 else 1,
@@ -431,7 +643,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
         serviceScope.launch {
             try {
                 val state = persistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
-                player.setQueue(state.queueSongs, startPlaying = false)
+                player.setQueue(
+                    songs = state.queueSongs,
+                    startIndex = state.currentMediaItemIndex,
+                    startPlaying = false,
+                )
                 player.seekTo(state.currentPosition)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to restore playback")
@@ -444,6 +660,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         queueTitle: String? = null,
         finite: Boolean = false
     ) {
+        queueSessionId++
         recommendationSeedSongId = seedSongId
         _queueTitle.value = queueTitle
         isFiniteQueue = finite
@@ -451,6 +668,8 @@ class MusicService : MediaLibraryService(), KoinComponent {
         recommendationCursor = 0
         queuedSongIds.clear()
         seedSongId?.let { queuedSongIds.add(it) }
+        streamRecoveryVideoId = null
+        streamRecoveryAttempts = 0
     }
 
     fun playQueue(
@@ -466,18 +685,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
         Settings.shared.androidMiniPlayerVisible = true
         resetQueueSession(seed.id, queueTitle, finite ?: true)
         
-        player.setQueue(playableSongs, startPlaying = false)
-        
-        serviceScope.launch {
-            val result = withQueueLoading { fetchPlaybackResource(seed.id) }
-            if (result.resource != null) {
-                player.skipToQueueItem(adjustedStartIndex)
-                player.play(seed, result.resource)
-                if (!isFiniteQueue) bootstrapRecommendations(seed.id)
-            } else {
-                showPlaybackErrorToast(result.errorReason ?: "Unable to play track")
-            }
-        }
+        player.setQueue(
+            songs = playableSongs,
+            startIndex = adjustedStartIndex,
+            startPlaying = true,
+        )
     }
 
     private fun bootstrapRecommendations(seedSongId: String) {
@@ -512,15 +724,20 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }
     }
 
-    private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
+    private suspend fun fetchPlaybackResource(
+        song: SongItem,
+        wantVideo: Boolean = Settings.shared.videoViewerVisible,
+    ): PlaybackFetchResult {
         return withContext(Dispatchers.IO) {
             try {
-                val resource = GlobalYouTubeRepository.streamResolver?.resolve(
-                    videoId,
-                    ContentHints(wantVideo = Settings.shared.videoViewerVisible),
-                    com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                val resource = streamResolver.resolve(
+                    song.id,
+                    song.toContentHints().copy(wantVideo = wantVideo),
+                    AudioQuality.AUTO,
                 )
                 PlaybackFetchResult(resource = resource)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlaybackFetchResult(failure = e, errorReason = e.message)
             }
@@ -580,7 +797,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
                 for (item in mediaItems) {
                     automotiveLibrary.resolveSong(item)?.let { songs.add(it) }
                 }
-                player.setQueue(songs, startPlaying = true)
+                this@MusicService.playQueue(
+                    songs = songs,
+                    startIndex = startIndex,
+                    finite = true,
+                )
                 MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
             }
     }

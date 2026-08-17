@@ -7,6 +7,7 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
+import com.metrolist.shared.youtube.extraction.models.diagnosticSummary
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.ClientFailureKind
 import com.metrolist.shared.youtube.strategy.ClientHealthScope
@@ -17,12 +18,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlin.time.Clock
 
 class DefaultStreamResolver(
@@ -32,8 +35,13 @@ class DefaultStreamResolver(
     private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
     private val playerConfigRefresh: suspend () -> Boolean = { false },
     private val musicVideoResolver: MusicVideoResolver? = null,
+    private val resolveTimeoutMs: Long = DEFAULT_RESOLVE_TIMEOUT_MS,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
+    }
 
     companion object {
         private const val TAG = "StreamResolver"
@@ -41,6 +49,7 @@ class DefaultStreamResolver(
         private const val FALLBACK_RESOURCE_TTL_MS = 120_000L
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
         private const val MAX_RESOURCE_CACHE_ENTRIES = 64
+        private const val DEFAULT_RESOLVE_TIMEOUT_MS = 20_000L
     }
 
     private data class CacheKey(
@@ -115,7 +124,7 @@ class DefaultStreamResolver(
         hints: ContentHints,
         audioQuality: AudioQuality,
     ): PlaybackResource {
-        YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
+        YtLogger.d(TAG, "refresh requested videoId=$videoId hints=${hints.diagnosticSummary()}")
         return resolveInternal(videoId, hints, audioQuality, refresh = true)
     }
 
@@ -256,7 +265,18 @@ class DefaultStreamResolver(
         nowMs: Long,
     ) {
         try {
-            val resource = resolveUncached(videoId, hints, audioQuality, sessionFingerprint)
+            val resource =
+                try {
+                    withTimeout(resolveTimeoutMs) {
+                        resolveUncached(videoId, hints, audioQuality, sessionFingerprint)
+                    }
+                } catch (error: TimeoutCancellationException) {
+                    throw StreamResolveException(
+                        reason = StreamResolveException.Reason.NETWORK,
+                        message = "Unable to fetch stream data from YouTube.",
+                        cause = error,
+                    )
+                }
             val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
             stateMutex.withLock {
                 val currentSessionFingerprint = playbackSessionFingerprint()
@@ -356,7 +376,7 @@ class DefaultStreamResolver(
                 if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
                 active.keys
             }
-        YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints quality=$audioQuality")
+        YtLogger.d(TAG, "resolve start videoId=$videoId hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,
             buildString {

@@ -64,6 +64,21 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun stalledExtractionIsBounded() =
+        runBlocking {
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = FakeStreamExtractor(delayMs = 250L),
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    resolveTimeoutMs = 25L,
+                )
+
+            val error = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
+
+            assertEquals(StreamResolveException.Reason.NETWORK, error.reason)
+        }
+
+    @Test
     fun failedProfilesRemainExcludedForTheNextResolution() =
         runBlocking {
             val extractor = FakeStreamExtractor(returnNullWhenExcluded = true)

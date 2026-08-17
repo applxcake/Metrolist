@@ -7,6 +7,7 @@ import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.extraction.models.diagnosticSummary
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -145,7 +146,8 @@ class PlayerClientDirector(
             TAG,
             "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString {
                 "${it.manifest?.id ?: it.client.clientName}:${it.score}"
-            }} excluded=${excludedClients.joinToString()} directAudioOnlyClients=$directAudioOnlyClients hints=$hints",
+            }} excluded=${excludedClients.joinToString()} directAudioOnlyClients=$directAudioOnlyClients " +
+                "hints=${hints.diagnosticSummary()}",
         )
         val playableResults = mutableListOf<ClientResult>()
         val failures = mutableListOf<PlayabilityFailure>()

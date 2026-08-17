@@ -18,20 +18,33 @@ internal class HttpRangeInputStream(
     private val requestHeaders: Map<String, String>,
     override val mediaSize: Long,
     private val chunkSize: Int = DEFAULT_CHUNK_SIZE,
+    private val startupRequestTimeoutMs: Long = DEFAULT_STARTUP_REQUEST_TIMEOUT_MS,
+    private val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
 ) : InputStream(),
-    SeekableMediaInput {
+    SeekableMediaInput,
+    PlaybackPositionInput {
     private var position = 0L
     private var cachedStart = -1L
     private var cachedBytes = byteArrayOf()
     private var closed = false
 
+    @Volatile
+    private var failure: Throwable? = null
+
     init {
         require(mediaSize > 0L) { "Direct media size must be positive" }
         require(chunkSize > 0) { "Direct media chunk size must be positive" }
+        require(startupRequestTimeoutMs > 0L) { "Direct media startup timeout must be positive" }
+        require(requestTimeoutMs > 0L) { "Direct media request timeout must be positive" }
     }
 
     override val mediaPosition: Long
         get() = synchronized(this) { position }
+
+    override val streamFailure: Throwable?
+        get() = failure
+
+    override fun updatePlaybackPosition(positionMs: Long) = Unit
 
     override fun read(): Int {
         val byte = ByteArray(1)
@@ -81,6 +94,7 @@ internal class HttpRangeInputStream(
         val start = (requestedPosition / chunkSize) * chunkSize
         val end = minOf(start + chunkSize - 1L, mediaSize - 1L)
         val expected = (end - start + 1L).toInt()
+        val timeoutMs = if (cachedStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
         val bytes =
             try {
                 runBlocking {
@@ -90,9 +104,9 @@ internal class HttpRangeInputStream(
                             header(HttpHeaders.AcceptEncoding, "identity")
                             header(HttpHeaders.Range, "bytes=$start-$end")
                             timeout {
-                                requestTimeoutMillis = REQUEST_TIMEOUT_MS
-                                connectTimeoutMillis = REQUEST_TIMEOUT_MS
-                                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                                requestTimeoutMillis = timeoutMs
+                                connectTimeoutMillis = timeoutMs
+                                socketTimeoutMillis = timeoutMs
                             }
                         }
                     if (response.status.value != 206) {
@@ -102,12 +116,17 @@ internal class HttpRangeInputStream(
                     response.body<ByteArray>()
                 }
             } catch (error: IOException) {
+                failure = error
                 throw error
             } catch (error: Exception) {
-                throw IOException("Direct media range request failed", error)
+                val wrapped = IOException("Direct media range request failed", error)
+                failure = wrapped
+                throw wrapped
             }
         if (bytes.size != expected) {
-            throw IOException("Direct media range returned ${bytes.size}/$expected bytes")
+            val error = IOException("Direct media range returned ${bytes.size}/$expected bytes")
+            failure = error
+            throw error
         }
         cachedStart = start
         cachedBytes = bytes
@@ -125,6 +144,7 @@ internal class HttpRangeInputStream(
 
     private companion object {
         const val DEFAULT_CHUNK_SIZE = 1_048_576
-        const val REQUEST_TIMEOUT_MS = 60_000L
+        const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 15_000L
+        const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
     }
 }
