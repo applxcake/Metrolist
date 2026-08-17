@@ -135,7 +135,7 @@ internal fun buildFormattedMainText(
                 ?.size
                 ?.width
                 ?.toFloat() ?: 0f
-        sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth + fontSizePx * 0.15f)
+        sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth)
     }
 
     val breakIndices = mutableListOf<Int>()
@@ -465,7 +465,7 @@ internal fun buildRomanStartShift(
                 .toFloat()
 
         if (romWidth > mainWidth) {
-            val extra = romWidth - mainWidth + fontSizePx * 0.15f
+            val extra = romWidth - mainWidth
             runningShift += extra
             lineTotalExtra[li] += extra
         }
