@@ -82,6 +82,15 @@ private data class LyricsScrollTarget(
     val activeIndices: List<Int>,
 )
 
+private data class TargetScrollSnapshot(
+    val target: LyricsScrollTarget,
+    val firstVisibleIndex: Int,
+    val firstVisibleOffset: Int,
+    val viewportHeight: Int,
+    val viewportWidth: Int,
+    val visibleItemsCount: Int,
+)
+
 @Composable
 fun LyricsView(
     noLyricsText: String,
@@ -273,7 +282,17 @@ fun LyricsView(
         }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
-    var lastActiveLineIndex by remember(songId, lyrics) { mutableIntStateOf(0) }
+    var lastActiveLineIndex by remember(songId, lyrics) {
+        val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+        val initialIdx =
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
+                0
+            } else {
+                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
+            }
+        mutableIntStateOf(initialIdx.coerceAtLeast(0))
+    }
 
     val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
     val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
@@ -347,7 +366,19 @@ fun LyricsView(
     val currentSongKey = songId?.toString()
     var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val lazyListState = rememberLazyListState()
+    val initialPlaybackListIndex =
+        remember(songId, lyrics) {
+            val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
+                0
+            } else {
+                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
+                val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, currentIdx, currentLyricsPos, shouldFollowPlayback)
+                playbackIdx.coerceAtLeast(0)
+            }
+        }
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex)
 
     LaunchedEffect(currentSongKey) {
         if (currentSongKey != null && lastHandledSongKey != currentSongKey) {
@@ -387,52 +418,60 @@ fun LyricsView(
             keepAliveZonePx,
             isAutoScrollEnabled,
         ) {
-            snapshotFlow { scrollTargetState.value }
-                .collect { target ->
-                    val targetIndex = target.playbackListIndex
-                    if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
-                    if (!scrollInCode.value) {
-                        try {
-                            scrollInCode.value = true
+            snapshotFlow {
+                val target = scrollTargetState.value
+                val firstVisible = lazyListState.firstVisibleItemIndex
+                val firstVisibleOffset = lazyListState.firstVisibleItemScrollOffset
+                val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                val viewportWidth = lazyListState.layoutInfo.viewportSize.width
+                val count = lazyListState.layoutInfo.visibleItemsInfo.size
+                TargetScrollSnapshot(target, firstVisible, firstVisibleOffset, viewportHeight, viewportWidth, count)
+            }.collect { snapshot ->
+                val target = snapshot.target
+                val targetIndex = target.playbackListIndex
+                if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
+                if (!scrollInCode.value) {
+                    try {
+                        scrollInCode.value = true
 
-                            val blockListIndices =
-                                target.activeIndices
-                                    .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                                    .ifEmpty { listOf(targetIndex) }
+                        val blockListIndices =
+                            target.activeIndices
+                                .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
+                                .ifEmpty { listOf(targetIndex) }
 
-                            var items = lazyListState.layoutInfo.visibleItemsInfo
-                            var blockItems = items.filter { it.index in blockListIndices }
+                        var items = lazyListState.layoutInfo.visibleItemsInfo
+                        var blockItems = items.filter { it.index in blockListIndices }
 
-                            // If item is offscreen or unmeasured, scroll to it first so Compose measures it
-                            if (blockItems.isEmpty()) {
-                                lazyListState.scrollToItem(targetIndex, 0)
-                                items = lazyListState.layoutInfo.visibleItemsInfo
-                                blockItems = items.filter { it.index in blockListIndices }
-                            }
-
-                            val targetCenter =
-                                if (blockItems.isNotEmpty()) {
-                                    val top = blockItems.minOf { it.offset }
-                                    val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
-                                    (top + contentBottom) / 2
-                                } else {
-                                    null
-                                }
-                            val targetItem = items.firstOrNull { it.index == targetIndex }
-                            val scrollOffset =
-                                (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
-                                    lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
-                                )
-
-                            if (scrollOffset != null && abs(scrollOffset) > 1) {
-                                lazyListState.scrollBy(scrollOffset.toFloat())
-                            }
-                        } catch (_: Exception) {
-                        } finally {
-                            scrollInCode.value = false
+                        // If item is offscreen or unmeasured, scroll to it first so Compose measures it
+                        if (blockItems.isEmpty()) {
+                            lazyListState.scrollToItem(targetIndex, 0)
+                            items = lazyListState.layoutInfo.visibleItemsInfo
+                            blockItems = items.filter { it.index in blockListIndices }
                         }
+
+                        val targetCenter =
+                            if (blockItems.isNotEmpty()) {
+                                val top = blockItems.minOf { it.offset }
+                                val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
+                                (top + contentBottom) / 2
+                            } else {
+                                null
+                            }
+                        val targetItem = items.firstOrNull { it.index == targetIndex }
+                        val scrollOffset =
+                            (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
+                                lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
+                            )
+
+                        if (scrollOffset != null && abs(scrollOffset) > 1) {
+                            lazyListState.scrollBy(scrollOffset.toFloat())
+                        }
+                    } catch (_: Exception) {
+                    } finally {
+                        scrollInCode.value = false
                     }
                 }
+            }
         }
 
         Box(
