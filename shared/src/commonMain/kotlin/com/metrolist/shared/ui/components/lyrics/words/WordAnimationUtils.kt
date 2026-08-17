@@ -35,6 +35,15 @@ internal data class RomanizedWordCluster(
     val wordEndMs: Long,
     val originalCanvasX: Float,
     val subLayout: TextLayoutResult,
+    val romanWidth: Float =
+        maxOf(
+            subLayout.size.width.toFloat(),
+            if (subLayout.layoutInput.text.isNotEmpty()) {
+                subLayout.getHorizontalPosition(subLayout.layoutInput.text.length, true)
+            } else {
+                0f
+            },
+        ),
 )
 
 @Composable
@@ -129,12 +138,7 @@ internal fun buildFormattedMainText(
         val startX = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
         val endX = unconstrainedResult.getHorizontalPosition(syl.endOffset.coerceIn(0, mainText.length), true)
         val mainWidth = maxOf(1f, endX - startX)
-        val romWidth =
-            cluster
-                ?.subLayout
-                ?.size
-                ?.width
-                ?.toFloat() ?: 0f
+        val romWidth = cluster?.romanWidth ?: 0f
         sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth)
     }
 
@@ -460,9 +464,7 @@ internal fun buildRomanStartShift(
                 charXMap[lineEndOff.coerceIn(0, charXMap.size - 1)]
             }
         val mainWidth = maxOf(1f, endX - startX)
-        val romWidth =
-            cluster.subLayout.size.width
-                .toFloat()
+        val romWidth = cluster.romanWidth
 
         if (romWidth > mainWidth) {
             val extra = romWidth - mainWidth
@@ -521,7 +523,15 @@ internal fun buildRomanizedWordClusters(
                 if (rw != null) {
                     val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
                     val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
-                    Triple(rw.text.stripBidiControls().trim(), sMs, eMs)
+                    val rawText = rw.text.stripBidiControls()
+                    val text =
+                        if (rw.hasTrailingSpace || syl.syllable.hasTrailingSpace || rawText.endsWith(" ")) {
+                            val trimmed = rawText.trimEnd()
+                            if (trimmed.isNotEmpty()) "$trimmed " else trimmed
+                        } else {
+                            rawText.trim()
+                        }
+                    Triple(text, sMs, eMs)
                 } else {
                     val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
                     val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
@@ -534,7 +544,14 @@ internal fun buildRomanizedWordClusters(
                 val propIdx = if (romanTokens.size > 1) (i * romanTokens.size) / alignedSyllables.size else 0
                 val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
                 val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-                Triple(romanTokens.getOrNull(propIdx).orEmpty(), sMs, eMs)
+                val token = romanTokens.getOrNull(propIdx).orEmpty()
+                val text =
+                    if (token.isNotEmpty() && syl.syllable.hasTrailingSpace) {
+                        "$token "
+                    } else {
+                        token
+                    }
+                Triple(text, sMs, eMs)
             }
         }
 
@@ -665,7 +682,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
                     val lastCluster = lineClusters.last()
                     val lastMainEnd = charXMap.getOrElse(lastCluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
                     val lastDrawRomX = getX(lastCluster.startIndex) - lineStart + lineLeft + getShift(lastCluster.wordIndex)
-                    val lastRomEnd = (lastDrawRomX - firstRomX) + lastCluster.subLayout.size.width.toFloat()
+                    val lastRomEnd = (lastDrawRomX - firstRomX) + lastCluster.romanWidth
 
                     when {
                         curGX <= firstMainStart -> {
@@ -685,7 +702,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
                                 val sEnd = charXMap.getOrElse(cluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
                                 val drawX = getX(cluster.startIndex) - lineStart + lineLeft + getShift(cluster.wordIndex)
                                 val romStart = drawX - firstRomX
-                                val romWidth = cluster.subLayout.size.width.toFloat()
+                                val romWidth = cluster.romanWidth
                                 val romEnd = romStart + romWidth
 
                                 if (curGX in sStart..sEnd) {
@@ -723,9 +740,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
             val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
             val gapShift = getShift(cluster.wordIndex)
             val drawRomX = baseRomX + gapShift
-            val romWidth =
-                cluster.subLayout.size.width
-                    .toFloat()
+            val romWidth = cluster.romanWidth
             val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
             val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
             val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
