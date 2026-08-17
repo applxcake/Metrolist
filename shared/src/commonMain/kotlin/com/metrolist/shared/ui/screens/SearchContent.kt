@@ -1034,7 +1034,7 @@ private fun TopResultCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1200,33 +1200,24 @@ private fun TopResultCard(
                         Spacer(Modifier.width(8.dp))
 
                         // Right: Related Songs (Shelf with translucent background)
-                        Surface(
+                        Column(
                             modifier = Modifier
                                 .weight(0.55f)
-                                .fillMaxHeight(),
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                            )
+                                .fillMaxHeight()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                relatedItems.forEach { song ->
-                                    TopResultItem(
-                                        item = song,
-                                        textData = text,
-                                        currentSongId = currentSongId,
-                                        isPlaying = isPlaying,
-                                        onClick = { onItemClick(song) },
-                                        onMenuClick = { onItemLongClick(song) },
-                                        onArtistClick = onArtistClick,
-                                        clickableMetadata = isWide,
-                                    )
-                                }
+                            relatedItems.forEach { song ->
+                                TopResultItem(
+                                    item = song,
+                                    textData = text,
+                                    currentSongId = currentSongId,
+                                    isPlaying = isPlaying,
+                                    onClick = { onItemClick(song) },
+                                    onMenuClick = { onItemLongClick(song) },
+                                    onArtistClick = onArtistClick,
+                                    clickableMetadata = isWide,
+                                )
                             }
                         }
                     }
@@ -1286,30 +1277,23 @@ private fun TopResultCard(
                             }
                             if (relatedItems.isNotEmpty()) {
                                 Spacer(Modifier.height(16.dp))
-                                Surface(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                        alpha = 0.3f
-                                    ),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                                    )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
-                                        relatedItems.forEach { song ->
-                                            TopResultItem(
-                                                item = song,
-                                                textData = text,
-                                                currentSongId = currentSongId,
-                                                isPlaying = isPlaying,
-                                                onClick = { onItemClick(song) },
-                                                onMenuClick = { onItemLongClick(song) },
-                                                onArtistClick = onArtistClick,
-                                                clickableMetadata = isWide,
-                                            )
-                                        }
+                                    relatedItems.forEach { song ->
+                                        TopResultItem(
+                                            item = song,
+                                            textData = text,
+                                            currentSongId = currentSongId,
+                                            isPlaying = isPlaying,
+                                            onClick = { onItemClick(song) },
+                                            onMenuClick = { onItemLongClick(song) },
+                                            onArtistClick = onArtistClick,
+                                            clickableMetadata = isWide,
+                                        )
                                     }
                                 }
                             }
