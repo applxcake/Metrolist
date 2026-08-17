@@ -296,7 +296,7 @@ private fun PlaylistWideLayout(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = 1200.dp),
+            modifier = Modifier.widthIn(max = 1400.dp),
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surface,
             tonalElevation = 0.dp,

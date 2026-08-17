@@ -6,13 +6,18 @@
 package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
@@ -51,6 +57,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.YTGridItem
@@ -108,49 +115,61 @@ fun HomeScreen(colorScheme: ColorScheme) {
             playAll = "Play all",
         )
 
-    HomeContent(
-        uiState = uiState,
-        text = text,
-        onItemClick = { item -> openHomeItem(item, emptyList()) },
-        onItemLongClick = { /* context menu handled by items? */ },
-        onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
-        onNavigateToHomeSection = { _, _ -> },
-        isLandscape = true,
-        listState = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
-        shelfContent = { shelf ->
-            when (shelf.style) {
-                HomeShelfStyle.CAROUSEL,
-                HomeShelfStyle.ALBUM_CAROUSEL,
-                HomeShelfStyle.SIMILAR_TO,
-                -> {
-                    DesktopCarouselShelf(
-                        shelf = shelf,
-                        colorScheme = colorScheme,
-                        onItemClick = { item -> openHomeItem(item, emptyList()) },
-                        onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
-                    )
-                    true
-                }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWide = maxWidth > 840.dp
 
-                else -> {
-                    false
+        HomeContent(
+            uiState = uiState,
+            text = text,
+            onItemClick = { item -> openHomeItem(item, emptyList()) },
+            onItemLongClick = { /* context menu handled by items? */ },
+            onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
+            onNavigateToHomeSection = { _, _ -> },
+            onArtistClick = { artistId -> ArtistState.fetchArtistData(artistId) },
+            onAlbumClick = { albumId -> PlaylistAlbumState.fetchAlbumData(albumId) },
+            isLandscape = true,
+            listState = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp),
+            shelfContent = { shelf ->
+                when (shelf.style) {
+                    HomeShelfStyle.CAROUSEL,
+                    HomeShelfStyle.ALBUM_CAROUSEL,
+                    HomeShelfStyle.SIMILAR_TO,
+                    -> {
+                        DesktopCarouselShelf(
+                            shelf = shelf,
+                            colorScheme = colorScheme,
+                            onItemClick = { item -> openHomeItem(item, emptyList()) },
+                            onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
+                            onArtistClick = { artistId -> ArtistState.fetchArtistData(artistId) },
+                            onAlbumClick = { albumId -> PlaylistAlbumState.fetchAlbumData(albumId) },
+                        )
+                        true
+                    }
+
+                    else -> {
+                        false
+                    }
                 }
-            }
-        },
-        header = {
-            if (uiState.chips.isNotEmpty()) {
-                item(key = "chips") {
-                    ChipsRow(
-                        chips = uiState.chips.map { it to it.title },
-                        currentValue = uiState.selectedChip,
-                        onValueUpdate = HomeState::toggleChip,
-                    )
+            },
+            header = {
+                if (uiState.chips.isNotEmpty()) {
+                    item(key = "chips") {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                                ChipsRow(
+                                    chips = uiState.chips.map { it to it.title },
+                                    currentValue = uiState.selectedChip,
+                                    onValueUpdate = HomeState::toggleChip,
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 }
 
 @Composable
@@ -159,6 +178,8 @@ private fun DesktopCarouselShelf(
     colorScheme: ColorScheme,
     onItemClick: (YTItem) -> Unit,
     onNavigateToBrowse: (String, String?, String) -> Unit,
+    onArtistClick: ((String) -> Unit)? = null,
+    onAlbumClick: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -193,13 +214,21 @@ private fun DesktopCarouselShelf(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(shelf.items, key = { index, item -> "${shelf.key}_${item.id}_$index" }) { _, item: YTItem ->
-                Box(Modifier.width(150.dp)) {
+                val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
+                val itemWidth = if (aspectRatio != 1f) 410.dp else 240.dp
+                val imageSize = 230.dp
+
+                Box(Modifier.width(itemWidth)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },
+                        onArtistClick = onArtistClick,
+                        onAlbumClick = onAlbumClick,
+                        imageSize = imageSize,
+                        clickableMetadata = true,
                     )
                 }
             }

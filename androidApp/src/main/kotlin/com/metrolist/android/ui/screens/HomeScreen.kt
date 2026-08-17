@@ -235,6 +235,7 @@ fun HomeScreen(
             onItemLongClick = { selectedMenuItem = it },
             onNavigateToBrowse = onNavigateToBrowse,
             onNavigateToHomeSection = onNavigateToHomeSection,
+            onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
             isLandscape = isLandscape,
             listState = listState,

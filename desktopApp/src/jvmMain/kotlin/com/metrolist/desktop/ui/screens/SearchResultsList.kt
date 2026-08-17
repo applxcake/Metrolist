@@ -4,69 +4,53 @@
  */
 
 package com.metrolist.desktop.ui.screens
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_more
-import com.metrolist.desktop.generated.resources.library_filter_albums
-import com.metrolist.desktop.generated.resources.library_filter_artists
-import com.metrolist.desktop.generated.resources.library_filter_playlists
-import com.metrolist.desktop.generated.resources.library_filter_podcasts
-import com.metrolist.desktop.generated.resources.recommended
-import com.metrolist.desktop.generated.resources.search_clear
-import com.metrolist.desktop.generated.resources.search_clear_all
-import com.metrolist.desktop.generated.resources.search_label
-import com.metrolist.desktop.generated.resources.search_placeholder
-import com.metrolist.desktop.generated.resources.search_recent
-import com.metrolist.desktop.generated.resources.search_suggestions
-import com.metrolist.desktop.generated.resources.songs
+import com.metrolist.desktop.generated.resources.*
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
-import com.metrolist.desktop.ui.components.ChipsRow
-import com.metrolist.desktop.ui.components.NavigationTitle
-import com.metrolist.desktop.ui.components.YTListItem
+import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.components.ArtistContextMenu
+import com.metrolist.desktop.ui.components.EpisodeContextMenu
+import com.metrolist.desktop.ui.components.PlaylistContextMenu
+import com.metrolist.desktop.ui.components.PodcastContextMenu
+import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.LoadingScreen
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchContentText
-import kotlinx.coroutines.flow.distinctUntilChanged
+import com.metrolist.shared.ui.screens.SearchScreen
+import com.metrolist.shared.ui.screens.SearchScreenText
+import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText =
+private fun SearchUiState.toSharedText(): SearchContentText =
     SearchContentText(
         search = stringResource(Res.string.search_label),
         suggestions = stringResource(Res.string.search_suggestions),
@@ -104,13 +88,29 @@ private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toShar
         delete = "Delete",
         cancel = "Cancel",
         useSuggestion = "Use suggestion",
+        shuffle = "Shuffle",
+        mix = "Mix",
         track = "Track",
         album = "Album",
         artist = "Artist",
         playlist = "Playlist",
         podcast = "Podcast",
         episode = "Episode",
+        monthlyAudience = "monthly audience",
+        play = "Play",
+        save = "Save",
     )
+
+@Composable
+private fun SearchUiState.toSharedScreenText(): SearchScreenText {
+    return SearchScreenText(
+        contentText = toSharedText(),
+        searchPlaceholder = stringResource(Res.string.search_placeholder),
+        back = "Back",
+        clear = stringResource(Res.string.search_clear),
+        microphoneContentDescription = "Voice search",
+    )
+}
 
 @Composable
 fun SearchResultsList(
@@ -118,29 +118,37 @@ fun SearchResultsList(
     onBack: () -> Unit,
 ) {
     val uiState = SearchState.uiState
-    val lazyListState = rememberLazyListState()
+    var selectedItemForMenu by remember { mutableStateOf<YTItem?>(null) }
+    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
+    val density = LocalDensity.current
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilledTonalButton(
-                onClick = onBack,
-            ) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                Spacer(Modifier.padding(horizontal = 4.dp))
-                Text("Back")
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press) {
+                            val position = event.changes.first().position
+                            menuOffset = with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
+                        }
+                    }
+                }
             }
-        }
-
-        SearchContent(
+    ) {
+        SearchScreen(
             uiState = uiState,
-            text = uiState.toSharedText(),
+            text = uiState.toSharedScreenText(),
+            onQueryChange = { SearchState.onQueryChange(it) },
+            onSearch = { SearchState.search(it) },
+            onBack = onBack,
             onItemClick = { item ->
                 openSearchItem(item, emptyList())
             },
-            onItemLongClick = { /* TODO */ },
+            onItemLongClick = { item ->
+                selectedItemForMenu = item
+            },
             onHistoryItemClick = { query ->
                 SearchState.search(query)
             },
@@ -156,10 +164,78 @@ fun SearchResultsList(
             onLoadMore = {
                 SearchState.loadMoreFilteredResults()
             },
-            listState = lazyListState,
-            modifier = Modifier.weight(1f),
+            onArtistClick = { artistId ->
+                ArtistState.fetchArtistData(artistId)
+            },
+            onAlbumClick = { albumId ->
+                PlaylistAlbumState.fetchAlbumData(albumId)
+            },
+            onShuffleClick = { item ->
+                if (item is ArtistItem) {
+                    com.metrolist.desktop.state.AppState.scope.launch {
+                        com.metrolist.shared.state.GlobalYouTubeRepository.instance.getArtistSongs(item.id).shuffled().takeIf { it.isNotEmpty() }?.let {
+                            PlayerState.playTrack(it.first(), it)
+                        }
+                    }
+                }
+            },
+            onMixClick = { item ->
+                if (item is ArtistItem) {
+                    com.metrolist.desktop.state.AppState.scope.launch {
+                        com.metrolist.shared.state.GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {
+                            PlayerState.playTrack(it.first(), it)
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
+            showSearchBar = false,
         )
+
+        selectedItemForMenu?.let { item ->
+            when (item) {
+                is SongItem -> SongContextMenu(
+                    song = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                is AlbumItem -> AlbumContextMenu(
+                    album = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                is ArtistItem -> ArtistContextMenu(
+                    artist = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                is PlaylistItem -> PlaylistContextMenu(
+                    playlist = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                is PodcastItem -> PodcastContextMenu(
+                    podcast = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                is EpisodeItem -> EpisodeContextMenu(
+                    episode = item,
+                    expanded = true,
+                    offset = menuOffset,
+                    onDismiss = { selectedItemForMenu = null }
+                )
+                else -> {
+                    selectedItemForMenu = null
+                }
+            }
+        }
     }
 }
 

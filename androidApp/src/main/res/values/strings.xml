@@ -80,6 +80,8 @@
     <!-- Translators: Imperative playback action shown on buttons and menus. -->
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>
+    <string name="radio">Radio</string>
+    <string name="mix">Mix</string>
 
     <!-- Menu -->
     <!-- Translators: Menu action that opens details for the selected media item. -->

@@ -73,12 +73,16 @@ fun SectionTitle(
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
     onShuffleClick: (() -> Unit)? = null,
+    isWide: Boolean = false,
 ) {
+    val titleStyle = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
+    val rowHeight = if (isWide) 64.dp else 48.dp
+
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(rowHeight)
                 .then(
                     if (onClick != null) {
                         Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
@@ -94,12 +98,12 @@ fun SectionTitle(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(28.dp)
+                        .size(if (isWide) 40.dp else 28.dp)
                         .clip(
                             if (isArtistEndpoint) CircleShape else RoundedCornerShape(4.dp),
                         ),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(if (isWide) 12.dp else 8.dp))
         }
 
         Column(modifier = Modifier.weight(1f)) {
@@ -113,8 +117,8 @@ fun SectionTitle(
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = titleStyle,
+                fontWeight = if (isWide) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.primary,
@@ -126,18 +130,21 @@ fun SectionTitle(
                 icon = MetrolistIcons.Outlined.ChevronRight,
                 contentDescription = seeAllLabel,
                 onClick = onClick,
+                isWide = isWide,
             )
         } else if (onShuffleClick != null) {
             SectionActionButton(
                 icon = MetrolistIcons.Default.Shuffle,
                 contentDescription = shuffleLabel,
                 onClick = onShuffleClick,
+                isWide = isWide,
             )
         } else if (onPlayAllClick != null) {
-            IconButton(onClick = onPlayAllClick) {
+            IconButton(onClick = onPlayAllClick, modifier = if (isWide) Modifier.size(48.dp) else Modifier) {
                 Icon(
                     MetrolistIcons.Default.PlayArrow,
                     contentDescription = playAllLabel,
+                    modifier = if (isWide) Modifier.size(32.dp) else Modifier,
                 )
             }
         }
@@ -149,13 +156,18 @@ private fun SectionActionButton(
     icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
+    isWide: Boolean = false,
 ) {
+    val boxSize = if (isWide) 56.dp else 48.dp
+    val surfaceSize = if (isWide) Modifier.size(40.dp, 30.dp) else Modifier.size(34.dp, 26.dp)
+    val iconSize = if (isWide) 22.dp else 18.dp
+
     Box(
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(boxSize),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier.size(34.dp, 26.dp),
+            modifier = surfaceSize,
             shape = RoundedCornerShape(100.dp),
             color = MaterialTheme.colorScheme.primary,
             onClick = onClick,
@@ -165,7 +177,7 @@ private fun SectionActionButton(
                     imageVector = icon,
                     contentDescription = contentDescription,
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(iconSize),
                 )
             }
         }

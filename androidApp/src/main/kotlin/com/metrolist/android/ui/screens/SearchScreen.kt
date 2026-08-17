@@ -104,13 +104,15 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchContentText
+import com.metrolist.shared.ui.screens.SearchScreen
+import com.metrolist.shared.ui.screens.SearchScreenText
+import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import androidx.compose.material3.SearchBar as MaterialSearchBar
 
 @Composable
-private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toSharedText(): SearchContentText {
+private fun SearchUiState.toSharedText(): SearchContentText {
     val resources = LocalResources.current
     return SearchContentText(
         search = stringResource(R.string.search),
@@ -149,12 +151,28 @@ private fun com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState.toShar
         delete = stringResource(R.string.delete),
         cancel = stringResource(R.string.cancel),
         useSuggestion = stringResource(R.string.use_suggestion),
+        shuffle = stringResource(R.string.shuffle),
+        mix = stringResource(R.string.mix),
         track = stringResource(R.string.track),
         album = stringResource(R.string.album),
         artist = stringResource(R.string.artist),
         playlist = stringResource(R.string.playlist),
         podcast = stringResource(R.string.podcast),
         episode = stringResource(R.string.episode),
+        monthlyAudience = stringResource(R.string.artist_monthly_audience),
+        play = stringResource(R.string.play),
+        save = stringResource(R.string.save),
+    )
+}
+
+@Composable
+private fun SearchUiState.toSharedScreenText(): SearchScreenText {
+    return SearchScreenText(
+        contentText = toSharedText(),
+        searchPlaceholder = stringResource(R.string.search_songs_artists_podcasts),
+        back = stringResource(R.string.back),
+        clear = stringResource(R.string.clear),
+        microphoneContentDescription = stringResource(if (Settings.shared.voiceSearchEnabled) R.string.voice_search else R.string.recognize_music),
     )
 }
 
@@ -343,7 +361,7 @@ fun SearchScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .widthIn(max = 840.dp)
+                        .widthIn(max = 1400.dp)
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .graphicsLayer {
                             alpha = backProgress
@@ -394,6 +412,8 @@ fun SearchScreen(
                         currentSongId = playerUiState.currentSong?.id,
                         isPlaying = playerUiState.isPlaying,
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
+                        onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                        onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -402,7 +422,7 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 840.dp)
+                    .widthIn(max = 1400.dp)
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .graphicsLayer {
                         if (backProgress > 0f) {
@@ -414,22 +434,12 @@ fun SearchScreen(
                         }
                     },
             ) {
-                SearchBar(
-                    query = query,
+                SearchScreen(
+                    uiState = searchUiState,
+                    text = searchUiState.toSharedScreenText(),
                     onQueryChange = searchViewModel::onQueryChange,
                     onSearch = submitSearch,
-                    onClear = { searchViewModel.onQueryChange("") },
                     onBack = returnToMainSearch,
-                    onMicrophoneClick = if (voiceSearchEnabled) launchVoiceSearch else { { navigator.navigate(Screen.Recognition) } },
-                    microphoneContentDescription = stringResource(if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music),
-                    isQuerySubmitted = isQuerySubmitted,
-                    focusRequester = focusRequester,
-                )
-
-                val sharedText = searchUiState.toSharedText()
-                SearchContent(
-                    uiState = searchUiState,
-                    text = sharedText,
                     onItemClick = { item ->
                         when (item) {
                             is SongItem -> {
@@ -467,6 +477,28 @@ fun SearchScreen(
                     currentSongId = playerUiState.currentSong?.id,
                     isPlaying = playerUiState.isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
+                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                    onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                    onShuffleClick = { item ->
+                        if (item is ArtistItem) {
+                            scope.launch {
+                                GlobalYouTubeRepository.instance.getArtistSongs(item.id).shuffled().takeIf { it.isNotEmpty() }?.let {
+                                    playerConnection?.playQueue(it, 0, item.title)
+                                }
+                            }
+                        }
+                    },
+                    onMixClick = { item ->
+                        if (item is ArtistItem) {
+                            scope.launch {
+                                GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {
+                                    playerConnection?.playQueue(it, 0, "${item.title} Radio")
+                                }
+                            }
+                        }
+                    },
+                    onMicrophoneClick = if (voiceSearchEnabled) launchVoiceSearch else { { navigator.navigate(Screen.Recognition) } },
+                    focusRequester = focusRequester,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -690,85 +722,6 @@ private fun PlaylistContextMenu(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onClear: () -> Unit,
-    onBack: () -> Unit,
-    onMicrophoneClick: () -> Unit,
-    microphoneContentDescription: String,
-    isQuerySubmitted: Boolean,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val searchBarColors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    val textFieldState = rememberTextFieldState(initialText = query)
-    val latestQuery by rememberUpdatedState(query)
-    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
-
-    LaunchedEffect(query) {
-        if (textFieldState.text.toString() != query) {
-            textFieldState.setTextAndPlaceCursorAtEnd(query)
-        }
-    }
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }.collect { text ->
-            if (text != latestQuery) latestOnQueryChange(text)
-        }
-    }
-
-    MaterialSearchBar(
-        inputField = {
-            SearchBarDefaults.InputField(
-                state = textFieldState,
-                onSearch = onSearch,
-                expanded = true,
-                onExpandedChange = {},
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                placeholder = { Text(text = stringResource(R.string.search_songs_artists_podcasts), maxLines = 1, overflow = TextOverflow.Clip) },
-                leadingIcon = {
-                    if (isQuerySubmitted) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                            Icon(imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), modifier = Modifier.size(24.dp))
-                        }
-                    } else {
-                        Icon(imageVector = MetrolistIcons.Default.Search, contentDescription = null, modifier = Modifier.size(24.dp))
-                    }
-                },
-                trailingIcon = {
-                    AnimatedContent(targetState = query.isNotEmpty(), label = "Search trailing actions") { hasQuery ->
-                        if (hasQuery) {
-                            IconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
-                                Icon(imageVector = MetrolistIcons.Default.Clear, contentDescription = stringResource(R.string.clear))
-                            }
-                        } else {
-                            IconButton(onClick = onMicrophoneClick, modifier = Modifier.size(48.dp)) {
-                                Icon(imageVector = MetrolistIcons.Rounded.Mic, contentDescription = microphoneContentDescription, modifier = Modifier.size(24.dp))
-                            }
-                        }
-                    }
-                },
-                colors = searchBarColors.inputFieldColors,
-            )
-        },
-        expanded = false,
-        onExpandedChange = {},
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = searchBarColors,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        windowInsets = WindowInsets(0),
-        content = {},
-    )
 }
 
 @Composable

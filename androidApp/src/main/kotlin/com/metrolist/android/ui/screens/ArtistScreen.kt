@@ -115,6 +115,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.ArtistContent
 import com.metrolist.shared.ui.screens.ArtistContentText
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -843,6 +844,7 @@ private fun ArtistGridItem(
     item: YTItem,
     onClick: () -> Unit,
 ) {
+    val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else RoundedCornerShape(12.dp)
     Column(
         modifier =
             Modifier
@@ -856,7 +858,7 @@ private fun ArtistGridItem(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(shape),
             contentScale = ContentScale.Crop,
         )
 
@@ -896,16 +898,6 @@ private fun SimilarArtistsSection(
     onArtistClick: (String) -> Unit,
     onViewAllClick: (() -> Unit)? = null,
 ) {
-    val artistPolygons =
-        remember {
-            listOf(
-                MaterialShapes.Cookie4Sided,
-                MaterialShapes.Cookie7Sided,
-                MaterialShapes.Cookie9Sided,
-                MaterialShapes.Cookie12Sided,
-            )
-        }
-
     Column {
         ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
 
@@ -915,10 +907,9 @@ private fun SimilarArtistsSection(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(items) { index, item ->
-                val polygon = artistPolygons[index % artistPolygons.size]
                 SimilarArtistItem(
                     artist = item,
-                    shape = polygon.toShape(),
+                    shape = artistArtworkShape(item.id.hashCode(), item.id),
                     onClick = { onArtistClick(item.id) },
                 )
             }

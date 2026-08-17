@@ -3,16 +3,20 @@ package com.metrolist.shared.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -20,6 +24,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -38,8 +43,42 @@ fun ItemStatusBadges(
 ) {
     when (item) {
         is SongItem -> SongStatusBadges(item, isDownloaded)
-        is AlbumItem -> if (item.isExplicit) ExplicitBadge()
+        is AlbumItem -> {
+            if (item.isNew || item.isExplicit) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (item.isNew) NewBadge()
+                    if (item.isExplicit) ExplicitBadge()
+                }
+            }
+        }
+
         else -> Unit
+    }
+}
+
+@Composable
+fun NewBadge(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+        modifier = modifier.height(14.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "NEW",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            )
+        }
     }
 }
 
@@ -49,12 +88,13 @@ fun SongStatusBadges(
     isDownloaded: Boolean = false,
 ) {
     val isLiked = SongLikeState.likedSongs.any { it.id == song.id }
-    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit) return
+    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew) return
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (song.isNew) NewBadge()
         if (isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,

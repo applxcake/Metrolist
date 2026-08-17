@@ -46,7 +46,7 @@ fun NavigationTitle(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(64.dp)
                 .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -67,7 +67,7 @@ fun NavigationTitle(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
@@ -93,7 +93,7 @@ fun NavigationTitleWithCarousel(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(64.dp)
                 .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -112,7 +112,7 @@ fun NavigationTitleWithCarousel(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,

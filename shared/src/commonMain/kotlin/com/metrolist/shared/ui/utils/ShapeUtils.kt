@@ -57,12 +57,26 @@ private val artistArtworkPolygons =
     )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val artistFrameShapes =
+    listOf(
+        MaterialShapes.Sunny,
+        MaterialShapes.VerySunny,
+        MaterialShapes.Cookie4Sided,
+        MaterialShapes.Cookie6Sided,
+        MaterialShapes.Cookie7Sided,
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Cookie12Sided,
+        MaterialShapes.Clover8Leaf,
+        MaterialShapes.SoftBurst,
+    )
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun artistArtworkShape(
     index: Int,
     seed: String,
 ): Shape {
     val hash = (seed.hashCode() * 31 + index * 1_103_515_245) and Int.MAX_VALUE
-    val startAngle = ((hash / artistArtworkPolygons.size) % 8) * 45
-    return artistArtworkPolygons[hash % artistArtworkPolygons.size].toShape(startAngle = startAngle)
+    val startAngle = ((hash / artistFrameShapes.size) % 8) * 45
+    return artistFrameShapes[hash % artistFrameShapes.size].toShape(startAngle = startAngle)
 }

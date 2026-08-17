@@ -39,7 +39,7 @@ fun <E> ChipsRow(
     onValueUpdate: (E) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Transparent,
-    horizontalPadding: Dp = 32.dp,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val scrollState = rememberScrollState()
     Row(

@@ -115,12 +115,12 @@ internal object YouTubeItemParser {
                     ?.jsonObject
                     ?.string("text"),
             )
-        val artists =
-            (
-                item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
-                    ?: item["secondarySubtitle"].runs()?.takeIf { it.isNotEmpty() }
-                    ?: item["secondTitle"].runs()
-            ).toArtists()
+        val metadataRuns =
+            item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                ?: item["secondarySubtitle"].runs()?.takeIf { it.isNotEmpty() }
+                ?: item["secondTitle"].runs()
+        val metadata = extractMetadata(metadataRuns)
+        val artists = metadata.artists
         val thumbnail = item.musicThumbnail()
         return if (item.isPodcastEpisodeRenderer()) {
             EpisodeItem(
@@ -128,7 +128,7 @@ internal object YouTubeItemParser {
                 title,
                 thumbnail,
                 artists.firstOrNull(),
-                duration = duration,
+                duration = duration ?: metadata.duration,
                 playlistSetVideoId = playlistSetVideoId,
             )
         } else {
@@ -137,11 +137,13 @@ internal object YouTubeItemParser {
                 title,
                 thumbnail,
                 artists,
-                album = null,
-                duration = duration,
+                album = metadata.album,
+                duration = duration ?: metadata.duration,
                 isExplicit = item.hasExplicitBadge(),
                 playlistSetVideoId = playlistSetVideoId,
                 musicVideoType = item.musicVideoType(),
+                playCountText = metadata.playCountText,
+                isNew = item.hasNewBadge(),
             )
         }
     }
@@ -206,7 +208,17 @@ internal object YouTubeItemParser {
                             ?.string("text"),
                     )
             }
-            return playableItem(item, videoId, title, thumbnail, artists, album, duration, playlistSetVideoId)
+            return playableItem(
+                item,
+                videoId,
+                title,
+                thumbnail,
+                artists,
+                album,
+                duration,
+                playlistSetVideoId,
+                metadata.playCountText,
+            )
         }
 
         if (browseId != null) {
@@ -225,6 +237,7 @@ internal object YouTubeItemParser {
                 subtitle,
                 item.toString().contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
+                metadata.type,
             )
         }
         return null
@@ -255,6 +268,7 @@ internal object YouTubeItemParser {
                 metadata.album,
                 metadata.duration,
                 playlistSetVideoId,
+                metadata.playCountText,
             )
         }
         return browseId?.let {
@@ -268,6 +282,7 @@ internal object YouTubeItemParser {
                 subtitleRuns.subtitleText(),
                 item.toString().contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
+                metadata.type,
             )
         }
     }
@@ -281,6 +296,7 @@ internal object YouTubeItemParser {
         album: AlbumTiny?,
         duration: Long?,
         playlistSetVideoId: String?,
+        playCountText: String?,
     ): YTItem =
         if (renderer.isPodcastEpisodeRenderer()) {
             EpisodeItem(
@@ -302,6 +318,8 @@ internal object YouTubeItemParser {
                 isExplicit = renderer.hasExplicitBadge(),
                 playlistSetVideoId = playlistSetVideoId,
                 musicVideoType = renderer.musicVideoType(),
+                playCountText = playCountText,
+                isNew = renderer.hasNewBadge(),
             )
         }
 
@@ -315,6 +333,9 @@ internal object YouTubeItemParser {
         subtitle: String?,
         isEditable: Boolean,
         year: String?,
+        type: String? = null,
+        isExplicit: Boolean = false,
+        isNew: Boolean = false,
     ): YTItem =
         when {
             pageType.isPodcastPageType() || browseId.startsWith("MPSP") -> {
@@ -332,7 +353,16 @@ internal object YouTubeItemParser {
             }
 
             pageType.isAlbumPageType() || browseId.startsWith("MPREb") || browseId.contains("release_detail") -> {
-                AlbumItem(browseId, title, thumbnail, artists, year = year)
+                AlbumItem(
+                    browseId,
+                    title,
+                    thumbnail,
+                    artists,
+                    year = year,
+                    type = type,
+                    isExplicit = isExplicit,
+                    isNew = isNew,
+                )
             }
 
             pageType.isPlaylistPageType() || browseId.isPlaylistBrowseId() -> {
@@ -350,12 +380,20 @@ internal object YouTubeItemParser {
         val unlinked = mutableListOf<String>()
         var album: AlbumTiny? = null
         var duration: Long? = null
+        var playCountText: String? = null
+        var type: String? = null
+
         runs?.forEach { element ->
             val run = element.jsonObject
             val text = run.string("text")?.trim().orEmpty()
             if (text.isBlank() || text in setOf("•", "&", ",") || text.isPodcastDateText()) return@forEach
             val lower = text.lowercase()
-            if (lower in setOf("song", "video") || listOf("views", "likes", "play count", "subscribers").any(lower::contains)) {
+            if (lower in setOf("song", "video", "album", "single", "ep")) {
+                type = text
+                return@forEach
+            }
+            if (lower.contains("views") || lower.contains("plays") || lower.contains("listeners") || lower.contains("audience")) {
+                playCountText = text
                 return@forEach
             }
             val endpoint = run["navigationEndpoint"]?.jsonObject
@@ -382,7 +420,10 @@ internal object YouTubeItemParser {
                 }
             }
         }
-        val names = unlinked.filterNot { it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true }
+        val names =
+            unlinked.filterNot {
+                it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true
+            }
         val usedAmbiguousArtist = artists.isEmpty() && ambiguousLinks.isNotEmpty() && (ambiguousLinks.size > 1 || names.isEmpty())
         val usedUnlinkedArtist = artists.isEmpty() && !usedAmbiguousArtist && names.isNotEmpty()
         if (usedAmbiguousArtist) {
@@ -396,8 +437,15 @@ internal object YouTubeItemParser {
         }
         if (artists.isEmpty() && names.isNotEmpty()) artists += ArtistTiny(null, names[0])
         if (album == null) album = names.getOrNull(if (usedUnlinkedArtist) 1 else 0)?.let { AlbumTiny(null, it) }
-        return Metadata(artists, album, duration)
+        return Metadata(artists, album, duration, playCountText, type)
     }
+
+    private fun JsonObject?.hasExplicitBadge(): Boolean {
+        val s = toString()
+        return s.contains("MUSIC_EXPLICIT_BADGE") || s.contains("explicit")
+    }
+
+    private fun JsonObject?.hasNewBadge(): Boolean = toString().contains("MUSIC_NEW_RELEASE_BADGE")
 
     private fun JsonObject.isPodcastEpisodeRenderer(): Boolean {
         val value = toString()
@@ -464,15 +512,6 @@ internal object YouTubeItemParser {
     private fun JsonArray?.subtitleText(): String? =
         this?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.trim()?.takeIf(String::isNotEmpty)
 
-    private fun JsonArray?.toArtists(): List<ArtistTiny> =
-        this
-            ?.mapNotNull { run ->
-                val value = run.jsonObject
-                val name = value.string("text")?.trim().orEmpty()
-                if (name.isBlank() || name == "•" || name == "|" || name.isPodcastDateText()) return@mapNotNull null
-                name.let { ArtistTiny(value["navigationEndpoint"]?.jsonObject.browseId(), it) }
-            }.orEmpty()
-
     private fun JsonArray?.extractYear(): String? =
         this?.firstNotNullOfOrNull {
             it.jsonObject
@@ -506,5 +545,7 @@ internal object YouTubeItemParser {
         val artists: List<ArtistTiny>,
         val album: AlbumTiny?,
         val duration: Long?,
+        val playCountText: String? = null,
+        val type: String? = null,
     )
 }

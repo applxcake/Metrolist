@@ -1,8 +1,15 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,39 +23,118 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+
+@Composable
+fun MetadataLink(
+    text: String,
+    id: String?,
+    onClick: ((String) -> Unit)?,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    Text(
+        text = text,
+        style =
+            style.copy(
+                textDecoration = if (enabled && isHovered && id != null) TextDecoration.Underline else TextDecoration.None,
+            ),
+        color = if (enabled && isHovered && id != null) MaterialTheme.colorScheme.primary else color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier.then(
+                if (enabled && id != null && onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onClick(id) },
+                    )
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+@Composable
+fun ArtistSubtitle(
+    artists: List<ArtistTiny>,
+    onArtistClick: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    clickable: Boolean = true,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start,
+    ) {
+        artists.forEachIndexed { index, artist ->
+            MetadataLink(
+                text = artist.name,
+                id = artist.id,
+                onClick = onArtistClick,
+                style = style,
+                color = color,
+                modifier = Modifier.weight(1f, fill = false),
+                enabled = clickable,
+            )
+
+            if (index < artists.size - 1) {
+                Text(
+                    text = ", ",
+                    style = style,
+                    color = color,
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -61,7 +147,9 @@ fun SongListItem(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     onArtistClick: ((String) -> Unit)? = null,
+    onAlbumClick: ((String) -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    clickableMetadata: Boolean = true,
 ) {
     Row(
         modifier =
@@ -119,15 +207,24 @@ fun SongListItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ItemStatusBadges(song)
 
-                val artists = song.artists.joinToString(", ") { it.name }
-                Text(
-                    text = artists,
+                ArtistSubtitle(
+                    artists = song.artists,
+                    onArtistClick = onArtistClick,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
+                    clickable = clickableMetadata,
                 )
+
+                if (song.album != null) {
+                    Text(text = " • ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    MetadataLink(
+                        text = song.album.name,
+                        id = song.album.id,
+                        onClick = onAlbumClick,
+                        style = MaterialTheme.typography.bodySmall,
+                        enabled = clickableMetadata,
+                    )
+                }
 
                 song.duration?.let {
                     val mins = it / 60
@@ -162,10 +259,13 @@ fun YTGridItem(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onShowMenu: ((YTItem) -> Unit)? = null,
+    onArtistClick: ((String) -> Unit)? = null,
+    onAlbumClick: ((String) -> Unit)? = null,
     imageSize: Dp = 140.dp,
     imageShape: Shape? = null,
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
+    clickableMetadata: Boolean = true,
 ) {
     val shape =
         imageShape
@@ -184,7 +284,16 @@ fun YTGridItem(
                 ).padding(4.dp),
     ) {
         Box {
-            val imageModifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+            val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
+            val imageModifier = if (fillWidth) {
+                Modifier.fillMaxWidth().aspectRatio(aspectRatio)
+            } else {
+                if (aspectRatio != 1f) {
+                    Modifier.size(width = imageSize * aspectRatio, height = imageSize)
+                } else {
+                    Modifier.size(imageSize)
+                }
+            }
 
             Box(
                 modifier =
@@ -266,16 +375,90 @@ fun YTGridItem(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
+                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.spacedBy(8.dp),
             ) {
                 ItemStatusBadges(item)
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (item is SongItem || item is AlbumItem) {
+                    val subtitleStyle = MaterialTheme.typography.labelSmall
+                    val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                    if (item is SongItem) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            val artists = item.artists
+                            if (artists.isNotEmpty()) {
+                                ArtistSubtitle(
+                                    artists = artists,
+                                    onArtistClick = onArtistClick,
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    clickable = clickableMetadata,
+                                )
+                            } else {
+                                val type =
+                                    when {
+                                        item.isOfficialMusicVideo -> "Music Video"
+                                        item.isVideoSong -> "Video"
+                                        else -> "Song"
+                                    }
+                                Text(text = type, style = subtitleStyle, color = subtitleColor)
+                            }
+
+                            val album = item.album
+                            if (album != null) {
+                                Text(text = " • ", style = subtitleStyle, color = subtitleColor)
+                                MetadataLink(
+                                    text = album.name,
+                                    id = album.id,
+                                    onClick = onAlbumClick,
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    enabled = clickableMetadata,
+                                )
+                            }
+
+                            val suffix =
+                                listOfNotNull(
+                                    item.duration?.let(::formatDuration),
+                                    item.playCountText,
+                                ).joinToString(" • ")
+                            if (suffix.isNotEmpty()) {
+                                Text(
+                                    text = " • $suffix",
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else if (item is AlbumItem) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            val type = item.type ?: "Album"
+                            Text(text = "$type • ", style = subtitleStyle, color = subtitleColor)
+                            ArtistSubtitle(
+                                artists = item.artists,
+                                onArtistClick = onArtistClick,
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                modifier = Modifier.weight(1f, fill = false),
+                                clickable = clickableMetadata,
+                            )
+                            if (item.year != null) {
+                                Text(text = " • ${item.year}", style = subtitleStyle, color = subtitleColor)
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -288,34 +471,48 @@ fun YTListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    onShowMenu: ((YTItem) -> Unit)? = null,
+    onShowMenu: (() -> Unit)? = null,
+    onArtistClick: ((String) -> Unit)? = null,
+    onAlbumClick: ((String) -> Unit)? = null,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
     trailingContent: @Composable (() -> Unit)? = null,
+    clickableMetadata: Boolean = true,
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onLongClick,
+                    onLongClick = onLongClick ?: onShowMenu,
                 ).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(4.dp)
+        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(8.dp)
 
-        Box(
-            modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (item.thumbnail != null) {
-                AsyncImage(
-                    url = item.thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+        if (isCurrent) {
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary)
+            }
+        } else {
+            Box(
+                modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.thumbnail != null) {
+                    AsyncImage(
+                        url = item.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
         }
 
@@ -325,28 +522,103 @@ fun YTListItem(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
 
-            val subtitle =
-                when (item) {
-                    is SongItem -> item.artists.joinToString { it.name }
-                    is AlbumItem -> item.artists.joinToString { it.name }
-                    else -> ""
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ItemStatusBadges(item)
 
-            if (subtitle.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ItemStatusBadges(item)
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (item is SongItem || item is AlbumItem) {
+                    val subtitleStyle = MaterialTheme.typography.labelSmall
+                    val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                    if (item is SongItem) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            ArtistSubtitle(
+                                artists = item.artists,
+                                onArtistClick = onArtistClick,
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                modifier = Modifier.weight(1f, fill = false),
+                                clickable = clickableMetadata,
+                            )
+
+                            val album = item.album
+                            if (album != null) {
+                                Text(text = " • ", style = subtitleStyle, color = subtitleColor)
+                                MetadataLink(
+                                    text = album.name,
+                                    id = album.id,
+                                    onClick = onAlbumClick,
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    enabled = clickableMetadata,
+                                )
+                            }
+
+                            val suffix =
+                                listOfNotNull(
+                                    item.duration?.let(::formatDuration),
+                                    item.playCountText,
+                                ).joinToString(" • ")
+                            if (suffix.isNotEmpty()) {
+                                Text(
+                                    text = " • $suffix",
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else if (item is AlbumItem) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            val type = item.type ?: "Album"
+                            Text(text = "$type • ", style = subtitleStyle, color = subtitleColor)
+                            ArtistSubtitle(
+                                artists = item.artists,
+                                onArtistClick = onArtistClick,
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                modifier = Modifier.weight(1f, fill = false),
+                                clickable = clickableMetadata,
+                            )
+                            if (item.year != null) {
+                                Text(text = " • ${item.year}", style = subtitleStyle, color = subtitleColor)
+                            }
+                        }
+                    }
+                } else {
+                    val subtitle =
+                        when (item) {
+                            is ArtistItem -> item.monthlyListeners ?: item.subscribers ?: "Artist"
+                            is PlaylistItem -> listOfNotNull(item.author, item.songCount).joinToString(" • ")
+                            is PodcastItem -> listOfNotNull(item.author, item.episodeCount).joinToString(" • ")
+                            is EpisodeItem ->
+                                listOfNotNull(
+                                    item.author?.name,
+                                    item.publishDateText,
+                                    item.duration?.let(::formatDuration),
+                                ).joinToString(" • ")
+                            is BrowseItem -> item.subtitle ?: ""
+                            else -> ""
+                        }
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -354,7 +626,7 @@ fun YTListItem(
         if (trailingContent != null) {
             trailingContent()
         } else if (onShowMenu != null) {
-            IconButton(onClick = { onShowMenu(item) }) {
+            IconButton(onClick = onShowMenu) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = "Options",
@@ -362,6 +634,12 @@ fun YTListItem(
             }
         }
     }
+}
+
+private fun formatDuration(durationSec: Long): String {
+    val minutes = durationSec / 60
+    val seconds = durationSec % 60
+    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 // Deprecated components for backward compatibility during migration

@@ -98,6 +98,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.CoroutineScope
@@ -199,7 +200,7 @@ fun SectionTitle(
                         .size(28.dp)
                         .clip(
                             if (isArtistEndpoint) {
-                                CircleShape
+                                artistArtworkShape(0, thumbnailUrl ?: "")
                             } else {
                                 RoundedCornerShape(
                                     ThumbnailCornerRadius,
@@ -560,6 +561,7 @@ fun YtGridItem(
     val shape =
         imageShape
             ?: when (item) {
+                is ArtistItem -> artistArtworkShape(item.id.hashCode(), item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(ThumbnailCornerRadius)
             }
@@ -1149,6 +1151,7 @@ fun TrackItemCard(
     ) {
         val shape =
             when (item) {
+                is ArtistItem -> artistArtworkShape(item.id.hashCode(), item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(thumbnailRadius)
             }

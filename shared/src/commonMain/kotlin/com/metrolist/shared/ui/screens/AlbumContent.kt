@@ -107,6 +107,7 @@ fun AlbumContent(
                     isPlaying = isPlaying,
                     onClick = { onTrackClick(song, index) },
                     onShowMenu = { onTrackMenuClick(song) },
+                    onArtistClick = onArtistClick,
                 )
             }
 

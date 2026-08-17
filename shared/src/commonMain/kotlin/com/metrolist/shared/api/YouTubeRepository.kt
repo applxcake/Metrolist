@@ -2921,6 +2921,7 @@ class YouTubeRepository(
                         ?.jsonArray
 
             val allItems = mutableListOf<Pair<YTItem, String?>>()
+            val shelfSummaries = mutableListOf<Pair<String, List<YTItem>>>()
 
             sectionList?.forEach { sectionElement ->
                 val sectionObj = sectionElement.jsonObject
@@ -2951,11 +2952,21 @@ class YouTubeRepository(
                     }
                     cardShelf["contents"]?.jsonArray?.forEach { item ->
                         val itemObj = item.jsonObject
-                        parseItem(
-                            itemObj["musicResponsiveListItemRenderer"]?.jsonObject
-                                ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
-                                ?: itemObj,
-                        )?.let { allItems.add(it to null) }
+                        val ytItem =
+                            parseItem(
+                                itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                    ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                                    ?: itemObj,
+                            )
+                        if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
+                            allItems.add(
+                                ytItem.copy(
+                                    artists = listOf(ArtistTiny(id = cardItem.id, name = cardItem.title, thumbnail = cardItem.thumbnail)),
+                                ) to "Top result related",
+                            )
+                        } else if (ytItem != null) {
+                            allItems.add(ytItem to "Top result related")
+                        }
                     }
                     return@forEach
                 }
@@ -2991,7 +3002,7 @@ class YouTubeRepository(
                             )?.let { items.add(it) }
                         }
                         if (items.isNotEmpty() && !title.equals("Profiles", ignoreCase = true)) {
-                            mergeSummary(summaries, title, items)
+                            shelfSummaries.add(title to items)
                         }
                         return@forEach
                     }
@@ -3034,7 +3045,7 @@ class YouTubeRepository(
             val categoryItems = mutableMapOf<String, MutableList<YTItem>>()
             for ((item, label) in allItems) {
                 when (label) {
-                    "Top result" -> topItems.add(item)
+                    "Top result", "Top result related" -> topItems.add(item)
                     "Single" -> categoryItems.getOrPut("Album") { mutableListOf() }.add(item)
                     null -> unlabeledItems.add(item)
                     else -> categoryItems.getOrPut(label) { mutableListOf() }.add(item)
@@ -3044,6 +3055,11 @@ class YouTubeRepository(
             if (topItems.isNotEmpty()) {
                 mergeSummary(summaries, "", topItems)
             }
+
+            shelfSummaries.forEach { (title, items) ->
+                mergeSummary(summaries, title, items)
+            }
+
             if (unlabeledItems.isNotEmpty()) {
                 groupItemsByType(unlabeledItems).forEach { mergeSummary(summaries, it.title, it.items) }
             }

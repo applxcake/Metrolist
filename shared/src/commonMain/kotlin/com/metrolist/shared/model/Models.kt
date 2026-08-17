@@ -32,6 +32,8 @@ data class SongItem(
     val totalTrackCount: Int? = null,
     val genre: String? = null,
     val queueSourceTitle: String? = null,
+    val playCountText: String? = null,
+    val isNew: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -43,6 +45,8 @@ data class AlbumItem(
     val year: String? = null,
     val playlistId: String? = null,
     val isExplicit: Boolean = false,
+    val type: String? = null,
+    val isNew: Boolean = false,
 ) : YTItem()
 
 @Serializable
