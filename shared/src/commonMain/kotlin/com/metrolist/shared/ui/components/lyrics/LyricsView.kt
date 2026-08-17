@@ -70,9 +70,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 
-internal const val STAGGER_BASE_DURATION_MS = 400
-internal const val STAGGER_DELAY_INCREMENT_MS = 40L
-
 private const val LYRICS_ANCHOR_RATIO = 0.5f
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
@@ -281,12 +278,22 @@ fun LyricsView(
             val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, lyricsPosition)
             val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, lyricsPosition, lastActiveLineIndex)
             if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
-                val rawEnd = retimedLyrics[currentIdx].adjustedEndTimeMs
+                val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
                 val gap = retimedLyrics[currentIdx + 1].entry.time - rawEnd
                 maxOf(SCROLL_LOOK_AHEAD_MIN_MS, minOf(SCROLL_LOOK_AHEAD_MAX_MS, gap))
             } else {
                 SCROLL_LOOK_AHEAD_MIN_MS
             }
+        }
+
+    val scrollDurationMs: Long =
+        remember(scrollLookAheadMs) {
+            calculateScrollDuration(scrollLookAheadMs)
+        }
+
+    val delayIncrementMs: Float =
+        remember(scrollDurationMs) {
+            calculateScrollDelayIncrement(scrollDurationMs)
         }
 
     val predictiveLineIndex: Int =
@@ -561,7 +568,7 @@ fun LyricsView(
                                                         idx - lastActiveLineIndex
                                                     }
                                                 val lineDistance = abs(signedDistance)
-                                                val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
+                                                val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                                 val lineCurrentPosition =
                                                     if (renderSyncedHighlights && lineDistance <= 2) {

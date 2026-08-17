@@ -132,6 +132,12 @@ object LyricsUtils {
         return primaryIndex
     }
 
+    fun calculateScrollDuration(scrollLookAheadMs: Long): Long =
+        minOf(450L, scrollLookAheadMs)
+
+    fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float =
+        scrollDurationMs * 0.1f
+
     // Alignment
 
     /**
