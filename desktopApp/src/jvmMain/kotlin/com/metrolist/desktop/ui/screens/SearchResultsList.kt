@@ -22,7 +22,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.*
+import com.metrolist.desktop.generated.resources.cd_more
+import com.metrolist.desktop.generated.resources.library_filter_albums
+import com.metrolist.desktop.generated.resources.library_filter_artists
+import com.metrolist.desktop.generated.resources.library_filter_playlists
+import com.metrolist.desktop.generated.resources.library_filter_podcasts
+import com.metrolist.desktop.generated.resources.recommended
+import com.metrolist.desktop.generated.resources.search_clear
+import com.metrolist.desktop.generated.resources.search_clear_all
+import com.metrolist.desktop.generated.resources.search_label
+import com.metrolist.desktop.generated.resources.search_placeholder
+import com.metrolist.desktop.generated.resources.search_recent
+import com.metrolist.desktop.generated.resources.search_suggestions
+import com.metrolist.desktop.generated.resources.songs
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -102,15 +114,14 @@ private fun SearchUiState.toSharedText(): SearchContentText =
     )
 
 @Composable
-private fun SearchUiState.toSharedScreenText(): SearchScreenText {
-    return SearchScreenText(
+private fun SearchUiState.toSharedScreenText(): SearchScreenText =
+    SearchScreenText(
         contentText = toSharedText(),
         searchPlaceholder = stringResource(Res.string.search_placeholder),
         back = "Back",
         clear = stringResource(Res.string.search_clear),
         microphoneContentDescription = "Voice search",
     )
-}
 
 @Composable
 fun SearchResultsList(
@@ -123,19 +134,20 @@ fun SearchResultsList(
     val density = LocalDensity.current
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) {
-                            val position = event.changes.first().position
-                            menuOffset = with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Press) {
+                                val position = event.changes.first().position
+                                menuOffset = with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
+                            }
                         }
                     }
-                }
-            }
+                },
     ) {
         SearchScreen(
             uiState = uiState,
@@ -173,18 +185,27 @@ fun SearchResultsList(
             onShuffleClick = { item ->
                 if (item is ArtistItem) {
                     com.metrolist.desktop.state.AppState.scope.launch {
-                        com.metrolist.shared.state.GlobalYouTubeRepository.instance.getArtistSongs(item.id).shuffled().takeIf { it.isNotEmpty() }?.let {
-                            PlayerState.playTrack(it.first(), it)
-                        }
+                        com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .getArtistSongs(
+                                item.id,
+                            ).shuffled()
+                            .takeIf { it.isNotEmpty() }
+                            ?.let {
+                                PlayerState.playTrack(it.first(), it)
+                            }
                     }
                 }
             },
             onMixClick = { item ->
                 if (item is ArtistItem) {
                     com.metrolist.desktop.state.AppState.scope.launch {
-                        com.metrolist.shared.state.GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {
-                            PlayerState.playTrack(it.first(), it)
-                        }
+                        com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .startArtistRadio(
+                                item.id,
+                            ).takeIf { it.isNotEmpty() }
+                            ?.let {
+                                PlayerState.playTrack(it.first(), it)
+                            }
                     }
                 }
             },
@@ -195,42 +216,60 @@ fun SearchResultsList(
 
         selectedItemForMenu?.let { item ->
             when (item) {
-                is SongItem -> SongContextMenu(
-                    song = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
-                is AlbumItem -> AlbumContextMenu(
-                    album = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
-                is ArtistItem -> ArtistContextMenu(
-                    artist = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
-                is PlaylistItem -> PlaylistContextMenu(
-                    playlist = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
-                is PodcastItem -> PodcastContextMenu(
-                    podcast = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
-                is EpisodeItem -> EpisodeContextMenu(
-                    episode = item,
-                    expanded = true,
-                    offset = menuOffset,
-                    onDismiss = { selectedItemForMenu = null }
-                )
+                is SongItem -> {
+                    SongContextMenu(
+                        song = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
+                is AlbumItem -> {
+                    AlbumContextMenu(
+                        album = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
+                is ArtistItem -> {
+                    ArtistContextMenu(
+                        artist = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
+                is PlaylistItem -> {
+                    PlaylistContextMenu(
+                        playlist = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
+                is PodcastItem -> {
+                    PodcastContextMenu(
+                        podcast = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
+                is EpisodeItem -> {
+                    EpisodeContextMenu(
+                        episode = item,
+                        expanded = true,
+                        offset = menuOffset,
+                        onDismiss = { selectedItemForMenu = null },
+                    )
+                }
+
                 else -> {
                     selectedItemForMenu = null
                 }

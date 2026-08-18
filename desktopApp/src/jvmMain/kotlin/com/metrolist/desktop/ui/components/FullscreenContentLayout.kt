@@ -192,7 +192,7 @@ fun FullscreenContentLayout(
                 SubtitleOverlay(
                     currentPosition = currentPosition,
                     offset = subtitleOffset,
-                    onOffsetChange = { subtitleOffset = it }
+                    onOffsetChange = { subtitleOffset = it },
                 )
             }
         }

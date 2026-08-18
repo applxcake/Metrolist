@@ -97,7 +97,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                         NavigationTitle(
                             title = titleToUse,
                             onClick = null,
-                            modifier = Modifier.padding(horizontal = 0.dp)
+                            modifier = Modifier.padding(horizontal = 0.dp),
                         )
                     }
 
@@ -116,7 +116,13 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 200.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = horizontalPadding + 16.dp, end = horizontalPadding + 16.dp, top = 8.dp, bottom = 32.dp),
+                    contentPadding =
+                        PaddingValues(
+                            start = horizontalPadding + 16.dp,
+                            end = horizontalPadding + 16.dp,
+                            top = 8.dp,
+                            bottom = 32.dp,
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -124,7 +130,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                         NavigationTitle(
                             title = titleToUse,
                             onClick = null,
-                            modifier = Modifier.padding(horizontal = 0.dp)
+                            modifier = Modifier.padding(horizontal = 0.dp),
                         )
                     }
 
@@ -162,7 +168,11 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                     val titleToUse =
                         if (!pageTitle.isNullOrBlank() &&
                             (
-                                pageData.sections.size == 1 || section.title.isBlank() || section.title.equals("Tracks", ignoreCase = true) ||
+                                pageData.sections.size == 1 || section.title.isBlank() ||
+                                    section.title.equals(
+                                        "Tracks",
+                                        ignoreCase = true,
+                                    ) ||
                                     section.title.equals("Results", ignoreCase = true) ||
                                     section.title.equals("Items", ignoreCase = true)
                             )

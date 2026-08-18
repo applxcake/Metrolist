@@ -2,12 +2,12 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +42,7 @@ fun SubtitleOverlay(
     currentPosition: Long,
     offset: IntOffset,
     onOffsetChange: (IntOffset) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val lyrics = LyricsState.currentLyricsEntries
     val lyricsOffsetMs = LyricsState.currentLyricsOffsetMs
@@ -52,53 +52,59 @@ fun SubtitleOverlay(
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
-    val lineEndTime = currentLine?.let {
-        LyricsUtils.getLineEndTime(it, nextLine)
-    } ?: 0L
+    val lineEndTime =
+        currentLine?.let {
+            LyricsUtils.getLineEndTime(it, nextLine)
+        } ?: 0L
 
-    val inSignificantGap = currentLine != null && nextLine != null &&
+    val inSignificantGap =
+        currentLine != null && nextLine != null &&
             lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
 
-    val afterLastLine = currentLine != null && nextLine == null &&
+    val afterLastLine =
+        currentLine != null && nextLine == null &&
             lyricsPosition > lineEndTime + 2000L
 
-    val isBeforeFirstLine = currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+    val isBeforeFirstLine =
+        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
             lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
     val isVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(bottom = 120.dp, start = 32.dp, end = 32.dp),
-        contentAlignment = Alignment.BottomCenter
+        modifier =
+            modifier
+                .fillMaxSize()
+                .padding(bottom = 120.dp, start = 32.dp, end = 32.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
             visible = isVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier
-                .offset { offset }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        onOffsetChange(
-                            IntOffset(
-                                (offset.x + dragAmount.x).roundToInt(),
-                                (offset.y + dragAmount.y).roundToInt()
+            modifier =
+                Modifier
+                    .offset { offset }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            onOffsetChange(
+                                IntOffset(
+                                    (offset.x + dragAmount.x).roundToInt(),
+                                    (offset.y + dragAmount.y).roundToInt(),
+                                ),
                             )
-                        )
-                    }
-                }
+                        }
+                    },
         ) {
             Surface(
                 color = Color.Black.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.widthIn(max = 600.dp)
+                modifier = Modifier.widthIn(max = 600.dp),
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
                         targetState = currentLine,
@@ -106,28 +112,31 @@ fun SubtitleOverlay(
                             (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }))
                                 .togetherWith(fadeOut(animationSpec = tween(200)))
                         },
-                        label = "subtitleContentSwitch"
+                        label = "subtitleContentSwitch",
                     ) { line ->
                         if (line != null) {
                             val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                            val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
+                            val romanizeAsMain =
+                                isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
 
-                            val textToShow = when {
-                                romanizeAsMain -> line.romanizedText!!
-                                !line.translatedText.isNullOrBlank() -> line.translatedText!!
-                                else -> line.text
-                            }
+                            val textToShow =
+                                when {
+                                    romanizeAsMain -> line.romanizedText!!
+                                    !line.translatedText.isNullOrBlank() -> line.translatedText!!
+                                    else -> line.text
+                                }
 
                             val currentWords = (if (romanizeAsMain) line.romanizedWords else line.words)?.filter { !it.isBackground }
                             val animStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
                             val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !currentWords.isNullOrEmpty()
 
                             val textMeasurer = rememberTextMeasurer()
-                            val style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
+                            val style =
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                )
 
                             val isActiveLineForHighlight = lyricsPosition >= line.time && lyricsPosition <= lineEndTime
 
@@ -153,7 +162,7 @@ fun SubtitleOverlay(
                             } else {
                                 val color by animateColorAsState(
                                     if (isActiveLineForHighlight) Color.White else Color.White.copy(alpha = 0.35f),
-                                    label = "lineSyncColor"
+                                    label = "lineSyncColor",
                                 )
                                 Text(
                                     text = textToShow,

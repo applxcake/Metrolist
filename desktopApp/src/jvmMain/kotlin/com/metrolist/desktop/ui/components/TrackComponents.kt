@@ -871,23 +871,27 @@ fun ArtistSongListItem(
 
     Box(Modifier.cursorContextMenu(contextMenu)) {
         Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .hoverable(hoverIS)
-                .clickable(interactionSource = hoverIS, indication = LocalIndication.current, onClick = onClick)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .hoverable(hoverIS)
+                    .clickable(interactionSource = hoverIS, indication = LocalIndication.current, onClick = onClick)
+                    .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // 1. Thumbnail + Title
             Box(modifier = Modifier.size(40.dp)) {
                 AsyncImage(
                     url = song.thumbnail ?: "",
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )
                 if (isCurrent) {
-                    Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         NowPlayingBars(PlayerState.isPlaying, Color.White, Modifier.size(20.dp))
                     }
                 }
@@ -902,7 +906,7 @@ fun ArtistSongListItem(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (isCurrent) colorScheme.primary else colorScheme.onSurface
+                    color = if (isCurrent) colorScheme.primary else colorScheme.onSurface,
                 )
                 if (song.isExplicit) {
                     ExplicitBadge(Modifier.padding(top = 2.dp))
@@ -911,29 +915,36 @@ fun ArtistSongListItem(
 
             // 2. Artist Link
             Box(modifier = Modifier.weight(0.7f).padding(horizontal = 8.dp)) {
-                val artistsText = buildAnnotatedString {
-                    song.artists.forEachIndexed { index, artist ->
-                        val link = artist.id?.let { id ->
-                            LinkAnnotation.Clickable("ARTIST") { ArtistState.fetchArtistData(id) }
-                        }
-                        if (link != null) {
-                            withLink(link) {
-                                withStyle(SpanStyle(textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None)) {
-                                    append(artist.name)
+                val artistsText =
+                    buildAnnotatedString {
+                        song.artists.forEachIndexed { index, artist ->
+                            val link =
+                                artist.id?.let { id ->
+                                    LinkAnnotation.Clickable("ARTIST") { ArtistState.fetchArtistData(id) }
                                 }
+                            if (link != null) {
+                                withLink(link) {
+                                    withStyle(
+                                        SpanStyle(
+                                            textDecoration =
+                                                if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                        ),
+                                    ) {
+                                        append(artist.name)
+                                    }
+                                }
+                            } else {
+                                append(artist.name)
                             }
-                        } else {
-                            append(artist.name)
+                            if (index < song.artists.lastIndex) append(", ")
                         }
-                        if (index < song.artists.lastIndex) append(", ")
                     }
-                }
                 Text(
                     text = artistsText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -944,7 +955,7 @@ fun ArtistSongListItem(
                         text = it,
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
                     )
                 }
             }
@@ -952,26 +963,33 @@ fun ArtistSongListItem(
             // 4. Album Link
             Box(modifier = Modifier.weight(0.8f).padding(horizontal = 8.dp)) {
                 song.album?.let { album ->
-                    val albumText = buildAnnotatedString {
-                        val link = album.id?.let { id ->
-                            LinkAnnotation.Clickable("ALBUM") { PlaylistAlbumState.fetchAlbumData(id) }
-                        }
-                        if (link != null) {
-                            withLink(link) {
-                                withStyle(SpanStyle(textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None)) {
-                                    append(album.name)
+                    val albumText =
+                        buildAnnotatedString {
+                            val link =
+                                album.id?.let { id ->
+                                    LinkAnnotation.Clickable("ALBUM") { PlaylistAlbumState.fetchAlbumData(id) }
                                 }
+                            if (link != null) {
+                                withLink(link) {
+                                    withStyle(
+                                        SpanStyle(
+                                            textDecoration =
+                                                if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                        ),
+                                    ) {
+                                        append(album.name)
+                                    }
+                                }
+                            } else {
+                                append(album.name)
                             }
-                        } else {
-                            append(album.name)
                         }
-                    }
                     Text(
                         text = albumText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -980,20 +998,20 @@ fun ArtistSongListItem(
             val isLiked = PlayerState.isLiked(song.id)
             IconButton(
                 onClick = { PlayerState.toggleLike(song) },
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = "Like",
                     tint = if (isLiked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
 
             // More options
             IconButton(
                 onClick = contextMenu::open,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(MetrolistIcons.Default.MoreVert, "More", tint = colorScheme.onSurfaceVariant)
             }

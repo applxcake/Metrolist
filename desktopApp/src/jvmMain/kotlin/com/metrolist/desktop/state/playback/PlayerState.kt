@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import com.metrolist.desktop.playback.PlaybackErrorReporter
-import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
@@ -36,6 +35,7 @@ import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.settings.BlockedContent

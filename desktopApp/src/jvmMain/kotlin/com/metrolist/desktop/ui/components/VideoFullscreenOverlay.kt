@@ -423,7 +423,7 @@ private fun VideoPlayerArea(
                 SubtitleOverlay(
                     currentPosition = currentPosition,
                     offset = subtitleOffset,
-                    onOffsetChange = onSubtitleOffsetChange
+                    onOffsetChange = onSubtitleOffsetChange,
                 )
             }
         }

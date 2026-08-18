@@ -192,10 +192,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
             LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize()) {
                 item {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 440.dp)
-                            .cursorContextMenu(artistMenu)
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 440.dp)
+                                .cursorContextMenu(artistMenu),
                     ) {
                         val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
@@ -275,14 +276,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Spacer(Modifier.height(240.dp))
 
                             Column(
-                                modifier = Modifier
-                                    .widthIn(max = 1400.dp)
-                                    .fillMaxWidth()
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = 1400.dp)
+                                        .fillMaxWidth(),
                             ) {
                                 Column(
                                     modifier =
@@ -317,11 +319,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             onClick = { ArtistState.shuffleArtistSongs() },
                                             enabled = hasSongs,
                                             modifier = Modifier.height(40.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = colorScheme.primary,
-                                                contentColor = colorScheme.onPrimary
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 20.dp)
+                                            colors =
+                                                ButtonDefaults.buttonColors(
+                                                    containerColor = colorScheme.primary,
+                                                    contentColor = colorScheme.onPrimary,
+                                                ),
+                                            contentPadding = PaddingValues(horizontal = 20.dp),
                                         ) {
                                             Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -332,11 +335,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         FilledTonalButton(
                                             onClick = { ArtistState.startArtistRadio() },
                                             modifier = Modifier.height(40.dp),
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = colorScheme.secondaryContainer,
-                                                contentColor = colorScheme.onSecondaryContainer
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 20.dp)
+                                            colors =
+                                                ButtonDefaults.filledTonalButtonColors(
+                                                    containerColor = colorScheme.secondaryContainer,
+                                                    contentColor = colorScheme.onSecondaryContainer,
+                                                ),
+                                            contentPadding = PaddingValues(horizontal = 20.dp),
                                         ) {
                                             Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -348,16 +352,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             FilledTonalButton(
                                                 onClick = { ArtistState.toggleArtistSubscription() },
                                                 modifier = Modifier.height(40.dp),
-                                                colors = ButtonDefaults.filledTonalButtonColors(
-                                                    containerColor = colorScheme.secondaryContainer,
-                                                    contentColor = colorScheme.onSecondaryContainer
-                                                ),
-                                                contentPadding = PaddingValues(horizontal = 20.dp)
+                                                colors =
+                                                    ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = colorScheme.secondaryContainer,
+                                                        contentColor = colorScheme.onSecondaryContainer,
+                                                    ),
+                                                contentPadding = PaddingValues(horizontal = 20.dp),
                                             ) {
                                                 Text(
                                                     text = (if (isSubscribed) "Subscribed" else "Subscribe") + subCount,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
                                                 )
                                             }
                                         }
@@ -365,15 +370,16 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         FilledTonalIconButton(
                                             onClick = artistMenu::open,
                                             modifier = Modifier.size(40.dp),
-                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = colorScheme.secondaryContainer,
-                                                contentColor = colorScheme.onSecondaryContainer
-                                            )
+                                            colors =
+                                                IconButtonDefaults.filledTonalIconButtonColors(
+                                                    containerColor = colorScheme.secondaryContainer,
+                                                    contentColor = colorScheme.onSecondaryContainer,
+                                                ),
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.MoreVert,
                                                 contentDescription = "Artist actions",
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         }
                                     }
@@ -438,7 +444,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = { isPhotosExpanded = !isPhotosExpanded },
                                     seeAllLabel = if (isPhotosExpanded && ArtistState.artistPhotos.size > 3) "Show All" else null,
-                                    isWide = isWide
+                                    isWide = isWide,
                                 )
 
                                 AnimatedVisibility(
@@ -465,7 +471,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         items(ArtistState.artistPhotos) { photo ->
-                                            val showCheckmark = !ArtistState.lastFmPhotoAutoCycle && photo.url == ArtistState.recentlySelectedPhotoUrl
+                                            val showCheckmark =
+                                                !ArtistState.lastFmPhotoAutoCycle && photo.url == ArtistState.recentlySelectedPhotoUrl
 
                                             Box(
                                                 modifier =
@@ -503,11 +510,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     Box(
-                                                        modifier = Modifier.size(36.dp).graphicsLayer {
-                                                            scaleX = checkScale
-                                                            scaleY = checkScale
-                                                            alpha = checkAlpha
-                                                        }.clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+                                                        modifier =
+                                                            Modifier
+                                                                .size(36.dp)
+                                                                .graphicsLayer {
+                                                                    scaleX = checkScale
+                                                                    scaleY = checkScale
+                                                                    alpha = checkAlpha
+                                                                }.clip(CircleShape)
+                                                                .background(Color.White.copy(alpha = 0.92f)),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         Icon(
@@ -521,9 +532,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 if (photo.source != "Last.fm") {
                                                     Text(
                                                         photo.source,
-                                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
-                                                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                                        modifier =
+                                                            Modifier
+                                                                .align(Alignment.BottomStart)
+                                                                .padding(4.dp)
+                                                                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                                                .padding(horizontal = 4.dp, vertical = 2.dp),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = Color.White,
                                                     )
@@ -544,30 +558,33 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             Column(modifier = Modifier.widthIn(max = 1400.dp).padding(vertical = 16.dp)) {
                                 val browseLink = ArtistState.artistSectionBrowseIds[sectionTitle]
                                 val isSongs = sectionTitle.lowercase().contains("song") || sectionTitle.lowercase().contains("track")
-                                val onClick: (() -> Unit)? = when {
-                                    browseLink?.first != null -> {
-                                        {
-                                            val linkFirst = browseLink.first
-                                            if (linkFirst != null) {
-                                                ArtistState.fetchArtistSection(
-                                                    sectionTitle,
-                                                    linkFirst,
-                                                    browseLink.second,
-                                                )
+                                val onClick: (() -> Unit)? =
+                                    when {
+                                        browseLink?.first != null -> {
+                                            {
+                                                val linkFirst = browseLink.first
+                                                if (linkFirst != null) {
+                                                    ArtistState.fetchArtistSection(
+                                                        sectionTitle,
+                                                        linkFirst,
+                                                        browseLink.second,
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
 
-                                    sectionTitle != "Songs" && sectionItems.size > 6 -> {
-                                        {
-                                            ArtistState.artistSectionTitle = sectionTitle
-                                            ArtistState.artistSectionItems = sectionItems
-                                            ArtistState.isArtistSectionLoading = false
+                                        sectionTitle != "Songs" && sectionItems.size > 6 -> {
+                                            {
+                                                ArtistState.artistSectionTitle = sectionTitle
+                                                ArtistState.artistSectionItems = sectionItems
+                                                ArtistState.isArtistSectionLoading = false
+                                            }
+                                        }
+
+                                        else -> {
+                                            null
                                         }
                                     }
-
-                                    else -> null
-                                }
 
                                 SectionTitle(
                                     title = sectionTitle,
@@ -581,7 +598,10 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                                 if (isSongs) {
                                     val displayItems = if (topSongsExpanded) sectionItems else sectionItems.take(5)
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    ) {
                                         displayItems.forEach { item ->
                                             if (item is SongItem) {
                                                 ArtistSongListItem(item, colorScheme, isCurrent = PlayerState.currentTrack?.id == item.id) {
@@ -600,17 +620,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 modifier = Modifier.padding(top = 8.dp).height(32.dp),
                                                 shape = RoundedCornerShape(100.dp),
                                                 color = Color.Transparent,
-                                                border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.5f))
+                                                border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.5f)),
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 16.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                    verticalAlignment = Alignment.CenterVertically,
                                                 ) {
                                                     Text(
                                                         text = if (topSongsExpanded) "Show less" else "Show all",
                                                         style = MaterialTheme.typography.labelLarge,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = colorScheme.onSurface
+                                                        color = colorScheme.onSurface,
                                                     )
                                                 }
                                             }
@@ -620,7 +640,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     val focusScrollScope = rememberCoroutineScope()
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp)
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
                                     ) {
                                         items(sectionItems) { item ->
                                             val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -636,10 +656,22 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 imageShape = RoundedCornerShape(12.dp),
                                             ) {
                                                 when (item) {
-                                                    is SongItem -> PlayerState.playTrack(item)
-                                                    is ArtistItem -> ArtistState.fetchArtistData(item.id)
-                                                    is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-                                                    is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id)
+                                                    is SongItem -> {
+                                                        PlayerState.playTrack(item)
+                                                    }
+
+                                                    is ArtistItem -> {
+                                                        ArtistState.fetchArtistData(item.id)
+                                                    }
+
+                                                    is AlbumItem -> {
+                                                        PlaylistAlbumState.fetchAlbumData(item.id)
+                                                    }
+
+                                                    is PlaylistItem -> {
+                                                        PlaylistAlbumState.fetchPlaylistData(item.id)
+                                                    }
+
                                                     else -> {}
                                                 }
                                             }
@@ -704,31 +736,53 @@ fun ArtistPhotosFullScreen(
                 val showCheckmark = !ArtistState.lastFmPhotoAutoCycle && photo.url == ArtistState.recentlySelectedPhotoUrl
 
                 Card(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clickable {
-                        when (photo.source) {
-                            "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
-                        }
-                        onBack()
-                    },
-                    colors = CardDefaults.cardColors(containerColor = if (showCheckmark) colorScheme.primaryContainer else colorScheme.surface),
+                    modifier =
+                        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clickable {
+                            when (photo.source) {
+                                "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
+                            }
+                            onBack()
+                        },
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = if (showCheckmark) colorScheme.primaryContainer else colorScheme.surface,
+                        ),
                     border = if (showCheckmark) BorderStroke(2.dp, colorScheme.primary) else null,
                     shape = RoundedCornerShape(12.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AsyncImage(url = photo.url, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp))
-                        Row(modifier = Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AsyncImage(
+                            url = photo.url,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        Row(
+                            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             if (photo.source != "Last.fm") {
                                 Text(
                                     photo.source,
-                                    modifier = Modifier.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier =
+                                        Modifier
+                                            .background(
+                                                Color.Black.copy(alpha = 0.7f),
+                                                RoundedCornerShape(8.dp),
+                                            ).padding(horizontal = 12.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White,
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
                             if (showCheckmark) {
-                                Icon(MetrolistIcons.Default.Check, "Recently selected", tint = Color.White, modifier = Modifier.size(24.dp).background(colorScheme.primary, CircleShape).padding(4.dp))
+                                Icon(
+                                    MetrolistIcons.Default.Check,
+                                    "Recently selected",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp).background(colorScheme.primary, CircleShape).padding(4.dp),
+                                )
                             }
                         }
                     }
@@ -764,17 +818,31 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
                 Text("No items found", color = colorScheme.onSurfaceVariant)
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 items(items) { item ->
                     YTListItem(item, colorScheme) {
                         when (item) {
-                            is SongItem -> PlayerState.playTrack(item)
+                            is SongItem -> {
+                                PlayerState.playTrack(item)
+                            }
+
                             is ArtistItem -> {
                                 ArtistState.clearArtistSection()
                                 ArtistState.fetchArtistData(item.id)
                             }
-                            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-                            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id)
+
+                            is AlbumItem -> {
+                                PlaylistAlbumState.fetchAlbumData(item.id)
+                            }
+
+                            is PlaylistItem -> {
+                                PlaylistAlbumState.fetchPlaylistData(item.id)
+                            }
+
                             else -> {}
                         }
                     }
@@ -786,72 +854,83 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
 
 private val DESKTOP_URL_REGEX = Regex("""(?:https?:)?//[^\s<>"')\]]+""")
 
-private fun linkifyDescription(text: String, onOpenUrl: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-    var lastIndex = 0
-    DESKTOP_URL_REGEX.findAll(text).forEach { match ->
-        val matchStart = match.range.first
-        val matchEnd = match.range.last + 1
-        val url = normalizeDesktopUrl(text.substring(matchStart, matchEnd).trimEnd('.', ',', ';', ')', ']', '!', '?'))
-        val label = desktopLinkLabel(url)
-        val plainBeforeEnd = if (matchStart > 0 && text[matchStart - 1] == '(') matchStart - 1 else matchStart
-        val plainAfterStart = if (matchEnd < text.length && text[matchEnd] == ')') matchEnd + 1 else matchEnd
-        val plainText = text.substring(lastIndex, plainBeforeEnd)
-        if (isCreativeCommonsUrl(url)) {
-            val occ = findLicensePhraseStart(plainText)
-            if (occ >= 0) {
-                if (occ > 0) append(plainText.substring(0, occ))
-                val linkText = plainText.substring(occ)
-                withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(linkText) }
+private fun linkifyDescription(
+    text: String,
+    onOpenUrl: (String) -> Unit,
+): AnnotatedString =
+    buildAnnotatedString {
+        var lastIndex = 0
+        DESKTOP_URL_REGEX.findAll(text).forEach { match ->
+            val matchStart = match.range.first
+            val matchEnd = match.range.last + 1
+            val url = normalizeDesktopUrl(text.substring(matchStart, matchEnd).trimEnd('.', ',', ';', ')', ']', '!', '?'))
+            val label = desktopLinkLabel(url)
+            val plainBeforeEnd = if (matchStart > 0 && text[matchStart - 1] == '(') matchStart - 1 else matchStart
+            val plainAfterStart = if (matchEnd < text.length && text[matchEnd] == ')') matchEnd + 1 else matchEnd
+            val plainText = text.substring(lastIndex, plainBeforeEnd)
+            if (isCreativeCommonsUrl(url)) {
+                val occ = findLicensePhraseStart(plainText)
+                if (occ >= 0) {
+                    if (occ > 0) append(plainText.substring(0, occ))
+                    val linkText = plainText.substring(occ)
+                    withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(linkText) }
+                    }
+                } else {
+                    if (plainBeforeEnd > lastIndex) append(plainText)
+                    withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(label) }
+                    }
                 }
             } else {
-                if (plainBeforeEnd > lastIndex) append(plainText)
-                withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(label) }
+                val occ = findLastWord(plainText, label)
+                if (occ >= 0) {
+                    val wordEnd = occ + label.length
+                    if (occ > 0) append(plainText.substring(0, occ))
+                    val linkText = plainText.substring(occ, wordEnd)
+                    withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(linkText) }
+                    }
+                    if (wordEnd < plainText.length) append(plainText.substring(wordEnd))
+                } else {
+                    if (plainBeforeEnd > lastIndex) append(plainText)
+                    withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(label) }
+                    }
                 }
             }
-        } else {
-            val occ = findLastWord(plainText, label)
-            if (occ >= 0) {
-                val wordEnd = occ + label.length
-                if (occ > 0) append(plainText.substring(0, occ))
-                val linkText = plainText.substring(occ, wordEnd)
-                withLink(LinkAnnotation.Clickable(linkText) { onOpenUrl(url) }) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(linkText) }
-                }
-                if (wordEnd < plainText.length) append(plainText.substring(wordEnd))
-            } else {
-                if (plainBeforeEnd > lastIndex) append(plainText)
-                withLink(LinkAnnotation.Clickable(label) { onOpenUrl(url) }) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(label) }
-                }
-            }
+            lastIndex = plainAfterStart
         }
-        lastIndex = plainAfterStart
+        if (lastIndex < text.length) append(text.substring(lastIndex))
     }
-    if (lastIndex < text.length) append(text.substring(lastIndex))
-}
 
-private fun desktopLinkLabel(url: String): String = runCatching {
-    val host = java.net.URI(url).host?.lowercase() ?: return url
-    when {
-        host.contains("wikipedia.org") -> "Wikipedia"
-        host.contains("creativecommons.org") -> creativeCommonsLicenseLabel(url) ?: "Creative Commons"
-        host.contains("last.fm") -> "Last.fm"
-        host.contains("musicbrainz.org") -> "MusicBrainz"
-        host.contains("discogs.com") -> "Discogs"
-        host.contains("facebook.com") -> "Facebook"
-        host.contains("instagram.com") -> "Instagram"
-        host.contains("twitter.com") || host.contains("x.com") -> "X"
-        host.contains("youtube.com") || host.contains("youtu.be") -> "YouTube"
-        host.contains("tiktok.com") -> "TikTok"
-        host.contains("spotify.com") -> "Spotify"
-        else -> host.removePrefix("www.")
-    }
-}.getOrDefault(url)
+private fun desktopLinkLabel(url: String): String =
+    runCatching {
+        val host =
+            java.net
+                .URI(url)
+                .host
+                ?.lowercase() ?: return url
+        when {
+            host.contains("wikipedia.org") -> "Wikipedia"
+            host.contains("creativecommons.org") -> creativeCommonsLicenseLabel(url) ?: "Creative Commons"
+            host.contains("last.fm") -> "Last.fm"
+            host.contains("musicbrainz.org") -> "MusicBrainz"
+            host.contains("discogs.com") -> "Discogs"
+            host.contains("facebook.com") -> "Facebook"
+            host.contains("instagram.com") -> "Instagram"
+            host.contains("twitter.com") || host.contains("x.com") -> "X"
+            host.contains("youtube.com") || host.contains("youtu.be") -> "YouTube"
+            host.contains("tiktok.com") -> "TikTok"
+            host.contains("spotify.com") -> "Spotify"
+            else -> host.removePrefix("www.")
+        }
+    }.getOrDefault(url)
 
 private fun normalizeDesktopUrl(url: String): String = if (url.startsWith("//")) "https:$url" else url
+
 private fun isCreativeCommonsUrl(url: String): Boolean = url.contains("creativecommons.org", ignoreCase = true)
+
 private fun findLicensePhraseStart(text: String): Int = Regex("(?i)(creative commons|\\bcc\\b)").find(text)?.range?.first ?: -1
 
 private fun creativeCommonsLicenseLabel(url: String): String? {
@@ -864,7 +943,10 @@ private fun creativeCommonsLicenseLabel(url: String): String? {
     }
 }
 
-private fun findLastWord(text: String, word: String): Int {
+private fun findLastWord(
+    text: String,
+    word: String,
+): Int {
     var idx = text.lastIndexOf(word, ignoreCase = true)
     while (idx >= 0) {
         val before = if (idx == 0) ' ' else text[idx - 1]
