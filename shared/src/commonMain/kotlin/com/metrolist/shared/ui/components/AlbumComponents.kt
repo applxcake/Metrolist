@@ -173,66 +173,65 @@ private fun AlbumHeaderWide(
     playLabel: String,
     shuffleLabel: String,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.Start
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(300.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.size(350.dp).clip(RoundedCornerShape(12.dp)),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         )
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = album.title,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Spacer(Modifier.height(24.dp))
 
-            Text(
-                text = album.artists.joinToString(", ") { it.name },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier.clickable {
-                        album.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let(onArtistClick)
-                    },
-            )
+        Text(
+            text = album.title,
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
 
-            val metadata =
-                buildString {
-                    album.year?.let { append("$it • ") }
-                    append("${songs.size} songs")
-                    val totalDuration = songs.sumOf { it.duration ?: 0L }
-                    if (totalDuration > 0) {
-                        append(" • ${totalDuration / 60}m")
-                    }
+        Text(
+            text = album.artists.joinToString(", ") { it.name },
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier.clickable {
+                    album.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let(onArtistClick)
+                },
+        )
+
+        val metadata =
+            buildString {
+                album.year?.let { append("$it • ") }
+                append("${songs.size} songs")
+                val totalDuration = songs.sumOf { it.duration ?: 0L }
+                if (totalDuration > 0) {
+                    append(" • ${totalDuration / 60}m")
                 }
+            }
 
-            Text(
-                text = metadata,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Text(
+            text = metadata,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
-            Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
-            AlbumActions(
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-            )
-        }
+        AlbumActions(
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            onFavorite = onFavorite,
+            isFavorite = isFavorite,
+            playLabel = playLabel,
+            shuffleLabel = shuffleLabel,
+        )
     }
 }
 

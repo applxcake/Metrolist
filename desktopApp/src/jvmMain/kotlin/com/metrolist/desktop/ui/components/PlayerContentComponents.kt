@@ -81,7 +81,7 @@ fun PlayerContentColumn(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (PlayerState.isExpanded) Arrangement.Top else Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
     ) {
         PlayerCoreContent(
             currentTrack = currentTrack,
@@ -114,7 +114,7 @@ fun PlayerCoreContent(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = if (isExpanded) Modifier.fillMaxHeight() else Modifier,
+            modifier = Modifier,
         ) {
             Box(
                 modifier =
@@ -140,7 +140,7 @@ fun PlayerCoreContent(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             Text(
                 currentTrack?.title ?: "Not Playing",
@@ -152,7 +152,7 @@ fun PlayerCoreContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 currentTrack?.artists?.joinToString { it.name } ?: "",
                 style = MaterialTheme.typography.titleMedium,
@@ -165,17 +165,14 @@ fun PlayerCoreContent(
 
             ActiveLyricsLine(
                 modifier = Modifier.fillMaxWidth(),
+                compact = true,
             )
 
-            if (isExpanded) {
-                Spacer(Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.height(24.dp))
-            }
+            Spacer(Modifier.height(12.dp))
 
             PlayerProgressSection()
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
 
             Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 PlayerPrimaryControls(
@@ -353,7 +350,7 @@ fun PlayerProgressSection() {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(36.dp)
                     .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
                         contentDescription = playbackPositionDescription

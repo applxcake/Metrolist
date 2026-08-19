@@ -102,6 +102,10 @@ import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.components.DetailArtGallery
+import com.metrolist.shared.ui.components.DetailGalleryItem
+import com.metrolist.shared.ui.screens.PlaylistContent
+import com.metrolist.shared.ui.screens.PlaylistContentText
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
@@ -482,151 +486,102 @@ fun AutoPlaylistScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                isLoading && !hasLoadedOnce -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ContainedLoadingIndicator()
+            PlaylistContent(
+                playlist = com.metrolist.shared.model.PlaylistItem(
+                    id = currentType,
+                    title = autoPlaylistTitle(currentType),
+                    thumbnail = null
+                ),
+                songs = displayedSongs,
+                text = PlaylistContentText(
+                    play = stringResource(R.string.play),
+                    shuffle = stringResource(R.string.shuffle),
+                    songs = stringResource(R.string.songs),
+                    suggestions = "",
+                    unknownTrack = stringResource(R.string.unknown_track),
+                ),
+                onPlayAll = {
+                    if (displayedSongs.isNotEmpty()) {
+                        playerConnection?.playQueue(
+                            displayedSongs,
+                            0,
+                            autoPlaylistTitle(currentType),
+                        )
                     }
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                        contentPadding = PaddingValues(bottom = miniPlayerInset + 16.dp),
-                    ) {
-                        item {
-                            Spacer(Modifier.height(paddingValues.calculateTopPadding()))
-                        }
-
-                        item {
-                            DetailArtGallery(
-                                items = galleryItems,
-                                selectedId = currentType,
-                                onItemSelected = { currentType = it.id },
-                            )
-                        }
-
-                        item {
-                            AutoPlaylistHeader(
-                                title = autoPlaylistTitle(currentType),
-                                onPlayAll = {
-                                    if (displayedSongs.isNotEmpty()) {
-                                        playerConnection?.playQueue(
-                                            displayedSongs,
-                                            0,
-                                            autoPlaylistTitle(currentType),
-                                        )
-                                    }
-                                },
-                                onShuffle = {
-                                    if (displayedSongs.isNotEmpty()) {
-                                        playerConnection?.playQueue(
-                                            displayedSongs.shuffled(),
-                                            0,
-                                            autoPlaylistTitle(currentType),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-
-                        if (isStoredCollection) {
-                            item(key = "stored_collection_controls") {
-                                val removeSelectedLabel = stringResource(R.string.remove_selected_count)
-                                CollectionFilterBar(
-                                    text =
-                                        CollectionFilterBarText(
-                                            searchLabel = stringResource(R.string.stored_search_songs),
-                                            sortLabels =
-                                                CollectionSort.entries.associateWith {
-                                                    stringResource(
-                                                        when (it) {
-                                                            CollectionSort.NEWEST -> R.string.collection_sort_newest
-                                                            CollectionSort.OLDEST -> R.string.collection_sort_oldest
-                                                            CollectionSort.TITLE -> R.string.collection_sort_title
-                                                            CollectionSort.ARTIST -> R.string.sort_by_artist
-                                                            CollectionSort.SIZE -> R.string.file_size
-                                                            CollectionSort.LAST_USED -> R.string.stored_sort_last_used
-                                                        },
-                                                    )
+                },
+                onShuffle = {
+                    if (displayedSongs.isNotEmpty()) {
+                        playerConnection?.playQueue(
+                            displayedSongs.shuffled(),
+                            0,
+                            autoPlaylistTitle(currentType),
+                        )
+                    }
+                },
+                onTrackClick = { _, index ->
+                    if (selectedSongIds.isNotEmpty() && isStoredCollection) {
+                        val song = displayedSongs[index]
+                        selectedSongIds = if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
+                    } else {
+                        playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
+                    }
+                },
+                onTrackMenuClick = { selectedMenuSong = it },
+                contentPadding = paddingValues,
+                currentSongId = currentSong?.id,
+                isPlaying = playerConnection?.isPlaying?.value ?: false,
+                header = {
+                    DetailArtGallery(
+                        items = galleryItems,
+                        selectedId = currentType,
+                        onItemSelected = { currentType = it.id },
+                    )
+                },
+                orderControls = {
+                    if (isStoredCollection) {
+                        val removeSelectedLabel = stringResource(R.string.remove_selected_count)
+                        com.metrolist.shared.ui.components.CollectionFilterBar(
+                            text =
+                                com.metrolist.shared.ui.components.CollectionFilterBarText(
+                                    searchLabel = stringResource(R.string.stored_search_songs),
+                                    sortLabels =
+                                        com.metrolist.shared.model.CollectionSort.entries.associateWith {
+                                            stringResource(
+                                                when (it) {
+                                                    com.metrolist.shared.model.CollectionSort.NEWEST -> R.string.collection_sort_newest
+                                                    com.metrolist.shared.model.CollectionSort.OLDEST -> R.string.collection_sort_oldest
+                                                    com.metrolist.shared.model.CollectionSort.TITLE -> R.string.collection_sort_title
+                                                    com.metrolist.shared.model.CollectionSort.ARTIST -> R.string.sort_by_artist
+                                                    com.metrolist.shared.model.CollectionSort.SIZE -> R.string.file_size
+                                                    com.metrolist.shared.model.CollectionSort.LAST_USED -> R.string.stored_sort_last_used
                                                 },
-                                            sortOptions = stringResource(R.string.sort_options),
-                                            selectAll = stringResource(R.string.select_all),
-                                            deselectAll = stringResource(R.string.deselect_all),
-                                            removeSelected = { count -> removeSelectedLabel.format(count) },
-                                        ),
-                                    query = collectionQuery,
-                                    onQueryChange = { collectionQuery = it },
-                                    sort = collectionSort,
-                                    onSortChange = { collectionSort = it },
-                                    selectedCount = selectedSongIds.size,
-                                    selectAllEnabled = displayedSongIds.isNotEmpty(),
-                                    allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
-                                    onSelectAll = {
-                                        selectedSongIds =
-                                            if (displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains)) {
-                                                selectedSongIds - displayedSongIds
-                                            } else {
-                                                selectedSongIds + displayedSongIds
-                                            }
-                                    },
-                                    onRemoveSelected = { showSelectedRemovalConfirmation = true },
-                                )
-                            }
-                        }
-
-                        if (displayedSongs.isEmpty()) {
-                            item {
-                                if (isStoredCollection && collectionQuery.isNotBlank() && songs.isNotEmpty()) {
-                                    Text(
-                                        stringResource(R.string.stored_no_search_results),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(24.dp),
-                                    )
-                                } else {
-                                    EmptyAutoPlaylistState(currentType)
-                                }
-                            }
-                        }
-
-                        itemsIndexed(displayedSongs, key = { _, song -> song.id }) { index, song ->
-                            val shape = connectedSongShape(index, displayedSongs.lastIndex)
-                            Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
-                                AutoPlaylistSongItem(
-                                    song = song,
-                                    shape = shape,
-                                    isCurrentSong = song.id == currentSong?.id,
-                                    isDownloaded = currentType == "downloaded",
-                                    onClick = {
-                                        if (selectedSongIds.isNotEmpty() && isStoredCollection) {
-                                            selectedSongIds =
-                                                if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
-                                        } else {
-                                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
-                                        }
-                                    },
-                                    selected = song.id in selectedSongIds,
-                                    onToggleSelection =
-                                        if (isStoredCollection) {
-                                            {
-                                                selectedSongIds =
-                                                    if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
-                                            }
-                                        } else {
-                                            null
+                                            )
                                         },
-                                    onShowMenu = { selectedMenuSong = song },
-                                )
-                            }
-                        }
-
-                        item {
-                            Spacer(Modifier.height(16.dp))
-                        }
+                                    sortOptions = stringResource(R.string.sort_options),
+                                    selectAll = stringResource(R.string.select_all),
+                                    deselectAll = stringResource(R.string.deselect_all),
+                                    removeSelected = { count -> removeSelectedLabel.format(count) },
+                                ),
+                            query = collectionQuery,
+                            onQueryChange = { collectionQuery = it },
+                            sort = collectionSort,
+                            onSortChange = { collectionSort = it },
+                            selectedCount = selectedSongIds.size,
+                            selectAllEnabled = displayedSongIds.isNotEmpty(),
+                            allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
+                            onSelectAll = {
+                                selectedSongIds =
+                                    if (displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains)) {
+                                        selectedSongIds - displayedSongIds
+                                    } else {
+                                        selectedSongIds + displayedSongIds
+                                    }
+                            },
+                            onRemoveSelected = { showSelectedRemovalConfirmation = true },
+                        )
                     }
                 }
-            }
+            )
 
             if (isLoading && hasLoadedOnce) {
                 Box(
@@ -767,167 +722,6 @@ fun AutoPlaylistScreen(
 }
 
 private const val MAX_LIKED_PLAYLIST_PAGES = 50
-
-@Composable
-private fun AutoPlaylistHeader(
-    title: String,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(top = 16.dp, bottom = 8.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(24.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = onPlayAll,
-                shape = RoundedCornerShape(100.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-            ) {
-                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.play), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            FilledTonalButton(
-                onClick = onShuffle,
-                shape = RoundedCornerShape(100.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ),
-            ) {
-                Icon(MetrolistIcons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.shuffle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyAutoPlaylistState(type: String) {
-    Text(
-        text =
-            when (type) {
-                "liked" -> stringResource(R.string.auto_playlist_no_liked_songs)
-                "downloaded" -> stringResource(R.string.auto_playlist_no_downloaded_songs)
-                "top50" -> stringResource(R.string.auto_playlist_no_played_songs)
-                "uploaded" -> stringResource(R.string.auto_playlist_no_uploaded_songs)
-                "podcasts" -> stringResource(R.string.auto_playlist_no_podcasts)
-                else -> stringResource(R.string.auto_playlist_no_songs)
-            },
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(24.dp),
-    )
-}
-
-@Composable
-private fun AutoPlaylistSongItem(
-    song: SongItem,
-    shape: RoundedCornerShape,
-    isCurrentSong: Boolean,
-    isDownloaded: Boolean,
-    onClick: () -> Unit,
-    selected: Boolean = false,
-    onToggleSelection: (() -> Unit)? = null,
-    onShowMenu: () -> Unit,
-) {
-    val artist = song.artists.joinToString(", ") { it.name }
-    val selectionLabel =
-        stringResource(
-            if (selected) R.string.deselect_track_by_artist else R.string.select_track_by_artist,
-            song.title,
-            artist,
-        )
-    Surface(
-        color =
-            when {
-                selected -> MaterialTheme.colorScheme.primaryContainer
-                isCurrentSong -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
-            },
-        shape = shape,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 4.dp)
-                .then(
-                    if (onToggleSelection != null) {
-                        Modifier.semantics { this.selected = selected }
-                    } else {
-                        Modifier
-                    },
-                ).combinedClickable(
-                    onClick = onClick,
-                    onLongClickLabel = if (onToggleSelection != null) selectionLabel else stringResource(R.string.more_actions),
-                    onLongClick = { onToggleSelection?.invoke() ?: onShowMenu() },
-                ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                url = song.thumbnail ?: "",
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title.ifEmpty { stringResource(R.string.unknown_track) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                SongMetadataRow(song, isDownloaded = isDownloaded)
-            }
-            IconButton(onClick = onShowMenu) {
-                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
-            }
-        }
-    }
-}
-
-private fun connectedSongShape(
-    index: Int,
-    lastIndex: Int,
-): RoundedCornerShape =
-    when {
-        lastIndex == 0 -> RoundedCornerShape(20.dp)
-        index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-        index == lastIndex -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-        else -> RoundedCornerShape(5.dp)
-    }
 
 private fun Context.displayName(uri: Uri): String? =
     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

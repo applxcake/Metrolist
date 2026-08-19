@@ -80,7 +80,7 @@ fun ActiveLyricsLine(
         modifier = modifier,
     ) {
         Box(
-            modifier = if (compact) Modifier.fillMaxWidth() else Modifier.padding(top = 16.dp).fillMaxWidth(),
+            modifier = if (compact) Modifier.fillMaxWidth() else Modifier.padding(top = 10.dp).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(

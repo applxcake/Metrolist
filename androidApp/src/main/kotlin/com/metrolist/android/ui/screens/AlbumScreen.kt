@@ -185,19 +185,23 @@ fun AlbumScreen(
                     }
                 },
                 navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onBackClick,
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor =
-                                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
-                                        Color.Transparent
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                    },
-                            ),
-                    ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+                    val isWide = configuration.screenWidthDp > 840
+                    if (!isWide || scrollBehavior.state.overlappedFraction > 0.5f) {
+                        FilledTonalIconButton(
+                            onClick = onBackClick,
+                            colors =
+                                IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor =
+                                        if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                            Color.Transparent
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
+                                        },
+                                ),
+                        ) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
                     }
                 },
                 actions = {
@@ -280,6 +284,7 @@ fun AlbumScreen(
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },
+                            onBackClick = onBackClick,
                             currentSongId = currentSong?.id,
                             isPlaying = isPlaying,
                             description = albumPage?.description,

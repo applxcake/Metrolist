@@ -52,6 +52,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
@@ -83,7 +84,6 @@ fun AlbumScreen(
     colorScheme: ColorScheme,
 ) {
     LaunchedEffect(albumId) {
-        PlaylistAlbumState.fetchAlbumData(albumId)
         AlbumLikeState.syncAlbumLikedState(albumId)
     }
 
@@ -114,6 +114,7 @@ fun AlbumScreen(
         onArtistClick = { ArtistState.fetchArtistData(it) },
         onTrackClick = { song, _ -> PlayerState.playTrack(song, songs) },
         onTrackMenuClick = { /* TODO */ },
+        onBackClick = LayoutUtils::navigateBack,
         listState = listState,
         currentSongId = PlayerState.currentTrack?.id,
         isPlaying = PlayerState.isPlaying,

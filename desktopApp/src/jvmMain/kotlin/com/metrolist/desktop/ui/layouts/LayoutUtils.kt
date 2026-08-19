@@ -253,4 +253,37 @@ object LayoutUtils {
         clearFocus()
         mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }
     }
+
+    fun restoreNavigationEntry(entry: NavigationState.NavEntry?) {
+        if (entry == null) return
+        PlayerState.exitFullscreen()
+        UiState.showSignIn = false
+        UiState.showSwitchChannel = false
+        UiState.showSettings = false
+        UiState.showIntegrations = false
+        entry.browseId?.let { browseId ->
+            BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
+        } ?: BrowseState.clear()
+        PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
+        entry.artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) } ?: run { ArtistState.selectedArtistId = null }
+        entry.playlistId?.let { PlaylistAlbumState.fetchPlaylistData(it, addToHistory = false) } ?: run { PlaylistAlbumState.selectedPlaylistId = null }
+        entry.albumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) } ?: run { PlaylistAlbumState.selectedAlbumId = null }
+        entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
+        // Restore sidebar/nav tab for pure tab-destination entries.
+        entry.mainTabIndex?.let { idx ->
+            if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
+                entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
+            ) {
+                UiState.pendingNavTabIndex = idx
+            }
+        }
+    }
+
+    fun navigateBack() {
+        restoreNavigationEntry(NavigationState.goBack())
+    }
+
+    fun navigateForward() {
+        restoreNavigationEntry(NavigationState.goForward())
+    }
 }
