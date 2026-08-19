@@ -229,7 +229,7 @@ fun SliderStyleOption(
         SliderDefaults.colors(
             thumbColor = colorScheme.primary,
             activeTrackColor = colorScheme.primary,
-            inactiveTrackColor = colorScheme.outline.copy(alpha = 0.4f),
+            inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.24f),
         )
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -257,17 +257,16 @@ fun SliderStyleOption(
         ) {
             when (style) {
                 SliderStyle.DEFAULT -> {
-                    // Standard Material3 slider with vertical pill thumb
                     Slider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
                         colors = sliderColors,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
                         track = { sliderState ->
-                            PlayerSliderTrack(
+                            SliderDefaults.Track(
                                 sliderState = sliderState,
+                                modifier = Modifier.height(trackThickness),
                                 colors = sliderColors,
-                                trackHeight = trackThickness,
                             )
                         },
                     )
@@ -276,7 +275,6 @@ fun SliderStyleOption(
                 SliderStyle.WAVY,
                 SliderStyle.LINEAR_WAVY,
                 -> {
-                    // Wavy slider preview
                     WavySlider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
@@ -291,7 +289,6 @@ fun SliderStyleOption(
                 SliderStyle.SLIM,
                 SliderStyle.LINEAR,
                 -> {
-                    // Slim slider preview - no thumb, only track
                     Slider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
@@ -308,7 +305,6 @@ fun SliderStyleOption(
                 }
 
                 SliderStyle.SQUIGGLY -> {
-                    // Squiggly slider preview
                     SquigglySlider(
                         value = previewValue,
                         onValueChange = { previewValue = it },

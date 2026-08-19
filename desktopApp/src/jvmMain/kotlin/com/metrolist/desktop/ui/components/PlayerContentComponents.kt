@@ -237,7 +237,7 @@ fun PlayerCoreContent(
                         },
                         repeatMode = PlayerState.repeatMode,
                         onVideoClick =
-                            if (PlayerState.isVideoAvailable) {
+                            if (shouldShowVideoButton()) {
                                 { PlayerState.toggleVideoViewer() }
                             } else {
                                 null

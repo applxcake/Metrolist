@@ -232,6 +232,7 @@
     <string name="account_not_signed_in">Not signed in</string>
     <string name="account_logging_out">Logging out...</string>
     <string name="account_log_out">Log out</string>
+    <string name="account_logout_confirm">Are you sure you want to log out?</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_logout_webview_failed">Signed out, but the WebView login profile could not be removed.</string>
     <string name="account_webview_remove_failed">The WebView login profile could not be removed.</string>
@@ -274,6 +275,7 @@
     <string name="cd_playback_position">Playback position</string>
     <string name="cd_thumbnail">Thumbnail</string>
     <string name="cd_account_menu">Account menu</string>
+    <string name="cd_devtools">Developer tools</string>
     <string name="cd_refresh_home">Refresh Home</string>
     <string name="cd_toggle_sidebar">Toggle sidebar</string>
     <string name="cd_edit_sidebar">Edit sidebar</string>

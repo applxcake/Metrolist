@@ -29,6 +29,7 @@ object UiState {
     var wasMaximizedBeforeFullscreen by mutableStateOf(false)
 
     var showSettings by mutableStateOf(false)
+    var openDevtoolsSettingsRequested by mutableStateOf(false)
     var showSignIn by mutableStateOf(false)
     var showSwitchChannel by mutableStateOf(false)
     var showIntegrations by mutableStateOf(false)

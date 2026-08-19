@@ -868,19 +868,13 @@ fun PlayerSlider(
         Settings.shared.sliderTrackThicknessDp
             .coerceIn(2f, 10f)
             .dp
-    val presentationStyle =
-        when (style) {
-            SliderStyle.LINEAR -> SliderStyle.SLIM
-            SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
-            else -> style
-        }
     val sliderColors =
         SliderDefaults.colors(
             activeTrackColor = color,
             thumbColor = color,
-            inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
         )
-    when (presentationStyle) {
+    when (style) {
         SliderStyle.WAVY,
         SliderStyle.LINEAR_WAVY,
         -> {
@@ -914,28 +908,8 @@ fun PlayerSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                thumb = {
-                    if (isFocused) {
-                        Box(Modifier.size(12.dp).background(color, CircleShape))
-                    }
-                },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = sliderColors,
-                        trackHeight = if (isFocused) trackThickness + 4.dp else trackThickness,
-                    )
-                },
-                modifier = modifier.height(if (isFocused) 48.dp else 32.dp),
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
                 colors = sliderColors,
+                thumb = { Spacer(Modifier.size(0.dp)) },
                 track = { sliderState ->
                     PlayerSliderTrack(
                         sliderState = sliderState,
@@ -943,6 +917,22 @@ fun PlayerSlider(
                         trackHeight = trackThickness,
                     )
                 },
+                modifier = modifier,
+            )
+        }
+
+        SliderStyle.DEFAULT -> {
+            val defaultSliderColors =
+                SliderDefaults.colors(
+                    activeTrackColor = color,
+                    thumbColor = color,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = defaultSliderColors,
                 modifier = modifier,
             )
         }
@@ -1418,11 +1408,7 @@ fun StandardBottomPlayer(
                             },
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =
-                                if (Settings.shared.enableMusicVideos &&
-                                    PlayerState.currentTrack != null &&
-                                    PlayerState.currentTrack?.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
-                                    PlayerState.currentTrack?.id?.startsWith("local_") != true
-                                ) {
+                                if (shouldShowVideoButton()) {
                                     { PlayerState.requestVideoMode() }
                                 } else {
                                     null
@@ -1520,6 +1506,17 @@ fun StandardBottomPlayer(
             onDismiss = { showDetailsDialog = false },
         )
     }
+}
+
+internal fun shouldShowVideoButton(): Boolean {
+    val track = PlayerState.currentTrack
+    return !PlayerState.isListenTogetherGuest() &&
+        Settings.shared.enableMusicVideos &&
+        !Settings.shared.hideVideoSongs &&
+        PlayerState.isVideoAvailable &&
+        track != null &&
+        track.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+        !track.id.startsWith("local_")
 }
 
 @Composable

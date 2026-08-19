@@ -95,7 +95,6 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                 title = it.title,
                 subtitle = it.subtitle,
                 icon = it.icon,
-                content = it.screen,
             )
         }
 
@@ -105,6 +104,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         sections = sections,
         colorScheme = colorScheme,
         searchEnabled = false,
+        content = { index -> IntegrationSection.entries[index].screen(colorScheme) },
     )
 }
 

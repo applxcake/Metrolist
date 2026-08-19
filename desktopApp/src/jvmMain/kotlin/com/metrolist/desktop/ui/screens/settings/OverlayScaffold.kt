@@ -78,12 +78,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
-/** A section shown in the navigation rail of a Lampcord-style overlay dialog. */
+/**
+ * Metadata for a section shown in the overlay navigation rail.
+ *
+ * Keep composable content at the call site. Compose function getters in cross-file models can
+ * produce incompatible JVM arities during incremental compilation.
+ */
 data class OverlaySection(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val content: @Composable (ColorScheme) -> Unit,
 )
 
 /**
@@ -102,7 +106,7 @@ fun OverlayScaffold(
     sectionVisible: (Int) -> Boolean = { true },
     maxWidth: Dp = 1080.dp,
     maxHeight: Dp = 720.dp,
-    content: @Composable (index: Int) -> Unit = { index -> sections[index].content(colorScheme) },
+    content: @Composable (index: Int) -> Unit,
 ) {
     var selectedIndex by remember { mutableStateOf(initialSectionIndex) }
     var searchQuery by remember { mutableStateOf("") }

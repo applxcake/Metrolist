@@ -228,6 +228,7 @@
     <string name="account_not_signed_in">No has iniciado sesión</string>
     <string name="account_logging_out">Cerrando sesión...</string>
     <string name="account_log_out">Cerrar sesión</string>
+    <string name="account_logout_confirm">¿Seguro que quieres cerrar sesión?</string>
     <string name="account_sign_in">Iniciar sesión</string>
     <string name="account_logout_webview_failed">Sesión cerrada, pero no se pudo eliminar el perfil de inicio de sesión del WebView.</string>
     <string name="account_webview_remove_failed">No se pudo eliminar el perfil de inicio de sesión del WebView.</string>
@@ -270,6 +271,7 @@
     <string name="cd_playback_position">Posición de reproducción</string>
     <string name="cd_thumbnail">Miniatura</string>
     <string name="cd_account_menu">Menú de cuenta</string>
+    <string name="cd_devtools">Herramientas de desarrollo</string>
     <string name="cd_refresh_home">Actualizar inicio</string>
     <string name="cd_toggle_sidebar">Alternar barra lateral</string>
     <string name="cd_edit_sidebar">Editar barra lateral</string>

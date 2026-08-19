@@ -232,6 +232,7 @@
     <string name="account_not_signed_in">Non connesso</string>
     <string name="account_logging_out">Disconnessione...</string>
     <string name="account_log_out">Disconnetti</string>
+    <string name="account_logout_confirm">Vuoi davvero disconnetterti?</string>
     <string name="account_sign_in">Accedi</string>
     <string name="account_logout_webview_failed">Disconnesso, ma non è stato possibile rimuovere il profilo di accesso della WebView.</string>
     <string name="account_webview_remove_failed">Non è stato possibile rimuovere il profilo di accesso della WebView.</string>
@@ -274,6 +275,7 @@
     <string name="cd_playback_position">Posizione di riproduzione</string>
     <string name="cd_thumbnail">Miniatura</string>
     <string name="cd_account_menu">Menu account</string>
+    <string name="cd_devtools">Strumenti per sviluppatori</string>
     <string name="cd_refresh_home">Aggiorna home</string>
     <string name="cd_toggle_sidebar">Attiva/disattiva barra laterale</string>
     <string name="cd_edit_sidebar">Modifica barra laterale</string>

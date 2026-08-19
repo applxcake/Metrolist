@@ -810,10 +810,10 @@ private fun SidebarNavigationRail(
             railState.collapse()
         }
     }
-    val railPaddingHorizontal by animateDpAsState(
+    val railPaddingEnd by animateDpAsState(
         targetValue = if (railExpanded) 4.dp else 0.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "railPadding",
+        label = "railPaddingEnd",
     )
     WideNavigationRail(
         state = railState,
@@ -823,7 +823,11 @@ private fun SidebarNavigationRail(
             WideNavigationRailDefaults.colors(
                 containerColor = colorScheme.surfaceContainer,
             ),
-        contentPadding = PaddingValues(horizontal = railPaddingHorizontal.coerceAtLeast(0.dp)),
+        contentPadding =
+            PaddingValues(
+                start = 4.dp,
+                end = railPaddingEnd.coerceAtLeast(0.dp),
+            ),
     ) {
         // Collapsed Hamburger & Collapsed Search FAB inside rail
         if (!railExpanded) {

@@ -228,6 +228,7 @@
     <string name="account_not_signed_in">Nicht angemeldet</string>
     <string name="account_logging_out">Wird abgemeldet...</string>
     <string name="account_log_out">Abmelden</string>
+    <string name="account_logout_confirm">Möchtest du dich wirklich abmelden?</string>
     <string name="account_sign_in">Anmelden</string>
     <string name="account_logout_webview_failed">Abgemeldet, aber das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
     <string name="account_webview_remove_failed">Das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
@@ -270,6 +271,7 @@
     <string name="cd_playback_position">Wiedergabeposition</string>
     <string name="cd_thumbnail">Vorschaubild</string>
     <string name="cd_account_menu">Kontomenü</string>
+    <string name="cd_devtools">Entwicklertools</string>
     <string name="cd_refresh_home">Startseite aktualisieren</string>
     <string name="cd_toggle_sidebar">Seitenleiste umschalten</string>
     <string name="cd_edit_sidebar">Seitenleiste bearbeiten</string>
