@@ -9,3 +9,5 @@ actual fun restartApp() {
     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     context.startActivity(launchIntent)
 }
+
+actual fun getUrlHost(url: String): String? = android.net.Uri.parse(url).host

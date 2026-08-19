@@ -111,6 +111,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.ArtistContent
@@ -1019,15 +1020,11 @@ private fun ArtistAboutSection(
                     val description = info.description?.takeIf { it.isNotBlank() } ?: lastFmBio
                     if (!description.isNullOrBlank()) {
                         Spacer(Modifier.height(12.dp))
-                        LinkifiedDescription(
+                        ExpandableText(
                             text = description,
-                            onNavigate = onAboutClick,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.show_more),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            collapsedMaxLines = 4,
+                            showMoreText = stringResource(R.string.show_more),
+                            showLessText = stringResource(R.string.show_less),
                         )
                     }
                 }
@@ -1036,63 +1033,6 @@ private fun ArtistAboutSection(
     }
 }
 
-@Composable
-private fun LinkifiedDescription(
-    text: String,
-    onNavigate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val uriHandler = LocalUriHandler.current
-    val linkColor = MaterialTheme.colorScheme.primary
-    val bodyColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    val annotatedText =
-        remember(text, linkColor) {
-            buildAnnotatedString {
-                val segments = text.toLinkSegments()
-                if (segments.isEmpty()) {
-                    append(text)
-                } else {
-                    segments.forEach { segment ->
-                        if (segment.url != null) {
-                            pushStringAnnotation(tag = "URL", annotation = segment.url)
-                            withStyle(SpanStyle(color = linkColor)) {
-                                append(segment.text)
-                            }
-                            pop()
-                        } else {
-                            append(segment.text)
-                        }
-                    }
-                }
-            }
-        }
-
-    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-
-    Text(
-        text = annotatedText,
-        style = MaterialTheme.typography.bodyMedium.copy(color = bodyColor),
-        maxLines = 4,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            modifier.pointerInput(annotatedText) {
-                detectTapGestures { position ->
-                    val offset = textLayoutResult?.getOffsetForPosition(position) ?: return@detectTapGestures
-                    val link =
-                        annotatedText
-                            .getStringAnnotations(tag = "URL", start = offset, end = offset)
-                            .firstOrNull()
-                    if (link != null) {
-                        runCatching { uriHandler.openUri(link.item) }
-                    } else {
-                        onNavigate()
-                    }
-                }
-            },
-        onTextLayout = { textLayoutResult = it },
-    )
-}
 
 @Composable
 fun ArtistSectionHeader(

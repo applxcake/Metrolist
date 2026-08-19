@@ -108,6 +108,8 @@ private fun AlbumContentText(): AlbumContentText =
         removeFromFavorites = stringResource(R.string.remove_from_favorites),
         songs = stringResource(R.string.songs),
         otherVersions = stringResource(R.string.other_versions),
+        showMore = stringResource(R.string.show_more),
+        showLess = stringResource(R.string.show_less),
     )
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -75,6 +75,8 @@ private fun getAlbumContentText(): AlbumContentText {
         removeFromFavorites = "Remove from favorites",
         songs = stringResource(Res.string.songs),
         otherVersions = "Other versions",
+        showMore = "Show more",
+        showLess = "Show less",
     )
 }
 

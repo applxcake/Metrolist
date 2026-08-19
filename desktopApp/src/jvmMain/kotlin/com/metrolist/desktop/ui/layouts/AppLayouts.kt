@@ -207,6 +207,12 @@ fun WindowScope.ExpressLayout(
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
 
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
+
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {
         val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
@@ -291,6 +297,12 @@ private fun WindowScope.SidebarPriorityLayout(
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
+
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
 
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {
@@ -468,6 +480,12 @@ private fun WindowScope.TopBarPlayerLayout(
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
+
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
 
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {

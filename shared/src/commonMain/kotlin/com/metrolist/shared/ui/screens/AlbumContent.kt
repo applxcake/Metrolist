@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.AlbumHeader
+import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.SongListItem
 
@@ -42,6 +43,8 @@ data class AlbumContentText(
     val removeFromFavorites: String,
     val songs: String,
     val otherVersions: String,
+    val showMore: String = "Show more",
+    val showLess: String = "Show less",
 )
 
 @Composable
@@ -119,10 +122,10 @@ fun AlbumContent(
 
                         if (!description.isNullOrBlank()) {
                             Spacer(Modifier.height(16.dp))
-                            Text(
+                            ExpandableText(
                                 text = description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                showMoreText = text.showMore,
+                                showLessText = text.showLess,
                             )
                         }
                     }
@@ -221,11 +224,11 @@ fun AlbumContent(
                 if (!description.isNullOrBlank()) {
                     item(key = "description") {
                         Box(itemModifier) {
-                            Text(
+                            ExpandableText(
                                 text = description,
-                                style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                showMoreText = text.showMore,
+                                showLessText = text.showLess,
                             )
                         }
                     }
