@@ -545,4 +545,8 @@
     <string name="settings_content_enable_music_videos">Music videos</string>
     <string name="settings_content_enable_music_videos_description">Show the music video button and play the official video when available</string>
     <string name="artist_subscribers">subscribers</string>
+    <string name="devtools_playback_client_legend_content">Normal · Explicit · Kids</string>
+    <string name="devtools_playback_client_legend_content_description">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
+    <string name="devtools_playback_client_legend_access">Account access</string>
+    <string name="devtools_playback_client_legend_access_description">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
 </resources>

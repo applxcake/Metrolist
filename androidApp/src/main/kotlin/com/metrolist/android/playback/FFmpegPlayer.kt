@@ -22,6 +22,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.playback.VideoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -260,7 +261,7 @@ class FFmpegPlayer(private val musicPlayer: MusicPlayer) : Player {
             .setTitle(song.title)
             .setArtist(song.artists.joinToString { it.name })
             .setAlbumTitle(song.album?.name)
-            .setArtworkUri(song.thumbnail?.toUri())
+            .setArtworkUri(song.thumbnail?.let(::canonicalArtworkUrl)?.toUri())
             .build()
     }
 

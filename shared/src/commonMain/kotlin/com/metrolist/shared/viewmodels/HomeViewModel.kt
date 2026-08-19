@@ -1,8 +1,10 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
+import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.api.lastfm.LastFmObsession
 import com.metrolist.shared.api.lastfm.LastFmTopArtist
 import com.metrolist.shared.db.MusicDatabase
@@ -139,6 +141,7 @@ class HomeViewModel(
     private var paginationInProgress = false
 
     init {
+        AuthManager().restorePersistedSession()
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
             speedDialRecommendationItems = restoredState.speedDialUnpinnedItems()
@@ -191,7 +194,7 @@ class HomeViewModel(
 
         scope.launch {
             GlobalYouTube.innerTube.sessionFlow
-                .map { it.cookie to it.visitorData }
+                .map(InnerTube.SessionSnapshot::homeSessionIdentity)
                 .distinctUntilChanged()
                 .collect {
                     val selectedChip = _uiState.value.selectedChip
@@ -1158,6 +1161,23 @@ class HomeViewModel(
         val lastFmImageUrl: String? = null,
     )
 }
+
+internal data class HomeSessionIdentity(
+    val cookie: String?,
+    val visitorData: String?,
+    val dataSyncId: String?,
+    val authUser: String,
+    val useLoginForBrowse: Boolean,
+)
+
+internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentity =
+    HomeSessionIdentity(
+        cookie = cookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        authUser = authUser,
+        useLoginForBrowse = useLoginForBrowse,
+    )
 
 internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
 

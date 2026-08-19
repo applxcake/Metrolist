@@ -21,9 +21,11 @@ class AudioPlayer(
     private var decodeThread: Thread? = null
     private var renderThread: Thread? = null
     private var seekThread: Thread? = null
-    private val seekLock = Any()
+    private val seekLock = java.lang.Object()
     private var pendingSeek: Pair<Long, Long>? = null
     private var seekRequestVersion = 0L
+    private var completedSeekVersion = 0L
+    private var seekFailure: Throwable? = null
 
     @Volatile
     private var isRunning = false
@@ -98,6 +100,7 @@ class AudioPlayer(
         createDecoder: () -> AudioDecoder,
     ): Boolean {
         close()
+        frameQueue = LinkedBlockingQueue(15)
         playbackFailed.set(false)
         lastPrepareFailure = null
         failureSource = null
@@ -106,6 +109,9 @@ class AudioPlayer(
             decoder = d
             isPaused = startPaused
             isRunning = false
+            if (startPaused && ensureRenderer(d) == null) {
+                throw lastPrepareFailure ?: IllegalStateException("Audio renderer could not be prepared")
+            }
             true
         } catch (error: Exception) {
             runCatching { decoder?.close() }
@@ -139,8 +145,7 @@ class AudioPlayer(
         isRunning = true
         isPaused = false
         playbackWasRequested = true
-        val playbackQueue = LinkedBlockingQueue<ByteArray>(15)
-        frameQueue = playbackQueue
+        val playbackQueue = frameQueue
 
         // 1. Decoder Thread (Producer): decodes audio into buffer
         decodeThread =
@@ -159,7 +164,9 @@ class AudioPlayer(
                                 }
                                 if (isRunning && decoder === d) {
                                     d.readPCMFrame(videoFrameListener)
-                                } else null
+                                } else {
+                                    null
+                                }
                             },
                             writeFrame = { frame ->
                                 var pushed = false
@@ -254,72 +261,104 @@ class AudioPlayer(
     }
 
     fun seekTo(position: Long) {
-        val d = decoder ?: return
+        requestSeek(position)
+    }
+
+    fun seekToAwait(
+        position: Long,
+        timeoutMs: Long,
+    ): Boolean {
+        require(timeoutMs > 0L) { "Seek timeout must be positive" }
+        val requestVersion = requestSeek(position)
+        if (requestVersion <= 0L) return false
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        synchronized(seekLock) {
+            while (decoder != null && completedSeekVersion < requestVersion && seekFailure == null) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0L) return false
+                seekLock.wait(TimeUnit.NANOSECONDS.toMillis(remaining).coerceAtLeast(1L))
+            }
+            return completedSeekVersion >= requestVersion && seekFailure == null
+        }
+    }
+
+    private fun requestSeek(position: Long): Long {
+        val d = decoder ?: return -1L
         val r = renderer
         val playbackQueue = frameQueue
         val dur = getDuration()
+        var requestVersion = -1L
         if (dur == 0L || position <= dur) {
             synchronized(seekLock) {
-                val requestVersion = ++seekRequestVersion
+                requestVersion = ++seekRequestVersion
+                seekFailure = null
                 d.updatePlaybackSeekTarget(position)
                 pendingSeek = position to requestVersion
-                if (seekThread?.isAlive == true) return
-                isSeeking = true
-                seekThread =
-                    Thread {
-                        try {
-                            while (!Thread.currentThread().isInterrupted) {
-                                var shouldExit = false
-                                val request =
+                if (seekThread?.isAlive != true) {
+                    isSeeking = true
+                    seekThread =
+                        Thread {
+                            try {
+                                while (!Thread.currentThread().isInterrupted) {
+                                    var shouldExit = false
+                                    val request =
+                                        synchronized(seekLock) {
+                                            pendingSeek.also { pendingSeek = null }
+                                                ?: run {
+                                                    seekThread = null
+                                                    isSeeking = false
+                                                    shouldExit = true
+                                                    0L to 0L
+                                                }
+                                        }
+                                    if (shouldExit) return@Thread
+                                    val (target, requestVersion) = request
+                                    if (decoder !== d) return@Thread
+                                    playbackQueue.clear()
+                                    r?.flush()
+                                    d.seekTo(target, managePlaybackPosition = false)
+                                    if (decoder !== d) return@Thread
+                                    playbackQueue.clear()
+                                    r?.flush()
                                     synchronized(seekLock) {
-                                        pendingSeek.also { pendingSeek = null }
-                                            ?: run {
-                                                seekThread = null
-                                                isSeeking = false
-                                                shouldExit = true
-                                                0L to 0L
-                                            }
+                                        if (seekRequestVersion == requestVersion && decoder === d) {
+                                            d.finishPlaybackSeek()
+                                            completedSeekVersion = requestVersion
+                                            seekLock.notifyAll()
+                                        }
                                     }
-                                if (shouldExit) return@Thread
-                                val (target, requestVersion) = request
-                                if (decoder !== d) return@Thread
-                                playbackQueue.clear()
-                                r?.flush()
-                                d.seekTo(target, managePlaybackPosition = false)
-                                if (decoder !== d) return@Thread
-                                playbackQueue.clear()
-                                r?.flush()
+                                }
+                            } catch (_: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                            } catch (error: Exception) {
+                                if (decoder === d && isRunning) {
+                                    val streamFailure = d.streamFailure
+                                    reportPlaybackFailure(
+                                        streamFailure ?: error,
+                                        if (streamFailure != null) AudioPlayerFailureSource.STREAM else AudioPlayerFailureSource.DECODER,
+                                    )
+                                }
                                 synchronized(seekLock) {
-                                    if (seekRequestVersion == requestVersion && decoder === d) {
-                                        d.finishPlaybackSeek()
+                                    if (decoder === d) seekFailure = error
+                                    seekLock.notifyAll()
+                                }
+                            } finally {
+                                synchronized(seekLock) {
+                                    if (seekThread === Thread.currentThread()) {
+                                        seekThread = null
+                                        isSeeking = false
                                     }
                                 }
                             }
-                        } catch (_: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                        } catch (error: Exception) {
-                            if (decoder === d && isRunning) {
-                                val streamFailure = d.streamFailure
-                                reportPlaybackFailure(
-                                    streamFailure ?: error,
-                                    if (streamFailure != null) AudioPlayerFailureSource.STREAM else AudioPlayerFailureSource.DECODER,
-                                )
-                            }
-                        } finally {
-                            synchronized(seekLock) {
-                                if (seekThread === Thread.currentThread()) {
-                                    seekThread = null
-                                    isSeeking = false
-                                }
-                            }
+                        }.apply {
+                            name = "AudioSeek-Thread"
+                            isDaemon = true
+                            start()
                         }
-                    }.apply {
-                        name = "AudioSeek-Thread"
-                        isDaemon = true
-                        start()
-                    }
+                }
             }
         }
+        return requestVersion
     }
 
     fun setVolume(volume: Float) {
@@ -338,14 +377,44 @@ class AudioPlayer(
     fun getDuration(): Long = decoder?.duration ?: 0L
 
     fun getCurrentPosition(): Long {
-        val rawPos = decoder?.getCurrentPosition() ?: 0L
-        val bufferedMs = frameQueue.size * 20L
+        val currentDecoder = decoder ?: return 0L
+        val rawPos = currentDecoder.getCurrentPosition()
+        val bytesPerSecond = currentDecoder.sampleRate.toLong() * currentDecoder.audioChannels * PCM_BYTES_PER_SAMPLE
+        val bufferedMs =
+            if (bytesPerSecond > 0L) {
+                frameQueue.sumOf(ByteArray::size) * 1_000L / bytesPerSecond
+            } else {
+                0L
+            }
         return (rawPos - bufferedMs).coerceAtLeast(0L)
+    }
+
+    internal fun prebuffer(frameCount: Int = DEFAULT_PREBUFFER_FRAMES): Boolean {
+        require(frameCount > 0) { "Prebuffer frame count must be positive" }
+        val currentDecoder = decoder ?: return false
+        if (isRunning || decodeThread?.isAlive == true || renderThread?.isAlive == true) return false
+        return try {
+            repeat(frameCount) {
+                val frame = currentDecoder.readPCMFrame(null) ?: return frameQueue.isNotEmpty()
+                frameQueue.put(frame)
+            }
+            true
+        } catch (error: Exception) {
+            lastPrepareFailure = error
+            false
+        }
     }
 
     fun isPlaying(): Boolean = isRunning && !isPaused && (renderer?.isPlaying() ?: false)
 
+    internal fun reportPlaybackStall(error: Throwable) {
+        reportPlaybackFailure(error, AudioPlayerFailureSource.STREAM)
+    }
+
     internal val shouldResumeAfterFailure: Boolean
+        get() = playbackWasRequested
+
+    internal val wantsPlayback: Boolean
         get() = playbackWasRequested
 
     internal val isPrepared: Boolean
@@ -407,6 +476,8 @@ class AudioPlayer(
         synchronized(seekLock) {
             if (seekThread === activeSeek) seekThread = null
             isSeeking = false
+            seekFailure = null
+            seekLock.notifyAll()
         }
     }
 
@@ -421,6 +492,9 @@ class AudioPlayer(
         }
     }
 }
+
+private const val DEFAULT_PREBUFFER_FRAMES = 3
+private const val PCM_BYTES_PER_SAMPLE = 2
 
 internal inline fun playDecodedFrames(
     isRunning: () -> Boolean,

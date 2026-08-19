@@ -4,6 +4,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 
 data class ContentHints(
     val isExplicit: Boolean? = null,
@@ -59,6 +60,10 @@ fun SongItem.toContentHints(): ContentHints {
         isUploaded = isUploaded,
         isLocal = isLocal,
         endpointParams = endpointParams,
+        playbackClientOverrideId =
+            Settings.shared.devtoolsPlaybackClient
+                .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID }
+                ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
         wantVideo = isVideoSong || liveHint == true,
         videoQuality = Settings.shared.musicVideoQuality,
         sourceSong = this,

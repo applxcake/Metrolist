@@ -110,59 +110,83 @@ object PlaybackClientCatalog {
                         "age-restricted media were rejected.",
             ),
             manifest(
+                id = "VISIONOS_0_1",
+                client = YouTubeClient.VISIONOS_0_1,
+                displayName = "visionOS 0.1",
+                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
+                transports = setOf(PlaybackTransport.DIRECT),
+                content = normalSongsOnlyContent(),
+                benchmarkContent =
+                    normalSongsOnlyContent().copy(
+                        explicit = CapabilitySupport.LIMITED,
+                    ),
+                priority = 100,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
+                notes =
+                    "Anonymous playback passed both normal samples with 90-second playback, bidirectional " +
+                        "seeks, and complete telemetry. Explicit results were inconsistent, so " +
+                        "automatic selection remains normal-only.",
+            ),
+            manifest(
                 id = "ANDROID_VR_1_65_10",
                 client = YouTubeClient.ANDROID_VR_1_65_10,
                 displayName = "Android VR 1.65.10",
                 lifecycle = ClientLifecycle.STABLE,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
                 content = vrContent(),
-                priority = 90,
+                benchmarkContent = globallyUnusableContent(),
+                priority = 40,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
-                    "Passed normal playback with backward and forward seeks; made-for-kids and age-restricted " +
-                        "media were rejected. Selective Android PO-token enforcement has been observed since July 2026.",
+                    "A live anonymous visitor request resolved, but every audio itag reached a CDN 403 after " +
+                        "1 MiB. Kept for explicit benchmark probing only.",
             ),
             manifest(
                 id = "ANDROID_VR_1_43_32",
                 client = YouTubeClient.ANDROID_VR_1_43_32,
                 displayName = "Android VR 1.43.32",
                 lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = vrContent(),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 82,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "Passed normal playback with backward and forward seeks; made-for-kids and age-restricted " +
-                        "media were rejected. Legacy fallback retained because its format behaviour differs from 1.65.",
+                    "Player requests resolve, but sustained media reaches the same later-range authorization " +
+                        "boundary as other Android VR profiles. Retained for benchmark comparison only.",
             ),
             manifest(
                 id = "ANDROID_VR_NO_AUTH",
                 client = YouTubeClient.ANDROID_VR_NO_AUTH,
                 displayName = "Android VR 1.61.48 (minimal)",
                 lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
                 content = restrictedFallbackVrContent(),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 60,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
-                notes = "Passed normal playback with backward and forward seeks; other benchmark content was rejected.",
+                notes =
+                    "Player requests resolve, but sustained media reaches a later-range authorization boundary. " +
+                        "Retained for benchmark comparison only.",
             ),
             manifest(
                 id = "ANDROID_VR_1_61_48",
                 client = YouTubeClient.ANDROID_VR_1_61_48,
                 displayName = "Android VR 1.61.48",
                 lifecycle = ClientLifecycle.DEPRECATED,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.DIRECT),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
                 content = restrictedFallbackVrContent(),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 64,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
-                notes = "Passed normal playback with backward and forward seeks; other benchmark content was rejected.",
+                notes =
+                    "Player requests resolve, but sustained media reaches a later-range authorization boundary. " +
+                        "Retained for benchmark comparison only.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -173,7 +197,7 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
-                authentication = AuthenticationPolicy.OPTIONAL,
+                authentication = AuthenticationPolicy.UNSUPPORTED,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
@@ -188,7 +212,7 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.TVHTML5_DOWNGRADED,
                 displayName = "TV HTML5 Downgraded",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 request =
@@ -203,11 +227,12 @@ object PlaybackClientCatalog {
                         kids = CapabilitySupport.SUPPORTED,
                         ageRestricted = CapabilitySupport.SUPPORTED,
                     ),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 70,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Passed normal, made-for-kids, and age-restricted playback with backward and forward seeks. " +
-                        "Requires the current player signature timestamp plus signature and n transforms.",
+                    "Matches the current yt-dlp profile but YouTube returned UNPLAYABLE in August 2026 probes. " +
+                        "Retained for explicit compatibility testing only.",
             ),
             manifest(
                 id = "WEB_REMIX",
@@ -262,11 +287,16 @@ object PlaybackClientCatalog {
                         live = CapabilitySupport.UNKNOWN,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
+                benchmarkContent =
+                    ClientContentCapabilities(
+                        explicit = CapabilitySupport.LIMITED,
+                        kids = CapabilitySupport.SUPPORTED,
+                    ),
                 priority = 42,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
-                    "Passed normal and made-for-kids playback with backward and forward seeks; age-restricted " +
-                        "media was rejected.",
+                    "The two-token HLS path passed both normal samples, both made-for-kids " +
+                        "samples, and one explicit sample with sustained playback and bidirectional seeks.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -294,7 +324,7 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.WEB_EMBEDDED_PLAYER,
                 displayName = "Web Embedded",
                 lifecycle = ClientLifecycle.STABLE,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 request =
@@ -312,11 +342,16 @@ object PlaybackClientCatalog {
                         live = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
+                benchmarkContent =
+                    ClientContentCapabilities(
+                        explicit = CapabilitySupport.UNSUPPORTED,
+                        kids = CapabilitySupport.SUPPORTED,
+                    ),
                 priority = 65,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
-                    "Normal and made-for-kids playback passed with backward and forward seeks after fetching " +
-                        "per-video encryptedHostFlags; age-restricted media was rejected.",
+                    "Normal and made-for-kids playback passed sustained playback and both seek directions after " +
+                        "fetching per-video encryptedHostFlags; age-restricted media was rejected.",
             ),
             /*
              * Disabled after the normal case timed out and the other two cases failed to resolve.
@@ -339,15 +374,16 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.ANDROID_VR_SABR,
                 displayName = "Android VR 1.65.10 (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.AUTOMATIC,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
                 transports = setOf(PlaybackTransport.SABR),
-                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsOptional),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = normalSongsOnlyContent(),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 68,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Passed normal playback with backward and forward seeks; made-for-kids and age-restricted " +
-                        "media were rejected.",
+                    "SABR reaches the one-minute attestation boundary without a DroidGuard GVS token; " +
+                        "made-for-kids and age-restricted media are rejected.",
             ),
             /*
              * Disabled after all three cases hit SABR attestation errors and fell back to another profile.
@@ -385,18 +421,23 @@ object PlaybackClientCatalog {
                         ageRestricted = CapabilitySupport.SUPPORTED,
                         uploads = CapabilitySupport.SUPPORTED,
                     ),
+                benchmarkContent =
+                    ClientContentCapabilities(
+                        explicit = CapabilitySupport.SUPPORTED,
+                        kids = CapabilitySupport.SUPPORTED,
+                    ),
                 priority = 52,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "Passed normal, made-for-kids, and age-restricted playback with backward and forward seeks " +
-                        "without a PO token.",
+                    "Passed normal, explicit, made-for-kids, and age-restricted playback with backward and " +
+                        "forward seeks without a PO token.",
             ),
             manifest(
                 id = "WEB_SABR",
                 client = YouTubeClient.WEB_SABR,
                 displayName = "Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -405,8 +446,8 @@ object PlaybackClientCatalog {
                 priority = 44,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
-                        "because playback without compatible attestation stops after about one minute.",
+                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
+                        "with backward and forward seeks.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_SABR",
@@ -424,11 +465,12 @@ object PlaybackClientCatalog {
                         ageRestricted = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
+                benchmarkContent = globallyUnusableContent(),
                 priority = 36,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "Page-bound player and GVS tokens passed normal and made-for-kids playback. Probe-only because " +
-                        "playback requires compatible attestation; explicit media is unsupported.",
+                    "The current server rejected normal, explicit, and made-for-kids probes during the " +
+                        "2026-08-19 assertion matrix. Retained only for controlled benchmarking.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -486,8 +528,8 @@ object PlaybackClientCatalog {
                 id = "MWEB_SABR",
                 client = YouTubeClient.MWEB_SABR,
                 displayName = "Mobile Web (SABR)",
-                lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -496,15 +538,15 @@ object PlaybackClientCatalog {
                 priority = 32,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
-                        "because playback without compatible attestation stops after about one minute.",
+                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
+                        "with backward and forward seeks.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",
                 client = YouTubeClient.WEB_SAFARI_SABR,
                 displayName = "Web Safari (SABR)",
-                lifecycle = ClientLifecycle.CANARY,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                lifecycle = ClientLifecycle.EXPERIMENTAL,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
@@ -513,8 +555,8 @@ object PlaybackClientCatalog {
                 priority = 28,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. Probe-only " +
-                        "because playback without compatible attestation stops after about one minute.",
+                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
+                        "with backward and forward seeks.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -613,6 +655,169 @@ object PlaybackClientCatalog {
                     "Made-for-kids playback passed 70 seconds plus backward and forward seeks; normal and " +
                         "age-restricted playback are unavailable.",
             ),
+            manifest(
+                id = "TVHTML5",
+                client = YouTubeClient.TVHTML5,
+                displayName = "TV HTML5",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                authentication = AuthenticationPolicy.OPTIONAL,
+                transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
+                request = webRequest,
+                content = normalWebContent,
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
+                notes = "Previous probes returned no direct or HLS audio; retained for benchmark regression checks.",
+            ),
+            manifest(
+                id = "WEB_SAFARI",
+                client = YouTubeClient.WEB_SAFARI,
+                displayName = "Web Safari",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                authentication = AuthenticationPolicy.OPTIONAL,
+                transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
+                request = webRequest,
+                content = globallyUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
+                notes = "Previous responses exposed SABR-only media; retained to detect direct-stream regressions.",
+            ),
+            manifest(
+                id = "VISIONOS_SABR",
+                client = YouTubeClient.VISIONOS_SABR,
+                displayName = "visionOS 1.02 (SABR)",
+                lifecycle = ClientLifecycle.UNRELEASED,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.SABR),
+                content = normalSongsOnlyContent(),
+                benchmarkContent = globallyUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
+                notes = "Previous normal playback stalled and restricted content was rejected; benchmark-only.",
+            ),
+            manifest(
+                id = "TVHTML5_SABR",
+                client = YouTubeClient.TVHTML5_SABR,
+                displayName = "TV HTML5 (SABR)",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                authentication = AuthenticationPolicy.OPTIONAL,
+                transports = setOf(PlaybackTransport.SABR),
+                poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
+                request = webRequest,
+                content = normalWebContent,
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
+                notes = "Previous probes hit SABR attestation failures; retained for benchmark regression checks.",
+            ),
+            manifest(
+                id = "ANDROID",
+                client = YouTubeClient.ANDROID,
+                displayName = "Android 21.26.364",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
+                content = nativeDirectUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                notes = "Previous responses exposed SABR-only media and require unavailable DroidGuard attestation.",
+            ),
+            manifest(
+                id = "ANDROID_SABR",
+                client = YouTubeClient.ANDROID_SABR,
+                displayName = "Android 21.26.364 (SABR)",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.SABR),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
+                content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
+                priority = 0,
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
+                notes = "No DroidGuard-compatible token provider is available; retained for benchmark evidence.",
+            ),
+            manifest(
+                id = "IOS",
+                client = YouTubeClient.IOS,
+                displayName = "iOS 21.26.4",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
+                poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
+                content = nativeDirectUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
+                notes = "Previous responses exposed SABR-only media and require unavailable iOS attestation.",
+            ),
+            manifest(
+                id = "IOS_SABR",
+                client = YouTubeClient.IOS_SABR,
+                displayName = "iOS 21.26.4 (SABR)",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.SABR),
+                poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
+                content = ClientContentCapabilities(),
+                priority = 0,
+                evidence = setOf(SOURCE_YTDLP),
+                notes = "No iOS-compatible token provider is available; retained for benchmark evidence.",
+            ),
+            manifest(
+                id = "IPADOS",
+                client = YouTubeClient.IPADOS,
+                displayName = "iPadOS 17.7.10",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
+                poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
+                content = nativeDirectUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_METROLIST),
+                notes = "Previous responses exposed SABR-only media and require unavailable iOS attestation.",
+            ),
+            manifest(
+                id = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                client = YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+                displayName = "TV HTML5 Simply Embedded",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.DIRECT),
+                poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
+                request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false, embedded = true),
+                content = globallyUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_YOUTUBE_JS),
+                notes = "YouTube previously reported this application and device as unsupported.",
+            ),
+            manifest(
+                id = "ANDROID_MUSIC",
+                client = YouTubeClient.ANDROID_MUSIC,
+                displayName = "Android Music 5.34.51",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                transports = setOf(PlaybackTransport.DIRECT),
+                poTokens = ClientPoTokenCapabilities(player = androidPlayerRequired, gvs = androidGvsRequired),
+                content = globallyUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_YOUTUBE_JS),
+                notes = "Previous player requests returned HTTP 400 FAILED_PRECONDITION.",
+            ),
+            manifest(
+                id = "ANDROID_CREATOR",
+                client = YouTubeClient.ANDROID_CREATOR,
+                displayName = "Android Studio 25.03.101",
+                lifecycle = ClientLifecycle.BROKEN,
+                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                authentication = AuthenticationPolicy.REQUIRED,
+                transports = setOf(PlaybackTransport.DIRECT),
+                content = globallyUnusableContent(),
+                priority = 0,
+                evidence = setOf(SOURCE_YOUTUBE_JS),
+                notes = "Previous player requests returned HTTP 400 INVALID_ARGUMENT.",
+            ),
             /*
              * Disabled after every player request returned HTTP 400 FAILED_PRECONDITION.
              *
@@ -668,9 +873,23 @@ object PlaybackClientCatalog {
             .filter { it.selectionMode !in setOf(ClientSelectionMode.DISABLED, ClientSelectionMode.API_ONLY) }
             .map { PlaybackClientOption(it.id, it.displayName, it.client, it) }
 
+    val benchmarkOptions: List<PlaybackClientOption> =
+        manifests
+            .filter { it.selectionMode != ClientSelectionMode.API_ONLY }
+            .map { PlaybackClientOption(it.id, it.displayName, it.client, it) }
+
+    val devtoolsOverrideOptions: List<PlaybackClientOption> =
+        options.filter { it.manifest.selectionMode != ClientSelectionMode.PROBE_ONLY }
+
     val automaticManifests: List<PlaybackClientManifest> = manifests.filter(PlaybackClientManifest::isAutomatic)
 
     fun find(id: String): PlaybackClientOption? = options.firstOrNull { it.id == id }
+
+    fun findBenchmark(id: String): PlaybackClientOption? = benchmarkOptions.firstOrNull { it.id == id }
+
+    fun findDevtoolsOverride(id: String): PlaybackClientOption? = devtoolsOverrideOptions.firstOrNull { it.id == id }
+
+    fun isDevtoolsOverrideAllowed(id: String): Boolean = findDevtoolsOverride(id) != null
 
     fun findManifest(id: String): PlaybackClientManifest? = manifests.firstOrNull { it.id == id }
 
@@ -716,6 +935,7 @@ object PlaybackClientCatalog {
                 embedded = client.isEmbedded,
             ),
         content: ClientContentCapabilities,
+        benchmarkContent: ClientContentCapabilities? = null,
         priority: Int,
         evidence: Set<String>,
         notes: String? = null,
@@ -730,6 +950,7 @@ object PlaybackClientCatalog {
         poTokens = poTokens,
         request = request,
         content = content,
+        benchmarkContent = benchmarkContent ?: if (lifecycle == ClientLifecycle.BROKEN) globallyUnusableContent() else content,
         priority = priority,
         evidence = evidence,
         notes = notes,

@@ -20,7 +20,7 @@ data class PlaybackResource(
     val requireBoundedRange: Boolean = true,
     val useRangeChunks: Boolean = false,
     val rangeChunkSizeBytes: Long = 1_048_576L,
-    val playbackTrackingUrl: String? = null,
+    val playbackTracking: PlaybackTrackingData? = null,
     val streamDiagnostics: StreamDiagnostics? = null,
     val videoUrl: String? = null,
     val videoWidth: Int? = null,

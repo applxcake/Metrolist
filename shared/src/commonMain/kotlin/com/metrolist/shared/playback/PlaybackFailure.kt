@@ -16,4 +16,5 @@ data class PlaybackFailure(
     val resumePlayback: Boolean = true,
     val isMediaSourceFailure: Boolean = true,
     val shouldExcludePlaybackProfile: Boolean = false,
+    val category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(cause),
 )

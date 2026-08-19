@@ -177,6 +177,9 @@ sealed class Screen : NavKey {
     data object Devtools : Screen()
 
     @Serializable
+    data object PlaybackBenchmark : Screen()
+
+    @Serializable
     data object Fonts : Screen()
 
     @Serializable

@@ -1,11 +1,17 @@
 package com.metrolist.shared.youtube.strategy
 
+import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlin.math.min
 import kotlin.time.Clock
 
+@Serializable
 enum class ClientFailureKind {
     PLAYER_REQUEST,
     PLAYABILITY,
@@ -14,6 +20,7 @@ enum class ClientFailureKind {
     MEDIA_FAILURE,
 }
 
+@Serializable
 enum class ClientHealthContent {
     NORMAL,
     EXPLICIT,
@@ -23,6 +30,7 @@ enum class ClientHealthContent {
     UPLOAD,
 }
 
+@Serializable
 data class ClientHealthScope(
     val content: ClientHealthContent,
     val authenticated: Boolean,
@@ -49,6 +57,7 @@ data class ClientHealthScope(
     }
 }
 
+@Serializable
 data class ClientHealth(
     val successes: Int = 0,
     val failures: Int = 0,
@@ -60,18 +69,36 @@ data class ClientHealth(
 
 class ClientHealthTracker(
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val settings: Settings = Settings.shared,
+    private val accountFingerprint: () -> String =
+        { settings.dataSyncId + "|" + settings.accountName + "|" + settings.accountEmail },
+    private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
+    private val persistenceEnabled: Boolean = true,
 ) {
     private data class HealthKey(
         val clientId: String,
         val scope: ClientHealthScope?,
+        val account: String,
+        val network: String,
     )
 
-    private val state = MutableStateFlow<Map<HealthKey, ClientHealth>>(emptyMap())
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+    private val lock = Any()
+    private val state = MutableStateFlow(if (persistenceEnabled) load() else emptyMap())
+
+    private fun key(
+        clientId: String,
+        scope: ClientHealthScope?,
+    ): HealthKey = HealthKey(clientId, scope, sha1(accountFingerprint()).take(32), networkState().healthScope())
 
     fun health(
         clientId: String,
         scope: ClientHealthScope? = null,
-    ): ClientHealth = state.value[HealthKey(clientId, scope)] ?: ClientHealth()
+    ): ClientHealth = state.value[key(clientId, scope)] ?: ClientHealth()
 
     fun scoreAdjustment(
         clientId: String,
@@ -89,18 +116,23 @@ class ClientHealthTracker(
         clientId: String,
         scope: ClientHealthScope? = null,
     ) {
-        state.update { healthByClient ->
-            val key = HealthKey(clientId, scope)
-            val current = healthByClient[key] ?: ClientHealth()
-            healthByClient +
-                (
-                    key to
-                        current.copy(
-                            successes = current.successes + 1,
-                            consecutiveFailures = 0,
-                            cooldownUntilMs = null,
-                        )
-                )
+        synchronized(persistenceLock) {
+            synchronized(lock) {
+                val healthByClient = if (persistenceEnabled) load() else state.value
+                val key = key(clientId, scope)
+                val current = healthByClient[key] ?: ClientHealth()
+                state.value =
+                    (healthByClient - key) +
+                    (
+                        key to
+                            current.copy(
+                                successes = current.successes + 1,
+                                consecutiveFailures = 0,
+                                cooldownUntilMs = null,
+                            )
+                    )
+                if (persistenceEnabled) persistLocked()
+            }
         }
     }
 
@@ -110,27 +142,32 @@ class ClientHealthTracker(
         scope: ClientHealthScope? = null,
     ) {
         val timestamp = nowMs()
-        state.update { healthByClient ->
-            val key = HealthKey(clientId, scope)
-            val current = healthByClient[key] ?: ClientHealth()
-            val consecutive = current.consecutiveFailures + 1
-            val cooldownMs =
-                when {
-                    kind == ClientFailureKind.MEDIA_FORBIDDEN -> FORBIDDEN_COOLDOWN_MS
-                    consecutive >= FAILURES_BEFORE_COOLDOWN -> DEFAULT_COOLDOWN_MS
-                    else -> 0L
-                }
-            healthByClient +
-                (
-                    key to
-                        current.copy(
-                            failures = current.failures + 1,
-                            consecutiveFailures = consecutive,
-                            lastFailure = kind,
-                            lastFailureAtMs = timestamp,
-                            cooldownUntilMs = (timestamp + cooldownMs).takeIf { cooldownMs > 0L },
-                        )
-                )
+        synchronized(persistenceLock) {
+            synchronized(lock) {
+                val healthByClient = if (persistenceEnabled) load() else state.value
+                val key = key(clientId, scope)
+                val current = healthByClient[key] ?: ClientHealth()
+                val consecutive = current.consecutiveFailures + 1
+                val cooldownMs =
+                    when {
+                        kind == ClientFailureKind.MEDIA_FORBIDDEN -> FORBIDDEN_COOLDOWN_MS
+                        consecutive >= FAILURES_BEFORE_COOLDOWN -> DEFAULT_COOLDOWN_MS
+                        else -> 0L
+                    }
+                state.value =
+                    (healthByClient - key) +
+                    (
+                        key to
+                            current.copy(
+                                failures = current.failures + 1,
+                                consecutiveFailures = consecutive,
+                                lastFailure = kind,
+                                lastFailureAtMs = timestamp,
+                                cooldownUntilMs = (timestamp + cooldownMs).takeIf { cooldownMs > 0L },
+                            )
+                    )
+                if (persistenceEnabled) persistLocked()
+            }
         }
     }
 
@@ -162,16 +199,54 @@ class ClientHealthTracker(
         clientId: String? = null,
         scope: ClientHealthScope? = null,
     ) {
-        if (clientId == null) {
-            state.value = emptyMap()
-        } else if (scope == null) {
-            state.update { healthByClient -> healthByClient.filterKeys { it.clientId != clientId } }
-        } else {
-            state.update { it - HealthKey(clientId, scope) }
+        synchronized(persistenceLock) {
+            synchronized(lock) {
+                val persisted = if (persistenceEnabled) load() else state.value
+                state.value =
+                    if (clientId == null) {
+                        emptyMap()
+                    } else if (scope == null) {
+                        persisted.filterKeys { it.clientId != clientId }
+                    } else {
+                        persisted - key(clientId, scope)
+                    }
+                if (persistenceEnabled) persistLocked()
+            }
         }
     }
 
+    fun snapshot(): Map<String, ClientHealth> =
+        state.value
+            .filterKeys { it.account == sha1(accountFingerprint()).take(32) && it.network == networkState().healthScope() }
+            .mapKeys { (key, _) -> "${key.clientId}|${key.scope}" }
+
+    private fun load(): Map<HealthKey, ClientHealth> =
+        runCatching {
+            json
+                .decodeFromString<HealthSnapshot>(settings.playbackClientHealthJson)
+                .takeIf { it.schema == HEALTH_SCHEMA }
+                ?.entries
+                .orEmpty()
+                .takeLast(MAX_PERSISTED_ENTRIES)
+                .associate { HealthKey(it.clientId, it.scope, it.account, it.network) to it.health }
+        }.getOrDefault(emptyMap())
+
+    private fun persistLocked() {
+        settings.playbackClientHealthJson =
+            json.encodeToString(
+                HealthSnapshot(
+                    entries =
+                        state.value.entries.toList().takeLast(MAX_PERSISTED_ENTRIES).map { entry ->
+                            val key = entry.key
+                            PersistedHealth(key.clientId, key.scope, key.account, key.network, entry.value)
+                        },
+                ),
+            )
+    }
+
     private companion object {
+        val persistenceLock = Any()
+
         const val MAX_SUCCESS_BONUS_COUNT = 5
         const val SUCCESS_BONUS = 2
         const val MAX_CONSECUTIVE_FAILURES = 5
@@ -180,5 +255,24 @@ class ClientHealthTracker(
         const val FAILURES_BEFORE_COOLDOWN = 2
         const val DEFAULT_COOLDOWN_MS = 2 * 60 * 1000L
         const val FORBIDDEN_COOLDOWN_MS = 10 * 60 * 1000L
+        const val MAX_PERSISTED_ENTRIES = 128
+        const val HEALTH_SCHEMA = 1
     }
 }
+
+private fun PlaybackNetworkState.healthScope(): String = "$scope:${if (connected) "validated" else "offline"}"
+
+@Serializable
+private data class HealthSnapshot(
+    val schema: Int = 1,
+    val entries: List<PersistedHealth> = emptyList(),
+)
+
+@Serializable
+private data class PersistedHealth(
+    val clientId: String,
+    val scope: ClientHealthScope?,
+    val account: String,
+    val network: String,
+    val health: ClientHealth,
+)

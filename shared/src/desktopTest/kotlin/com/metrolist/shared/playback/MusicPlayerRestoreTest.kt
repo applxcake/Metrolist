@@ -31,7 +31,7 @@ class MusicPlayerRestoreTest {
 
                 assertEquals(QueuePlaybackRequest(1L, songs[1]), player.queuePlaybackRequests.first())
                 assertEquals(0L, player.currentPlaybackInstanceId)
-                assertNull(player.currentSong.value)
+                assertSame(songs[1], player.currentSong.value)
                 assertNull(player.currentPlaybackResource.value)
             } finally {
                 player.release()

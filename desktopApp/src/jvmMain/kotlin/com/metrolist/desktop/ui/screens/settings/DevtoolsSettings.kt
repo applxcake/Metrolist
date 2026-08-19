@@ -16,15 +16,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.devtools_playback_client_legend_access
+import com.metrolist.desktop.generated.resources.devtools_playback_client_legend_access_description
+import com.metrolist.desktop.generated.resources.devtools_playback_client_legend_content
+import com.metrolist.desktop.generated.resources.devtools_playback_client_legend_content_description
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
         storedClientId.takeIf {
-            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.find(it) != null
+            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.isDevtoolsOverrideAllowed(it)
         } ?: PlaybackClientCatalog.AUTOMATIC_ID
     var selectedClientId by remember {
         mutableStateOf(initialClientId)
@@ -43,16 +49,14 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                     description = "Use the normal playback fallback strategy",
                 ),
             ) +
-                PlaybackClientCatalog.options.map { option ->
+                PlaybackClientCatalog.devtoolsOverrideOptions.map { option ->
                     ClientRow(
                         id = option.id,
                         title = option.displayName,
                         description =
                             "${option.client.clientName} · ${option.client.clientVersion} · " +
                                 (if (option.client.useSabr) "SABR" else "Direct") +
-                                option.manifest.notes
-                                    ?.let { " · $it" }
-                                    .orEmpty(),
+                                "\n${option.manifest.compactCapabilitySummary}",
                     )
                 }
         }
@@ -83,6 +87,22 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.devtools_playback_client_legend_content)) },
+                            description = {
+                                Text(stringResource(Res.string.devtools_playback_client_legend_content_description))
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.devtools_playback_client_legend_access)) },
+                            description = {
+                                Text(stringResource(Res.string.devtools_playback_client_legend_access_description))
                             },
                             enabled = true,
                             onClick = null,

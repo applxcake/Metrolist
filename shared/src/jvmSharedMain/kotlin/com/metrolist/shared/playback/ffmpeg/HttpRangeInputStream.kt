@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -20,6 +21,7 @@ internal class HttpRangeInputStream(
     private val chunkSize: Int = DEFAULT_CHUNK_SIZE,
     private val startupRequestTimeoutMs: Long = DEFAULT_STARTUP_REQUEST_TIMEOUT_MS,
     private val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
+    private val onResponseStatus: (Int) -> Unit = {},
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
@@ -109,9 +111,10 @@ internal class HttpRangeInputStream(
                                 socketTimeoutMillis = timeoutMs
                             }
                         }
+                    onResponseStatus(response.status.value)
                     if (response.status.value != 206) {
                         response.bodyAsChannel().cancel(null)
-                        throw IOException("Direct media range returned HTTP ${response.status.value}")
+                        throw HttpMediaStatusException(response.status.value)
                     }
                     response.body<ByteArray>()
                 }
@@ -148,3 +151,8 @@ internal class HttpRangeInputStream(
         const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
     }
 }
+
+internal class HttpMediaStatusException(
+    override val playbackHttpStatusCode: Int,
+) : IOException("Direct media range returned HTTP $playbackHttpStatusCode"),
+    PlaybackHttpStatusCarrier

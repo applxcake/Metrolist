@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +70,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -1038,39 +1038,21 @@ private fun TopResultCard(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Blurred background
             if (mainItem.thumbnail != null) {
                 com.metrolist.shared.ui.components.images.AsyncImage(
                     url = mainItem.thumbnail,
                     modifier = Modifier
                         .matchParentSize()
-                        .blur(80.dp)
-                        .graphicsLayer(alpha = 0.55f),
+                        .blur(56.dp)
+                        .graphicsLayer(alpha = 0.38f),
                     contentScale = ContentScale.Crop,
                 )
-                // Refined Horizontal Gradient for Split Look
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
-                            Brush.horizontalGradient(
-                                0.4f to Color.Transparent,
-                                0.55f to MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-                                1.0f to MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                )
-                            )
-                        )
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.66f),
+                        ),
                 )
             }
 
@@ -1089,7 +1071,7 @@ private fun TopResultCard(
                             modifier = Modifier
                                 .weight(0.45f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onItemClick(mainItem) }
                                 .padding(24.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1276,7 +1258,10 @@ private fun TopResultCard(
                                 }
                             }
                             if (relatedItems.isNotEmpty()) {
-                                Spacer(Modifier.height(16.dp))
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                )
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1309,7 +1294,7 @@ private fun TopResultCard(
                                 Box(
                                     modifier = Modifier
                                         .size(if (isWide) 120.dp else 80.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1523,7 +1508,7 @@ private fun TopResultItem(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {

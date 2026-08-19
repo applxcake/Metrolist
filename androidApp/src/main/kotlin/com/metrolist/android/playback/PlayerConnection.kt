@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -64,8 +65,14 @@ class PlayerConnection(
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
 
+    private val _isPlaybackLoading = MutableStateFlow(false)
+    val isPlaybackLoading: StateFlow<Boolean> = _isPlaybackLoading.asStateFlow()
+
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
+    private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
+    val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
 
     private val _isVideoModeActive = MutableStateFlow(false)
     val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()
@@ -159,7 +166,13 @@ class PlayerConnection(
             service.isQueueLoading.collect { _isQueueLoading.value = it }
         }
         scope.launch {
+            service.isPlaybackLoading.collect { _isPlaybackLoading.value = it }
+        }
+        scope.launch {
             service.queueTitle.collect { _queueTitle.value = it }
+        }
+        scope.launch {
+            service.queueChips.collect { _queueChips.value = it }
         }
         scope.launch {
             player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
@@ -191,8 +204,9 @@ class PlayerConnection(
     }
 
     fun playSong(song: SongItem, url: String) {
+        Settings.shared.androidMiniPlayerVisible = true
         if (url.isBlank()) {
-            musicService?.playQueue(listOf(song), finite = false)
+            musicService?.playMix(song)
         } else {
             musicService?.player?.play(song, url)
         }
@@ -210,8 +224,9 @@ class PlayerConnection(
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
-        finite: Boolean = false,
+        finite: Boolean = true,
     ) {
+        Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite)
     }
 
@@ -270,7 +285,11 @@ class PlayerConnection(
     }
 
     fun startRadio(song: SongItem) {
-        // musicService?.startRadio(song) // TODO
+        musicService?.playMix(song)
+    }
+
+    fun selectQueueChip(chipId: String) {
+        musicService?.selectQueueChip(chipId)
     }
 
     fun addToQueue(song: SongItem, playNext: Boolean = false) {

@@ -13,10 +13,9 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
-import coil3.size.Dimension
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.utils.sizedArtworkUrl
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -27,7 +26,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor as OkHttpInterceptor
 
-private const val MaxRemoteArtworkBytes = 12L * 1024 * 1024
+private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
 
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
@@ -82,11 +81,7 @@ private object ArtworkSizingInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
-        val requestedSizePx =
-            listOf(chain.size.width, chain.size.height)
-                .mapNotNull { (it as? Dimension.Pixels)?.px }
-                .maxOrNull()
-        val sizedUrl = sizedArtworkUrl(url, requestedSizePx)
+        val sizedUrl = canonicalArtworkUrl(url)
         return if (sizedUrl == url) {
             chain.proceed()
         } else {
@@ -99,7 +94,7 @@ private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
     override fun intercept(chain: OkHttpInterceptor.Chain): okhttp3.Response {
         val response = chain.proceed(chain.request())
         val body = response.body
-        if (body.contentLength() > MaxRemoteArtworkBytes) {
+        if (body.contentLength() > MAX_REMOTE_ARTWORK_BYTES) {
             response.close()
             throw IOException("Remote artwork exceeds the response size limit")
         }
@@ -111,9 +106,9 @@ private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
                     sink: Buffer,
                     byteCount: Long,
                 ): Long {
-                    val read = super.read(sink, minOf(byteCount, MaxRemoteArtworkBytes + 1 - bytesRead))
+                    val read = super.read(sink, minOf(byteCount, MAX_REMOTE_ARTWORK_BYTES + 1 - bytesRead))
                     if (read > 0L) bytesRead += read
-                    if (bytesRead > MaxRemoteArtworkBytes) {
+                    if (bytesRead > MAX_REMOTE_ARTWORK_BYTES) {
                         response.close()
                         throw IOException("Remote artwork exceeds the response size limit")
                     }

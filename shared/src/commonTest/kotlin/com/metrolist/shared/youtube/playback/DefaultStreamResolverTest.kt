@@ -9,11 +9,13 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -227,6 +229,36 @@ class DefaultStreamResolverTest {
         }
     }
 
+    @Test
+    fun completedOldNetworkFlightCannotRepopulateCache() =
+        runBlocking {
+            var networkState = PlaybackNetworkState(scope = "network-a")
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(started = started, release = release, ignoreCancellation = true)
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = extractor,
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkState = { networkState },
+                )
+
+            val oldCaller = async { resolver.resolve("video") }
+            started.await()
+            networkState = PlaybackNetworkState(scope = "network-b")
+            resolver.invalidateNetworkScope(networkState)
+            networkState = PlaybackNetworkState(scope = "network-a")
+            resolver.invalidateNetworkScope(networkState)
+            release.complete(Unit)
+            assertFailsWith<CancellationException> { oldCaller.await() }
+            delay(25L)
+
+            resolver.resolve("video")
+
+            assertEquals(2, extractor.calls)
+            resolver.close()
+        }
+
     private class RecordingStreamExtractor : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
 
@@ -237,6 +269,7 @@ class DefaultStreamResolverTest {
             hints: ContentHints,
             excludedClients: Set<String>,
             audioQuality: AudioQuality,
+            clientPlaybackNonce: String,
         ): ExtractedStream? {
             lastExcludedClients = excludedClients
             return ExtractedStream(
@@ -267,6 +300,7 @@ class DefaultStreamResolverTest {
         private val failure: StreamResolveException? = null,
         private val onExtract: (() -> Unit)? = null,
         private val returnNullWhenExcluded: Boolean = false,
+        private val ignoreCancellation: Boolean = false,
     ) : StreamExtractor {
         var calls = 0
 
@@ -277,13 +311,18 @@ class DefaultStreamResolverTest {
             hints: ContentHints,
             excludedClients: Set<String>,
             audioQuality: AudioQuality,
+            clientPlaybackNonce: String,
         ): ExtractedStream? {
             calls++
             onExtract?.invoke()
             failure?.let { throw it }
             if (returnNullWhenExcluded && excludedClients.isNotEmpty()) return null
             started?.complete(Unit)
-            release?.await()
+            if (ignoreCancellation) {
+                withContext(NonCancellable) { release?.await() }
+            } else {
+                release?.await()
+            }
             if (delayMs > 0L) delay(delayMs)
             return ExtractedStream(
                 videoId = videoId,

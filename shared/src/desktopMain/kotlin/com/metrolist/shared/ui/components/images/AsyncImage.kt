@@ -22,6 +22,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import com.metrolist.shared.utils.canonicalArtworkUrl
 
 private const val CROSSFADE_DURATION_MS = 220
 
@@ -37,11 +38,12 @@ actual fun AsyncImage(
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
+    val canonicalUrl = remember(url) { url?.let(::canonicalArtworkUrl) }
     val request =
-        remember(url, context, sizeResolver) {
+        remember(canonicalUrl, context, sizeResolver) {
             ImageRequest
                 .Builder(context)
-                .data(url)
+                .data(canonicalUrl)
                 .size(sizeResolver)
                 .build()
         }
@@ -61,7 +63,7 @@ actual fun AsyncImage(
                 .then(sizeResolver)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        if (!url.isNullOrBlank() && !showImage) {
+        if (!canonicalUrl.isNullOrBlank() && !showImage) {
             ImageLoadingPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 animated = state !is AsyncImagePainter.State.Error,

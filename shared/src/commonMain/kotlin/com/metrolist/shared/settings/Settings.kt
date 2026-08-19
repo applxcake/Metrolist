@@ -18,6 +18,7 @@ import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
+import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.EnableMusicVideosKey
@@ -370,6 +371,7 @@ class Settings(
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
+    var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey.name, "")
 
     // --- Apple Music Artwork ---
     var enableAppleMusicArtwork by preference(false)
@@ -612,6 +614,7 @@ class Settings(
                 DevtoolsUnlockedKey.name,
                 DevtoolsPlaybackClientKey.name,
                 DevtoolsBenchmarkClientsKey.name,
+                "playbackClientHealthJson",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

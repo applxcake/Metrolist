@@ -4,11 +4,14 @@ import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -17,6 +20,7 @@ import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
+import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,13 +35,17 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalSabrApi::class)
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val playbackReporter = YouTubePlaybackReporter(scope, GlobalYouTubeRepository.instance)
 
     @Volatile
     var isCrossfading = false
@@ -47,6 +55,12 @@ actual class MusicPlayer actual constructor() {
     private var nextPlayer: AudioPlayer? = null
     private var primaryVideoId: String? = null
     private var nextVideoId: String? = null
+    private var nextPlaybackResource: PlaybackResource? = null
+    private var nextExpectedCurrentInstanceId = 0L
+    private var nextExpectedCurrentVideoId: String? = null
+    private var nextStartsPaused = false
+    private var nextGeneration = 0L
+    private var recoveryReportingFloor: RecoveryReportingFloor? = null
     private val playbackInstanceCounter = AtomicLong(0L)
     private val queuePlaybackRequestCounter = AtomicLong(0L)
 
@@ -137,8 +151,52 @@ actual class MusicPlayer actual constructor() {
 
         scope.launch {
             var lastPlaying = false
+            val progressWatchdog = PlaybackProgressWatchdog()
             while (isActive) {
-                val playing = audioPlayer.isPlaying()
+                var stalledPlayer: AudioPlayer? = null
+                var stalledPlaybackInstanceId = 0L
+                val (playing, position, duration) =
+                    synchronized(playerLock) {
+                        val playbackPlayer = audioPlayer
+                        val playing = playbackPlayer.isPlaying()
+                        val position = playbackPlayer.getCurrentPosition()
+                        reportingPositionForSample(currentPlaybackInstanceId, position)?.let { reportingPosition ->
+                            playbackReporter.onPlaybackSample(
+                                playbackInstanceId = currentPlaybackInstanceId,
+                                resource = currentPlaybackResource.value,
+                                positionMs = reportingPosition,
+                                isRendering = playing,
+                                wantsPlayback = playbackPlayer.wantsPlayback,
+                                playbackSpeed = _playbackSpeed.value,
+                            )
+                        }
+                        val duration = playbackPlayer.getDuration()
+                        if (
+                            progressWatchdog.observe(
+                                playbackInstanceId = currentPlaybackInstanceId,
+                                positionMs = position,
+                                durationMs = duration,
+                                isPlaying = playing,
+                                nowMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
+                            )
+                        ) {
+                            stalledPlayer = playbackPlayer
+                            stalledPlaybackInstanceId = currentPlaybackInstanceId
+                        }
+                        Triple(playing, position, duration)
+                    }
+                stalledPlayer?.let { playbackPlayer ->
+                    val resource = currentPlaybackResource.value
+                    PlaybackEventLog.warn(
+                        PlaybackEventKind.PLAYER,
+                        "Playback position stopped advancing; requesting bounded recovery.",
+                        videoId = resource?.videoId ?: _currentSong.value?.id,
+                        clientName = resource?.clientName,
+                        profileId = resource?.profileId,
+                        details = mapOf("playbackInstanceId" to stalledPlaybackInstanceId.toString()),
+                    )
+                    playbackPlayer.reportPlaybackStall(PlaybackProgressTimeoutException())
+                }
                 if (playing != lastPlaying) {
                     lastPlaying = playing
                     val resource = currentPlaybackResource.value
@@ -151,8 +209,13 @@ actual class MusicPlayer actual constructor() {
                     )
                 }
                 _isPlaying.value = playing
-                _currentPosition.value = audioPlayer.getCurrentPosition()
-                _duration.value = audioPlayer.getDuration()
+                _currentPosition.value = position
+                _duration.value = duration
+                if (duration > 0L) {
+                    queue.updateCurrentDuration((duration + 999L) / 1000L)?.let { updatedSong ->
+                        if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
+                    }
+                }
                 delay(50)
             }
         }
@@ -163,10 +226,9 @@ actual class MusicPlayer actual constructor() {
         url: String,
     ) {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(song.id)
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(song.id, resource = null)
         _loadError.value = null
         _loadFailure.value = null
-        _currentPlaybackResource.value = null
         _currentSong.value = song
         val prepared = playbackPlayer.loadFile(url)
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
@@ -181,12 +243,11 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ) {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId)
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource)
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
         _duration.value = 0L
-        _currentPlaybackResource.value = resource
         _currentSong.value = song
         PlaybackEventLog.info(
             PlaybackEventKind.PLAYER,
@@ -210,12 +271,11 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ): Boolean {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId)
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource)
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
         _duration.value = 0L
-        _currentPlaybackResource.value = resource
         _currentSong.value = song
         val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
@@ -237,32 +297,90 @@ actual class MusicPlayer actual constructor() {
         resumePlayback: Boolean,
         shouldCommit: () -> Boolean = { true },
         onPrepareFailure: (Throwable?) -> Unit = {},
+        recoveryPlaybackInstanceId: Long? = null,
     ): Boolean {
+        val preparedResource =
+            synchronized(playerLock) {
+                if (recoveryPlaybackInstanceId == null) {
+                    resource
+                } else {
+                    if (
+                        currentPlaybackInstanceId != recoveryPlaybackInstanceId ||
+                        primaryVideoId != resource.videoId
+                    ) {
+                        return false
+                    }
+                    currentPlaybackResource.value
+                        ?.playbackTracking
+                        ?.clientPlaybackNonce
+                        ?.let(resource::withClientPlaybackNonce)
+                        ?: resource
+                }
+            }
         val candidate =
             createAudioPlayer().also {
                 it.setVolume(currentVolume)
                 it.videoEnabled = videoEnabled
                 it.videoFrameListener = audioPlayer.videoFrameListener
             }
-        if (!candidate.prepareResource(resource, startPaused = true)) {
+        if (!candidate.prepareResource(preparedResource, startPaused = true)) {
             onPrepareFailure(candidate.prepareFailure)
             candidate.close()
             return false
         }
-        if (positionMs > 0L) candidate.seekTo(positionMs)
+        if (positionMs > 0L && !candidate.seekToAwait(positionMs, RECOVERY_SEEK_TIMEOUT_MS)) {
+            onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio seek did not become ready"))
+            candidate.close()
+            return false
+        }
+        if (!candidate.prebuffer()) {
+            onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio prebuffer did not become ready"))
+            candidate.close()
+            return false
+        }
         if (!shouldCommit()) {
             candidate.close()
             return false
         }
         cancelNext()
         var committed = false
+        var stoppedPlayback: Pair<Long, Long>? = null
         val previous =
             synchronized(playerLock) {
                 if (!shouldCommit()) return@synchronized null
+                if (
+                    recoveryPlaybackInstanceId != null &&
+                    (
+                        currentPlaybackInstanceId != recoveryPlaybackInstanceId ||
+                            primaryVideoId != preparedResource.videoId
+                    )
+                ) {
+                    return@synchronized null
+                }
                 val old = audioPlayer
+                if (recoveryPlaybackInstanceId == null) {
+                    stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to old.getCurrentPosition() }
+                }
                 audioPlayer = candidate
-                currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
-                primaryVideoId = resource.videoId
+                _currentPlaybackResource.value = preparedResource
+                val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+                currentPlaybackInstanceId = nextPlaybackInstanceId
+                primaryVideoId = preparedResource.videoId
+                if (recoveryPlaybackInstanceId != null) {
+                    recoveryReportingFloor =
+                        RecoveryReportingFloor(
+                            playbackInstanceId = nextPlaybackInstanceId,
+                            resumePositionMs = positionMs.coerceAtLeast(0L),
+                        )
+                    playbackReporter.onPlaybackRecovered(
+                        previousPlaybackInstanceId = recoveryPlaybackInstanceId,
+                        playbackInstanceId = nextPlaybackInstanceId,
+                        positionMs = positionMs,
+                        format = preparedResource.itag,
+                    )
+                } else {
+                    recoveryReportingFloor = null
+                }
                 committed = true
                 old
             }
@@ -271,11 +389,13 @@ actual class MusicPlayer actual constructor() {
             return false
         }
         previous?.close()
+        stoppedPlayback?.let { (instanceId, stoppedPositionMs) ->
+            playbackReporter.onPlaybackStopped(instanceId, stoppedPositionMs)
+        }
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = positionMs.coerceAtLeast(0L)
         _duration.value = candidate.getDuration()
-        _currentPlaybackResource.value = resource
         _currentSong.value = song
         if (resumePlayback) candidate.resume()
         return true
@@ -288,9 +408,18 @@ actual class MusicPlayer actual constructor() {
         resumePlayback: Boolean = true,
         shouldCommit: () -> Boolean = { true },
         onPrepareFailure: (Throwable?) -> Unit = {},
+        recoveryPlaybackInstanceId: Long? = null,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            playRecovered(song, resource, positionMs, resumePlayback, shouldCommit, onPrepareFailure)
+            playRecovered(
+                song = song,
+                resource = resource,
+                positionMs = positionMs,
+                resumePlayback = resumePlayback,
+                shouldCommit = shouldCommit,
+                onPrepareFailure = onPrepareFailure,
+                recoveryPlaybackInstanceId = recoveryPlaybackInstanceId,
+            )
         }
 
     actual fun pause() {
@@ -315,16 +444,28 @@ actual class MusicPlayer actual constructor() {
         audioPlayer.resume()
     }
 
-    actual fun stop() {
+    actual fun stop() = stopPlayback(replacementSong = null)
+
+    private fun stopPlayback(replacementSong: SongItem?) {
         cancelNext()
+        var stoppedPlayback: Pair<Long, Long>? = null
+        val stoppedPlayer: AudioPlayer
         synchronized(playerLock) {
+            stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
             primaryVideoId = null
             currentPlaybackInstanceId = 0L
-            audioPlayer.close()
+            recoveryReportingFloor = null
+            stoppedPlayer = audioPlayer
             _currentPlaybackResource.value = null
         }
-        _currentSong.value = null
+        stoppedPlayer.close()
+        _currentSong.value = replacementSong
+        _currentPosition.value = 0L
+        _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
+        stoppedPlayback?.let { (instanceId, positionMs) ->
+            playbackReporter.onPlaybackStopped(instanceId, positionMs)
+        }
     }
 
     actual fun seekTo(position: Long) {
@@ -335,7 +476,29 @@ actual class MusicPlayer actual constructor() {
             clientName = currentPlaybackResource.value?.clientName,
             profileId = currentPlaybackResource.value?.profileId,
         )
-        audioPlayer.seekTo(position)
+        val (playbackPlayer, playbackInstanceId) =
+            synchronized(playerLock) {
+                recoveryReportingFloor = null
+                audioPlayer to currentPlaybackInstanceId
+            }
+        playbackReporter.onSeek(
+            playbackInstanceId = playbackInstanceId,
+            fromPositionMs = playbackPlayer.getCurrentPosition(),
+            toPositionMs = position,
+            continuePlaying = playbackPlayer.wantsPlayback,
+        )
+        playbackPlayer.seekTo(position)
+    }
+
+    fun finishInterruptedPlayback(
+        playbackInstanceId: Long,
+        positionMs: Long,
+    ) {
+        synchronized(playerLock) {
+            if (currentPlaybackInstanceId == playbackInstanceId) {
+                playbackReporter.onPlaybackStopped(playbackInstanceId, positionMs)
+            }
+        }
     }
 
     actual fun setVolume(level: Int) {
@@ -359,7 +522,10 @@ actual class MusicPlayer actual constructor() {
         if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
     }
 
-    actual fun addToQueue(song: SongItem, playNext: Boolean) {
+    actual fun addToQueue(
+        song: SongItem,
+        playNext: Boolean,
+    ) {
         if (playNext) queue.playNext(song) else queue.addToQueue(song)
     }
 
@@ -396,7 +562,7 @@ actual class MusicPlayer actual constructor() {
                 requestId = queuePlaybackRequestCounter.incrementAndGet(),
                 song = song,
             )
-        stop()
+        stopPlayback(replacementSong = song)
         _queuePlaybackRequests.tryEmit(
             request,
         )
@@ -410,35 +576,117 @@ actual class MusicPlayer actual constructor() {
     actual fun getAudioSessionId(): Int = audioPlayer.getAudioSessionId()
 
     actual fun release() {
+        var releasedPlayer: AudioPlayer? = null
+        val playback =
+            synchronized(playerLock) {
+                val stopped = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
+                primaryVideoId = null
+                currentPlaybackInstanceId = 0L
+                recoveryReportingFloor = null
+                _currentPlaybackResource.value = null
+                releasedPlayer = audioPlayer
+                stopped
+            }
+        releasedPlayer?.close()
+        playback?.let { (instanceId, positionMs) -> playbackReporter.onPlaybackStopped(instanceId, positionMs) }
+        runBlocking {
+            withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
+                playbackReporter.awaitPendingPings()
+            }
+        }
         scope.cancel()
         cancelNext()
-        synchronized(playerLock) { audioPlayer.close() }
     }
 
-    fun prepareNextTrack(resource: PlaybackResource): Boolean {
-        cancelNext()
-        return try {
-            val player =
-                createAudioPlayer().also {
-                    it.videoEnabled = videoEnabled
-                    it.videoFrameListener = videoFrameListener
-                }
+    fun prepareNextTrack(
+        resource: PlaybackResource,
+        expectedCurrentPlaybackInstanceId: Long = currentPlaybackInstanceId,
+        expectedCurrentVideoId: String? = primaryVideoId,
+        startPaused: Boolean = false,
+    ): PlaybackPreloadToken? {
+        val preloadPlayer =
+            createAudioPlayer().also {
+                it.videoEnabled = videoEnabled
+                it.videoFrameListener = videoFrameListener
+            }
+        var previousPlayer: AudioPlayer? = null
+        val generation =
             synchronized(playerLock) {
-                nextPlayer = player
+                nextGeneration++
+                previousPlayer = nextPlayer
+                nextPlayer = preloadPlayer
                 nextVideoId = resource.videoId
+                nextPlaybackResource = resource
                 nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+                nextExpectedCurrentInstanceId = expectedCurrentPlaybackInstanceId
+                nextExpectedCurrentVideoId = expectedCurrentVideoId
+                nextStartsPaused = startPaused
+                reportedNextPlayerFailure = false
+                nextGeneration
+            }
+        previousPlayer?.close()
+        return try {
+            preloadPlayer.setVolume(0f)
+            val prepared =
+                if (startPaused) {
+                    preloadPlayer.prepareResource(resource, startPaused = true)
+                } else {
+                    preloadPlayer.loadResource(resource)
+                }
+            if (!prepared) {
+                discardPreparedNext(preloadPlayer, generation)
+                return null
+            }
+            if (startPaused && !preloadPlayer.prebuffer()) {
+                discardPreparedNext(preloadPlayer, generation)
+                return null
+            }
+            val token =
+                synchronized(playerLock) {
+                    if (
+                        nextPlayer !== preloadPlayer || nextGeneration != generation ||
+                        currentPlaybackInstanceId != expectedCurrentPlaybackInstanceId ||
+                        primaryVideoId != expectedCurrentVideoId
+                    ) {
+                        null
+                    } else {
+                        PlaybackPreloadToken(generation, nextPlaybackInstanceId, resource.videoId)
+                    }
+                }
+            if (token == null) discardPreparedNext(preloadPlayer, generation)
+            token
+        } catch (e: Exception) {
+            PlaybackEventLog.warn(
+                PlaybackEventKind.PLAYER,
+                "Next-track preparation failed.",
+                videoId = resource.videoId,
+                clientName = resource.clientName,
+                profileId = resource.profileId,
+                details = mapOf("failureType" to (e::class.simpleName ?: "unknown")),
+            )
+            discardPreparedNext(preloadPlayer, generation)
+            null
+        }
+    }
+
+    private fun discardPreparedNext(
+        player: AudioPlayer,
+        generation: Long,
+    ) {
+        synchronized(playerLock) {
+            if (nextPlayer === player && nextGeneration == generation) {
+                nextGeneration++
+                nextPlayer = null
+                nextVideoId = null
+                nextPlaybackResource = null
+                nextExpectedCurrentInstanceId = 0L
+                nextExpectedCurrentVideoId = null
+                nextStartsPaused = false
+                nextPlaybackInstanceId = 0L
                 reportedNextPlayerFailure = false
             }
-            if (!player.loadResource(resource)) {
-                cancelNext()
-                return false
-            }
-            player.setVolume(0f)
-            true
-        } catch (e: Exception) {
-            e.printStackTrace()
-            false
         }
+        player.close()
     }
 
     fun setNextVolume(level: Int) {
@@ -448,34 +696,82 @@ actual class MusicPlayer actual constructor() {
     val nextPlayerPosition: Long
         get() = nextPlayer?.getCurrentPosition() ?: 0L
 
-    fun swapToNext(resource: PlaybackResource? = null): Boolean {
+    fun swapToNext(
+        token: PlaybackPreloadToken,
+        resource: PlaybackResource? = null,
+    ): Boolean {
+        var stoppedPlayback: Pair<Long, Long>? = null
+        var previousPlayer: AudioPlayer? = null
+        var promotedPlayer: AudioPlayer? = null
+        var resumePromotedPlayer = false
         synchronized(playerLock) {
             val next = nextPlayer ?: return false
             if (next.hasFailed) return false
-            audioPlayer.close()
+            if (
+                token.generation != nextGeneration || token.playerInstanceId != nextPlaybackInstanceId ||
+                currentPlaybackInstanceId != nextExpectedCurrentInstanceId ||
+                primaryVideoId != nextExpectedCurrentVideoId || token.videoId != nextVideoId
+            ) {
+                return false
+            }
+            val activeResource = resource ?: nextPlaybackResource ?: return false
+            stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
+            previousPlayer = audioPlayer
             audioPlayer = next
+            promotedPlayer = next
+            resumePromotedPlayer = nextStartsPaused
+            _currentPlaybackResource.value = activeResource
             nextPlayer = null
             primaryVideoId = nextVideoId
             nextVideoId = null
+            nextPlaybackResource = null
+            nextExpectedCurrentInstanceId = 0L
+            nextExpectedCurrentVideoId = null
+            nextStartsPaused = false
             currentPlaybackInstanceId = nextPlaybackInstanceId
+            recoveryReportingFloor = null
             nextPlaybackInstanceId = 0L
             reportedNextPlayerFailure = false
         }
+        previousPlayer?.close()
         isCrossfading = false
-        if (resource != null) {
-            _currentPlaybackResource.value = resource
+        stoppedPlayback?.let { (instanceId, positionMs) ->
+            playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
+        promotedPlayer?.setVolume(currentVolume)
+        if (resumePromotedPlayer) promotedPlayer?.resume()
+        return true
+    }
+
+    fun swapToPreloadedQueueNext(
+        token: PlaybackPreloadToken,
+        resource: PlaybackResource,
+    ): Boolean {
+        val nextSong = queue.peekNext()?.takeIf { it.id == token.videoId } ?: return false
+        if (!swapToNext(token, resource)) return false
+        queue.next()
+        _currentSong.value = nextSong
+        _loadError.value = null
+        _loadFailure.value = null
         return true
     }
 
     fun cancelNext() {
-        synchronized(playerLock) {
-            nextPlayer?.close()
-            nextPlayer = null
-            nextVideoId = null
-            nextPlaybackInstanceId = 0L
-            reportedNextPlayerFailure = false
-        }
+        val cancelledPlayer =
+            synchronized(playerLock) {
+                val player = nextPlayer
+                nextGeneration++
+                nextPlayer = null
+                nextVideoId = null
+                nextPlaybackResource = null
+                nextExpectedCurrentInstanceId = 0L
+                nextExpectedCurrentVideoId = null
+                nextStartsPaused = false
+                nextPlaybackInstanceId = 0L
+                reportedNextPlayerFailure = false
+                player
+            }
+        cancelledPlayer?.close()
     }
 
     fun setCurrentSong(
@@ -492,16 +788,51 @@ actual class MusicPlayer actual constructor() {
         _currentPlaybackResource.value = resource
     }
 
+    fun invalidateActiveStreamForNetworkChange() {
+        val failure =
+            synchronized(playerLock) {
+                val song = _currentSong.value ?: return
+                val resource = _currentPlaybackResource.value ?: return
+                if (resource.videoId != song.id) return
+                PlaybackFailure(
+                    stage = "network_change",
+                    message = "Playback network changed",
+                    cause = PlaybackNetworkChangedException(),
+                    videoId = song.id,
+                    playbackInstanceId = currentPlaybackInstanceId,
+                    playbackPositionMs = audioPlayer.getCurrentPosition(),
+                    resumePlayback = audioPlayer.wantsPlayback,
+                    shouldExcludePlaybackProfile = false,
+                    category = PlaybackFailureCategory.NETWORK,
+                )
+            }
+        _streamFailure.tryEmit(failure)
+    }
+
     suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
-        val song = _currentSong.value ?: return false
-        val resource = _currentPlaybackResource.value ?: return false
+        val snapshot =
+            synchronized(playerLock) {
+                val song = _currentSong.value ?: return false
+                val resource = _currentPlaybackResource.value ?: return false
+                Triple(song, resource, currentPlaybackInstanceId)
+            }
+        val (song, resource, playbackInstanceId) = snapshot
         val resolver = GlobalYouTubeRepository.streamResolver ?: return false
-        
+
         return try {
             val hints = song.toContentHints().copy(wantVideo = wantVideo)
             val refreshed = resolver.refresh(resource.videoId, hints)
-            _currentPlaybackResource.value = refreshed
-            true
+            synchronized(playerLock) {
+                if (
+                    currentPlaybackInstanceId != playbackInstanceId ||
+                    _currentSong.value?.id != song.id ||
+                    _currentPlaybackResource.value !== resource
+                ) {
+                    return false
+                }
+                _currentPlaybackResource.value = refreshed
+                true
+            }
         } catch (_: Exception) {
             false
         }
@@ -521,6 +852,7 @@ actual class MusicPlayer actual constructor() {
                     videoId = videoId,
                     playbackInstanceId = playbackInstanceId,
                     shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
+                    category = PlaybackFailureClassifier.fromThrowable(cause),
                 ),
             )
             PlaybackEventLog.error(
@@ -567,6 +899,10 @@ actual class MusicPlayer actual constructor() {
                             }
                         }
                     if (completedPlaybackInstanceId != null) {
+                        playbackReporter.onPlaybackEnded(
+                            playbackInstanceId = completedPlaybackInstanceId,
+                            positionMs = completedPlayer.getCurrentPosition(),
+                        )
                         _onEOFPlaybackInstance.emit(completedPlaybackInstanceId)
                         _onEOF.emit(Unit)
                     }
@@ -599,6 +935,7 @@ actual class MusicPlayer actual constructor() {
                             }
                         }
                     if (failedPlayback != null) {
+                        playbackReporter.onPlaybackInterrupted(failedPlayback.second, failedPositionMs)
                         _streamError.emit("Audio stream failed")
                         _streamFailure.emit(
                             PlaybackFailure(
@@ -613,6 +950,25 @@ actual class MusicPlayer actual constructor() {
                                 resumePlayback = resumePlayback,
                                 isMediaSourceFailure = failedPlayer.failureSource != AudioPlayerFailureSource.RENDERER,
                                 shouldExcludePlaybackProfile = failedPlayer.failureSource == AudioPlayerFailureSource.STREAM,
+                                category =
+                                    when (failedPlayer.failureSource) {
+                                        AudioPlayerFailureSource.DECODER -> {
+                                            PlaybackFailureCategory.DECODER
+                                        }
+
+                                        AudioPlayerFailureSource.RENDERER -> {
+                                            PlaybackFailureCategory.RENDERER
+                                        }
+
+                                        AudioPlayerFailureSource.STREAM -> {
+                                            error.findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
+                                                ?: PlaybackFailureClassifier.fromThrowable(error)
+                                        }
+
+                                        null -> {
+                                            PlaybackFailureClassifier.fromThrowable(error)
+                                        }
+                                    },
                             ),
                         )
                         val resource = currentPlaybackResource.value
@@ -638,18 +994,48 @@ actual class MusicPlayer actual constructor() {
             },
         )
 
-    private fun replacePrimaryPlayer(videoId: String): Pair<AudioPlayer, Long> =
-        synchronized(playerLock) {
-            audioPlayer.close()
-            audioPlayer = createAudioPlayer().also {
-                it.setVolume(currentVolume)
-                it.videoEnabled = videoEnabled
-                it.videoFrameListener = videoFrameListener
+    private fun replacePrimaryPlayer(
+        videoId: String,
+        resource: PlaybackResource?,
+    ): Pair<AudioPlayer, Long> {
+        var stoppedPlayback: Pair<Long, Long>? = null
+        var previousPlayer: AudioPlayer? = null
+        val replacement =
+            synchronized(playerLock) {
+                stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
+                previousPlayer = audioPlayer
+                audioPlayer =
+                    createAudioPlayer().also {
+                        it.setVolume(currentVolume)
+                        it.videoEnabled = videoEnabled
+                        it.videoFrameListener = videoFrameListener
+                    }
+                _currentPlaybackResource.value = resource
+                currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
+                recoveryReportingFloor = null
+                primaryVideoId = videoId
+                audioPlayer to currentPlaybackInstanceId
             }
-            currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
-            primaryVideoId = videoId
-            audioPlayer to currentPlaybackInstanceId
+        previousPlayer?.close()
+        stoppedPlayback?.let { (instanceId, positionMs) ->
+            playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
+        return replacement
+    }
+
+    private fun reportingPositionForSample(
+        playbackInstanceId: Long,
+        positionMs: Long,
+    ): Long? {
+        val floor = recoveryReportingFloor ?: return positionMs
+        if (floor.playbackInstanceId != playbackInstanceId) {
+            recoveryReportingFloor = null
+            return positionMs
+        }
+        if (positionMs < floor.resumePositionMs) return null
+        recoveryReportingFloor = null
+        return positionMs
+    }
 
     private fun isCurrentPlayback(
         player: AudioPlayer,
@@ -677,7 +1063,7 @@ actual class MusicPlayer actual constructor() {
         } ?: prepareFile(resource.url, resource.headers, startPaused)
 
     private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
-        if (!useRangeChunks) return null
+        if (!requireBoundedRange && !useRangeChunks) return null
         val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
         return HttpRangeInputStream(
             httpClient = GlobalYouTube.client,
@@ -717,4 +1103,55 @@ actual class MusicPlayer actual constructor() {
             ?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)
             ?.toInt()
             ?: 1
+
+    private data class RecoveryReportingFloor(
+        val playbackInstanceId: Long,
+        val resumePositionMs: Long,
+    )
+
+    data class PlaybackPreloadToken(
+        val generation: Long,
+        val playerInstanceId: Long,
+        val videoId: String,
+    )
+
+    companion object {
+        private const val RELEASE_STATS_TIMEOUT_MS = 1_000L
+        private const val RECOVERY_SEEK_TIMEOUT_MS = 15_000L
+    }
+}
+
+internal class PlaybackProgressWatchdog(
+    private val timeoutMs: Long = 12_000L,
+    private val endToleranceMs: Long = 2_000L,
+) {
+    private var playbackInstanceId = 0L
+    private var positionMs = -1L
+    private var lastProgressAtMs = 0L
+    private var reported = false
+
+    fun observe(
+        playbackInstanceId: Long,
+        positionMs: Long,
+        durationMs: Long,
+        isPlaying: Boolean,
+        nowMs: Long,
+    ): Boolean {
+        if (
+            playbackInstanceId != this.playbackInstanceId ||
+            positionMs != this.positionMs ||
+            !isPlaying ||
+            durationMs <= 0L ||
+            durationMs - positionMs <= endToleranceMs
+        ) {
+            this.playbackInstanceId = playbackInstanceId
+            this.positionMs = positionMs
+            lastProgressAtMs = nowMs
+            reported = false
+            return false
+        }
+        if (reported || nowMs - lastProgressAtMs < timeoutMs) return false
+        reported = true
+        return true
+    }
 }

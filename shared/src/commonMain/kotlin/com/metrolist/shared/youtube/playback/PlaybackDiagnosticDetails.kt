@@ -190,6 +190,10 @@ fun SabrResponseDiagnostics.toPlaybackLogDetails(): Map<String, String> =
         put("backoffTimeMs", backoffTimeMs.toString())
         put("transientRetryCount", transientRetryCount.toString())
         put("noProgressRequestCount", noProgressRequestCount.toString())
+        httpStatus?.let { put("httpStatus", it.toString()) }
+        contentType?.let { put("contentType", it) }
+        failureCategory?.let { put("failureCategory", it) }
+        failureMessage?.let { put("failureMessage", it) }
         protectionStatus?.let {
             put("protectionStatus", it.toString())
             put("protectionMeaning", PlaybackErrorMessages.sabrProtectionStatus(it))

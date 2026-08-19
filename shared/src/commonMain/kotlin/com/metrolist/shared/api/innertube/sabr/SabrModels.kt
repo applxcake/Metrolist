@@ -1,5 +1,7 @@
 package com.metrolist.shared.api.innertube.sabr
 
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
+
 @RequiresOptIn(
     level = RequiresOptIn.Level.WARNING,
     message = "SABR support is experimental and the wire protocol can change without notice.",
@@ -162,6 +164,10 @@ data class SabrResponseDiagnostics(
     val noProgressRequestCount: Int = 0,
     val protectionStatus: Int? = null,
     val protectionMaxRetries: Int? = null,
+    val httpStatus: Int? = null,
+    val contentType: String? = null,
+    val failureCategory: String? = null,
+    val failureMessage: String? = null,
 )
 
 data class SabrContext(
@@ -254,7 +260,8 @@ fun sabrRecoveryAction(
 class SabrProtocolException(
     message: String,
     val kind: SabrFailureKind = SabrFailureKind.PROTOCOL,
-) : IllegalStateException(message)
+    override val playbackHttpStatusCode: Int? = null,
+) : IllegalStateException(message), PlaybackHttpStatusCarrier
 
 fun Throwable.findSabrProtocolException(): SabrProtocolException? {
     val visited = mutableSetOf<Throwable>()

@@ -259,7 +259,7 @@ class SabrAudioStreamTest {
                 }
 
             assertEquals(SabrFailureKind.ATTESTATION_REQUIRED, error.kind)
-            assertEquals(2, assertNotNull(diagnostics.single().protectionStatus))
+            assertEquals(2, assertNotNull(diagnostics.firstNotNullOfOrNull(SabrResponseDiagnostics::protectionStatus)))
         }
 
     @Test

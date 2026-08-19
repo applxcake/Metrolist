@@ -19,6 +19,7 @@ data class YouTubeClient(
     val deviceMake: String? = null,
     val deviceModel: String? = null,
     val androidSdkVersion: String? = null,
+    val platform: String? = null,
     val buildId: String? = null,
     val cronetVersion: String? = null,
     val packageName: String? = null,
@@ -32,6 +33,8 @@ data class YouTubeClient(
     val poTokenBinding: PoTokenBinding = PoTokenBinding.VIDEO_ID,
     val includeUserAgentInContext: Boolean = false,
     val useSabr: Boolean = false,
+    val useMusicPlayerEndpoint: Boolean = false,
+    val skipPlayerResponseValidation: Boolean = false,
 ) {
     fun toContext(
         locale: YouTubeLocale,
@@ -49,6 +52,7 @@ data class YouTubeClient(
                 deviceMake = deviceMake,
                 deviceModel = deviceModel,
                 androidSdkVersion = androidSdkVersion,
+                platform = platform,
                 gl = locale.gl,
                 hl = locale.hl,
                 visitorData = visitorData,
@@ -148,6 +152,27 @@ data class YouTubeClient(
                 friendlyName = "visionOS",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                useMusicPlayerEndpoint = true,
+            )
+
+        val VISIONOS_0_1 =
+            YouTubeClient(
+                clientName = "VISIONOS",
+                clientVersion = "0.1",
+                clientId = "101",
+                userAgent =
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 " +
+                        "(KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+                osName = "VISION_OS",
+                osVersion = "1.3",
+                deviceMake = "Apple",
+                deviceModel = "RealityDevice14,1",
+                platform = "MOBILE",
+                friendlyName = "visionOS 0.1",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                useMusicPlayerEndpoint = true,
+                skipPlayerResponseValidation = true,
             )
 
         /**
@@ -172,6 +197,7 @@ data class YouTubeClient(
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 includeUserAgentInContext = true,
+                useMusicPlayerEndpoint = true,
             )
 
         val ANDROID_VR_NO_AUTH =
@@ -186,6 +212,7 @@ data class YouTubeClient(
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 includeUserAgentInContext = true,
+                useMusicPlayerEndpoint = true,
             )
 
         /**
@@ -213,6 +240,7 @@ data class YouTubeClient(
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 includeUserAgentInContext = true,
+                useMusicPlayerEndpoint = true,
             )
 
         /**
@@ -241,11 +269,11 @@ data class YouTubeClient(
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 includeUserAgentInContext = true,
+                useMusicPlayerEndpoint = true,
             )
 
         /**
-         * Normal and kids content only. Requires a session/visitorData-bound PO token in the /player request;
-         * untokenized or videoId-tokenized requests return streams that fail after the first MiB.
+         * Web-cipher TV client. The player token is visitor-bound and the media token is video-bound.
          */
         val TVHTML5_SIMPLY =
             YouTubeClient(
@@ -257,6 +285,7 @@ data class YouTubeClient(
                 useWebPoTokens = true,
                 requirePoToken = true,
                 poTokenBinding = PoTokenBinding.VISITOR_DATA,
+                useMusicPlayerEndpoint = true,
             )
 
         val TVHTML5_SIMPLY_EMBEDDED_PLAYER =

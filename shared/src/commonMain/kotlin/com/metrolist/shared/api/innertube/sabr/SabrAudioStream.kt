@@ -37,8 +37,14 @@ class SabrAudioStream(
 ) {
     fun bytes(): Flow<ByteArray> = chunks().map { it.data }
 
-    fun chunks(): Flow<SabrChunk> =
-        flow {
+    fun chunks(): Flow<SabrChunk> {
+        var requestNumber = 0
+        var lastResponseStatus: Int? = null
+        var lastResponseContentType: String? = null
+        var lastResponseBytes = 0L
+        var lastRequestPlayerTimeMs = initialPlayerTimeMs
+        var lastObservedPlaybackPositionMs: Long? = null
+        return flow {
             PlaybackEventLog.info(
                 PlaybackEventKind.SABR,
                 buildString {
@@ -51,7 +57,6 @@ class SabrAudioStream(
                 details = bootstrap.toPlaybackLogDetails(),
             )
             var streamingUrl = requireAllowedSabrUrl(bootstrap.serverAbrStreamingUrl)
-            var requestNumber = 0
             var playerTimeMs = initialPlayerTimeMs.coerceIn(0L, (bootstrap.durationMs - 1L).coerceAtLeast(0L))
             var initialized = false
             var initialization: SabrFormatInitialization? = null
@@ -91,6 +96,8 @@ class SabrAudioStream(
                 val currentRequestNumber = requestNumber
                 val observedPlaybackPositionMs = playbackPositionMs?.invoke()?.coerceAtLeast(0L)
                 val requestPlayerTimeMs = playerTimeMs
+                lastRequestPlayerTimeMs = requestPlayerTimeMs
+                lastObservedPlaybackPositionMs = observedPlaybackPositionMs
                 val request =
                     SabrProtoCodec.encodeRequest(
                         bootstrap = bootstrap,
@@ -114,6 +121,9 @@ class SabrAudioStream(
                             }
                             setBody(request)
                         }.execute { response ->
+                            lastResponseStatus = response.status.value
+                            lastResponseContentType = response.headers[HttpHeaders.ContentType]
+                            lastResponseBytes = 0L
                             val channel = response.bodyAsChannel()
                             if (!response.status.isSuccess()) {
                                 val responseDetails =
@@ -158,6 +168,7 @@ class SabrAudioStream(
                                 throw SabrProtocolException(
                                     "SABR request failed with HTTP ${response.status.value}" +
                                         responseDetails.takeIf(String::isNotEmpty)?.let { " ($it)" }.orEmpty(),
+                                    playbackHttpStatusCode = response.status.value,
                                 )
                             }
                             val responseContentType = response.headers[HttpHeaders.ContentType].orEmpty()
@@ -326,6 +337,7 @@ class SabrAudioStream(
                                     if (count == -1) break
                                     if (count == 0) continue
                                     responseBytes += count
+                                    lastResponseBytes = responseBytes
                                     processor.feed(readBuffer.copyOf(count)).forEach { event -> processEvent(event) }
                                 }
                                 processor.finish()
@@ -346,22 +358,20 @@ class SabrAudioStream(
 
                             if (newSegments.isNotEmpty()) {
                                 requestsWithoutProgress = 0
-                                val existingRange = bufferedRanges.singleOrNull()
                                 val firstBufferedSegment = newSegments.first()
                                 val lastBufferedSegment = newSegments.last()
-                                val bufferedStartTimeMs = existingRange?.startTimeMs ?: firstBufferedSegment.header.startMs
-                                val bufferedStartSegmentIndex =
-                                    existingRange?.startSegmentIndex ?: firstBufferedSegment.header.sequenceNumber
                                 bufferedRanges =
                                     listOf(
                                         SabrBufferedRange(
                                             formatId = bootstrap.audioFormat,
-                                            startTimeMs = bufferedStartTimeMs,
-                                            durationMs = playerTimeMs - bufferedStartTimeMs,
-                                            startSegmentIndex = bufferedStartSegmentIndex,
+                                            startTimeMs = firstBufferedSegment.header.startMs,
+                                            durationMs = newSegments.sumOf { it.header.durationMs },
+                                            startSegmentIndex = firstBufferedSegment.header.sequenceNumber,
                                             endSegmentIndex = lastBufferedSegment.header.sequenceNumber,
                                         ),
                                     )
+                            } else {
+                                bufferedRanges = emptyList()
                             }
 
                             when {
@@ -469,6 +479,30 @@ class SabrAudioStream(
             )
         }.catch { error ->
             if (error is CancellationException) throw error
+            onResponse?.invoke(
+                SabrResponseDiagnostics(
+                    requestNumber = requestNumber,
+                    requestPlayerTimeMs = lastRequestPlayerTimeMs,
+                    observedPlaybackPositionMs = lastObservedPlaybackPositionMs,
+                    bufferedRanges = emptyList(),
+                    receivedSequences = emptyList(),
+                    receivedStartRanges = emptyList(),
+                    receivedContentLengths = emptyList(),
+                    initializationReceived = false,
+                    playbackCookieSize = 0,
+                    contextTypes = emptySet(),
+                    activeContextTypes = emptySet(),
+                    targetAudioReadaheadMs = 0L,
+                    minAudioReadaheadMs = 0L,
+                    maxTimeSinceLastRequestMs = 0L,
+                    backoffTimeMs = 0L,
+                    responseBytes = lastResponseBytes,
+                    httpStatus = lastResponseStatus,
+                    contentType = lastResponseContentType,
+                    failureCategory = error.findSabrProtocolException()?.kind?.name ?: error::class.simpleName,
+                    failureMessage = error.message,
+                ),
+            )
             PlaybackEventLog.error(
                 PlaybackEventKind.SABR,
                 "SABR stream failed. ${PlaybackErrorMessages.describe(error)}",
@@ -478,6 +512,7 @@ class SabrAudioStream(
             )
             throw error
         }
+    }
 
     private suspend fun awaitPlaybackProgress(
         previousPositionMs: Long,

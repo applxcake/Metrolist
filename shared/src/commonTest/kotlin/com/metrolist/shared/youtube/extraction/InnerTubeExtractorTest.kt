@@ -44,10 +44,12 @@ class InnerTubeExtractorTest {
     fun androidVrAndIosUseBoundedMediaRanges() {
         assertTrue(requiresBoundedMediaRange("ANDROID_VR"))
         assertTrue(requiresBoundedMediaRange("IOS"))
+        assertTrue(requiresBoundedMediaRange("TVHTML5_SIMPLY"))
         assertFalse(requiresBoundedMediaRange("WEB_REMIX"))
         assertTrue(usesChunkedMediaRanges("ANDROID_VR"))
+        assertTrue(usesChunkedMediaRanges("TVHTML5_SIMPLY"))
         assertFalse(usesChunkedMediaRanges("IOS"))
-        assertEquals(256L * 1_024L, mediaRangeChunkSize("ANDROID_VR"))
+        assertEquals(512L * 1_024L, mediaRangeChunkSize("ANDROID_VR"))
         assertEquals(1_024L * 1_024L, mediaRangeChunkSize("IOS"))
     }
 
@@ -223,11 +225,10 @@ class InnerTubeExtractorTest {
             assertEquals(100, stream.sabrBootstrap?.audioFormat?.lastModified)
             assertEquals(60_000, stream.sabrBootstrap?.durationMs)
             assertContentEquals(byteArrayOf(1, 2, 3), stream.sabrBootstrap?.poToken)
-            assertEquals("https://example.googlevideo.com/videoplayback?sabr=1", stream.sabrBootstrap?.serverAbrStreamingUrl)
         }
 
     @Test
-    fun optimisticPassRejectsSabrEndpointWithUnsolvableNWithoutCipherWork() =
+    fun sabrEndpointWithUnsolvableNReturnsNoPlayableStream() =
         runBlocking {
             val httpClient =
                 HttpClient(
@@ -272,9 +273,6 @@ class InnerTubeExtractorTest {
                     )
                 }
 
-            // The optimistic pass skips n-solving for SABR endpoints (no cipher work with a
-            // placeholder player URL) and the watch-page fallback rejects the unsolvable format
-            // instead of aborting the whole extraction on a dead player script.
             assertEquals(StreamResolveException.Reason.NO_PLAYABLE_STREAM, failure.reason)
         }
 

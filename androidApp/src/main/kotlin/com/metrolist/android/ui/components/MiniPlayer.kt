@@ -148,6 +148,7 @@ fun MiniPlayer(
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val effectiveArtworkUrl by playerConnection.effectiveArtworkUrl.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
+    val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
@@ -211,6 +212,7 @@ fun MiniPlayer(
             currentSong = song,
             effectiveArtworkUrl = effectiveArtworkUrl,
             isPlaying = isPlaying,
+            isPlaybackLoading = isPlaybackLoading,
             progress = progress,
             arcAlpha = arcAlpha,
             offsetXAnimatable = offsetXAnimatable,
@@ -412,6 +414,7 @@ internal fun MiniPlayerCard(
     currentSong: SongItem,
     effectiveArtworkUrl: String?,
     isPlaying: Boolean,
+    isPlaybackLoading: Boolean,
     progress: Float,
     arcAlpha: Float,
     offsetXAnimatable: Animatable<Float, *>,
@@ -587,6 +590,7 @@ internal fun MiniPlayerCard(
                 currentSong = currentSong,
                 artworkUrl = artworkUrl,
                 isPlaying = isPlaying,
+                isPlaybackLoading = isPlaybackLoading,
                 progress = progress,
                 arcAlpha = arcAlpha,
                 contentColor = contentColor,
@@ -628,6 +632,7 @@ private fun MiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
     isPlaying: Boolean,
+    isPlaybackLoading: Boolean,
     progress: Float,
     arcAlpha: Float,
     contentColor: Color,
@@ -645,6 +650,7 @@ private fun MiniPlayerContent(
             currentSong = currentSong,
             artworkUrl = artworkUrl,
             isPlaying = isPlaying,
+            isPlaybackLoading = isPlaybackLoading,
             progress = progress,
             arcAlpha = arcAlpha,
             contentColor = contentColor,
@@ -660,6 +666,7 @@ private fun MiniPlayerContent(
             currentSong = currentSong,
             artworkUrl = artworkUrl,
             isPlaying = isPlaying,
+            isPlaybackLoading = isPlaybackLoading,
             contentColor = contentColor,
             secondaryContentColor = secondaryContentColor,
             onTogglePlayPause = onTogglePlayPause,
@@ -675,6 +682,7 @@ private fun ModernMiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
     isPlaying: Boolean,
+    isPlaybackLoading: Boolean,
     progress: Float,
     arcAlpha: Float,
     contentColor: Color,
@@ -698,6 +706,7 @@ private fun ModernMiniPlayerContent(
     ) {
         PlayButtonWithProgress(
             isPlaying = isPlaying,
+            isLoading = isPlaybackLoading,
             progress = progress,
             thumbnailUrl = artworkUrl,
             videoPlayer = videoPlayer,
@@ -767,6 +776,7 @@ private fun VintageMiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
     isPlaying: Boolean,
+    isPlaybackLoading: Boolean,
     contentColor: Color,
     secondaryContentColor: Color,
     onTogglePlayPause: () -> Unit,
@@ -831,14 +841,19 @@ private fun VintageMiniPlayerContent(
         ) {
             IconButton(
                 onClick = onTogglePlayPause,
+                enabled = !isPlaybackLoading,
                 modifier = Modifier.testTag("mini_player_play"),
             ) {
-                Icon(
-                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                    modifier = Modifier.size(28.dp),
-                    tint = contentColor,
-                )
+                if (isPlaybackLoading) {
+                    ContainedLoadingIndicator(Modifier.size(32.dp))
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        modifier = Modifier.size(28.dp),
+                        tint = contentColor,
+                    )
+                }
             }
 
             IconButton(
@@ -864,6 +879,7 @@ private fun VintageMiniPlayerContent(
 @Composable
 private fun PlayButtonWithProgress(
     isPlaying: Boolean,
+    isLoading: Boolean,
     progress: Float,
     thumbnailUrl: String?,
     primaryColor: Color,
@@ -915,7 +931,7 @@ private fun PlayButtonWithProgress(
                     .clip(CircleShape)
                     .testTag("mini_player_play")
                     .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-                    .clickable(onClick = onClick),
+                    .clickable(enabled = !isLoading, onClick = onClick),
         ) {
             if (showVideo) {
                 MusicVideoSurface(
@@ -933,7 +949,12 @@ private fun PlayButtonWithProgress(
                 )
             }
 
-            if (!isPlaying) {
+            if (isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                )
+                ContainedLoadingIndicator(Modifier.size(32.dp))
+            } else if (!isPlaying) {
                 Box(
                     modifier =
                         Modifier

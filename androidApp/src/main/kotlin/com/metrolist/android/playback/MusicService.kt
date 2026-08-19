@@ -9,7 +9,6 @@ import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -35,11 +34,13 @@ import com.metrolist.android.R
 import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
+import com.metrolist.android.models.PersistRadioQueueChip
+import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
+import com.metrolist.android.ui.GlobalPlaybackStatusCoordinator
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
@@ -47,12 +48,22 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.selectRadioQueueChip
+import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackRecoveryAction
+import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -60,8 +71,10 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -81,22 +94,12 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.milliseconds
-
-@Serializable
-private data class QueuedYouTubeHistoryRequest(
-    val videoId: String,
-    val playbackTrackingUrl: String? = null,
-    val queuedAtMs: Long = System.currentTimeMillis(),
-    val attempts: Int = 0,
-)
+import java.util.concurrent.atomic.AtomicInteger
 
 @UnstableApi
 class MusicService : MediaLibraryService(), KoinComponent {
@@ -108,8 +111,10 @@ class MusicService : MediaLibraryService(), KoinComponent {
         const val ACTION_PREVIOUS = "action_previous"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
-        private const val MAX_STREAM_RECOVERY_ATTEMPTS = 2
-
+        private const val GAPLESS_PRELOAD_WINDOW_MS = 15_000L
+        private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
+        private const val MAX_HEALTHY_REQUEST_HISTORY = 64
+        private const val MAX_RADIO_CONTINUATION_PAGES = 10
         @Volatile
         var isRunning: Boolean = false
             private set
@@ -121,6 +126,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private val database: MusicDatabase by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private val playbackNetworkMonitor by lazy {
+        GlobalPlaybackNetworkMonitor(this) {
+            if (::player.isInitialized) player.invalidateActiveStreamForNetworkChange()
+        }
+    }
 
     lateinit var player: MusicPlayer
         private set
@@ -135,20 +145,38 @@ class MusicService : MediaLibraryService(), KoinComponent {
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
+    private val queueLoadingOperations = AtomicInteger()
+    private val _isPlaybackLoading = MutableStateFlow(false)
+    val isPlaybackLoading: StateFlow<Boolean> = _isPlaybackLoading.asStateFlow()
+    private val playbackLoadingOperations = AtomicInteger()
 
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
 
+    private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
+    val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
+
     private var recommendationSeedSongId: String? = null
-    private var recommendationPool: List<SongItem> = emptyList()
-    private var recommendationCursor = 0
+    private var radioQueueContinuation: String? = null
+    private var radioQueuePlaylistId: String? = null
+    private var radioQueueParams: String? = null
+    private var isRadioQueue = false
     private val queuedSongIds = linkedSetOf<String>()
+    private val queueSessionLock = Any()
     private var isFiniteQueue = false
+    private var recommendationRequestGeneration = 0L
+    private var recommendationBootstrapJob: Job? = null
+    private var endOfQueueRecoveryJob: Job? = null
+    private var nextTrackPreloadJob: Job? = null
+    private var nextTrackPreloadToken: MusicPlayer.PlaybackPreloadToken? = null
+    private var nextTrackPreloadResource: PlaybackResource? = null
+    private var nextTrackPreloadExpectedInstanceId = 0L
 
     @Volatile
     private var queueSessionId = 0L
     private var streamRecoveryVideoId: String? = null
-    private var streamRecoveryAttempts = 0
+    private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
+    private val healthyQueueRequestIds = linkedSetOf<Long>()
 
     private val persistenceJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -165,6 +193,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        playbackNetworkMonitor.start()
 
         setupNotificationChannel()
 
@@ -280,17 +309,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }, MoreExecutors.directExecutor())
     }
 
-    private var youtubeHistoryRegistrationJob: Job? = null
-    private var youtubeHistorySessionId = 0L
-    private var youtubeHistoryRegisteredSessionId = 0L
-    private var youtubeHistoryMediaId: String? = null
-
     private fun observePlaybackEvents() {
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
                 updateWidgetsSnapshot()
-                if (isPlaying) scheduleYouTubeHistoryRegistration(player.currentSong.value)
                 if (Settings.shared.enableDiscordIntegration) {
                     syncDiscordState()
                 }
@@ -300,11 +323,6 @@ class MusicService : MediaLibraryService(), KoinComponent {
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
                 updateWidgetsSnapshot()
-                if (song?.id != youtubeHistoryMediaId) {
-                    youtubeHistoryMediaId = song?.id
-                    youtubeHistorySessionId++
-                }
-                scheduleYouTubeHistoryRegistration(song)
                 if (song != null && Settings.shared.enableDiscordIntegration) {
                     syncDiscordState()
                 }
@@ -324,44 +342,60 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }
 
         serviceScope.launch {
-            player.onEOF.collect {
-                if (!isFiniteQueue) maybeLoadMore()
-                player.skipToNext()
+            player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
+                advanceQueueAfterCurrent(completedPlaybackInstanceId)
             }
         }
-    }
-
-    private fun scheduleYouTubeHistoryRegistration(song: SongItem?) {
-        youtubeHistoryRegistrationJob?.cancel()
-        val mediaId = song?.id ?: return
-        if (!player.isPlaying.value) return
-        if (!GlobalYouTubeRepository.instance.isHistorySyncEnabled()) return
-        if (Settings.shared.pauseListenHistory) return
-        if (youtubeHistoryRegisteredSessionId == youtubeHistorySessionId) return
-
-        val sessionId = youtubeHistorySessionId
-        val delayMs = (Settings.shared.historyDuration * 1000).toLong()
-        
-        youtubeHistoryRegistrationJob = serviceScope.launch {
-            delay(delayMs.milliseconds)
-            if (youtubeHistorySessionId != sessionId) return@launch
-            if (player.currentSong.value?.id != mediaId || !player.isPlaying.value) return@launch
-
-            withContext(Dispatchers.IO) {
-                try {
-                    val trackingUrl = GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(mediaId)
-                    if (trackingUrl != null) {
-                        GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
-                        youtubeHistoryRegisteredSessionId = sessionId
+        serviceScope.launch {
+            combine(
+                player.currentPosition,
+                player.duration,
+                player.currentMediaItemIndex,
+                player.songQueue,
+            ) { position, duration, currentIndex, queue ->
+                val nextSong = queue.getOrNull(currentIndex + 1)
+                NextTrackPreloadTrigger(
+                    currentPlaybackInstanceId = player.currentPlaybackInstanceId,
+                    nextVideoId = nextSong?.id,
+                    shouldPreload = duration > 0L && duration - position in 1L..GAPLESS_PRELOAD_WINDOW_MS,
+                )
+            }.distinctUntilChanged()
+                .collectLatest { trigger ->
+                    if (trigger.shouldPreload && trigger.nextVideoId != null) {
+                        scheduleNextTrackPreload(trigger)
+                    } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
+                        cancelNextTrackPreload()
                     }
-                } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Failed to register YouTube history")
+                }
+        }
+        serviceScope.launch {
+            combine(player.currentPosition, player.currentPlaybackResource, player.currentSong) { position, resource, song ->
+                Triple(position, resource, song)
+            }.collectLatest { (position, resource, song) ->
+                val requestId = player.latestQueuePlaybackRequestId
+                if (
+                    position >= HEALTHY_PLAYBACK_THRESHOLD_MS &&
+                    resource != null &&
+                    song != null &&
+                    requestId !in healthyQueueRequestIds
+                ) {
+                    healthyQueueRequestIds += requestId
+                    while (healthyQueueRequestIds.size > MAX_HEALTHY_REQUEST_HISTORY) {
+                        healthyQueueRequestIds.remove(healthyQueueRequestIds.first())
+                    }
+                    withContext(Dispatchers.IO) {
+                        streamResolver.reportPlaybackSuccess(
+                            profileId = resource.profileId,
+                            hints = song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible),
+                        )
+                    }
                 }
             }
         }
     }
 
     private suspend fun handleStreamFailure(failure: PlaybackFailure) {
+        cancelNextTrackPreload()
         Timber.tag(TAG).e("Playback failure: ${failure.message} in stage ${failure.stage}")
         val song = player.currentSong.value ?: return
         val videoId = failure.videoId ?: song.id
@@ -373,55 +407,75 @@ class MusicService : MediaLibraryService(), KoinComponent {
         ) {
             return
         }
-        if (!failure.isMediaSourceFailure) return
-        if (failure.sabrFailureKind == SabrFailureKind.ATTESTATION_REQUIRED) {
-            streamResolver.invalidateAttestation()
+        if (!failure.isMediaSourceFailure) {
+            player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
+            GlobalPlaybackStatusCoordinator.failed()
+            return
         }
 
         if (streamRecoveryVideoId != videoId) {
             streamRecoveryVideoId = videoId
-            streamRecoveryAttempts = 0
+            streamRecoveryBudget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
         }
 
         val hints = song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible)
         var failedResource = player.currentPlaybackResource.value
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
-        var shouldExcludeFailedResource = failure.shouldExcludePlaybackProfile
+        var failureCategory =
+            failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
+                ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
+        var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
+        GlobalPlaybackStatusCoordinator.recovering()
 
         while (
-            streamRecoveryAttempts < MAX_STREAM_RECOVERY_ATTEMPTS &&
+            budget.canStart(android.os.SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
             player.latestQueuePlaybackRequestId == queueRequestId &&
             player.currentSong.value?.id == videoId
         ) {
-            streamRecoveryAttempts++
-            if (lastFailure.findSabrProtocolException()?.kind == SabrFailureKind.ATTESTATION_REQUIRED) {
-                streamResolver.invalidateAttestation()
-            }
-            failedResource?.takeIf { shouldExcludeFailedResource }?.let { resource ->
+            val decision =
+                PlaybackRecoveryPolicy.decide(
+                    category = failureCategory,
+                    budget = budget,
+                    nowMs = android.os.SystemClock.elapsedRealtime(),
+                )
+            budget = decision.budget
+            if (decision.action == PlaybackRecoveryAction.NONE) break
+
+            failedResource
+                ?.takeIf {
+                    decision.action == PlaybackRecoveryAction.RETRY_CLIENT ||
+                        failureCategory == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                        failureCategory == PlaybackFailureCategory.SABR_PROTOCOL
+                }?.let { resource ->
                 streamResolver.reportPlaybackFailure(
                     videoId = videoId,
                     clientName = resource.clientName,
-                    responseCode = lastFailure.findHttpStatusCode(),
+                    responseCode = lastFailure.findPlaybackHttpStatusCode(),
                     profileId = resource.profileId,
                     hints = hints,
+                    category = failureCategory,
                 )
             }
 
-            val freshResource =
-                try {
-                    withContext(Dispatchers.IO) {
-                        streamResolver.refresh(videoId, hints, AudioQuality.AUTO)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    lastFailure = e
-                    Timber.tag(TAG).e(e, "Failed to refresh stream")
-                    break
-                }
+            val recoveryResource =
+                recoverPlaybackResource(
+                    action = decision.action,
+                    currentResource = failedResource,
+                    videoId = videoId,
+                    hints = hints,
+                    budget = budget,
+                )
+            budget = recoveryResource.budget
+            streamRecoveryBudget = budget
+            val freshResource = recoveryResource.resource
+            if (freshResource == null) {
+                lastFailure = recoveryResource.failure ?: lastFailure
+                break
+            }
 
             var prepareFailure: Throwable? = null
+            GlobalPlaybackStatusCoordinator.recovering()
             val recovered =
                 player.prepareAndPlay(
                     song = song,
@@ -434,12 +488,17 @@ class MusicService : MediaLibraryService(), KoinComponent {
                             player.currentSong.value?.id == videoId
                     },
                     onPrepareFailure = { prepareFailure = it },
+                    recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
-            if (recovered) return
+            if (recovered) {
+                streamRecoveryBudget = null
+                GlobalPlaybackStatusCoordinator.recovered()
+                return
+            }
 
             failedResource = freshResource
             lastFailure = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
-            shouldExcludeFailedResource = prepareFailure?.isMediaTransportFailure() == true
+            failureCategory = PlaybackFailureClassifier.fromThrowable(lastFailure)
         }
 
         if (
@@ -448,7 +507,45 @@ class MusicService : MediaLibraryService(), KoinComponent {
             player.currentSong.value?.id == videoId
         ) {
             Timber.tag(TAG).e(lastFailure, "Stream recovery exhausted")
-            player.skipToNext()
+            player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
+            streamRecoveryBudget = null
+            GlobalPlaybackStatusCoordinator.failed()
+            advanceQueueAfterCurrent()
+        }
+    }
+
+    private suspend fun recoverPlaybackResource(
+        action: PlaybackRecoveryAction,
+        currentResource: PlaybackResource?,
+        videoId: String,
+        hints: ContentHints,
+        budget: PlaybackRecoveryBudget,
+    ): RecoveryResourceResult {
+        if (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER) {
+            return RecoveryResourceResult(currentResource, budget)
+        }
+        if (budget.requestsRemaining <= 0) return RecoveryResourceResult(null, budget)
+
+        when (action) {
+            PlaybackRecoveryAction.REFRESH_TOKEN -> streamResolver.invalidateAttestation()
+            PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG -> streamResolver.refreshPlayerConfigAfterStreamRejection()
+            PlaybackRecoveryAction.INVALIDATE_NETWORK -> streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+            else -> Unit
+        }
+
+        val nextBudget = budget.consumeRequest()
+        GlobalPlaybackStatusCoordinator.refreshing()
+        return try {
+            val resource =
+                withContext(Dispatchers.IO) {
+                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO)
+                }
+            RecoveryResourceResult(resource, nextBudget)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to refresh stream")
+            RecoveryResourceResult(null, nextBudget, e)
         }
     }
 
@@ -456,13 +553,14 @@ class MusicService : MediaLibraryService(), KoinComponent {
         val sessionId = queueSessionId
         val hints = request.song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible)
         var errorReason: String? = null
+        var recoveryAttempted = false
         val started =
-            withQueueLoading {
+            withQueueLoading(isPlaybackLoading = true) {
                 val result = fetchPlaybackResource(request.song)
                 errorReason = result.errorReason
                 var resource = result.resource ?: return@withQueueLoading false
-
-                repeat(MAX_STREAM_RECOVERY_ATTEMPTS) { attempt ->
+                var budget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
+                while (budget.canStart(android.os.SystemClock.elapsedRealtime())) {
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
                     var prepareFailure: Throwable? = null
                     if (
@@ -477,41 +575,53 @@ class MusicService : MediaLibraryService(), KoinComponent {
                     }
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
 
-                    val transportFailure = prepareFailure
-                    if (transportFailure?.isMediaTransportFailure() == true) {
-                        if (
-                            transportFailure.findSabrProtocolException()?.kind ==
-                            SabrFailureKind.ATTESTATION_REQUIRED
-                        ) {
-                            streamResolver.invalidateAttestation()
-                        }
+                    val currentFailure = prepareFailure ?: IllegalStateException("Prepared stream could not start")
+                    recoveryAttempted = true
+                    val category = PlaybackFailureClassifier.fromThrowable(currentFailure)
+                    val decision =
+                        PlaybackRecoveryPolicy.decide(
+                            category = category,
+                            budget = budget,
+                            nowMs = android.os.SystemClock.elapsedRealtime(),
+                        )
+                    budget = decision.budget
+                    val action = decision.action
+                    if (action == PlaybackRecoveryAction.NONE) break
+
+                    if (
+                        currentFailure.isMediaTransportFailure() &&
+                        (category == PlaybackFailureCategory.CDN_FORBIDDEN || category == PlaybackFailureCategory.SABR_PROTOCOL)
+                    ) {
                         streamResolver.reportPlaybackFailure(
                             videoId = request.song.id,
                             clientName = resource.clientName,
-                            responseCode = transportFailure.findHttpStatusCode(),
+                            responseCode = currentFailure.findPlaybackHttpStatusCode(),
                             profileId = resource.profileId,
                             hints = hints,
+                            category = category,
                         )
                     }
-                    if (attempt + 1 < MAX_STREAM_RECOVERY_ATTEMPTS) {
-                        resource =
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    streamResolver.refresh(request.song.id, hints, AudioQuality.AUTO)
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                errorReason = e.message
-                                return@withQueueLoading false
-                            }
+                    val recovery =
+                        recoverPlaybackResource(
+                            action = action,
+                            currentResource = resource,
+                            videoId = request.song.id,
+                            hints = hints,
+                            budget = budget,
+                        )
+                    budget = recovery.budget
+                    resource = recovery.resource ?: run {
+                        errorReason = recovery.failure?.message
+                        return@withQueueLoading false
                     }
+                    GlobalPlaybackStatusCoordinator.recovering()
                 }
                 false
             }
 
         if (!isCurrentQueueRequest(sessionId, request)) return
         if (!started) {
+            if (recoveryAttempted) GlobalPlaybackStatusCoordinator.failed()
             showPlaybackErrorToast(
                 errorReason ?: getString(R.string.playback_unable_to_play_queued_track),
             )
@@ -519,8 +629,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }
 
         streamRecoveryVideoId = null
-        streamRecoveryAttempts = 0
-        if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationPool.isEmpty()) {
+        streamRecoveryBudget = null
+        if (recoveryAttempted) GlobalPlaybackStatusCoordinator.recovered()
+        if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
             bootstrapRecommendations(request.song.id)
         }
     }
@@ -532,21 +643,6 @@ class MusicService : MediaLibraryService(), KoinComponent {
         sessionId == queueSessionId &&
             player.latestQueuePlaybackRequestId == request.requestId &&
             player.songQueue.value.getOrNull(player.currentMediaItemIndex.value) === request.song
-
-    private fun Throwable.findHttpStatusCode(): Int? {
-        val visited = mutableSetOf<Throwable>()
-        var current: Throwable? = this
-        while (current != null && visited.add(current)) {
-            Regex("\\bHTTP (\\d{3})\\b")
-                .find(current.message.orEmpty())
-                ?.groupValues
-                ?.getOrNull(1)
-                ?.toIntOrNull()
-                ?.let { return it }
-            current = current.cause
-        }
-        return null
-    }
 
     private fun Throwable.isMediaTransportFailure(): Boolean {
         if (findSabrProtocolException() != null) return true
@@ -632,7 +728,19 @@ class MusicService : MediaLibraryService(), KoinComponent {
             playbackState = if (player.isPlaying.value) 3 else 1,
             repeatMode = 0,
             shuffleModeEnabled = false,
-            volume = 1.0f
+            volume = 1.0f,
+            queueTitle = _queueTitle.value,
+            radioQueueSeedSongId = recommendationSeedSongId,
+            radioQueueFinite = isFiniteQueue,
+            radioQueue = isRadioQueue,
+            queueSessionId = queueSessionId.takeIf { isRadioQueue },
+            radioQueueChips = _queueChips.value.map { chip ->
+                PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
+            },
+            radioQueueSelectedChipId = _queueChips.value.firstOrNull { it.isSelected }?.id,
+            radioQueueContinuation = radioQueueContinuation,
+            radioQueuePlaylistId = radioQueuePlaylistId,
+            radioQueueParams = radioQueueParams,
         )
         Settings.shared.persistentPlaybackState = persistenceJson.encodeToString(PersistPlayerState.serializer(), state)
     }
@@ -640,15 +748,43 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private fun restorePersistedPlayback() {
         val raw = Settings.shared.persistentPlaybackState
         if (raw.isBlank()) return
+        val expectedQueueSessionId = queueSessionId
         serviceScope.launch {
             try {
                 val state = persistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
-                player.setQueue(
-                    songs = state.queueSongs,
-                    startIndex = state.currentMediaItemIndex,
-                    startPlaying = false,
-                )
-                player.seekTo(state.currentPosition)
+                synchronized(queueSessionLock) {
+                    if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized
+                    val restoredSeed =
+                        state.queueSongs.firstOrNull { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+                            ?: state.queueSongs.getOrNull(state.currentMediaItemIndex)
+                    val restoredMix = state.queueSongs.any { it.queueSourceTitle.isAutoMixQueueSource() }
+                    resetQueueSession(
+                        seedSongId = state.radioQueueSeedSongId ?: restoredSeed?.id,
+                        queueTitle = state.queueTitle ?: restoredSeed?.title?.takeIf { restoredMix }?.let { getString(R.string.song_mix_title, it) },
+                        finite = state.radioQueueFinite ?: !restoredMix,
+                        sessionId = state.queueSessionId,
+                    )
+                    isRadioQueue = state.radioQueue || restoredMix
+                    radioQueueContinuation = state.radioQueueContinuation
+                    radioQueuePlaylistId = state.radioQueuePlaylistId
+                    radioQueueParams = state.radioQueueParams
+                    _queueChips.value = state.radioQueueChips.map { chip ->
+                        RadioQueueChip(
+                            chip.id,
+                            chip.title,
+                            chip.playlistId,
+                            chip.params,
+                            state.radioQueueSelectedChipId?.let { it == chip.id } ?: chip.isSelected,
+                        )
+                    }
+                    queuedSongIds.addAll(state.queueSongs.map(SongItem::id))
+                    player.setQueue(
+                        songs = state.queueSongs,
+                        startIndex = state.currentMediaItemIndex,
+                        startPlaying = false,
+                    )
+                    player.seekTo(state.currentPosition)
+                }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to restore playback")
             }
@@ -658,69 +794,349 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private fun resetQueueSession(
         seedSongId: String? = null,
         queueTitle: String? = null,
-        finite: Boolean = false
+        finite: Boolean = false,
+        sessionId: Long? = null,
     ) {
-        queueSessionId++
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob = null
+        endOfQueueRecoveryJob?.cancel()
+        endOfQueueRecoveryJob = null
+        cancelNextTrackPreload()
+        queueSessionId = sessionId ?: queueSessionId + 1
+        recommendationRequestGeneration++
         recommendationSeedSongId = seedSongId
         _queueTitle.value = queueTitle
+        _queueChips.value = emptyList()
         isFiniteQueue = finite
-        recommendationPool = emptyList()
-        recommendationCursor = 0
+        isRadioQueue = false
+        radioQueueContinuation = null
+        radioQueuePlaylistId = null
+        radioQueueParams = null
         queuedSongIds.clear()
         seedSongId?.let { queuedSongIds.add(it) }
         streamRecoveryVideoId = null
-        streamRecoveryAttempts = 0
+        streamRecoveryBudget = null
     }
 
     fun playQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
-        finite: Boolean? = null
+        finite: Boolean? = null,
     ) {
         val playableSongs = BlockedContent.filterSongs(songs)
         val adjustedStartIndex = startIndex.coerceIn(0, playableSongs.lastIndex.coerceAtLeast(0))
         val seed = playableSongs.getOrNull(adjustedStartIndex) ?: return
 
         Settings.shared.androidMiniPlayerVisible = true
-        resetQueueSession(seed.id, queueTitle, finite ?: true)
-        
-        player.setQueue(
-            songs = playableSongs,
-            startIndex = adjustedStartIndex,
-            startPlaying = true,
+        synchronized(queueSessionLock) {
+            resetQueueSession(seed.id, queueTitle, finite ?: true)
+            queuedSongIds.addAll(playableSongs.map(SongItem::id))
+
+            player.setQueue(
+                songs = playableSongs,
+                startIndex = adjustedStartIndex,
+                startPlaying = true,
+            )
+        }
+        savePlaybackState()
+    }
+
+    fun playMix(seed: SongItem) {
+        playQueue(
+            songs = listOf(seed),
+            queueTitle = getString(R.string.song_mix_title, seed.title),
+            finite = false,
         )
+        isRadioQueue = true
+        radioQueuePlaylistId = "RDAMVM${seed.id}"
+        radioQueueParams = null
+        savePlaybackState()
     }
 
     private fun bootstrapRecommendations(seedSongId: String) {
-        serviceScope.launch {
-            try {
-                val radioSongs = withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.startRadio(seedSongId)
+        val sessionId = queueSessionId
+        val requestGeneration = ++recommendationRequestGeneration
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob =
+            serviceScope.launch {
+                try {
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+                            }
+                        }
+                    applyMixPage(
+                        page = page,
+                        expectedSessionId = sessionId,
+                        expectedRequestGeneration = requestGeneration,
+                        replaceGeneratedSongs = false,
+                        playlistId = "RDAMVM$seedSongId",
+                        params = null,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "Failed to load Mix recommendations")
                 }
-                recommendationPool = radioSongs.filterNot { isSongBlocked(it.id) || it.id in queuedSongIds }
-                recommendationCursor = 0
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to load recommendations")
             }
-        }
     }
 
-    private fun maybeLoadMore() {
-        if (recommendationPool.isEmpty() || recommendationCursor >= recommendationPool.size) return
-        val next = recommendationPool[recommendationCursor++]
-        queuedSongIds.add(next.id)
-        player.addToQueue(next)
+    fun selectQueueChip(chipId: String) {
+        val chip = _queueChips.value.firstOrNull { it.id == chipId } ?: return
+        if (chip.isSelected) return
+        val currentSong = player.currentSong.value ?: return
+        val previousChips = _queueChips.value
+        _queueChips.value = previousChips.selectRadioQueueChip(chipId)
+        val sessionId = queueSessionId
+        val requestGeneration = ++recommendationRequestGeneration
+        radioQueueContinuation = null
+        radioQueuePlaylistId = chip.playlistId
+        radioQueueParams = chip.params
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob =
+            serviceScope.launch {
+                try {
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(
+                                    videoId = recommendationSeedSongId ?: currentSong.id,
+                                    playlistId = chip.playlistId,
+                                    params = chip.params,
+                                )
+                            }
+                        }
+                    applyMixPage(
+                        page = page,
+                        expectedSessionId = sessionId,
+                        expectedRequestGeneration = requestGeneration,
+                        replaceGeneratedSongs = true,
+                        selectedChipId = chip.id,
+                        playlistId = chip.playlistId,
+                        params = chip.params,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (sessionId == queueSessionId && requestGeneration == recommendationRequestGeneration) {
+                        _queueChips.value = previousChips
+                    }
+                    Timber.tag(TAG).e(e, "Failed to switch Mix recommendations")
+                }
+            }
+    }
+
+    private fun applyMixPage(
+        page: RadioQueuePage,
+        expectedSessionId: Long,
+        expectedRequestGeneration: Long,
+        replaceGeneratedSongs: Boolean,
+        selectedChipId: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+    ): Boolean {
+        if (
+            expectedSessionId != queueSessionId ||
+            expectedRequestGeneration != recommendationRequestGeneration ||
+            isFiniteQueue
+        ) {
+            return false
+        }
+
+        val currentIndex = player.currentMediaItemIndex.value
+        val currentQueue = player.songQueue.value
+        val generatedIndices =
+            if (replaceGeneratedSongs) {
+                currentQueue.indices.filter { index ->
+                    index != currentIndex && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                }
+            } else {
+                emptyList()
+            }
+        val generatedIndexSet = generatedIndices.toSet()
+        val retainedIds =
+            currentQueue
+                .filterIndexed { index, _ -> index !in generatedIndexSet }
+                .mapTo(linkedSetOf(), SongItem::id)
+        val additions =
+            buildRadioQueueRecommendations(
+                songs = page.songs,
+                queuedSongIds = retainedIds,
+                generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
+                isBlocked = { song -> isSongBlocked(song.id) },
+            )
+
+        val chips = page.chips.ifEmpty { _queueChips.value }
+        _queueChips.value = selectedChipId?.let(chips::selectRadioQueueChip) ?: chips
+        radioQueueContinuation = page.continuation
+        radioQueuePlaylistId = playlistId ?: radioQueuePlaylistId
+        radioQueueParams = params ?: radioQueueParams
+        if (additions.isEmpty()) {
+            savePlaybackState()
+            return false
+        }
+
+        cancelNextTrackPreload()
+        generatedIndices.asReversed().forEach(player::removeQueueItem)
+        additions.forEach { song -> player.addToQueue(song) }
+        queuedSongIds.clear()
+        queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+        savePlaybackState()
+        return additions.isNotEmpty()
+    }
+
+    private fun scheduleNextTrackPreload(trigger: NextTrackPreloadTrigger) {
+        if (
+            nextTrackPreloadToken?.videoId == trigger.nextVideoId &&
+            nextTrackPreloadExpectedInstanceId == trigger.currentPlaybackInstanceId
+        ) {
+            return
+        }
+        cancelNextTrackPreload()
+        val sessionId = queueSessionId
+        val currentVideoId = player.currentPlaybackResource.value?.videoId ?: return
+        val nextSong =
+            player.songQueue.value
+                .getOrNull(player.currentMediaItemIndex.value + 1)
+                ?.takeIf { it.id == trigger.nextVideoId } ?: return
+        nextTrackPreloadJob =
+            serviceScope.launch {
+                val resource = fetchPlaybackResource(nextSong).resource ?: return@launch
+                if (
+                    sessionId != queueSessionId ||
+                    player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
+                    player.currentPlaybackResource.value?.videoId != currentVideoId ||
+                    player.songQueue.value.getOrNull(player.currentMediaItemIndex.value + 1)?.id != nextSong.id
+                ) {
+                    return@launch
+                }
+                val token =
+                    withContext(Dispatchers.IO) {
+                        player.prepareNextTrack(
+                            resource = resource,
+                            expectedCurrentPlaybackInstanceId = trigger.currentPlaybackInstanceId,
+                            expectedCurrentVideoId = currentVideoId,
+                            startPaused = true,
+                        )
+                    } ?: return@launch
+                if (
+                    sessionId != queueSessionId ||
+                    player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
+                    player.songQueue.value.getOrNull(player.currentMediaItemIndex.value + 1)?.id != nextSong.id
+                ) {
+                    player.cancelNext()
+                    return@launch
+                }
+                nextTrackPreloadToken = token
+                nextTrackPreloadResource = resource
+                nextTrackPreloadExpectedInstanceId = trigger.currentPlaybackInstanceId
+            }
+    }
+
+    private fun cancelNextTrackPreload() {
+        nextTrackPreloadJob?.cancel()
+        nextTrackPreloadJob = null
+        nextTrackPreloadToken = null
+        nextTrackPreloadResource = null
+        nextTrackPreloadExpectedInstanceId = 0L
+        player.cancelNext()
+    }
+
+    private fun consumePreloadedNext(completedPlaybackInstanceId: Long): Boolean {
+        val token = nextTrackPreloadToken ?: return false
+        val resource = nextTrackPreloadResource ?: return false
+        if (nextTrackPreloadExpectedInstanceId != completedPlaybackInstanceId) {
+            cancelNextTrackPreload()
+            return false
+        }
+        val swapped = player.swapToPreloadedQueueNext(token, resource)
+        nextTrackPreloadJob = null
+        nextTrackPreloadToken = null
+        nextTrackPreloadResource = null
+        nextTrackPreloadExpectedInstanceId = 0L
+        if (!swapped) player.cancelNext()
+        return swapped
+    }
+
+    private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
+        if (completedPlaybackInstanceId != null && consumePreloadedNext(completedPlaybackInstanceId)) return
+        if (isFiniteQueue) {
+            player.skipToNext()
+            return
+        }
+        if (endOfQueueRecoveryJob?.isActive == true) return
+
+        val sessionId = queueSessionId
+        endOfQueueRecoveryJob =
+            serviceScope.launch {
+                recommendationBootstrapJob?.join()
+                if (sessionId != queueSessionId || isFiniteQueue) return@launch
+                if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                    player.skipToNext()
+                    return@launch
+                }
+                if (!Settings.shared.autoLoadMore) return@launch
+
+                val requestGeneration = ++recommendationRequestGeneration
+                var continuation = radioQueueContinuation ?: return@launch
+                val seenContinuations = mutableSetOf<String>()
+                var appended = false
+                while (
+                    seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
+                    seenContinuations.add(continuation) &&
+                    sessionId == queueSessionId &&
+                    !isFiniteQueue
+                ) {
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                            }
+                        }
+                    appended =
+                        applyMixPage(
+                        page = page,
+                        expectedSessionId = sessionId,
+                        expectedRequestGeneration = requestGeneration,
+                        replaceGeneratedSongs = false,
+                        playlistId = radioQueuePlaylistId,
+                        params = radioQueueParams,
+                    )
+                    if (appended) break
+                    continuation = page.continuation ?: break
+                }
+                if (
+                    appended &&
+                    sessionId == queueSessionId &&
+                    player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
+                ) {
+                    player.skipToNext()
+                }
+            }
+        endOfQueueRecoveryJob?.join()
     }
 
     private fun isSongBlocked(id: String): Boolean = BlockedContent.isSongBlocked(id)
 
-    private suspend fun <T> withQueueLoading(block: suspend () -> T): T {
+    private suspend fun <T> withQueueLoading(
+        isPlaybackLoading: Boolean = false,
+        block: suspend () -> T,
+    ): T {
+        queueLoadingOperations.incrementAndGet()
         _isQueueLoading.value = true
+        if (isPlaybackLoading) {
+            playbackLoadingOperations.incrementAndGet()
+            _isPlaybackLoading.value = true
+        }
         return try {
             block()
         } finally {
-            _isQueueLoading.value = false
+            if (queueLoadingOperations.decrementAndGet() == 0) _isQueueLoading.value = false
+            if (isPlaybackLoading && playbackLoadingOperations.decrementAndGet() == 0) {
+                _isPlaybackLoading.value = false
+            }
         }
     }
 
@@ -754,6 +1170,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
             DiscordRpcManager.clear()
         }
         serviceScope.cancel()
+        playbackNetworkMonitor.stop()
         mediaController?.release()
         mediaSession?.release()
         player.release()
@@ -764,6 +1181,18 @@ class MusicService : MediaLibraryService(), KoinComponent {
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
         val failure: Throwable? = null,
+    )
+
+    private data class RecoveryResourceResult(
+        val resource: PlaybackResource?,
+        val budget: PlaybackRecoveryBudget,
+        val failure: Throwable? = null,
+    )
+
+    private data class NextTrackPreloadTrigger(
+        val currentPlaybackInstanceId: Long,
+        val nextVideoId: String?,
+        val shouldPreload: Boolean,
     )
 
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {

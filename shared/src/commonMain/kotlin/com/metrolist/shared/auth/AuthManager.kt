@@ -93,7 +93,18 @@ class AuthManager {
         }
     }
 
+    fun restorePersistedSession() {
+        syncToInnerTube(
+            cookie = Settings.shared.innerTubeCookie,
+            visitorData = Settings.shared.visitorData,
+            dataSyncId = Settings.shared.dataSyncId,
+            authUser = Settings.shared.innerTubeAuthUser,
+            useLoginForBrowse = Settings.shared.useLoginForBrowse,
+        )
+    }
+
     suspend fun restoreSession() {
+        restorePersistedSession()
         withContext(Dispatchers.Default) {
             val cookie = Settings.shared.innerTubeCookie
             var vData = Settings.shared.visitorData

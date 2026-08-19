@@ -25,8 +25,10 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.head
 import io.ktor.client.request.headers
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -38,7 +40,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.contentLength
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.http.encodedPath
 import io.ktor.http.userAgent
 import kotlinx.coroutines.CancellationException
@@ -119,8 +124,8 @@ class InnerTube(
     )
 
     private val session = AtomicReference(SessionSnapshot())
-    private val _sessionFlow = MutableStateFlow(session.load())
-    internal val sessionFlow: StateFlow<SessionSnapshot> = _sessionFlow.asStateFlow()
+    private val mutableSessionFlow = MutableStateFlow(session.load())
+    internal val sessionFlow: StateFlow<SessionSnapshot> = mutableSessionFlow.asStateFlow()
 
     private val visitorDataFetchMutex = Mutex()
     private val visitorDataScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -157,6 +162,21 @@ class InnerTube(
     var regionOverrideActive: Boolean
         get() = session.load().regionOverrideActive
         set(value) = updateSession { it.copy(regionOverrideActive = value) }
+
+    fun createIsolatedSession(includeAccount: Boolean): InnerTube =
+        InnerTube(httpClient, retryDelay).also { isolated ->
+            isolated.locale = locale
+            isolated.regionOverrideActive = regionOverrideActive
+            sessionSnapshot().let { current ->
+                isolated.replaceSession(
+                    cookie = current.cookie.takeIf { includeAccount },
+                    visitorData = current.visitorData,
+                    dataSyncId = current.dataSyncId.takeIf { includeAccount },
+                    authUser = current.authUser.takeIf { includeAccount } ?: "0",
+                    useLoginForBrowse = current.useLoginForBrowse && includeAccount,
+                )
+            }
+        }
 
     private inline fun updateSession(transform: (SessionSnapshot) -> SessionSnapshot) {
         while (true) {
@@ -199,7 +219,7 @@ class InnerTube(
         if (updated == expected) return session.load() == expected
         val versioned = updated.copy(generation = expected.generation + 1)
         if (!session.compareAndSet(expected, versioned)) return false
-        _sessionFlow.value = versioned
+        mutableSessionFlow.value = versioned
         cancelStaleSessionRequests(versioned.generation)
         return true
     }
@@ -307,12 +327,28 @@ class InnerTube(
         setLogin: Boolean = false,
         visitorData: String? = session.visitorData,
     ) {
+        val endpoint = url.encodedPath.removePrefix("/")
         val (apiBase, origin, referer) =
-            when (client.clientName) {
-                "WEB_REMIX" -> Triple(API_BASE_MUSIC, ORIGIN_MUSIC, REFERER_MUSIC)
-                "WEB_CREATOR" -> Triple(API_BASE_STUDIO, ORIGIN_STUDIO, REFERER_STUDIO)
-                "MWEB" -> Triple(API_BASE_MWEB, ORIGIN_MWEB, REFERER_MWEB)
-                else -> Triple(API_BASE_WWW, ORIGIN_WWW, REFERER_WWW)
+            when {
+                endpoint == "player" && client.useMusicPlayerEndpoint -> {
+                    Triple(API_BASE_MUSIC, ORIGIN_MUSIC, REFERER_MUSIC)
+                }
+
+                client.clientName == "WEB_REMIX" -> {
+                    Triple(API_BASE_MUSIC, ORIGIN_MUSIC, REFERER_MUSIC)
+                }
+
+                client.clientName == "WEB_CREATOR" -> {
+                    Triple(API_BASE_STUDIO, ORIGIN_STUDIO, REFERER_STUDIO)
+                }
+
+                client.clientName == "MWEB" -> {
+                    Triple(API_BASE_MWEB, ORIGIN_MWEB, REFERER_MWEB)
+                }
+
+                else -> {
+                    Triple(API_BASE_WWW, ORIGIN_WWW, REFERER_WWW)
+                }
             }
         val requestReferer = if (client.isEmbedded) "https://www.reddit.com/" else referer
 
@@ -329,9 +365,11 @@ class InnerTube(
                 "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9",
             )
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            val effectiveCookie = injectPrefCookie(session.cookie, session.locale.hl, session.locale.gl)
-            effectiveCookie?.let { cookieValue ->
-                append(HttpHeaders.Cookie, cookieValue)
+            if (client.loginSupported) {
+                val effectiveCookie = injectPrefCookie(session.cookie, session.locale.hl, session.locale.gl)
+                effectiveCookie?.let { cookieValue ->
+                    append(HttpHeaders.Cookie, cookieValue)
+                }
             }
             if (setLogin && client.loginSupported && !session.cookie.isNullOrBlank()) {
                 append("X-Goog-AuthUser", session.authUser)
@@ -344,7 +382,6 @@ class InnerTube(
             }
         }
 
-        val endpoint = url.encodedPath.removePrefix("/")
         url("$apiBase/$endpoint")
         parameter("prettyPrint", false)
         userAgent(client.userAgent)
@@ -473,6 +510,12 @@ class InnerTube(
         encryptedHostFlags: String? = null,
     ): HttpResponse {
         val visitorDataForRequest = requestVisitorData ?: requestSession.visitorData
+        val requestClient =
+            if ("{language}" in client.userAgent) {
+                client.copy(userAgent = client.userAgent.replace("{language}", requestSession.locale.hl))
+            } else {
+                client
+            }
         return executeRequest(operation = "player:${client.clientName}:$videoId") {
             val startTime = Clock.System.now().toEpochMilliseconds()
             val hasCookie = !requestSession.cookie.isNullOrBlank()
@@ -488,25 +531,30 @@ class InnerTube(
             )
             val response =
                 httpClient.post("player") {
-                    ytClient(client, requestSession, setLogin = true, visitorData = visitorDataForRequest)
+                    ytClient(requestClient, requestSession, setLogin = true, visitorData = visitorDataForRequest)
                     setBody(
                         PlayerBody(
-                            context = client.toContext(requestSession.locale, visitorDataForRequest, requestSession.dataSyncId),
+                            context =
+                                requestClient.toContext(
+                                    requestSession.locale,
+                                    visitorDataForRequest,
+                                    requestSession.dataSyncId.takeIf { client.loginSupported },
+                                ),
                             videoId = videoId,
                             playlistId = playlistId,
                             playbackContext =
-                                PlayerBody.PlaybackContext(
-                                    PlayerBody.PlaybackContext.ContentPlaybackContext(
-                                        html5Preference = "HTML5_PREF_WANTS",
-                                        signatureTimestamp =
-                                            if (client.useSignatureTimestamp) {
-                                                signatureTimestamp
-                                            } else {
-                                                null
-                                            },
-                                        encryptedHostFlags = encryptedHostFlags.takeIf { client.isEmbedded },
-                                    ),
-                                ),
+                                if (client.useSignatureTimestamp || client.isEmbedded) {
+                                    PlayerBody.PlaybackContext(
+                                        PlayerBody.PlaybackContext.ContentPlaybackContext(
+                                            html5Preference =
+                                                "HTML5_PREF_WANTS".takeUnless { client.useMusicPlayerEndpoint },
+                                            signatureTimestamp = signatureTimestamp.takeIf { client.useSignatureTimestamp },
+                                            encryptedHostFlags = encryptedHostFlags.takeIf { client.isEmbedded },
+                                        ),
+                                    )
+                                } else {
+                                    null
+                                },
                             thirdParty =
                                 if (client.isEmbedded) {
                                     PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
@@ -521,16 +569,32 @@ class InnerTube(
                                 },
                             contentCheckOk = true,
                             racyCheckOk = true,
-                            videoCheckOk = true,
+                            videoCheckOk = true.takeUnless { client.useMusicPlayerEndpoint },
                         ),
                     )
-                    userAgent(client.userAgent)
+                    userAgent(requestClient.userAgent)
                 }
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
             YtLogger.d(TAG, "player response client=${client.clientName} videoId=$videoId elapsed=${elapsed}ms")
             response
         }
     }
+
+    internal suspend fun mediaContentLength(
+        url: String,
+        requestHeaders: Map<String, String>,
+    ): Long? =
+        try {
+            httpClient
+                .head(url) {
+                    requestHeaders.forEach { (name, value) -> header(name, value) }
+                }.contentLength()
+                ?.takeIf { it > 0L }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     internal suspend fun playerWithSessionBound(
         client: YouTubeClient,
@@ -588,7 +652,20 @@ class InnerTube(
         url: String,
         cpn: String,
         playlistId: String? = null,
-    ): HttpResponse = registerPlaybackWithSession(client, url, cpn, playlistId, sessionSnapshot())
+        currentMediaTime: String? = null,
+        final: Boolean? = null,
+        format: Int? = null,
+    ): HttpResponse =
+        registerPlaybackWithSession(
+            client = client,
+            url = url,
+            cpn = cpn,
+            playlistId = playlistId,
+            requestSession = sessionSnapshot(),
+            currentMediaTime = currentMediaTime,
+            final = final,
+            format = format,
+        )
 
     internal suspend fun registerPlaybackWithSession(
         client: YouTubeClient,
@@ -596,10 +673,65 @@ class InnerTube(
         cpn: String,
         playlistId: String?,
         requestSession: SessionSnapshot,
+        currentMediaTime: String? = null,
+        final: Boolean? = null,
+        format: Int? = null,
+    ): HttpResponse =
+        registerStatsWithSession(
+            operation = "registerPlayback",
+            client = client,
+            url = url,
+            cpn = cpn,
+            requestSession = requestSession,
+            playlistId = playlistId,
+            currentMediaTime = currentMediaTime,
+            final = final,
+            format = format,
+        )
+
+    internal suspend fun registerWatchtimeWithSession(
+        client: YouTubeClient,
+        url: String,
+        cpn: String,
+        startTimes: String,
+        endTimes: String,
+        currentMediaTime: String,
+        realTime: String,
+        final: Boolean,
+        format: Int?,
+        requestSession: SessionSnapshot,
+    ): HttpResponse =
+        registerStatsWithSession(
+            operation = "registerWatchtime",
+            client = client,
+            url = url,
+            cpn = cpn,
+            requestSession = requestSession,
+            startTimes = startTimes,
+            endTimes = endTimes,
+            currentMediaTime = currentMediaTime,
+            realTime = realTime,
+            final = final,
+            format = format,
+        )
+
+    private suspend fun registerStatsWithSession(
+        operation: String,
+        client: YouTubeClient,
+        url: String,
+        cpn: String,
+        requestSession: SessionSnapshot,
+        playlistId: String? = null,
+        startTimes: String? = null,
+        endTimes: String? = null,
+        currentMediaTime: String? = null,
+        realTime: String? = null,
+        final: Boolean? = null,
+        format: Int? = null,
     ): HttpResponse {
         val origin = if (client.clientName == "WEB_REMIX") ORIGIN_MUSIC else ORIGIN_WWW
         return withSessionBoundRequest(requestSession) {
-            executeRequest(operation = "registerPlayback", retryTransientFailures = false, requireSuccess = false) {
+            executeRequest(operation = operation, retryTransientFailures = false, requireSuccess = false) {
                 httpClient.get(url) {
                     userAgent(client.userAgent)
                     headers {
@@ -631,7 +763,14 @@ class InnerTube(
                         parameters.append("prettyPrint", "false")
                         parameters.append("ver", "2")
                         parameters.append("c", client.clientName)
+                        parameters.remove("cpn")
                         parameters.append("cpn", cpn)
+                        startTimes?.let { parameters.append("st", it) }
+                        endTimes?.let { parameters.append("et", it) }
+                        currentMediaTime?.let { parameters.append("cmt", it) }
+                        realTime?.let { parameters.append("rt", it) }
+                        final?.let { parameters.append("final", if (it) "1" else "0") }
+                        format?.let { parameters.append("fmt", it.toString()) }
                         if (playlistId != null) {
                             parameters.append("list", playlistId)
                         }
@@ -786,18 +925,28 @@ class InnerTube(
         bytes: ByteArray,
     ): HttpResponse {
         val requestSession = sessionSnapshot()
+        val uploadContentType = fileName.uploadContentType()
         val startResponse =
             executeRequest(operation = "uploadSong:start", retryTransientFailures = false, requireSuccess = false) {
                 httpClient.post("https://upload.youtube.com/upload/usermusic/http?authuser=${requestSession.authUser}") {
                     uploadAuthHeaders(requestSession)
-                    contentType(ContentType.parse("application/x-www-form-urlencoded;charset=utf-8"))
                     header("X-Goog-Upload-Command", "start")
                     header("X-Goog-Upload-Header-Content-Length", bytes.size.toString())
+                    header("X-Goog-Upload-Header-Content-Type", uploadContentType)
                     header("X-Goog-Upload-Protocol", "resumable")
-                    setBody("filename=$fileName")
+                    setBody(
+                        FormDataContent(
+                            Parameters.build {
+                                append("filename", fileName)
+                            },
+                        ),
+                    )
                 }
             }
-        val uploadUrl = startResponse.headers["X-Goog-Upload-URL"] ?: error("Missing upload session URL")
+        val uploadUrl = startResponse.headers["X-Goog-Upload-URL"]
+        startResponse.bodyAsText()
+        check(startResponse.status.isSuccess()) { "Upload session start failed with HTTP ${startResponse.status.value}" }
+        checkNotNull(uploadUrl) { "Missing upload session URL" }
         return executeRequest(operation = "uploadSong:finalize", retryTransientFailures = false, requireSuccess = false) {
             httpClient.post(uploadUrl) {
                 timeout {
@@ -812,6 +961,16 @@ class InnerTube(
             }
         }
     }
+
+    private fun String.uploadContentType(): String =
+        when (substringAfterLast('.', missingDelimiterValue = "").lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "wma" -> "audio/x-ms-wma"
+            "flac" -> "audio/flac"
+            "ogg" -> "audio/ogg"
+            else -> ContentType.Application.OctetStream.toString()
+        }
 
     suspend fun likeVideo(
         client: YouTubeClient,

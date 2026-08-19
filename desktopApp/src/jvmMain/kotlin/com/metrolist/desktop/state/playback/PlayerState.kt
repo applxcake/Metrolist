@@ -16,11 +16,8 @@ import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
-import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
-import com.metrolist.shared.api.innertube.sabr.SabrRecoveryAction
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
-import com.metrolist.shared.api.innertube.sabr.sabrRecoveryAction
 import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -36,8 +33,14 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.PlaybackErrorContext
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackRecoveryAction
+import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.VideoPlayer
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -46,9 +49,11 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.JvmPlaybackNetworkMonitor
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
@@ -78,11 +83,11 @@ object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private val playbackNetworkMonitor = JvmPlaybackNetworkMonitor(scope) { player.invalidateActiveStreamForNetworkChange() }
     private var lastBlockedAutoSkipSongId: String? = null
-    private val streamRetryCount = mutableMapOf<String, Int>()
-    private val refreshedAttestationProfiles = mutableSetOf<String>()
-    private const val MAX_STREAM_RETRIES = 2
+    private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 4_000L
+    private const val GAPLESS_PRELOAD_WINDOW_MS = 5_000L
 
     private data class PlaybackFetchResult(
         val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
@@ -102,6 +107,7 @@ object PlayerState {
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
         runCatching { videoPlayer.close() }
+        playbackNetworkMonitor.stop()
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
@@ -109,9 +115,13 @@ object PlayerState {
         restoringPersistedPlayback = false
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
+        gaplessPreloadJob?.cancel()
+        gaplessPreloadJob = null
+        gaplessPreloadToken = null
+        player.cancelNext()
         cancelCrossfadeForManualAction()
         consumeStaleEof = false
-        refreshedAttestationProfiles.clear()
+        streamRecoveryBudgets.clear()
         return ++playbackTransitionGeneration
     }
 
@@ -135,6 +145,11 @@ object PlayerState {
     private var crossfadeOriginalSong: SongItem? = null
     private var crossfadeOriginalResource: PlaybackResource? = null
     private var crossfadeOriginalPlaybackInstanceId = 0L
+    private var gaplessPreloadJob: Job? = null
+    private var gaplessPreloadToken: MusicPlayer.PlaybackPreloadToken? = null
+    private var gaplessPreloadSong: SongItem? = null
+    private var gaplessPreloadResource: PlaybackResource? = null
+    private var gaplessPreloadExpectedInstanceId = 0L
     private var resumeAfterVideoSeek = false
 
     var isExpanded by mutableStateOf(false)
@@ -347,6 +362,7 @@ object PlayerState {
     internal val scrobbleManager = ScrobbleManager(scope)
 
     init {
+        playbackNetworkMonitor.start()
         // Legacy rows have no account owner and must never be submitted to a later account.
         scope.launch(Dispatchers.IO) {
             runCatching { HistoryRepository.clearQueuedScrobbles() }
@@ -398,11 +414,11 @@ object PlayerState {
             }
         }
 
-        // Retry playback on stream URL expiry
         scope.launch {
             player.streamFailure.collect { failure ->
                 val failedVideoId = failure.videoId
-                val failedPlaybackInstanceId = failure.playbackInstanceId
+                val failedPlaybackInstanceId = failure.playbackInstanceId ?: return@collect
+                if (failedPlaybackInstanceId != player.currentPlaybackInstanceId) return@collect
                 val track =
                     if (
                         isCrossfading &&
@@ -415,182 +431,169 @@ object PlayerState {
                         cancelCrossfadeState()
                         outgoingTrack
                     } else if (failedVideoId != null) {
-                        if (failedPlaybackInstanceId != player.currentPlaybackInstanceId) return@collect
                         player.currentSong.value?.takeIf { it.id == failedVideoId } ?: return@collect
                     } else {
                         currentTrack ?: return@collect
                     }
                 val videoId = track.id
-                if (!failure.isMediaSourceFailure) return@collect
-                val retries = streamRetryCount.getOrDefault(videoId, 0)
-                if (retries < MAX_STREAM_RETRIES) {
-                    streamRetryCount[videoId] = retries + 1
-                    println("[PlayerState] Stream error; retrying ($retries/$MAX_STREAM_RETRIES)")
+                if (!failure.isMediaSourceFailure) {
+                    player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
+                    return@collect
+                }
 
-                    val currentResource = player.currentPlaybackResource.value
-                    PlaybackEventLog.warn(
-                        PlaybackEventKind.RECOVERY,
-                        "Stream error for $videoId; retrying ${retries + 1}/$MAX_STREAM_RETRIES. ${PlaybackErrorMessages.describe(
-                            failure.cause ?: Exception(failure.message),
-                        )}",
-                        videoId = videoId,
-                        clientName = currentResource?.clientName,
-                        profileId = currentResource?.profileId,
-                        details =
-                            buildMap {
-                                put("retry", "${retries + 1}/$MAX_STREAM_RETRIES")
-                                put("stage", failure.stage)
-                                failure.sabrFailureKind?.let { put("sabrKind", it.name) }
-                                put("playbackPositionMs", failure.playbackPositionMs.toString())
-                                currentResource?.let { putAll(it.toPlaybackLogDetails()) }
-                                putAll(track.toPlaybackLogDetails())
-                            },
-                        error = failure.cause,
-                    )
-                    var refreshAttestation = false
-                    if (currentResource != null) {
-                        val isForbidden = failure.message.contains("Forbidden", ignoreCase = true) || failure.message.contains("403")
-                        val attestationKey = "$playbackTransitionGeneration:$videoId:${currentResource.profileId}"
-                        val refreshAttempted = attestationKey in refreshedAttestationProfiles
-                        refreshAttestation =
-                            sabrRecoveryAction(failure.sabrFailureKind, refreshAttempted) ==
-                            SabrRecoveryAction.REFRESH_ATTESTATION
-                        if (refreshAttestation) {
-                            refreshedAttestationProfiles += attestationKey
-                            GlobalYouTubeRepository.streamResolver?.invalidateAttestation()
-                        } else if (failure.shouldExcludePlaybackProfile) {
-                            GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
-                                videoId = videoId,
-                                clientName = currentResource.clientName,
-                                responseCode = if (isForbidden) 403 else null,
-                                profileId = currentResource.profileId,
-                                hints = track.toContentHints(),
-                            )
-                        }
-                    }
+                val generation = playbackTransitionGeneration
+                val resolver = GlobalYouTubeRepository.streamResolver ?: return@collect
+                val hints = track.toContentHints()
+                var budget =
+                    streamRecoveryBudgets[videoId]
+                        ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L)
+                var resource = player.currentPlaybackResource.value
+                var recoveryError = failure.cause ?: IllegalStateException(failure.message)
+                var category =
+                    failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
+                        ?: PlaybackFailureClassifier.fromThrowable(recoveryError)
+                var attempts = 0
 
-                    val generation = playbackTransitionGeneration
-                    val retryHints =
-                        track.toContentHints().copy(
-                            playbackClientOverrideId =
-                                if (refreshAttestation) {
-                                    PlaybackClientCatalog.manifestIdFromProfileId(currentResource?.profileId)
-                                } else {
-                                    null
-                                },
+                while (
+                    budget.canStart(System.nanoTime() / 1_000_000L) &&
+                    isCurrentPlaybackTransition(generation) &&
+                    player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                    currentTrack?.id == videoId
+                ) {
+                    val decision =
+                        PlaybackRecoveryPolicy.decide(
+                            category = category,
+                            budget = budget,
+                            nowMs = System.nanoTime() / 1_000_000L,
                         )
-                    var resolution =
-                        try {
-                            PlaybackFetchResult(
-                                resource =
-                                    GlobalYouTubeRepository.streamResolver?.refresh(
-                                        track.id,
-                                        retryHints,
-                                        playbackAudioQuality(),
-                                    ),
-                            )
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            PlaybackFetchResult(failure = error)
-                        }
-                    if (resolution.resource == null && refreshAttestation && currentResource != null) {
-                        GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                    budget = decision.budget
+                    if (decision.action == PlaybackRecoveryAction.NONE) break
+                    attempts++
+
+                    if (
+                        resource != null &&
+                        (
+                            category == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                                category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                decision.action == PlaybackRecoveryAction.RETRY_CLIENT
+                        )
+                    ) {
+                        resolver.reportPlaybackFailure(
                             videoId = videoId,
-                            clientName = currentResource.clientName,
-                            responseCode = null,
-                            profileId = currentResource.profileId,
-                            hints = track.toContentHints(),
+                            clientName = resource.clientName,
+                            responseCode = recoveryError.findPlaybackHttpStatusCode(),
+                            profileId = resource.profileId,
+                            hints = hints,
+                            category = category,
                         )
-                        resolution =
-                            try {
-                                PlaybackFetchResult(
-                                    resource =
-                                        GlobalYouTubeRepository.streamResolver?.refresh(
-                                            track.id,
-                                            retryHints,
-                                            playbackAudioQuality(),
-                                        ),
-                                )
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                PlaybackFetchResult(failure = error)
-                            }
                     }
-                    val freshResource = resolution.resource
-                    if (freshResource != null && isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
-                        val recovered =
-                            player.playRecovered(
-                                song = track,
-                                resource = freshResource,
-                                positionMs = failure.playbackPositionMs,
-                                resumePlayback = failure.resumePlayback,
-                            )
-                        PlaybackErrorReporter.report(
-                            failure = failure,
-                            context =
-                                PlaybackErrorContext(
-                                    stage = "stream_refresh",
-                                    videoId = videoId,
-                                    clientName = currentResource?.clientName,
-                                    profileId = currentResource?.profileId,
-                                    recovered = recovered,
-                                    retryCount = retries + 1,
-                                ),
-                        )
-                        if (!recovered) {
-                            showPlayerError = true
-                            playerErrorMessage = "Failed to prepare refreshed stream"
-                        }
-                    } else if (isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
-                        val refreshFailure = resolution.failure
-                        if (refreshFailure != null) {
-                            PlaybackErrorReporter.report(
-                                error = refreshFailure,
-                                context =
-                                    PlaybackErrorContext(
-                                        stage = "stream_refresh",
-                                        videoId = videoId,
-                                        clientName = currentResource?.clientName,
-                                        profileId = currentResource?.profileId,
-                                        recovered = false,
-                                        retryCount = retries + 1,
-                                    ),
-                            )
+
+                    val nextResource =
+                        if (
+                            decision.action == PlaybackRecoveryAction.RETRY_SAME_URL ||
+                            decision.action == PlaybackRecoveryAction.REBUILD_RENDERER
+                        ) {
+                            resource
+                        } else if (budget.requestsRemaining <= 0) {
+                            null
                         } else {
-                            PlaybackErrorReporter.report(
-                                failure = failure,
-                                context =
-                                    PlaybackErrorContext(
-                                        stage = "stream_refresh",
-                                        videoId = videoId,
-                                        clientName = currentResource?.clientName,
-                                        profileId = currentResource?.profileId,
-                                        recovered = false,
-                                        retryCount = retries + 1,
-                                    ),
-                            )
+                            when (decision.action) {
+                                PlaybackRecoveryAction.REFRESH_TOKEN -> {
+                                    resolver.invalidateAttestation()
+                                }
+
+                                PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG -> {
+                                    resolver.refreshPlayerConfigAfterStreamRejection()
+                                }
+
+                                PlaybackRecoveryAction.INVALIDATE_NETWORK -> {
+                                    resolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+                                }
+
+                                else -> {
+                                    Unit
+                                }
+                            }
+                            budget = budget.consumeRequest()
+                            val retryHints =
+                                hints.copy(
+                                    playbackClientOverrideId =
+                                        resource
+                                            ?.profileId
+                                            ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
+                                            ?.takeIf { decision.action == PlaybackRecoveryAction.REFRESH_TOKEN },
+                                )
+                            try {
+                                resolver.refresh(videoId, retryHints, playbackAudioQuality())
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                recoveryError = error
+                                category = PlaybackFailureClassifier.fromThrowable(error)
+                                null
+                            }
                         }
-                        showPlayerError = true
-                        playerErrorMessage = "Failed to resolve stream after expiry"
+                    streamRecoveryBudgets[videoId] = budget
+                    if (nextResource == null) continue
+
+                    var prepareFailure: Throwable? = null
+                    val recovered =
+                        player.playRecovered(
+                            song = track,
+                            resource = nextResource,
+                            positionMs = failure.playbackPositionMs,
+                            resumePlayback = failure.resumePlayback,
+                            shouldCommit = {
+                                isCurrentPlaybackTransition(generation) &&
+                                    player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                    currentTrack?.id == videoId
+                            },
+                            onPrepareFailure = { prepareFailure = it },
+                            recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                        )
+                    PlaybackErrorReporter.report(
+                        failure = failure,
+                        context =
+                            PlaybackErrorContext(
+                                stage = "stream_recovery",
+                                videoId = videoId,
+                                clientName = resource?.clientName,
+                                profileId = resource?.profileId,
+                                recovered = recovered,
+                                retryCount = attempts,
+                            ),
+                    )
+                    if (recovered) {
+                        streamRecoveryBudgets.remove(videoId)
+                        showPlayerError = false
+                        return@collect
                     }
-                } else {
-                    val currentResource = player.currentPlaybackResource.value
+                    resource = nextResource
+                    recoveryError = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
+                    category = PlaybackFailureClassifier.fromThrowable(recoveryError)
+                }
+
+                if (
+                    isCurrentPlaybackTransition(generation) &&
+                    player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                    currentTrack?.id == videoId
+                ) {
                     PlaybackErrorReporter.report(
                         failure = failure,
                         context =
                             PlaybackErrorContext(
                                 stage = "stream_retry_exhausted",
                                 videoId = videoId,
-                                clientName = currentResource?.clientName,
-                                profileId = currentResource?.profileId,
+                                clientName = resource?.clientName,
+                                profileId = resource?.profileId,
                                 recovered = false,
-                                retryCount = retries,
+                                retryCount = attempts,
                             ),
                     )
+                    streamRecoveryBudgets.remove(videoId)
                     showPlayerError = true
                     playerErrorMessage = failure.message
+                    player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
                 }
             }
         }
@@ -621,8 +624,6 @@ object PlayerState {
         scope.launch {
             player.currentSong.collectLatest { song ->
                 val previousSongId = currentPlaybackSongId
-                val previousTrackingUrl = currentPlaybackTrackingUrl
-                val previousTrackingSession = currentPlaybackTrackingSession
                 val previousTrack = currentTrack
                 // Calculate play time for previous song before resetting
                 val previousSongPlayTime =
@@ -667,7 +668,7 @@ object PlayerState {
                     if (UiState.showVideoViewer) closeVideoViewer()
                     PlaybackErrorReporter.clearActivePlayback()
                 }
-                song?.let { streamRetryCount.remove(it.id) }
+                song?.let { streamRecoveryBudgets.remove(it.id) }
                 if (song?.id != lastBlockedAutoSkipSongId) {
                     lastBlockedAutoSkipSongId = null
                 }
@@ -680,12 +681,6 @@ object PlayerState {
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
-                        syncPreviousSongToYouTube(
-                            previousSongId,
-                            previousSongPlayTime,
-                            previousTrackingUrl,
-                            previousTrackingSession,
-                        )
                     }
                     // Reset cached icon then try to resolve it only when Discord can display it.
                     DiscordRpcState.cachedArtistIcon = null
@@ -763,17 +758,11 @@ object PlayerState {
                         }
                     }
                     refreshHistory()
-                    resetPlaybackTracking(song.id)
+                    resetPlaybackTimeTracking(song.id)
                 } else {
                     // Sync previous song when playback stops
                     if (previousSongId != null && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
-                        syncPreviousSongToYouTube(
-                            previousSongId,
-                            previousSongPlayTime,
-                            previousTrackingUrl,
-                            previousTrackingSession,
-                        )
                     }
                     LyricsState.currentLyrics = null
                     LyricsState.currentLyricsEntries = emptyList()
@@ -842,6 +831,27 @@ object PlayerState {
                     return@collect
                 }
 
+                val gaplessToken = gaplessPreloadToken
+                val gaplessSong = gaplessPreloadSong
+                val gaplessResource = gaplessPreloadResource
+                if (
+                    gaplessToken != null && gaplessSong != null && gaplessResource != null &&
+                    gaplessPreloadExpectedInstanceId == completedPlaybackInstanceId
+                ) {
+                    gaplessPreloadToken = null
+                    gaplessPreloadSong = null
+                    gaplessPreloadResource = null
+                    gaplessPreloadJob = null
+                    player.setNextVolume((volume * 100).toInt())
+                    if (player.swapToNext(gaplessToken, gaplessResource)) {
+                        currentTrack = gaplessSong
+                        player.setCurrentSong(gaplessSong, gaplessResource)
+                        queue.getNext()
+                        return@collect
+                    }
+                    player.cancelNext()
+                }
+
                 currentTrack?.takeIf { it.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" }?.let {
                     PodcastLibrary.updatePlaybackPosition(database, it, null)
                 }
@@ -853,9 +863,14 @@ object PlayerState {
         scope.launch {
             combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }
                 .collectLatest { (pos, dur) ->
-                    if (!crossfadeEnabled || dur <= 0L || isCrossfading) return@collectLatest
+                    if (dur <= 0L || isCrossfading) return@collectLatest
                     val remaining = dur - pos
-                    val threshold = (crossfadeDuration * 1000f).toLong()
+                    val threshold =
+                        if (crossfadeEnabled) {
+                            (crossfadeDuration * 1000f).toLong()
+                        } else {
+                            GAPLESS_PRELOAD_WINDOW_MS
+                        }
                     if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
                         val next = queue.peekNext()
                         if (next != null) {
@@ -864,8 +879,10 @@ object PlayerState {
                                     currentTrack?.album != null &&
                                     next.album != null &&
                                     currentTrack?.album == next.album
-                            if (!isGapless) {
+                            if (!isGapless && crossfadeEnabled) {
                                 startCrossfade(next)
+                            } else {
+                                startGaplessPreload(next)
                             }
                         }
                     }
@@ -1063,8 +1080,6 @@ object PlayerState {
     internal var playbackStartTimeMs: Long = 0L
     internal var accumulatedPlayTimeMs: Long = 0L
     internal var isCurrentlyPlaying: Boolean = false
-    private var currentPlaybackTrackingUrl: String? = null
-    private var currentPlaybackTrackingSession: YouTubeRepository.PlaybackTrackingSession? = null
 
     // Miniplayer
     var showMiniplayer by Settings.shared::showMiniplayer
@@ -1140,7 +1155,13 @@ object PlayerState {
                 player.setCurrentSong(next, resource)
 
                 val targetVol = (volume * 100).toInt()
-                if (!player.prepareNextTrack(resource)) {
+                val preloadToken =
+                    player.prepareNextTrack(
+                        resource,
+                        expectedCurrentPlaybackInstanceId = crossfadeOriginalPlaybackInstanceId,
+                        expectedCurrentVideoId = crossfadeOriginalResource?.videoId,
+                    )
+                if (preloadToken == null) {
                     player.cancelNext()
                     cancelCrossfadeState()
                     consumePendingEOF()
@@ -1191,7 +1212,7 @@ object PlayerState {
                     consumePendingEOF()
                     return@launch
                 }
-                if (!player.swapToNext(resource)) {
+                if (!player.swapToNext(preloadToken, resource)) {
                     player.cancelNext()
                     cancelCrossfadeState()
                     consumePendingEOF()
@@ -1211,6 +1232,37 @@ object PlayerState {
                 delay(500.milliseconds)
                 consumeStaleEof = false
             }
+    }
+
+    private fun startGaplessPreload(next: SongItem) {
+        if (gaplessPreloadJob?.isActive == true) return
+        val expectedInstanceId = player.currentPlaybackInstanceId
+        val expectedVideoId = player.currentPlaybackResource.value?.videoId ?: currentTrack?.id
+        gaplessPreloadExpectedInstanceId = expectedInstanceId
+        val preloadJob =
+            scope.launch {
+                val resource = fetchPlaybackResource(next)
+                if (
+                    resource == null || player.currentPlaybackInstanceId != expectedInstanceId ||
+                    player.currentPlaybackResource.value?.videoId != expectedVideoId
+                ) {
+                    return@launch
+                }
+                val token =
+                    player.prepareNextTrack(
+                        resource,
+                        expectedCurrentPlaybackInstanceId = expectedInstanceId,
+                        expectedCurrentVideoId = expectedVideoId,
+                        startPaused = true,
+                    ) ?: return@launch
+                gaplessPreloadSong = next
+                gaplessPreloadResource = resource
+                gaplessPreloadToken = token
+            }
+        gaplessPreloadJob = preloadJob
+        preloadJob.invokeOnCompletion {
+            if (gaplessPreloadJob === preloadJob) gaplessPreloadJob = null
+        }
     }
 
     private fun cancelCrossfadeState() {
@@ -2157,55 +2209,11 @@ object PlayerState {
         }
     }
 
-    fun resetPlaybackTracking(songId: String) {
+    fun resetPlaybackTimeTracking(songId: String) {
         currentPlaybackSongId = songId
-        currentPlaybackTrackingUrl =
-            player.currentPlaybackResource.value
-                ?.takeIf { it.videoId == songId }
-                ?.playbackTrackingUrl
-        currentPlaybackTrackingSession =
-            GlobalYouTubeRepository.instance.playbackTrackingSession()
         playbackStartTimeMs = 0L
         accumulatedPlayTimeMs = 0L
         isCurrentlyPlaying = false
-    }
-
-    private fun syncPreviousSongToYouTube(
-        songId: String,
-        playTimeMs: Long,
-        playbackTrackingUrl: String?,
-        trackingSession: YouTubeRepository.PlaybackTrackingSession?,
-    ) {
-        val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
-        if (playTimeMs < minDurationMs) return
-
-        scope.launch {
-            val repository = GlobalYouTubeRepository.instance
-            val playbackSession = trackingSession ?: repository.playbackTrackingSession()
-            if (!repository.isPlaybackTrackingSessionCurrent(playbackSession)) return@launch
-            try {
-                val trackingUrl =
-                    playbackTrackingUrl
-                        ?: repository.getPlaybackTrackingUrl(songId, playbackSession = playbackSession)
-                if (!trackingUrl.isNullOrBlank()) {
-                    if (repository.registerPlayback(trackingUrl, playbackSession)) {
-                        println("[PlayerState] Synced playback history")
-                    }
-                }
-            } catch (e: Exception) {
-                if (playbackTrackingUrl != null && repository.isPlaybackTrackingSessionCurrent(playbackSession)) {
-                    try {
-                        val freshTrackingUrl = repository.getPlaybackTrackingUrl(songId, playbackSession = playbackSession)
-                        if (!freshTrackingUrl.isNullOrBlank() && repository.registerPlayback(freshTrackingUrl, playbackSession)) {
-                            println("[PlayerState] Synced playback history after refreshing tracking URL")
-                            return@launch
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-                println("[PlayerState] Failed to sync playback history (${e::class.simpleName})")
-            }
-        }
     }
 
     private fun scheduleAutomaticCache(
@@ -2240,7 +2248,7 @@ object PlayerState {
     private fun forcedPlaybackClientId(): String? =
         Settings.shared.devtoolsPlaybackClient
             .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID }
-            ?.takeIf { PlaybackClientCatalog.find(it) != null }
+            ?.takeIf(PlaybackClientCatalog::isDevtoolsOverrideAllowed)
 
     private fun isSongBlocked(song: SongItem): Boolean = BlockedContent.isBlocked(song)
 

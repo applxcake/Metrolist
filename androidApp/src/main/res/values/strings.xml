@@ -187,6 +187,52 @@
     <string name="sleep_timer_cancel">Cancel timer</string>
     <string name="error_no_internet">No network connection</string>
     <string name="error_unknown">Unknown error</string>
+    <string name="playback_status_offline" translatable="false">Connection lost</string>
+    <string name="playback_status_refreshing" translatable="false">Refreshing stream</string>
+    <string name="playback_status_recovering" translatable="false">Recovering playback</string>
+    <string name="playback_status_recovered" translatable="false">Playback recovered</string>
+    <string name="playback_status_connected" translatable="false">Connection restored</string>
+    <string name="playback_status_failed" translatable="false">Playback failed</string>
+    <string name="devtools_playback_benchmark_title">Playback client benchmark</string>
+    <string name="devtools_playback_benchmark_description">Run sustained playback, seek, media, and reporting assertions independently for each client profile.</string>
+    <string name="devtools_playback_benchmark_open">Open client benchmark</string>
+    <string name="devtools_playback_benchmark_profiles">Client profiles</string>
+    <string name="devtools_playback_benchmark_profiles_description">%1$d of %2$d clients selected · %3$d cases. Each client runs two normal, two explicit, and two kids tracks.</string>
+    <string name="devtools_playback_benchmark_select_automatic">Select automatic clients</string>
+    <string name="devtools_playback_benchmark_select_direct">Select Direct and HLS clients</string>
+    <string name="devtools_playback_benchmark_select_all">Select all profiles</string>
+    <string name="devtools_playback_benchmark_clear_selection">Clear profile selection</string>
+    <string name="devtools_playback_benchmark_select_sabr">Select SABR profiles</string>
+    <string name="devtools_playback_benchmark_profile_count">%1$d clients</string>
+    <string name="devtools_playback_benchmark_direct_profiles">Direct and HLS clients</string>
+    <string name="devtools_playback_benchmark_sabr_profiles">SABR clients</string>
+    <string name="devtools_playback_benchmark_profile_group_description">%1$d of %2$d selected. Tap a row or checkbox to change it.</string>
+    <string name="devtools_playback_benchmark_run">Benchmark run</string>
+    <string name="devtools_playback_benchmark_anonymous_session">Anonymous session</string>
+    <string name="devtools_playback_benchmark_anonymous_session_description">Strip cookies, authorization, and account identity for the entire run, then restore the saved session.</string>
+    <string name="devtools_playback_benchmark_run_description">%1$d cases with 90-second playback and seek checks. Estimated minimum: %2$d minutes.</string>
+    <string name="devtools_playback_benchmark_start">Start benchmark</string>
+    <string name="devtools_playback_benchmark_cancel">Cancel benchmark</string>
+    <string name="devtools_playback_benchmark_active">%1$s · %2$s · case %3$d of %4$d</string>
+    <string name="devtools_playback_benchmark_results">Results</string>
+    <string name="devtools_playback_benchmark_results_summary">%1$d of %2$d cases passed every assertion.</string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous">Anonymous session · %1$d of %2$d cases passed every assertion.</string>
+    <string name="devtools_playback_benchmark_passed">Passed every assertion</string>
+    <string name="devtools_playback_benchmark_failed_assertions">Failed: %1$s</string>
+    <string name="devtools_playback_benchmark_case_normal">Normal</string>
+    <string name="devtools_playback_benchmark_case_explicit">Explicit</string>
+    <string name="devtools_playback_benchmark_case_kids">Made for kids</string>
+    <string name="devtools_playback_benchmark_assert_one_player">one player request</string>
+    <string name="devtools_playback_benchmark_assert_profile">requested profile identity</string>
+    <string name="devtools_playback_benchmark_assert_usable">usable player response</string>
+    <string name="devtools_playback_benchmark_assert_media">media without HTTP 4xx</string>
+    <string name="devtools_playback_benchmark_assert_duration">stable duration</string>
+    <string name="devtools_playback_benchmark_assert_advanced">playback advancement</string>
+    <string name="devtools_playback_benchmark_assert_seek">forward and backward seeks</string>
+    <string name="devtools_playback_benchmark_assert_view_start">one successful view start</string>
+    <string name="devtools_playback_benchmark_assert_nonce">one logical nonce</string>
+    <string name="devtools_playback_benchmark_assert_watchtime">non-overlapping watchtime</string>
+    <string name="devtools_playback_benchmark_assert_final">final close</string>
 
     <!-- Player action -->
     <string name="action_like">Like</string>
@@ -425,6 +471,11 @@
     <string name="devtools_playback_direct_clients_description" tools:ignore="MissingTranslation">Automatic selection and clients that return playable media URLs.</string>
     <string name="devtools_playback_sabr_clients" tools:ignore="MissingTranslation">SABR clients</string>
     <string name="devtools_playback_sabr_clients_description" tools:ignore="MissingTranslation">Clients that stream through YouTube’s SABR protocol.</string>
+    <string name="devtools_playback_client_legend" tools:ignore="MissingTranslation">Client capability key</string>
+    <string name="devtools_playback_client_legend_content" tools:ignore="MissingTranslation">Normal · Explicit · Kids</string>
+    <string name="devtools_playback_client_legend_content_description" tools:ignore="MissingTranslation">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
+    <string name="devtools_playback_client_legend_access" tools:ignore="MissingTranslation">Account access</string>
+    <string name="devtools_playback_client_legend_access_description" tools:ignore="MissingTranslation">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
     <string name="devtools_benchmark_title" tools:ignore="MissingTranslation">Client benchmark</string>
     <string name="devtools_benchmark_description" tools:ignore="MissingTranslation">Tests each selected client with Rain Capsule, Baby Shark, and fuckmarrykill. Every case plays for 70 seconds, seeks back 30 seconds, then seeks forward 40 seconds. Playback errors, fallback, stalls, and seek failures are reported.</string>
     <string name="devtools_benchmark_direct_clients" tools:ignore="MissingTranslation">Direct URL clients to test</string>

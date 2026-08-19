@@ -105,11 +105,14 @@ internal fun PlayerBottomControls(
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
     val showVideoButton =
-        !isListenTogetherGuest &&
-            Settings.shared.enableMusicVideos &&
-            currentSong != null &&
-            currentSong?.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
-            currentSong?.id?.startsWith("local_") != true
+        shouldShowVideoButton(
+            isListenTogetherGuest = isListenTogetherGuest,
+            musicVideosEnabled = Settings.shared.enableMusicVideos,
+            hideVideoSongs = Settings.shared.hideVideoSongs,
+            isVideoAvailable = isVideoAvailable,
+            songId = currentSong?.id,
+            musicVideoType = currentSong?.musicVideoType,
+        )
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -261,6 +264,22 @@ internal fun PlayerBottomControls(
         }
     }
 }
+
+internal fun shouldShowVideoButton(
+    isListenTogetherGuest: Boolean,
+    musicVideosEnabled: Boolean,
+    hideVideoSongs: Boolean,
+    isVideoAvailable: Boolean,
+    songId: String?,
+    musicVideoType: String?,
+): Boolean =
+    !isListenTogetherGuest &&
+        musicVideosEnabled &&
+        !hideVideoSongs &&
+        isVideoAvailable &&
+        songId != null &&
+        musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+        !songId.startsWith("local_")
 
 @Composable
 private fun sleepTimerContentDescription(state: SleepTimerState): String {

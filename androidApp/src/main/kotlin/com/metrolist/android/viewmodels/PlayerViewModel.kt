@@ -31,6 +31,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -207,6 +208,11 @@ class PlayerViewModel(
         playerConnection.queueTitle
             .onEach { queueTitle ->
                 _uiState.value = _uiState.value.copy(queueTitle = queueTitle)
+            }.launchIn(viewModelScope)
+
+        playerConnection.queueChips
+            .onEach { queueChips ->
+                _uiState.value = _uiState.value.copy(queueChips = queueChips)
             }.launchIn(viewModelScope)
 
         // Collect repeat mode
@@ -628,6 +634,10 @@ class PlayerViewModel(
         playerConnection.startRadio(song)
     }
 
+    fun selectQueueChip(chipId: String) {
+        playerConnection.selectQueueChip(chipId)
+    }
+
     fun addToQueue(song: SongItem) {
         playerConnection.addToQueue(song)
     }
@@ -1016,6 +1026,7 @@ class PlayerViewModel(
         val currentQueueIndex: Int = -1,
         val isQueueLoading: Boolean = false,
         val queueTitle: String? = null,
+        val queueChips: List<RadioQueueChip> = emptyList(),
         val isVideoModeActive: Boolean = false,
         val isVideoModeResolving: Boolean = false,
         val isFullscreen: Boolean = false,

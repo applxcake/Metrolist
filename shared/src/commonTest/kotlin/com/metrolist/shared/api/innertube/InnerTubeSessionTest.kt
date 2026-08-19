@@ -25,6 +25,34 @@ import kotlin.test.assertTrue
 
 class InnerTubeSessionTest {
     @Test
+    fun isolatedSessionsCopyAccountOnlyWhenRequested() {
+        val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+        innerTube.replaceSession(
+            cookie = "SAPISID=secret",
+            visitorData = "visitor",
+            dataSyncId = "account",
+            authUser = "3",
+            useLoginForBrowse = true,
+        )
+        innerTube.regionOverrideActive = true
+
+        val anonymous = innerTube.createIsolatedSession(includeAccount = false).sessionSnapshot()
+        val authenticated = innerTube.createIsolatedSession(includeAccount = true).sessionSnapshot()
+
+        assertNull(anonymous.cookie)
+        assertEquals("visitor", anonymous.visitorData)
+        assertNull(anonymous.dataSyncId)
+        assertFalse(anonymous.useLoginForBrowse)
+        assertEquals(innerTube.locale, anonymous.locale)
+        assertTrue(anonymous.regionOverrideActive)
+        assertEquals("SAPISID=secret", authenticated.cookie)
+        assertEquals("visitor", authenticated.visitorData)
+        assertEquals("account", authenticated.dataSyncId)
+        assertEquals("3", authenticated.authUser)
+        assertTrue(authenticated.useLoginForBrowse)
+    }
+
+    @Test
     fun concurrentMissingVisitorDataRequestsShareOneFetch() =
         runBlocking {
             val engine = MockEngine { respond(serviceWorkerResponse("visitor"), HttpStatusCode.OK) }

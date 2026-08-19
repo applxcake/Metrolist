@@ -92,7 +92,9 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -111,6 +113,10 @@ sealed class QueueEvent {
 
     data class OpenTrackMenu(
         val index: Int,
+    ) : QueueEvent()
+
+    data class SelectChip(
+        val id: String,
     ) : QueueEvent()
 
     data class SelectTrack(
@@ -192,6 +198,7 @@ data class PlaylistInfo(
 
 data class QueueScreenState(
     val playlist: PlaylistInfo? = null,
+    val chips: List<RadioQueueChip> = emptyList(),
     val tracks: List<QueueTrack> = emptyList(),
     val suggestedTracks: List<QueueTrack> = emptyList(),
     val isShuffleOn: Boolean = false,
@@ -255,6 +262,17 @@ fun QueueScreen(
                     onToggleQueueLock = { onEvent(QueueEvent.ToggleQueueLock) },
                     onClearSelection = { onEvent(QueueEvent.ClearSelection) },
                 )
+
+                if (state.chips.isNotEmpty()) {
+                    ChipShelf(
+                        options = state.chips,
+                        selectedOption = state.chips.firstOrNull(RadioQueueChip::isSelected),
+                        onSelectionChange = { chip -> chip?.let { onEvent(QueueEvent.SelectChip(it.id)) } },
+                        label = { chip -> chip.title },
+                        selectionRequired = true,
+                        contentPadding = PaddingValues(horizontal = 18.dp),
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(3.dp))
 
@@ -1089,7 +1107,8 @@ fun QueueScreen(
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.duration) {
             val durations =
                 uiState.queueItems.mapIndexed { index, item ->
-                    item.duration ?: uiState.duration.takeIf { index == uiState.currentQueueIndex && it > 0L }
+                    item.duration
+                        ?: uiState.duration.takeIf { index == uiState.currentQueueIndex && it > 0L }
                 }
             if (durations.any { it == null }) null else durations.filterNotNull().sumOf { it.coerceAtLeast(0L) }
         }
@@ -1099,6 +1118,7 @@ fun QueueScreen(
             uiState.currentSong,
             uiState.isPlaying,
             uiState.queueTitle,
+            uiState.queueChips,
             uiState.queueItems.size,
             uiState.isShuffleOn,
             uiState.repeatMode,
@@ -1120,6 +1140,7 @@ fun QueueScreen(
                         trackCount = uiState.queueItems.size,
                         totalDuration = formatQueueDuration(totalDuration),
                     ),
+                chips = uiState.queueChips,
                 tracks = displayedTracks.filterNot(QueueTrack::isSuggested),
                 suggestedTracks = displayedTracks.filter(QueueTrack::isSuggested),
                 isShuffleOn = uiState.isShuffleOn,
@@ -1141,6 +1162,10 @@ fun QueueScreen(
 
                 is QueueEvent.OpenTrackMenu -> {
                     trackMenuIndex = event.index
+                }
+
+                is QueueEvent.SelectChip -> {
+                    viewModel.selectQueueChip(event.id)
                 }
 
                 is QueueEvent.SelectTrack -> {

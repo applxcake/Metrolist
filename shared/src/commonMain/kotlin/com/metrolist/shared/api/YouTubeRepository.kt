@@ -29,6 +29,8 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -41,13 +43,17 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.generateClientPlaybackNonce
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -865,7 +871,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         params = params,
-                        setLogin = !innerTube.regionOverrideActive,
+                        setLogin = innerTube.useLoginForBrowse,
                     ).body<BrowseResponse>()
 
             val chips = mutableListOf<Chip>()
@@ -1104,7 +1110,7 @@ class YouTubeRepository(
         isPersonal: Boolean = false,
     ): Pair<List<HomeSection>, String?> =
         try {
-            val setLogin = isPersonal || !innerTube.regionOverrideActive
+            val setLogin = isPersonal || innerTube.useLoginForBrowse
             val response =
                 innerTube
                     .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
@@ -3834,24 +3840,37 @@ class YouTubeRepository(
     suspend fun getPlaybackTrackingUrl(
         videoId: String,
         playlistId: String? = null,
-    ): String? = fetchPlaybackTrackingUrl(videoId, playlistId, playbackSession = null)
+    ): String? =
+        fetchPlaybackTracking(
+            videoId = videoId,
+            playlistId = playlistId,
+            clientPlaybackNonce = generateClientPlaybackNonce(),
+            playbackSession = null,
+        )?.playbackUrl
 
     fun playbackTrackingSession(): PlaybackTrackingSession = PlaybackTrackingSession(innerTube.sessionSnapshot())
 
     fun isPlaybackTrackingSessionCurrent(playbackSession: PlaybackTrackingSession): Boolean =
         innerTube.sessionSnapshot() == playbackSession.snapshot
 
-    suspend fun getPlaybackTrackingUrl(
+    internal suspend fun getPlaybackTracking(
         videoId: String,
-        playlistId: String? = null,
+        clientPlaybackNonce: String,
         playbackSession: PlaybackTrackingSession,
-    ): String? = fetchPlaybackTrackingUrl(videoId, playlistId, playbackSession)
+    ): PlaybackTrackingData? =
+        fetchPlaybackTracking(
+            videoId = videoId,
+            playlistId = null,
+            clientPlaybackNonce = clientPlaybackNonce,
+            playbackSession = playbackSession,
+        )
 
-    private suspend fun fetchPlaybackTrackingUrl(
+    private suspend fun fetchPlaybackTracking(
         videoId: String,
         playlistId: String?,
+        clientPlaybackNonce: String,
         playbackSession: PlaybackTrackingSession?,
-    ): String? =
+    ): PlaybackTrackingData? =
         try {
             val response =
                 if (playbackSession == null) {
@@ -3871,67 +3890,86 @@ class YouTubeRepository(
                         requestSession = playbackSession.snapshot,
                     )
                 }.body<PlayerResponse>()
-            response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
+            response.playbackTracking?.let { tracking ->
+                PlaybackTrackingData(
+                    clientPlaybackNonce = clientPlaybackNonce,
+                    playbackUrl = tracking.videostatsPlaybackUrl?.baseUrl,
+                    watchtimeUrl = tracking.videostatsWatchtimeUrl?.baseUrl,
+                    scheduledFlushWalltimeSeconds = tracking.videostatsScheduledFlushWalltimeSeconds,
+                    defaultFlushIntervalSeconds = tracking.videostatsDefaultFlushIntervalSeconds,
+                    resolvedAtEpochMs =
+                        kotlin.time.Clock.System
+                            .now()
+                            .toEpochMilliseconds(),
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
         }
 
-    suspend fun registerPlayback(
-        playbackTrackingUrl: String,
-        playlistId: String? = null,
-    ) {
-        if (!isHistorySyncEnabled()) return
-        val playbackUrl =
-            playbackTrackingUrl.replace(
-                "https://music.youtube.com/api/stats",
-                "https://s.youtube.com/api/stats",
-            )
-        val response =
-            innerTube.registerPlayback(
-                YouTubeClient.WEB_REMIX,
-                playbackUrl,
-                generateCpn(),
-                playlistId,
-            )
-        check(response.status.isSuccess()) { "Playback registration failed with HTTP ${response.status.value}" }
-    }
+    internal fun isPlaybackReportingEnabled(): Boolean = !Settings.shared.pauseListenHistory
 
-    suspend fun registerPlayback(
+    internal suspend fun registerPlayback(
         playbackTrackingUrl: String,
+        clientPlaybackNonce: String,
+        currentMediaTime: String,
+        format: Int?,
         playbackSession: PlaybackTrackingSession,
-        playlistId: String? = null,
     ): Boolean {
-        if (!isHistorySyncEnabled() || !isPlaybackTrackingSessionCurrent(playbackSession)) return false
-        val playbackUrl =
-            playbackTrackingUrl.replace(
-                "https://music.youtube.com/api/stats",
-                "https://s.youtube.com/api/stats",
-            )
+        if (!isPlaybackReportingEnabled() || !isPlaybackTrackingSessionCurrent(playbackSession)) return false
+        val playbackUrl = normalizePlaybackStatsUrl(playbackTrackingUrl) ?: return false
         val response =
             innerTube.registerPlaybackWithSession(
-                YouTubeClient.WEB_REMIX,
-                playbackUrl,
-                generateCpn(),
-                playlistId,
-                playbackSession.snapshot,
+                client = YouTubeClient.WEB_REMIX,
+                url = playbackUrl,
+                cpn = clientPlaybackNonce,
+                playlistId = null,
+                requestSession = playbackSession.snapshot,
+                currentMediaTime = currentMediaTime,
+                final = false,
+                format = format,
             )
-        check(response.status.isSuccess()) { "Playback registration failed with HTTP ${response.status.value}" }
-        return true
+        return response.status.isSuccess()
     }
 
-    private fun generateCpn(): String {
-        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
-        return buildString(16) {
-            repeat(16) {
-                append(
-                    chars[
-                        kotlin.random.Random
-                            .nextInt(chars.length),
-                    ],
-                )
-            }
+    internal suspend fun registerWatchtime(
+        watchtimeTrackingUrl: String,
+        clientPlaybackNonce: String,
+        startTimes: String,
+        endTimes: String,
+        currentMediaTime: String,
+        realTime: String,
+        final: Boolean,
+        format: Int?,
+        playbackSession: PlaybackTrackingSession,
+    ): Boolean {
+        if (!isPlaybackReportingEnabled() || !isPlaybackTrackingSessionCurrent(playbackSession)) return false
+        val watchtimeUrl = normalizePlaybackStatsUrl(watchtimeTrackingUrl) ?: return false
+        val response =
+            innerTube.registerWatchtimeWithSession(
+                client = YouTubeClient.WEB_REMIX,
+                url = watchtimeUrl,
+                cpn = clientPlaybackNonce,
+                startTimes = startTimes,
+                endTimes = endTimes,
+                currentMediaTime = currentMediaTime,
+                realTime = realTime,
+                final = final,
+                format = format,
+                requestSession = playbackSession.snapshot,
+            )
+        return response.status.isSuccess()
+    }
+
+    private fun normalizePlaybackStatsUrl(value: String): String? {
+        val parsed = runCatching { Url(value) }.getOrNull() ?: return null
+        if (parsed.protocol != URLProtocol.HTTPS) return null
+        return when (parsed.host) {
+            "music.youtube.com" -> value
+            "s.youtube.com" -> value.replaceFirst("https://s.youtube.com", "https://music.youtube.com")
+            else -> null
         }
     }
 
@@ -4089,20 +4127,46 @@ class YouTubeRepository(
         unlikeVideo(videoId)
     }
 
-    suspend fun startRadio(videoId: String): List<SongItem> =
+    suspend fun startRadio(videoId: String): List<SongItem> = startRadioQueue(videoId).songs
+
+    suspend fun startRadioQueue(
+        videoId: String,
+        playlistId: String = "RDAMVM$videoId",
+        params: String? = null,
+    ): RadioQueuePage =
         try {
             val response =
                 innerTube
                     .next(
                         YouTubeClient.WEB_REMIX,
                         videoId = videoId,
-                        playlistId = "RDAMVM$videoId",
+                        playlistId = playlistId,
+                        params = params,
                     ).body<JsonObject>()
-            BlockedContent.filterSongs(parseRadioResponse(response))
+            parseRadioQueueResponse(response).let { page ->
+                page.copy(songs = BlockedContent.filterSongs(page.songs))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            RadioQueuePage(emptyList(), emptyList())
+        }
+
+    suspend fun continueRadioQueue(continuation: String): RadioQueuePage =
+        try {
+            val response =
+                innerTube
+                    .next(
+                        YouTubeClient.WEB_REMIX,
+                        continuation = continuation,
+                    ).body<JsonObject>()
+            parseRadioQueueResponse(response).let { page ->
+                page.copy(songs = BlockedContent.filterSongs(page.songs))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RadioQueuePage(emptyList(), emptyList())
         }
 
     suspend fun getMusicVideoCounterpart(
@@ -4249,8 +4313,7 @@ class YouTubeRepository(
             false
         }
 
-    private fun parseRadioResponse(response: JsonObject): List<SongItem> {
-        val items = mutableListOf<SongItem>()
+    internal fun parseRadioQueueResponse(response: JsonObject): RadioQueuePage {
         // Try tabbedRenderer.watchNextTabbedResultsRenderer path
         val tabs =
             response["contents"]
@@ -4265,7 +4328,7 @@ class YouTubeRepository(
                 ?.jsonArray
 
         // Queue tab (first tab) contains the playlist items
-        val queueContents =
+        val queueRenderer =
             tabs
                 ?.getOrNull(0)
                 ?.jsonObject
@@ -4275,15 +4338,76 @@ class YouTubeRepository(
                 ?.jsonObject
                 ?.get("musicQueueRenderer")
                 ?.jsonObject
+
+        val panelRenderer =
+            queueRenderer
                 ?.get("content")
                 ?.jsonObject
                 ?.get("playlistPanelRenderer")
                 ?.jsonObject
+
+        val queueContents =
+            panelRenderer
                 ?.get("contents")
                 ?.jsonArray
+                ?: response["continuationContents"]
+                    ?.jsonObject
+                    ?.get("playlistPanelContinuation")
+                    ?.jsonObject
+                    ?.get("contents")
+                    ?.jsonArray
 
-        queueContents?.mapNotNullTo(items) { parsePlaylistPanelItem(it.jsonObject) }
-        return items
+        val songs =
+            queueContents
+                ?.mapNotNull { item -> runCatching { parsePlaylistPanelItem(item.jsonObject) }.getOrNull() }
+                .orEmpty()
+        val continuation = queueContents?.findContinuationToken()
+        val chips =
+            queueRenderer
+                ?.get("subHeaderChipCloud")
+                ?.jsonObject
+                ?.get("chipCloudRenderer")
+                ?.jsonObject
+                ?.get("chips")
+                ?.jsonArray
+                ?.mapNotNull(::parseRadioQueueChip)
+                .orEmpty()
+        return RadioQueuePage(songs = songs, chips = chips, continuation = continuation)
+    }
+
+    private fun parseRadioResponse(response: JsonObject): List<SongItem> = parseRadioQueueResponse(response).songs
+
+    private fun parseRadioQueueChip(element: JsonElement): RadioQueueChip? {
+        val renderer = element.jsonObject["chipCloudChipRenderer"]?.jsonObject ?: return null
+        val title =
+            renderer["text"]
+                ?.jsonObject
+                ?.get("runs")
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject
+                ?.get("text")
+                ?.jsonPrimitive
+                ?.contentOrNull ?: return null
+        val watchEndpoint =
+            renderer["navigationEndpoint"]
+                ?.jsonObject
+                ?.get("queueUpdateCommand")
+                ?.jsonObject
+                ?.get("fetchContentsCommand")
+                ?.jsonObject
+                ?.get("watchEndpoint")
+                ?.jsonObject ?: return null
+        val playlistId = watchEndpoint["playlistId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val params = watchEndpoint["params"]?.jsonPrimitive?.contentOrNull
+        val id = renderer["uniqueId"]?.jsonPrimitive?.contentOrNull ?: "$playlistId:${params.orEmpty()}"
+        return RadioQueueChip(
+            id = id,
+            title = title,
+            playlistId = playlistId,
+            params = params,
+            isSelected = renderer["isSelected"]?.jsonPrimitive?.booleanOrNull == true,
+        )
     }
 
     private fun parsePlaylistPanelItem(item: JsonObject): SongItem? {

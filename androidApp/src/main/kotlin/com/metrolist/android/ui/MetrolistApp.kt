@@ -34,8 +34,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -144,6 +146,7 @@ import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.android.ui.screens.settings.FontsSettingsScreen
 import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
@@ -228,6 +231,13 @@ fun MetrolistApp(
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
+    val globalPlaybackStatus by GlobalPlaybackStatusCoordinator.state.collectAsState()
+
+    DisposableEffect(context) {
+        val monitor = GlobalPlaybackNetworkMonitor(context)
+        monitor.start()
+        onDispose(monitor::stop)
+    }
 
     val themeMode = Settings.shared.themeMode
     val pureBlack = Settings.shared.pureBlack || themeMode == ThemeMode.PURE_BLACK
@@ -247,9 +257,10 @@ fun MetrolistApp(
         }
 
     val coroutineScope = rememberCoroutineScope()
-    remember { 
+    remember(authManager) {
+        authManager.restorePersistedSession()
         coroutineScope.launch { authManager.restoreSession() }
-        Unit 
+        Unit
     }
 
     LaunchedEffect(Unit) {
@@ -268,8 +279,6 @@ fun MetrolistApp(
         systemCountry = systemCountry,
         systemLanguage = systemLanguage,
     )
-
-    GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
     val libraryViewModel: LibraryViewModel = koinViewModel()
@@ -546,7 +555,21 @@ fun MetrolistApp(
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+             Column(Modifier.fillMaxSize()) {
+                 val rootColumnScope = this
+                 GlobalPlaybackStatusStrip(globalPlaybackStatus)
+                 BoxWithConstraints(
+                     Modifier
+                         .weight(1f)
+                         .fillMaxWidth()
+                         .then(
+                             if (globalPlaybackStatus != null) {
+                                 Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                             } else {
+                                 Modifier
+                             },
+                         ),
+                 ) {
                 val maxHeight = this.maxHeight
 
                 val playerBottomSheetState =
@@ -715,7 +738,7 @@ fun MetrolistApp(
                         containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                         contentWindowInsets = WindowInsets(0),
                         topBar = {
-                            AnimatedVisibility(
+                             rootColumnScope.AnimatedVisibility(
                                 visible = shouldShowTopBar,
                                 enter = fadeIn(animationSpec = tween(durationMillis = 300)),
                                 exit = fadeOut(animationSpec = tween(durationMillis = 200)),
@@ -745,7 +768,7 @@ fun MetrolistApp(
                                         val pinnedIds = PinnableAppItem.loadPinnedIds()
                                         PinnableAppItem.entries.forEach { item ->
                                             val isPinned = item.id in pinnedIds
-                                            AnimatedVisibility(
+                                             rootColumnScope.AnimatedVisibility(
                                                 visible = isPinned,
                                                 enter =
                                                     expandHorizontally(
@@ -841,8 +864,13 @@ fun MetrolistApp(
                                             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         ),
-                                    windowInsets = TopAppBarDefaults.windowInsets,
-                                )
+                                     windowInsets =
+                                         if (globalPlaybackStatus != null) {
+                                             WindowInsets(0)
+                                         } else {
+                                             TopAppBarDefaults.windowInsets
+                                         },
+                                 )
                             }
                         },
                         modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
@@ -1143,10 +1171,11 @@ fun MetrolistApp(
                     )
                 }
 
-                BottomSheetMenu(state = menuState)
-            }
-        }
-    }
+                 BottomSheetMenu(state = menuState)
+             }
+         }
+     }
+ }
 }
 
 @Composable
@@ -1774,7 +1803,13 @@ fun getEntryProvider(
         }
 
         entry<Screen.Devtools>(metadata = navTabMetadata) {
-            DevtoolsSettingsScreen(onNavigateBack = { navigator.goBack() })
+            DevtoolsSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToPlaybackBenchmark = { navigator.navigate(Screen.PlaybackBenchmark) },
+            )
+        }
+        entry<Screen.PlaybackBenchmark>(metadata = navTabMetadata) {
+            PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Privacy>(metadata = navTabMetadata) {

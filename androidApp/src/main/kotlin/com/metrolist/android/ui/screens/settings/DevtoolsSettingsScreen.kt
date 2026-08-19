@@ -3,20 +3,11 @@ package com.metrolist.android.ui.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,14 +18,16 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import org.koin.compose.koinInject
 
 @Composable
-fun DevtoolsSettingsScreen(onNavigateBack: () -> Unit) {
+fun DevtoolsSettingsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToPlaybackBenchmark: () -> Unit,
+) {
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
         storedClientId.takeIf {
-            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.find(it) != null
+            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.findDevtoolsOverride(it) != null
         } ?: PlaybackClientCatalog.AUTOMATIC_ID
     var selectedClientId by remember { mutableStateOf(initialClientId) }
     LaunchedEffect(initialClientId, storedClientId) {
@@ -51,15 +44,13 @@ fun DevtoolsSettingsScreen(onNavigateBack: () -> Unit) {
         )
     val clientOptions =
         remember {
-            PlaybackClientCatalog.options.map { option ->
+            PlaybackClientCatalog.devtoolsOverrideOptions.map { option ->
                 ClientRow(
                     id = option.id,
                     title = option.displayName,
                     description =
-                        listOfNotNull(
-                            "${option.client.clientName} · ${option.client.clientVersion}",
-                            option.manifest.notes,
-                        ).joinToString(" · "),
+                        "${option.client.clientName} · ${option.client.clientVersion}\n" +
+                            option.manifest.compactCapabilitySummary,
                     isSabr = option.client.useSabr,
                 )
             }
@@ -72,6 +63,21 @@ fun DevtoolsSettingsScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         PlaybackEventLogSection()
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.devtools_playback_benchmark_title),
+            description = stringResource(R.string.devtools_playback_benchmark_description),
+        ) {
+            SettingsSubScreenItemRow(
+                item =
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.devtools_playback_benchmark_open),
+                        onClick = onNavigateToPlaybackBenchmark,
+                    ),
+                isFirst = true,
+                isLast = true,
+            )
+        }
+        ClientCapabilityLegend()
         ClientRadioGroup(
             title = stringResource(R.string.devtools_playback_direct_clients),
             description = stringResource(R.string.devtools_playback_direct_clients_description),
@@ -91,6 +97,28 @@ fun DevtoolsSettingsScreen(onNavigateBack: () -> Unit) {
                 selectedClientId = clientId
                 Settings.shared.devtoolsPlaybackClient = clientId
             },
+        )
+    }
+}
+
+@Composable
+internal fun ClientCapabilityLegend() {
+    SettingsSubScreenGroup(title = stringResource(R.string.devtools_playback_client_legend)) {
+        SettingsSubScreenItemRow(
+            item =
+                SettingsSubScreenItem(
+                    title = stringResource(R.string.devtools_playback_client_legend_content),
+                    description = stringResource(R.string.devtools_playback_client_legend_content_description),
+                ),
+            isFirst = true,
+        )
+        SettingsSubScreenItemRow(
+            item =
+                SettingsSubScreenItem(
+                    title = stringResource(R.string.devtools_playback_client_legend_access),
+                    description = stringResource(R.string.devtools_playback_client_legend_access_description),
+                ),
+            isLast = true,
         )
     }
 }

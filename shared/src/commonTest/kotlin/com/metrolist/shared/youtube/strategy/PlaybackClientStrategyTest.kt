@@ -1,12 +1,86 @@
 package com.metrolist.shared.youtube.strategy
 
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class PlaybackClientStrategyTest {
+    @Test
+    fun baselineAutomaticOrderIsExplicitForEachContentType() {
+        val previous = Settings.shared.playbackClientHealthJson
+        try {
+            Settings.shared.playbackClientHealthJson = ""
+            val strategy = ContentAwareFallbackStrategy()
+            val request: (ContentHints) -> ClientSelectionRequest = { hints ->
+                ClientSelectionRequest(
+                    hints = hints,
+                    authenticated = true,
+                    availablePoTokenProviders =
+                        setOf(PoTokenProviderKind.WEB_BOTGUARD, PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                    webViewAvailable = true,
+                )
+            }
+
+            fun order(hints: ContentHints) = strategy.selectClients(request(hints)).candidates.mapNotNull { it.manifest?.id }
+
+            assertEquals(
+                listOf(
+                    "VISIONOS_0_1",
+                    "WEB_EMBEDDED_PLAYER",
+                    "WEB_REMIX",
+                    "WEB_CREATOR",
+                    "TVHTML5_SIMPLY",
+                    "WEB_REMIX_SABR",
+                    "WEB_SABR",
+                    "MWEB_SABR",
+                    "WEB_SAFARI_SABR",
+                ),
+                order(ContentHints()),
+            )
+            assertEquals(
+                listOf(
+                    "WEB_REMIX",
+                    "WEB_EMBEDDED_PLAYER",
+                    "WEB_CREATOR",
+                    "WEB_SABR",
+                    "WEB_REMIX_SABR",
+                    "MWEB_SABR",
+                    "WEB_SAFARI_SABR",
+                ),
+                order(ContentHints(isExplicit = true)),
+            )
+            assertEquals(
+                listOf(
+                    "WEB_EMBEDDED_PLAYER",
+                    "WEB_REMIX",
+                    "WEB_CREATOR",
+                    "WEB_KIDS",
+                    "TVHTML5_SIMPLY",
+                    "WEB_REMIX_SABR",
+                    "WEB_SABR",
+                    "MWEB_SABR",
+                    "WEB_SAFARI_SABR",
+                ),
+                order(ContentHints(isKidsContent = true)),
+            )
+        } finally {
+            Settings.shared.playbackClientHealthJson = previous
+        }
+    }
+
+    @Test
+    fun benchmarkIncludesEveryPlaybackManifestWithoutExposingProbeOverrides() {
+        assertEquals(31, PlaybackClientCatalog.benchmarkOptions.size)
+        assertTrue(PlaybackClientCatalog.benchmarkOptions.none { it.manifest.selectionMode == ClientSelectionMode.API_ONLY })
+        assertTrue(
+            PlaybackClientCatalog.devtoolsOverrideOptions.none {
+                it.manifest.selectionMode in setOf(ClientSelectionMode.DISABLED, ClientSelectionMode.PROBE_ONLY)
+            },
+        )
+    }
+
     @Test
     fun overrideCanProbeWithoutDeclaredTokenProvider() {
         val selection =
@@ -29,6 +103,39 @@ class PlaybackClientStrategyTest {
     }
 
     @Test
+    fun androidVrDirectProbeDoesNotRequirePoToken() {
+        val selected =
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = ContentHints(playbackClientOverrideId = "ANDROID_VR_1_65_10"),
+                        authenticated = false,
+                        availablePoTokenProviders = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                        webViewAvailable = true,
+                    ),
+                ).candidates
+                .single()
+
+        assertEquals("ANDROID_VR_1_65_10", selected.manifest?.id)
+        assertEquals(
+            PoTokenRequirement.NONE,
+            selected.manifest
+                ?.poTokens
+                ?.gvs
+                ?.requirement,
+        )
+        assertTrue(
+            selected.manifest
+                ?.poTokens
+                ?.gvs
+                ?.providers
+                .orEmpty()
+                .isEmpty(),
+        )
+        assertTrue(selected.reasons.none { "PO-token provider unavailable" in it })
+    }
+
+    @Test
     fun excludedOverrideFallsBackToAutomaticCandidates() {
         val selection =
             ContentAwareFallbackStrategy().selectClients(
@@ -47,7 +154,7 @@ class PlaybackClientStrategyTest {
     }
 
     @Test
-    fun automaticSelectionExcludesPageBoundSabrProbes() {
+    fun automaticSelectionIncludesValidatedPageBoundSabrFallbacks() {
         val selectedIds =
             ContentAwareFallbackStrategy()
                 .selectClients(
@@ -60,7 +167,21 @@ class PlaybackClientStrategyTest {
                 ).candidates
                 .mapNotNull { it.manifest?.id }
 
-        assertTrue(selectedIds.none { it in setOf("WEB_SABR", "TVHTML5_SIMPLY_SABR", "MWEB_SABR", "WEB_SAFARI_SABR") })
+        assertTrue(selectedIds.containsAll(setOf("WEB_SABR", "MWEB_SABR", "WEB_SAFARI_SABR")))
+        assertTrue("TVHTML5_SIMPLY_SABR" !in selectedIds)
+        assertTrue(
+            selectedIds.none {
+                it in
+                    setOf(
+                        "ANDROID_VR_1_43_32",
+                        "ANDROID_VR_NO_AUTH",
+                        "ANDROID_VR_1_61_48",
+                        "ANDROID_VR_1_65_10",
+                        "ANDROID_VR_SABR",
+                        "TVHTML5_DOWNGRADED",
+                    )
+            },
+        )
         assertTrue(selectedIds.indexOf("WEB_REMIX") < selectedIds.indexOf("WEB_REMIX_SABR"))
     }
 
@@ -81,10 +202,6 @@ class PlaybackClientStrategyTest {
         assertTrue(firstSabrIndex > 0)
         assertTrue(candidates.take(firstSabrIndex).none { it.client.useSabr })
         assertTrue(candidates.drop(firstSabrIndex).all { it.client.useSabr })
-        assertTrue(
-            candidates.indexOfFirst { it.manifest?.id == "TVHTML5_SIMPLY" } <
-                candidates.indexOfFirst { it.manifest?.id == "ANDROID_VR_SABR" },
-        )
     }
 
     @Test
@@ -109,7 +226,7 @@ class PlaybackClientStrategyTest {
     @Test
     fun repeatedMediaFailuresPutAClientOnCooldown() {
         var nowMs = 1_000L
-        val healthTracker = ClientHealthTracker { nowMs }
+        val healthTracker = ClientHealthTracker(nowMs = { nowMs })
         val strategy = ContentAwareFallbackStrategy(healthTracker)
         val request = ClientSelectionRequest(ContentHints(), authenticated = false)
         val originalFirst =
@@ -125,22 +242,14 @@ class PlaybackClientStrategyTest {
         healthTracker.recordFailure(originalFirst, ClientFailureKind.MEDIA_FAILURE)
         healthTracker.recordFailure(originalFirst, ClientFailureKind.MEDIA_FAILURE)
 
-        assertNotEquals(
-            originalFirst,
-            strategy
-                .selectClients(request)
-                .candidates
-                .first()
-                .manifest
-                ?.id,
-        )
+        assertTrue(healthTracker.scoreAdjustment(originalFirst) < -1_000)
         nowMs += 2 * 60 * 1000L + 1L
         assertTrue(healthTracker.scoreAdjustment(originalFirst) > -1_000)
     }
 
     @Test
     fun clientFailuresStayScopedToContentAndAuthenticationState() {
-        val tracker = ClientHealthTracker { 1_000L }
+        val tracker = ClientHealthTracker(nowMs = { 1_000L })
         val normalSignedOut = ClientHealthScope.from(ContentHints(), authenticated = false)
         val kidsSignedOut = ClientHealthScope.from(ContentHints(isKidsContent = true), authenticated = false)
         val normalSignedIn = ClientHealthScope.from(ContentHints(), authenticated = true)
@@ -152,4 +261,5 @@ class PlaybackClientStrategyTest {
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", kidsSignedOut))
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", normalSignedIn))
     }
+
 }

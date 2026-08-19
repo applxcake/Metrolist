@@ -9,6 +9,15 @@ import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class PersistRadioQueueChip(
+    val id: String,
+    val title: String,
+    val playlistId: String,
+    val params: String? = null,
+    val isSelected: Boolean = false,
+)
+
+@Serializable
 data class PersistPlayerState(
     val playWhenReady: Boolean,
     val repeatMode: Int,
@@ -20,4 +29,13 @@ data class PersistPlayerState(
     val queueTitle: String? = null,
     val queueSongs: List<SongItem> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
+    val radioQueueSeedSongId: String? = null,
+    val radioQueueFinite: Boolean? = null,
+    val radioQueue: Boolean = false,
+    val queueSessionId: Long? = null,
+    val radioQueueChips: List<PersistRadioQueueChip> = emptyList(),
+    val radioQueueSelectedChipId: String? = null,
+    val radioQueueContinuation: String? = null,
+    val radioQueuePlaylistId: String? = null,
+    val radioQueueParams: String? = null,
 ) : java.io.Serializable
