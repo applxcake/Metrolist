@@ -9,6 +9,7 @@ import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -62,10 +63,12 @@ class SabrInputStreamTest {
     fun readsAndSeeksThroughGrowingCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-test")
         lateinit var playbackPositionMs: () -> Long
+        var producerStarts = 0
         val input =
             SabrInputStream(
                 mediaSize = 6L,
                 streamFactory = { _, position ->
+                    producerStarts++
                     playbackPositionMs = position
                     flowOf(chunk("abc", 0), chunk("def", 3))
                 },
@@ -87,6 +90,7 @@ class SabrInputStreamTest {
             assertEquals(5_400L, playbackPositionMs())
             assertEquals('f'.code, input.read())
             assertEquals(-1, input.read())
+            assertEquals(1, producerStarts)
         } finally {
             input.close()
             assertFalse(cacheFile.exists())
@@ -135,6 +139,32 @@ class SabrInputStreamTest {
             assertEquals("transport failed", error.cause?.message)
             assertNotNull(input.streamFailure)
             assertEquals(-1, input.read())
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun cachedRandomAccessRemainsReadableAfterProducerFailure() {
+        val producerFailed = java.util.concurrent.CountDownLatch(1)
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        producerFailed.countDown()
+                        throw IllegalStateException("transport failed")
+                    }
+                },
+            )
+        try {
+            assertTrue(producerFailed.await(1, TimeUnit.SECONDS))
+            val cached = ByteArray(3)
+            assertEquals(3, input.readAtMediaPosition(0, cached, 0, cached.size))
+            assertContentEquals("abc".encodeToByteArray(), cached)
+            assertFailsWith<IOException> { input.readAtMediaPosition(3, ByteArray(1), 0, 1) }
+            assertEquals(3, input.readAtMediaPosition(0, cached, 0, cached.size))
         } finally {
             input.close()
         }
@@ -192,6 +222,39 @@ class SabrInputStreamTest {
             input.beginPlaybackSeek(70_000L)
             assertEquals(6, input.seekToMediaPosition(6))
             assertContentEquals("XYZ".encodeToByteArray(), input.readNBytes(3))
+            assertEquals(listOf(0L, 60_000L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun equivalentUncachedSeeksReuseTheInFlightProducer() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val initialProducer = java.util.concurrent.CountDownLatch(1)
+        val seekProducer = java.util.concurrent.CountDownLatch(1)
+        val input =
+            SabrInputStream(
+                mediaSize = 12,
+                streamFactory = { initialPlayerTimeMs, _ ->
+                    starts += initialPlayerTimeMs
+                    flow {
+                        if (initialPlayerTimeMs == 0L) initialProducer.countDown() else seekProducer.countDown()
+                        awaitCancellation()
+                    }
+                },
+            )
+        try {
+            assertTrue(initialProducer.await(1, TimeUnit.SECONDS))
+            input.beginPlaybackSeek(70_000L)
+            input.seekToMediaPosition(6)
+            assertTrue(seekProducer.await(1, TimeUnit.SECONDS))
+
+            input.endPlaybackSeek(71_000L)
+            input.seekToMediaPosition(7)
+            input.updatePlaybackPosition(72_000L)
+            input.seekToMediaPosition(8)
+
             assertEquals(listOf(0L, 60_000L), starts)
         } finally {
             input.close()

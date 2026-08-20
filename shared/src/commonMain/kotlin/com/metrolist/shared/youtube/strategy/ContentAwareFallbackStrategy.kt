@@ -90,8 +90,10 @@ class ContentAwareFallbackStrategy(
             if (checkContentSupport && contentSupport == CapabilitySupport.UNSUPPORTED) {
                 add("content type unsupported")
             }
-            if (request.hints.wantVideo && PlaybackTransport.DIRECT !in manifest.transports) {
-                add("audio-only transport cannot satisfy video request")
+            if (request.hints.wantVideo &&
+                manifest.transports.none { it == PlaybackTransport.DIRECT || it == PlaybackTransport.SABR }
+            ) {
+                add("transport cannot satisfy video request")
             }
 
             if (!request.javaScriptRuntimeAvailable && manifest.request.signatureCipher == JavaScriptRequirement.REQUIRED) {

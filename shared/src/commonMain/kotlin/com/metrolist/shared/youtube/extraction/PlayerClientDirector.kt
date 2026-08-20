@@ -88,8 +88,8 @@ class PlayerClientDirector(
                     transportPreference =
                         when {
                             hints.isLive == true -> PlaybackTransportPreference.HLS
-                            hints.wantVideo -> PlaybackTransportPreference.DIRECT
                             hints.sabrFirst -> PlaybackTransportPreference.SABR
+                            hints.wantVideo -> PlaybackTransportPreference.DIRECT
                             else -> PlaybackTransportPreference.AUTO
                         },
                     excludedClients = excludedClients,

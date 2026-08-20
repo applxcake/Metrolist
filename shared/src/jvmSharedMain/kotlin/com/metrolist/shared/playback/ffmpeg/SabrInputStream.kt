@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.api.innertube.sabr.SabrChunk
+import com.metrolist.shared.playback.SeekableMediaSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,13 +22,9 @@ import java.nio.file.StandardOpenOption.DELETE_ON_CLOSE
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.WRITE
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
-internal interface SeekableMediaInput {
-    val mediaSize: Long?
-    val mediaPosition: Long
-
-    fun seekToMediaPosition(position: Long): Long
-}
+internal interface SeekableMediaInput : SeekableMediaSource
 
 internal interface PlaybackPositionInput {
     val streamFailure: Throwable?
@@ -73,6 +70,7 @@ internal class SabrInputStream(
     private var receivedMedia = false
     private var producerGeneration = 0L
     private var producer: Job? = null
+    private var producerInitialPlayerTimeMs = 0L
     private val startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
 
     init {
@@ -88,6 +86,7 @@ internal class SabrInputStream(
                 completed = false
                 failure = null
                 failureReported = false
+                producerInitialPlayerTimeMs = initialPlayerTimeMs
                 producerGeneration
             }
         producer?.cancel()
@@ -127,11 +126,33 @@ internal class SabrInputStream(
     ): Int {
         checkBounds(buffer, offset, length)
         if (length == 0) return 0
+        val position = synchronized(stateLock) { readPosition }
+        val count = readAtMediaPosition(position, buffer, offset, length)
+        if (count > 0) {
+            synchronized(stateLock) {
+                if (readPosition == position) readPosition += count
+            }
+        }
+        return count
+    }
 
-        val position: Long
+    override fun readAtMediaPosition(
+        position: Long,
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
+        checkBounds(buffer, offset, length)
+        require(position >= 0L) { "SABR read position must not be negative" }
+        if (length == 0) return 0
+        mediaSize?.let {
+            require(position <= it) { "SABR read position exceeds media size" }
+            if (position == it) return -1
+        }
+
         val count: Int
         synchronized(stateLock) {
-            var availableEnd = cachedEndAt(readPosition)
+            var availableEnd = cachedEndAt(position)
             val readDeadlineNanos =
                 if (receivedMedia) {
                     System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readTimeoutMs)
@@ -162,20 +183,20 @@ internal class SabrInputStream(
                     Thread.currentThread().interrupt()
                     throw InterruptedIOException("SABR read interrupted").apply { initCause(error) }
                 }
-                availableEnd = cachedEndAt(readPosition)
+                availableEnd = cachedEndAt(position)
             }
-            failure?.let { error ->
-                if (!failureReported) {
-                    failureReported = true
-                    throw IOException("SABR stream failed", error)
+            if (availableEnd == null) {
+                failure?.let { error ->
+                    if (!failureReported) {
+                        failureReported = true
+                        throw IOException("SABR stream failed", error)
+                    }
+                    return -1
                 }
-                return -1
             }
             if (closed || availableEnd == null) return -1
 
-            position = readPosition
-            count = minOf(length.toLong(), availableEnd - readPosition).toInt()
-            readPosition += count
+            count = minOf(length.toLong(), availableEnd - position).toInt()
         }
 
         synchronized(cacheLock) {
@@ -201,7 +222,12 @@ internal class SabrInputStream(
                     synchronized(playbackPositionLock) {
                         (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
                     }
-                startProducer(targetTimeMs)
+                if (
+                    producer?.isActive != true ||
+                    abs(targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                ) {
+                    startProducer(targetTimeMs)
+                }
             }
         }
         return position
@@ -308,6 +334,7 @@ internal class SabrInputStream(
 
     private companion object {
         const val SEEK_PREROLL_MS = 10_000L
+        const val SEEK_RESTART_THRESHOLD_MS = 15_000L
         const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
         const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 

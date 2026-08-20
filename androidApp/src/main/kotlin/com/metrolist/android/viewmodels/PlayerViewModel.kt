@@ -310,6 +310,7 @@ class PlayerViewModel(
         counterpartFetchJob =
             viewModelScope.launch {
                 if (song.isVideoSong) {
+                    _uiState.value = _uiState.value.copy(isVideoAvailable = true)
                     val result = musicVideoResolver.resolveMusicTrack(song)
                     if (result is MusicTrackResult.Found && _uiState.value.currentSong?.id == song.id) {
                         val track = result.song

@@ -11,6 +11,7 @@ import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -324,6 +325,7 @@ class PlaybackBenchmarkRunner(
                             playbackPositionMs = playbackPositionMs,
                             initialPlayerTimeMs = initialPlayerTimeMs,
                             onResponse = { diagnostics -> diagnostics.httpStatus?.let(onStatus) },
+                            logger = MetrolistInnerTubeLogger,
                         ).chunks()
                     },
                 )

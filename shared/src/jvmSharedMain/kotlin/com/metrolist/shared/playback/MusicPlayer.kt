@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
+import com.metrolist.shared.api.innertube.sabr.SabrVideoStream
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -15,6 +16,7 @@ import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -39,8 +41,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(ExperimentalSabrApi::class)
 actual class MusicPlayer actual constructor() {
@@ -1087,6 +1089,24 @@ actual class MusicPlayer actual constructor() {
                     bootstrap = bootstrap,
                     playbackPositionMs = playbackPositionMs,
                     initialPlayerTimeMs = initialPlayerTimeMs,
+                    logger = MetrolistInnerTubeLogger,
+                ).chunks()
+            },
+        )
+    }
+
+    fun createSabrVideoSource(resource: PlaybackResource): SeekableMediaSource? {
+        val bootstrap = resource.sabrVideoBootstrap ?: return null
+        if (bootstrap.selectedVideoFormat == null) return null
+        return SabrInputStream(
+            mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
+            streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
+                SabrVideoStream(
+                    httpClient = GlobalYouTube.client,
+                    bootstrap = bootstrap,
+                    playbackPositionMs = playbackPositionMs,
+                    initialPlayerTimeMs = initialPlayerTimeMs,
+                    logger = MetrolistInnerTubeLogger,
                 ).chunks()
             },
         )

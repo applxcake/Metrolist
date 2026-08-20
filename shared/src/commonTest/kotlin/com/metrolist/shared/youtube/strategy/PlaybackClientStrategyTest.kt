@@ -283,4 +283,25 @@ class PlaybackClientStrategyTest {
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", kidsSignedOut))
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", normalSignedIn))
     }
+
+    @Test
+    fun videoRequestKeepsSabrProfilesWhenSabrIsPreferred() {
+        val selection =
+            ContentAwareFallbackStrategy().selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(wantVideo = true, sabrFirst = true),
+                    authenticated = true,
+                    availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                    webViewAvailable = true,
+                    transportPreference = PlaybackTransportPreference.SABR,
+                ),
+            )
+
+        assertTrue(
+            selection.candidates
+                .first()
+                .client.useSabr,
+        )
+        assertTrue(selection.candidates.any { it.manifest?.id == "WEB_REMIX_SABR" })
+    }
 }

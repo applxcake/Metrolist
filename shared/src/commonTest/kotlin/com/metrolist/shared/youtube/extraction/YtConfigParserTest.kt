@@ -2,6 +2,7 @@ package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
+import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -19,7 +20,12 @@ import kotlin.test.assertFailsWith
 
 class YtConfigParserTest {
     private val client = HttpClient(MockEngine { respondOk() })
-    private val parser = YtConfigParserImpl(client, InnerTube(client), RemotePlayerConfigStore(client))
+    private val parser =
+        YtConfigParserImpl(
+            client,
+            InnerTube(client),
+            RemotePlayerConfigStore(client, MetrolistPlayerConfigRepository),
+        )
 
     @Test
     fun extractsEscapedPlayerUrl() {
@@ -76,7 +82,12 @@ class YtConfigParserTest {
                         )
                     },
                 )
-            val embeddedParser = YtConfigParserImpl(httpClient, InnerTube(httpClient), RemotePlayerConfigStore(httpClient))
+            val embeddedParser =
+                YtConfigParserImpl(
+                    httpClient,
+                    InnerTube(httpClient),
+                    RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository),
+                )
 
             val config = embeddedParser.fetchEmbeddedConfig("video")
 
@@ -97,7 +108,12 @@ class YtConfigParserTest {
                         respond("{}", HttpStatusCode.OK)
                     },
                 )
-            val parser = YtConfigParserImpl(httpClient, InnerTube(httpClient), RemotePlayerConfigStore(httpClient))
+            val parser =
+                YtConfigParserImpl(
+                    httpClient,
+                    InnerTube(httpClient),
+                    RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository),
+                )
 
             assertFailsWith<TimeoutCancellationException> {
                 withTimeout(25L) { parser.fetchConfig("video") }

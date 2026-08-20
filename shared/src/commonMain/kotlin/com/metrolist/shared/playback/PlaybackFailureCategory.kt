@@ -30,9 +30,13 @@ interface PlaybackHttpStatusCarrier {
 
 fun Throwable.findPlaybackHttpStatusCode(): Int? =
     generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .filterIsInstance<PlaybackHttpStatusCarrier>()
-        .mapNotNull(PlaybackHttpStatusCarrier::playbackHttpStatusCode)
-        .firstOrNull()
+        .mapNotNull { current ->
+            when (current) {
+                is PlaybackHttpStatusCarrier -> current.playbackHttpStatusCode
+                is SabrProtocolException -> current.httpStatusCode
+                else -> null
+            }
+        }.firstOrNull()
 
 fun playbackFailureCategoryFromSabr(kind: SabrFailureKind?): PlaybackFailureCategory =
     when (kind) {
@@ -64,6 +68,10 @@ object PlaybackFailureClassifier {
 
                 current is PlaybackHttpStatusCarrier && current.playbackHttpStatusCode != null -> {
                     return fromHttpStatus(current.playbackHttpStatusCode!!)
+                }
+
+                current is SabrProtocolException -> {
+                    current.httpStatusCode?.let { return fromHttpStatus(it) }
                 }
 
                 name.contains("Sabr", ignoreCase = true) -> {

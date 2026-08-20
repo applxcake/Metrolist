@@ -39,6 +39,7 @@ kotlin {
         }
         getByName("commonMain") {
             dependencies {
+                api(project(":innertube"))
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
                 api(libs.runtime)
                 api(libs.foundation)
@@ -59,9 +60,6 @@ kotlin {
 
                 // Room KMP
                 implementation(libs.room.runtime)
-
-                // QuickJS for cipher deobfuscation
-                implementation(libs.quickjs.kt)
 
                 // Koin DI
                 implementation(libs.koin.core)

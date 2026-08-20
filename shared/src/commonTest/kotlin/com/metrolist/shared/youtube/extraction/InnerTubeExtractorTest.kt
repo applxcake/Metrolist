@@ -228,6 +228,28 @@ class InnerTubeExtractorTest {
         }
 
     @Test
+    fun sabrPlayerResponseProducesSelectedVideoStream() =
+        runBlocking {
+            val (extractor, _) = buildExtractor(SABR_PLAYER_RESPONSE, SabrClientFallbackStrategy)
+
+            val stream =
+                extractor.extract(
+                    videoId = "video-1",
+                    hints = ContentHints(playbackClientOverrideId = "WEB_SABR", wantVideo = true),
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                )
+
+            assertNotNull(stream)
+            assertEquals("sabr://video-1", stream.audioUrl)
+            assertEquals("sabr-video://video-1", stream.videoUrl)
+            assertEquals(160, stream.videoItag)
+            assertEquals(144, stream.videoHeight)
+            assertEquals(160, stream.sabrVideoBootstrap?.selectedVideoFormat?.itag)
+            assertEquals(2_345, stream.sabrVideoBootstrap?.selectedVideoContentLengthBytes)
+        }
+
+    @Test
     fun sabrEndpointWithUnsolvableNReturnsNoPlayableStream() =
         runBlocking {
             val httpClient =
@@ -726,6 +748,7 @@ class InnerTubeExtractorTest {
                     "bitrate": 110000,
                     "width": 256,
                     "height": 144,
+                    "contentLength": 2345,
                     "lastModified": "200"
                   }
                 ]

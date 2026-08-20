@@ -162,9 +162,8 @@ object PlayerState {
         VideoPlayer(
             onFrame = { frame -> videoFrame = frame },
             onEnded = { handleVideoEnded() },
-            onSeekLanded = { actualMs ->
+            onSeekLanded = {
                 if (isVideoActive) {
-                    player.seekTo(actualMs)
                     if (resumeAfterVideoSeek) {
                         player.resume()
                         resumeAfterVideoSeek = false
@@ -284,8 +283,14 @@ object PlayerState {
 
                     val loaded =
                         withContext(Dispatchers.IO) {
-                            videoPlayer.load(videoUrl, headers) {
-                                player.currentPosition.value
+                            if (resource.hasSabrVideo) {
+                                player.createSabrVideoSource(resource)?.let { source ->
+                                    videoPlayer.load(source) { player.currentPosition.value }
+                                } ?: false
+                            } else {
+                                videoPlayer.load(videoUrl, headers) {
+                                    player.currentPosition.value
+                                }
                             }
                         }
 

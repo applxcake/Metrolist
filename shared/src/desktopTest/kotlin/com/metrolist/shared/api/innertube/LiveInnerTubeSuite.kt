@@ -9,6 +9,7 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -478,7 +479,12 @@ internal object LiveInnerTubeSuite {
         videoId: String = NORMAL_VIDEO_ID,
         signedOut: Boolean = signedOutMode(),
     ): PlayerConfig {
-        val configParser = YtConfigParserImpl(httpClient, innerTube, RemotePlayerConfigStore(httpClient))
+        val configParser =
+            YtConfigParserImpl(
+                httpClient,
+                innerTube,
+                RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository),
+            )
         val config = configParser.fetchConfig(videoId, useLoginCookies = !signedOut)
         if (!config.visitorData.isNullOrBlank()) {
             innerTube.visitorData = config.visitorData
@@ -492,7 +498,12 @@ internal object LiveInnerTubeSuite {
         videoId: String,
         signedOut: Boolean = signedOutMode(),
     ): PlayerConfig {
-        val configParser = YtConfigParserImpl(httpClient, innerTube, RemotePlayerConfigStore(httpClient))
+        val configParser =
+            YtConfigParserImpl(
+                httpClient,
+                innerTube,
+                RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository),
+            )
         val config = configParser.fetchEmbeddedConfig(videoId, useLoginCookies = !signedOut)
         if (!config.visitorData.isNullOrBlank()) {
             innerTube.visitorData = config.visitorData

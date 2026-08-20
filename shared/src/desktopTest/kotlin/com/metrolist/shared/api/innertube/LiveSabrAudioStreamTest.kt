@@ -1,16 +1,22 @@
 package com.metrolist.shared.api.innertube
 
+import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.innertube.models.PoTokenBinding
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
 import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
+import com.metrolist.shared.api.innertube.sabr.SabrVideoStream
+import com.metrolist.shared.api.innertube.sabr.sabrRequestOrigin
 import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
+import com.metrolist.shared.youtube.extraction.selectBestVideoFormat
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import com.metrolist.shared.youtube.strategy.PoTokenRequirement
 import io.ktor.client.call.body
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -21,6 +27,78 @@ import kotlin.time.TimeSource
 
 @OptIn(ExperimentalSabrApi::class)
 class LiveSabrAudioStreamTest {
+    @Test
+    fun selectedSabrVideoProducesMediaBytes() =
+        runBlocking {
+            if (!LiveInnerTubeSuite.liveClientTestsEnabled()) return@runBlocking
+
+            withLiveInnerTubeClient { httpClient, innerTube ->
+                val case =
+                    LiveInnerTubeSuite
+                        .liveYouTubeClients(sabrOnly = true)
+                        .firstOrNull { it.propertyName == "WEB_REMIX_SABR" }
+                        ?: error("WEB_REMIX_SABR live client is unavailable")
+                val videoId =
+                    System.getProperty("sabrVideoId")?.takeIf { it.isNotBlank() }
+                        ?: LiveInnerTubeSuite
+                            .liveContentTypes()
+                            .first()
+                            .streams
+                            .first()
+                            .videoId
+                val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, videoId)
+                val visitorData = innerTube.visitorData ?: innerTube.fetchFreshVisitorData() ?: error("No visitor data")
+                val response =
+                    innerTube
+                        .player(
+                            client = case.client,
+                            videoId = videoId,
+                            signatureTimestamp = playerConfig.signatureTimestamp,
+                            requestVisitorData = visitorData,
+                        ).body<PlayerResponse>()
+                assertEquals("OK", response.playabilityStatus.status, response.playabilityStatus.reason)
+                val formats = response.streamingData?.adaptiveFormats.orEmpty()
+                val audioFormat =
+                    formats
+                        .filter(PlayerResponse.StreamingData.Format::isAudio)
+                        .maxByOrNull(PlayerResponse.StreamingData.Format::bitrate)
+                        ?: error("SABR response has no audio format")
+                val videoFormat =
+                    selectBestVideoFormat(formats.filterNot(PlayerResponse.StreamingData.Format::isAudio), requireUrl = false)
+                        ?: error("SABR response has no video format")
+                val rawSabrUrl = response.streamingData?.serverAbrStreamingUrl ?: error("SABR response has no endpoint")
+                val solvedSabrUrl =
+                    YouTubeCipherService(httpClient)
+                        .processFormats(
+                            playerUrl = playerConfig.playerUrl,
+                            formats = listOf(audioFormat.copy(url = rawSabrUrl, signatureCipher = null, cipher = null)),
+                        ).single()
+                        .url ?: error("SABR endpoint n parameter was not solved")
+                val bootstrap =
+                    response.toSabrBootstrap(
+                        clientId = case.client.clientId.toInt(),
+                        clientVersion = case.client.clientVersion,
+                        audioFormat = audioFormat,
+                        requestUserAgent = case.client.userAgent,
+                        requestOrigin = sabrRequestOrigin(case.client.clientName),
+                        serverAbrStreamingUrlOverride = solvedSabrUrl,
+                        videoFormat = videoFormat,
+                    )
+
+                val chunks =
+                    withTimeout(2.minutes) {
+                        SabrVideoStream(httpClient, bootstrap).chunks().take(2).toList()
+                    }
+
+                assertEquals(listOf(true, false), chunks.map { it.isInitialization })
+                assertTrue(
+                    isExpectedContainerHeader(bootstrap.selectedVideoMimeType.orEmpty(), chunks.first().data),
+                    "SABR video initialization does not match ${bootstrap.selectedVideoMimeType}",
+                )
+                assertTrue(chunks.sumOf { it.data.size } > chunks.first().data.size)
+            }
+        }
+
     @Test
     fun selectedSabrClientsReceiveSubsequentMediaBytes() =
         runBlocking {
@@ -169,6 +247,18 @@ class LiveSabrAudioStreamTest {
                 }
 
                 "audio/webm" -> {
+                    bytes.size >= 4 &&
+                        bytes[0] == 0x1a.toByte() &&
+                        bytes[1] == 0x45.toByte() &&
+                        bytes[2] == 0xdf.toByte() &&
+                        bytes[3] == 0xa3.toByte()
+                }
+
+                "video/mp4" -> {
+                    bytes.size >= 8 && bytes.copyOfRange(4, 8).decodeToString() == "ftyp"
+                }
+
+                "video/webm" -> {
                     bytes.size >= 4 &&
                         bytes[0] == 0x1a.toByte() &&
                         bytes[1] == 0x45.toByte() &&

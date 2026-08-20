@@ -29,6 +29,11 @@ expect class VideoPlayer(
         positionProvider: () -> Long,
     ): Boolean
 
+    fun load(
+        source: SeekableMediaSource,
+        positionProvider: () -> Long,
+    ): Boolean
+
     /**
      * Starts decoding and rendering.
      * @param startPaused If true, the player will start in a paused state after the first frame is ready.

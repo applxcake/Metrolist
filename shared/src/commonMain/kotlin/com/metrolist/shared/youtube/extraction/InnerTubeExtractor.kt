@@ -540,10 +540,6 @@ class InnerTubeExtractor(
             val isLive = response.videoDetails?.isLiveContent == true
 
             if (result.useSabr) {
-                if (hints.wantVideo) {
-                    YtLogger.d(TAG, "extract skip audio-only SABR response because video was requested videoId=$videoId")
-                    continue
-                }
                 val audioFormat =
                     selectBestAudioFormat(
                         formats = allFormats.filter(PlayerResponse.StreamingData.Format::isAudio),
@@ -552,6 +548,20 @@ class InnerTubeExtractor(
                     )
                 if (audioFormat == null) {
                     YtLogger.d(TAG, "extract skip SABR response without an audio format videoId=$videoId")
+                    continue
+                }
+                val videoFormat =
+                    if (hints.wantVideo) {
+                        selectBestVideoFormat(
+                            formats = allFormats.filterNot(PlayerResponse.StreamingData.Format::isAudio),
+                            requireUrl = false,
+                            quality = hints.videoQuality,
+                        )
+                    } else {
+                        null
+                    }
+                if (hints.wantVideo && videoFormat == null) {
+                    YtLogger.d(TAG, "extract skip SABR response without a video format videoId=$videoId")
                     continue
                 }
                 val rawSabrUrl = streamingData.serverAbrStreamingUrl
@@ -595,6 +605,7 @@ class InnerTubeExtractor(
                             requestUserAgent = result.userAgent,
                             requestOrigin = sabrRequestOrigin(result.clientName),
                             serverAbrStreamingUrlOverride = trackedSabrUrl,
+                            videoFormat = videoFormat,
                         )
                     }
                 val bootstrap = bootstrapResult.getOrNull()
@@ -631,7 +642,17 @@ class InnerTubeExtractor(
                     rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                     playbackTracking = playbackTracking,
                     streamDiagnostics = diagnostics.snapshot(),
+                    videoUrl = videoFormat?.let { "sabr-video://$videoId" },
+                    videoWidth = videoFormat?.width,
+                    videoHeight = videoFormat?.height,
+                    videoMimeType = videoFormat?.mimeType?.substringBefore(';')?.trim(),
+                    videoCodecs = videoFormat?.mimeType?.extractCodecs(),
+                    videoBitrate = videoFormat?.bitrate,
+                    videoItag = videoFormat?.itag,
+                    videoContentLengthBytes = videoFormat?.contentLength,
                     sabrBootstrap = bootstrap,
+                    sabrVideoBootstrap = bootstrap.takeIf { videoFormat != null },
+                    availableVideoHeights = availableVideoHeights,
                 )
             }
 

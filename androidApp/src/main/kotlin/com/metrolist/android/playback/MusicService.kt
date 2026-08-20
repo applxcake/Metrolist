@@ -174,6 +174,7 @@ class MusicService :
     private var nextTrackPreloadToken: MusicPlayer.PlaybackPreloadToken? = null
     private var nextTrackPreloadResource: PlaybackResource? = null
     private var nextTrackPreloadExpectedInstanceId = 0L
+    private var nextTrackPreloadAttempt: NextTrackPreloadAttempt? = null
 
     @Volatile
     private var queueSessionId = 0L
@@ -376,7 +377,7 @@ class MusicService :
                     if (trigger.shouldPreload && trigger.nextVideoId != null) {
                         scheduleNextTrackPreload(trigger)
                     } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
-                        cancelNextTrackPreload()
+                        cancelNextTrackPreload(resetAttempt = false)
                     }
                 }
         }
@@ -1011,13 +1012,16 @@ class MusicService :
     }
 
     private fun scheduleNextTrackPreload(trigger: NextTrackPreloadTrigger) {
+        val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, trigger.nextVideoId ?: return)
         if (
             nextTrackPreloadToken?.videoId == trigger.nextVideoId &&
             nextTrackPreloadExpectedInstanceId == trigger.currentPlaybackInstanceId
         ) {
             return
         }
-        cancelNextTrackPreload()
+        if (nextTrackPreloadAttempt == attempt) return
+        cancelNextTrackPreload(resetAttempt = false)
+        nextTrackPreloadAttempt = attempt
         val sessionId = queueSessionId
         val currentVideoId = player.currentPlaybackResource.value?.videoId ?: return
         val nextSong =
@@ -1027,6 +1031,7 @@ class MusicService :
         nextTrackPreloadJob =
             serviceScope.launch {
                 val resource = fetchPlaybackResource(nextSong).resource ?: return@launch
+                if (!resource.supportsDetachedPreload) return@launch
                 if (
                     sessionId != queueSessionId ||
                     player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
@@ -1062,12 +1067,13 @@ class MusicService :
             }
     }
 
-    private fun cancelNextTrackPreload() {
+    private fun cancelNextTrackPreload(resetAttempt: Boolean = true) {
         nextTrackPreloadJob?.cancel()
         nextTrackPreloadJob = null
         nextTrackPreloadToken = null
         nextTrackPreloadResource = null
         nextTrackPreloadExpectedInstanceId = 0L
+        if (resetAttempt) nextTrackPreloadAttempt = null
         player.cancelNext()
     }
 
@@ -1083,6 +1089,7 @@ class MusicService :
         nextTrackPreloadToken = null
         nextTrackPreloadResource = null
         nextTrackPreloadExpectedInstanceId = 0L
+        nextTrackPreloadAttempt = null
         if (!swapped) player.cancelNext()
         return swapped
     }
@@ -1220,6 +1227,11 @@ class MusicService :
         val currentPlaybackInstanceId: Long,
         val nextVideoId: String?,
         val shouldPreload: Boolean,
+    )
+
+    private data class NextTrackPreloadAttempt(
+        val currentPlaybackInstanceId: Long,
+        val nextVideoId: String,
     )
 
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {

@@ -59,8 +59,21 @@ internal class HttpRangeInputStream(
         offset: Int,
         length: Int,
     ): Int {
+        val count = readAtMediaPosition(position, buffer, offset, length)
+        if (count > 0) position += count
+        return count
+    }
+
+    @Synchronized
+    override fun readAtMediaPosition(
+        position: Long,
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
         checkBounds(buffer, offset, length)
         check(!closed) { "Direct media stream is closed" }
+        require(position in 0L..mediaSize) { "Direct media read position is outside the stream" }
         if (length == 0) return 0
         if (position >= mediaSize) return -1
         if (position !in cachedStart until cachedStart + cachedBytes.size) fetchChunk(position)
@@ -73,7 +86,6 @@ internal class HttpRangeInputStream(
                 mediaSize - position,
             ).toInt()
         cachedBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
-        position += count
         return count
     }
 

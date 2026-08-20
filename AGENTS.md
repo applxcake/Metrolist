@@ -4,6 +4,7 @@
 |--------|---------|
 | `androidApp` | Android app |
 | `desktopApp` | Desktop app (`desktopMain` source set) |
+| `innertube` | Reusable Android/JVM KMP InnerTube client, cipher, and SABR implementation |
 | `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
 | `shared` | Shared KMP code (`commonMain`) |
 | `metroproto` | Protobuf definitions - **do not modify** |

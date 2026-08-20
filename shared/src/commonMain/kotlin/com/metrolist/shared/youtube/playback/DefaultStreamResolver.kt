@@ -528,6 +528,7 @@ class DefaultStreamResolver(
                     videoBitrate = videoStream.videoBitrate,
                     videoItag = videoStream.videoItag,
                     videoContentLengthBytes = videoStream.videoContentLengthBytes,
+                    sabrVideoBootstrap = videoStream.sabrVideoBootstrap,
                     availableVideoHeights = videoStream.availableVideoHeights,
                 )
             } else {
@@ -611,6 +612,7 @@ class DefaultStreamResolver(
             videoItag = videoItag,
             videoContentLengthBytes = videoContentLengthBytes,
             sabrBootstrap = sabrBootstrap,
+            sabrVideoBootstrap = sabrVideoBootstrap,
             availableVideoHeights = availableVideoHeights,
         )
 }

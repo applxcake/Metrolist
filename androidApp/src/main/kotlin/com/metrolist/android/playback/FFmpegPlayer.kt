@@ -24,6 +24,7 @@ import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +53,7 @@ class FFmpegPlayer(
     private val videoMode = MutableStateFlow(false)
     private var videoPlayer: VideoPlayer? = null
     private var activeVideoUrl: String? = null
+    private var activeVideoResource: PlaybackResource? = null
     private var currentVideoSize = VideoSize.UNKNOWN
 
     init {
@@ -100,24 +102,23 @@ class FFmpegPlayer(
                 if (mode && resource?.hasVideo != true) {
                     musicPlayer.refreshPlaybackResource(wantVideo = true)
                 } else {
-                    manageVideoSource(if (mode) resource?.videoUrl else null, resource?.headers.orEmpty())
+                    manageVideoSource(resource.takeIf { mode })
                 }
             }
         }
     }
 
-    private fun manageVideoSource(
-        url: String?,
-        headers: Map<String, String>,
-    ) {
+    private fun manageVideoSource(resource: PlaybackResource?) {
+        val url = resource?.videoUrl
         if (url.isNullOrBlank() || !videoMode.value) {
             videoPlayer?.close()
             videoPlayer = null
             activeVideoUrl = null
+            activeVideoResource = null
             currentVideoSize = VideoSize.UNKNOWN
             return
         }
-        if (url == activeVideoUrl && videoPlayer != null) {
+        if (resource === activeVideoResource && videoPlayer != null) {
             if (musicPlayer.isPlaying.value) videoPlayer?.resume() else videoPlayer?.pause()
             return
         }
@@ -127,7 +128,7 @@ class FFmpegPlayer(
             VideoPlayer(
                 onFrame = { },
                 onEnded = { },
-                onSeekLanded = { actualMs -> musicPlayer.seekTo(actualMs) },
+                onSeekLanded = { },
                 onVideoSizeChanged = { width, height ->
                     currentVideoSize = VideoSize(width, height)
                     listeners.forEach { it.onVideoSizeChanged(currentVideoSize) }
@@ -137,10 +138,23 @@ class FFmpegPlayer(
         player.setSurface(videoSurface)
         videoPlayer = player
         activeVideoUrl = url
+        activeVideoResource = resource
 
-        val loaded = player.load(url, headers) { musicPlayer.currentPosition.value }
+        val loaded =
+            if (resource.hasSabrVideo) {
+                musicPlayer.createSabrVideoSource(resource)?.let { source ->
+                    player.load(source) { musicPlayer.currentPosition.value }
+                } ?: false
+            } else {
+                player.load(url, resource.headers) { musicPlayer.currentPosition.value }
+            }
         if (videoPlayer === player && loaded) {
             player.play(startPaused = !musicPlayer.isPlaying.value)
+        } else if (!loaded) {
+            player.close()
+            if (videoPlayer === player) videoPlayer = null
+            if (activeVideoResource === resource) activeVideoResource = null
+            activeVideoUrl = null
         }
     }
 
@@ -169,12 +183,15 @@ class FFmpegPlayer(
         videoPlayer?.close()
         videoPlayer = null
         activeVideoUrl = null
+        activeVideoResource = null
     }
 
     override fun release() {
         musicPlayer.release()
         videoPlayer?.close()
         videoPlayer = null
+        activeVideoUrl = null
+        activeVideoResource = null
     }
 
     override fun seekTo(
