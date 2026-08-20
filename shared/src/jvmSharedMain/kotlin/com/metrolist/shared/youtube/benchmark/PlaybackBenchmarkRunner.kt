@@ -66,6 +66,8 @@ class PlaybackBenchmarkRunner(
                         YtLogger.d(
                             TAG,
                             "result profile=${result.profileId} case=${result.case.name} status=${result.status.name} " +
+                                "failureCategory=${result.failureCategory ?: "none"} " +
+                                "failureType=${result.failureType ?: "none"} mediaStatuses=${result.mediaStatuses} " +
                                 "assertions=${result.assertions}",
                         )
                         _progress.value = _progress.value.copy(completedCases = results.size)

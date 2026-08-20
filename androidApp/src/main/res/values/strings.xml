@@ -464,7 +464,9 @@
     <string name="devtools_playback_client">Playback client</string>
     <string name="devtools_playback_client_description">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>
     <string name="devtools_playback_client_automatic">Automatic</string>
-    <string name="devtools_playback_client_automatic_description">Use Metrolist’s content-aware fallback order</string>
+    <string name="devtools_playback_client_automatic_description">Use the normal automatic playback fallback order for this song.</string>
+    <string name="devtools_playback_client_sabr_first" tools:ignore="MissingTranslation">SABR first</string>
+    <string name="devtools_playback_client_sabr_first_description" tools:ignore="MissingTranslation">Try compatible SABR profiles before Direct fallbacks for audio playback.</string>
     <string name="devtools_playback_transport_direct">Direct URL</string>
     <string name="devtools_playback_transport_sabr">SABR</string>
     <string name="devtools_playback_direct_clients" tools:ignore="MissingTranslation">Direct URL clients</string>

@@ -12,9 +12,11 @@ data class PlaybackClientOption(
 
 object PlaybackClientCatalog {
     const val AUTOMATIC_ID = "AUTO"
+    const val SABR_FIRST_ID = "SABR_FIRST"
 
     private const val SOURCE_METROLIST = "Metrolist live matrix"
     private const val SOURCE_ANDROID_BENCHMARK = "Metrolist Android playback benchmark (2026-08-13)"
+    private const val SOURCE_ANDROID_SABR_BENCHMARK = "Metrolist Android SABR benchmark (2026-08-20)"
     private const val SOURCE_YTDLP = "yt-dlp client inventory"
     private const val SOURCE_YOUTUBE_JS = "YouTube.js client constants"
 
@@ -93,6 +95,7 @@ object PlaybackClientCatalog {
                 displayName = "visionOS 1.02",
                 lifecycle = ClientLifecycle.UNRELEASED,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 100,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content =
                     ClientContentCapabilities(
@@ -102,7 +105,6 @@ object PlaybackClientCatalog {
                         live = CapabilitySupport.UNKNOWN,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
-                priority = 100,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
                     "Passed normal playback with backward and forward seeks on an authenticated device, but clean " +
@@ -115,13 +117,13 @@ object PlaybackClientCatalog {
                 displayName = "visionOS 0.1",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 100,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = normalSongsOnlyContent(),
                 benchmarkContent =
                     normalSongsOnlyContent().copy(
                         explicit = CapabilitySupport.LIMITED,
                     ),
-                priority = 100,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
                     "Anonymous playback passed both normal samples with 90-second playback, bidirectional " +
@@ -134,10 +136,10 @@ object PlaybackClientCatalog {
                 displayName = "Android VR 1.65.10",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 40,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = vrContent(),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 40,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "A live anonymous visitor request resolved, but every audio itag reached a CDN 403 after " +
@@ -149,10 +151,10 @@ object PlaybackClientCatalog {
                 displayName = "Android VR 1.43.32",
                 lifecycle = ClientLifecycle.DEPRECATED,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 82,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = vrContent(),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 82,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
                     "Player requests resolve, but sustained media reaches the same later-range authorization " +
@@ -164,10 +166,10 @@ object PlaybackClientCatalog {
                 displayName = "Android VR 1.61.48 (minimal)",
                 lifecycle = ClientLifecycle.DEPRECATED,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 60,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = restrictedFallbackVrContent(),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 60,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
                     "Player requests resolve, but sustained media reaches a later-range authorization boundary. " +
@@ -179,10 +181,10 @@ object PlaybackClientCatalog {
                 displayName = "Android VR 1.61.48",
                 lifecycle = ClientLifecycle.DEPRECATED,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 64,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = restrictedFallbackVrContent(),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 64,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
                 notes =
                     "Player requests resolve, but sustained media reaches a later-range authorization boundary. " +
@@ -197,12 +199,12 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 75,
                 authentication = AuthenticationPolicy.UNSUPPORTED,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
                 content = normalWebContent,
-                priority = 75,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Player responses contained no direct or HLS audio usable by this profile.",
             ),
@@ -213,6 +215,7 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 Downgraded",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 70,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 request =
@@ -228,7 +231,6 @@ object PlaybackClientCatalog {
                         ageRestricted = CapabilitySupport.SUPPORTED,
                     ),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 70,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
                     "Matches the current yt-dlp profile but YouTube returned UNPLAYABLE in August 2026 probes. " +
@@ -240,12 +242,12 @@ object PlaybackClientCatalog {
                 displayName = "Web Remix",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 70,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = validatedRestrictedWebContent,
-                priority = 70,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Passed normal, made-for-kids, and age-restricted playback with backward and forward seeks.",
             ),
@@ -255,12 +257,12 @@ object PlaybackClientCatalog {
                 displayName = "Web Creator",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 55,
                 authentication = AuthenticationPolicy.REQUIRED,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = validatedRestrictedWebContent,
-                priority = 55,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "Passed normal, made-for-kids, and age-restricted playback with backward and forward seeks. " +
@@ -272,6 +274,7 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 Simply",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 42,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
                 request =
@@ -292,7 +295,6 @@ object PlaybackClientCatalog {
                         explicit = CapabilitySupport.LIMITED,
                         kids = CapabilitySupport.SUPPORTED,
                     ),
-                priority = 42,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "The two-token HLS path passed both normal samples, both made-for-kids " +
@@ -307,12 +309,12 @@ object PlaybackClientCatalog {
                 displayName = "Web Safari",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 48,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = globallyUnusableContent(),
-                priority = 48,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
                     "Current player responses may contain only SABR-capable data and no direct URL or HLS stream. " +
@@ -325,6 +327,7 @@ object PlaybackClientCatalog {
                 displayName = "Web Embedded",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 65,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 request =
@@ -347,7 +350,6 @@ object PlaybackClientCatalog {
                         explicit = CapabilitySupport.UNSUPPORTED,
                         kids = CapabilitySupport.SUPPORTED,
                     ),
-                priority = 65,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "Normal and made-for-kids playback passed sustained playback and both seek directions after " +
@@ -362,9 +364,9 @@ object PlaybackClientCatalog {
                 displayName = "visionOS 1.02 (SABR)",
                 lifecycle = ClientLifecycle.UNRELEASED,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 78,
                 transports = setOf(PlaybackTransport.SABR),
                 content = normalSongsOnlyContent(),
-                priority = 78,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes = "Normal playback never became ready; the other benchmark content was rejected.",
             ),
@@ -375,15 +377,15 @@ object PlaybackClientCatalog {
                 displayName = "Android VR 1.65.10 (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 68,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = normalSongsOnlyContent(),
                 benchmarkContent = globallyUnusableContent(),
-                priority = 68,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "SABR reaches the one-minute attestation boundary without a DroidGuard GVS token; " +
-                        "made-for-kids and age-restricted media are rejected.",
+                    "Passed 0 of 6 current benchmark cases. Normal responses reached media but did not advance; " +
+                        "explicit and made-for-kids samples were rejected or failed media without DroidGuard.",
             ),
             /*
              * Disabled after all three cases hit SABR attestation errors and fell back to another profile.
@@ -394,12 +396,12 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 58,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
                 content = normalWebContent,
-                priority = 58,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP),
                 notes = "Probe-only until full playback, protection, and seek behavior are benchmarked.",
             ),
@@ -410,6 +412,7 @@ object PlaybackClientCatalog {
                 displayName = "Web Remix (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 52,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webSabrGvsOptional),
@@ -426,11 +429,10 @@ object PlaybackClientCatalog {
                         explicit = CapabilitySupport.SUPPORTED,
                         kids = CapabilitySupport.SUPPORTED,
                     ),
-                priority = 52,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "Passed normal, explicit, made-for-kids, and age-restricted playback with backward and " +
-                        "forward seeks without a PO token.",
+                    "Passed all 6 current normal, explicit, and made-for-kids cases with 90-second playback, " +
+                        "bidirectional seeks, and complete telemetry without a PO token.",
             ),
             manifest(
                 id = "WEB_SABR",
@@ -438,23 +440,24 @@ object PlaybackClientCatalog {
                 displayName = "Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 44,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = validatedProbeWebContent,
-                priority = 44,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
-                        "with backward and forward seeks.",
+                    "Page-bound GVS tokens passed all 6 current normal, explicit, and made-for-kids cases with " +
+                        "90-second playback, bidirectional seeks, and complete telemetry.",
             ),
             manifest(
                 id = "TVHTML5_SIMPLY_SABR",
                 client = YouTubeClient.TVHTML5_SIMPLY_SABR,
                 displayName = "TV HTML5 Simply (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 36,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webSabrSessionPlayerRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false),
@@ -465,12 +468,18 @@ object PlaybackClientCatalog {
                         ageRestricted = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
-                benchmarkContent = globallyUnusableContent(),
-                priority = 36,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST),
+                benchmarkContent =
+                    ClientContentCapabilities(
+                        explicit = CapabilitySupport.LIMITED,
+                        kids = CapabilitySupport.SUPPORTED,
+                        ageRestricted = CapabilitySupport.UNSUPPORTED,
+                        uploads = CapabilitySupport.UNSUPPORTED,
+                    ),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST),
                 notes =
-                    "The current server rejected normal, explicit, and made-for-kids probes during the " +
-                        "2026-08-19 assertion matrix. Retained only for controlled benchmarking.",
+                    "Passed both normal and both made-for-kids samples with 90-second playback, bidirectional " +
+                        "seeks, and complete telemetry. One of two explicit samples passed; explicit content " +
+                        "remains excluded from automatic selection.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -481,10 +490,10 @@ object PlaybackClientCatalog {
                 displayName = "Android 21.26.364",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 40,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 40,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "Normal and made-for-kids requests return SABR-only metadata without direct URLs, while " +
@@ -499,10 +508,10 @@ object PlaybackClientCatalog {
                 displayName = "Android 21.26.364 (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 30,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
-                priority = 30,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes = "Not automatic until a DroidGuard-compatible provider is available.",
             ),
@@ -513,12 +522,12 @@ object PlaybackClientCatalog {
                 displayName = "Mobile Web",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 38,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest,
                 content = validatedProbeWebContent,
-                priority = 38,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "Page-bound GVS tokens passed normal, made-for-kids, and age-restricted playback. " +
@@ -530,16 +539,17 @@ object PlaybackClientCatalog {
                 displayName = "Mobile Web (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 32,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = validatedProbeWebContent,
-                priority = 32,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
+                benchmarkContent = validatedProbeWebContent.copy(explicit = CapabilitySupport.LIMITED),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
-                        "with backward and forward seeks.",
+                    "Passed 5 of 6 current cases with 90-second playback and bidirectional seeks. One explicit " +
+                        "sample had a media failure; runtime health fallback remains enabled.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",
@@ -547,16 +557,16 @@ object PlaybackClientCatalog {
                 displayName = "Web Safari (SABR)",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 28,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = pageBoundGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING),
                 content = validatedProbeWebContent,
-                priority = 28,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
-                    "Page-bound GVS tokens passed 90-second normal, made-for-kids, and age-restricted playback " +
-                        "with backward and forward seeks.",
+                    "Page-bound GVS tokens passed all 6 current normal, explicit, and made-for-kids cases with " +
+                        "90-second playback, bidirectional seeks, and complete telemetry.",
             ),
             /*
              * Disabled after the 2026-08-13 Android playback benchmark passed 0/3 cases.
@@ -567,10 +577,10 @@ object PlaybackClientCatalog {
                 displayName = "iOS 21.26.4",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 35,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 35,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes =
                     "Normal and made-for-kids requests return SABR-only metadata without direct URLs. " +
@@ -585,10 +595,10 @@ object PlaybackClientCatalog {
                 displayName = "iOS 21.26.4 (SABR)",
                 lifecycle = ClientLifecycle.CANARY,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 25,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = ClientContentCapabilities(),
-                priority = 25,
                 evidence = setOf(SOURCE_YTDLP),
             ),
              *
@@ -600,10 +610,10 @@ object PlaybackClientCatalog {
                 displayName = "iPadOS 17.7.10",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_METROLIST),
                 notes =
                     "Current normal and made-for-kids responses are SABR-only without direct URLs; age-restricted " +
@@ -618,6 +628,7 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 Simply Embedded",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.MANUAL_ONLY,
+                priority = 15,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
                 request =
@@ -627,7 +638,6 @@ object PlaybackClientCatalog {
                         embedded = true,
                     ),
                 content = globallyUnusableContent(),
-                priority = 15,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
                 notes = "YouTube reports this application and device as no longer supported.",
             ),
@@ -638,6 +648,7 @@ object PlaybackClientCatalog {
                 displayName = "Web Kids",
                 lifecycle = ClientLifecycle.EXPERIMENTAL,
                 selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 55,
                 transports = setOf(PlaybackTransport.DIRECT),
                 request = webRequest.copy(cookies = false),
                 content =
@@ -649,7 +660,6 @@ object PlaybackClientCatalog {
                         live = CapabilitySupport.UNSUPPORTED,
                         uploads = CapabilitySupport.UNSUPPORTED,
                     ),
-                priority = 55,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YOUTUBE_JS),
                 notes =
                     "Made-for-kids playback passed 70 seconds plus backward and forward seeks; normal and " +
@@ -661,12 +671,12 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
                 content = normalWebContent,
-                priority = 0,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
                 notes = "Previous probes returned no direct or HLS audio; retained for benchmark regression checks.",
             ),
@@ -676,12 +686,12 @@ object PlaybackClientCatalog {
                 displayName = "Web Safari",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = globallyUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
                 notes = "Previous responses exposed SABR-only media; retained to detect direct-stream regressions.",
             ),
@@ -690,13 +700,15 @@ object PlaybackClientCatalog {
                 client = YouTubeClient.VISIONOS_SABR,
                 displayName = "visionOS 1.02 (SABR)",
                 lifecycle = ClientLifecycle.UNRELEASED,
-                selectionMode = ClientSelectionMode.PROBE_ONLY,
+                selectionMode = ClientSelectionMode.AUTOMATIC,
+                priority = 0,
                 transports = setOf(PlaybackTransport.SABR),
                 content = normalSongsOnlyContent(),
-                benchmarkContent = globallyUnusableContent(),
-                priority = 0,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
-                notes = "Previous normal playback stalled and restricted content was rejected; benchmark-only.",
+                benchmarkContent = normalSongsOnlyContent().copy(explicit = CapabilitySupport.LIMITED),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_YTDLP),
+                notes =
+                    "Passed both current normal cases and one of two explicit cases with 90-second playback and " +
+                        "bidirectional seeks. Automatic selection is limited to normal content.",
             ),
             manifest(
                 id = "TVHTML5_SABR",
@@ -704,14 +716,14 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 (SABR)",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsOptional),
                 request = webRequest,
                 content = normalWebContent,
-                priority = 0,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
-                notes = "Previous probes hit SABR attestation failures; retained for benchmark regression checks.",
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_YTDLP),
+                notes = "Passed 0 of 6 current cases; every player request was rejected. Retained for regression checks.",
             ),
             manifest(
                 id = "ANDROID",
@@ -719,10 +731,10 @@ object PlaybackClientCatalog {
                 displayName = "Android 21.26.364",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Previous responses exposed SABR-only media and require unavailable DroidGuard attestation.",
             ),
@@ -732,12 +744,15 @@ object PlaybackClientCatalog {
                 displayName = "Android 21.26.364 (SABR)",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerOptional, gvs = androidGvsRequired),
                 content = ClientContentCapabilities(explicit = CapabilitySupport.UNKNOWN, kids = CapabilitySupport.UNKNOWN),
-                priority = 0,
-                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_YTDLP),
-                notes = "No DroidGuard-compatible token provider is available; retained for benchmark evidence.",
+                benchmarkContent = globallyUnusableContent().copy(normal = CapabilitySupport.LIMITED),
+                evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_YTDLP),
+                notes =
+                    "Passed 1 of 2 normal cases but failed the other 5 current cases. No DroidGuard-compatible " +
+                        "token provider is available, so this remains probe-only.",
             ),
             manifest(
                 id = "IOS",
@@ -745,10 +760,10 @@ object PlaybackClientCatalog {
                 displayName = "iOS 21.26.4",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Previous responses exposed SABR-only media and require unavailable iOS attestation.",
             ),
@@ -758,12 +773,12 @@ object PlaybackClientCatalog {
                 displayName = "iOS 21.26.4 (SABR)",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.SABR),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = ClientContentCapabilities(),
-                priority = 0,
-                evidence = setOf(SOURCE_YTDLP),
-                notes = "No iOS-compatible token provider is available; retained for benchmark evidence.",
+                evidence = setOf(SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_YTDLP),
+                notes = "Passed 0 of 6 current cases. No iOS-compatible token provider is available.",
             ),
             manifest(
                 id = "IPADOS",
@@ -771,10 +786,10 @@ object PlaybackClientCatalog {
                 displayName = "iPadOS 17.7.10",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT, PlaybackTransport.HLS),
                 poTokens = ClientPoTokenCapabilities(player = iosPlayerOptional, gvs = iosGvsRequired),
                 content = nativeDirectUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_METROLIST),
                 notes = "Previous responses exposed SABR-only media and require unavailable iOS attestation.",
             ),
@@ -784,11 +799,11 @@ object PlaybackClientCatalog {
                 displayName = "TV HTML5 Simply Embedded",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = webSessionPlayerRequired, gvs = webGvsRequired),
                 request = webRequest.copy(webView = WebViewRequirement.REQUIRED_TOKEN_MINTING, cookies = false, embedded = true),
                 content = globallyUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_YOUTUBE_JS),
                 notes = "YouTube previously reported this application and device as unsupported.",
             ),
@@ -798,10 +813,10 @@ object PlaybackClientCatalog {
                 displayName = "Android Music 5.34.51",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerRequired, gvs = androidGvsRequired),
                 content = globallyUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_YOUTUBE_JS),
                 notes = "Previous player requests returned HTTP 400 FAILED_PRECONDITION.",
             ),
@@ -811,10 +826,10 @@ object PlaybackClientCatalog {
                 displayName = "Android Studio 25.03.101",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.REQUIRED,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = globallyUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_YOUTUBE_JS),
                 notes = "Previous player requests returned HTTP 400 INVALID_ARGUMENT.",
             ),
@@ -827,10 +842,10 @@ object PlaybackClientCatalog {
                 displayName = "Android Music 5.34.51",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 5,
                 transports = setOf(PlaybackTransport.DIRECT),
                 poTokens = ClientPoTokenCapabilities(player = androidPlayerRequired, gvs = androidGvsRequired),
                 content = globallyUnusableContent(),
-                priority = 5,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
                 notes = "Current player requests return HTTP 400 FAILED_PRECONDITION for every benchmark probe.",
             ),
@@ -843,10 +858,10 @@ object PlaybackClientCatalog {
                 displayName = "Android Studio 25.03.101",
                 lifecycle = ClientLifecycle.BROKEN,
                 selectionMode = ClientSelectionMode.PROBE_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.REQUIRED,
                 transports = setOf(PlaybackTransport.DIRECT),
                 content = globallyUnusableContent(),
-                priority = 0,
                 evidence = setOf(SOURCE_METROLIST, SOURCE_YOUTUBE_JS),
                 notes = "Both 25.03.101 and the YouTube.js 22.43.101 identity return HTTP 400.",
             ),
@@ -857,12 +872,12 @@ object PlaybackClientCatalog {
                 displayName = "Web API",
                 lifecycle = ClientLifecycle.STABLE,
                 selectionMode = ClientSelectionMode.API_ONLY,
+                priority = 0,
                 authentication = AuthenticationPolicy.OPTIONAL,
                 transports = emptySet(),
                 poTokens = ClientPoTokenCapabilities(player = webPlayerNotRequired, gvs = webGvsRequired),
                 request = webRequest,
                 content = normalWebContent,
-                priority = 0,
                 evidence = setOf(SOURCE_YTDLP, SOURCE_YOUTUBE_JS),
                 notes = "Used for metadata/transcript calls. Playback uses the explicit WEB_SABR profile.",
             ),
@@ -890,6 +905,8 @@ object PlaybackClientCatalog {
     fun findDevtoolsOverride(id: String): PlaybackClientOption? = devtoolsOverrideOptions.firstOrNull { it.id == id }
 
     fun isDevtoolsOverrideAllowed(id: String): Boolean = findDevtoolsOverride(id) != null
+
+    fun isDevtoolsSelectionAllowed(id: String): Boolean = id == AUTOMATIC_ID || id == SABR_FIRST_ID || isDevtoolsOverrideAllowed(id)
 
     fun findManifest(id: String): PlaybackClientManifest? = manifests.firstOrNull { it.id == id }
 

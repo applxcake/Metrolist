@@ -35,7 +35,9 @@ class PlaybackClientStrategyTest {
                     "WEB_REMIX_SABR",
                     "WEB_SABR",
                     "MWEB_SABR",
+                    "VISIONOS_SABR",
                     "WEB_SAFARI_SABR",
+                    "TVHTML5_SIMPLY_SABR",
                 ),
                 order(ContentHints()),
             )
@@ -62,6 +64,7 @@ class PlaybackClientStrategyTest {
                     "WEB_SABR",
                     "MWEB_SABR",
                     "WEB_SAFARI_SABR",
+                    "TVHTML5_SIMPLY_SABR",
                 ),
                 order(ContentHints(isKidsContent = true)),
             )
@@ -167,8 +170,7 @@ class PlaybackClientStrategyTest {
                 ).candidates
                 .mapNotNull { it.manifest?.id }
 
-        assertTrue(selectedIds.containsAll(setOf("WEB_SABR", "MWEB_SABR", "WEB_SAFARI_SABR")))
-        assertTrue("TVHTML5_SIMPLY_SABR" !in selectedIds)
+        assertTrue(selectedIds.containsAll(setOf("WEB_SABR", "TVHTML5_SIMPLY_SABR", "MWEB_SABR", "WEB_SAFARI_SABR")))
         assertTrue(
             selectedIds.none {
                 it in
@@ -202,6 +204,26 @@ class PlaybackClientStrategyTest {
         assertTrue(firstSabrIndex > 0)
         assertTrue(candidates.take(firstSabrIndex).none { it.client.useSabr })
         assertTrue(candidates.drop(firstSabrIndex).all { it.client.useSabr })
+    }
+
+    @Test
+    fun sabrPreferenceRanksEverySabrClientBeforeDirectFallbacks() {
+        val candidates =
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = ContentHints(),
+                        authenticated = true,
+                        availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                        webViewAvailable = true,
+                        transportPreference = PlaybackTransportPreference.SABR,
+                    ),
+                ).candidates
+        val firstDirectIndex = candidates.indexOfFirst { !it.client.useSabr }
+
+        assertTrue(firstDirectIndex > 0)
+        assertTrue(candidates.take(firstDirectIndex).all { it.client.useSabr })
+        assertTrue(candidates.drop(firstDirectIndex).none { it.client.useSabr })
     }
 
     @Test
@@ -261,5 +283,4 @@ class PlaybackClientStrategyTest {
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", kidsSignedOut))
         assertEquals(0, tracker.scoreAdjustment("TVHTML5", normalSignedIn))
     }
-
 }

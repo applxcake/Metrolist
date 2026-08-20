@@ -56,7 +56,11 @@ class ContentAwareFallbackStrategy(
         val orderedCandidates =
             candidates.sortedWith(
                 compareBy<SelectedClient> {
-                    if (request.transportPreference == PlaybackTransportPreference.AUTO && it.client.useSabr) 1 else 0
+                    when (request.transportPreference) {
+                        PlaybackTransportPreference.AUTO -> if (it.client.useSabr) 1 else 0
+                        PlaybackTransportPreference.SABR -> if (it.client.useSabr) 0 else 1
+                        else -> 0
+                    }
                 }.thenByDescending { it.score }
                     .thenBy { it.manifest?.id },
             )

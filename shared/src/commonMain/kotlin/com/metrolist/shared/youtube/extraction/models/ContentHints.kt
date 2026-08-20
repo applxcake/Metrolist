@@ -16,6 +16,7 @@ data class ContentHints(
     val endpointParams: String? = null,
     val wantVideo: Boolean = false,
     val playbackClientOverrideId: String? = null,
+    val sabrFirst: Boolean = false,
     val videoQuality: MusicVideoQuality = MusicVideoQuality.AUTO,
     val sourceSong: SongItem? = null,
 )
@@ -31,6 +32,7 @@ fun ContentHints.diagnosticSummary(): String =
         "endpointParamsPresent=${endpointParams != null}",
         "wantVideo=$wantVideo",
         "clientOverride=$playbackClientOverrideId",
+        "sabrFirst=$sabrFirst",
         "videoQuality=$videoQuality",
         "sourceSongPresent=${sourceSong != null}",
     ).joinToString(prefix = "{", postfix = "}")
@@ -39,6 +41,7 @@ private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
 
 fun SongItem.toContentHints(): ContentHints {
     val normalizedType = musicVideoType?.uppercase()
+    val devtoolsPlaybackSelection = Settings.shared.devtoolsPlaybackClient
 
     val kidsHint =
         when {
@@ -61,9 +64,10 @@ fun SongItem.toContentHints(): ContentHints {
         isLocal = isLocal,
         endpointParams = endpointParams,
         playbackClientOverrideId =
-            Settings.shared.devtoolsPlaybackClient
-                .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID }
+            devtoolsPlaybackSelection
+                .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID || it == PlaybackClientCatalog.SABR_FIRST_ID }
                 ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
+        sabrFirst = devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID,
         wantVideo = isVideoSong || liveHint == true,
         videoQuality = Settings.shared.musicVideoQuality,
         sourceSong = this,

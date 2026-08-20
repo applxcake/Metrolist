@@ -551,4 +551,9 @@
     <string name="devtools_playback_client_legend_content_description">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
     <string name="devtools_playback_client_legend_access">Account access</string>
     <string name="devtools_playback_client_legend_access_description">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
+    <string name="devtools_playback_client_automatic">Automatic</string>
+    <string name="devtools_playback_client_automatic_description">Use the normal automatic playback fallback order for this song.</string>
+    <string name="devtools_playback_client_diagnostics_description">Force a client for playback diagnostics. Downloads and background caching continue to use Automatic.</string>
+    <string name="devtools_playback_client_sabr_first">SABR first</string>
+    <string name="devtools_playback_client_sabr_first_description">Try compatible SABR profiles before Direct fallbacks for audio playback.</string>
 </resources>

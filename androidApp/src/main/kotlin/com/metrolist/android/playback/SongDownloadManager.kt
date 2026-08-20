@@ -291,7 +291,8 @@ class SongDownloadManager(
     private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver
         if (resolver != null) {
-            return resolver.resolve(song.id, song.toContentHints(), resolveAudioQuality())
+            val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+            return resolver.resolve(song.id, hints, resolveAudioQuality())
         }
 
         return GlobalYouTubeRepository.instance.getStreamUrl(song.id)?.let { url ->

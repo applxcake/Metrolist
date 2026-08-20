@@ -27,7 +27,7 @@ fun DevtoolsSettingsScreen(
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
         storedClientId.takeIf {
-            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.findDevtoolsOverride(it) != null
+            PlaybackClientCatalog.isDevtoolsSelectionAllowed(it)
         } ?: PlaybackClientCatalog.AUTOMATIC_ID
     var selectedClientId by remember { mutableStateOf(initialClientId) }
     LaunchedEffect(initialClientId, storedClientId) {
@@ -41,6 +41,13 @@ fun DevtoolsSettingsScreen(
             id = PlaybackClientCatalog.AUTOMATIC_ID,
             title = stringResource(R.string.devtools_playback_client_automatic),
             description = stringResource(R.string.devtools_playback_client_automatic_description),
+        )
+    val sabrFirstOption =
+        ClientRow(
+            id = PlaybackClientCatalog.SABR_FIRST_ID,
+            title = stringResource(R.string.devtools_playback_client_sabr_first),
+            description = stringResource(R.string.devtools_playback_client_sabr_first_description),
+            isSabr = true,
         )
     val clientOptions =
         remember {
@@ -56,7 +63,7 @@ fun DevtoolsSettingsScreen(
             }
         }
     val directOptions = listOf(automaticOption) + clientOptions.filterNot(ClientRow::isSabr)
-    val sabrOptions = clientOptions.filter(ClientRow::isSabr)
+    val sabrOptions = listOf(sabrFirstOption) + clientOptions.filter(ClientRow::isSabr)
 
     SettingsSubScreen(
         title = stringResource(R.string.devtools_title),

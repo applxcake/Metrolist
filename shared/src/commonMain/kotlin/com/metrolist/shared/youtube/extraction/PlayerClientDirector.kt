@@ -89,6 +89,7 @@ class PlayerClientDirector(
                         when {
                             hints.isLive == true -> PlaybackTransportPreference.HLS
                             hints.wantVideo -> PlaybackTransportPreference.DIRECT
+                            hints.sabrFirst -> PlaybackTransportPreference.SABR
                             else -> PlaybackTransportPreference.AUTO
                         },
                     excludedClients = excludedClients,

@@ -1316,7 +1316,11 @@ object PlayerState {
         showError: Boolean = false,
         song: SongItem? = null,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        val playbackHints = hints.copy(playbackClientOverrideId = forcedPlaybackClientId())
+        val playbackHints =
+            hints.copy(
+                playbackClientOverrideId = forcedPlaybackClientId(),
+                sabrFirst = Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
+            )
         val result = resolvePlaybackResource(videoId, playbackHints)
         val failure = result.failure
         if (showError && failure != null) {
@@ -2221,7 +2225,13 @@ object PlayerState {
         resource: PlaybackResource,
     ) {
         automaticCacheJob?.cancel()
-        if (!Settings.shared.songCacheEnabled || resource.isSabr || forcedPlaybackClientId() != null) return
+        if (
+            !Settings.shared.songCacheEnabled ||
+            resource.isSabr ||
+            Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID
+        ) {
+            return
+        }
         automaticCacheJob =
             scope.launch {
                 delay(10_000.milliseconds)

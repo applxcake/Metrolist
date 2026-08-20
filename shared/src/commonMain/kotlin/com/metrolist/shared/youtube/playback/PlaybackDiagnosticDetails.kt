@@ -94,6 +94,7 @@ fun ContentHints.toPlaybackLogDetails(): Map<String, String> =
         put("uploaded", isUploaded?.toString() ?: "unknown")
         put("local", isLocal?.toString() ?: "unknown")
         put("wantVideo", wantVideo.toString())
+        put("sabrFirst", sabrFirst.toString())
         put("videoQuality", videoQuality.name)
         playbackClientOverrideId?.takeIf { it.isNotBlank() }?.let { put("clientOverride", it) }
         put("endpointParams", presenceLabel(endpointParams))
