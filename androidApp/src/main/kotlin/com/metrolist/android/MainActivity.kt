@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        SplitCompat.install(this)
+        SplitCompat.installActivity(this)
     }
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)

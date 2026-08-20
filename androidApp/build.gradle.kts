@@ -121,6 +121,7 @@ android {
             excludes += "META-INF/CONTRIBUTORS.md"
             excludes += "META-INF/LICENSE.md"
             excludes += "META-INF/*kuromoji*"
+            excludes += "lib/**"
         }
 
         jniLibs {

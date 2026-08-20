@@ -7,3 +7,7 @@
 -keep,allowobfuscation class com.github.houbb.pinyin.** {
     <init>();
 }
+
+# Kuromoji dictionary and tokenizer classes
+-keep class com.atilika.kuromoji.** { *; }
+

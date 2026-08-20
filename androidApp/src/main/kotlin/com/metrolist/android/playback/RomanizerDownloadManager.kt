@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import android.content.Context
+import com.google.android.play.core.splitcompat.SplitCompat
 import com.google.android.play.core.splitinstall.SplitInstallManager
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
 import com.google.android.play.core.splitinstall.SplitInstallRequest
@@ -15,7 +16,12 @@ class RomanizerDownloadManager(private val context: Context) {
     private val splitInstallManager: SplitInstallManager = SplitInstallManagerFactory.create(context)
     private val moduleName = "romanizer"
 
-    fun isInstalled(): Boolean = splitInstallManager.installedModules.contains(moduleName)
+    fun isInstalled(): Boolean =
+        splitInstallManager.installedModules.contains(moduleName) ||
+            runCatching {
+                Class.forName("com.metrolist.romanizer.RomanizerInitializer")
+                true
+            }.getOrDefault(false)
 
     fun download(): Flow<DownloadStatus> = callbackFlow {
         val request = SplitInstallRequest.newBuilder()
@@ -33,8 +39,9 @@ class RomanizerDownloadManager(private val context: Context) {
                     }
                     SplitInstallSessionStatus.INSTALLED -> {
                         try {
-                           val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
-                           clazz.getMethod("init").invoke(null)
+                            SplitCompat.install(context)
+                            val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
+                            clazz.getMethod("init").invoke(null)
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to initialize romanizer module")
                         }
@@ -60,13 +67,15 @@ class RomanizerDownloadManager(private val context: Context) {
     }
     
     fun initIfInstalled() {
-        if (isInstalled()) {
-            try {
-                val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
-                clazz.getMethod("init").invoke(null)
-            } catch (e: Exception) {
-                // Not installed or error
-            }
+        try {
+            SplitCompat.install(context)
+        } catch (_: Throwable) {
+        }
+        try {
+            val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
+            clazz.getMethod("init").invoke(null)
+        } catch (e: Exception) {
+            // Not installed or error
         }
     }
 
