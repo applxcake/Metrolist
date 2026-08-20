@@ -1,13 +1,13 @@
 package com.metrolist.shared.playback
 
-import androidx.compose.ui.graphics.ImageBitmap
+expect class VideoFrame
 
 /**
  * A native video player that handles high-quality video decoding and rendering.
  * Synchronizes frames to a master clock provided by [positionProvider].
  */
 expect class VideoPlayer(
-    onFrame: (ImageBitmap) -> Unit,
+    onFrame: (VideoFrame) -> Unit,
     onEnded: () -> Unit = {},
     onSeekLanded: ((Long) -> Unit)? = null,
     onVideoSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },

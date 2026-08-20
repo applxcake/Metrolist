@@ -8,7 +8,7 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
+import org.jetbrains.skia.Bitmap
 import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
@@ -172,7 +172,7 @@ object PlayerState {
                 }
             },
         )
-    var videoFrame by mutableStateOf<ImageBitmap?>(null)
+    var videoFrame by mutableStateOf<Bitmap?>(null)
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)

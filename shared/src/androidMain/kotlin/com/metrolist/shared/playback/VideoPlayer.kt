@@ -5,7 +5,6 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -25,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+actual typealias VideoFrame = Any
+
 /**
  * A native Android video player implementation using Media3 ExoPlayer.
  * This provides hardware acceleration and full quality support (1080p, 4K).
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
  */
 @UnstableApi
 actual class VideoPlayer actual constructor(
-    private val onFrame: (ImageBitmap) -> Unit,
+    private val onFrame: (VideoFrame) -> Unit,
     private val onEnded: () -> Unit,
     private val onSeekLanded: ((Long) -> Unit)?,
     private val onVideoSizeChanged: (Int, Int) -> Unit,

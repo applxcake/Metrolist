@@ -4,23 +4,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import com.metrolist.desktop.state.PlayerState
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
 import kotlin.math.roundToInt
 
 /**
- * Renders video frames directly in the GPU draw phase via [drawBehind],
- * bypassing Compose Recomposition and Layout phases entirely (Zero Recomposition).
+ * Renders video frames directly to native Skia Canvas in the GPU draw phase via [drawBehind],
+ * bypassing Compose Recomposition, Layout, and Canvas abstractions entirely.
  */
 @Composable
 fun VideoRenderer(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
-    frameProvider: () -> ImageBitmap? = { PlayerState.videoFrame },
+    frameProvider: () -> Bitmap? = { PlayerState.videoFrame },
 ) {
     Spacer(
         modifier =
@@ -42,14 +44,17 @@ fun VideoRenderer(
                 val offsetX = ((size.width - dstW) / 2f).roundToInt()
                 val offsetY = ((size.height - dstH) / 2f).roundToInt()
 
-                drawImage(
-                    image = frame,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(frame.width, frame.height),
-                    dstOffset = IntOffset(offsetX, offsetY),
-                    dstSize = IntSize(dstW, dstH),
-                    filterQuality = FilterQuality.Medium,
-                )
+                drawIntoCanvas { canvas ->
+                    val skia = canvas.skiaCanvas
+                    skia.drawImageRect(
+                        Image.makeFromBitmap(frame),
+                        Rect.makeWH(srcW, srcH),
+                        Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
+                        SamplingMode.LINEAR,
+                        null,
+                        true,
+                    )
+                }
             },
     )
 }

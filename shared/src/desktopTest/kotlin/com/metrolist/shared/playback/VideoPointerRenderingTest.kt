@@ -1,7 +1,5 @@
 package com.metrolist.shared.playback
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUV420P
@@ -19,6 +17,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,10 +106,11 @@ class VideoPointerRenderingTest {
         val color = bitmap.getColor(0, 0)
         assertEquals(0xFFFFFFFF.toInt(), color)
 
-        val imageBitmap: ImageBitmap = bitmap.asComposeImageBitmap()
-        assertNotNull(imageBitmap)
-        assertEquals(width, imageBitmap.width)
-        assertEquals(height, imageBitmap.height)
+        // Verify Skia Image can wrap the rendered Bitmap directly
+        val skiaImage = Image.makeFromBitmap(bitmap)
+        assertNotNull(skiaImage)
+        assertEquals(width, skiaImage.width)
+        assertEquals(height, skiaImage.height)
 
         sws_freeContext(sws)
         av_frame_free(srcFrame)

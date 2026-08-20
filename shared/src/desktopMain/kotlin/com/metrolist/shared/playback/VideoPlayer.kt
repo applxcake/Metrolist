@@ -1,7 +1,5 @@
 package com.metrolist.shared.playback
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
@@ -20,6 +18,8 @@ import java.nio.ShortBuffer
 import java.util.concurrent.locks.LockSupport
 import kotlin.math.roundToInt
 
+actual typealias VideoFrame = Bitmap
+
 /**
  * Decodes a YouTube video stream (video + audio) with FFmpegFrameGrabber on the desktop.
  * Audio is rendered through an [AudioRenderer] from the same demuxer, so the
@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * When the stream has no audio track, falls back to the [positionProvider] master clock.
  */
 actual class VideoPlayer actual constructor(
-    private val onFrame: (ImageBitmap) -> Unit,
+    private val onFrame: (VideoFrame) -> Unit,
     private val onEnded: () -> Unit,
     private val onSeekLanded: ((Long) -> Unit)?,
     private val onVideoSizeChanged: (width: Int, height: Int) -> Unit,
@@ -318,7 +318,6 @@ actual class VideoPlayer actual constructor(
         for (i in bitmapPool.indices) {
             bitmapPool[i].reset()
             bitmapAddresses[i] = 0L
-            imageBitmaps[i] = null
         }
         audioPcmBuffer = null
         audioByteBuffer = null
@@ -435,8 +434,7 @@ actual class VideoPlayer actual constructor(
 
         val bitmap = bitmapPool[bufferIndex]
         bitmap.notifyPixelsChanged()
-        val imageBitmap = imageBitmaps[bufferIndex] ?: return false
-        onFrame(imageBitmap)
+        onFrame(bitmap)
         return true
     }
 
@@ -488,12 +486,14 @@ actual class VideoPlayer actual constructor(
     private var bufferIndex = 0
     private val bitmapPool = Array(3) { Bitmap() }
     private val bitmapAddresses = LongArray(3) { 0L }
-    private val imageBitmaps = arrayOfNulls<ImageBitmap>(3)
     private var cachedW = 0
     private var cachedH = 0
     private var currentStride = 0
 
-    private fun prepareBitmapPool(width: Int, height: Int) {
+    private fun prepareBitmapPool(
+        width: Int,
+        height: Int,
+    ) {
         if (width <= 0 || height <= 0) return
         cachedW = width
         cachedH = height
@@ -505,7 +505,6 @@ actual class VideoPlayer actual constructor(
             bitmap.reset()
             bitmap.allocPixels(info, stride)
             bitmapAddresses[i] = bitmap.peekPixels()?.addr ?: 0L
-            imageBitmaps[i] = bitmap.asComposeImageBitmap()
         }
         bufferIndex = 0
     }
