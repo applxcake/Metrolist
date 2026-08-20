@@ -24,12 +24,10 @@
     <string name="last_week">上週</string>
     <string name="search">搜尋</string>
     <string name="filter_library">媒體庫</string>
-    <string name="filter_liked">已按讚</string>
+    <string name="liked">已按讚</string>
     <string name="filter_downloaded">已下載</string>
     <string name="filter_all">全部</string>
     <string name="filter_videos">影片</string>
-    <string name="filter_albums">專輯</string>
-    <string name="filter_artists">藝人</string>
     <string name="filter_community_playlists">社群播放清單</string>
     <string name="filter_featured_playlists">精選播放清單</string>
     <string name="other_versions">其他版本</string>
@@ -38,7 +36,6 @@
     <string name="retry">重試</string>
     <string name="shuffle">隨機播放</string>
     <string name="reset">重設</string>
-    <string name="radio">電台</string>
     <string name="details">詳細資訊</string>
     <string name="edit">編輯</string>
     <string name="start_radio">開啟電台</string>
@@ -58,7 +55,7 @@
     <string name="search_online">線上搜尋</string>
     <string name="sort_by_create_date">新增時間</string>
     <string name="sort_by_name">名稱</string>
-    <string name="sort_by_artist">藝人</string>
+    <string name="artist">藝人</string>
     <string name="sort_by_year">年份</string>
     <string name="media_id">Id</string>
     <string name="mime_type">MIME 類型</string>
@@ -99,7 +96,6 @@
     <string name="undo">復原</string>
     <string name="lyrics_not_found">沒有歌詞</string>
     <string name="sleep_timer">睡眠定時器</string>
-    <string name="error_no_internet">沒有網路連線</string>
     <string name="error_unknown">未知的錯誤</string>
     <string name="action_like">喜歡</string>
     <string name="repeat_mode_off">重複播放關閉</string>
@@ -167,5 +163,4 @@
     <string name="equalizer">等化器</string>
     <string name="widget_music_player">音樂播放器</string>
     <string name="ai_deepl_formality_default">預設</string>
-    <string name="most_played_songs">最常播放的歌曲</string>
 </resources>

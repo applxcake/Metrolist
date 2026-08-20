@@ -25,12 +25,10 @@
     <string name="last_week">Múlt héten</string>
     <string name="search">Keresés</string>
     <string name="filter_library">Könyvtár</string>
-    <string name="filter_liked">Kedvelt</string>
+    <string name="liked">Kedvelt</string>
     <string name="filter_downloaded">Letöltött</string>
     <string name="filter_all">Összes</string>
     <string name="filter_videos">Videók</string>
-    <string name="filter_albums">Albumok</string>
-    <string name="filter_artists">Előadók</string>
     <string name="filter_community_playlists">Közösségi lejátszási listák</string>
     <string name="filter_featured_playlists">Kiemelt lejátszási listák</string>
     <string name="other_versions">Egyéb verziók</string>
@@ -39,7 +37,6 @@
     <string name="retry">Újra</string>
     <string name="shuffle">Keverés</string>
     <string name="reset">Visszaállítás</string>
-    <string name="radio">Rádió</string>
     <string name="details">Részletek</string>
     <string name="edit">Szerkesztés</string>
     <string name="start_radio">Rádió indítása</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Keresés online</string>
     <string name="sort_by_create_date">Hozzáadás dátuma</string>
     <string name="sort_by_name">Név</string>
-    <string name="sort_by_artist">Előadó</string>
+    <string name="artist">Előadó</string>
     <string name="sort_by_year">Év</string>
     <string name="media_id">Média id</string>
     <string name="mime_type">MIME típus</string>
@@ -105,7 +102,6 @@
     <string name="undo">Visszavonás</string>
     <string name="lyrics_not_found">Dalszöveg nem található</string>
     <string name="sleep_timer">Alvásidőzítő</string>
-    <string name="error_no_internet">Nincs hálózati kapcsolat</string>
     <string name="error_unknown">Ismeretlen hiba</string>
     <string name="action_like">Tetszik</string>
     <string name="repeat_mode_off">Ismétlő mód KI</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Hangszínszabályzó</string>
     <string name="widget_music_player">Zenelejátszó</string>
     <string name="ai_deepl_formality_default">Alapbeállítás</string>
-    <string name="most_played_songs">Legtöbbet játszott dalok</string>
 </resources>

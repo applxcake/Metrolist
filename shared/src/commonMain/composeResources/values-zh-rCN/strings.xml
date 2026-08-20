@@ -24,12 +24,10 @@
     <string name="last_week">上周</string>
     <string name="search">搜索</string>
     <string name="filter_library">媒体库</string>
-    <string name="filter_liked">喜欢</string>
+    <string name="liked">喜欢</string>
     <string name="filter_downloaded">已下载</string>
     <string name="filter_all">全部</string>
     <string name="filter_videos">视频</string>
-    <string name="filter_albums">专辑</string>
-    <string name="filter_artists">音乐人</string>
     <string name="filter_community_playlists">社区播放列表</string>
     <string name="filter_featured_playlists">精选播放列表</string>
     <string name="other_versions">其他版本</string>
@@ -38,7 +36,6 @@
     <string name="retry">重试</string>
     <string name="shuffle">随机播放</string>
     <string name="reset">重置</string>
-    <string name="radio">电台</string>
     <string name="details">详情</string>
     <string name="edit">编辑</string>
     <string name="start_radio">收听电台</string>
@@ -58,7 +55,7 @@
     <string name="search_online">在线搜索</string>
     <string name="sort_by_create_date">添加日期</string>
     <string name="sort_by_name">名称</string>
-    <string name="sort_by_artist">音乐人</string>
+    <string name="artist">音乐人</string>
     <string name="sort_by_year">年份</string>
     <string name="media_id">媒体 ID</string>
     <string name="mime_type">MIME 类型</string>
@@ -99,7 +96,6 @@
     <string name="undo">撤销</string>
     <string name="lyrics_not_found">未找到歌词</string>
     <string name="sleep_timer">睡眠定时器</string>
-    <string name="error_no_internet">没有网络连接</string>
     <string name="error_unknown">未知错误</string>
     <string name="action_like">喜欢</string>
     <string name="repeat_mode_off">循环播放关闭</string>
@@ -167,5 +163,4 @@
     <string name="equalizer">均衡器</string>
     <string name="widget_music_player">音乐播放器</string>
     <string name="ai_deepl_formality_default">默认</string>
-    <string name="most_played_songs">最常播放的歌曲</string>
 </resources>

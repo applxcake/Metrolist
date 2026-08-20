@@ -362,7 +362,7 @@ fun PlaylistScreen(
                                     mapOf(
                                         PlaylistSongSort.DATE_ADDED to stringResource(R.string.sort_by_create_date),
                                         PlaylistSongSort.TITLE to stringResource(R.string.title),
-                                        PlaylistSongSort.ARTIST to stringResource(R.string.sort_by_artist),
+                                        PlaylistSongSort.ARTIST to stringResource(R.string.artist),
                                         PlaylistSongSort.ALBUM to stringResource(R.string.album),
                                         PlaylistSongSort.DURATION to stringResource(R.string.duration),
                                         PlaylistSongSort.YEAR to stringResource(R.string.sort_by_year),
@@ -812,7 +812,8 @@ private fun AddSongResultRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                com.metrolist.android.ui.components.SongMetadataRow(song)
+                com.metrolist.android.ui.components
+                    .SongMetadataRow(song)
             }
             Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add))
         }

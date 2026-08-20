@@ -326,7 +326,7 @@ fun SettingsScreen(
                             listOf(
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.Storage,
-                                    title = { Text(stringResource(R.string.settings_storage_title)) },
+                                    title = { Text(stringResource(R.string.storage)) },
                                     description = {
                                         Text(
                                             if (isCalculatingCacheSize) {

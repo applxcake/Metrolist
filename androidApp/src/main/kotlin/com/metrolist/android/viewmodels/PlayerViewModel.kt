@@ -789,12 +789,13 @@ class PlayerViewModel(
 
                 val baseProviders =
                     LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
-                
-                val preferredProviders = if (prioritizeSubtitles) {
-                    listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
-                } else {
-                    baseProviders
-                }
+
+                val preferredProviders =
+                    if (prioritizeSubtitles) {
+                        listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
+                    } else {
+                        baseProviders
+                    }
 
                 val result =
                     lyricsRepository.getLyrics(

@@ -26,12 +26,10 @@
     <string name="last_week">Semana passada</string>
     <string name="search">Pesquisar</string>
     <string name="filter_library">Biblioteca</string>
-    <string name="filter_liked">Favoritos</string>
+    <string name="liked">Favoritos</string>
     <string name="filter_downloaded">Baixados</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_videos">Vídeos</string>
-    <string name="filter_albums">Álbuns</string>
-    <string name="filter_artists">Artistas</string>
     <string name="filter_community_playlists">Playlists da comunidade</string>
     <string name="filter_featured_playlists">Playlists em destaque</string>
     <string name="other_versions">Outras versões</string>
@@ -40,7 +38,6 @@
     <string name="retry">Tentar novamente</string>
     <string name="shuffle">Aleatório</string>
     <string name="reset">Redefinir</string>
-    <string name="radio">Rádio</string>
     <string name="details">Detalhes</string>
     <string name="edit">Editar</string>
     <string name="start_radio">Iniciar rádio</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Pesquisar online</string>
     <string name="sort_by_create_date">Quando adicionado</string>
     <string name="sort_by_name">Nome</string>
-    <string name="sort_by_artist">Artista</string>
+    <string name="artist">Artista</string>
     <string name="sort_by_year">Ano</string>
     <string name="media_id">ID da mídia</string>
     <string name="mime_type">Tipo do MIME</string>
@@ -111,7 +108,6 @@
     <string name="undo">Desfazer</string>
     <string name="lyrics_not_found">A letra não foi encontrada</string>
     <string name="sleep_timer">Timer para soneca</string>
-    <string name="error_no_internet">Sem conexão à internet</string>
     <string name="error_unknown">Erro desconhecido</string>
     <string name="action_like">Favoritar</string>
     <string name="repeat_mode_off">Modo de repetição desativado</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Equalizador</string>
     <string name="widget_music_player">Tocador de música</string>
     <string name="ai_deepl_formality_default">Padrão</string>
-    <string name="most_played_songs">Músicas mais tocadas</string>
 </resources>

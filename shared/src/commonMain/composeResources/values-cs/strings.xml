@@ -26,12 +26,10 @@
     <string name="last_week">Minulý týden</string>
     <string name="search">Vyhledávání</string>
     <string name="filter_library">Knihovna</string>
-    <string name="filter_liked">Oblíbené</string>
+    <string name="liked">Oblíbené</string>
     <string name="filter_downloaded">Stažené</string>
     <string name="filter_all">Vše</string>
     <string name="filter_videos">Videa</string>
-    <string name="filter_albums">Alba</string>
-    <string name="filter_artists">Umělci</string>
     <string name="filter_community_playlists">Komunitní playlisty</string>
     <string name="filter_featured_playlists">Doporučené playlisty</string>
     <string name="other_versions">Další verze</string>
@@ -40,7 +38,6 @@
     <string name="retry">Zkusit znovu</string>
     <string name="shuffle">Náhodně</string>
     <string name="reset">Resetovat</string>
-    <string name="radio">Rádio</string>
     <string name="details">Podrobnosti</string>
     <string name="edit">Upravit</string>
     <string name="start_radio">Spustit rádio</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Hledat online</string>
     <string name="sort_by_create_date">Datum přidání</string>
     <string name="sort_by_name">Název</string>
-    <string name="sort_by_artist">Umělec</string>
+    <string name="artist">Umělec</string>
     <string name="sort_by_year">Rok</string>
     <string name="media_id">ID média</string>
     <string name="mime_type">Typ MIME</string>
@@ -111,7 +108,6 @@
     <string name="undo">Zrušit</string>
     <string name="lyrics_not_found">Texty nenalezeny</string>
     <string name="sleep_timer">Časovač spánku</string>
-    <string name="error_no_internet">Není dostupné připojení k internetu</string>
     <string name="error_unknown">Neznámá chyba</string>
     <string name="action_like">Oblíbené</string>
     <string name="repeat_mode_off">Režim opakování vypnut</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Ekvalizér</string>
     <string name="widget_music_player">Hudební přehrávač</string>
     <string name="ai_deepl_formality_default">Výchozí</string>
-    <string name="most_played_songs">Nejčastěji přehrávané skladby</string>
 </resources>

@@ -25,12 +25,10 @@
     <string name="last_week">ముందు వారం</string>
     <string name="search">వెతుకు</string>
     <string name="filter_library">లైబ్రరీ</string>
-    <string name="filter_liked">నచ్చినవి</string>
+    <string name="liked">నచ్చినవి</string>
     <string name="filter_downloaded">డౌన్‌లోడ్ చేయబడింది</string>
     <string name="filter_all">అన్ని</string>
     <string name="filter_videos">వీడియో</string>
-    <string name="filter_albums">చిత్రాలు</string>
-    <string name="filter_artists">కళాకారులు</string>
     <string name="filter_community_playlists">కమ్యూనిటీ ప్లేలిస్ట్‌లు</string>
     <string name="filter_featured_playlists">ఫీచర్ చేసిన ప్లేలిస్ట్‌లు</string>
     <string name="other_versions">ఇతర వెర్షన్లు</string>
@@ -39,7 +37,6 @@
     <string name="retry">మళ్ళీ ప్రయత్నించండి</string>
     <string name="shuffle">కలాపటం</string>
     <string name="reset">తిరిగి మొదటికి</string>
-    <string name="radio">ఆకాశవాణి</string>
     <string name="details">వివరాలు</string>
     <string name="edit">సవరించు</string>
     <string name="start_radio">ఆకాశవాణి నీ మొదళ్ళు పెట్టండి</string>
@@ -59,7 +56,7 @@
     <string name="search_online">ఆన్‌లైన్‌లో శోధించండి</string>
     <string name="sort_by_create_date">జోడించిన తేదీ</string>
     <string name="sort_by_name">పేరు</string>
-    <string name="sort_by_artist">కళాకారుడు</string>
+    <string name="artist">కళాకారుడు</string>
     <string name="sort_by_year">సంవత్సరం</string>
     <string name="media_id">మీడియా ఐడి</string>
     <string name="mime_type">మైమ్ రకం</string>
@@ -105,7 +102,6 @@
     <string name="undo">అన్డు</string>
     <string name="lyrics_not_found">సాహిత్యం కనుగొనబడలేదు</string>
     <string name="sleep_timer">నిద్ర టైమర్</string>
-    <string name="error_no_internet">నెట్వర్క్ కనెక్షన్ లేదు</string>
     <string name="error_unknown">తేలియని లోపం</string>
     <string name="action_like">ఇష్టం</string>
     <string name="repeat_mode_off">పునరావృత విధానం ఆఫ్ చేయబడిండి</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">సమానంగా</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>
     <string name="ai_deepl_formality_default">మముల్గా</string>
-    <string name="most_played_songs">ఎక్కువగా వినిన పాటలు</string>
 </resources>

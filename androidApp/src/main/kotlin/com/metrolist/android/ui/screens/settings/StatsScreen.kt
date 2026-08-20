@@ -82,7 +82,6 @@ import com.metrolist.android.ui.component.ChipsRow
 import com.metrolist.android.ui.components.SquareImageStyleCarousel
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsUiState
 import com.metrolist.android.viewmodels.StatsViewModel
@@ -94,6 +93,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreenText
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
 import java.time.LocalTime
@@ -124,14 +124,14 @@ fun StatsScreen(
     com.metrolist.shared.ui.screens.StatisticsScreen(
         text =
             StatisticsScreenText(
-                title = stringResource(R.string.statistics_title),
+                title = stringResource(R.string.statistics),
                 back = stringResource(R.string.back),
                 refresh = stringResource(R.string.statistics_refresh),
                 overview = stringResource(R.string.statistics_overview),
                 detailed = stringResource(R.string.statistics_detailed),
                 activity = stringResource(R.string.statistics_activity),
                 listeningHabits = stringResource(R.string.statistics_listening_habits),
-                tracks = stringResource(R.string.statistics_tracks_label),
+                tracks = stringResource(R.string.tracks),
                 time = stringResource(R.string.statistics_time),
                 artists = stringResource(R.string.artists),
                 albums = stringResource(R.string.albums),
@@ -745,7 +745,7 @@ private fun SummaryStatsGrid(
     albumCount: Int,
     totalTimeMs: Long,
 ) {
-    val tracksLabel = stringResource(R.string.statistics_tracks_label)
+    val tracksLabel = stringResource(R.string.tracks)
     val timeLabel = stringResource(R.string.statistics_time)
     val artistsLabel = stringResource(R.string.artists)
     val albumsLabel = stringResource(R.string.albums)

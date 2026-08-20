@@ -25,12 +25,10 @@
     <string name="last_week">Førre veke</string>
     <string name="search">Søk</string>
     <string name="filter_library">Bibliotek</string>
-    <string name="filter_liked">Lika</string>
+    <string name="liked">Lika</string>
     <string name="filter_downloaded">Nedlasta</string>
     <string name="filter_all">Alle</string>
     <string name="filter_videos">Videoar</string>
-    <string name="filter_albums">Album</string>
-    <string name="filter_artists">Artistar</string>
     <string name="filter_community_playlists">Samfunnsspelelister</string>
     <string name="filter_featured_playlists">Utvalde spelelister</string>
     <string name="other_versions">Andre utgåver</string>
@@ -39,7 +37,6 @@
     <string name="retry">Prøv atter</string>
     <string name="shuffle">Blanda</string>
     <string name="reset">Stilla atter</string>
-    <string name="radio">Radio</string>
     <string name="details">Meir</string>
     <string name="edit">Brigd</string>
     <string name="start_radio">Starta radio</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Søk ånetes</string>
     <string name="sort_by_create_date">Dato lagt til</string>
     <string name="sort_by_name">Namn</string>
-    <string name="sort_by_artist">Artist</string>
+    <string name="artist">Artist</string>
     <string name="sort_by_year">År</string>
     <string name="media_id">Medium-ID</string>
     <string name="mime_type">MIME-type</string>
@@ -105,7 +102,6 @@
     <string name="undo">Angra</string>
     <string name="lyrics_not_found">Ingen songtekster funne</string>
     <string name="sleep_timer">Svevnsnedteljar</string>
-    <string name="error_no_internet">Inga nettilkopling</string>
     <string name="error_unknown">Ukjent lyte</string>
     <string name="action_like">Lika</string>
     <string name="repeat_mode_off">Tvitaking er avslegen</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Tonekontroll</string>
     <string name="widget_music_player">Musikkavspelar</string>
     <string name="ai_deepl_formality_default">Vanleg</string>
-    <string name="most_played_songs">Mest spela songar</string>
 </resources>

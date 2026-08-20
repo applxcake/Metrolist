@@ -133,7 +133,7 @@ fun PlayerSettingsScreen(onNavigateBack: () -> Unit) {
 
         // Queue section
         SettingsSubScreenGroup(
-            title = stringResource(R.string.player_settings_queue_section),
+            title = stringResource(R.string.queue),
             items =
                 listOfNotNull(
                     SwitchSettingsItem(
@@ -199,7 +199,7 @@ fun PlayerSettingsScreen(onNavigateBack: () -> Unit) {
 
         // Queue behavior section
         SettingsSubScreenGroup(
-            title = stringResource(R.string.player_settings_queue_section),
+            title = stringResource(R.string.queue),
             items =
                 listOf(
                     SwitchSettingsItem(

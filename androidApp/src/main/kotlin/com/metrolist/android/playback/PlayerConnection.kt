@@ -102,31 +102,40 @@ class PlayerConnection(
     val canSkipNext = MutableStateFlow(true)
 
     enum class PlaybackState {
-        IDLE, BUFFERING, READY, ENDED
+        IDLE,
+        BUFFERING,
+        READY,
+        ENDED,
     }
+
     private val _playbackState = MutableStateFlow(PlaybackState.IDLE)
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
-    private val serviceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val binder = service as MusicService.MusicBinder
-            val s = binder.getService()
-            musicService = s
-            _isConnected.value = true
-            
-            observeService(s)
-        }
+    private val serviceConnection =
+        object : ServiceConnection {
+            override fun onServiceConnected(
+                name: ComponentName?,
+                service: IBinder?,
+            ) {
+                val binder = service as MusicService.MusicBinder
+                val s = binder.getService()
+                musicService = s
+                _isConnected.value = true
 
-        override fun onServiceDisconnected(name: ComponentName?) {
-            musicService = null
-            _isConnected.value = false
+                observeService(s)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                musicService = null
+                _isConnected.value = false
+            }
         }
-    }
 
     init {
-        val intent = Intent(context, MusicService::class.java).apply {
-            putExtra("internal_bind", true)
-        }
+        val intent =
+            Intent(context, MusicService::class.java).apply {
+                putExtra("internal_bind", true)
+            }
         context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
@@ -145,14 +154,14 @@ class PlayerConnection(
             player.playbackSpeed.collect { _playbackSpeed.value = it }
         }
         scope.launch {
-            player.currentPosition.collect { 
-                _currentPosition.value = it 
+            player.currentPosition.collect {
+                _currentPosition.value = it
                 updateProgress()
             }
         }
         scope.launch {
-            player.duration.collect { 
-                _duration.value = it 
+            player.duration.collect {
+                _duration.value = it
                 updateProgress()
             }
         }
@@ -203,7 +212,10 @@ class PlayerConnection(
         }
     }
 
-    fun playSong(song: SongItem, url: String) {
+    fun playSong(
+        song: SongItem,
+        url: String,
+    ) {
         Settings.shared.androidMiniPlayerVisible = true
         if (url.isBlank()) {
             musicService?.playMix(song)
@@ -272,7 +284,10 @@ class PlayerConnection(
         _shuffleModeEnabled.value = !_shuffleModeEnabled.value
     }
 
-    fun startSleepTimer(durationMs: Long, fadeOut: Boolean) {
+    fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) {
         musicService?.sleepTimerController?.start(durationMs, fadeOut)
     }
 
@@ -292,7 +307,10 @@ class PlayerConnection(
         musicService?.selectQueueChip(chipId)
     }
 
-    fun addToQueue(song: SongItem, playNext: Boolean = false) {
+    fun addToQueue(
+        song: SongItem,
+        playNext: Boolean = false,
+    ) {
         musicService?.player?.addToQueue(song, playNext)
     }
 
@@ -311,7 +329,10 @@ class PlayerConnection(
         items.forEach { musicService?.player?.addToQueue(it.song, false) }
     }
 
-    fun moveQueueItem(from: Int, to: Int) {
+    fun moveQueueItem(
+        from: Int,
+        to: Int,
+    ) {
     }
 
     fun onSongDisliked(songId: String) {
@@ -320,7 +341,10 @@ class PlayerConnection(
     fun blockArtist(artistId: String) {
     }
 
-    fun setEffectiveArtworkUrl(songId: String, url: String) {
+    fun setEffectiveArtworkUrl(
+        songId: String,
+        url: String,
+    ) {
     }
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
@@ -358,7 +382,11 @@ class PlayerConnection(
 
     fun playbackSpeed(): Float = _playbackSpeed.value
 
-    fun playQueueFromRemote(songs: List<SongItem>, startIndex: Int, title: String?) {
+    fun playQueueFromRemote(
+        songs: List<SongItem>,
+        startIndex: Int,
+        title: String?,
+    ) {
         playQueue(songs, startIndex, finite = true)
     }
 

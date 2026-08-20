@@ -115,7 +115,7 @@ import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cd_more
+import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -1206,7 +1206,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = stringResource(Res.string.cd_more),
+                                        contentDescription = stringResource(Res.string.more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier
@@ -1454,7 +1454,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = stringResource(Res.string.cd_more),
+                                        contentDescription = stringResource(Res.string.more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier

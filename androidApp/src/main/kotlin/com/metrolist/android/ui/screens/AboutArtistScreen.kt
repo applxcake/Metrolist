@@ -264,7 +264,7 @@ fun AboutArtistScreen(
                                             fontWeight = FontWeight.Bold,
                                         )
                                         Text(
-                                            text = stringResource(R.string.artist_subscribers),
+                                            text = stringResource(R.string.subscribers),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -285,7 +285,7 @@ fun AboutArtistScreen(
                                         .padding(top = 24.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.about_artist),
+                                    text = stringResource(R.string.about),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )

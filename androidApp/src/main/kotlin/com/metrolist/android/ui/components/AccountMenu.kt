@@ -122,10 +122,11 @@ fun AccountMenu(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 28.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 28.dp),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
@@ -137,17 +138,18 @@ fun AccountMenu(
             ) {
                 Box(modifier = Modifier.size(width = 104.dp, height = 88.dp)) {
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
-                            .clickable {
-                                if (!isLoggedIn) {
-                                    onClose()
-                                    onNavigateToLogin()
-                                }
-                            },
+                        modifier =
+                            Modifier
+                                .align(Alignment.Center)
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
+                                .clickable {
+                                    if (!isLoggedIn) {
+                                        onClose()
+                                        onNavigateToLogin()
+                                    }
+                                },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isLoggedIn && accountImageUrl.isNotEmpty()) {
@@ -171,10 +173,11 @@ fun AccountMenu(
                                 onClose()
                                 onNavigateToSwitchChannel()
                             },
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(40.dp)
-                                .tvFocusHighlight(CircleShape),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(40.dp)
+                                    .tvFocusHighlight(CircleShape),
                         ) {
                             Icon(
                                 MetrolistIcons.Rounded.Shuffle,
@@ -187,10 +190,11 @@ fun AccountMenu(
                 if (isLoggedIn) {
                     IconButton(
                         onClick = { showLogoutDialog = true },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .focusRequester(initialFocusRequester)
-                            .tvFocusHighlight(CircleShape),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .focusRequester(initialFocusRequester)
+                                .tvFocusHighlight(CircleShape),
                     ) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Outlined.Logout,
@@ -297,7 +301,11 @@ fun AccountMenu(
         SettingsSubScreenGroup(
             title = stringResource(R.string.side_menu_section_app),
         ) {
-            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            Column(
+                verticalArrangement =
+                    androidx.compose.foundation.layout.Arrangement
+                        .spacedBy(4.dp),
+            ) {
                 AccountMenuItem(
                     icon = MetrolistIcons.Filled.History,
                     label = stringResource(R.string.history),

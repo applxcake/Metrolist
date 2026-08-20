@@ -25,12 +25,10 @@
     <string name="last_week">കഴിഞ്ഞ ആഴ്ച</string>
     <string name="search">തിരയുക</string>
     <string name="filter_library">ലൈബ്രറി</string>
-    <string name="filter_liked">ഇഷ്ടപ്പെട്ടത്</string>
+    <string name="liked">ഇഷ്ടപ്പെട്ടത്</string>
     <string name="filter_downloaded">ഡൌൺലോഡ് ചെയ്തത്</string>
     <string name="filter_all">എല്ലാം</string>
     <string name="filter_videos">വീഡിയോകൾ</string>
-    <string name="filter_albums">ആൽബങ്ങൾ</string>
-    <string name="filter_artists">ആർട്ടിസ്റ്റുകൾ</string>
     <string name="filter_community_playlists">കമ്മ്യൂണിറ്റി പ്ലേലിസ്റ്റുകൾ</string>
     <string name="filter_featured_playlists">തിരഞ്ഞെടുത്ത പ്ലേലിസ്റ്റുകൾ</string>
     <string name="other_versions">മറ്റ് പതിപ്പുകൾ</string>
@@ -39,7 +37,6 @@
     <string name="retry">വീണ്ടും ശ്രമിക്കുക</string>
     <string name="shuffle">ഷഫിൾ</string>
     <string name="reset">റീസെറ്റ്</string>
-    <string name="radio">റേഡിയോ</string>
     <string name="details">വിശദാംശങ്ങൾ</string>
     <string name="edit">എഡിറ്റ് ചെയ്യുക</string>
     <string name="start_radio">റേഡിയോ ആരംഭിക്കുക</string>
@@ -59,7 +56,7 @@
     <string name="search_online">ഓൺലൈനിൽ തിരയുക</string>
     <string name="sort_by_create_date">ചേർത്ത തീയതി</string>
     <string name="sort_by_name">പേര്</string>
-    <string name="sort_by_artist">ആർട്ടിസ്റ്റ്</string>
+    <string name="artist">ആർട്ടിസ്റ്റ്</string>
     <string name="sort_by_year">വർഷം</string>
     <string name="media_id">മീഡിയ ഐഡി</string>
     <string name="mime_type">MIME തരം</string>
@@ -105,7 +102,6 @@
     <string name="undo">പഴയപടിയാക്കുക</string>
     <string name="lyrics_not_found">വരികൾ കണ്ടുപിടിക്കാനായില്ല</string>
     <string name="sleep_timer">ഉറക്കസമയം</string>
-    <string name="error_no_internet">നെറ്റ്‌വർക്ക് കണക്ഷൻ ഇല്ല</string>
     <string name="error_unknown">എന്തോ പ്രെശ്നം പറ്റി</string>
     <string name="action_like">ലൈക്ക്</string>
     <string name="repeat_mode_off">റിപീറ്റ് മോഡ് ഓഫ്</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">ഇക്വലൈസർ</string>
     <string name="widget_music_player">മ്യൂസിക് പ്ലെയർ</string>
     <string name="ai_deepl_formality_default">സ്ഥിരസ്ഥിതി</string>
-    <string name="most_played_songs">കൂടുതൽ കേട്ട പാട്ടുകൾ</string>
 </resources>

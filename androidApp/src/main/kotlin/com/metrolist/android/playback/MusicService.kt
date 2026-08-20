@@ -35,11 +35,11 @@ import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
+import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.ui.GlobalPlaybackStatusCoordinator
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
-import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
 import com.metrolist.shared.api.lastfm.LastFM
@@ -49,12 +49,12 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.model.RadioQueueChip
-import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -70,11 +70,11 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
-import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.AudioQuality
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -102,7 +102,9 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 @UnstableApi
-class MusicService : MediaLibraryService(), KoinComponent {
+class MusicService :
+    MediaLibraryService(),
+    KoinComponent {
     companion object {
         private const val TAG = "MusicService"
         const val ACTION_PLAY = "action_play"
@@ -115,6 +117,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
         private const val MAX_RADIO_CONTINUATION_PAGES = 10
+
         @Volatile
         var isRunning: Boolean = false
             private set
@@ -178,7 +181,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
     private val healthyQueueRequestIds = linkedSetOf<Long>()
 
-    private val persistenceJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val persistenceJson =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -208,12 +215,13 @@ class MusicService : MediaLibraryService(), KoinComponent {
         sleepTimerController = SleepTimerController(serviceScope, MusicSleepTimerPlayer(player))
 
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
-        com.metrolist.shared.utils.ScrobbleSessions.restorePersistedAccounts()
+        com.metrolist.shared.utils.ScrobbleSessions
+            .restorePersistedAccounts()
 
         setupMediaSession()
         setupMediaController()
         observePlaybackEvents()
-        
+
         restorePersistedPlayback()
         startPlaybackPersistence()
         startWidgetUpdates()
@@ -271,27 +279,31 @@ class MusicService : MediaLibraryService(), KoinComponent {
                 android.app.NotificationChannel(
                     "playback",
                     getString(R.string.playback_notification_channel_name),
-                    android.app.NotificationManager.IMPORTANCE_LOW
-                )
+                    android.app.NotificationManager.IMPORTANCE_LOW,
+                ),
             )
         }
     }
 
     private fun setupMediaSession() {
-        val sessionActivityPendingIntent = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).apply {
-                action = ACTION_OPEN_PLAYER
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val sessionActivityPendingIntent =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).apply {
+                    action = ACTION_OPEN_PLAYER
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        mediaSession = MediaLibrarySession.Builder(this, media3Player!!, AutomotiveSessionCallback())
-            .setSessionActivity(sessionActivityPendingIntent)
-            .setMediaButtonPreferences(ImmutableList.of(createLikeButton()))
-            .build()
-            
+        mediaSession =
+            MediaLibrarySession
+                .Builder(this, media3Player!!, AutomotiveSessionCallback())
+                .setSessionActivity(sessionActivityPendingIntent)
+                .setMediaButtonPreferences(ImmutableList.of(createLikeButton()))
+                .build()
+
         serviceScope.launch {
             combine(player.currentSong, snapshotFlow { SongLikeState.likedSongs }) { song, _ ->
                 song?.id
@@ -448,15 +460,15 @@ class MusicService : MediaLibraryService(), KoinComponent {
                         failureCategory == PlaybackFailureCategory.CDN_FORBIDDEN ||
                         failureCategory == PlaybackFailureCategory.SABR_PROTOCOL
                 }?.let { resource ->
-                streamResolver.reportPlaybackFailure(
-                    videoId = videoId,
-                    clientName = resource.clientName,
-                    responseCode = lastFailure.findPlaybackHttpStatusCode(),
-                    profileId = resource.profileId,
-                    hints = hints,
-                    category = failureCategory,
-                )
-            }
+                    streamResolver.reportPlaybackFailure(
+                        videoId = videoId,
+                        clientName = resource.clientName,
+                        responseCode = lastFailure.findPlaybackHttpStatusCode(),
+                        profileId = resource.profileId,
+                        hints = hints,
+                        category = failureCategory,
+                    )
+                }
 
             val recoveryResource =
                 recoverPlaybackResource(
@@ -658,14 +670,19 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private fun createLikeButton(): CommandButton {
         val song = player.currentSong.value
         val isLiked = song?.id?.let(SongLikeState::isLiked) == true
-        return CommandButton.Builder(if (isLiked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+        return CommandButton
+            .Builder(if (isLiked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
             .setDisplayName(getString(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites))
             .setSessionCommand(MediaSessionConstants.CommandToggleLike)
             .setEnabled(song != null)
             .build()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> player.resume()
@@ -691,7 +708,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
         }
     }
 
-    private fun updateWidgetsNow() { serviceScope.launch { updateWidgetsSnapshot() } }
+    private fun updateWidgetsNow() {
+        serviceScope.launch { updateWidgetsSnapshot() }
+    }
 
     private suspend fun updateWidgetsSnapshot() {
         val song = player.currentSong.value ?: return
@@ -702,7 +721,7 @@ class MusicService : MediaLibraryService(), KoinComponent {
             isPlaying = player.isPlaying.value,
             isLiked = SongLikeState.isLiked(song.id),
             duration = player.duration.value,
-            currentPosition = player.currentPosition.value
+            currentPosition = player.currentPosition.value,
         )
     }
 
@@ -719,29 +738,31 @@ class MusicService : MediaLibraryService(), KoinComponent {
         if (!Settings.shared.persistentQueue) return
         val queue = player.songQueue.value
         if (queue.isEmpty()) return
-        
-        val state = PersistPlayerState(
-            playWhenReady = player.isPlaying.value,
-            currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
-            currentPosition = player.currentPosition.value,
-            queueSongs = queue,
-            playbackState = if (player.isPlaying.value) 3 else 1,
-            repeatMode = 0,
-            shuffleModeEnabled = false,
-            volume = 1.0f,
-            queueTitle = _queueTitle.value,
-            radioQueueSeedSongId = recommendationSeedSongId,
-            radioQueueFinite = isFiniteQueue,
-            radioQueue = isRadioQueue,
-            queueSessionId = queueSessionId.takeIf { isRadioQueue },
-            radioQueueChips = _queueChips.value.map { chip ->
-                PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
-            },
-            radioQueueSelectedChipId = _queueChips.value.firstOrNull { it.isSelected }?.id,
-            radioQueueContinuation = radioQueueContinuation,
-            radioQueuePlaylistId = radioQueuePlaylistId,
-            radioQueueParams = radioQueueParams,
-        )
+
+        val state =
+            PersistPlayerState(
+                playWhenReady = player.isPlaying.value,
+                currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
+                currentPosition = player.currentPosition.value,
+                queueSongs = queue,
+                playbackState = if (player.isPlaying.value) 3 else 1,
+                repeatMode = 0,
+                shuffleModeEnabled = false,
+                volume = 1.0f,
+                queueTitle = _queueTitle.value,
+                radioQueueSeedSongId = recommendationSeedSongId,
+                radioQueueFinite = isFiniteQueue,
+                radioQueue = isRadioQueue,
+                queueSessionId = queueSessionId.takeIf { isRadioQueue },
+                radioQueueChips =
+                    _queueChips.value.map { chip ->
+                        PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
+                    },
+                radioQueueSelectedChipId = _queueChips.value.firstOrNull { it.isSelected }?.id,
+                radioQueueContinuation = radioQueueContinuation,
+                radioQueuePlaylistId = radioQueuePlaylistId,
+                radioQueueParams = radioQueueParams,
+            )
         Settings.shared.persistentPlaybackState = persistenceJson.encodeToString(PersistPlayerState.serializer(), state)
     }
 
@@ -760,7 +781,8 @@ class MusicService : MediaLibraryService(), KoinComponent {
                     val restoredMix = state.queueSongs.any { it.queueSourceTitle.isAutoMixQueueSource() }
                     resetQueueSession(
                         seedSongId = state.radioQueueSeedSongId ?: restoredSeed?.id,
-                        queueTitle = state.queueTitle ?: restoredSeed?.title?.takeIf { restoredMix }?.let { getString(R.string.song_mix_title, it) },
+                        queueTitle =
+                            state.queueTitle ?: restoredSeed?.title?.takeIf { restoredMix }?.let { getString(R.string.song_mix_title, it) },
                         finite = state.radioQueueFinite ?: !restoredMix,
                         sessionId = state.queueSessionId,
                     )
@@ -768,15 +790,16 @@ class MusicService : MediaLibraryService(), KoinComponent {
                     radioQueueContinuation = state.radioQueueContinuation
                     radioQueuePlaylistId = state.radioQueuePlaylistId
                     radioQueueParams = state.radioQueueParams
-                    _queueChips.value = state.radioQueueChips.map { chip ->
-                        RadioQueueChip(
-                            chip.id,
-                            chip.title,
-                            chip.playlistId,
-                            chip.params,
-                            state.radioQueueSelectedChipId?.let { it == chip.id } ?: chip.isSelected,
-                        )
-                    }
+                    _queueChips.value =
+                        state.radioQueueChips.map { chip ->
+                            RadioQueueChip(
+                                chip.id,
+                                chip.title,
+                                chip.playlistId,
+                                chip.params,
+                                state.radioQueueSelectedChipId?.let { it == chip.id } ?: chip.isSelected,
+                            )
+                        }
                     queuedSongIds.addAll(state.queueSongs.map(SongItem::id))
                     player.setQueue(
                         songs = state.queueSongs,
@@ -1008,7 +1031,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
                     sessionId != queueSessionId ||
                     player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
                     player.currentPlaybackResource.value?.videoId != currentVideoId ||
-                    player.songQueue.value.getOrNull(player.currentMediaItemIndex.value + 1)?.id != nextSong.id
+                    player.songQueue.value
+                        .getOrNull(player.currentMediaItemIndex.value + 1)
+                        ?.id != nextSong.id
                 ) {
                     return@launch
                 }
@@ -1024,7 +1049,9 @@ class MusicService : MediaLibraryService(), KoinComponent {
                 if (
                     sessionId != queueSessionId ||
                     player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
-                    player.songQueue.value.getOrNull(player.currentMediaItemIndex.value + 1)?.id != nextSong.id
+                    player.songQueue.value
+                        .getOrNull(player.currentMediaItemIndex.value + 1)
+                        ?.id != nextSong.id
                 ) {
                     player.cancelNext()
                     return@launch
@@ -1097,13 +1124,13 @@ class MusicService : MediaLibraryService(), KoinComponent {
                         }
                     appended =
                         applyMixPage(
-                        page = page,
-                        expectedSessionId = sessionId,
-                        expectedRequestGeneration = requestGeneration,
-                        replaceGeneratedSongs = false,
-                        playlistId = radioQueuePlaylistId,
-                        params = radioQueueParams,
-                    )
+                            page = page,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                            playlistId = radioQueuePlaylistId,
+                            params = radioQueueParams,
+                        )
                     if (appended) break
                     continuation = page.continuation ?: break
                 }
@@ -1143,14 +1170,15 @@ class MusicService : MediaLibraryService(), KoinComponent {
     private suspend fun fetchPlaybackResource(
         song: SongItem,
         wantVideo: Boolean = Settings.shared.videoViewerVisible,
-    ): PlaybackFetchResult {
-        return withContext(Dispatchers.IO) {
+    ): PlaybackFetchResult =
+        withContext(Dispatchers.IO) {
             try {
-                val resource = streamResolver.resolve(
-                    song.id,
-                    song.toContentHints().copy(wantVideo = wantVideo),
-                    AudioQuality.AUTO,
-                )
+                val resource =
+                    streamResolver.resolve(
+                        song.id,
+                        song.toContentHints().copy(wantVideo = wantVideo),
+                        AudioQuality.AUTO,
+                    )
                 PlaybackFetchResult(resource = resource)
             } catch (e: CancellationException) {
                 throw e
@@ -1158,7 +1186,6 @@ class MusicService : MediaLibraryService(), KoinComponent {
                 PlaybackFetchResult(failure = e, errorReason = e.message)
             }
         }
-    }
 
     private fun showPlaybackErrorToast(reason: String) {
         PlaybackSnackbarEvents.emit(getString(R.string.playback_error_message, reason))
@@ -1196,14 +1223,25 @@ class MusicService : MediaLibraryService(), KoinComponent {
     )
 
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                    .add(MediaSessionConstants.CommandToggleLike).build())
-                .build()
-        }
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult
+                .AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                        .buildUpon()
+                        .add(MediaSessionConstants.CommandToggleLike)
+                        .build(),
+                ).build()
 
-        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
             if (customCommand.customAction == MediaSessionConstants.ACTION_TOGGLE_LIKE) {
                 toggleFavorite()
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -1211,16 +1249,31 @@ class MusicService : MediaLibraryService(), KoinComponent {
             return super.onCustomCommand(session, controller, customCommand, args)
         }
 
-        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> {
-            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
-        }
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
 
-        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             serviceScope.future {
                 LibraryResult.ofItemList(automotiveLibrary.children(parentId, page, pageSize), params)
             }
 
-        override fun onSetMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        override fun onSetMediaItems(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             serviceScope.future {
                 val songs = mutableListOf<SongItem>()
                 for (item in mediaItems) {
@@ -1250,10 +1303,11 @@ class MusicService : MediaLibraryService(), KoinComponent {
             return
         }
 
-        val song = player.currentSong.value ?: run {
-            DiscordRpcManager.clear()
-            return
-        }
+        val song =
+            player.currentSong.value ?: run {
+                DiscordRpcManager.clear()
+                return
+            }
         val isPlaying = player.isPlaying.value
 
         val now = System.currentTimeMillis()

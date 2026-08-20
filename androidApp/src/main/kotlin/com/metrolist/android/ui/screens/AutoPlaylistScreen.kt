@@ -92,18 +92,18 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.presentCollection
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
 import com.metrolist.shared.viewmodels.toSongItem
@@ -140,7 +140,7 @@ fun AutoPlaylistScreen(
         resources.getString(
             when (type) {
                 "liked" -> R.string.liked_songs
-                "downloaded" -> R.string.offline
+                "downloaded" -> R.string.filter_downloaded
                 "top50" -> R.string.my_top_100
                 "cached" -> R.string.cached_playlist
                 "uploaded" -> R.string.uploaded_playlist_name
@@ -487,19 +487,21 @@ fun AutoPlaylistScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             PlaylistContent(
-                playlist = com.metrolist.shared.model.PlaylistItem(
-                    id = currentType,
-                    title = autoPlaylistTitle(currentType),
-                    thumbnail = null
-                ),
+                playlist =
+                    com.metrolist.shared.model.PlaylistItem(
+                        id = currentType,
+                        title = autoPlaylistTitle(currentType),
+                        thumbnail = null,
+                    ),
                 songs = displayedSongs,
-                text = PlaylistContentText(
-                    play = stringResource(R.string.play),
-                    shuffle = stringResource(R.string.shuffle),
-                    songs = stringResource(R.string.songs),
-                    suggestions = "",
-                    unknownTrack = stringResource(R.string.unknown_track),
-                ),
+                text =
+                    PlaylistContentText(
+                        play = stringResource(R.string.play),
+                        shuffle = stringResource(R.string.shuffle),
+                        songs = stringResource(R.string.songs),
+                        suggestions = "",
+                        unknownTrack = stringResource(R.string.unknown_track),
+                    ),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {
                         playerConnection?.playQueue(
@@ -550,8 +552,8 @@ fun AutoPlaylistScreen(
                                                 when (it) {
                                                     com.metrolist.shared.model.CollectionSort.NEWEST -> R.string.collection_sort_newest
                                                     com.metrolist.shared.model.CollectionSort.OLDEST -> R.string.collection_sort_oldest
-                                                    com.metrolist.shared.model.CollectionSort.TITLE -> R.string.collection_sort_title
-                                                    com.metrolist.shared.model.CollectionSort.ARTIST -> R.string.sort_by_artist
+                                                    com.metrolist.shared.model.CollectionSort.TITLE -> R.string.title
+                                                    com.metrolist.shared.model.CollectionSort.ARTIST -> R.string.artist
                                                     com.metrolist.shared.model.CollectionSort.SIZE -> R.string.file_size
                                                     com.metrolist.shared.model.CollectionSort.LAST_USED -> R.string.stored_sort_last_used
                                                 },
@@ -580,7 +582,7 @@ fun AutoPlaylistScreen(
                             onRemoveSelected = { showSelectedRemovalConfirmation = true },
                         )
                     }
-                }
+                },
             )
 
             if (isLoading && hasLoadedOnce) {

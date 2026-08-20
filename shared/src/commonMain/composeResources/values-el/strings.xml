@@ -25,12 +25,10 @@
     <string name="last_week">Τελευταία εβδομάδα</string>
     <string name="search">Αναζήτηση</string>
     <string name="filter_library">Βιβλιοθήκη</string>
-    <string name="filter_liked">Αγαπημένα</string>
+    <string name="liked">Αγαπημένα</string>
     <string name="filter_downloaded">Κατεβασμένα</string>
     <string name="filter_all">Όλα</string>
     <string name="filter_videos">Βίντεο</string>
-    <string name="filter_albums">Άλμπουμ</string>
-    <string name="filter_artists">Καλλιτέχνες</string>
     <string name="filter_community_playlists">Λίστες αναπαρ. κοινότητας</string>
     <string name="filter_featured_playlists">Προτεινόμενες λίστες αναπαραγωγής</string>
     <string name="other_versions">Άλλες εκδόσεις</string>
@@ -39,7 +37,6 @@
     <string name="retry">Επανάληψη</string>
     <string name="shuffle">Ανακάτεμα</string>
     <string name="reset">Επαναφορά</string>
-    <string name="radio">Ραδιόφωνο</string>
     <string name="details">Λεπτομέρειες</string>
     <string name="edit">Επεξεργασία</string>
     <string name="start_radio">Έναρξη ραδιοφώνου</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Διαδίκτυο</string>
     <string name="sort_by_create_date">Ημερομηνία προσθήκης</string>
     <string name="sort_by_name">Όνομα</string>
-    <string name="sort_by_artist">Καλλιτέχνης</string>
+    <string name="artist">Καλλιτέχνης</string>
     <string name="sort_by_year">Έτος</string>
     <string name="media_id">Id πολυμέσων</string>
     <string name="mime_type">Τύπος MIME</string>
@@ -105,7 +102,6 @@
     <string name="undo">Αναίρεση</string>
     <string name="lyrics_not_found">Δεν βρέθηκαν στίχοι</string>
     <string name="sleep_timer">Χρονοδιακόπτης ύπνου</string>
-    <string name="error_no_internet">Δεν υπάρχει σύνδεση δικτύου</string>
     <string name="error_unknown">Άγνωστο σφάλμα</string>
     <string name="action_like">Αγαπημένο</string>
     <string name="repeat_mode_off">Λειτουργία επανάληψης ανενεργό</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Ισοσταθμιστής</string>
     <string name="widget_music_player">Αναπαραγωγέας Μουσικής</string>
     <string name="ai_deepl_formality_default">Προεπιλογή</string>
-    <string name="most_played_songs">Τα πιο πολυπαιγμένα τραγούδια</string>
 </resources>

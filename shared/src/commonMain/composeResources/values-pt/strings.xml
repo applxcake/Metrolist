@@ -26,12 +26,10 @@
     <string name="last_week">Semana passada</string>
     <string name="search">Pesquisar</string>
     <string name="filter_library">Biblioteca</string>
-    <string name="filter_liked">Gosto</string>
+    <string name="liked">Gosto</string>
     <string name="filter_downloaded">Transferidas</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_videos">Vídeos</string>
-    <string name="filter_albums">Álbuns</string>
-    <string name="filter_artists">Artistas</string>
     <string name="filter_community_playlists">Listas de reprodução da comunidade</string>
     <string name="filter_featured_playlists">Listas de reprodução em destaque</string>
     <string name="other_versions">Outras versões</string>
@@ -40,7 +38,6 @@
     <string name="retry">Tentar novamente</string>
     <string name="shuffle">Misturar</string>
     <string name="reset">Repor</string>
-    <string name="radio">Rádio</string>
     <string name="details">Detalhes</string>
     <string name="edit">Editar</string>
     <string name="start_radio">Iniciar rádio</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Pesquisar on-line</string>
     <string name="sort_by_create_date">Data de adição</string>
     <string name="sort_by_name">Nome</string>
-    <string name="sort_by_artist">Artista</string>
+    <string name="artist">Artista</string>
     <string name="sort_by_year">Ano</string>
     <string name="media_id">Id. de multimédia</string>
     <string name="mime_type">Tipo MIME</string>
@@ -111,7 +108,6 @@
     <string name="undo">Anular</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="sleep_timer">Temporizador</string>
-    <string name="error_no_internet">Sem ligação de rede</string>
     <string name="error_unknown">Erro desconhecido</string>
     <string name="action_like">Gostar</string>
     <string name="repeat_mode_off">Modo de repetição ativo</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Equalizador</string>
     <string name="widget_music_player">Reprodutor de Música</string>
     <string name="ai_deepl_formality_default">Predefinição</string>
-    <string name="most_played_songs">Músicas mais reproduzidas</string>
 </resources>

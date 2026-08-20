@@ -29,10 +29,10 @@ import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareSpotifyWebViewDataDirectory
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_cancel
-import com.metrolist.shared.generated.resources.action_close
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
 import com.metrolist.shared.generated.resources.spotify_login_button
-import com.metrolist.shared.generated.resources.spotify_login_failed_message
 import com.metrolist.shared.generated.resources.spotify_login_open
 import com.metrolist.shared.generated.resources.spotify_login_ready
 import com.metrolist.shared.generated.resources.spotify_login_sign_in
@@ -101,7 +101,7 @@ private fun SpotifyWebViewContent(
         ) {
             Text(stringResource(Res.string.spotify_webview_not_writable))
             Text(webViewDataDirectory.exceptionOrNull()?.message.orEmpty(), color = MaterialTheme.colorScheme.error)
-            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.action_close)) }
+            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
         }
         return
     }
@@ -160,7 +160,7 @@ private fun SpotifyWebViewContent(
                     modifier = Modifier.weight(1f),
                     color = if (extractionError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
-                TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.action_cancel)) }
+                TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
             }
         }
     }
@@ -175,7 +175,7 @@ private fun SpotifyWindowsHelperContent(
     var status by remember { mutableStateOf<String?>(null) }
     var isRunning by remember { mutableStateOf(false) }
     val loginWaiting = stringResource(Res.string.spotify_login_waiting)
-    val loginFailed = stringResource(Res.string.spotify_login_failed_message)
+    val loginFailed = stringResource(Res.string.spotify_import_error_sign_in_failed)
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -200,7 +200,7 @@ private fun SpotifyWindowsHelperContent(
             ) {
                 Text(stringResource(if (isRunning) Res.string.spotify_login_open else Res.string.spotify_login_button))
             }
-            TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.action_cancel)) }
+            TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
         }
     }
 }

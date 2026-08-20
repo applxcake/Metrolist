@@ -29,12 +29,10 @@
     <string name="last_week">الأسبوع الماضي</string>
     <string name="search">ابحث</string>
     <string name="filter_library">مكتبة</string>
-    <string name="filter_liked">أعجبك</string>
+    <string name="liked">أعجبك</string>
     <string name="filter_downloaded">تم تنزيلها</string>
     <string name="filter_all">جميع</string>
     <string name="filter_videos">فيديوهات</string>
-    <string name="filter_albums">ألبومات</string>
-    <string name="filter_artists">فنانون</string>
     <string name="filter_community_playlists">قوائم أغاني من مستخدمين</string>
     <string name="filter_featured_playlists">قوائم أغاني مميزة</string>
     <string name="other_versions">نسخ اخرى</string>
@@ -43,7 +41,6 @@
     <string name="retry">أعد المحاولة</string>
     <string name="shuffle">خلط</string>
     <string name="reset">إعادة إلى الوضع الأصلي</string>
-    <string name="radio">راديو</string>
     <string name="details">تفاصيل</string>
     <string name="edit">عدل</string>
     <string name="start_radio">بدء الراديو</string>
@@ -63,7 +60,7 @@
     <string name="search_online">ابحث على الإنترنت</string>
     <string name="sort_by_create_date">تاريخ الإضافة</string>
     <string name="sort_by_name">الاسم</string>
-    <string name="sort_by_artist">الفنان</string>
+    <string name="artist">الفنان</string>
     <string name="sort_by_year">السنة</string>
     <string name="media_id">الرقم التعريفي للوسيط</string>
     <string name="mime_type">نوع MIME</string>
@@ -129,7 +126,6 @@
     <string name="undo">تراجع</string>
     <string name="lyrics_not_found">لم يتم العثور على كلمات</string>
     <string name="sleep_timer">مؤقت النوم</string>
-    <string name="error_no_internet">لا يوجد اتصال بالشبكة</string>
     <string name="error_unknown">خطأ غير معروف</string>
     <string name="action_like">أعجبتني</string>
     <string name="repeat_mode_off">وضع التكرار موقف</string>
@@ -197,5 +193,4 @@
     <string name="equalizer">موازن الصوت</string>
     <string name="widget_music_player">مشغل الموسيقى</string>
     <string name="ai_deepl_formality_default">الافتراضي</string>
-    <string name="most_played_songs">الأغاني الأكثر استماعًا</string>
 </resources>

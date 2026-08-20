@@ -223,7 +223,7 @@ fun LyricsSettingsScreen(
         )
 
         SettingsSubScreenGroup(
-            title = stringResource(R.string.lyrics_section_more),
+            title = stringResource(R.string.lyrics_settings_title),
             items =
                 listOf(
                     NavigationSettingsItem(

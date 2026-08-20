@@ -386,7 +386,7 @@ private fun quickFontName(id: String): String = stringResource(requireNotNull(Qu
 @StringRes
 private fun ThemeMode.labelRes(): Int =
     when (this) {
-        ThemeMode.AUTO -> R.string.theme_mode_auto
+        ThemeMode.AUTO -> R.string.audio_quality_auto
         ThemeMode.LIGHT -> R.string.theme_mode_light
         ThemeMode.DARK -> R.string.theme_mode_dark
         ThemeMode.PURE_BLACK -> R.string.pure_black

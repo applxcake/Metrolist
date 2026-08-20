@@ -25,12 +25,10 @@
     <string name="last_week">Vorige week</string>
     <string name="search">Zoeken</string>
     <string name="filter_library">Bibliotheek</string>
-    <string name="filter_liked">Geliked</string>
+    <string name="liked">Geliked</string>
     <string name="filter_downloaded">Gedownload</string>
     <string name="filter_all">Alles</string>
     <string name="filter_videos">Video\'s</string>
-    <string name="filter_albums">Albums</string>
-    <string name="filter_artists">Artiesten</string>
     <string name="filter_community_playlists">Afspeellijsten van de community</string>
     <string name="filter_featured_playlists">Voorgestelde afspeellijsten</string>
     <string name="other_versions">Andere versies</string>
@@ -39,7 +37,6 @@
     <string name="retry">Opnieuw</string>
     <string name="shuffle">Schuifelen</string>
     <string name="reset">Resetten</string>
-    <string name="radio">Radio</string>
     <string name="details">Details</string>
     <string name="edit">Bewerken</string>
     <string name="start_radio">Radio starten</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Zoek online</string>
     <string name="sort_by_create_date">Datum toegevoegd</string>
     <string name="sort_by_name">Naam</string>
-    <string name="sort_by_artist">Artiest</string>
+    <string name="artist">Artiest</string>
     <string name="sort_by_year">Jaar</string>
     <string name="media_id">Media-id</string>
     <string name="mime_type">MIME-type</string>
@@ -105,7 +102,6 @@
     <string name="undo">Ongedaan maken</string>
     <string name="lyrics_not_found">Songtekst niet gevonden</string>
     <string name="sleep_timer">Slaap timer</string>
-    <string name="error_no_internet">Geen netwerkverbinding</string>
     <string name="error_unknown">Onbekende fout</string>
     <string name="action_like">Leuk vinden</string>
     <string name="repeat_mode_off">Herhaalmodus uit</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Egalisator</string>
     <string name="widget_music_player">Muziekspeler</string>
     <string name="ai_deepl_formality_default">Standaard</string>
-    <string name="most_played_songs">Meest afgespeelde nummers</string>
 </resources>

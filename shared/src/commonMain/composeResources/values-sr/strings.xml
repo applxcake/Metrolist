@@ -26,12 +26,10 @@
     <string name="last_week">Prošle nedelje</string>
     <string name="search">Pretraži</string>
     <string name="filter_library">Biblioteka</string>
-    <string name="filter_liked">Sviđa mi se</string>
+    <string name="liked">Sviđa mi se</string>
     <string name="filter_downloaded">Preuzeto</string>
     <string name="filter_all">Sve</string>
     <string name="filter_videos">Videi</string>
-    <string name="filter_albums">Albumi</string>
-    <string name="filter_artists">Izvođači</string>
     <string name="filter_community_playlists">Plejliste zajednice</string>
     <string name="filter_featured_playlists">Istaknute plejliste</string>
     <string name="other_versions">Druge verzije</string>
@@ -40,7 +38,6 @@
     <string name="retry">Probaj ponovo</string>
     <string name="shuffle">Promešaj</string>
     <string name="reset">Ponovo pokreni</string>
-    <string name="radio">Radio</string>
     <string name="details">Detalji</string>
     <string name="edit">Uredi</string>
     <string name="start_radio">Pokrenite radio</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Pretraži preko mreže</string>
     <string name="sort_by_create_date">Datum dodavanja</string>
     <string name="sort_by_name">Ime</string>
-    <string name="sort_by_artist">Umetnik</string>
+    <string name="artist">Umetnik</string>
     <string name="sort_by_year">Godina</string>
     <string name="media_id">Id medija</string>
     <string name="mime_type">MIME tip</string>
@@ -111,7 +108,6 @@
     <string name="undo">Vrati</string>
     <string name="lyrics_not_found">Tekst pesme nije pronađen</string>
     <string name="sleep_timer">Merač vremena za spavanje</string>
-    <string name="error_no_internet">Nema internet veze</string>
     <string name="error_unknown">Nepoznata greška</string>
     <string name="action_like">Sviđa mi se</string>
     <string name="repeat_mode_off">Režim ponavljanja je isključen</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Ekvalizator</string>
     <string name="widget_music_player">Muzički Plejer</string>
     <string name="ai_deepl_formality_default">Podrazumevano</string>
-    <string name="most_played_songs">Najslušanije pesme</string>
 </resources>

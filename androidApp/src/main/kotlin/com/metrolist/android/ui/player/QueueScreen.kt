@@ -982,7 +982,7 @@ private fun MetadataIcons(
         if (track.isDownloaded) {
             Icon(
                 imageVector = SongStatusIcons.Downloaded,
-                contentDescription = stringResource(R.string.offline),
+                contentDescription = stringResource(R.string.filter_downloaded),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(13.dp),
             )
@@ -1031,7 +1031,7 @@ fun QueueScreen(
     val downloadedSongIds = remember(downloadedAudio) { downloadedAudio.mapTo(mutableSetOf()) { it.songId } }
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val snackbarHostState = remember { SnackbarHostState() }
-    val startedFromFormat = stringResource(R.string.started_from_track)
+    val startedFromFormat = stringResource(R.string.queue_source_started_from)
 
     val tracks =
         remember(

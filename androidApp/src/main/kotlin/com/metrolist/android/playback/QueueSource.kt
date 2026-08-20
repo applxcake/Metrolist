@@ -23,7 +23,7 @@ internal fun String.localizedQueueSourceTitle(context: Context): String =
         }
 
         this == QUEUE_SOURCE_RECOMMENDED || this == "Recommended" -> {
-            context.getString(R.string.queue_source_recommended)
+            context.getString(R.string.recommended)
         }
 
         this == QUEUE_SOURCE_AUTO_MIX -> {

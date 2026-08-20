@@ -26,12 +26,10 @@
     <string name="last_week">Prošli tjedan</string>
     <string name="search">Pretraži</string>
     <string name="filter_library">Zbirka</string>
-    <string name="filter_liked">Sviđa mi se</string>
+    <string name="liked">Sviđa mi se</string>
     <string name="filter_downloaded">Preuzeto</string>
     <string name="filter_all">Sve</string>
     <string name="filter_videos">Videa</string>
-    <string name="filter_albums">Albumi</string>
-    <string name="filter_artists">Izvođači</string>
     <string name="filter_community_playlists">Playliste zajednice</string>
     <string name="filter_featured_playlists">Istaknute playliste</string>
     <string name="other_versions">Druge verzije</string>
@@ -40,7 +38,6 @@
     <string name="retry">Pokušaj ponovo</string>
     <string name="shuffle">Promiješaj</string>
     <string name="reset">Resetiraj</string>
-    <string name="radio">Radio</string>
     <string name="details">Detalji</string>
     <string name="edit">Uredi</string>
     <string name="start_radio">Pokreni radio</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Pretraži na internetu</string>
     <string name="sort_by_create_date">Datum dodavanja</string>
     <string name="sort_by_name">Ime</string>
-    <string name="sort_by_artist">Izvođač</string>
+    <string name="artist">Izvođač</string>
     <string name="sort_by_year">Godina</string>
     <string name="media_id">ID medija</string>
     <string name="mime_type">MIME vrsta</string>
@@ -111,7 +108,6 @@
     <string name="undo">Poništi</string>
     <string name="lyrics_not_found">Tekst pjesama nije pronađen</string>
     <string name="sleep_timer">Spavanje</string>
-    <string name="error_no_internet">Nema internet veze</string>
     <string name="error_unknown">Nepoznata greška</string>
     <string name="action_like">Sviđa mi se</string>
     <string name="repeat_mode_off">Modus ponavljanja je isključen</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Ekvilajzer</string>
     <string name="widget_music_player">Plejer glazbe</string>
     <string name="ai_deepl_formality_default">Zadano</string>
-    <string name="most_played_songs">Najslušanije pjesme</string>
 </resources>

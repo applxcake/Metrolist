@@ -17,12 +17,13 @@ fun AnimatedCoverBackground(
     modifier: Modifier = Modifier,
     onReady: ((Boolean) -> Unit)? = null,
 ) {
-    val painter = rememberAsyncImagePainter(
-        model = coverUrl,
-        contentScale = ContentScale.Crop
-    )
+    val painter =
+        rememberAsyncImagePainter(
+            model = coverUrl,
+            contentScale = ContentScale.Crop,
+        )
     val state by painter.state.collectAsState()
-    
+
     LaunchedEffect(state) {
         if (state is AsyncImagePainter.State.Success) {
             onReady?.invoke(true)

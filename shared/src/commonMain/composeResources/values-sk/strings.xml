@@ -27,12 +27,10 @@
     <string name="last_week">Minulý týždeň</string>
     <string name="search">Hľadať</string>
     <string name="filter_library">Knižnica</string>
-    <string name="filter_liked">Obľúbené</string>
+    <string name="liked">Obľúbené</string>
     <string name="filter_downloaded">Stiahnuté</string>
     <string name="filter_all">Všetko</string>
     <string name="filter_videos">Videá</string>
-    <string name="filter_albums">Albumy</string>
-    <string name="filter_artists">Interpreti</string>
     <string name="filter_community_playlists">Zdieľané playlisty</string>
     <string name="filter_featured_playlists">Odporúčané playlisty</string>
     <string name="other_versions">Ďalšie verzie</string>
@@ -41,7 +39,6 @@
     <string name="retry">Skúsiť znova</string>
     <string name="shuffle">Prehrávať náhodne</string>
     <string name="reset">Resetovať</string>
-    <string name="radio">Rádio</string>
     <string name="details">Podrobnosti</string>
     <string name="edit">Upraviť</string>
     <string name="start_radio">Spustiť rádio</string>
@@ -61,7 +58,7 @@
     <string name="search_online">Vyhľadať online</string>
     <string name="sort_by_create_date">Dátum pridania</string>
     <string name="sort_by_name">Názov</string>
-    <string name="sort_by_artist">Interpret</string>
+    <string name="artist">Interpret</string>
     <string name="sort_by_year">Rok</string>
     <string name="media_id">ID médiá</string>
     <string name="mime_type">Typ MIME</string>
@@ -117,7 +114,6 @@
     <string name="undo">Vrátiť späť</string>
     <string name="lyrics_not_found">Text piesne sa nenašiel</string>
     <string name="sleep_timer">Časovač vypnutia</string>
-    <string name="error_no_internet">Bez pripojenia na internet</string>
     <string name="error_unknown">Neznáma chyba</string>
     <string name="action_like">Páči sa mi</string>
     <string name="repeat_mode_off">Režim opakovania vypnutý</string>
@@ -185,5 +181,4 @@
     <string name="equalizer">Ekvalizér</string>
     <string name="widget_music_player">Prehrávač hudby</string>
     <string name="ai_deepl_formality_default">Predvolené</string>
-    <string name="most_played_songs">Najhranejšie skladby</string>
 </resources>

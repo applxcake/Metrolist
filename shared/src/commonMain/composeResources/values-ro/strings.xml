@@ -26,12 +26,10 @@
     <string name="last_week">Săptămâna trecută</string>
     <string name="search">Caută</string>
     <string name="filter_library">Bibliotecă</string>
-    <string name="filter_liked">Apreciate</string>
+    <string name="liked">Apreciate</string>
     <string name="filter_downloaded">Descărcate</string>
     <string name="filter_all">Toate</string>
     <string name="filter_videos">Videoclipuri</string>
-    <string name="filter_albums">Albume</string>
-    <string name="filter_artists">Artiști</string>
     <string name="filter_community_playlists">Playlisturi comunitare</string>
     <string name="filter_featured_playlists">Playlisturi promovate</string>
     <string name="other_versions">Alte versiuni</string>
@@ -40,7 +38,6 @@
     <string name="retry">Reîncearcă</string>
     <string name="shuffle">Amestecă</string>
     <string name="reset">Resetează</string>
-    <string name="radio">Radio</string>
     <string name="details">Detalii</string>
     <string name="edit">Editează</string>
     <string name="start_radio">Pornește radioul</string>
@@ -60,7 +57,7 @@
     <string name="search_online">Caută online</string>
     <string name="sort_by_create_date">Data adăugării</string>
     <string name="sort_by_name">Nume</string>
-    <string name="sort_by_artist">Artist</string>
+    <string name="artist">Artist</string>
     <string name="sort_by_year">An</string>
     <string name="media_id">ID media</string>
     <string name="mime_type">MIME type</string>
@@ -111,7 +108,6 @@
     <string name="undo">Anulează</string>
     <string name="lyrics_not_found">Nu s-au găsit versuri</string>
     <string name="sleep_timer">Temporizator de somn</string>
-    <string name="error_no_internet">Fără conexiune la rețea</string>
     <string name="error_unknown">Eroare necunoscută</string>
     <string name="action_like">Apreciază</string>
     <string name="repeat_mode_off">Mod repetare oprit</string>
@@ -179,5 +175,4 @@
     <string name="equalizer">Egalizator</string>
     <string name="widget_music_player">Player de muzică</string>
     <string name="ai_deepl_formality_default">Implicit</string>
-    <string name="most_played_songs">Cele mai redate melodii</string>
 </resources>

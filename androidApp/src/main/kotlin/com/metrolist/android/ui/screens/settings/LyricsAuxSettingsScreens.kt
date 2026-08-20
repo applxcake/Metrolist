@@ -315,12 +315,27 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.offline_content),
         ) {
-            val statusText = when (val status = downloadStatus) {
-                is RomanizerDownloadManager.DownloadStatus.Downloading -> stringResource(R.string.romanizer_downloading, status.progress)
-                is RomanizerDownloadManager.DownloadStatus.Installed -> stringResource(R.string.romanizer_installed)
-                is RomanizerDownloadManager.DownloadStatus.Failed -> "Failed to download"
-                else -> if (isInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.romanizer_download)
-            }
+            val statusText =
+                when (val status = downloadStatus) {
+                    is RomanizerDownloadManager.DownloadStatus.Downloading -> {
+                        stringResource(
+                            R.string.romanizer_downloading,
+                            status.progress,
+                        )
+                    }
+
+                    is RomanizerDownloadManager.DownloadStatus.Installed -> {
+                        stringResource(R.string.romanizer_installed)
+                    }
+
+                    is RomanizerDownloadManager.DownloadStatus.Failed -> {
+                        "Failed to download"
+                    }
+
+                    else -> {
+                        if (isInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+                    }
+                }
 
             ClickableSettingsItem(
                 title = stringResource(R.string.romanizer_feature_name),
@@ -340,9 +355,9 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                     androidx.compose.material3.Text(
                         text = statusText,
                         style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                     )
-                }
+                },
             ).let { SettingsSubScreenItemRow(it, isFirst = true, isLast = true) }
         }
 

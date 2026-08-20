@@ -15,7 +15,7 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_ok
+import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
 import com.metrolist.shared.generated.resources.spotify_import_canceled
@@ -396,7 +396,7 @@ internal fun DesktopSpotifyImportFlow(
             onDismissRequest = { errorMessage = null },
             title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.action_ok)) } },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }

@@ -640,11 +640,11 @@ fun YtGridItem(
                 ?: when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> stringResource(R.string.media_type_artist)
-                    is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                    is PodcastItem -> stringResource(R.string.media_type_podcast)
-                    is EpisodeItem -> stringResource(R.string.media_type_episode)
-                    is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                    is ArtistItem -> stringResource(R.string.artist)
+                    is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                    is PodcastItem -> stringResource(R.string.podcast)
+                    is EpisodeItem -> stringResource(R.string.episode)
+                    is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
                 }
 
         if (subtitle.isNotEmpty()) {
@@ -796,11 +796,11 @@ private fun keepListeningSubtitle(item: YTItem): String =
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> stringResource(R.string.artist)
+                is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                is PodcastItem -> stringResource(R.string.podcast)
+                is EpisodeItem -> stringResource(R.string.episode)
+                is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
             },
         )
         if (item is SongItem) {
@@ -961,11 +961,11 @@ private fun squareImageSubtitle(item: YTItem): String =
     when (item) {
         is SongItem -> item.artists.joinToString { it.name }
         is AlbumItem -> item.artists.joinToString { it.name }
-        is ArtistItem -> stringResource(R.string.media_type_artist)
-        is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-        is PodcastItem -> stringResource(R.string.media_type_podcast)
-        is EpisodeItem -> stringResource(R.string.media_type_episode)
-        is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+        is ArtistItem -> stringResource(R.string.artist)
+        is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+        is PodcastItem -> stringResource(R.string.podcast)
+        is EpisodeItem -> stringResource(R.string.episode)
+        is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1196,11 +1196,11 @@ fun TrackItemCard(
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> item.author ?: stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> item.author?.name ?: stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> stringResource(R.string.artist)
+                is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                is PodcastItem -> item.author ?: stringResource(R.string.podcast)
+                is EpisodeItem -> item.author?.name ?: stringResource(R.string.episode)
+                is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
             }
 
         if (subtitle.isNotEmpty()) {
@@ -1422,7 +1422,7 @@ fun NewReleaseItem(
                         stringResource(
                             R.string.artist_and_media_type,
                             album.artists.joinToString { it.name },
-                            stringResource(R.string.media_type_album),
+                            stringResource(R.string.album),
                         ),
                     textStyle = MaterialTheme.typography.bodySmall,
                 )

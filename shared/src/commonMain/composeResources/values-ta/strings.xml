@@ -25,12 +25,10 @@
     <string name="last_week">கடந்த வாரம்</string>
     <string name="search">தேடல்</string>
     <string name="filter_library">நூலகம்</string>
-    <string name="filter_liked">பிடித்திருந்தது</string>
+    <string name="liked">பிடித்திருந்தது</string>
     <string name="filter_downloaded">பதிவிறக்கம்</string>
     <string name="filter_all">அனைத்தும்</string>
     <string name="filter_videos">வீடியோக்கள்</string>
-    <string name="filter_albums">ஆல்பம்</string>
-    <string name="filter_artists">கலைஞர்கள்</string>
     <string name="filter_community_playlists">சமூக பிளேலிச்ட்கள்</string>
     <string name="filter_featured_playlists">சிறப்பு பிளேலிச்ட்கள்</string>
     <string name="other_versions">பிற பதிப்புகள்</string>
@@ -39,7 +37,6 @@
     <string name="retry">மீண்டும் முயற்சிக்கவும்</string>
     <string name="shuffle">கலக்கு</string>
     <string name="reset">மீட்டமை</string>
-    <string name="radio">வானொலி</string>
     <string name="details">விவரங்கள்</string>
     <string name="edit">தொகு</string>
     <string name="start_radio">வானொலியைத் தொடங்கவும்</string>
@@ -59,7 +56,7 @@
     <string name="search_online">ஆன்லைனில் தேடுங்கள்</string>
     <string name="sort_by_create_date">தேதி சேர்க்கப்பட்டது</string>
     <string name="sort_by_name">பெயர்</string>
-    <string name="sort_by_artist">கலைஞர்</string>
+    <string name="artist">கலைஞர்</string>
     <string name="sort_by_year">ஆண்டு</string>
     <string name="media_id">மீடியா ஐடி</string>
     <string name="mime_type">மைம் வகை</string>
@@ -105,7 +102,6 @@
     <string name="undo">செயல்தவிர்</string>
     <string name="lyrics_not_found">வரிகள் காணப்படவில்லை</string>
     <string name="sleep_timer">தூக்க நேரங்குறிகருவி</string>
-    <string name="error_no_internet">பிணைய இணைப்பு இல்லை</string>
     <string name="error_unknown">தெரியாத பிழை</string>
     <string name="action_like">போன்ற</string>
     <string name="repeat_mode_off">பயன்முறையை மீண்டும் செய்யவும்</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">சமநிலைப்படுத்தி</string>
     <string name="widget_music_player">மியூசிக் பிளேயர்</string>
     <string name="ai_deepl_formality_default">இயல்புநிலை</string>
-    <string name="most_played_songs">பெரும்பாலான பாடல்கள்</string>
 </resources>

@@ -87,8 +87,8 @@ import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.ctx_pin_speed_dial
-import com.metrolist.shared.generated.resources.ctx_unpin_speed_dial
+import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -541,8 +541,8 @@ fun SongContextMenu(
                 listOfNotNull(
                     speedDialAction(
                         item = song,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
@@ -627,8 +627,8 @@ fun AlbumContextMenu(
                 listOfNotNull(
                     speedDialAction(
                         item = album,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
@@ -679,8 +679,8 @@ fun ArtistContextMenu(
                 listOfNotNull(
                     speedDialAction(
                         item = artist,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onToggleSubscription?.let { action ->
@@ -735,8 +735,8 @@ fun PlaylistContextMenu(
                 listOfNotNull(
                     speedDialAction(
                         item = playlist,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
@@ -802,8 +802,8 @@ fun PodcastContextMenu(
                 listOfNotNull(
                     speedDialAction(
                         item = podcast,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onToggleSaved?.let { action ->
@@ -890,8 +890,8 @@ fun EpisodeContextMenu(
                     },
                     speedDialAction(
                         item = episode,
-                        pinLabel = stringResource(Res.string.ctx_pin_speed_dial),
-                        unpinLabel = stringResource(Res.string.ctx_unpin_speed_dial),
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },

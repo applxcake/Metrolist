@@ -25,12 +25,10 @@
     <string name="last_week">पिछले हफ्ते</string>
     <string name="search">खोजें</string>
     <string name="filter_library">संग्रह</string>
-    <string name="filter_liked">पसंद किए गए</string>
+    <string name="liked">पसंद किए गए</string>
     <string name="filter_downloaded">डाउनलोड किए गए</string>
     <string name="filter_all">सब</string>
     <string name="filter_videos">वीडिओ</string>
-    <string name="filter_albums">एलबम</string>
-    <string name="filter_artists">कलाकार</string>
     <string name="filter_community_playlists">सामाज द्वारा चाल सूचियां</string>
     <string name="filter_featured_playlists">प्रदर्शित चाल सूचियां</string>
     <string name="other_versions">अन्य संस्करण</string>
@@ -39,7 +37,6 @@
     <string name="retry">पुनः करें</string>
     <string name="shuffle">फेंटें</string>
     <string name="reset">रीसेट करें</string>
-    <string name="radio">आकाशवाणी</string>
     <string name="details">विवरण</string>
     <string name="edit">बदलाव</string>
     <string name="start_radio">आकाशवाणी आरंभ करें</string>
@@ -59,7 +56,7 @@
     <string name="search_online">ऑनलाइन खोजें</string>
     <string name="sort_by_create_date">जुडने की तारीख</string>
     <string name="sort_by_name">नाम</string>
-    <string name="sort_by_artist">कलाकार</string>
+    <string name="artist">कलाकार</string>
     <string name="sort_by_year">वर्ष</string>
     <string name="media_id">मीडिया आइडी</string>
     <string name="mime_type">एम आइ एम ई का प्रकार</string>
@@ -105,7 +102,6 @@
     <string name="undo">पूर्ववत् करें</string>
     <string name="lyrics_not_found">गीतिकाव्य नहीं मिला</string>
     <string name="sleep_timer">स्लीप टाइमर</string>
-    <string name="error_no_internet">कोई नेटवर्क कनेक्शन नहीं</string>
     <string name="error_unknown">अज्ञात त्रुटि</string>
     <string name="action_like">पसंद</string>
     <string name="repeat_mode_off">दोहराएं मोड बंद</string>
@@ -130,5 +126,4 @@
     <string name="scrobble_login_failed">लॉगिन असफल रहा</string>
     <string name="widget_music_player">संगीत प्लेयर</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>
-    <string name="most_played_songs">अधिकतम सुने गए गाने</string>
 </resources>

@@ -25,12 +25,10 @@
     <string name="last_week">Geçen hafta</string>
     <string name="search">Arama</string>
     <string name="filter_library">Kütüphane</string>
-    <string name="filter_liked">Beğenilenler</string>
+    <string name="liked">Beğenilenler</string>
     <string name="filter_downloaded">İndirilenler</string>
     <string name="filter_all">Hepsi</string>
     <string name="filter_videos">Videolar</string>
-    <string name="filter_albums">Albümler</string>
-    <string name="filter_artists">Sanatçılar</string>
     <string name="filter_community_playlists">Topluluk çalma listeleri</string>
     <string name="filter_featured_playlists">Öne çıkan listeler</string>
     <string name="other_versions">Diğer versiyonlar</string>
@@ -39,7 +37,6 @@
     <string name="retry">Tekrar dene</string>
     <string name="shuffle">Karıştır</string>
     <string name="reset">Sıfırla</string>
-    <string name="radio">Radyo</string>
     <string name="details">Detaylar</string>
     <string name="edit">Düzenle</string>
     <string name="start_radio">Radyo başlat</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Çevrim içi ara</string>
     <string name="sort_by_create_date">Eklendiği tarih</string>
     <string name="sort_by_name">Ad</string>
-    <string name="sort_by_artist">Sanatçı</string>
+    <string name="artist">Sanatçı</string>
     <string name="sort_by_year">Yıl</string>
     <string name="media_id">Medya kimliği</string>
     <string name="mime_type">MIME türü</string>
@@ -105,7 +102,6 @@
     <string name="undo">Geri al</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
-    <string name="error_no_internet">Ağ bağlantısı yok</string>
     <string name="error_unknown">Bilinmeyen hata</string>
     <string name="action_like">Beğen</string>
     <string name="repeat_mode_off">Tekrarlama modu kapalı</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Ekolayzer</string>
     <string name="widget_music_player">Müzik Çalar</string>
     <string name="ai_deepl_formality_default">Varsayılan</string>
-    <string name="most_played_songs">En çok dinlenen şarkılar</string>
 </resources>

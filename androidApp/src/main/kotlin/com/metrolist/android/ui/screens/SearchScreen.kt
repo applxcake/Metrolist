@@ -127,8 +127,8 @@ private fun SearchUiState.toSharedText(): SearchContentText {
         noResultsFound = stringResource(R.string.settings_search_no_results),
         filterAll = stringResource(R.string.filter_all),
         filterSongs = stringResource(R.string.tracks),
-        filterAlbums = stringResource(R.string.filter_albums),
-        filterArtists = stringResource(R.string.filter_artists),
+        filterAlbums = stringResource(R.string.albums),
+        filterArtists = stringResource(R.string.artists),
         filterPlaylists = stringResource(R.string.playlists),
         filterVideos = stringResource(R.string.filter_videos),
         filterPodcasts = stringResource(R.string.podcasts),
@@ -166,15 +166,17 @@ private fun SearchUiState.toSharedText(): SearchContentText {
 }
 
 @Composable
-private fun SearchUiState.toSharedScreenText(): SearchScreenText {
-    return SearchScreenText(
+private fun SearchUiState.toSharedScreenText(): SearchScreenText =
+    SearchScreenText(
         contentText = toSharedText(),
         searchPlaceholder = stringResource(R.string.search_songs_artists_podcasts),
         back = stringResource(R.string.back),
         clear = stringResource(R.string.clear),
-        microphoneContentDescription = stringResource(if (Settings.shared.voiceSearchEnabled) R.string.voice_search else R.string.recognize_music),
+        microphoneContentDescription =
+            stringResource(
+                if (Settings.shared.voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
+            ),
     )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -230,35 +232,43 @@ fun SearchScreen(
 
     val routeYouTubeUrl: (String) -> Boolean = { text ->
         when (val parsed = YouTubeUrlParser.parse(text)) {
-            null -> false
+            null -> {
+                false
+            }
+
             is YouTubeUrlParser.ParsedUrl.Video -> {
                 scope.launch {
-                    val info = runCatching {
-                        GlobalYouTubeRepository.instance.getSongPlayerInformation(parsed.id)
-                    }.getOrNull()
-                    val song = SongItem(
-                        id = parsed.id,
-                        title = info?.title ?: parsed.id,
-                        thumbnail = info?.thumbnail,
-                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: resources.getString(R.string.youtube_music))),
-                        album = null,
-                        duration = info?.durationSeconds,
-                    )
+                    val info =
+                        runCatching {
+                            GlobalYouTubeRepository.instance.getSongPlayerInformation(parsed.id)
+                        }.getOrNull()
+                    val song =
+                        SongItem(
+                            id = parsed.id,
+                            title = info?.title ?: parsed.id,
+                            thumbnail = info?.thumbnail,
+                            artists = listOf(ArtistTiny(id = null, name = info?.artist ?: resources.getString(R.string.youtube_music))),
+                            album = null,
+                            duration = info?.durationSeconds,
+                        )
                     playerConnection?.playSong(song, "")
                 }
                 searchViewModel.resetSearch()
                 true
             }
+
             is YouTubeUrlParser.ParsedUrl.Playlist -> {
                 searchViewModel.resetSearch()
                 navigator.navigate(Screen.Playlist(parsed.id))
                 true
             }
+
             is YouTubeUrlParser.ParsedUrl.Album -> {
                 searchViewModel.resetSearch()
                 navigator.navigate(Screen.Album(parsed.id))
                 true
             }
+
             is YouTubeUrlParser.ParsedUrl.Artist -> {
                 searchViewModel.resetSearch()
                 navigator.navigate(Screen.Artist(parsed.id))
@@ -279,18 +289,23 @@ fun SearchScreen(
         }
     }
 
-    val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(submitSearch)
+    val voiceSearchLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                result.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.let(submitSearch)
+            }
         }
-    }
 
     val launchVoiceSearch = {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, resources.getString(R.string.voice_search_prompt))
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
+        val intent =
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, resources.getString(R.string.voice_search_prompt))
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
         if (intent.resolveActivity(context.packageManager) != null) {
             voiceSearchLauncher.launch(intent)
         } else {
@@ -363,25 +378,27 @@ fun SearchScreen(
         ) {
             if (backProgress > 0f) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 1400.dp)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .graphicsLayer {
-                            alpha = backProgress
-                            val scale = 0.96f + (0.04f * backProgress)
-                            scaleX = scale
-                            scaleY = scale
-                        },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 1400.dp)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .graphicsLayer {
+                                alpha = backProgress
+                                val scale = 0.96f + (0.04f * backProgress)
+                                scaleX = scale
+                                scaleY = scale
+                            },
                 ) {
                     val sharedText = searchUiState.toSharedText()
                     SearchContent(
-                        uiState = searchUiState.copy(
-                            query = "",
-                            isQuerySubmitted = false,
-                            hasSearched = false,
-                            searchSuggestions = null
-                        ),
+                        uiState =
+                            searchUiState.copy(
+                                query = "",
+                                isQuerySubmitted = false,
+                                hasSearched = false,
+                                searchSuggestions = null,
+                            ),
                         text = sharedText,
                         onItemClick = { item ->
                             when (item) {
@@ -424,19 +441,20 @@ fun SearchScreen(
             }
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 1400.dp)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .graphicsLayer {
-                        if (backProgress > 0f) {
-                            translationX = size.width * 0.32f * backProgress
-                            alpha = 1f - (0.28f * backProgress)
-                            val scale = 1f - (0.04f * backProgress)
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                    },
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 1400.dp)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .graphicsLayer {
+                            if (backProgress > 0f) {
+                                translationX = size.width * 0.32f * backProgress
+                                alpha = 1f - (0.28f * backProgress)
+                                val scale = 1f - (0.04f * backProgress)
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                        },
             ) {
                 SearchScreen(
                     uiState = searchUiState,
@@ -450,12 +468,30 @@ fun SearchScreen(
                                 searchViewModel.addPlayedSearchSong(item)
                                 playSong(item, playerConnection, scope)
                             }
-                            is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                            is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                            is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
-                            is PodcastItem -> navigator.navigate(Screen.Podcast(item.id))
-                            is EpisodeItem -> playSong(item.toSongItem(), playerConnection, scope)
-                            else -> Unit
+
+                            is AlbumItem -> {
+                                navigator.navigate(Screen.Album(item.id))
+                            }
+
+                            is ArtistItem -> {
+                                navigator.navigate(Screen.Artist(item.id))
+                            }
+
+                            is PlaylistItem -> {
+                                navigator.navigate(Screen.Playlist(item.id))
+                            }
+
+                            is PodcastItem -> {
+                                navigator.navigate(Screen.Podcast(item.id))
+                            }
+
+                            is EpisodeItem -> {
+                                playSong(item.toSongItem(), playerConnection, scope)
+                            }
+
+                            else -> {
+                                Unit
+                            }
                         }
                     },
                     onItemLongClick = { item ->
@@ -504,7 +540,12 @@ fun SearchScreen(
                             }
                         }
                     },
-                    onMicrophoneClick = if (voiceSearchEnabled) launchVoiceSearch else { { navigator.navigate(Screen.Recognition) } },
+                    onMicrophoneClick =
+                        if (voiceSearchEnabled) {
+                            launchVoiceSearch
+                        } else {
+                            { navigator.navigate(Screen.Recognition) }
+                        },
                     focusRequester = focusRequester,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -521,16 +562,22 @@ fun SearchScreen(
             onAddToQueue = { playerConnection?.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
             onShare = {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                }
+                val shareIntent =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                    }
                 val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
             },
             onGoToAlbum = { song.album?.id?.let { navigator.navigate(Screen.Album(it)) } },
-            onGoToArtist = { song.artists.firstOrNull()?.id?.let { navigator.navigate(Screen.Artist(it)) } },
+            onGoToArtist = {
+                song.artists
+                    .firstOrNull()
+                    ?.id
+                    ?.let { navigator.navigate(Screen.Artist(it)) }
+            },
         )
     }
 
@@ -744,7 +791,10 @@ private fun MenuAction(
     )
 }
 
-private fun Context.copyTextToClipboard(label: String, text: String) {
+private fun Context.copyTextToClipboard(
+    label: String,
+    text: String,
+) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }

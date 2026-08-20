@@ -54,7 +54,7 @@ import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.ctx_play
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -67,7 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun getAlbumContentText(): AlbumContentText {
-    val playLabel = stringResource(Res.string.ctx_play)
+    val playLabel = stringResource(Res.string.play)
     return AlbumContentText(
         play = playLabel,
         shuffle = "Shuffle",

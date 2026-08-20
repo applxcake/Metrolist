@@ -46,27 +46,15 @@
     
     <string name="most_viewed_videos">Most viewed music videos</string>
 
-    <!-- Stats -->
-
     <!-- Search -->
     <string name="search">Search</string>
     <string name="filter_library">Library</string>
-    <!-- Translators: Search filter chip for liked results. -->
-    <string name="filter_liked">Liked</string>
     <!-- Translators: Search filter chip for downloaded results. -->
     <string name="filter_downloaded">Downloaded</string>
     <string name="filter_all">All</string>
     <string name="filter_videos">Videos</string>
-    <!-- Translators: Search filter chip that limits results to albums. -->
-    <string name="filter_albums">Albums</string>
-    <!-- Translators: Search filter chip that limits results to artists. -->
-    <string name="filter_artists">Artists</string>
     <string name="filter_community_playlists">Community playlists</string>
     <string name="filter_featured_playlists">Featured playlists</string>
-
-    <!-- Library -->
-
-    <!-- Artist screen -->
 
     <!-- Album screen -->
     <string name="other_versions">Other versions</string>
@@ -80,7 +68,6 @@
     <!-- Translators: Imperative playback action shown on buttons and menus. -->
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>
-    <string name="radio">Radio</string>
     <string name="mix">Mix</string>
 
     <!-- Menu -->
@@ -117,8 +104,6 @@
     <!-- Sort menu -->
     <string name="sort_by_create_date">Date added</string>
     <string name="sort_by_name">Name</string>
-    <!-- Translators: Artist-name criterion in a sort menu. -->
-    <string name="sort_by_artist">Artist</string>
     <string name="sort_by_year">Year</string>
 
     <!-- Dialog -->
@@ -185,54 +170,51 @@
     <string name="sleep_timer_remaining">Remaining: %1$s</string>
     <string name="sleep_timer_start">Start</string>
     <string name="sleep_timer_cancel">Cancel timer</string>
-    <string name="error_no_internet">No network connection</string>
     <string name="error_unknown">Unknown error</string>
     <string name="playback_status_offline" translatable="false">Connection lost</string>
     <string name="playback_status_refreshing" translatable="false">Refreshing stream</string>
     <string name="playback_status_recovering" translatable="false">Recovering playback</string>
     <string name="playback_status_recovered" translatable="false">Playback recovered</string>
     <string name="playback_status_connected" translatable="false">Connection restored</string>
-    <string name="playback_status_failed" translatable="false">Playback failed</string>
-    <string name="devtools_playback_benchmark_title">Playback client benchmark</string>
-    <string name="devtools_playback_benchmark_description">Run sustained playback, seek, media, and reporting assertions independently for each client profile.</string>
-    <string name="devtools_playback_benchmark_open">Open client benchmark</string>
-    <string name="devtools_playback_benchmark_profiles">Client profiles</string>
-    <string name="devtools_playback_benchmark_profiles_description">%1$d of %2$d clients selected · %3$d cases. Each client runs two normal, two explicit, and two kids tracks.</string>
-    <string name="devtools_playback_benchmark_select_automatic">Select automatic clients</string>
-    <string name="devtools_playback_benchmark_select_direct">Select Direct and HLS clients</string>
-    <string name="devtools_playback_benchmark_select_all">Select all profiles</string>
-    <string name="devtools_playback_benchmark_clear_selection">Clear profile selection</string>
-    <string name="devtools_playback_benchmark_select_sabr">Select SABR profiles</string>
-    <string name="devtools_playback_benchmark_profile_count">%1$d clients</string>
-    <string name="devtools_playback_benchmark_direct_profiles">Direct and HLS clients</string>
-    <string name="devtools_playback_benchmark_sabr_profiles">SABR clients</string>
-    <string name="devtools_playback_benchmark_profile_group_description">%1$d of %2$d selected. Tap a row or checkbox to change it.</string>
-    <string name="devtools_playback_benchmark_run">Benchmark run</string>
-    <string name="devtools_playback_benchmark_anonymous_session">Anonymous session</string>
-    <string name="devtools_playback_benchmark_anonymous_session_description">Strip cookies, authorization, and account identity for the entire run, then restore the saved session.</string>
-    <string name="devtools_playback_benchmark_run_description">%1$d cases with 90-second playback and seek checks. Estimated minimum: %2$d minutes.</string>
-    <string name="devtools_playback_benchmark_start">Start benchmark</string>
-    <string name="devtools_playback_benchmark_cancel">Cancel benchmark</string>
-    <string name="devtools_playback_benchmark_active">%1$s · %2$s · case %3$d of %4$d</string>
-    <string name="devtools_playback_benchmark_results">Results</string>
-    <string name="devtools_playback_benchmark_results_summary">%1$d of %2$d cases passed every assertion.</string>
-    <string name="devtools_playback_benchmark_results_summary_anonymous">Anonymous session · %1$d of %2$d cases passed every assertion.</string>
-    <string name="devtools_playback_benchmark_passed">Passed every assertion</string>
-    <string name="devtools_playback_benchmark_failed_assertions">Failed: %1$s</string>
-    <string name="devtools_playback_benchmark_case_normal">Normal</string>
-    <string name="devtools_playback_benchmark_case_explicit">Explicit</string>
-    <string name="devtools_playback_benchmark_case_kids">Made for kids</string>
-    <string name="devtools_playback_benchmark_assert_one_player">one player request</string>
-    <string name="devtools_playback_benchmark_assert_profile">requested profile identity</string>
-    <string name="devtools_playback_benchmark_assert_usable">usable player response</string>
-    <string name="devtools_playback_benchmark_assert_media">media without HTTP 4xx</string>
-    <string name="devtools_playback_benchmark_assert_duration">stable duration</string>
-    <string name="devtools_playback_benchmark_assert_advanced">playback advancement</string>
-    <string name="devtools_playback_benchmark_assert_seek">forward and backward seeks</string>
-    <string name="devtools_playback_benchmark_assert_view_start">one successful view start</string>
-    <string name="devtools_playback_benchmark_assert_nonce">one logical nonce</string>
-    <string name="devtools_playback_benchmark_assert_watchtime">non-overlapping watchtime</string>
-    <string name="devtools_playback_benchmark_assert_final">final close</string>
+    <string name="devtools_playback_benchmark_title" translatable="false">Playback client benchmark</string>
+    <string name="devtools_playback_benchmark_description" translatable="false">Run sustained playback, seek, media, and reporting assertions independently for each client profile.</string>
+    <string name="devtools_playback_benchmark_open" translatable="false">Open client benchmark</string>
+    <string name="devtools_playback_benchmark_profiles" translatable="false">Client profiles</string>
+    <string name="devtools_playback_benchmark_profiles_description" translatable="false">%1$d of %2$d clients selected · %3$d cases. Each client runs two normal, two explicit, and two kids tracks.</string>
+    <string name="devtools_playback_benchmark_select_automatic" translatable="false">Select automatic clients</string>
+    <string name="devtools_playback_benchmark_select_direct" translatable="false">Select Direct and HLS clients</string>
+    <string name="devtools_playback_benchmark_select_all" translatable="false">Select all profiles</string>
+    <string name="devtools_playback_benchmark_clear_selection" translatable="false">Clear profile selection</string>
+    <string name="devtools_playback_benchmark_select_sabr" translatable="false">Select SABR profiles</string>
+    <string name="devtools_playback_benchmark_profile_count" translatable="false">%1$d clients</string>
+    <string name="devtools_playback_benchmark_direct_profiles" translatable="false">Direct and HLS clients</string>
+    <string name="devtools_playback_benchmark_profile_group_description" translatable="false">%1$d of %2$d selected. Tap a row or checkbox to change it.</string>
+    <string name="devtools_playback_benchmark_run" translatable="false">Benchmark run</string>
+    <string name="devtools_playback_benchmark_anonymous_session" translatable="false">Anonymous session</string>
+    <string name="devtools_playback_benchmark_anonymous_session_description" translatable="false">Strip cookies, authorization, and account identity for the entire run, then restore the saved session.</string>
+    <string name="devtools_playback_benchmark_run_description" translatable="false">%1$d cases with 90-second playback and seek checks. Estimated minimum: %2$d minutes.</string>
+    <string name="devtools_playback_benchmark_start" translatable="false">Start benchmark</string>
+    <string name="devtools_playback_benchmark_cancel" translatable="false">Cancel benchmark</string>
+    <string name="devtools_playback_benchmark_active" translatable="false">%1$s · %2$s · case %3$d of %4$d</string>
+    <string name="devtools_playback_benchmark_results" translatable="false">Results</string>
+    <string name="devtools_playback_benchmark_results_summary" translatable="false">%1$d of %2$d cases passed every assertion.</string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false">Anonymous session · %1$d of %2$d cases passed every assertion.</string>
+    <string name="devtools_playback_benchmark_passed" translatable="false">Passed every assertion</string>
+    <string name="devtools_playback_benchmark_failed_assertions" translatable="false">Failed: %1$s</string>
+    <string name="devtools_playback_benchmark_case_normal" translatable="false">Normal</string>
+    <string name="devtools_playback_benchmark_case_explicit" translatable="false">Explicit</string>
+    <string name="devtools_playback_benchmark_case_kids" translatable="false">Made for kids</string>
+    <string name="devtools_playback_benchmark_assert_one_player" translatable="false">one player request</string>
+    <string name="devtools_playback_benchmark_assert_profile" translatable="false">requested profile identity</string>
+    <string name="devtools_playback_benchmark_assert_usable" translatable="false">usable player response</string>
+    <string name="devtools_playback_benchmark_assert_media" translatable="false">media without HTTP 4xx</string>
+    <string name="devtools_playback_benchmark_assert_duration" translatable="false">stable duration</string>
+    <string name="devtools_playback_benchmark_assert_advanced" translatable="false">playback advancement</string>
+    <string name="devtools_playback_benchmark_assert_seek" translatable="false">forward and backward seeks</string>
+    <string name="devtools_playback_benchmark_assert_view_start" translatable="false">one successful view start</string>
+    <string name="devtools_playback_benchmark_assert_nonce" translatable="false">one logical nonce</string>
+    <string name="devtools_playback_benchmark_assert_watchtime" translatable="false">non-overlapping watchtime</string>
+    <string name="devtools_playback_benchmark_assert_final" translatable="false">final close</string>
 
     <!-- Player action -->
     <string name="action_like">Like</string>
@@ -290,7 +272,6 @@
     <string name="storage">Storage</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Music video quality</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution used for music videos</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolution</string>
@@ -343,7 +324,6 @@
     <string name="hidden_playlists_count">Hidden: %d</string>
     <string name="hidden_playlists_empty">No hidden library items</string>
     <string name="hidden_playlists_empty_desc">Items you hide from the Library screen will appear here.</string>
-    <string name="library_settings_title">Library Settings</string>
     <string name="hide_from_library">Hide from library</string>
     <string name="hide_explicit">Hide explicit content</string>
     <string name="hide_explicit_desc">Hide explicit songs from browsing, search, and playback.</string>
@@ -396,17 +376,11 @@
     <string name="discord_login_description">Connect your Discord account</string>
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">State</string>
-    <!-- Translators: Editable Discord Rich Presence "Details" field. -->
-    <string name="discord_details">Details</string>
     <string name="discord_button1_text_default">Listen on YouTube Music</string>
     <string name="discord_button2_text_default">Visit Metrolist</string>
-    <!-- Translators: Discord account connection status. -->
-    <string name="discord_status_connected">Connected</string>
     <string name="discord_status_authorizing">Authorizing…</string>
     <string name="discord_status_not_initialized">Not initialized</string>
     <string name="discord_status_authorized">Authorized</string>
-    <!-- Translators: Short status label for a Discord connection error. -->
-    <string name="discord_error">Error</string>
     <string name="discord_error_denied">Authorization denied by Discord.</string>
     <string name="discord_error_connection_failed">Could not connect to Discord. Metrolist will retry automatically.</string>
     <string name="discord_error_no_browser">No app available to open Discord authorization.</string>
@@ -448,8 +422,6 @@
     <string name="settings_privacy_security">Privacy &amp; Security</string>
     <string name="settings_privacy_description">History, screenshot restrictions</string>
     <string name="settings_storage_data">Storage &amp; Data</string>
-    <!-- Translators: Settings-home row that opens cache and download storage controls. -->
-    <string name="settings_storage_title">Storage</string>
     <string name="settings_storage_description">0.56%% used • 0.86 GB free</string>
     <string name="settings_backup_restore_description">Backup &amp; restore, import playlists</string>
     <string name="settings_application_about">Application &amp; About</string>
@@ -458,59 +430,37 @@
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_available_description">A new Metrolist update is available</string>
     <string name="settings_about_title">About Metrolist</string>
-    <string name="devtools_title">Devtools</string>
-    <string name="devtools_description">InnerTube playback diagnostics</string>
-    <string name="devtools_enabled">Devtools enabled</string>
-    <string name="devtools_playback_client">Playback client</string>
-    <string name="devtools_playback_client_description">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>
-    <string name="devtools_playback_client_automatic">Automatic</string>
-    <string name="devtools_playback_client_automatic_description">Use the normal automatic playback fallback order for this song.</string>
-    <string name="devtools_playback_client_sabr_first" tools:ignore="MissingTranslation">SABR first</string>
-    <string name="devtools_playback_client_sabr_first_description" tools:ignore="MissingTranslation">Try compatible SABR profiles before Direct fallbacks for audio playback.</string>
-    <string name="devtools_playback_transport_direct">Direct URL</string>
-    <string name="devtools_playback_transport_sabr">SABR</string>
-    <string name="devtools_playback_direct_clients" tools:ignore="MissingTranslation">Direct URL clients</string>
-    <string name="devtools_playback_direct_clients_description" tools:ignore="MissingTranslation">Automatic selection and clients that return playable media URLs.</string>
-    <string name="devtools_playback_sabr_clients" tools:ignore="MissingTranslation">SABR clients</string>
-    <string name="devtools_playback_sabr_clients_description" tools:ignore="MissingTranslation">Clients that stream through YouTube’s SABR protocol.</string>
-    <string name="devtools_playback_client_legend" tools:ignore="MissingTranslation">Client capability key</string>
-    <string name="devtools_playback_client_legend_content" tools:ignore="MissingTranslation">Normal · Explicit · Kids</string>
-    <string name="devtools_playback_client_legend_content_description" tools:ignore="MissingTranslation">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
-    <string name="devtools_playback_client_legend_access" tools:ignore="MissingTranslation">Account access</string>
-    <string name="devtools_playback_client_legend_access_description" tools:ignore="MissingTranslation">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
-    <string name="devtools_benchmark_title" tools:ignore="MissingTranslation">Client benchmark</string>
-    <string name="devtools_benchmark_description" tools:ignore="MissingTranslation">Tests each selected client with Rain Capsule, Baby Shark, and fuckmarrykill. Every case plays for 70 seconds, seeks back 30 seconds, then seeks forward 40 seconds. Playback errors, fallback, stalls, and seek failures are reported.</string>
-    <string name="devtools_benchmark_direct_clients" tools:ignore="MissingTranslation">Direct URL clients to test</string>
-    <string name="devtools_benchmark_sabr_clients" tools:ignore="MissingTranslation">SABR clients to test</string>
-    <string name="devtools_benchmark_run" tools:ignore="MissingTranslation">Run benchmark</string>
-    <string name="devtools_benchmark_cancel" tools:ignore="MissingTranslation">Cancel benchmark</string>
-    <string name="devtools_benchmark_select_client" tools:ignore="MissingTranslation">Select at least one available client.</string>
-    <string name="devtools_benchmark_running" tools:ignore="MissingTranslation">Case %1$d of %2$d · %3$s · %4$s</string>
-    <string name="devtools_benchmark_result_summary" tools:ignore="MissingTranslation">%1$d passed · %2$d failed · %3$d not tested</string>
-    <string name="devtools_benchmark_pass" tools:ignore="MissingTranslation">PASS</string>
-    <string name="devtools_benchmark_fail" tools:ignore="MissingTranslation">FAIL</string>
-    <string name="devtools_benchmark_result_detail" tools:ignore="MissingTranslation">Profile: %1$s · Failures: %2$d · Terminal: %3$s</string>
-    <string name="devtools_benchmark_sabr_telemetry" tools:ignore="MissingTranslation">Token: %1$s · Refreshes: %2$d · Protection: %3$s · UMP: %4$d · Segments: %5$d · Bytes: %6$d</string>
-    <string name="devtools_benchmark_seek_telemetry" tools:ignore="MissingTranslation">Seek startup: back %1$d ms · forward %2$d ms</string>
-    <string name="devtools_benchmark_none" tools:ignore="MissingTranslation">none</string>
-    <string name="devtools_benchmark_stage_resolving" tools:ignore="MissingTranslation">Resolving</string>
-    <string name="devtools_benchmark_stage_starting" tools:ignore="MissingTranslation">Starting playback</string>
-    <string name="devtools_benchmark_stage_playing" tools:ignore="MissingTranslation">70-second playback</string>
-    <string name="devtools_benchmark_stage_seeking_back" tools:ignore="MissingTranslation">Seeking back 30 seconds</string>
-    <string name="devtools_benchmark_stage_seeking_forward" tools:ignore="MissingTranslation">Seeking forward 40 seconds</string>
-    <string name="devtools_benchmark_stage_complete" tools:ignore="MissingTranslation">Complete</string>
-    <string name="devtools_benchmark_stage_waiting" tools:ignore="MissingTranslation">Waiting</string>
-    <string name="devtools_playback_log_title" tools:ignore="MissingTranslation">Playback event log</string>
-    <string name="devtools_playback_log_description" tools:ignore="MissingTranslation">Always-on timeline of stream resolve, InnerTube clients, SABR, player state, and errors. Copy or export this when playback breaks.</string>
-    <string name="devtools_playback_log_empty" tools:ignore="MissingTranslation">No playback events recorded yet. Play a track to capture client, SABR, and player events.</string>
-    <string name="devtools_playback_log_count" tools:ignore="MissingTranslation">%1$d events captured</string>
-    <string name="devtools_playback_log_export" tools:ignore="MissingTranslation">Export</string>
-    <string name="devtools_playback_log_filter_all" tools:ignore="MissingTranslation">All</string>
-    <string name="devtools_playback_log_filter_warnings" tools:ignore="MissingTranslation">Warnings+</string>
-    <string name="devtools_playback_log_filter_errors" tools:ignore="MissingTranslation">Errors</string>
-    <string name="devtools_playback_log_cleared" tools:ignore="MissingTranslation">Playback log cleared</string>
-    <string name="devtools_playback_log_export_failed" tools:ignore="MissingTranslation">Could not export the playback log</string>
-    <string name="devtools_playback_log_share_title" tools:ignore="MissingTranslation">Export playback log</string>
+    <string name="devtools_title" translatable="false">Devtools</string>
+    <string name="devtools_description" translatable="false">InnerTube playback diagnostics</string>
+    <string name="devtools_enabled" translatable="false">Devtools enabled</string>
+    <string name="devtools_playback_client" translatable="false">Playback client</string>
+    <string name="devtools_playback_client_description" translatable="false">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>
+    <string name="devtools_playback_client_automatic" translatable="false">Automatic</string>
+    <string name="devtools_playback_client_automatic_description" translatable="false">Use the normal automatic playback fallback order for this song.</string>
+    <string name="devtools_playback_client_sabr_first" translatable="false">SABR first</string>
+    <string name="devtools_playback_client_sabr_first_description" translatable="false">Try compatible SABR profiles before Direct fallbacks for audio playback.</string>
+    <string name="devtools_playback_transport_direct" translatable="false">Direct URL</string>
+    <string name="devtools_playback_transport_sabr" translatable="false">SABR</string>
+    <string name="devtools_playback_direct_clients" translatable="false">Direct URL clients</string>
+    <string name="devtools_playback_direct_clients_description" translatable="false">Automatic selection and clients that return playable media URLs.</string>
+    <string name="devtools_playback_sabr_clients" translatable="false">SABR clients</string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false">Clients that stream through YouTube’s SABR protocol.</string>
+    <string name="devtools_playback_client_legend" translatable="false">Client capability key</string>
+    <string name="devtools_playback_client_legend_content" translatable="false">Normal · Explicit · Kids</string>
+    <string name="devtools_playback_client_legend_content_description" translatable="false">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
+    <string name="devtools_playback_client_legend_access" translatable="false">Account access</string>
+    <string name="devtools_playback_client_legend_access_description" translatable="false">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
+    <string name="devtools_playback_log_title" translatable="false">Playback event log</string>
+    <string name="devtools_playback_log_description" translatable="false">Always-on timeline of stream resolve, InnerTube clients, SABR, player state, and errors. Copy or export this when playback breaks.</string>
+    <string name="devtools_playback_log_empty" translatable="false">No playback events recorded yet. Play a track to capture client, SABR, and player events.</string>
+    <string name="devtools_playback_log_count" translatable="false">%1$d events captured</string>
+    <string name="devtools_playback_log_export" translatable="false">Export</string>
+    <string name="devtools_playback_log_filter_all" translatable="false">All</string>
+    <string name="devtools_playback_log_filter_warnings" translatable="false">Warnings+</string>
+    <string name="devtools_playback_log_filter_errors" translatable="false">Errors</string>
+    <string name="devtools_playback_log_cleared" translatable="false">Playback log cleared</string>
+    <string name="devtools_playback_log_export_failed" translatable="false">Could not export the playback log</string>
+    <string name="devtools_playback_log_share_title" translatable="false">Export playback log</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>
@@ -635,8 +585,6 @@
     <string name="lyrics_respect_agent_positioning_desc">Align lyrics based on the agent role (e.g. background vocals).</string>
     <string name="lyrics_alignment">Lyrics alignment</string>
     <string name="lyrics_behavior">Lyrics behavior</string>
-    <!-- Translators: Heading above additional lyric display and behavior options. -->
-    <string name="lyrics_section_more">Lyrics</string>
     <string name="lyrics_source_preference">Lyrics source preference</string>
     <string name="lyrics_hide_status_bar_fullscreen">Hide media control on fullscreen</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Hide the media control when lyrics fullscreen mode is active.</string>
@@ -651,11 +599,9 @@
 
     <!-- Privacy Settings -->
     <string name="privacy_settings_title">Privacy</string>
-    <!-- Translators: Heading for listening-history options in Privacy settings. -->
-    <string name="privacy_history">History</string>
-    <string name="privacy_diagnostics">Diagnostics</string>
-    <string name="sentry_error_reporting">Sentry error and performance reporting</string>
-    <string name="sentry_error_reporting_desc">Send crashes, native tombstones, performance data, and playback diagnostics including track metadata, stream clients, and user agents. Enabled by default.</string>
+    <string name="privacy_diagnostics" translatable="false">Diagnostics</string>
+    <string name="sentry_error_reporting" translatable="false">Sentry error and performance reporting</string>
+    <string name="sentry_error_reporting_desc" translatable="false">Send crashes, native tombstones, performance data, and playback diagnostics including track metadata, stream clients, and user agents. Enabled by default.</string>
     <string name="history_duration_desc">Minimum playback time before saving to history</string>
     <string name="privacy_blocklists">Blocklists</string>
     <string name="blocked_songs">Disliked songs</string>
@@ -684,16 +630,12 @@
     <string name="android_auto_pinned_playlist_mode">Playlist playback</string>
     <string name="android_auto_pinned_playlist_mode_desc">Choose how pinned driving playlists start.</string>
     <string name="android_auto_play_in_order">Play in order</string>
-    <!-- Translators: Android Auto playlist-start mode that shuffles tracks. -->
-    <string name="android_auto_shuffle">Shuffle</string>
     <string name="android_auto_no_playlists">No playlists are available.</string>
     <string name="android_auto_local_playlist">Saved playlist</string>
     <string name="android_auto_youtube_playlist">YouTube playlist</string>
     <string name="android_auto_driving_playlists">Driving playlists</string>
     <string name="my_top_100">My top 100</string>
     <string name="uploaded_playlist_name">Uploaded</string>
-    <!-- Translators: Android Auto label for app-generated playlists such as Liked or Downloaded. -->
-    <string name="android_auto_automatic_playlist">Automatic playlist</string>
     <string name="prompt_continue_playback">Ask before continuing playback</string>
     <string name="prompt_continue_playback_desc">Restore the previous queue paused and ask before playback continues when the app opens.</string>
     <string name="continue_playback_title">Continue playback?</string>
@@ -711,36 +653,27 @@
     <string name="import_csv_playlist_description">Resolve CSV tracks and create a local or YouTube Music playlist</string>
     <string name="import_youtube_playlist">Import YouTube playlist</string>
     <string name="import_youtube_playlist_description">Copy a public playlist into a new or existing playlist</string>
-    <string name="import_spotify_playlist">Import Spotify playlists</string>
     <string name="import_spotify_playlist_description">Sign in to Spotify, choose one or more playlists, preview their tracks, and match them to playable YouTube Music songs</string>
     <string name="spotify_sign_in">Sign in to Spotify</string>
     <string name="spotify_sign_in_again">Sign in again</string>
-    <string name="choose_spotify_playlist">Choose Spotify playlists</string>
     <string name="spotify_choose_playlists_supporting">Select the playlists you want to bring into Metrolist.</string>
     <plurals name="spotify_selected_playlist_count">
         <item quantity="one">%1$d playlist selected</item>
         <item quantity="other">%1$d playlists selected</item>
     </plurals>
-    <string name="spotify_review_selected">Review (%1$d)</string>
-    <string name="spotify_review_playlists">Review Spotify playlists</string>
     <string name="spotify_preview_summary">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
     </plurals>
-    <string name="spotify_continue_import">Continue</string>
     <string name="spotify_import_multiple_title">Import Spotify playlists</string>
     <string name="spotify_import_multiple_description">Each Spotify playlist will be imported as a separate playlist with its current name.</string>
     <string name="spotify_loading_title">Loading playlists</string>
     <string name="spotify_matching_title">Matching songs</string>
-    <string name="spotify_importing_title">Importing songs</string>
-    <string name="spotify_progress_playlist">Playlist %1$d of %2$d</string>
-    <string name="spotify_progress_tracks">%1$d of %2$d songs</string>
     <string name="spotify_track_limit_warning">Spotify imports are limited to the first 5,000 tracks in each playlist.</string>
     <string name="spotify_batch_import_success">Imported %1$d playlists with %2$s</string>
     <string name="spotify_batch_import_partial">Imported %1$d of %2$d playlists with %3$s. %4$d failed.</string>
     <string name="spotify_batch_import_failed">Couldn’t import any of the selected Spotify playlists.</string>
-    <string name="spotify_batch_import_cancelled">Spotify import canceled after %1$d of %2$d playlists.</string>
     <string name="spotify_import_cancelled">Spotify import canceled. You can retry when ready.</string>
     <plurals name="spotify_playlist_track_count">
         <item quantity="one">%1$d track</item>
@@ -750,7 +683,6 @@
         <item quantity="one">Skipped %1$d playlist because its tracks could not be loaded.</item>
         <item quantity="other">Skipped %1$d playlists because their tracks could not be loaded.</item>
     </plurals>
-    <string name="spotify_no_playlists">No Spotify playlists were found.</string>
     <string name="spotify_login_failed">Spotify sign-in failed: %1$s</string>
     <string name="spotify_login_page_failed">Couldn’t load Spotify sign-in: %1$s</string>
     <string name="spotify_library_load_failed">Couldn’t load your Spotify library: %1$s</string>
@@ -851,10 +783,6 @@
     <string name="show_monthly_listeners">Show monthly listeners</string>
     <string name="show_monthly_listeners_desc">Show estimated monthly listeners on artist pages</string>
 
-    <!-- Settings: Last.fm -->
-    <!-- Translators: Title of the settings screen for Last.fm and ListenBrainz scrobbling. -->
-    <string name="lastfm_title">Scrobbling</string>
-
     <!-- Settings: Listen Together -->
     <string name="listen_together_create_room">Create room</string>
     <string name="listen_together_join_room">Join room</string>
@@ -894,17 +822,11 @@
     <string name="equalizer_not_found">Equalizer app not found</string>
     <string name="queue_current_playing">Current track, playing</string>
     <string name="queue_current_paused">Current track, paused</string>
-    <string name="radio_empty_error" translatable="false">This radio did not return any playable tracks.</string>
-    <string name="radio_load_error" translatable="false">Could not load radio.</string>
     <string name="lyrics_providers_loading">Searching lyrics providers…</string>
     <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
     <string name="artwork">Artwork</string>
     <string name="apple_music_artwork_title">Apple Music artwork</string>
     <string name="apple_music_artwork_description">Use Apple Music\'s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\'t found.</string>
-
-    <!-- Settings: Stats -->
-    <!-- Translators: Settings-home row that opens listening statistics. -->
-    <string name="statistics_title">Statistics</string>
 
     <!-- Settings: Updates -->
     <string name="updates_title">App update</string>
@@ -923,8 +845,6 @@
     <string name="updates_size">Update size</string>
     <string name="updates_date">Date</string>
     <string name="updates_changelog">Changelog</string>
-    <!-- Translators: Imperative action that downloads an available app update. -->
-    <string name="updates_download">Download</string>
     <string name="updates_install">Install</string>
     <string name="updates_retry">Try again</string>
     <string name="updates_available_title">Metrolist %1$s is available</string>
@@ -948,8 +868,6 @@
     <string name="device_connect_summary">Connect devices on your network signed in to the same account. Encrypted (ECDH + AES-GCM).</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Enable</string>
-    <!-- Translators: Imperative action that turns off the Device Connect server. -->
-    <string name="device_connect_disable">Disable</string>
     <string name="device_connect_open_mode">Open mode: you\'re not signed in, so any nearby device can pair with this one.</string>
     <string name="copy_logs">Copy logs</string>
     <string name="device_connect_logs_copied">Logs copied to clipboard</string>
@@ -959,8 +877,6 @@
     <string name="device_connect_name_placeholder">My Device</string>
     <string name="device_connect_name_hint">How this device appears to others on your network</string>
     <string name="device_connect_no_devices">No devices found on the network yet.</string>
-    <!-- Translators: Imperative action that connects to a discovered local device. -->
-    <string name="device_connect_connect">Connect</string>
     <string name="device_connect_disconnect">Disconnect</string>
     <string name="device_connect_loopback">Run loopback self-test</string>
     <string name="device_connect_rescan">Rescan</string>
@@ -973,10 +889,10 @@
     <string name="device_connect_log_all">All</string>
 
     <!-- Crash report -->
-    <string name="crash_uploading">Uploading crash log…</string>
-    <string name="crash_uploaded">Crash log uploaded</string>
-    <string name="crash_upload_failed">Could not upload the crash log. You can still share it manually.</string>
-    <string name="crash_paste_id">Paste ID: %1$s</string>
+    <string name="crash_uploading" translatable="false">Uploading crash log…</string>
+    <string name="crash_uploaded" translatable="false">Crash log uploaded</string>
+    <string name="crash_upload_failed" translatable="false">Could not upload the crash log. You can still share it manually.</string>
+    <string name="crash_paste_id" translatable="false">Paste ID: %1$s</string>
 
     <!-- Side Menu -->
     <string name="side_menu_welcome">Welcome to Metrolist</string>
@@ -1060,23 +976,15 @@
     <string name="artist_menu">Artist menu</string>
     <string name="artist_monthly_audience">Monthly audience</string>
     <string name="artist_refresh">Refresh artist</string>
-    <!-- Translators: Subscriber-count label on an artist page. -->
-    <string name="artist_subscribers">Subscribers</string>
     <string name="authentication_data_extraction_failed">Failed to extract authentication data. Please try again.</string>
     <string name="automatic">Automatic</string>
-    <string name="auto_playlist_no_downloaded_songs">No downloaded songs</string>
-    <string name="auto_playlist_no_liked_songs">No liked songs yet</string>
-    <string name="auto_playlist_no_played_songs">No songs played yet</string>
-    <string name="auto_playlist_no_podcasts">No podcasts</string>
-    <string name="auto_playlist_no_songs">No songs</string>
-    <string name="auto_playlist_no_uploaded_songs">No uploaded songs</string>
     <string name="block">Block</string>
     <string name="block_artist">Block artist</string>
     <string name="blurred_artwork">Blurred artwork</string>
     <string name="liquid">Liquid</string>
     <!-- Translators: Generic label for a browsable YouTube Music result. -->
     <string name="browse">Browse</string>
-    <string name="build_type_debug">Debug</string>
+    <string name="build_type_debug" translatable="false">Debug</string>
     <string name="cached_audio">Cached audio</string>
     <string name="checking_shazam_fingerprint">Generating a fingerprint and checking Shazam.</string>
     <string name="choose_lyrics">Choose lyrics</string>
@@ -1089,8 +997,6 @@
     <string name="client">Client</string>
     <string name="collection_sort_newest">Newest</string>
     <string name="collection_sort_oldest">Oldest</string>
-    <!-- Translators: Title/name criterion in collection sort menus. -->
-    <string name="collection_sort_title">Title</string>
     <string name="compact_rounded">Compact rounded</string>
     <string name="configured">Configured</string>
     <string name="could_not_add_to_playlist">Couldn\'t add to %1$s: %2$s</string>
@@ -1098,12 +1004,12 @@
     <string name="could_not_finish_removing_songs">Couldn\'t finish removing songs: %1$s</string>
     <string name="could_not_queue_download">Could not queue download</string>
     <string name="country_poland">Poland</string>
-    <string name="crash_paste_url">Paste URL: %1$s</string>
-    <string name="crash_report_android_version">Android version: %1$s (SDK %2$d)</string>
-    <string name="crash_report_app_version">App version: %1$s (%2$d)</string>
-    <string name="crash_report_device">Device: %1$s</string>
-    <string name="crash_report_manufacturer">Manufacturer: %1$s</string>
-    <string name="crash_report_stacktrace">Stacktrace:</string>
+    <string name="crash_paste_url" translatable="false">Paste URL: %1$s</string>
+    <string name="crash_report_android_version" translatable="false">Android version: %1$s (SDK %2$d)</string>
+    <string name="crash_report_app_version" translatable="false">App version: %1$s (%2$d)</string>
+    <string name="crash_report_device" translatable="false">Device: %1$s</string>
+    <string name="crash_report_manufacturer" translatable="false">Manufacturer: %1$s</string>
+    <string name="crash_report_stacktrace" translatable="false">Stacktrace:</string>
     <string name="credits">Credits</string>
     <string name="decrease">Decrease</string>
     <string name="deepl_api_key">DeepL API key</string>
@@ -1125,10 +1031,6 @@
     <string name="device_connect_logs_clip_label">Device Connect logs</string>
     <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">This device does not provide a microphone.</string>
-    <!-- Translators: Placeholder artist name in the Discord Rich Presence preview. -->
-    <string name="discord_preview_artist">Artist</string>
-    <!-- Translators: Placeholder track title in the Discord Rich Presence preview. -->
-    <string name="discord_preview_song_title">Song title</string>
     <string name="discord_unknown_album">Unknown album</string>
     <string name="disliked_song">Disliked song</string>
     <string name="dislike_song">Dislike song</string>
@@ -1143,9 +1045,7 @@
     <!-- Translators: Generic singular podcast-episode label. -->
     <string name="episode">Episode</string>
     <string name="episode_actions">Episode actions</string>
-    <string name="episodes">Episodes</string>
     <string name="error_occurred">An error occurred :(</string>
-    <string name="error_with_message">Error: %1$s</string>
     <string name="expand">Expand</string>
     <string name="collapse">Collapse</string>
     <string name="expanded">Expanded</string>
@@ -1164,17 +1064,9 @@
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Enter fullscreen</string>
     <string name="genre">Genre</string>
     <string name="hidden_item_fallback">%1$s - %2$s</string>
-    <!-- Translators: Media-type label for a hidden album in Privacy settings. -->
-    <string name="hidden_item_type_album">Album</string>
-    <!-- Translators: Media-type label for a hidden artist in Privacy settings. -->
-    <string name="hidden_item_type_artist">Artist</string>
     <!-- Translators: Media-type label for a hidden app-generated playlist in Privacy settings. -->
     <string name="hidden_item_type_auto">Automatic playlist</string>
     <string name="hidden_item_type_other">Other</string>
-    <!-- Translators: Media-type label for a hidden playlist in Privacy settings. -->
-    <string name="hidden_item_type_playlist">Playlist</string>
-    <!-- Translators: Media-type label for a hidden podcast in Privacy settings. -->
-    <string name="hidden_item_type_podcast">Podcast</string>
     <string name="history_also_delete_from_youtube">Also delete from YouTube</string>
     <string name="history_delete_from_youtube">Delete from YouTube too</string>
     <string name="history_delete_item_title">Delete history item?</string>
@@ -1284,18 +1176,6 @@
     <string name="lyrics_romanization_languages_description">Chinese kanji-only lines need AI romanization mode for accurate pinyin.</string>
     <string name="manual">Manual</string>
     <string name="matching">Matching</string>
-    <!-- Translators: Fallback media-type subtitle for album results. -->
-    <string name="media_type_album">Album</string>
-    <!-- Translators: Fallback media-type subtitle for artist results. -->
-    <string name="media_type_artist">Artist</string>
-    <!-- Translators: Fallback media-type subtitle for generic browse results. -->
-    <string name="media_type_browse">Browse</string>
-    <!-- Translators: Fallback media-type subtitle for podcast episode results. -->
-    <string name="media_type_episode">Episode</string>
-    <!-- Translators: Fallback media-type subtitle for playlist results. -->
-    <string name="media_type_playlist">Playlist</string>
-    <!-- Translators: Fallback media-type subtitle for podcast results. -->
-    <string name="media_type_podcast">Podcast</string>
     <string name="metadata_refreshed">Metadata refreshed</string>
     <string name="microphone_unavailable">Microphone unavailable</string>
     <string name="mode">Mode</string>
@@ -1312,31 +1192,15 @@
     <string name="no_newer_metadata">No newer metadata found</string>
     <string name="no_playable_items">No playable items found</string>
     <string name="no_recognized_songs_yet">No recognized songs yet</string>
-    <string name="no_results">No results</string>
     <string name="no_song_selected">No song selected</string>
     <string name="nothing_to_show">Nothing to show</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Failed to load page: %1$s</string>
     <string name="pinned_to_speed_dial">Pinned to Speed dial</string>
     <string name="play_album">Play album</string>
-    <string name="playback_audio_network_error" translatable="false">Network I/O error while loading audio.</string>
-    <string name="playback_audio_timeout" translatable="false">Connection timed out while loading audio.</string>
-    <string name="playback_sabr_attestation_required" translatable="false">YouTube rejected the SABR stream attestation.</string>
     <string name="playback_error_code" translatable="false">Code: %1$s (%2$d)</string>
     <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
-    <string name="playback_explicit_not_supported" translatable="false">Explicit content is not supported yet.</string>
-    <string name="playback_no_local_uri" translatable="false">No local URI found.</string>
-    <string name="playback_no_playable_songs" translatable="false">No playable songs found.</string>
-    <string name="playback_no_playable_stream" translatable="false">No playable audio stream was found.</string>
-    <string name="playback_no_stream_url" translatable="false">No stream URL returned for this track.</string>
-    <string name="playback_queue_no_playable_tracks" translatable="false">Unable to play this queue: no playable tracks were found.</string>
-    <string name="playback_track_age_restricted" translatable="false">This track is age-restricted.</string>
-    <string name="playback_track_unavailable" translatable="false">This track is unavailable.</string>
     <string name="playback_unable_to_play_queued_track" translatable="false">Unable to play this queued track.</string>
-    <string name="playback_unable_to_play_track" translatable="false">Unable to play this track.</string>
-    <string name="playback_unknown_error" translatable="false">Unknown playback error.</string>
-    <string name="playback_unknown_stream_error" translatable="false">Unknown stream resolution error.</string>
-    <string name="playback_youtube_unreachable" translatable="false">Could not reach YouTube to fetch stream data.</string>
     <string name="play_latest">Play latest</string>
     <!-- Translators: Generic singular playlist label used in media metadata and menus. -->
     <string name="playlist">Playlist</string>
@@ -1352,8 +1216,6 @@
     <string name="profiles">Profiles</string>
     <string name="queued_song">Queued %1$s</string>
     <string name="queue_source_added_manually">Added manually</string>
-    <!-- Translators: Queue provenance label for a track added by recommendations. -->
-    <string name="queue_source_recommended">Recommended</string>
     <string name="queue_source_added_to_mix">Added to mix</string>
     <!-- Translators: Queue provenance label. %1$s is the title of the song or collection that started playback. -->
     <string name="queue_source_started_from">Started from %1$s</string>
@@ -1398,8 +1260,6 @@
     <string name="lyrics_offset_out_of_range">Offset must be between -3000 and 3000 milliseconds</string>
     <string name="saved">Saved</string>
     <string name="saved_to_library">Saved to library</string>
-    <!-- Translators: Confirmation message shown after saving a media item to the library. -->
-    <string name="saved_to_your_library">Saved to your library</string>
     <string name="save_episode">Save episode</string>
     <string name="save_podcast_episodes">Save podcast episodes</string>
     <string name="search_recognized_songs">Search recognized songs</string>
@@ -1411,7 +1271,6 @@
     <string name="unselect">Unselect</string>
     <string name="queue_selected">Selected</string>
     <string name="select_track_by_artist">Select %1$s by %2$s</string>
-    <string name="deselect_track_by_artist">Deselect %1$s by %2$s</string>
     <string name="settings_integrations_description">Discord, scrobbling, and Listen Together</string>
     <string name="settings_storage_used">%1$s used</string>
     <string name="share_album">Share album</string>
@@ -1435,20 +1294,11 @@
     <string name="solid_color">Solid color</string>
     <string name="song_already_in_playlist">%1$s is already in this playlist.</string>
     <string name="song_already_in_named_playlist">%1$s is already in %2$s.</string>
-    <!-- Translators: Compact artist-field label in song details and edit menus. -->
-    <string name="song_artist_short">Artist</string>
     <string name="song_details">Song details</string>
     <!-- Translators: Toggles between playing a track and its official music video. -->
     <string name="play_music_video" tools:ignore="MissingTranslation">Play music video</string>
     <string name="play_original_track" tools:ignore="MissingTranslation">Play original track</string>
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Looking up music video&#8230;</string>
-    <string name="music_video_not_found" tools:ignore="MissingTranslation">No music video found for this track</string>
-    <string name="music_video_lookup_failed" tools:ignore="MissingTranslation">Couldn\'t look up the music video. Check your connection and try again</string>
-    <string name="music_video_unavailable" tools:ignore="MissingTranslation">Couldn\'t play the music video stream</string>
-    <string name="music_track_not_found" tools:ignore="MissingTranslation">No track found for this music video</string>
-    <string name="music_track_lookup_failed" tools:ignore="MissingTranslation">Couldn\'t look up the track. Check your connection and try again</string>
-    <!-- Translators: Accessibility description for a song's explicit-content indicator. -->
-    <string name="song_explicit_description">Explicit</string>
     <string name="song_liked">You liked this song</string>
     <string name="song_missing_youtube_playlist_identifier">This song is missing its YouTube playlist identifier</string>
     <string name="song_radio_title">%1$s radio</string>
@@ -1456,13 +1306,9 @@
     <string name="song_recognition">Song recognition</string>
     <!-- Translators: Accessibility description for a song's saved-library state. -->
     <string name="song_saved_to_library_description">Saved to your library</string>
-    <!-- Translators: Compact title-field label in song details and edit menus. -->
-    <string name="song_title_short">Title</string>
     <string name="song_updated">Song updated</string>
     <string name="sort_value">Sort: %1$s</string>
     <string name="source">Source</string>
-    <!-- Translators: Queue-screen label. %1$s is the track that started the generated mix. -->
-    <string name="started_from_track">Started from %1$s</string>
     <string name="start_listening">Start listening</string>
     <string name="start_typing_to_search_music">Start typing to search your music</string>
     <string name="statistics_activity">Activity</string>
@@ -1482,12 +1328,9 @@
     <string name="statistics_top_albums">Top albums</string>
     <string name="statistics_top_artists">Top artists</string>
     <string name="statistics_top_tracks">Top tracks</string>
-    <!-- Translators: Axis or metric label for track counts on the Statistics screen. -->
-    <string name="statistics_tracks_label">Tracks</string>
     <string name="statistics_view_all">View all %1$s</string>
     <string name="stored_clear_cache_title">Clear all cached songs?</string>
     <string name="stored_clear_collection">Clear collection</string>
-    <string name="stored_no_search_results">No stored songs match your search</string>
     <string name="stored_remove_all_downloads_title">Remove all downloads?</string>
     <string name="stored_remove_all_message">This removes the stored audio files from this device.</string>
     <string name="stored_remove_selected_message">The selected stored audio files will be deleted.</string>
@@ -1508,8 +1351,6 @@
     <string name="track">Track</string>
     <!-- Translators: Generic plural label for audio tracks. -->
     <string name="tracks">Tracks</string>
-    <!-- Translators: Theme option that follows the device's light/dark mode automatically. -->
-    <string name="theme_mode_auto">Auto</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_mode_light">Light</string>
     <string name="tv_sign_in_warning">Google sign-in pages may be difficult to use with a remote. Connect a keyboard or mouse if D-pad navigation does not reach a field.</string>
@@ -1638,15 +1479,11 @@
     <string name="fonts">Fonts</string>
     <!-- Translators: Name of the automatic playlist containing liked songs. -->
     <string name="liked">Liked</string>
-    <!-- Translators: Name of the automatic playlist containing downloaded songs. -->
-    <string name="offline">Downloaded</string>
     <string name="my_top">My top</string>
     <string name="cached_playlist">Cached</string>
     <string name="cancel">Cancel</string>
 
     <!-- Artist about section -->
-    <!-- Translators: Heading above an artist's biography on the artist page. -->
-    <string name="about_artist">About</string>
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
     <string name="genres">Genres</string>
@@ -1686,7 +1523,6 @@
     <string name="token_adv_login_description">Use this only if standard YouTube sign-in does not work. Paste a complete InnerTube token to sign in or replace the token saved on this device.</string>
     <string name="token_login_token_label">Sign-in token</string>
     <string name="token_login_token_placeholder">Paste your complete token here…</string>
-    <string name="token_login_sign_in">Sign in</string>
     <string name="token_login_error_parsed_missing_auth">Parsed cookie is missing SAPISID/APISID. Check your token.</string>
     <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
     <string name="token_login_error_missing_auth_cookie">Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie.</string>
@@ -1728,8 +1564,6 @@
 
     <!-- Player Settings -->
     <string name="player_settings_category">Category</string>
-    <!-- Translators: Section heading for queue behavior in Player settings. -->
-    <string name="player_settings_queue_section">Queue</string>
     <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
     <string name="disable_load_more_when_repeat_all_desc">Don\'t automatically load more songs or similar content when repeat all is enabled</string>
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
@@ -1747,7 +1581,6 @@
     <string name="offline_content">Offline content</string>
     <string name="romanizer_feature_name">Romanization Libraries</string>
     <string name="romanizer_download_description">Download local Japanese (15MB) and Chinese romanization libraries for better offline performance.</string>
-    <string name="romanizer_download">Download</string>
     <string name="romanizer_downloading">Downloading (%1$d%%)…</string>
     <string name="romanizer_installed">Installed</string>
 
@@ -1759,7 +1592,6 @@
 
     <!-- Updater -->
     <string name="update_available_title">Update available</string>
-
 
     <!-- Google Cast -->
     <string name="google_cast" translatable="false">Google Cast</string>
@@ -1804,8 +1636,6 @@
     <string name="widget_music_player">Music Player</string>
     <string name="widget_turntable">Turntable</string>
 
-    <!-- Music Recognizer Widget strings -->
-
     <!-- Listen Together -->
     <string name="listen_together">Listen Together</string>
     <string name="listen_together_server_url">Server URL</string>
@@ -1814,8 +1644,6 @@
     <string name="listen_together_connected">Connected</string>
     <string name="listen_together_reconnecting">Reconnecting…</string>
     <string name="listen_together_disconnected">Disconnected</string>
-    <!-- Translators: Status while connecting to a Listen Together server. -->
-    <string name="listen_together_connecting">Connecting…</string>
     <string name="listen_together_error">Connection error</string>
     <string name="listen_together_room_code">Room code</string>
     <string name="mute">Mute</string>
@@ -1869,12 +1697,12 @@
     <string name="ai_system_prompt">System Prompt</string>
 
     <!-- Crash Handler -->
-    <string name="crash_title">App crashed :(</string>
-    <string name="crash_description">An unexpected error occurred. Please share the crash report to help us fix the issue.</string>
-    <string name="crash_share_logs">Share Logs</string>
-    <string name="crash_share_title">Share crash report</string>
-    <string name="crash_report_subject">Metrolist Crash Report</string>
-    <string name="crash_no_log">No crash log available</string>
+    <string name="crash_title" translatable="false">App crashed :(</string>
+    <string name="crash_description" translatable="false">An unexpected error occurred. Please share the crash report to help us fix the issue.</string>
+    <string name="crash_share_logs" translatable="false">Share Logs</string>
+    <string name="crash_share_title" translatable="false">Share crash report</string>
+    <string name="crash_report_subject" translatable="false">Metrolist Crash Report</string>
+    <string name="crash_no_log" translatable="false">No crash log available</string>
 
     <string name="play_all">Play all</string>
 
@@ -1911,8 +1739,6 @@
     <!-- Upload songs -->
     <string name="uploading">Uploading…</string>
     <string name="upload_failed">Upload failed</string>
-
-    <!-- Stats time transfer -->
 
     <!-- Temporary onboarding design lab -->
     <string name="onboarding_tagline">Music without the noise</string>
@@ -1957,7 +1783,6 @@
     <string name="lastfm_activity_on">Activity On</string>
     <string name="lastfm_activity_off">Activity Off</string>
     <string name="lastfm_activity_title">Listening activity</string>
-    <string name="lastfm_activity_enable_scrobbling">Enable scrobbling</string>
     <string name="lastfm_activity_enable_scrobbling_desc">Submit your listening activity to Last.fm</string>
     <string name="lastfm_activity_hide_from_others">Hide from others</string>
     <string name="lastfm_activity_hide_from_others_desc">Hide your recent listening information on Last.fm</string>
@@ -1982,194 +1807,22 @@
 
     <!-- Shared desktop strings -->
     <string name="settings_content_artist_display">Artist page display</string>
-    <string name="settings_content_show_subscriber_count">Show subscriber count</string>
     <string name="settings_content_show_subscriber_count_description">Displays subscriber count with subscribers text on artist pages</string>
-    <string name="settings_content_show_monthly_listeners">Show monthly listeners</string>
     <string name="settings_content_show_monthly_listeners_description">Displays monthly listener count on artist pages</string>
     <string name="app_language">App language</string>
     <string name="app_language_group">Language</string>
     <string name="app_language_system">System Default</string>
-    <string name="restore">Restore</string>
-    <string name="delete_playlist_confirmation_title">Delete playlist?</string>
-    <string name="delete_playlist_confirmation_message">This removes %1$s from YouTube Music.</string>
-    <string name="most_played_songs">Most played songs</string>
-    <string name="moods_and_genres">Moods and genres</string>
-    <string name="home_unavailable">Home is unavailable</string>
-    <string name="try_again">Try again</string>
-    <string name="move_earlier">Move earlier</string>
-    <string name="move_later">Move later</string>
-    <string name="item_options">Item options</string>
-    <string name="listen_again">Listen again</string>
     <string name="charts">Charts</string>
     <string name="album_charts">Top Albums</string>
     <string name="editorial_playlists">Editorial playlists</string>
     <string name="recap_playlists">Recap playlists</string>
-    <string name="your_playlists">Your playlists</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_library">Library</string>
-    <string name="nav_history">History</string>
-    <string name="nav_stats">Stats</string>
-    <string name="nav_together">Together</string>
-    <string name="sidebar_expand">Expand navigation rail</string>
-    <string name="sidebar_collapse">Collapse navigation rail</string>
-    <string name="sidebar_edit">Edit navigation items</string>
-    <string name="sidebar_edit_done">Done editing navigation</string>
-    <string name="sidebar_edit_cancel">Cancel editing and collapse</string>
-    <string name="sidebar_drag_reorder">Drag to reorder %1$s</string>
-    <string name="sidebar_move_up">Move %1$s up</string>
-    <string name="sidebar_move_down">Move %1$s down</string>
-    <string name="sidebar_playlists_section">Your playlists</string>
-    <string name="search_music">Search music</string>
-    <string name="search_label">Search</string>
     <string name="search_placeholder">Search music...</string>
-    <string name="search_clear">Clear</string>
-    <string name="search_remove">Remove</string>
-    <string name="search_close">Close search</string>
-    <string name="search_remove_history">Remove %1$s from search history</string>
-    <string name="search_suggestions">Suggestions</string>
-    <string name="search_recent">Recent searches</string>
     <string name="search_clear_all">Clear all</string>
-    <string name="library_filter_playlists">Playlists</string>
-    <string name="library_filter_artists">Artists</string>
-    <string name="library_filter_albums">Albums</string>
-    <string name="library_filter_podcasts">Podcasts</string>
-    <string name="library_sort_date_added">Date added</string>
-    <string name="library_sort_name">Name</string>
-    <string name="library_sort_options">Sort options</string>
-    <string name="library_view_grid">Grid</string>
-    <string name="library_view_list">List</string>
-    <string name="library_new_playlist">New playlist</string>
-    <string name="library_playlist_name">Playlist name</string>
-    <string name="library_hidden_items">Hidden items (%1$d)</string>
-    <string name="library_hidden_items_title">Hidden library items</string>
-    <string name="library_create">Create</string>
-    <string name="library_rename">Rename</string>
-    <string name="library_artist_label">Artist</string>
-    <string name="library_type_album">Album</string>
-    <string name="library_type_artist">Artist</string>
-    <string name="library_type_playlist">Playlist</string>
-    <string name="library_type_podcast">Podcast</string>
-    <string name="library_type_episode">Episode</string>
-    <string name="library_type_browse">Browse</string>
-    <string name="auto_playlist_liked_title">Liked</string>
-    <string name="auto_playlist_liked_subtitle">Favorite songs</string>
-    <string name="auto_playlist_downloaded_title">Downloaded</string>
-    <string name="auto_playlist_downloaded_subtitle">Offline songs</string>
-    <string name="auto_playlist_top_title">My top 100</string>
-    <string name="auto_playlist_top_subtitle">Your top songs</string>
-    <string name="auto_playlist_cached_title">Cached</string>
-    <string name="auto_playlist_cached_subtitle">Cached songs</string>
-    <string name="auto_playlist_uploaded_title">Uploaded</string>
-    <string name="auto_playlist_uploaded_subtitle">Your uploaded songs</string>
-    <string name="history_title">History</string>
-    <string name="history_empty_title">No history yet</string>
-    <string name="history_empty_message">Songs you play will appear here.</string>
-    <string name="history_clear_title">Clear history?</string>
-    <string name="history_clear_message">This removes all listening history from your account. This cannot be undone.</string>
-    <string name="history_clear">Clear</string>
-    <string name="history_listen">Listen history</string>
-    <string name="history_search">Search history</string>
     <string name="stats_title">Stats</string>
-    <string name="stats_subtitle">Listening stats</string>
-    <string name="stats_time_range">Time range</string>
-    <string name="stats_range_1d">1 day</string>
-    <string name="stats_range_7d">7 days</string>
-    <string name="stats_range_1m">1 month</string>
-    <string name="stats_range_3m">3 months</string>
-    <string name="stats_range_6m">6 months</string>
-    <string name="stats_range_1y">1 year</string>
-    <string name="stats_range_all">All time</string>
-    <string name="stats_total_time">Total listening time</string>
-    <string name="stats_total_time_value">%1$d h %2$d m</string>
-    <string name="stats_songs_played">Songs played</string>
-    <string name="stats_top_artists">Top artists</string>
-    <string name="stats_top_songs">Top songs</string>
-    <string name="stats_empty_title">No stats yet</string>
-    <string name="stats_empty_message">Play some music to start building your stats.</string>
-    <string name="onboarding_title_welcome">Music without the noise</string>
-    <string name="onboarding_title_crash_reports">Help improve Metrolist</string>
-    <string name="onboarding_title_finish">You\'re all set</string>
-    <string name="onboarding_desc_welcome">Set up privacy before your first listen.</string>
-    <string name="onboarding_desc_crash_reports">Share optional diagnostics through Sentry to help us find and fix problems faster. You can change this anytime in Settings.</string>
-    <string name="onboarding_desc_finish">Setup is complete. Start listening, or bring your account and data with you first.</string>
-    <string name="onboarding_primary_begin">Begin setup</string>
-    <string name="onboarding_primary_yes">Yes</string>
-    <string name="onboarding_primary_finish">Finish</string>
-    <string name="onboarding_secondary_no">No</string>
-    <string name="onboarding_back">Back</string>
-    <string name="onboarding_logo_description">Metrolist</string>
-    <string name="onboarding_diag_1">Sentry reporting only turns on when you choose Yes.</string>
-    <string name="onboarding_diag_2">Reports help diagnose crashes, app errors, and playback failures.</string>
-    <string name="onboarding_diag_3">Credentials, tokens, cookies, and signed URLs are excluded.</string>
-    <string name="onboarding_login">Log in</string>
-    <string name="onboarding_restore">Restore from backup</string>
-    <string name="onboarding_finish_hint">Use Settings to make Metrolist yours.</string>
-    <string name="onboarding_restore_picker_title">Restore Metrolist backup</string>
-    <string name="onboarding_restore_picker_failed">Could not open the backup picker: %1$s</string>
-    <string name="onboarding_restore_failed">Restore failed: %1$s</string>
-    <string name="onboarding_restore_restart_failed">The backup is ready, but Metrolist could not restart: %1$s</string>
-    <string name="login_title">Login</string>
-    <string name="login_google">Sign in with Google</string>
-    <string name="login_token">Sign in with Token</string>
-    <string name="login_loading">Loading...</string>
-    <string name="youtube_music_login_title">YouTube Music Login</string>
-    <string name="youtube_music_login_action">Sign in to YouTube Music</string>
-    <string name="discord_signin_title">Sign In - Discord</string>
-    <string name="discord_unavailable_title">Discord sign-in unavailable</string>
-    <string name="discord_unavailable_message">Discord login cannot start because its WebView data directory is not writable.</string>
-    <string name="integrations_title">Integrations</string>
-    <string name="integrations_discord_title">Discord Rich Presence</string>
-    <string name="integrations_discord_desc">Show what you\'re listening to on Discord with rich presence.</string>
-    <string name="integrations_lastfm_title">Last.fm</string>
-    <string name="integrations_lastfm_desc">Scrobble tracks to Last.fm to track your listening history.</string>
-    <string name="integrations_listenbrainz_title">ListenBrainz</string>
-    <string name="integrations_listenbrainz_desc">Scrobble tracks to ListenBrainz, an open-source music scrobbling service.</string>
-    <string name="action_sign_in">Sign in</string>
-    <string name="action_sign_out">Sign out</string>
-    <string name="status_connected">Connected</string>
-    <string name="status_disconnected">Disconnected</string>
-    <string name="logged_in_as">Logged in as %1$s</string>
-    <string name="lastfm_signin_title">Last.fm Sign In</string>
-    <string name="lastfm_signin_desc">Sign in to Last.fm to enable scrobbling.</string>
-    <string name="field_username">Username</string>
-    <string name="field_password">Password</string>
-    <string name="lastfm_auth_failed">Failed to authenticate with Last.fm.</string>
-    <string name="lastfm_wrong_password">Last.fm password incorrect.</string>
-    <string name="listenbrainz_token_title">ListenBrainz Token</string>
-    <string name="listenbrainz_token_desc">Enter your ListenBrainz user token to enable scrobbling.</string>
-    <string name="field_user_token">User Token</string>
-    <string name="field_user_token_placeholder">Paste token here...</string>
-    <string name="listenbrainz_token_empty">Token cannot be empty</string>
-    <string name="listenbrainz_token_save_failed">Failed to save ListenBrainz token.</string>
-    <string name="spotify_import_title">Spotify Import</string>
-    <string name="spotify_import_desc">Import playlists and liked songs from Spotify via the spotify playlist URL.</string>
-    <string name="field_spotify_url">Spotify URL</string>
-    <string name="field_spotify_url_placeholder">https://open.spotify.com/playlist/...</string>
     <string name="action_import">Import</string>
-    <string name="importing">Importing...</string>
-    <string name="paste_spotify_url">Paste Spotify playlist URL</string>
-    <string name="spotify_import_progress_title">Spotify Import Progress</string>
-    <string name="spotify_fetching">Fetching playlist...</string>
-    <string name="spotify_downloaded_progress">Downloaded %1$d / %2$d tracks</string>
-    <string name="spotify_searching">Searching for tracks...</string>
-    <string name="spotify_added">Added to library</string>
-    <string name="action_done">Done</string>
-    <string name="spotify_login_required_title">Spotify login required</string>
-    <string name="spotify_login_required_desc">Sign in to Spotify in a browser first, then paste the redirect URL.</string>
-    <string name="field_redirect_url">Redirect URL</string>
-    <string name="field_redirect_url_placeholder">https://...</string>
-    <string name="action_continue">Continue</string>
-    <string name="continue_import_title">Continue import?</string>
-    <string name="continue_import_desc">Sign in to YouTube Music first.</string>
-    <string name="action_ok">OK</string>
-    <string name="continue_spotify_import_title">Continue Spotify import?</string>
-    <string name="continue_spotify_import_desc">Existing tracks will be kept. New tracks will be added.</string>
-    <string name="import_finished_title">Import finished</string>
-    <string name="import_finished_message">%1$d songs imported. %2$d failed.</string>
     <string name="account_user_icon">User</string>
     <string name="account_not_signed_in">Not signed in</string>
     <string name="account_logging_out">Logging out...</string>
-    <string name="account_log_out">Log out</string>
     <string name="account_logout_confirm">Are you sure you want to log out?</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_logout_webview_failed">Signed out, but the WebView login profile could not be removed.</string>
@@ -2178,225 +1831,12 @@
     <string name="account_retry_cleanup">Retry cleanup</string>
     <string name="account_login_with_token">Login with token</string>
     <string name="account_login_with_token_hint">Tap to view or edit tokens</string>
-    <string name="account_more_content">More content</string>
-    <string name="account_auto_sync">Auto sync with account</string>
-    <string name="account_switch_channel">Switch YouTube channel</string>
-    <string name="account_integrations">Integrations</string>
-    <string name="account_settings">Settings</string>
     <string name="account_downloading_update">Downloading v%1$s</string>
     <string name="account_update_available">v%1$s available</string>
-    <string name="token_login_desc">Paste your cookie string below. The app will extract SAPISID, VISITOR_DATA, and DATASYNC_ID automatically.</string>
-    <string name="field_cookie_string">Cookie String</string>
-    <string name="field_cookie_string_placeholder">Paste cookie string here...</string>
-    <string name="token_login_empty">Please paste a cookie string.</string>
-    <string name="token_login_invalid">Cookie must contain SAPISID, APISID, or __Secure-3PAPISID.</string>
-    <string name="explicit_badge">Explicit</string>
-    <string name="explicit_letter">E</string>
-    <string name="badge_liked">You liked this song</string>
-    <string name="badge_in_library">Saved to your library</string>
-    <string name="badge_queued">Queued</string>
-    <string name="badge_downloaded">Downloaded</string>
-    <string name="cd_play">Play</string>
-    <string name="cd_pause">Pause</string>
-    <string name="cd_play_pause">Play/Pause</string>
-    <string name="cd_more_options">More options</string>
-    <string name="cd_more_options_for">More options for %1$s</string>
-    <string name="cd_close">Close</string>
-    <string name="cd_close_miniplayer">Close miniplayer</string>
-    <string name="cd_close_fullscreen_player">Close fullscreen player</string>
-    <string name="cd_previous">Previous</string>
-    <string name="cd_next">Next</string>
-    <string name="cd_skip">Skip</string>
     <string name="cd_playback_position">Playback position</string>
-    <string name="cd_thumbnail">Thumbnail</string>
     <string name="cd_account_menu">Account menu</string>
-    <string name="cd_devtools">Developer tools</string>
-    <string name="cd_refresh_home">Refresh Home</string>
-    <string name="cd_toggle_sidebar">Toggle sidebar</string>
-    <string name="cd_edit_sidebar">Edit sidebar</string>
-    <string name="cd_focus_mode">Enter focus mode</string>
-    <string name="cd_exit_focus_mode">Exit focus mode</string>
-    <string name="cd_collapse">Collapse</string>
-    <string name="cd_expand">Expand</string>
-    <string name="cd_remove_from_queue">Remove from queue</string>
-    <string name="cd_add_to_queue">Add to queue</string>
-    <string name="cd_lyrics_menu">Lyrics menu</string>
-    <string name="cd_more">More</string>
-    <string name="ctx_remove_from_playlist">Remove from playlist</string>
-    <string name="ctx_start_radio">Start radio</string>
-    <string name="ctx_add_to_playlist">Add to playlist</string>
-    <string name="ctx_share">Share</string>
-    <string name="ctx_suggest_to_host">Suggest to host</string>
-    <string name="ctx_play_next">Play next</string>
-    <string name="ctx_add_to_queue">Add to queue</string>
-    <string name="ctx_move_up">Move up</string>
-    <string name="ctx_move_down">Move down</string>
-    <string name="ctx_unlike">Unlike</string>
-    <string name="ctx_like">Like</string>
-    <string name="ctx_remove_dislike">Remove dislike</string>
-    <string name="ctx_dislike">Dislike song</string>
-    <string name="ctx_view_artist">View artist</string>
-    <string name="ctx_view_artist_name">View %1$s</string>
-    <string name="ctx_view_podcast">View podcast</string>
-    <string name="ctx_view_album">View album</string>
-    <string name="ctx_download_album">Download album</string>
-    <string name="ctx_download_playlist">Download playlist</string>
-    <string name="ctx_download_episodes">Download episodes</string>
-    <string name="ctx_download_all">Download all</string>
-    <string name="ctx_select_songs">Select songs</string>
-    <string name="ctx_rename">Rename</string>
-    <string name="ctx_change_playlist_name">Change playlist name</string>
-    <string name="ctx_delete_playlist">Delete playlist</string>
-    <string name="ctx_save_podcast">Save podcast</string>
-    <string name="ctx_remove_from_saved_podcasts">Remove from saved podcasts</string>
-    <string name="ctx_play">Play</string>
-    <string name="ctx_remove_from_saved_episodes">Remove from saved episodes</string>
-    <string name="ctx_save_episode">Save episode</string>
-    <string name="ctx_pin_speed_dial">Pin to Speed dial</string>
-    <string name="ctx_unpin_speed_dial">Unpin from Speed dial</string>
-    <string name="ctx_remove_from_library">Remove from library</string>
-    <string name="ctx_downloading_progress">Downloading... %1$d%%</string>
-    <string name="ctx_remove_download">Remove download</string>
-    <string name="ctx_delete_downloaded_audio">Delete downloaded audio</string>
-    <string name="ctx_download">Download</string>
-    <string name="ctx_make_offline">Make available for offline playback</string>
-    <string name="ctx_queue_top">Add to the top of your queue</string>
-    <string name="ctx_queue_bottom">Add to the bottom of your queue</string>
-    <string name="add_to_playlist_title">Add to Playlist</string>
-    <string name="add_to_playlist_signin_required">Sign in to add to playlists</string>
-    <string name="added_to_playlist">Added to \"%1$s\"!</string>
-    <string name="player_queue">Queue</string>
-    <string name="player_lyrics">Lyrics</string>
-    <string name="lyrics_empty">No lyrics for this track</string>
-    <string name="up_next_count">%1$d songs</string>
-    <string name="no_recommendations">No recommendations</string>
-    <string name="queue_removed">Removed %1$d from queue</string>
-    <string name="sleep_timer_title">Sleep Timer</string>
-    <string name="sleep_timer_end_of_song">End of current song</string>
-    <string name="miniplayer_title">Miniplayer</string>
-    <string name="artist_separator"> • </string>
-    <string name="comma_separator">, </string>
-    <string name="together_title">Listen Together</string>
-    <string name="together_subtitle">Create or join a session to listen in sync with friends.</string>
-    <string name="together_start">Start session</string>
-    <string name="together_join">Join session</string>
-    <string name="together_session_code">Session code</string>
-    <string name="together_session_code_placeholder">Enter 6-character code</string>
-    <string name="together_join_action">Join</string>
-    <string name="together_active_session">Active session</string>
-    <string name="together_code_display">Session code: %1$s</string>
-    <string name="together_copy_code">Copy code</string>
-    <string name="together_share">Share</string>
-    <string name="together_leave">Leave session</string>
-    <string name="together_now_playing">Now playing</string>
-    <string name="together_queue">Queue</string>
-    <string name="together_participants">Participants</string>
-    <string name="together_suggestions">Suggestions</string>
-    <string name="together_members">Members</string>
-    <string name="together_role_host">Host</string>
-    <string name="together_role_member">Member</string>
-    <string name="together_status_ready">Ready</string>
-    <string name="together_status_synced">Synced</string>
-    <string name="together_status_connecting">Connecting...</string>
-    <string name="together_action_play">Play</string>
-    <string name="together_action_pause">Pause</string>
-    <string name="together_action_skip">Skip</string>
-    <string name="together_search_placeholder">Search to suggest a song</string>
-    <string name="together_suggest">Suggest</string>
-    <string name="together_suggest_to_host">Suggest to host</string>
-    <string name="together_status_pending">Pending</string>
-    <string name="together_status_approved">Approved</string>
-    <string name="together_status_rejected">Rejected</string>
-    <string name="together_approve">Approve</string>
-    <string name="together_reject">Reject</string>
-    <string name="together_end">End session</string>
-    <string name="together_connecting">Connecting to session...</string>
-    <string name="together_connect_failed">Connection failed</string>
-    <string name="together_try_again">Try again</string>
-    <string name="settings_title">Settings</string>
-    <string name="settings_lyrics_provider">Lyrics provider</string>
-    <string name="settings_lyrics_provider_auto">Auto</string>
-    <string name="settings_provider_betterlyrics">BetterLyrics</string>
-    <string name="settings_provider_unison">Unison</string>
-    <string name="settings_provider_simpmusic">SimpMusic</string>
-    <string name="settings_provider_lrclib">LrcLib</string>
-    <string name="settings_provider_kugou">KuGou</string>
-    <string name="settings_provider_paxsenix">Paxsenix</string>
-    <string name="settings_provider_youtube_subtitle">YouTube Subtitle</string>
-    <string name="settings_provider_lyricsplus">LyricsPlus</string>
-    <string name="settings_provider_youtube">YouTube</string>
-    <string name="backup_section_title">Backup &amp; Restore</string>
-    <string name="backup_create">Create backup</string>
-    <string name="backup_restore">Restore from backup</string>
-    <string name="backup_create_title">Create Backup</string>
-    <string name="backup_include_downloads">Include downloaded songs</string>
-    <string name="backup_include_settings">Include settings and preferences</string>
-    <string name="backup_choose_location">Choose backup location</string>
-    <string name="backup_created">Backup created successfully</string>
-    <string name="backup_file_label">Backup</string>
-    <string name="backup_choose_file">Choose backup file</string>
-    <string name="backup_restore_complete">Restore complete</string>
-    <string name="backup_restart_required_title">Restart required</string>
-    <string name="backup_restart_required_desc">Some settings will only take effect after restarting the app.</string>
-    <string name="backup_restart_now">Restart now</string>
-    <string name="backup_later">Later</string>
-    <string name="about_title">About Metrolist</string>
-    <string name="about_app_version">App version</string>
-    <string name="about_auto_update">Auto update</string>
-    <string name="about_auto_update_desc">Automatically download and install updates when available.</string>
-    <string name="about_check_updates">Check for updates</string>
-    <string name="about_downloading_update">Downloading update...</string>
-    <string name="about_update_available_title">Update available</string>
-    <string name="about_update_available_message">Version %1$s is available. Install now?</string>
-    <string name="about_install">Install</string>
-    <string name="about_later">Later</string>
-    <string name="about_up_to_date">Up to date</string>
-    <string name="about_up_to_date_desc">You\'re using the latest version.</string>
-    <string name="about_open_source_licenses">Open-source licenses</string>
-    <string name="about_licenses">Licenses</string>
-    <string name="about_privacy_policy">Privacy policy</string>
-    <string name="about_github">GitHub</string>
-    <string name="about_discord">Discord</string>
-    <string name="about_open_source_licenses_title">Open source licenses</string>
-    <string name="about_made_with_care">Made with care</string>
-    <string name="about_view_contributors">Tap to view contributors</string>
-    <string name="media_details_title">Media Details</string>
-    <string name="media_details_loading">Loading details...</string>
-    <string name="media_basic_info">Basic Information</string>
-    <string name="field_title">Title</string>
-    <string name="field_artist">Artist</string>
-    <string name="field_album">Album</string>
-    <string name="field_duration">Duration</string>
-    <string name="duration_format">%1$d:%2$s</string>
-    <string name="field_video_id">Video ID</string>
-    <string name="value_yes">Yes</string>
-    <string name="value_no">No</string>
-    <string name="media_library_status">Library Status</string>
-    <string name="field_in_library">In Library</string>
-    <string name="field_add_token">Add Token</string>
-    <string name="value_available">Available</string>
-    <string name="value_none">None</string>
-    <string name="field_remove_token">Remove Token</string>
-    <string name="media_technical_info">Technical Information</string>
-    <string name="field_endpoint_params">Endpoint Params</string>
-    <string name="field_thumbnail_url">Thumbnail URL</string>
-    <string name="media_empty">No media information available</string>
-    <string name="tray_playing">Playing</string>
-    <string name="tray_paused">Paused</string>
-    <string name="tray_app_label">Metrolist</string>
-    <string name="tray_artist_by">by %1$s</string>
-    <string name="tray_next_track">Next Track</string>
-    <string name="tray_previous_track">Previous Track</string>
-    <string name="tray_hide_window">Hide Window</string>
-    <string name="tray_show_window">Show Window</string>
-    <string name="tray_show_miniplayer">Show Miniplayer</string>
-    <string name="tray_quit">Quit Metrolist</string>
-    <string name="action_log_in">Log in</string>
+    <string name="cd_devtools" translatable="false">Developer tools</string>
     <string name="playback_error">Playback Error</string>
-    <string name="youtube_signed_out_title">You may have been signed out</string>
-    <string name="youtube_signed_out_message">Sign in again to restore YouTube account features. You can continue using downloaded and cached content offline.</string>
-    <string name="action_cancel">Cancel</string>
-    <string name="action_close">Close</string>
     <string name="spotify_login_title">Sign in - Spotify</string>
     <string name="spotify_login_unavailable">Spotify sign-in unavailable</string>
     <string name="spotify_webview_not_writable">Spotify sign-in cannot start because its WebView profile is not writable.</string>
@@ -2410,8 +1850,6 @@
     <string name="spotify_import_picker_title">Choose Spotify playlists</string>
     <string name="spotify_import_picker_description">Select one playlist to add it to an existing destination, or select several to create them separately.</string>
     <string name="spotify_import_selected_count">%1$d selected</string>
-    <string name="spotify_import_select_all">Select all</string>
-    <string name="spotify_import_clear_selection">Clear selection</string>
     <string name="spotify_import_playlist_label">Spotify playlist</string>
     <string name="spotify_import_song_count">%1$d song</string>
     <string name="spotify_import_song_count_plural">%1$d songs</string>
@@ -2420,10 +1858,8 @@
     <string name="spotify_import_playlist_count">%1$d playlist / %2$d songs</string>
     <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d songs</string>
     <string name="spotify_import_limit_warning">Spotify imports are limited to the first 5,000 items in each playlist.</string>
-    <string name="spotify_import_back">Back</string>
     <string name="spotify_import_choose_destination">Choose destination</string>
     <string name="spotify_import_import_playlists">Import playlists</string>
-    <string name="spotify_import_destination_title">Choose destination</string>
     <string name="spotify_import_destination_description">Create a synced YouTube Music playlist or add these songs to one you can edit.</string>
     <string name="spotify_import_create_new_playlist">Create a new YouTube Music playlist</string>
     <string name="spotify_import_existing_playlists">Existing playlists</string>
@@ -2447,10 +1883,5 @@
     <string name="spotify_import_imported_songs">Imported %1$d songs.</string>
     <string name="spotify_imported_song">Imported %1$d song.</string>
     <string name="spotify_import_alert_title">Spotify import</string>
-    <string name="settings_content_hide_non_musical_videos">Hide non-musical videos</string>
-    <string name="settings_content_hide_non_musical_videos_description">Keep official music videos but hide other video content such as vlogs and trailers</string>
-    <string name="settings_content_enable_music_videos">Music videos</string>
-    <string name="settings_content_enable_music_videos_description">Show the music video button and play the official video when available</string>
-    <string name="devtools_playback_client_diagnostics_description">Force a client for playback diagnostics. Downloads and background caching continue to use Automatic.</string>
-    <string name="spotify_login_failed_message">Spotify sign-in failed.</string>
+    <string name="devtools_playback_client_diagnostics_description" translatable="false">Force a client for playback diagnostics. Downloads and background caching continue to use Automatic.</string>
 </resources>

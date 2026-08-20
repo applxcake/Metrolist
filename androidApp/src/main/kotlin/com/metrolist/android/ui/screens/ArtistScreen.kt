@@ -1000,7 +1000,7 @@ private fun ArtistAboutSection(
                 .padding(horizontal = 16.dp),
     ) {
         Text(
-            text = stringResource(R.string.about_artist),
+            text = stringResource(R.string.about),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
@@ -1062,7 +1062,6 @@ private fun ArtistAboutSection(
         }
     }
 }
-
 
 @Composable
 fun ArtistSectionHeader(

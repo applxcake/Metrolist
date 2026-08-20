@@ -124,18 +124,18 @@ fun FullscreenPlayerContent(
     val context = LocalContext.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
-    
+
     val currentPosition by viewModel.currentPosition.collectAsState()
-    
+
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     DisposableEffect(activity, view) {
         val window = activity?.window ?: return@DisposableEffect onDispose {}
         val insetsController = WindowCompat.getInsetsController(window, view)
-        
+
         insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        
+
         onDispose {
             insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
@@ -173,7 +173,7 @@ fun FullscreenPlayerContent(
         // Main Content (Video & Drawer)
         Row(
             modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Left: Video/Thumbnail
             Box(
@@ -184,14 +184,15 @@ fun FullscreenPlayerContent(
                         .padding(if (isSplitScreen) 32.dp else 0.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val videoModifier = if (isSplitScreen) {
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16/9f)
-                        .clip(RoundedCornerShape(24.dp))
-                } else {
-                    Modifier.fillMaxSize()
-                }
+                val videoModifier =
+                    if (isSplitScreen) {
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16 / 9f)
+                            .clip(RoundedCornerShape(24.dp))
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
 
                 if (currentSong?.isVideoSong == true && playbackResource?.hasVideo == true) {
                     MusicVideoSurface(
@@ -260,7 +261,7 @@ fun FullscreenPlayerContent(
                 currentPosition = currentPosition,
                 isPlaying = isPlaying,
                 offset = subtitleOffset,
-                onOffsetChange = { subtitleOffset = it }
+                onOffsetChange = { subtitleOffset = it },
             )
         }
 
@@ -355,21 +356,22 @@ private fun FullscreenControlsOverlay(
 
                 // Top Bar: Back button and Info
                 Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = topPadding + 16.dp, start = leftPadding + 24.dp, end = rightPadding + 24.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = topPadding + 16.dp, start = leftPadding + 24.dp, end = rightPadding + 24.dp)
+                            .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
                         onClick = onToggleFullscreen,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
                             contentDescription = stringResource(R.string.close),
                             tint = Color.White,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(32.dp),
                         )
                     }
 
@@ -411,61 +413,64 @@ private fun FullscreenControlsOverlay(
 
                 // Bottom Section
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = bottomPadding + 16.dp, start = leftPadding + 24.dp, end = rightPadding + 24.dp)
-                        .fillMaxWidth()
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = bottomPadding + 16.dp, start = leftPadding + 24.dp, end = rightPadding + 24.dp)
+                            .fillMaxWidth(),
                 ) {
                     // Timestamps
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
+                        verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
                             text = "${formatQueueTime(currentPosition)} / ${formatQueueTime(duration)}",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier.padding(bottom = 4.dp)
+                            modifier = Modifier.padding(bottom = 4.dp),
                         )
 
                         // PiP and Fullscreen buttons above the slider end
                         if (currentSong?.isVideoSong == true) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(bottom = 4.dp)
+                                modifier = Modifier.padding(bottom = 4.dp),
                             ) {
                                 IconButton(
                                     onClick = {
                                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                             try {
                                                 activity?.enterPictureInPictureMode(
-                                                    android.app.PictureInPictureParams.Builder().build()
+                                                    android.app.PictureInPictureParams
+                                                        .Builder()
+                                                        .build(),
                                                 )
                                             } catch (e: Exception) {
                                                 // Handle PiP failure
                                             }
                                         }
                                     },
-                                    modifier = Modifier.size(40.dp, 32.dp)
+                                    modifier = Modifier.size(40.dp, 32.dp),
                                 ) {
                                     Icon(
                                         imageVector = PictureInPictureIcon,
                                         contentDescription = stringResource(R.string.enter_pip),
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
 
                                 IconButton(
                                     onClick = onToggleFullscreen,
-                                    modifier = Modifier.size(40.dp, 32.dp)
+                                    modifier = Modifier.size(40.dp, 32.dp),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Fullscreen,
                                         contentDescription = stringResource(R.string.full_screen),
                                         tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
@@ -487,7 +492,7 @@ private fun FullscreenControlsOverlay(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Left Actions: Like, Share, Queue, Cast (placeholder), Lyrics
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -498,7 +503,7 @@ private fun FullscreenControlsOverlay(
                                 groupHeight = 40.dp,
                                 iconSize = 20.dp,
                             )
-                            
+
                             PlayerConnectedButtonGroup(
                                 onQueueClick = onToggleQueue,
                                 onLyricsClick = onToggleLyrics,
@@ -507,11 +512,12 @@ private fun FullscreenControlsOverlay(
                                 isShuffled = uiState.isShuffleOn,
                                 onShuffleClick = onToggleShuffle,
                                 onRepeatClick = onToggleRepeat,
-                                repeatMode = when (uiState.repeatMode) {
-                                    1 -> RepeatMode.ONE
-                                    2 -> RepeatMode.ALL
-                                    else -> RepeatMode.OFF
-                                },
+                                repeatMode =
+                                    when (uiState.repeatMode) {
+                                        1 -> RepeatMode.ONE
+                                        2 -> RepeatMode.ALL
+                                        else -> RepeatMode.OFF
+                                    },
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
                                 touchTarget = 40.dp,
@@ -525,13 +531,13 @@ private fun FullscreenControlsOverlay(
                         // Right Actions: More menu
                         IconButton(
                             onClick = onShowPlayerMenu,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(40.dp),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.MoreVert,
                                 contentDescription = stringResource(R.string.more_options),
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }
@@ -557,53 +563,60 @@ private fun SubtitleOverlay(
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
-    val lineEndTime = currentLine?.let {
-        com.metrolist.shared.api.lyrics.LyricsUtils.getLineEndTime(it, nextLine)
-    } ?: 0L
+    val lineEndTime =
+        currentLine?.let {
+            com.metrolist.shared.api.lyrics.LyricsUtils
+                .getLineEndTime(it, nextLine)
+        } ?: 0L
 
-    val inSignificantGap = currentLine != null && nextLine != null && 
-        lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
-    
-    val afterLastLine = currentLine != null && nextLine == null && 
-        lyricsPosition > lineEndTime + 2000L
+    val inSignificantGap =
+        currentLine != null && nextLine != null &&
+            lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
 
-    val isBeforeFirstLine = currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && 
-        lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
+    val afterLastLine =
+        currentLine != null && nextLine == null &&
+            lyricsPosition > lineEndTime + 2000L
+
+    val isBeforeFirstLine =
+        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+            lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
     val isVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 64.dp, start = 32.dp, end = 32.dp),
-        contentAlignment = Alignment.BottomCenter
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = 64.dp, start = 32.dp, end = 32.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
             visible = isVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier
-                .offset { offset }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        onOffsetChange(
-                            IntOffset(
-                                (offset.x + dragAmount.x).roundToInt(),
-                                (offset.y + dragAmount.y).roundToInt()
+            modifier =
+                Modifier
+                    .offset { offset }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            onOffsetChange(
+                                IntOffset(
+                                    (offset.x + dragAmount.x).roundToInt(),
+                                    (offset.y + dragAmount.y).roundToInt(),
+                                ),
                             )
-                        )
-                    }
-                }
+                        }
+                    },
         ) {
             Surface(
                 color = Color.Black.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.widthIn(max = 600.dp)
+                modifier = Modifier.widthIn(max = 600.dp),
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
                         targetState = currentLine,
@@ -611,28 +624,31 @@ private fun SubtitleOverlay(
                             (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }))
                                 .togetherWith(fadeOut(animationSpec = tween(200)))
                         },
-                        label = "subtitleContentSwitch"
+                        label = "subtitleContentSwitch",
                     ) { line ->
                         if (line != null) {
                             val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                            val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
+                            val romanizeAsMain =
+                                isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
 
-                            val textToShow = when {
-                                romanizeAsMain -> line.romanizedText!!
-                                !line.translatedText.isNullOrBlank() -> line.translatedText!!
-                                else -> line.text
-                            }
+                            val textToShow =
+                                when {
+                                    romanizeAsMain -> line.romanizedText!!
+                                    !line.translatedText.isNullOrBlank() -> line.translatedText!!
+                                    else -> line.text
+                                }
 
                             val words = (if (romanizeAsMain) line.romanizedWords else line.words)?.filter { !it.isBackground }
                             val animStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
                             val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
-                            
+
                             val textMeasurer = rememberTextMeasurer()
-                            val style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
+                            val style =
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                )
 
                             val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
 
@@ -658,7 +674,7 @@ private fun SubtitleOverlay(
                             } else {
                                 val color by animateColorAsState(
                                     if (isActiveLineForHighlight) Color.White else Color.White.copy(alpha = 0.35f),
-                                    label = "lineSyncColor"
+                                    label = "lineSyncColor",
                                 )
                                 Text(
                                     text = textToShow,

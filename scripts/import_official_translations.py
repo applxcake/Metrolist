@@ -42,6 +42,15 @@ RENAMED_RESOURCES = {
     "player_and_audio": "player_settings_title",
     "privacy": "privacy_settings_title",
     "backup_restore": "backup_restore_title",
+    "about_artist": "about",
+    "discord_details": "details",
+    "discord_status_connected": "listen_together_connected",
+    "filter_albums": "albums",
+    "filter_artists": "artists",
+    "filter_liked": "liked",
+    "listen_together_connecting": "scrobble_connecting",
+    "offline": "filter_downloaded",
+    "sort_by_artist": "artist",
 }
 
 

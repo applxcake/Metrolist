@@ -25,12 +25,10 @@
     <string name="last_week">Миналата седмица</string>
     <string name="search">Търсене</string>
     <string name="filter_library">Библиотека</string>
-    <string name="filter_liked">Харесвани</string>
+    <string name="liked">Харесвани</string>
     <string name="filter_downloaded">Изтеглени</string>
     <string name="filter_all">Всички</string>
     <string name="filter_videos">Видеоклипове</string>
-    <string name="filter_albums">Албуми</string>
-    <string name="filter_artists">Изпълнители</string>
     <string name="filter_community_playlists">Плейлисти на общността</string>
     <string name="filter_featured_playlists">Представени плейлисти</string>
     <string name="other_versions">Други версии</string>
@@ -39,7 +37,6 @@
     <string name="retry">Опитай отново</string>
     <string name="shuffle">Разбъркай</string>
     <string name="reset">Нулиране</string>
-    <string name="radio">Радио</string>
     <string name="details">Подробности</string>
     <string name="edit">Редактирай</string>
     <string name="start_radio">Стартирай радио</string>
@@ -59,7 +56,7 @@
     <string name="search_online">Търси онлайн</string>
     <string name="sort_by_create_date">Дата на добавяне</string>
     <string name="sort_by_name">Име</string>
-    <string name="sort_by_artist">Изпълнител</string>
+    <string name="artist">Изпълнител</string>
     <string name="sort_by_year">Година</string>
     <string name="media_id">ID на медия</string>
     <string name="mime_type">Тип MIME</string>
@@ -105,7 +102,6 @@
     <string name="undo">Отмяна</string>
     <string name="lyrics_not_found">Текстът не е намерен</string>
     <string name="sleep_timer">Таймер за заспиване</string>
-    <string name="error_no_internet">Няма мрежова връзка</string>
     <string name="error_unknown">Неизвестна грешка</string>
     <string name="action_like">Харесвания</string>
     <string name="repeat_mode_off">Режим на повторение е изключен</string>
@@ -173,5 +169,4 @@
     <string name="equalizer">Еквалайзер</string>
     <string name="widget_music_player">Музикален плейър</string>
     <string name="ai_deepl_formality_default">По подразбиране</string>
-    <string name="most_played_songs">Най-пускани песни</string>
 </resources>

@@ -54,15 +54,15 @@ import com.metrolist.shared.generated.resources.app_language
 import com.metrolist.shared.generated.resources.app_language_group
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.enable_music_videos
+import com.metrolist.shared.generated.resources.enable_music_videos_desc
+import com.metrolist.shared.generated.resources.hide_non_musical_videos
+import com.metrolist.shared.generated.resources.hide_non_musical_videos_desc
 import com.metrolist.shared.generated.resources.settings_content_artist_display
-import com.metrolist.shared.generated.resources.settings_content_enable_music_videos
-import com.metrolist.shared.generated.resources.settings_content_enable_music_videos_description
-import com.metrolist.shared.generated.resources.settings_content_hide_non_musical_videos
-import com.metrolist.shared.generated.resources.settings_content_hide_non_musical_videos_description
-import com.metrolist.shared.generated.resources.settings_content_show_monthly_listeners
 import com.metrolist.shared.generated.resources.settings_content_show_monthly_listeners_description
-import com.metrolist.shared.generated.resources.settings_content_show_subscriber_count
 import com.metrolist.shared.generated.resources.settings_content_show_subscriber_count_description
+import com.metrolist.shared.generated.resources.show_monthly_listeners
+import com.metrolist.shared.generated.resources.show_subscriber_count
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -327,9 +327,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
                         add(
                             Material3SettingsItem(
-                                title = { Text(stringResource(Res.string.settings_content_hide_non_musical_videos)) },
+                                title = { Text(stringResource(Res.string.hide_non_musical_videos)) },
                                 description = {
-                                    Text(stringResource(Res.string.settings_content_hide_non_musical_videos_description))
+                                    Text(stringResource(Res.string.hide_non_musical_videos_desc))
                                 },
                                 checked = Settings.shared.hideNonMusicalVideos,
                                 onClick = {
@@ -342,9 +342,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
                         add(
                             Material3SettingsItem(
-                                title = { Text(stringResource(Res.string.settings_content_enable_music_videos)) },
+                                title = { Text(stringResource(Res.string.enable_music_videos)) },
                                 description = {
-                                    Text(stringResource(Res.string.settings_content_enable_music_videos_description))
+                                    Text(stringResource(Res.string.enable_music_videos_desc))
                                 },
                                 checked = Settings.shared.enableMusicVideos,
                                 onClick = { Settings.shared.enableMusicVideos = !Settings.shared.enableMusicVideos },
@@ -388,10 +388,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         item {
             val catalogText =
                 mapOf(
-                    "settings.content.showSubscriberCount" to stringResource(Res.string.settings_content_show_subscriber_count),
+                    "settings.content.showSubscriberCount" to stringResource(Res.string.show_subscriber_count),
                     "settings.content.showSubscriberCount.description" to
                         stringResource(Res.string.settings_content_show_subscriber_count_description),
-                    "settings.content.showMonthlyListeners" to stringResource(Res.string.settings_content_show_monthly_listeners),
+                    "settings.content.showMonthlyListeners" to stringResource(Res.string.show_monthly_listeners),
                     "settings.content.showMonthlyListeners.description" to
                         stringResource(Res.string.settings_content_show_monthly_listeners_description),
                 )

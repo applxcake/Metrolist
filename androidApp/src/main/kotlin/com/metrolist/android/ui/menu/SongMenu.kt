@@ -136,14 +136,14 @@ fun SongMenu(
                     OutlinedTextField(
                         value = editedTitle,
                         onValueChange = { editedTitle = it },
-                        label = { Text(stringResource(R.string.song_title_short)) },
+                        label = { Text(stringResource(R.string.title)) },
                         singleLine = true,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = editedArtist,
                         onValueChange = { editedArtist = it },
-                        label = { Text(stringResource(R.string.song_artist_short)) },
+                        label = { Text(stringResource(R.string.artist)) },
                         singleLine = true,
                     )
                 }

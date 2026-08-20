@@ -33,19 +33,19 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cd_more
-import com.metrolist.shared.generated.resources.library_filter_albums
-import com.metrolist.shared.generated.resources.library_filter_artists
-import com.metrolist.shared.generated.resources.library_filter_playlists
-import com.metrolist.shared.generated.resources.library_filter_podcasts
+import com.metrolist.shared.generated.resources.albums
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.recent_searches
 import com.metrolist.shared.generated.resources.recommended
-import com.metrolist.shared.generated.resources.search_clear
+import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_clear_all
-import com.metrolist.shared.generated.resources.search_label
 import com.metrolist.shared.generated.resources.search_placeholder
-import com.metrolist.shared.generated.resources.search_recent
-import com.metrolist.shared.generated.resources.search_suggestions
 import com.metrolist.shared.generated.resources.songs
+import com.metrolist.shared.generated.resources.suggestions
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -64,23 +64,23 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 private fun SearchUiState.toSharedText(): SearchContentText =
     SearchContentText(
-        search = stringResource(Res.string.search_label),
-        suggestions = stringResource(Res.string.search_suggestions),
+        search = stringResource(Res.string.search),
+        suggestions = stringResource(Res.string.suggestions),
         recommended = stringResource(Res.string.recommended),
-        recentSearches = stringResource(Res.string.search_recent),
+        recentSearches = stringResource(Res.string.recent_searches),
         recentFromSearches = "Recent from searches",
-        clear = stringResource(Res.string.search_clear),
+        clear = stringResource(Res.string.clear),
         clearHistory = stringResource(Res.string.search_clear_all),
-        useSearchText = stringResource(Res.string.cd_more),
+        useSearchText = stringResource(Res.string.more),
         startTypingToSearch = stringResource(Res.string.search_placeholder),
         noResultsFound = "No results found",
         filterAll = "All",
         filterSongs = stringResource(Res.string.songs),
-        filterAlbums = stringResource(Res.string.library_filter_albums),
-        filterArtists = stringResource(Res.string.library_filter_artists),
-        filterPlaylists = stringResource(Res.string.library_filter_playlists),
+        filterAlbums = stringResource(Res.string.albums),
+        filterArtists = stringResource(Res.string.artists),
+        filterPlaylists = stringResource(Res.string.playlists),
         filterVideos = "Videos",
-        filterPodcasts = stringResource(Res.string.library_filter_podcasts),
+        filterPodcasts = stringResource(Res.string.podcasts),
         filterFeaturedPlaylists = "Featured playlists",
         filterCommunityPlaylists = "Community playlists",
         filterProfiles = "Profiles",
@@ -119,7 +119,7 @@ private fun SearchUiState.toSharedScreenText(): SearchScreenText =
         contentText = toSharedText(),
         searchPlaceholder = stringResource(Res.string.search_placeholder),
         back = "Back",
-        clear = stringResource(Res.string.search_clear),
+        clear = stringResource(Res.string.clear),
         microphoneContentDescription = "Voice search",
     )
 

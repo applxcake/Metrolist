@@ -49,15 +49,15 @@ import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_cancel
 import com.metrolist.shared.generated.resources.action_import
-import com.metrolist.shared.generated.resources.library_playlist_name
-import com.metrolist.shared.generated.resources.spotify_import_back
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear_selection
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.spotify_import_choose_destination
-import com.metrolist.shared.generated.resources.spotify_import_clear_selection
 import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 import com.metrolist.shared.generated.resources.spotify_import_destination_description
-import com.metrolist.shared.generated.resources.spotify_import_destination_title
 import com.metrolist.shared.generated.resources.spotify_import_existing_playlists
 import com.metrolist.shared.generated.resources.spotify_import_import_playlists
 import com.metrolist.shared.generated.resources.spotify_import_limit_warning
@@ -69,7 +69,6 @@ import com.metrolist.shared.generated.resources.spotify_import_playlist_label
 import com.metrolist.shared.generated.resources.spotify_import_playlist_progress
 import com.metrolist.shared.generated.resources.spotify_import_review
 import com.metrolist.shared.generated.resources.spotify_import_review_title
-import com.metrolist.shared.generated.resources.spotify_import_select_all
 import com.metrolist.shared.generated.resources.spotify_import_selected_count
 import com.metrolist.shared.generated.resources.spotify_import_song_count
 import com.metrolist.shared.generated.resources.spotify_import_song_count_plural
@@ -136,9 +135,9 @@ internal fun SpotifyPlaylistPickerDialog(
                                     if (selectedUris.size ==
                                         playlists.size
                                     ) {
-                                        Res.string.spotify_import_clear_selection
+                                        Res.string.clear_selection
                                     } else {
-                                        Res.string.spotify_import_select_all
+                                        Res.string.select_all
                                     },
                                 ),
                             )
@@ -222,7 +221,7 @@ internal fun SpotifyPlaylistPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.action_cancel)) }
+                    TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
                     Spacer(Modifier.width(12.dp))
                     Button(enabled = selectedUris.isNotEmpty(), onClick = onReview) {
                         Text(stringResource(Res.string.spotify_import_review, selectedUris.size))
@@ -406,7 +405,7 @@ internal fun SpotifyPlaylistPreviewDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.spotify_import_back)) }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
                     Spacer(Modifier.width(12.dp))
                     Button(onClick = onContinue) {
                         Text(
@@ -440,7 +439,7 @@ internal fun SpotifyDestinationDialog(
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = stringResource(Res.string.spotify_import_destination_title),
+        title = stringResource(Res.string.spotify_import_choose_destination),
         state = rememberDialogState(width = 620.dp, height = 680.dp),
         visible = true,
     ) {
@@ -451,7 +450,7 @@ internal fun SpotifyDestinationDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        stringResource(Res.string.spotify_import_destination_title),
+                        stringResource(Res.string.spotify_import_choose_destination),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -480,7 +479,7 @@ internal fun SpotifyDestinationDialog(
                             onValueChange = onNameChange,
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text(stringResource(Res.string.library_playlist_name)) },
+                            label = { Text(stringResource(Res.string.playlist_name)) },
                         )
                     }
                     if (existingPlaylists.isNotEmpty()) {
@@ -520,7 +519,7 @@ internal fun SpotifyDestinationDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.spotify_import_back)) }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
                     Spacer(Modifier.width(12.dp))
                     Button(enabled = selectedPlaylist != null || playlistName.isNotBlank(), onClick = onImport) {
                         Text(stringResource(Res.string.action_import))
@@ -583,7 +582,7 @@ internal fun SpotifyProgressDialog(
                     TextButton(
                         onClick = onCancel,
                         modifier = Modifier.align(Alignment.End),
-                    ) { Text(stringResource(Res.string.action_cancel)) }
+                    ) { Text(stringResource(Res.string.cancel)) }
                 }
             }
         }

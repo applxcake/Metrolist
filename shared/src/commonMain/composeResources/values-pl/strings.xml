@@ -27,12 +27,10 @@
     <string name="last_week">Ostatni tydzień</string>
     <string name="search">Szukaj</string>
     <string name="filter_library">Biblioteka</string>
-    <string name="filter_liked">Polubione</string>
+    <string name="liked">Polubione</string>
     <string name="filter_downloaded">Pobrane</string>
     <string name="filter_all">Wszystko</string>
     <string name="filter_videos">Filmy</string>
-    <string name="filter_albums">Albumy</string>
-    <string name="filter_artists">Wykonawcy</string>
     <string name="filter_community_playlists">Playlisty społeczności</string>
     <string name="filter_featured_playlists">Polecane playlisty</string>
     <string name="other_versions">Inne wersje</string>
@@ -41,7 +39,6 @@
     <string name="retry">Ponów</string>
     <string name="shuffle">Losuj</string>
     <string name="reset">Reset</string>
-    <string name="radio">Radio</string>
     <string name="details">Szczegóły</string>
     <string name="edit">Edytuj</string>
     <string name="start_radio">Włącz radio</string>
@@ -61,7 +58,7 @@
     <string name="search_online">Szukaj online</string>
     <string name="sort_by_create_date">Data dodania</string>
     <string name="sort_by_name">Nazwa</string>
-    <string name="sort_by_artist">Wykonawca</string>
+    <string name="artist">Wykonawca</string>
     <string name="sort_by_year">Rok</string>
     <string name="media_id">ID media</string>
     <string name="mime_type">Typ MIME</string>
@@ -117,7 +114,6 @@
     <string name="undo">Cofnij</string>
     <string name="lyrics_not_found">Nie znaleziono tekstu</string>
     <string name="sleep_timer">Wyłącznik czasowy</string>
-    <string name="error_no_internet">Brak połączenia z Internetem</string>
     <string name="error_unknown">Nieznany błąd</string>
     <string name="action_like">Polub</string>
     <string name="repeat_mode_off">Powtarzanie wyłączone</string>
@@ -185,5 +181,4 @@
     <string name="equalizer">Korektor</string>
     <string name="widget_music_player">Odtwarzacz</string>
     <string name="ai_deepl_formality_default">Domyślny</string>
-    <string name="most_played_songs">Najczęściej słuchane utwory</string>
 </resources>

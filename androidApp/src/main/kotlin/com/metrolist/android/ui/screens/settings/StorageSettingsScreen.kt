@@ -489,7 +489,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             RadioButton(selected = musicVideoQuality == option, onClick = null)
                             Text(
                                 when (option) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                     MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
                                     else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
                                 },
@@ -700,7 +700,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             title = stringResource(R.string.music_video_quality),
                             description =
                                 when (musicVideoQuality) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                     MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
                                     else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
                                 },

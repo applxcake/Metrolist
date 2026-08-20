@@ -58,7 +58,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
     val loginRequiredError = stringResource(R.string.scrobble_login_required_error)
     val loginFailed = stringResource(R.string.scrobble_login_failed)
     SettingsSubScreen(
-        title = stringResource(R.string.lastfm_title),
+        title = stringResource(R.string.scrobble_section),
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(

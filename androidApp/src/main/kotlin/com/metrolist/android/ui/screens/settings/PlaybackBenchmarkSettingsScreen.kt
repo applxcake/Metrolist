@@ -145,7 +145,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         BenchmarkClientGroup(
-            title = stringResource(R.string.devtools_playback_benchmark_sabr_profiles),
+            title = stringResource(R.string.devtools_playback_sabr_clients),
             options = sabrOptions,
             selectedIds = selectedIds,
             enabled = !progress.running,

@@ -84,7 +84,7 @@ internal fun SpotifyPlaylistPickerSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    stringResource(R.string.choose_spotify_playlist),
+                    stringResource(R.string.spotify_import_picker_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -191,7 +191,7 @@ internal fun SpotifyPlaylistPickerSheet(
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = onReview, enabled = selectedUris.isNotEmpty()) {
-                    Text(resources.getString(R.string.spotify_review_selected, selectedUris.size))
+                    Text(resources.getString(R.string.spotify_import_review, selectedUris.size))
                 }
             }
         }
@@ -222,7 +222,7 @@ internal fun SpotifyPlaylistPreviewSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    stringResource(R.string.spotify_review_playlists),
+                    stringResource(R.string.spotify_import_review_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -352,7 +352,7 @@ internal fun SpotifyPlaylistPreviewSheet(
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = onContinue) {
-                    Text(stringResource(R.string.spotify_continue_import))
+                    Text(stringResource(R.string.continue_action))
                 }
             }
         }
@@ -420,7 +420,7 @@ internal fun SpotifyImportProgressDialog(
                 if (progress.playlistPosition != null && progress.playlistCount != null && progress.playlistCount > 1) {
                     Text(
                         resources.getString(
-                            R.string.spotify_progress_playlist,
+                            R.string.spotify_import_playlist_progress,
                             progress.playlistPosition,
                             progress.playlistCount,
                         ),
@@ -437,7 +437,7 @@ internal fun SpotifyImportProgressDialog(
                     )
                     Text(
                         resources.getString(
-                            R.string.spotify_progress_tracks,
+                            R.string.spotify_import_songs_progress,
                             progress.trackPosition,
                             progress.trackCount,
                         ),

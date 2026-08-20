@@ -584,7 +584,7 @@ private fun ResultRecognition(
                             contentDescription = null,
                         )
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
+                        Text(stringResource(if (isLiked) R.string.liked else R.string.action_like))
                     }
                     FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.fillMaxWidth()) {
                         Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
@@ -607,7 +607,7 @@ private fun ResultRecognition(
                             contentDescription = null,
                         )
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
+                        Text(stringResource(if (isLiked) R.string.liked else R.string.action_like))
                     }
                     FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.weight(1.2f)) {
                         Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)

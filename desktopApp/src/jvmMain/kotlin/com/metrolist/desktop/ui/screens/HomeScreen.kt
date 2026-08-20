@@ -42,7 +42,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_charts
 import com.metrolist.shared.generated.resources.charts
 import com.metrolist.shared.generated.resources.editorial_playlists
-import com.metrolist.shared.generated.resources.moods_and_genres
+import com.metrolist.shared.generated.resources.mood_and_genres
 import com.metrolist.shared.generated.resources.new_releases
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.podcasts_for_you
@@ -101,7 +101,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
 
     val text =
         HomeContentText(
-            moodsAndGenres = stringResource(Res.string.moods_and_genres),
+            moodsAndGenres = stringResource(Res.string.mood_and_genres),
             speedDial = stringResource(Res.string.speed_dial),
             newReleases = stringResource(Res.string.new_releases),
             similarTo = stringResource(Res.string.similar_to),

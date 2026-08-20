@@ -71,8 +71,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LanguageCodeToName
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cd_collapse
-import com.metrolist.shared.generated.resources.cd_expand
+import com.metrolist.shared.generated.resources.collapse
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -642,7 +642,7 @@ fun SettingsChevron(
     val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
     Icon(
         imageVector = MetrolistIcons.Default.ChevronRight,
-        contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
+        contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
         modifier = Modifier.graphicsLayer { rotationZ = rotation },
         tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
     )

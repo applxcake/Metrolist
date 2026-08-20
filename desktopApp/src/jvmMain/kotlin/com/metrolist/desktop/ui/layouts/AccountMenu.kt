@@ -70,8 +70,6 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_cleaning_up
 import com.metrolist.shared.generated.resources.account_downloading_update
-import com.metrolist.shared.generated.resources.account_integrations
-import com.metrolist.shared.generated.resources.account_log_out
 import com.metrolist.shared.generated.resources.account_logging_out
 import com.metrolist.shared.generated.resources.account_login_with_token
 import com.metrolist.shared.generated.resources.account_login_with_token_hint
@@ -79,15 +77,17 @@ import com.metrolist.shared.generated.resources.account_logout_confirm
 import com.metrolist.shared.generated.resources.account_logout_webview_failed
 import com.metrolist.shared.generated.resources.account_not_signed_in
 import com.metrolist.shared.generated.resources.account_retry_cleanup
-import com.metrolist.shared.generated.resources.account_settings
 import com.metrolist.shared.generated.resources.account_sign_in
-import com.metrolist.shared.generated.resources.account_switch_channel
 import com.metrolist.shared.generated.resources.account_update_available
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.account_webview_remove_failed
+import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.nav_history
+import com.metrolist.shared.generated.resources.history
+import com.metrolist.shared.generated.resources.integrations
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.stats_title
+import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -303,7 +303,7 @@ fun AccountMenu(
                                         if (isLoggingOut) {
                                             stringResource(Res.string.account_logging_out)
                                         } else {
-                                            stringResource(Res.string.account_log_out)
+                                            stringResource(Res.string.action_logout)
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                     )
@@ -405,7 +405,7 @@ fun AccountMenu(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    stringResource(Res.string.account_switch_channel),
+                                    stringResource(Res.string.switch_youtube_channel),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                     color = colorScheme.onSurface.copy(alpha = enabledAlpha),
@@ -434,7 +434,7 @@ fun AccountMenu(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    stringResource(Res.string.nav_history),
+                                    stringResource(Res.string.history),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -499,7 +499,7 @@ fun AccountMenu(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    stringResource(Res.string.account_integrations),
+                                    stringResource(Res.string.integrations),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -534,7 +534,7 @@ fun AccountMenu(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    stringResource(Res.string.account_settings),
+                                    stringResource(Res.string.settings),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -596,7 +596,7 @@ fun AccountMenu(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text(stringResource(Res.string.account_log_out)) },
+            title = { Text(stringResource(Res.string.action_logout)) },
             text = { Text(stringResource(Res.string.account_logout_confirm)) },
             confirmButton = {
                 TextButton(
@@ -605,7 +605,7 @@ fun AccountMenu(
                         performLogout()
                     },
                 ) {
-                    Text(stringResource(Res.string.account_log_out), color = colorScheme.error)
+                    Text(stringResource(Res.string.action_logout), color = colorScheme.error)
                 }
             },
             dismissButton = {

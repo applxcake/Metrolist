@@ -698,7 +698,7 @@ private fun VideoResolutionPage(
 @Composable
 private fun MusicVideoQuality.displayName(): String =
     when (this) {
-        MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+        MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
         MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
         else -> stringResource(R.string.music_video_quality_resolution, name.drop(1))
     }

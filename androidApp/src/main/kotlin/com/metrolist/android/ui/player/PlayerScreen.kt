@@ -679,7 +679,9 @@ fun PlayerScreen(
                                 ),
                     )
                 }
-            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null && !showVideoSurface) {
+            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
+                !showVideoSurface
+            ) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
                     if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
@@ -1562,13 +1564,15 @@ private fun TabletPlayerContent(
                                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                                 try {
                                                     activity?.enterPictureInPictureMode(
-                                                        android.app.PictureInPictureParams.Builder().build()
+                                                        android.app.PictureInPictureParams
+                                                            .Builder()
+                                                            .build(),
                                                     )
                                                 } catch (e: Exception) {
                                                     Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
                                                 }
                                             }
-                                        }
+                                        },
                                     )
                                 } else {
                                     AsyncImage(
@@ -1886,13 +1890,15 @@ private fun LandscapePlayerContent(
                                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                         try {
                                             activity?.enterPictureInPictureMode(
-                                                android.app.PictureInPictureParams.Builder().build()
+                                                android.app.PictureInPictureParams
+                                                    .Builder()
+                                                    .build(),
                                             )
                                         } catch (e: Exception) {
                                             Timber.tag("PlayerScreen").e(e, "Failed to enter PiP mode")
                                         }
                                     }
-                                }
+                                },
                             )
                         } else {
                             AsyncImage(

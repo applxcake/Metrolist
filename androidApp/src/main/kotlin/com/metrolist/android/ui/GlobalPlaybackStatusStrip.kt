@@ -1,11 +1,11 @@
 package com.metrolist.android.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -22,11 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import kotlinx.coroutines.delay
 
@@ -91,5 +91,5 @@ private fun GlobalPlaybackStatus.labelRes(): Int =
         GlobalPlaybackStatusKind.Recovering -> R.string.playback_status_recovering
         GlobalPlaybackStatusKind.Recovered -> R.string.playback_status_recovered
         GlobalPlaybackStatusKind.Connected -> R.string.playback_status_connected
-        GlobalPlaybackStatusKind.Failed -> R.string.playback_status_failed
+        GlobalPlaybackStatusKind.Failed -> R.string.error_playback_failed
     }

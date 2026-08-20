@@ -24,12 +24,10 @@
     <string name="last_week">Tuần trước</string>
     <string name="search">Tìm kiếm</string>
     <string name="filter_library">Thư viện</string>
-    <string name="filter_liked">Đã thích</string>
+    <string name="liked">Đã thích</string>
     <string name="filter_downloaded">Đã tải xuống</string>
     <string name="filter_all">Tất cả</string>
     <string name="filter_videos">Video</string>
-    <string name="filter_albums">Album</string>
-    <string name="filter_artists">Nghệ sĩ</string>
     <string name="filter_community_playlists">Danh sách phát cộng đồng</string>
     <string name="filter_featured_playlists">Danh sách phát nổi bật</string>
     <string name="other_versions">Các phiên bản khác</string>
@@ -38,7 +36,6 @@
     <string name="retry">Thử lại</string>
     <string name="shuffle">Trộn bài</string>
     <string name="reset">Cài lại</string>
-    <string name="radio">Đài phát</string>
     <string name="details">Chi tiết</string>
     <string name="edit">Chỉnh sửa</string>
     <string name="start_radio">Bắt đầu đài phát</string>
@@ -58,7 +55,7 @@
     <string name="search_online">Tìm kiếm trực tuyến</string>
     <string name="sort_by_create_date">Ngày thêm vào</string>
     <string name="sort_by_name">Tên</string>
-    <string name="sort_by_artist">Nghệ sĩ</string>
+    <string name="artist">Nghệ sĩ</string>
     <string name="sort_by_year">Năm</string>
     <string name="media_id">ID phương tiện</string>
     <string name="mime_type">Định dạng</string>
@@ -99,7 +96,6 @@
     <string name="undo">Hoàn tác</string>
     <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
     <string name="sleep_timer">Hẹn giờ ngủ</string>
-    <string name="error_no_internet">Không có kết nối mạng</string>
     <string name="error_unknown">Lỗi không xác định</string>
     <string name="action_like">Thích</string>
     <string name="repeat_mode_off">Tắt lặp lại</string>
@@ -167,5 +163,4 @@
     <string name="equalizer">Bộ chỉnh âm</string>
     <string name="widget_music_player">Trình phát nhạc</string>
     <string name="ai_deepl_formality_default">Mặc định</string>
-    <string name="most_played_songs">Bài hát được phát nhiều nhất</string>
 </resources>

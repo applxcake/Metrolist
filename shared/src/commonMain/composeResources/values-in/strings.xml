@@ -24,12 +24,10 @@
     <string name="last_week">Minggu lalu</string>
     <string name="search">Cari</string>
     <string name="filter_library">Pustaka</string>
-    <string name="filter_liked">Disukai</string>
+    <string name="liked">Disukai</string>
     <string name="filter_downloaded">Diunduh</string>
     <string name="filter_all">Semua</string>
     <string name="filter_videos">Video</string>
-    <string name="filter_albums">Album</string>
-    <string name="filter_artists">Artis</string>
     <string name="filter_community_playlists">Playlist komunitas</string>
     <string name="filter_featured_playlists">Playlist pilihan</string>
     <string name="other_versions">Versi lainnya</string>
@@ -38,7 +36,6 @@
     <string name="retry">Coba lagi</string>
     <string name="shuffle">Acak</string>
     <string name="reset">Atur ulang</string>
-    <string name="radio">Radio</string>
     <string name="details">Rincian</string>
     <string name="edit">Ubah</string>
     <string name="start_radio">Mulai radio</string>
@@ -58,7 +55,7 @@
     <string name="search_online">Cari online</string>
     <string name="sort_by_create_date">Tanggal ditambahkan</string>
     <string name="sort_by_name">Nama</string>
-    <string name="sort_by_artist">Artis</string>
+    <string name="artist">Artis</string>
     <string name="sort_by_year">Tahun</string>
     <string name="media_id">ID media</string>
     <string name="mime_type">Tipe MIME</string>
@@ -99,7 +96,6 @@
     <string name="undo">Batal</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="sleep_timer">Waktu tidur</string>
-    <string name="error_no_internet">Tidak ada koneksi jaringan</string>
     <string name="error_unknown">Terjadi kesalahan yang tidak diketahui</string>
     <string name="action_like">Suka</string>
     <string name="repeat_mode_off">Mode ulangi nonaktif</string>
@@ -167,5 +163,4 @@
     <string name="equalizer">Ekualiser</string>
     <string name="widget_music_player">Pemutar Musik</string>
     <string name="ai_deepl_formality_default">Bawaan</string>
-    <string name="most_played_songs">Lagu paling sering diputar</string>
 </resources>

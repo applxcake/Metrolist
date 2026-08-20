@@ -105,11 +105,11 @@ import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.artist_subscribers
-import com.metrolist.shared.generated.resources.library_filter_albums
-import com.metrolist.shared.generated.resources.library_filter_playlists
+import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.new_releases
-import com.metrolist.shared.generated.resources.settings_content_show_monthly_listeners
+import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.show_monthly_listeners
+import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -129,13 +129,13 @@ import org.jetbrains.compose.resources.stringResource
 private fun getArtistContentText(): ArtistContentText =
     ArtistContentText(
         subscribers = "subscribers",
-        monthlyListeners = stringResource(Res.string.settings_content_show_monthly_listeners),
+        monthlyListeners = stringResource(Res.string.show_monthly_listeners),
         monthlyAudience = "monthly audience",
         latestRelease = stringResource(Res.string.new_releases),
         topTracks = "Top tracks",
-        albums = stringResource(Res.string.library_filter_albums),
+        albums = stringResource(Res.string.albums),
         singles = "Singles",
-        playlists = stringResource(Res.string.library_filter_playlists),
+        playlists = stringResource(Res.string.playlists),
         similarArtists = "Similar artists",
         about = "About",
         shuffle = "Shuffle",
