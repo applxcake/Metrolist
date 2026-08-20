@@ -208,7 +208,7 @@ object PlayerState {
     private fun closeVideoViewer() {
         UiState.showVideoViewer = false
         UiState.showVideoFullscreen = false
-        // Video continues decoding in background as per user requirement
+        stopVideo()
     }
 
     private fun stopVideo() {

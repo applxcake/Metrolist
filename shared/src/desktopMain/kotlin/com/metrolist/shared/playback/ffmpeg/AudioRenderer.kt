@@ -66,24 +66,31 @@ actual class AudioRenderer actual constructor(
         }
     }
 
+    private var volumeBuffer = ByteArray(0)
+    private var volumeShortsIn = ShortArray(0)
+    private var volumeShortsOut = ShortArray(0)
+
     private fun applyVolume(
         data: ByteArray,
         volume: Float,
     ): ByteArray {
-        val originalBuffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        val originalShorts = originalBuffer.asShortBuffer()
-
-        val result = ByteArray(data.size)
-        val resultBuffer = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
-        val resultShorts = resultBuffer.asShortBuffer()
-
-        val limit = originalShorts.limit()
-        for (i in 0 until limit) {
-            val sample = originalShorts[i]
-            val scaled = (sample * volume).toInt()
-            val clamped = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            resultShorts.put(i, clamped.toShort())
+        val sampleCount = data.size / 2
+        if (volumeBuffer.size != data.size) {
+            volumeBuffer = ByteArray(data.size)
+            volumeShortsIn = ShortArray(sampleCount)
+            volumeShortsOut = ShortArray(sampleCount)
         }
+        val shortsIn = volumeShortsIn
+        val shortsOut = volumeShortsOut
+
+        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shortsIn, 0, sampleCount)
+        for (i in 0 until sampleCount) {
+            val sample = shortsIn[i]
+            val scaled = (sample * volume).toInt()
+            shortsOut[i] = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        val result = volumeBuffer
+        ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(shortsOut, 0, sampleCount)
         return result
     }
 

@@ -1,17 +1,17 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -31,7 +31,7 @@ actual class VideoPlayer actual constructor(
     private val onFrame: (ImageBitmap) -> Unit,
     private val onEnded: () -> Unit,
     private val onSeekLanded: ((Long) -> Unit)?,
-    private val onVideoSizeChanged: (Int, Int) -> Unit,
+    private val onVideoSizeChanged: (width: Int, height: Int) -> Unit,
     private val onRenderedFirstFrame: () -> Unit,
 ) {
     private var grabber: FFmpegFrameGrabber? = null
@@ -56,6 +56,21 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var volume = 1.0f
 
+    @Volatile
+    private var lastMasterClockMs = 0L
+
+    @Volatile
+    private var lastMasterClockNanos = 0L
+
+    @Volatile
+    private var lastReturnedClockMs = 0L
+
+    private fun resetMasterClock(initialMs: Long = 0L) {
+        lastMasterClockMs = initialMs
+        lastMasterClockNanos = System.nanoTime()
+        lastReturnedClockMs = initialMs
+    }
+
     private var decodeThread: Thread? = null
 
     private var targetWidth = 0
@@ -75,6 +90,9 @@ actual class VideoPlayer actual constructor(
     ): Boolean =
         prepare(positionProvider, null) {
             FFmpegFrameGrabber(url).apply {
+                options["hwaccel"] = "auto"
+                videoOptions["threads"] = "auto"
+                videoOptions["flags"] = "low_delay"
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     options["reconnect"] = "1"
                     options["reconnect_streamed"] = "1"
@@ -91,8 +109,8 @@ actual class VideoPlayer actual constructor(
                         ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
                         ?.let { options["headers"] = it }
 
-                    options["probesize"] = "2000000"
-                    options["analyzeduration"] = "2000000"
+                    options["probesize"] = "1000000"
+                    options["analyzeduration"] = "1000000"
                 }
             }
         }
@@ -118,6 +136,7 @@ actual class VideoPlayer actual constructor(
         close()
         seekableSource = source
         this.positionProvider = positionProvider
+        resetMasterClock(0L)
         val currentLoadJobId = System.nanoTime()
         loadJobId = currentLoadJobId
         return try {
@@ -185,10 +204,11 @@ actual class VideoPlayer actual constructor(
                         }
                         audioRenderer?.resetPosition(startMs)
                         discardAudioUntilMs = startMs
+                        resetMasterClock(startMs)
                     }
                     while (isRunning) {
                         if (isPaused && initialVideoFrameRendered) {
-                            Thread.sleep(10)
+                            Thread.sleep(50)
                             continue
                         }
                         val seekTarget = pendingSeekMs
@@ -205,9 +225,10 @@ actual class VideoPlayer actual constructor(
                             onSeekLanded?.invoke(landedMs)
                             audioRenderer?.resetPosition(landedMs)
                             discardAudioUntilMs = landedMs
+                            resetMasterClock(landedMs)
                             initialVideoFrameRendered = false
                         }
-                        val frame = g.grabFrame(audioRenderer != null, true, true, false, false)
+                        val frame = g.grabFrame(audioRenderer != null, true, false, false, false)
                         if (frame == null) {
                             break
                         }
@@ -217,7 +238,7 @@ actual class VideoPlayer actual constructor(
                                 if (!isPaused) writeAudio(frame)
                             }
 
-                            frame.image != null -> {
+                            frame.image != null || frame.type == Frame.Type.VIDEO -> {
                                 val force = isPaused || !initialVideoFrameRendered
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
@@ -240,7 +261,7 @@ actual class VideoPlayer actual constructor(
                     }
                 }
             }.apply {
-                priority = Thread.MAX_PRIORITY
+                priority = Thread.NORM_PRIORITY + 1
                 name = "VideoDecode-Thread"
                 isDaemon = true
                 start()
@@ -250,6 +271,9 @@ actual class VideoPlayer actual constructor(
     actual fun pause() {
         isPaused = true
         audioRenderer?.pause()
+        lastMasterClockMs = audioClock()
+        lastMasterClockNanos = System.nanoTime()
+        lastReturnedClockMs = lastMasterClockMs
     }
 
     actual fun resume() {
@@ -257,6 +281,7 @@ actual class VideoPlayer actual constructor(
             play(startPaused = false)
         } else {
             audioRenderer?.resume()
+            lastMasterClockNanos = System.nanoTime()
             isPaused = false
         }
     }
@@ -279,6 +304,7 @@ actual class VideoPlayer actual constructor(
     actual fun close() {
         isRunning = false
         isPaused = false
+        resetMasterClock(0L)
         val activeDecodeThread = decodeThread?.also { it.interrupt() }
         decodeThread = null
         val activeRenderer = audioRenderer
@@ -287,10 +313,17 @@ actual class VideoPlayer actual constructor(
         grabber = null
         val activeSource = seekableSource
         seekableSource = null
-        currentSkiaImage?.close()
-        currentSkiaImage = null
         pendingSeekMs = null
-        pixelBuffer = null
+        for (i in bitmapPool.indices) {
+            bitmapPool[i].reset()
+            pixelBuffers[i] = ByteArray(0)
+        }
+        audioPcmBuffer = null
+        audioByteBuffer = null
+        audioShortBuffer = null
+        cachedInfo = null
+        cachedW = 0
+        cachedH = 0
 
         try {
             activeDecodeThread?.join(300)
@@ -316,6 +349,10 @@ actual class VideoPlayer actual constructor(
         }
     }
 
+    private var audioPcmBuffer: ByteArray? = null
+    private var audioByteBuffer: ByteBuffer? = null
+    private var audioShortBuffer: ShortBuffer? = null
+
     private fun writeAudio(frame: Frame) {
         val frameMs = frame.timestamp / 1000
         val discardUntil = discardAudioUntilMs
@@ -328,24 +365,37 @@ actual class VideoPlayer actual constructor(
         val renderer = audioRenderer ?: return
         when (val buffer = samples[0]) {
             is ShortBuffer -> {
-                val byteArray = ByteArray(buffer.remaining() * 2)
-                ByteBuffer
-                    .wrap(byteArray)
-                    .order(ByteOrder.LITTLE_ENDIAN)
-                    .asShortBuffer()
-                    .put(buffer)
+                val neededBytes = buffer.remaining() * 2
+                var byteArray = audioPcmBuffer
+                if (byteArray == null || byteArray.size < neededBytes) {
+                    byteArray = ByteArray(neededBytes)
+                    audioPcmBuffer = byteArray
+                    val byteBuf = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
+                    audioByteBuffer = byteBuf
+                    audioShortBuffer = byteBuf.asShortBuffer()
+                }
+                buffer.position(0)
+                val targetShorts = audioShortBuffer
+                if (targetShorts != null) {
+                    targetShorts.position(0)
+                    targetShorts.put(buffer)
+                }
                 renderer.writePcmData(byteArray)
             }
 
             is ByteBuffer -> {
-                val byteArray = ByteArray(buffer.remaining())
-                buffer.get(byteArray)
+                val neededBytes = buffer.remaining()
+                var byteArray = audioPcmBuffer
+                if (byteArray == null || byteArray.size < neededBytes) {
+                    byteArray = ByteArray(neededBytes)
+                    audioPcmBuffer = byteArray
+                }
+                buffer.position(0)
+                buffer.get(byteArray, 0, neededBytes)
                 renderer.writePcmData(byteArray)
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 
@@ -365,21 +415,43 @@ actual class VideoPlayer actual constructor(
                 return false
             }
         }
-        val bitmap = toBitmap(frame)
-        if (bitmap == null) {
-            return false
-        }
+        val g = grabber ?: return false
+        g.processImage()
+        val bitmap = toBitmap(frame) ?: return false
         onFrame(bitmap)
         return true
     }
 
     private fun audioClock(): Long {
         val renderer = audioRenderer
-        return if (renderer != null) {
-            renderer.getPlayedPositionMs()
-        } else {
-            positionProvider()
+        val rawClock =
+            if (renderer != null) {
+                renderer.getPlayedPositionMs()
+            } else {
+                positionProvider()
+            }
+        val now = System.nanoTime()
+        if (isPaused) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+            lastReturnedClockMs = rawClock
+            return rawClock
         }
+        if (kotlin.math.abs(rawClock - lastMasterClockMs) > 500L) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+            lastReturnedClockMs = rawClock
+            return rawClock
+        }
+        if (rawClock != lastMasterClockMs) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+        }
+        val elapsedMs = ((now - lastMasterClockNanos) / 1_000_000L).coerceIn(0L, 150L)
+        val interpolated = rawClock + elapsedMs
+        val clock = if (interpolated >= lastReturnedClockMs) interpolated else lastReturnedClockMs
+        lastReturnedClockMs = clock
+        return clock
     }
 
     private fun waitForAudioClock(frameMs: Long): Boolean {
@@ -395,8 +467,22 @@ actual class VideoPlayer actual constructor(
         return isRunning
     }
 
-    private var currentSkiaImage: Image? = null
-    private var pixelBuffer: ByteArray? = null
+    private var bufferIndex = 0
+    private val bitmapPool = Array(3) { Bitmap() }
+    private val pixelBuffers = Array(3) { ByteArray(0) }
+
+    private var cachedInfo: ImageInfo? = null
+    private var cachedW = 0
+    private var cachedH = 0
+
+    private fun getOrCreateInfo(width: Int, height: Int): ImageInfo {
+        val existing = cachedInfo
+        if (existing != null && cachedW == width && cachedH == height) return existing
+        cachedW = width
+        cachedH = height
+        return ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+            .also { cachedInfo = it }
+    }
 
     private fun toBitmap(frame: Frame): ImageBitmap? {
         val buffer = frame.image?.get(0) as? ByteBuffer ?: return null
@@ -406,31 +492,29 @@ actual class VideoPlayer actual constructor(
         if (width <= 0 || height <= 0 || stride <= 0) return null
 
         val requiredPixelSize = stride * height
-        if (pixelBuffer?.size != requiredPixelSize) {
-            pixelBuffer = ByteArray(requiredPixelSize)
+        bufferIndex = (bufferIndex + 1) % 3
+        var pixels = pixelBuffers[bufferIndex]
+        if (pixels.size != requiredPixelSize) {
+            pixels = ByteArray(requiredPixelSize)
+            pixelBuffers[bufferIndex] = pixels
         }
-        val pixels = pixelBuffer!!
 
         buffer.position(0)
         val readBytes = buffer.remaining().coerceAtMost(requiredPixelSize)
         buffer.get(pixels, 0, readBytes)
 
-        val newImage =
-            Image.makeRaster(
-                ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB),
-                pixels,
-                stride,
-            )
-        val composeBitmap = newImage.toComposeImageBitmap()
-        currentSkiaImage?.close()
-        currentSkiaImage = newImage
-        return composeBitmap
+        val bitmap = bitmapPool[bufferIndex]
+        bitmap.reset()
+        val info = getOrCreateInfo(width, height)
+        bitmap.installPixels(info, pixels, stride)
+        bitmap.setImmutable()
+        return bitmap.asComposeImageBitmap()
     }
 
     private companion object {
-        const val MAX_DECODE_HEIGHT = 1080
-        const val SYNC_AHEAD_ALLOWANCE_MS = 1L
-        const val DROP_THRESHOLD_MS = 150L
+        const val MAX_DECODE_HEIGHT = 2160
+        const val SYNC_AHEAD_ALLOWANCE_MS = 2L
+        const val DROP_THRESHOLD_MS = 60L
         const val MAX_WAIT_MS = 5_000L
         const val INITIAL_SEEK_MIN_MS = 1_000L
         const val INITIAL_SEEK_LEAD_MS = 0L

@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -17,23 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import com.metrolist.shared.ui.icons.MovieIcon
-import kotlin.math.roundToInt
 
 /**
  * Compact picture-in-picture style player pinned to the bottom-right corner.
@@ -89,32 +81,14 @@ private fun VideoOnlyCard(colorScheme: androidx.compose.material3.ColorScheme) {
 
 @Composable
 private fun VideoPreview(modifier: Modifier = Modifier) {
-    val frame = PlayerState.videoFrame
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        if (frame != null) {
-            Canvas(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val srcW = frame.width.toFloat()
-                val srcH = frame.height.toFloat()
-                if (srcW > 0f && srcH > 0f) {
-                    val scale = maxOf(size.width / srcW, size.height / srcH)
-                    val dstW = (srcW * scale).roundToInt()
-                    val dstH = (srcH * scale).roundToInt()
-                    val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                    val offsetY = ((size.height - dstH) / 2f).roundToInt()
-
-                    drawImage(
-                        image = frame,
-                        dstOffset = IntOffset(offsetX, offsetY),
-                        dstSize = IntSize(dstW, dstH),
-                    )
-                }
-            }
-        }
+        VideoRenderer(
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
 
         if (PlayerState.isVideoResolving) {
             CircularProgressIndicator(

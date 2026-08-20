@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -66,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.LyricsState
@@ -89,7 +87,6 @@ import kotlinx.coroutines.delay
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
-import kotlin.math.roundToInt
 
 @Composable
 fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
@@ -329,11 +326,12 @@ private fun VideoPlayerArea(
     }
 
     LaunchedEffect(isControlsVisible, PlayerState.isPlaying, isDraggingSeekbar) {
+        if (!isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar) return@LaunchedEffect
         while (true) {
             delay(250)
-            val elapsed = System.currentTimeMillis() - lastActivityTime
-            if (elapsed >= 2500L && PlayerState.isPlaying && !isDraggingSeekbar && isControlsVisible) {
+            if (System.currentTimeMillis() - lastActivityTime >= 2500L) {
                 isControlsVisible = false
+                break
             }
         }
     }
@@ -380,34 +378,13 @@ private fun VideoPlayerArea(
                 },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val frame = PlayerState.videoFrame
-            if (frame != null) {
-                Canvas(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clickable {
-                                resetInactivity()
-                                PlayerState.togglePlay()
-                            },
-                ) {
-                    val srcW = frame.width.toFloat()
-                    val srcH = frame.height.toFloat()
-                    if (srcW > 0f && srcH > 0f) {
-                        val scale = minOf(size.width / srcW, size.height / srcH)
-                        val dstW = (srcW * scale).roundToInt()
-                        val dstH = (srcH * scale).roundToInt()
-                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
-
-                        drawImage(
-                            image = frame,
-                            dstOffset = IntOffset(offsetX, offsetY),
-                            dstSize = IntSize(dstW, dstH),
-                        )
-                    }
-                }
-            }
+            VideoFullscreenDisplay(
+                onTogglePlay = {
+                    resetInactivity()
+                    PlayerState.togglePlay()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
 
             if (PlayerState.isVideoResolving) {
                 CircularProgressIndicator(
@@ -720,4 +697,15 @@ private fun FullscreenVideoControls(
             }
         }
     }
+}
+
+@Composable
+private fun VideoFullscreenDisplay(
+    onTogglePlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    VideoRenderer(
+        modifier = modifier.clickable { onTogglePlay() },
+        contentScale = ContentScale.Fit,
+    )
 }

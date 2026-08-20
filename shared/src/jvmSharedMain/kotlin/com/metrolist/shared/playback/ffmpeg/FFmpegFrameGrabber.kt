@@ -877,7 +877,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
     }
 
-    private fun processImage() {
+    fun processImage() {
         frame!!.imageWidth = if (super.imageWidth > 0) super.imageWidth else video_c!!.width()
         frame!!.imageHeight = if (super.imageHeight > 0) super.imageHeight else video_c!!.height()
         frame!!.imageDepth = Frame.DEPTH_UBYTE

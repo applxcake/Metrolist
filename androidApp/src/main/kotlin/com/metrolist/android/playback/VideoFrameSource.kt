@@ -32,6 +32,21 @@ class VideoFrameSource(
     @Volatile
     private var pendingSeekMs: Long? = null
 
+    @Volatile
+    private var lastMasterClockMs = 0L
+
+    @Volatile
+    private var lastMasterClockNanos = 0L
+
+    @Volatile
+    private var lastReturnedClockMs = 0L
+
+    private fun resetMasterClock(initialMs: Long = 0L) {
+        lastMasterClockMs = initialMs
+        lastMasterClockNanos = System.nanoTime()
+        lastReturnedClockMs = initialMs
+    }
+
     private var decodeThread: Thread? = null
 
     private var targetWidth = 0
@@ -45,6 +60,7 @@ class VideoFrameSource(
         headers: Map<String, String> = emptyMap(),
     ): Boolean {
         close()
+        resetMasterClock(0L)
         val currentLoadJobId = System.nanoTime()
         loadJobId = currentLoadJobId
         return try {
@@ -114,6 +130,7 @@ class VideoFrameSource(
                                 Log.w(TAG, "video initial seek failed: ${e.message}")
                             }
                         }
+                        resetMasterClock(startMs)
                     }
                     while (isRunning) {
                         if (isPaused && initialFrameRendered) {
@@ -128,6 +145,7 @@ class VideoFrameSource(
                             } catch (e: Exception) {
                                 Log.w(TAG, "video seek failed: ${e.message}")
                             }
+                            resetMasterClock(seekTarget)
                             initialFrameRendered = false
                         }
                         val frame = g.grabFrame(false, true, true, false, false) ?: break
@@ -154,12 +172,16 @@ class VideoFrameSource(
 
     fun pause() {
         isPaused = true
+        lastMasterClockMs = clock()
+        lastMasterClockNanos = System.nanoTime()
+        lastReturnedClockMs = lastMasterClockMs
     }
 
     fun resume() {
         if (decodeThread?.isAlive != true) {
             play(startPaused = false)
         } else {
+            lastMasterClockNanos = System.nanoTime()
             isPaused = false
         }
     }
@@ -175,6 +197,7 @@ class VideoFrameSource(
     fun close() {
         isRunning = false
         isPaused = false
+        resetMasterClock(0L)
         val activeDecodeThread = decodeThread?.also { it.interrupt() }
         decodeThread = null
         val activeGrabber = grabber
@@ -199,13 +222,39 @@ class VideoFrameSource(
         }
     }
 
+    private fun clock(): Long {
+        val rawClock = positionProvider()
+        val now = System.nanoTime()
+        if (isPaused) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+            lastReturnedClockMs = rawClock
+            return rawClock
+        }
+        if (kotlin.math.abs(rawClock - lastMasterClockMs) > 500L) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+            lastReturnedClockMs = rawClock
+            return rawClock
+        }
+        if (rawClock != lastMasterClockMs) {
+            lastMasterClockMs = rawClock
+            lastMasterClockNanos = now
+        }
+        val elapsedMs = ((now - lastMasterClockNanos) / 1_000_000L).coerceIn(0L, 150L)
+        val interpolated = rawClock + elapsedMs
+        val currentClock = if (interpolated >= lastReturnedClockMs) interpolated else lastReturnedClockMs
+        lastReturnedClockMs = currentClock
+        return currentClock
+    }
+
     private fun renderVideo(
         frame: Frame,
         forceRender: Boolean = false,
         isInitialFrame: Boolean = false,
     ): Boolean {
         val frameMs = frame.timestamp / 1000
-        val clock = positionProvider()
+        val clock = clock()
         if (!forceRender) {
             if (clock < frameMs - SYNC_AHEAD_ALLOWANCE_MS) {
                 if (!waitForClock(frameMs)) return false
@@ -222,7 +271,7 @@ class VideoFrameSource(
     private fun waitForClock(frameMs: Long): Boolean {
         while (isRunning && !isPaused) {
             if (pendingSeekMs != null) return false
-            val clock = positionProvider()
+            val clock = clock()
             val remainingMs = frameMs - clock
             if (remainingMs <= 0) return true
             if (remainingMs > MAX_WAIT_MS) return true
@@ -236,7 +285,7 @@ class VideoFrameSource(
         const val TAG = "FFmpegPlayer"
         const val MAX_DECODE_HEIGHT = 720
         const val SYNC_AHEAD_ALLOWANCE_MS = 1L
-        const val DROP_THRESHOLD_MS = 150L
+        const val DROP_THRESHOLD_MS = 60L
         const val MAX_WAIT_MS = 5_000L
         const val INITIAL_SEEK_MIN_MS = 1_000L
         const val INITIAL_SEEK_LEAD_MS = 0L
