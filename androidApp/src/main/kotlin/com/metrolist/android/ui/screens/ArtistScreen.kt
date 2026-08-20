@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -50,6 +51,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -64,12 +66,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -323,7 +327,11 @@ fun ArtistScreen(
                             showArtistHeader = false,
                             header = {
                                 Column {
-                                    ArtistBanner(artistInfo)
+                                    ArtistBanner(
+                                        info = artistInfo,
+                                        lazyListState = lazyListState,
+                                        pullToRefreshState = pullToRefreshState,
+                                    )
                                     Surface(
                                         modifier =
                                             Modifier
@@ -443,17 +451,40 @@ fun ArtistScreen(
 }
 
 @Composable
-private fun ArtistBanner(info: ArtistItem?) {
+private fun ArtistBanner(
+    info: ArtistItem?,
+    lazyListState: LazyListState,
+    pullToRefreshState: PullToRefreshState? = null,
+) {
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(380.dp),
+                .height(380.dp)
+                .clipToBounds(),
     ) {
         AsyncImage(
             url = (info?.banner ?: info?.thumbnail)?.resize() ?: "",
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scrollOffset =
+                            if (lazyListState.firstVisibleItemIndex == 0) {
+                                lazyListState.firstVisibleItemScrollOffset.toFloat()
+                            } else {
+                                0f
+                            }
+                        translationY = scrollOffset * 0.65f
+
+                        val pullFraction = pullToRefreshState?.distanceFraction ?: 0f
+                        if (pullFraction > 0f) {
+                            val scale = 1f + (pullFraction * 0.15f).coerceAtMost(0.3f)
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    },
             contentScale = ContentScale.Crop,
         )
         Box(
