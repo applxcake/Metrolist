@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">Domů</string>
@@ -40,6 +40,7 @@
     <string name="retry">Zkusit znovu</string>
     <string name="shuffle">Náhodně</string>
     <string name="reset">Resetovat</string>
+    <string name="radio">Rádio</string>
     <string name="details">Podrobnosti</string>
     <string name="edit">Upravit</string>
     <string name="start_radio">Spustit rádio</string>
@@ -178,4 +179,5 @@
     <string name="equalizer">Ekvalizér</string>
     <string name="widget_music_player">Hudební přehrávač</string>
     <string name="ai_deepl_formality_default">Výchozí</string>
+    <string name="most_played_songs">Nejčastěji přehrávané skladby</string>
 </resources>

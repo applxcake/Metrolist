@@ -34,8 +34,8 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
-import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.model.PlaylistItem
@@ -80,13 +80,14 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         PlaylistContent(
             playlist = playlistInfo,
             songs = displayedSongs,
-            text = PlaylistContentText(
-                play = "Play",
-                shuffle = "Shuffle",
-                songs = "Songs",
-                suggestions = "Suggestions",
-                unknownTrack = "Unknown Track"
-            ),
+            text =
+                PlaylistContentText(
+                    play = "Play",
+                    shuffle = "Shuffle",
+                    songs = "Songs",
+                    suggestions = "Suggestions",
+                    unknownTrack = "Unknown Track",
+                ),
             onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
             onShuffle = {
                 if (songs.isNotEmpty()) {
@@ -111,13 +112,14 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onArtistClick = { /* TODO */ },
             orderControls = {
                 PlaylistOrderControls(
-                    text = PlaylistOrderControlsText(
-                        sortLabels = PlaylistSongSort.entries.associateWith { it.label },
-                        sortOptions = "Sort options",
-                        ascending = "Direction: Ascending",
-                        descending = "Direction: Descending",
-                        reorder = "Reorder",
-                    ),
+                    text =
+                        PlaylistOrderControlsText(
+                            sortLabels = PlaylistSongSort.entries.associateWith { it.label },
+                            sortOptions = "Sort options",
+                            ascending = "Direction: Ascending",
+                            descending = "Direction: Descending",
+                            reorder = "Reorder",
+                        ),
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
@@ -139,10 +141,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             selectionControls = {
                 if (selectionMode) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp, vertical = 4.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -153,7 +156,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         // ... more selection buttons
                     }
                 }
-            }
+            },
         )
 
         // FAB and Menu logic...

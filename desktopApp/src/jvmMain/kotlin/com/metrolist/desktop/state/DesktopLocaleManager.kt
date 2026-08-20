@@ -121,7 +121,7 @@ object DesktopLocaleManager {
                 }
 
                 child.name.startsWith("values-") -> {
-                    val tag = child.name.removePrefix("values-")
+                    val tag = languageTagFromValuesDirectory(child.name)
                     if (tag.isNotBlank()) langs.add(tag)
                     return@forEach
                 }
@@ -145,7 +145,7 @@ object DesktopLocaleManager {
             if (!seenDirs.add(valuesDir)) continue
             if (valuesDir == "values-xml") continue
             if (valuesDir != "values") {
-                val tag = valuesDir.removePrefix("values-")
+                val tag = languageTagFromValuesDirectory(valuesDir)
                 if (tag.isNotBlank()) langs.add(tag)
             }
         }
@@ -159,5 +159,16 @@ object DesktopLocaleManager {
     private fun valuesDirectory(entryPath: String): String? {
         val segments = entryPath.split('/')
         return segments.firstOrNull { it == "values" || it.startsWith("values-") }
+    }
+
+    internal fun languageTagFromValuesDirectory(valuesDirectory: String): String {
+        val qualifier = valuesDirectory.removePrefix("values-")
+        val languageTag =
+            if (qualifier.startsWith("b+")) {
+                qualifier.removePrefix("b+").replace('+', '-')
+            } else {
+                qualifier.replace(Regex("-r(?=[A-Z]{2}(?:$|-))"), "-")
+            }
+        return Locale.forLanguageTag(languageTag).toLanguageTag()
     }
 }

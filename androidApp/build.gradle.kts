@@ -83,7 +83,7 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
-            
+
             ndk {
                 abiFilters.clear()
                 abiFilters.add("arm64-v8a")
@@ -92,7 +92,7 @@ android {
         debug {
             // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
-            
+
             ndk {
                 abiFilters.clear()
                 abiFilters.add("arm64-v8a")
@@ -109,6 +109,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main").res.directories.add(rootProject.file("shared/src/commonMain/composeResources").absolutePath)
     }
 
     dynamicFeatures += ":romanizer"

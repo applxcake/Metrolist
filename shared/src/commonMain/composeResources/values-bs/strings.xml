@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">Početna</string>
@@ -40,6 +40,7 @@
     <string name="retry">Probaj ponovo</string>
     <string name="shuffle">Izmješaj</string>
     <string name="reset">Ponovo pokreni</string>
+    <string name="radio">Radio</string>
     <string name="details">Detalji</string>
     <string name="edit">Uredi</string>
     <string name="start_radio">Pokrenite radio</string>
@@ -178,4 +179,5 @@
     <string name="equalizer">Ekvalizator</string>
     <string name="widget_music_player">Muzički Plejer</string>
     <string name="ai_deepl_formality_default">Zadano</string>
+    <string name="most_played_songs">Najslušanije pjesme</string>
 </resources>

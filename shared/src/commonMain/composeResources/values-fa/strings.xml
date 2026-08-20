@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">خانه</string>
@@ -39,6 +39,7 @@
     <string name="retry">تلاش‌ مجدد</string>
     <string name="shuffle">مخلوط</string>
     <string name="reset">بازنشانی</string>
+    <string name="radio">رادیو</string>
     <string name="details">جزئیات</string>
     <string name="edit">ویرایش</string>
     <string name="start_radio">شروع رادیو</string>
@@ -153,4 +154,5 @@
     <string name="playlist_name">نام فهرست‌پخش</string>
     <string name="equalizer">میزان‌گر</string>
     <string name="widget_music_player">پخش‌کننده‌ی موسیقی</string>
+    <string name="most_played_songs">بیشترین ترانه‌های پخش‌شده</string>
 </resources>

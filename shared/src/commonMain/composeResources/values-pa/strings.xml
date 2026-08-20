@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">ਘਰ</string>
@@ -39,6 +39,7 @@
     <string name="retry">ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ</string>
     <string name="shuffle">ਸ਼ਫਲ ਕਰੋ</string>
     <string name="reset">ਰੀਸੈੱਟ ਕਰੋ</string>
+    <string name="radio">ਰੇਡੀਓ</string>
     <string name="details">ਵੇਰਵੇ</string>
     <string name="edit">ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="start_radio">ਰੇਡੀਓ ਸ਼ੁਰੂ ਕਰੋ</string>
@@ -151,4 +152,5 @@
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>
     <string name="equalizer">ਈਕੋਲਾਈਜ਼ਰ</string>
     <string name="widget_music_player">ਸੰਗੀਤ ਪਲੇਅਰ</string>
+    <string name="most_played_songs">ਵੱਧ ਸੁਣੇ ਗਏ ਗੀਤ</string>
 </resources>

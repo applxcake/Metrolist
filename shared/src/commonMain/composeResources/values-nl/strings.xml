@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">Thuis</string>
@@ -39,6 +39,7 @@
     <string name="retry">Opnieuw</string>
     <string name="shuffle">Schuifelen</string>
     <string name="reset">Resetten</string>
+    <string name="radio">Radio</string>
     <string name="details">Details</string>
     <string name="edit">Bewerken</string>
     <string name="start_radio">Radio starten</string>
@@ -172,4 +173,5 @@
     <string name="equalizer">Egalisator</string>
     <string name="widget_music_player">Muziekspeler</string>
     <string name="ai_deepl_formality_default">Standaard</string>
+    <string name="most_played_songs">Meest afgespeelde nummers</string>
 </resources>

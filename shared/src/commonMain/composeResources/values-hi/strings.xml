@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">मुख्य स्थान</string>
@@ -39,6 +39,7 @@
     <string name="retry">पुनः करें</string>
     <string name="shuffle">फेंटें</string>
     <string name="reset">रीसेट करें</string>
+    <string name="radio">आकाशवाणी</string>
     <string name="details">विवरण</string>
     <string name="edit">बदलाव</string>
     <string name="start_radio">आकाशवाणी आरंभ करें</string>
@@ -129,4 +130,5 @@
     <string name="scrobble_login_failed">लॉगिन असफल रहा</string>
     <string name="widget_music_player">संगीत प्लेयर</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>
+    <string name="most_played_songs">अधिकतम सुने गए गाने</string>
 </resources>

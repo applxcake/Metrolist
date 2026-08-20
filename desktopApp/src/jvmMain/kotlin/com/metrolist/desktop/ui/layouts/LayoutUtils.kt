@@ -266,8 +266,10 @@ object LayoutUtils {
         } ?: BrowseState.clear()
         PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
         entry.artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) } ?: run { ArtistState.selectedArtistId = null }
-        entry.playlistId?.let { PlaylistAlbumState.fetchPlaylistData(it, addToHistory = false) } ?: run { PlaylistAlbumState.selectedPlaylistId = null }
-        entry.albumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) } ?: run { PlaylistAlbumState.selectedAlbumId = null }
+        entry.playlistId?.let { PlaylistAlbumState.fetchPlaylistData(it, addToHistory = false) }
+            ?: run { PlaylistAlbumState.selectedPlaylistId = null }
+        entry.albumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
+            ?: run { PlaylistAlbumState.selectedAlbumId = null }
         entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
         // Restore sidebar/nav tab for pure tab-destination entries.
         entry.mainTabIndex?.let { idx ->

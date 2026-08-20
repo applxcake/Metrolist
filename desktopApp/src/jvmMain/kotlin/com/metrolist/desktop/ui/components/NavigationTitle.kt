@@ -29,9 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.next
-import com.metrolist.desktop.generated.resources.previous
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

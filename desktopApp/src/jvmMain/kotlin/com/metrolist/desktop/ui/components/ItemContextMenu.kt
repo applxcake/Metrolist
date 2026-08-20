@@ -75,9 +75,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.ctx_pin_speed_dial
-import com.metrolist.desktop.generated.resources.ctx_unpin_speed_dial
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
@@ -89,6 +86,9 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.ctx_pin_speed_dial
+import com.metrolist.shared.generated.resources.ctx_unpin_speed_dial
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem

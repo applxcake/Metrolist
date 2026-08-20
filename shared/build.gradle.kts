@@ -45,6 +45,7 @@ kotlin {
                 api(libs.material)
                 api(libs.material3)
                 api(libs.material3.adaptive)
+                api(libs.components.resources)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.websockets)
@@ -175,6 +176,11 @@ kotlin {
             }
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.metrolist.shared.generated.resources"
+    publicResClass = true
 }
 
 val localPropertiesFile = rootProject.file("local.properties")

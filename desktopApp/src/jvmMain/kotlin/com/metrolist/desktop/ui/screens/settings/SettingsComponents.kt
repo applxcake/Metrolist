@@ -69,10 +69,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_collapse
-import com.metrolist.desktop.generated.resources.cd_expand
 import com.metrolist.desktop.state.LanguageCodeToName
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_collapse
+import com.metrolist.shared.generated.resources.cd_expand
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle

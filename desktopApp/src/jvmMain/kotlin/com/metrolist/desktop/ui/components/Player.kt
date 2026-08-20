@@ -106,8 +106,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_more
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
@@ -116,6 +114,8 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong

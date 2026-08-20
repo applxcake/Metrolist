@@ -99,9 +99,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_account_menu
-import com.metrolist.desktop.generated.resources.cd_devtools
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.BrowseState
@@ -118,6 +115,9 @@ import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_account_menu
+import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings

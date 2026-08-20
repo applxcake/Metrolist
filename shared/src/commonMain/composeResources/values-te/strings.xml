@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">ఇల్లు</string>
@@ -39,6 +39,7 @@
     <string name="retry">మళ్ళీ ప్రయత్నించండి</string>
     <string name="shuffle">కలాపటం</string>
     <string name="reset">తిరిగి మొదటికి</string>
+    <string name="radio">ఆకాశవాణి</string>
     <string name="details">వివరాలు</string>
     <string name="edit">సవరించు</string>
     <string name="start_radio">ఆకాశవాణి నీ మొదళ్ళు పెట్టండి</string>
@@ -172,4 +173,5 @@
     <string name="equalizer">సమానంగా</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>
     <string name="ai_deepl_formality_default">మముల్గా</string>
+    <string name="most_played_songs">ఎక్కువగా వినిన పాటలు</string>
 </resources>

@@ -25,23 +25,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.action_cancel
-import com.metrolist.desktop.generated.resources.action_close
-import com.metrolist.desktop.generated.resources.spotify_login_button
-import com.metrolist.desktop.generated.resources.spotify_login_failed
-import com.metrolist.desktop.generated.resources.spotify_login_open
-import com.metrolist.desktop.generated.resources.spotify_login_ready
-import com.metrolist.desktop.generated.resources.spotify_login_sign_in
-import com.metrolist.desktop.generated.resources.spotify_login_title
-import com.metrolist.desktop.generated.resources.spotify_login_unavailable
-import com.metrolist.desktop.generated.resources.spotify_login_waiting
-import com.metrolist.desktop.generated.resources.spotify_session_read_failed
-import com.metrolist.desktop.generated.resources.spotify_session_sign_in
-import com.metrolist.desktop.generated.resources.spotify_webview_not_writable
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareSpotifyWebViewDataDirectory
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cancel
+import com.metrolist.shared.generated.resources.action_close
+import com.metrolist.shared.generated.resources.spotify_login_button
+import com.metrolist.shared.generated.resources.spotify_login_failed_message
+import com.metrolist.shared.generated.resources.spotify_login_open
+import com.metrolist.shared.generated.resources.spotify_login_ready
+import com.metrolist.shared.generated.resources.spotify_login_sign_in
+import com.metrolist.shared.generated.resources.spotify_login_title
+import com.metrolist.shared.generated.resources.spotify_login_unavailable
+import com.metrolist.shared.generated.resources.spotify_login_waiting
+import com.metrolist.shared.generated.resources.spotify_session_read_failed
+import com.metrolist.shared.generated.resources.spotify_session_sign_in
+import com.metrolist.shared.generated.resources.spotify_webview_not_writable
 import com.metrolist.shared.spotifyimport.spotifySessionCookie
 import com.metrolist.shared.utils.OsUtil
 import io.github.kdroidfilter.webview.web.LoadingState
@@ -175,7 +175,7 @@ private fun SpotifyWindowsHelperContent(
     var status by remember { mutableStateOf<String?>(null) }
     var isRunning by remember { mutableStateOf(false) }
     val loginWaiting = stringResource(Res.string.spotify_login_waiting)
-    val loginFailed = stringResource(Res.string.spotify_login_failed)
+    val loginFailed = stringResource(Res.string.spotify_login_failed_message)
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),

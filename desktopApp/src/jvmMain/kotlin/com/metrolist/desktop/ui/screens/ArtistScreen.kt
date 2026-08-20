@@ -92,12 +92,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.artist_subscribers
-import com.metrolist.desktop.generated.resources.library_filter_albums
-import com.metrolist.desktop.generated.resources.library_filter_playlists
-import com.metrolist.desktop.generated.resources.new_releases
-import com.metrolist.desktop.generated.resources.settings_content_show_monthly_listeners
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.HomeState
@@ -110,6 +104,12 @@ import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist_subscribers
+import com.metrolist.shared.generated.resources.library_filter_albums
+import com.metrolist.shared.generated.resources.library_filter_playlists
+import com.metrolist.shared.generated.resources.new_releases
+import com.metrolist.shared.generated.resources.settings_content_show_monthly_listeners
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -834,4 +834,3 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
         }
     }
 }
-

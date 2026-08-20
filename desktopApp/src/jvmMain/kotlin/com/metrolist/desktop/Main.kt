@@ -76,13 +76,6 @@ import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.di.composeStateModule
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.action_log_in
-import com.metrolist.desktop.generated.resources.action_not_now
-import com.metrolist.desktop.generated.resources.action_ok
-import com.metrolist.desktop.generated.resources.playback_error
-import com.metrolist.desktop.generated.resources.youtube_signed_out_message
-import com.metrolist.desktop.generated.resources.youtube_signed_out_title
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
@@ -128,6 +121,13 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_log_in
+import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.action_ok
+import com.metrolist.shared.generated.resources.playback_error
+import com.metrolist.shared.generated.resources.youtube_signed_out_message
+import com.metrolist.shared.generated.resources.youtube_signed_out_title
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings

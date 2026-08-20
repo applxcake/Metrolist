@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 42306e421475bcf150a4099b248f20aadfb61e24 -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="home">ホーム</string>
@@ -38,6 +38,7 @@
     <string name="retry">再試行</string>
     <string name="shuffle">シャッフル再生</string>
     <string name="reset">リセット</string>
+    <string name="radio">ラジオ</string>
     <string name="details">詳細</string>
     <string name="edit">編集</string>
     <string name="start_radio">ラジオを再生</string>
@@ -166,4 +167,5 @@
     <string name="equalizer">イコライザー</string>
     <string name="widget_music_player">音楽プレーヤー</string>
     <string name="ai_deepl_formality_default">標準</string>
+    <string name="most_played_songs">最も聴いた曲</string>
 </resources>

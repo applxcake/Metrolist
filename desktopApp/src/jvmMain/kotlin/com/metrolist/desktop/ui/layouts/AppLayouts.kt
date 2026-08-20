@@ -209,7 +209,8 @@ fun WindowScope.ExpressLayout(
 
     LaunchedEffect(Unit) {
         if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
-            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
         }
     }
 
@@ -300,7 +301,8 @@ private fun WindowScope.SidebarPriorityLayout(
 
     LaunchedEffect(Unit) {
         if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
-            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
         }
     }
 
@@ -483,7 +485,8 @@ private fun WindowScope.TopBarPlayerLayout(
 
     LaunchedEffect(Unit) {
         if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
-            com.metrolist.shared.state.NavigationState.navigateTo(mainTabIndex = currentNavIndex)
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
         }
     }
 
