@@ -206,6 +206,8 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var plane_ptr: PointerPointer<Pointer>? = null
     private var plane_ptr2: PointerPointer<Pointer>? = null
     private var hardware_picture: AVFrame? = null
+    private var custom_target_picture: AVFrame? = null
+    private var custom_target_ptr: CustomAddressPointer? = null
     private var pkt: AVPacket? = null
     private var img_convert_ctx: SwsContext? = null
     private var samples_convert_ctx: SwrContext? = null
@@ -284,6 +286,10 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         hardware_picture?.let { av_frame_free(it) }
         hardware_picture = null
+
+        custom_target_picture?.let { av_frame_free(it) }
+        custom_target_picture = null
+        custom_target_ptr = null
 
         video_c?.let { avcodec_free_context(it) }
         video_c = null
@@ -953,6 +959,81 @@ class FFmpegFrameGrabber : FrameGrabber {
         frame!!.imageChannels = frame!!.imageStride / frame!!.imageWidth
     }
 
+    /**
+     * Converts/scales the current decoded frame directly into a native memory destination pointer [dstAddress]
+     * with the specified [dstStride] (e.g. directly into a Skia Bitmap's raster buffer address),
+     * completely eliminating intermediate buffer allocation and copying.
+     */
+    fun processImageToAddress(
+        dstAddress: Long,
+        dstStride: Int,
+    ): Boolean {
+        if (dstAddress == 0L || dstStride <= 0) return false
+        val targetW = if (super.imageWidth > 0) super.imageWidth else video_c?.width() ?: return false
+        val targetH = if (super.imageHeight > 0) super.imageHeight else video_c?.height() ?: return false
+        val pic = picture ?: return false
+
+        val isHardwareFrame =
+            (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
+                pic.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
+                pic.format() == AV_PIX_FMT_D3D11 ||
+                pic.format() == AV_PIX_FMT_VAAPI ||
+                pic.format() == AV_PIX_FMT_CUDA
+
+        val sourceFrame =
+            if (isHardwareFrame) {
+                if (hardware_picture == null) hardware_picture = av_frame_alloc()
+                av_hwframe_transfer_data(hardware_picture, pic, 0)
+                av_frame_copy_props(hardware_picture, pic)
+                hardware_picture!!
+            } else {
+                pic
+            }
+
+        img_convert_ctx =
+            sws_getCachedContext(
+                img_convert_ctx,
+                sourceFrame.width(),
+                sourceFrame.height(),
+                sourceFrame.format(),
+                targetW,
+                targetH,
+                pixelFormat,
+                if (imageScalingFlags != 0) imageScalingFlags else SWS_FAST_BILINEAR,
+                null,
+                null,
+                null as DoublePointer?,
+            ) ?: return false
+
+        if (custom_target_picture == null) {
+            custom_target_picture = av_frame_alloc()
+        }
+        val targetFrame = custom_target_picture ?: return false
+        targetFrame.format(pixelFormat)
+        targetFrame.width(targetW)
+        targetFrame.height(targetH)
+
+        if (custom_target_ptr == null) {
+            custom_target_ptr = CustomAddressPointer()
+        }
+        custom_target_ptr!!.setDirectAddress(dstAddress, (dstStride * targetH).toLong())
+
+        targetFrame.data(0, custom_target_ptr)
+        targetFrame.linesize(0, dstStride)
+
+        val scaledHeight =
+            sws_scale(
+                img_convert_ctx,
+                PointerPointer<Pointer>(sourceFrame),
+                sourceFrame.linesize(),
+                0,
+                sourceFrame.height(),
+                PointerPointer<Pointer>(targetFrame),
+                targetFrame.linesize(),
+            )
+        return scaledHeight > 0
+    }
+
     private fun processSamples() {
         val sample_format = samples_frame!!.format()
         val planes = if (av_sample_fmt_is_planar(sample_format) != 0) samples_frame!!.ch_layout().nb_channels() else 1
@@ -1382,5 +1463,17 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
             frameGrabbed = true
         }
+    }
+}
+
+internal class CustomAddressPointer : BytePointer() {
+    fun setDirectAddress(
+        addr: Long,
+        size: Long,
+    ) {
+        this.address = addr
+        this.capacity = size
+        this.limit = size
+        this.position = 0
     }
 }

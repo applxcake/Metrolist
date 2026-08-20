@@ -53,13 +53,12 @@ actual class AudioRenderer actual constructor(
         isPlaying = true
     }
 
-    fun setPreferredDevice(device: AudioDeviceInfo?): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+    fun setPreferredDevice(device: AudioDeviceInfo?): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             audioTrack.setPreferredDevice(device)
         } else {
             false
         }
-    }
 
     actual fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return

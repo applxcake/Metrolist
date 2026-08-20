@@ -166,6 +166,7 @@ actual class VideoPlayer actual constructor(
             g.imageWidth = targetWidth
             g.imageHeight = targetHeight
             grabber = g
+            prepareBitmapPool(targetWidth, targetHeight)
             onVideoSizeChanged(targetWidth, targetHeight)
             true
         } catch (e: Exception) {
@@ -316,14 +317,15 @@ actual class VideoPlayer actual constructor(
         pendingSeekMs = null
         for (i in bitmapPool.indices) {
             bitmapPool[i].reset()
-            pixelBuffers[i] = ByteArray(0)
+            bitmapAddresses[i] = 0L
+            imageBitmaps[i] = null
         }
         audioPcmBuffer = null
         audioByteBuffer = null
         audioShortBuffer = null
-        cachedInfo = null
         cachedW = 0
         cachedH = 0
+        currentStride = 0
 
         try {
             activeDecodeThread?.join(300)
@@ -416,9 +418,25 @@ actual class VideoPlayer actual constructor(
             }
         }
         val g = grabber ?: return false
-        g.processImage()
-        val bitmap = toBitmap(frame) ?: return false
-        onFrame(bitmap)
+        val targetWidth = frame.imageWidth
+        val targetHeight = frame.imageHeight
+        if (currentStride == 0 || targetWidth != cachedW || targetHeight != cachedH) {
+            prepareBitmapPool(targetWidth, targetHeight)
+        }
+        val stride = currentStride
+        if (stride <= 0) return false
+
+        bufferIndex = (bufferIndex + 1) % 3
+        val dstAddr = bitmapAddresses[bufferIndex]
+        if (dstAddr == 0L) return false
+
+        val success = g.processImageToAddress(dstAddr, stride)
+        if (!success) return false
+
+        val bitmap = bitmapPool[bufferIndex]
+        bitmap.notifyPixelsChanged()
+        val imageBitmap = imageBitmaps[bufferIndex] ?: return false
+        onFrame(imageBitmap)
         return true
     }
 
@@ -469,46 +487,27 @@ actual class VideoPlayer actual constructor(
 
     private var bufferIndex = 0
     private val bitmapPool = Array(3) { Bitmap() }
-    private val pixelBuffers = Array(3) { ByteArray(0) }
-
-    private var cachedInfo: ImageInfo? = null
+    private val bitmapAddresses = LongArray(3) { 0L }
+    private val imageBitmaps = arrayOfNulls<ImageBitmap>(3)
     private var cachedW = 0
     private var cachedH = 0
+    private var currentStride = 0
 
-    private fun getOrCreateInfo(width: Int, height: Int): ImageInfo {
-        val existing = cachedInfo
-        if (existing != null && cachedW == width && cachedH == height) return existing
+    private fun prepareBitmapPool(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
         cachedW = width
         cachedH = height
-        return ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
-            .also { cachedInfo = it }
-    }
-
-    private fun toBitmap(frame: Frame): ImageBitmap? {
-        val buffer = frame.image?.get(0) as? ByteBuffer ?: return null
-        val width = frame.imageWidth
-        val height = frame.imageHeight
-        val stride = frame.imageStride
-        if (width <= 0 || height <= 0 || stride <= 0) return null
-
-        val requiredPixelSize = stride * height
-        bufferIndex = (bufferIndex + 1) % 3
-        var pixels = pixelBuffers[bufferIndex]
-        if (pixels.size != requiredPixelSize) {
-            pixels = ByteArray(requiredPixelSize)
-            pixelBuffers[bufferIndex] = pixels
+        val stride = width * 4
+        currentStride = stride
+        val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+        for (i in bitmapPool.indices) {
+            val bitmap = bitmapPool[i]
+            bitmap.reset()
+            bitmap.allocPixels(info, stride)
+            bitmapAddresses[i] = bitmap.peekPixels()?.addr ?: 0L
+            imageBitmaps[i] = bitmap.asComposeImageBitmap()
         }
-
-        buffer.position(0)
-        val readBytes = buffer.remaining().coerceAtMost(requiredPixelSize)
-        buffer.get(pixels, 0, readBytes)
-
-        val bitmap = bitmapPool[bufferIndex]
-        bitmap.reset()
-        val info = getOrCreateInfo(width, height)
-        bitmap.installPixels(info, pixels, stride)
-        bitmap.setImmutable()
-        return bitmap.asComposeImageBitmap()
+        bufferIndex = 0
     }
 
     private companion object {
