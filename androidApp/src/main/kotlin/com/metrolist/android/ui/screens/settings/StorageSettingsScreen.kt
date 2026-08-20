@@ -646,7 +646,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 title = stringResource(R.string.downloads),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     SettingsSubScreenItemRow(
                         item =
@@ -719,7 +719,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -817,7 +817,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 val imageCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -877,7 +877,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 val animatedCoverCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
