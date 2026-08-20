@@ -46,14 +46,16 @@ fun VideoRenderer(
 
                 drawIntoCanvas { canvas ->
                     val skia = canvas.skiaCanvas
-                    skia.drawImageRect(
-                        Image.makeFromBitmap(frame),
-                        Rect.makeWH(srcW, srcH),
-                        Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
-                        SamplingMode.LINEAR,
-                        null,
-                        true,
-                    )
+                    Image.makeFromBitmap(frame).use { image ->
+                        skia.drawImageRect(
+                            image,
+                            Rect.makeWH(srcW, srcH),
+                            Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
+                            SamplingMode.LINEAR,
+                            null,
+                            true,
+                        )
+                    }
                 }
             },
     )

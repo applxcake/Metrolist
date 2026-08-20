@@ -91,11 +91,11 @@ class VideoPointerRenderingTest {
         val scaledHeight =
             sws_scale(
                 sws,
-                PointerPointer<Pointer>(srcFrame),
+                srcFrame.data(),
                 srcFrame.linesize(),
                 0,
                 height,
-                PointerPointer<Pointer>(dstFrame),
+                dstFrame.data(),
                 dstFrame.linesize(),
             )
         assertEquals(height, scaledHeight)

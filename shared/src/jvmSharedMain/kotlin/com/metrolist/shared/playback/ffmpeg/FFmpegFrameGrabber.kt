@@ -1024,11 +1024,11 @@ class FFmpegFrameGrabber : FrameGrabber {
         val scaledHeight =
             sws_scale(
                 img_convert_ctx,
-                PointerPointer<Pointer>(sourceFrame),
+                sourceFrame.data(),
                 sourceFrame.linesize(),
                 0,
                 sourceFrame.height(),
-                PointerPointer<Pointer>(targetFrame),
+                targetFrame.data(),
                 targetFrame.linesize(),
             )
         return scaledHeight > 0
