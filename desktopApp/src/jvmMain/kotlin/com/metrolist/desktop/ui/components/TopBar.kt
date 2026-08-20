@@ -892,14 +892,16 @@ fun M3ExpressiveSearchBar(
         SearchState.onQueryChange(searchText)
         if (searchText.isNotBlank()) {
             kotlinx.coroutines.delay(300L)
-            SearchState.search(searchText)
+            SearchState.previewSearch(searchText)
         } else {
             SearchState.reset()
         }
     }
 
     LaunchedEffect(isSearchFocused) {
-        if (!isSearchFocused) {
+        if (isSearchFocused) {
+            if (searchText.isEmpty()) SearchState.refreshSearchHistory()
+        } else {
             selectedIndex = -1
             if (!UiState.showFloatingSearch) {
                 focusManager.clearFocus()
@@ -992,7 +994,6 @@ fun M3ExpressiveSearchBar(
                                         PlayerState.exitFullscreen()
                                         val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
                                         if (targetQuery.isNotBlank()) {
-                                            SearchState.addSearchQuery(targetQuery)
                                             if (SearchState.search(targetQuery)) onSearchChange("")
                                         }
                                         isSearchFocused = false
@@ -1027,7 +1028,6 @@ fun M3ExpressiveSearchBar(
             keyboardActions =
                 KeyboardActions(onSearch = {
                     PlayerState.exitFullscreen()
-                    SearchState.addSearchQuery(searchText)
                     if (SearchState.search(searchText)) onSearchChange("")
                     focusManager.clearFocus()
                 }),
@@ -1121,7 +1121,6 @@ fun M3ExpressiveSearchBar(
                                     .clickable {
                                         PlayerState.exitFullscreen()
                                         onSearchChange(query)
-                                        SearchState.addSearchQuery(query)
                                         if (SearchState.search(query)) onSearchChange("")
                                         isSearchFocused = false
                                     }.padding(horizontal = 10.dp, vertical = 6.dp),

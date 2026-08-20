@@ -326,6 +326,7 @@ class InnerTube(
         session: SessionSnapshot,
         setLogin: Boolean = false,
         visitorData: String? = session.visitorData,
+        includeAccountCookies: Boolean = true,
     ) {
         val endpoint = url.encodedPath.removePrefix("/")
         val (apiBase, origin, referer) =
@@ -365,7 +366,7 @@ class InnerTube(
                 "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9",
             )
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            if (client.loginSupported) {
+            if (client.loginSupported && includeAccountCookies) {
                 val effectiveCookie = injectPrefCookie(session.cookie, session.locale.hl, session.locale.gl)
                 effectiveCookie?.let { cookieValue ->
                     append(HttpHeaders.Cookie, cookieValue)
@@ -785,19 +786,27 @@ class InnerTube(
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
+        setLogin: Boolean? = null,
     ): HttpResponse {
         val requestSession = sessionSnapshot()
+        val setLoginForRequest = setLogin ?: requestSession.useLoginForBrowse
         val visitorDataForRequest = requestSession.visitorData.takeUnless { requestSession.regionOverrideActive }
         return executeRequest(operation = "search") {
             httpClient.post("search") {
-                ytClient(client, requestSession, setLogin = requestSession.useLoginForBrowse, visitorData = visitorDataForRequest)
+                ytClient(
+                    client,
+                    requestSession,
+                    setLogin = setLoginForRequest,
+                    visitorData = visitorDataForRequest,
+                    includeAccountCookies = setLoginForRequest,
+                )
                 setBody(
                     SearchBody(
                         context =
                             client.toContext(
                                 requestSession.locale,
                                 visitorDataForRequest,
-                                if (requestSession.useLoginForBrowse) requestSession.dataSyncId else null,
+                                if (setLoginForRequest) requestSession.dataSyncId else null,
                             ),
                         query = query,
                         params = params,
@@ -814,14 +823,20 @@ class InnerTube(
     suspend fun getSearchSuggestions(
         client: YouTubeClient,
         input: String,
+        setLogin: Boolean = false,
     ): HttpResponse {
         val requestSession = sessionSnapshot()
         return executeRequest(operation = "getSearchSuggestions") {
             httpClient.post("music/get_search_suggestions") {
-                ytClient(client, requestSession)
+                ytClient(client, requestSession, setLogin = setLogin, includeAccountCookies = setLogin)
                 setBody(
                     GetSearchSuggestionsBody(
-                        context = client.toContext(requestSession.locale, requestSession.visitorData, null),
+                        context =
+                            client.toContext(
+                                requestSession.locale,
+                                requestSession.visitorData,
+                                if (setLogin) requestSession.dataSyncId else null,
+                            ),
                         input = input,
                     ),
                 )

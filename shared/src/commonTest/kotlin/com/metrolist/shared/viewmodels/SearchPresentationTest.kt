@@ -64,6 +64,15 @@ class SearchPresentationTest {
     }
 
     @Test
+    fun submittedQuerySuppressesPendingPrivatePreview() {
+        val submitted = SearchViewModel.SearchUiState(query = "query", isQuerySubmitted = true)
+
+        assertFalse(shouldPreviewSearch(submitted, "query"))
+        assertTrue(shouldPreviewSearch(submitted, "new query"))
+        assertTrue(shouldPreviewSearch(submitted.copy(isQuerySubmitted = false), "query"))
+    }
+
+    @Test
     fun continuationPagesAppendWithoutDuplicates() {
         val current =
             SearchResultPage(

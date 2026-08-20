@@ -202,10 +202,10 @@ fun SearchScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
-    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val imeBottomInset = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
     val bottomOverlayInset =
-        if (isKeyboardVisible) {
-            0.dp
+        if (imeBottomInset > 0.dp) {
+            imeBottomInset
         } else if (miniPlayerInset > 0.dp) {
             miniPlayerInset
         } else {
@@ -222,6 +222,10 @@ fun SearchScreen(
     val returnToMainSearch = {
         selectedFilterState?.let { searchViewModel.clearFilter() }
         searchViewModel.resetSearch()
+    }
+
+    LaunchedEffect(Unit) {
+        searchViewModel.refreshSearchHistory()
     }
 
     val routeYouTubeUrl: (String) -> Boolean = { text ->
@@ -469,7 +473,10 @@ fun SearchScreen(
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     },
+                    onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
                     onClearHistory = searchViewModel::clearSearchHistory,
+                    onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
+                    onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
                     onFilterSelected = { filter ->
                         if (filter == null) searchViewModel.clearFilter() else searchViewModel.searchFiltered(filter)
                     },

@@ -35,11 +35,13 @@ object SearchState {
 
     fun onQueryChange(query: String) = controller.onQueryChange(query)
 
-    fun addSearchQuery(query: String) = controller.addSearchHistory(query)
+    fun previewSearch(query: String) = controller.previewSearchQuery(query)
 
     fun removeSearchQuery(query: String) = controller.removeSearchHistoryItem(query)
 
     fun clearSearchHistory() = controller.clearSearchHistory()
+
+    fun refreshSearchHistory() = controller.refreshSearchHistory()
 
     fun search(query: String): Boolean {
         val normalized = query.trim()

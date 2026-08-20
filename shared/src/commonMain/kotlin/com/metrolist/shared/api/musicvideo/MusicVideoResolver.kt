@@ -59,7 +59,7 @@ sealed interface MusicTrackResult {
 
 class MusicVideoResolver(
     private val search: suspend (query: String, filter: SearchFilter) -> SearchResultPage = { query, filter ->
-        GlobalYouTubeRepository.instance.searchFiltered(query, filter)
+        GlobalYouTubeRepository.instance.searchFiltered(query, filter, recordSearchHistory = false)
     },
     private val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = { item ->
         GlobalYouTubeRepository.instance.getMusicVideoCounterpart(item.id, item.endpointParams)

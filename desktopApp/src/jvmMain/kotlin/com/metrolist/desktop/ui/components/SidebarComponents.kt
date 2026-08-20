@@ -268,6 +268,7 @@ private fun ExpressiveSidebarSearchFAB(
     LaunchedEffect(isMenuOpen) {
         if (isMenuOpen) {
             UiState.isTextInputFocused = true
+            SearchState.refreshSearchHistory()
             delay(50)
             focusRequester.requestFocus()
         } else {
@@ -309,7 +310,6 @@ private fun ExpressiveSidebarSearchFAB(
             PlaylistAlbumState.selectedAlbumIdSetter = null
             BrowseState.clear()
             PodcastState.clear()
-            SearchState.addSearchQuery(finalQuery)
             SearchState.search(finalQuery)
             isMenuOpen = false
         }
@@ -575,7 +575,6 @@ private fun ExpressiveSidebarSearchFAB(
                                                 PlaylistAlbumState.selectedAlbumIdSetter = null
                                                 BrowseState.clear()
                                                 PodcastState.clear()
-                                                SearchState.addSearchQuery(entry)
                                                 SearchState.search(entry)
                                                 isMenuOpen = false
                                             }.padding(horizontal = 10.dp, vertical = 8.dp),

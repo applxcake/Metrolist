@@ -105,6 +105,11 @@ data class YouTubeHistoryEntry(
     val feedbackToken: String?,
 )
 
+data class YouTubeSearchHistoryEntry(
+    val query: String,
+    val feedbackToken: String?,
+)
+
 data class SongPlayerInformation(
     val title: String? = null,
     val artist: String? = null,
@@ -2883,9 +2888,15 @@ class YouTubeRepository(
         }
     }
 
-    suspend fun search(query: String): List<YTItem> =
+    suspend fun search(
+        query: String,
+        recordSearchHistory: Boolean = true,
+    ): List<YTItem> =
         try {
-            val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
+            val response =
+                innerTube
+                    .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                    .body<JsonObject>()
             BlockedContent.filterItems(parseSearchResponse(response))
         } catch (e: CancellationException) {
             throw e
@@ -2893,9 +2904,15 @@ class YouTubeRepository(
             emptyList()
         }
 
-    suspend fun getSearchSummary(query: String): SearchSummaryPage =
+    suspend fun getSearchSummary(
+        query: String,
+        recordSearchHistory: Boolean = true,
+    ): SearchSummaryPage =
         try {
-            val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
+            val response =
+                innerTube
+                    .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                    .body<JsonObject>()
             // Keyed by title so the API shelves and the inferred categories don't produce
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is
@@ -3218,17 +3235,86 @@ class YouTubeRepository(
             SearchSuggestions(queries = emptyList(), recommendedItems = emptyList())
         }
 
+    suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? {
+        if (!innerTube.hasSapCookieAuth()) return null
+        return try {
+            val response =
+                innerTube
+                    .getSearchSuggestions(YouTubeClient.WEB_REMIX, input = "", setLogin = true)
+                    .body<JsonObject>()
+            val currentRenderers = response.findAllObjects("historySuggestionRenderer").map { it to true }
+            val legacyRenderers = response.findAllObjects("searchSuggestionRenderer").map { it to false }
+            (currentRenderers + legacyRenderers)
+                .mapNotNull { (renderer, isHistoryRenderer) ->
+                    val feedbackToken =
+                        renderer["serviceEndpoint"]?.jsonObject.feedbackToken()
+                            ?: renderer["defaultServiceEndpoint"]?.jsonObject.feedbackToken()
+                            ?: renderer["toggledServiceEndpoint"]?.jsonObject.feedbackToken()
+                            ?: renderer
+                                .findFirstObject("feedbackEndpoint")
+                                ?.get("feedbackToken")
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                    val iconType =
+                        renderer["icon"]
+                            ?.jsonObject
+                            ?.get("iconType")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    if (!isHistoryRenderer && iconType != "HISTORY" && iconType != "SEARCH_HISTORY" && feedbackToken == null) {
+                        return@mapNotNull null
+                    }
+                    val query =
+                        renderer["suggestion"]?.jsonObject.runText()
+                            ?: renderer["navigationEndpoint"]
+                                ?.jsonObject
+                                ?.get("searchEndpoint")
+                                ?.jsonObject
+                                ?.get("query")
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                    query
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                        ?.let { YouTubeSearchHistoryEntry(it, feedbackToken) }
+                }.distinctBy { it.query.lowercase() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) {
+        val tokens = feedbackTokens.filter(String::isNotBlank).distinct()
+        if (tokens.isEmpty()) return
+        val response = innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)
+        check(response.status.isSuccess()) { "Search history removal failed with HTTP ${response.status.value}" }
+    }
+
     suspend fun searchFiltered(
         query: String,
         filter: SearchFilter,
         continuation: String? = null,
+        recordSearchHistory: Boolean = true,
     ): SearchResultPage =
         try {
             val response =
                 if (continuation != null) {
-                    innerTube.search(YouTubeClient.WEB_REMIX, continuation = continuation).body<JsonObject>()
+                    innerTube
+                        .search(
+                            YouTubeClient.WEB_REMIX,
+                            continuation = continuation,
+                            setLogin = recordSearchHistory,
+                        ).body<JsonObject>()
                 } else {
-                    innerTube.search(YouTubeClient.WEB_REMIX, query = query, params = filter.value).body<JsonObject>()
+                    innerTube
+                        .search(
+                            YouTubeClient.WEB_REMIX,
+                            query = query,
+                            params = filter.value,
+                            setLogin = recordSearchHistory,
+                        ).body<JsonObject>()
                 }
 
             val items = mutableListOf<YTItem>()
