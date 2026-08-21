@@ -461,4 +461,34 @@ class MusicVideoMatcherTest {
 
         assertEquals("V2", MusicVideoMatcher.findBestMatch(newVersionTrack, candidates)?.id)
     }
+
+    @Test
+    fun matchesTitleWithMinorTypoOrTransliterationUsingLevenshtein() {
+        val track = song("TRACK", "Langit Biru", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Langit Biruu (Official Music Video)", "Artist", "MUSIC_VIDEO_TYPE_VIDEO", 213),
+            )
+
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun matchesArtistWithMinorSpellingVariationUsingLevenshtein() {
+        val track = song("TRACK", "Song Title", "Artist Name", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Song Title (Official Video)", "ArtistName", "MUSIC_VIDEO_TYPE_VIDEO", 213),
+            )
+
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun computesAccurateLevenshteinSimilarity() {
+        assertEquals(0, MusicVideoMatcher.levenshteinDistance("kitten", "kitten"))
+        assertEquals(3, MusicVideoMatcher.levenshteinDistance("kitten", "sitting"))
+        assertEquals(1.0, MusicVideoMatcher.levenshteinSimilarity("hello", "hello"), 0.001)
+        assertEquals(0.8, MusicVideoMatcher.levenshteinSimilarity("helo", "hello"), 0.001)
+    }
 }

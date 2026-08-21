@@ -102,13 +102,17 @@ object MusicVideoMatcher {
                         artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
                     }
                 val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
+                val coreTrack = cleanCoreTitle(track.title)
+                val coreCandidate = cleanCoreTitle(candidate.title)
+                val isCloseTitle =
+                    coreCandidate == coreTrack ||
+                        normalizeTitle(candidate.title) == normalizeTitle(track.title) ||
+                        levenshteinSimilarity(coreCandidate, coreTrack) >= LEVENSHTEIN_TITLE_THRESHOLD
+
                 val highConfidence =
                     titleMatches &&
                         (
-                            (
-                                artistMetadataMatches &&
-                                    (isOfficial || cleanCoreTitle(candidate.title) == cleanCoreTitle(track.title) || normalizeTitle(candidate.title) == normalizeTitle(track.title))
-                            ) ||
+                            (artistMetadataMatches && (isOfficial || isCloseTitle)) ||
                                 artistInTitle
                         )
 
@@ -196,6 +200,12 @@ object MusicVideoMatcher {
                 }
             }
 
+            // Check Levenshtein similarity on core title
+            val sim = levenshteinSimilarity(coreTrack, coreVideo)
+            if (sim >= LEVENSHTEIN_TITLE_THRESHOLD) {
+                return true
+            }
+
             val segments = splitTitleSegments(videoTitle)
             for (segment in segments) {
                 val coreSegment = cleanCoreTitle(segment)
@@ -209,6 +219,9 @@ object MusicVideoMatcher {
                         ) {
                             return true
                         }
+                    }
+                    if (levenshteinSimilarity(coreSegment, coreTrack) >= LEVENSHTEIN_TITLE_THRESHOLD) {
+                        return true
                     }
                 }
             }
@@ -274,7 +287,11 @@ object MusicVideoMatcher {
                     (
                         normalized.length >= MIN_ARTIST_NAME_LENGTH &&
                             trackName.length >= MIN_ARTIST_NAME_LENGTH &&
-                            (normalized.contains(trackName) || trackName.contains(normalized))
+                            (
+                                normalized.contains(trackName) ||
+                                    trackName.contains(normalized) ||
+                                    levenshteinSimilarity(normalized, trackName) >= LEVENSHTEIN_ARTIST_THRESHOLD
+                            )
                     )
             }
         }
@@ -286,6 +303,37 @@ object MusicVideoMatcher {
     internal fun normalizeTitle(title: String): String = title.lowercase().replace(NON_WORD_PATTERN, " ").trim()
 
     internal fun normalizeName(name: String): String = normalizeTitle(name)
+
+    internal fun levenshteinDistance(s1: String, s2: String): Int {
+        if (s1 == s2) return 0
+        if (s1.isEmpty()) return s2.length
+        if (s2.isEmpty()) return s1.length
+
+        val dp = IntArray(s2.length + 1) { it }
+        for (i in 1..s1.length) {
+            var prev = dp[0]
+            dp[0] = i
+            for (j in 1..s2.length) {
+                val temp = dp[j]
+                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                dp[j] = minOf(
+                    dp[j] + 1,
+                    dp[j - 1] + 1,
+                    prev + cost,
+                )
+                prev = temp
+            }
+        }
+        return dp[s2.length]
+    }
+
+    internal fun levenshteinSimilarity(s1: String, s2: String): Double {
+        if (s1 == s2) return 1.0
+        val maxLen = maxOf(s1.length, s2.length)
+        if (maxLen == 0) return 1.0
+        val distance = levenshteinDistance(s1, s2)
+        return 1.0 - (distance.toDouble() / maxLen)
+    }
 
     private fun scoreCandidate(
         track: SongItem,
@@ -318,18 +366,26 @@ object MusicVideoMatcher {
         val coreTrackTitle = cleanCoreTitle(track.title)
 
         if (trackTitle.isNotBlank()) {
+            val titleSim = maxOf(
+                levenshteinSimilarity(coreTrackTitle, cleanCoreTitle(candidate.title)),
+                levenshteinSimilarity(coreTrackTitle, strippedCandidateTitle),
+                levenshteinSimilarity(trackTitle, candidateTitle),
+            )
+
             when {
                 candidateTitle == trackTitle ||
                     cleanCoreTitle(candidate.title) == coreTrackTitle ||
-                    strippedCandidateTitle == coreTrackTitle -> {
+                    strippedCandidateTitle == coreTrackTitle ||
+                    titleSim >= 0.95 -> {
                     score += SCORE_EXACT_TITLE
                 }
 
-                candidateTitle.contains(trackTitle) -> {
+                candidateTitle.contains(trackTitle) || titleSim >= 0.80 -> {
                     score += SCORE_TITLE_CONTAINS_TRACK
                 }
 
-                candidateTitle.length >= MIN_TITLE_COMPARE_LENGTH && trackTitle.contains(candidateTitle) -> {
+                (candidateTitle.length >= MIN_TITLE_COMPARE_LENGTH && trackTitle.contains(candidateTitle)) ||
+                    titleSim >= 0.70 -> {
                     score += SCORE_TRACK_CONTAINS_TITLE
                 }
             }
@@ -388,6 +444,8 @@ object MusicVideoMatcher {
 
     private const val MIN_TITLE_COMPARE_LENGTH = 3
     private const val MIN_ARTIST_NAME_LENGTH = 3
+    private const val LEVENSHTEIN_TITLE_THRESHOLD = 0.75
+    private const val LEVENSHTEIN_ARTIST_THRESHOLD = 0.80
 
     private val NON_WORD_PATTERN = Regex("[^\\p{L}\\p{N}]+")
 
