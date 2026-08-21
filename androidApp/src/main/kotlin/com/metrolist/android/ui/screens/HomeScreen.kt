@@ -9,6 +9,11 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -28,9 +33,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
@@ -51,6 +59,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -123,6 +135,8 @@ import com.metrolist.shared.ui.screens.HomeShelfStyle
 import com.metrolist.shared.ui.screens.renderHomeShelves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
@@ -156,6 +170,7 @@ fun HomeScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
@@ -182,6 +197,22 @@ fun HomeScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
     val isTv = LocalIsTv.current
+    var showFloatingActions by remember { mutableStateOf(true) }
+    var isShuffling by remember { mutableStateOf(false) }
+    val fabNestedScrollConnection =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (source == NestedScrollSource.UserInput) {
+                        when {
+                            available.y < -1f -> showFloatingActions = false
+                            available.y > 1f -> showFloatingActions = true
+                        }
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
 
     val selectedChip = uiState.selectedChip
 
@@ -215,6 +246,89 @@ fun HomeScreen(
     val tiledSectionFocusRequester = remember { FocusRequester() }
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
+    fun shuffleHomeContent() {
+        val connection = playerConnection
+        if (connection == null) {
+            Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (isShuffling) return
+
+        val sourceItems =
+            buildList<YTItem> {
+                addAll(uiState.quickPicks)
+                addAll(uiState.trending)
+                addAll(uiState.keepListening)
+                addAll(uiState.forgottenFavorites)
+                addAll(uiState.albumCharts)
+                addAll(uiState.newReleases)
+                addAll(uiState.communityPlaylist)
+                addAll(uiState.recapPlaylists)
+                addAll(uiState.podcasts)
+                addAll(uiState.speedDialItems)
+                addAll(uiState.sections.flatMap { section -> section.items })
+                addAll(uiState.data.orEmpty().flatMap { section -> section.items })
+            }.distinctBy { it::class to it.id }
+
+        val directSongs =
+            sourceItems
+                .filterIsInstance<SongItem>()
+                .distinctBy(SongItem::id)
+                .shuffled()
+
+        val collectionItems = sourceItems.filterNot { it is SongItem }
+        if (directSongs.isEmpty() && collectionItems.isEmpty()) {
+            Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // Start with songs already present in Home immediately. This avoids making the
+        // button appear unresponsive while album/playlist/artist pages are fetched.
+        if (directSongs.isNotEmpty()) {
+            connection.playQueue(
+                directSongs,
+                0,
+                queueTitle = resources.getString(R.string.shuffle),
+            )
+        }
+
+        isShuffling = true
+        scope.launch {
+            try {
+                val loadedCollectionSongs =
+                    collectionItems
+                        .map { item ->
+                            async(Dispatchers.IO) {
+                                runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                            }
+                        }
+                        .awaitAll()
+                        .flatten()
+                        .distinctBy(SongItem::id)
+                        .filterNot { song -> directSongs.any { it.id == song.id } }
+                        .shuffled()
+
+                when {
+                    directSongs.isEmpty() && loadedCollectionSongs.isNotEmpty() -> {
+                        connection.playQueue(
+                            loadedCollectionSongs,
+                            0,
+                            queueTitle = resources.getString(R.string.shuffle),
+                        )
+                    }
+                    directSongs.isNotEmpty() -> {
+                        loadedCollectionSongs.forEach { song -> connection.addToQueue(song) }
+                    }
+                    else -> {
+                        Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } finally {
+                isShuffling = false
+            }
+        }
+    }
+
     val homeContent: @Composable () -> Unit = {
         val sharedText = uiState.toSharedText()
         com.metrolist.shared.ui.screens.HomeContent(
@@ -301,31 +415,76 @@ fun HomeScreen(
         )
     }
 
-    if (enablePullToRefresh) {
-        val pullToRefreshState = rememberPullToRefreshState()
-        PullToRefreshBox(
-            isRefreshing = showTopRefreshIndicator,
-            onRefresh = {
-                isRefreshing = true
-                viewModel.refresh { isRefreshing = false }
-            },
-            state = pullToRefreshState,
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = pullToRefreshState,
-                    isRefreshing = showTopRefreshIndicator,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = topPadding),
-                )
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
+    Box(
+        modifier = Modifier.fillMaxSize().nestedScroll(fabNestedScrollConnection),
+    ) {
+        if (enablePullToRefresh) {
+            val pullToRefreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                isRefreshing = showTopRefreshIndicator,
+                onRefresh = {
+                    isRefreshing = true
+                    viewModel.refresh { isRefreshing = false }
+                },
+                state = pullToRefreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullToRefreshState,
+                        isRefreshing = showTopRefreshIndicator,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topPadding),
+                    )
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                homeContent()
+            }
+        } else {
             homeContent()
         }
-    } else {
-        homeContent()
+
+        if (!isTv) {
+            AnimatedVisibility(
+                visible = showFloatingActions,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = 16.dp,
+                            bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
+                        ),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                                SmallFloatingActionButton(
+                    onClick = onNavigateToRecognition,
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Equalizer,
+                        contentDescription = stringResource(R.string.recognize_music),
+                    )
+                }
+                    FloatingActionButton(
+                        onClick = { if (!isShuffling) shuffleHomeContent() },
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Shuffle,
+                            contentDescription = stringResource(R.string.shuffle),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun share(

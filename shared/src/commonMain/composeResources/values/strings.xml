@@ -1191,6 +1191,7 @@
     <string name="no_matches">No matches</string>
     <string name="no_newer_metadata">No newer metadata found</string>
     <string name="no_playable_items">No playable items found</string>
+    <string name="player_not_ready">Player is not ready</string>
     <string name="no_recognized_songs_yet">No recognized songs yet</string>
     <string name="no_song_selected">No song selected</string>
     <string name="nothing_to_show">Nothing to show</string>
@@ -1262,7 +1263,7 @@
     <string name="saved_to_library">Saved to library</string>
     <string name="save_episode">Save episode</string>
     <string name="save_podcast_episodes">Save podcast episodes</string>
-    <string name="search_recognized_songs">Search recognized songs</string>
+    <string name="search_recognized_songs">Search songs</string>
     <string name="search_songs">Search songs</string>
     <string name="search_songs_artists_podcasts">Search songs, artists, podcasts</string>
     <string name="see_all">See all</string>
@@ -1304,6 +1305,7 @@
     <string name="song_radio_title">%1$s radio</string>
     <string name="song_mix_title">%1$s Mix</string>
     <string name="song_recognition">Song recognition</string>
+    <string name="recognition">Recognition</string>
     <!-- Translators: Accessibility description for a song's saved-library state. -->
     <string name="song_saved_to_library_description">Saved to your library</string>
     <string name="song_updated">Song updated</string>

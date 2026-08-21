@@ -135,6 +135,7 @@ import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
+import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
@@ -1451,6 +1452,7 @@ fun getEntryProvider(
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onNavigateToRecognition = { navigator.navigate(Screen.Recognition) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -1519,10 +1521,15 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Recognition>(metadata = navTabMetadata) {
-            RecognitionScreen(onNavigateBack = { navigator.goBack() })
+                entry<Screen.Recognition>(metadata = navTabMetadata) {
+            RecognitionScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToHistory = { navigator.navigate(Screen.RecognitionHistory) },
+            )
         }
-
+        entry<Screen.RecognitionHistory>(metadata = navTabMetadata) {
+            RecognitionHistoryScreen(onNavigateBack = { navigator.goBack() })
+        }
         entry<Screen.History>(metadata = navTabMetadata) {
             HistoryScreen(onNavigateBack = { navigator.goBack() })
         }
