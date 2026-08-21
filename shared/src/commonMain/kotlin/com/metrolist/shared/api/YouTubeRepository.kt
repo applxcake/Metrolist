@@ -2730,8 +2730,6 @@ class YouTubeRepository(
                     playlistId = playlistId,
                 )
 
-            val songs = getAlbumSongs(playlistId, albumItem)
-
             val secondaryContents =
                 response.contents
                     ?.twoColumnBrowseResultsRenderer
@@ -2741,6 +2739,69 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("contents")
                     ?.jsonArray ?: JsonArray(emptyList())
+
+            val songsShelf =
+                secondaryContents
+                    .mapNotNull {
+                        it.jsonObject["musicShelfRenderer"]?.jsonObject
+                            ?: it.jsonObject["musicPlaylistShelfRenderer"]?.jsonObject
+                    }.firstOrNull()
+
+            val songs =
+                if (songsShelf != null) {
+                    val directSongs = mutableListOf<SongItem>()
+                    val shelfContents = songsShelf["contents"]?.jsonArray ?: emptyList()
+                    shelfContents.forEach {
+                        val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                        if (item is SongItem) {
+                            directSongs.add(
+                                item.copy(
+                                    album = AlbumTiny(albumItem.id, albumItem.title),
+                                    thumbnail = item.thumbnail ?: albumItem.thumbnail,
+                                ),
+                            )
+                        }
+                    }
+                    val continuationTokens = songsShelf.findContinuationTokens()
+                    if (continuationTokens.isNotEmpty()) {
+                        val continuationPages =
+                            collectPages(
+                                initial =
+                                    ParsedPage(
+                                        emptyList<SongItem>(),
+                                        songsShelf.findContinuationToken(),
+                                        continuationTokens.size > 1,
+                                    ),
+                                maxRequests = Int.MAX_VALUE,
+                            ) { continuation ->
+                                val contResponse =
+                                    innerTube.browse(
+                                        YouTubeClient.WEB_REMIX,
+                                        continuation = continuation,
+                                        setLogin = true,
+                                    )
+                                check(contResponse.status.isSuccess()) {
+                                    "Album continuation failed with HTTP ${contResponse.status.value}"
+                                }
+                                val parsed = parseBrowseResponse(contResponse.body<BrowseResponse>())
+                                val pageSongs =
+                                    parsed.sections.values
+                                        .flatten()
+                                        .filterIsInstance<SongItem>()
+                                        .map { song ->
+                                            song.copy(
+                                                album = AlbumTiny(albumItem.id, albumItem.title),
+                                                thumbnail = song.thumbnail ?: albumItem.thumbnail,
+                                            )
+                                        }
+                                ParsedPage(pageSongs, parsed.continuation, parsed.continuationAmbiguous)
+                            }
+                        directSongs += continuationPages.items
+                    }
+                    directSongs
+                } else {
+                    getAlbumSongs(playlistId, albumItem)
+                }
 
             var otherVersions = emptyList<AlbumItem>()
             var artistAlbums = emptyList<AlbumItem>()

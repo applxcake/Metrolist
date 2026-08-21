@@ -1,10 +1,12 @@
 package com.metrolist.shared.api.musicvideo
 
+import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialVideoType
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -64,6 +66,9 @@ class MusicVideoResolver(
     private val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = { item ->
         GlobalYouTubeRepository.instance.getMusicVideoCounterpart(item.id, item.endpointParams)
     },
+    private val albumLookup: suspend (String) -> AlbumPage? = { albumId ->
+        GlobalYouTubeRepository.instance.getAlbum(albumId)
+    },
     private val songLookup: suspend (String) -> SongItem? = { videoId ->
         GlobalYouTubeRepository.instance.getSongMetadata(videoId)
     },
@@ -101,6 +106,7 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
+        YtLogger.d(TAG, "resolveMusicVideo start for songId=${song.id} title='${song.title}' albumId='${song.album?.id}'")
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (acceptsMusicVideoType(type)) {
@@ -120,7 +126,72 @@ class MusicVideoResolver(
                 )
             }
         }
+
+        // Try album tracklist lookup if the song belongs to an album/single release
+        val albumId = song.album?.id ?: songLookup(song.id)?.album?.id
+        if (albumId != null) {
+            lookupAlbumVideo(song, albumId)?.let { mvId ->
+                cacheMutex.withLock {
+                    cache[buildCacheKey(song, true)] =
+                        CacheEntry(
+                            videoId = mvId,
+                            cachedAtMs = clock.nowMs(),
+                            positionMap = null,
+                        )
+                    evictExpiredAndOversizedLocked()
+                }
+                return MusicVideoResult.Found(
+                    videoId = mvId,
+                    source = CounterpartResolutionSource.ALBUM_RELEASE,
+                )
+            }
+        }
+
         return resolveVideoBySearch(song)
+    }
+
+    private suspend fun lookupAlbumVideo(song: SongItem, albumId: String): String? {
+        val albumPage =
+            try {
+                albumLookup(albumId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "album video lookup failed for albumId=$albumId: ${e.message}")
+                null
+            } ?: return null
+
+        if (albumPage.songs.isEmpty()) return null
+
+        val cleanSongTitle = MusicVideoMatcher.cleanCoreTitle(song.title)
+        val normSongTitle = MusicVideoMatcher.normalizeTitle(song.title)
+
+        val match =
+            if (albumPage.songs.size == 1) {
+                val single = albumPage.songs.first()
+                if (single.musicVideoType?.contains("OMV", ignoreCase = true) == true || single.isVideoSong) {
+                    single
+                } else {
+                    null
+                }
+            } else {
+                albumPage.songs.firstOrNull { albumSong ->
+                    val isVideo =
+                        albumSong.musicVideoType?.contains("OMV", ignoreCase = true) == true ||
+                            albumSong.isVideoSong
+                    if (!isVideo) return@firstOrNull false
+                    val cleanAlbumTitle = MusicVideoMatcher.cleanCoreTitle(albumSong.title)
+                    val normAlbumTitle = MusicVideoMatcher.normalizeTitle(albumSong.title)
+                    cleanAlbumTitle == cleanSongTitle ||
+                        normAlbumTitle == normSongTitle ||
+                        albumSong.title.equals(song.title, ignoreCase = true)
+                }
+            }
+
+        if (match != null) {
+            YtLogger.d(TAG, "resolved official music video from album release albumId=$albumId mvId=${match.id}")
+        }
+        return match?.id
     }
 
     private suspend fun resolveVideoBySearch(item: SongItem): MusicVideoResult {

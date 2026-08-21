@@ -1190,6 +1190,21 @@ class MusicService :
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (wantVideo) {
+                    try {
+                        val audioResource =
+                            streamResolver.resolve(
+                                song.id,
+                                song.toContentHints().copy(wantVideo = false),
+                                AudioQuality.AUTO,
+                            )
+                        return@withContext PlaybackFetchResult(resource = audioResource)
+                    } catch (e2: CancellationException) {
+                        throw e2
+                    } catch (_: Exception) {
+                        // ignore and return original failure
+                    }
+                }
                 PlaybackFetchResult(failure = e, errorReason = e.message)
             }
         }

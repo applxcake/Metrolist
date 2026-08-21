@@ -5,6 +5,7 @@ import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -465,8 +466,17 @@ class DefaultStreamResolver(
 
         // For ATV audio tracks in video mode, find the counterpart music video and extract from it.
         val extractVideoId: String
+        var counterpartSource: String? = null
         val sourceSong = hints.sourceSong
-        if (hints.wantVideo && sourceSong != null && !sourceSong.isVideoSong && sourceSong.canSwitchToMusicVideo && musicVideoResolver != null) {
+        val shouldLookupMv =
+            hints.wantVideo &&
+                sourceSong != null &&
+                !sourceSong.isOfficialMusicVideo &&
+                !sourceSong.isLocal &&
+                sourceSong.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+                musicVideoResolver != null
+        if (shouldLookupMv) {
+            YtLogger.d(TAG, "resolving music video for videoId=$videoId title='${sourceSong.title}' type=${sourceSong.musicVideoType}")
             val mvResult =
                 try {
                     musicVideoResolver.resolveMusicVideo(sourceSong)
@@ -478,20 +488,24 @@ class DefaultStreamResolver(
                 }
             when (mvResult) {
                 is MusicVideoResult.Found -> {
-                    YtLogger.d(TAG, "resolved music video videoId=$videoId mvId=${mvResult.videoId}")
+                    YtLogger.d(TAG, "resolved music video videoId=$videoId mvId=${mvResult.videoId} source=${mvResult.source}")
                     extractVideoId = mvResult.videoId
+                    counterpartSource = mvResult.source.displayName
                 }
-                is MusicVideoResult.NotFound -> {
-                    YtLogger.d(TAG, "no music video found for videoId=$videoId, falling back to audio-only")
-                    extractVideoId = videoId
-                }
-                is MusicVideoResult.Error -> {
-                    YtLogger.w(TAG, "music video lookup error for videoId=$videoId, falling back to audio-only")
-                    extractVideoId = videoId
+
+                is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
+                    YtLogger.d(TAG, "no music video found for videoId=$videoId in video mode")
+                    throw StreamResolveException(
+                        reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                        message = "No music video found for this track.",
+                    )
                 }
             }
         } else {
             extractVideoId = videoId
+            if (sourceSong?.isOfficialMusicVideo == true || sourceSong?.isVideoSong == true) {
+                counterpartSource = "Direct Video Track"
+            }
         }
 
         // Use the OMV video hints when redirecting to a music video ID.
@@ -510,16 +524,21 @@ class DefaultStreamResolver(
                     message = "No playable stream found for this track.",
                 )
 
+        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
             TAG,
-            "resolve success videoId=$videoId extractVideoId=$extractVideoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
-                "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
+            "resolve success videoId=$videoId extractVideoId=$extractVideoId client=${stream.clientName} " +
+                "profile=${stream.profileId} itag=${stream.itag} videoItag=${stream.videoItag ?: "none"} elapsed=${elapsed}ms",
         )
 
         // Always use the original audio track ID as the PlaybackResource identity so the
         // player can correlate it with the queue entry, even when the stream was extracted
         // from the counterpart music video ID.
-        val resource = stream.toPlaybackResource(videoId)
+        val resource =
+            stream.toPlaybackResource(videoId).copy(
+                counterpartSource = counterpartSource,
+                musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
+            )
 
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,

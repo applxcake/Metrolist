@@ -1,5 +1,8 @@
 package com.metrolist.shared.api.musicvideo
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
@@ -549,6 +552,57 @@ class MusicVideoResolverTest {
             resolver.resolveMusicVideo(trackWithBlankArtist)
         }
         assertEquals(1, searchCalls)
+    }
+
+    @Test
+    fun resolvesMusicVideoFromAlbumTracklist() {
+        val settings = Settings(MapSettings())
+        val albumSongAudio =
+            SongItem(
+                id = "AUDIO_ID",
+                title = "Track Title",
+                thumbnail = null,
+                artists = listOf(ArtistTiny(null, "Artist Name")),
+                album = AlbumTiny("ALBUM_ID", "Album Title"),
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+            )
+        val albumSongVideo =
+            SongItem(
+                id = "VIDEO_ID",
+                title = "Track Title",
+                thumbnail = null,
+                artists = listOf(ArtistTiny(null, "Artist Name")),
+                album = AlbumTiny("ALBUM_ID", "Album Title"),
+                musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+            )
+
+        val albumPage =
+            AlbumPage(
+                album =
+                    AlbumItem(
+                        id = "ALBUM_ID",
+                        title = "Album Title",
+                        thumbnail = null,
+                        artists = listOf(ArtistTiny(null, "Artist Name")),
+                        year = "2022",
+                    ),
+                songs = listOf(albumSongVideo),
+            )
+
+        runBlocking {
+            val resolver =
+                MusicVideoResolver(
+                    search = { _, _ -> SearchResultPage(emptyList(), null) },
+                    counterpartLookup = { null },
+                    albumLookup = { id -> if (id == "ALBUM_ID") albumPage else null },
+                    songLookup = { null },
+                    settings = settings,
+                )
+
+            val result = resolver.resolveMusicVideo(albumSongAudio)
+            assertEquals("VIDEO_ID", (result as? MusicVideoResult.Found)?.videoId)
+            assertEquals(CounterpartResolutionSource.ALBUM_RELEASE, (result as? MusicVideoResult.Found)?.source)
+        }
     }
 
     private class FakeClock(

@@ -33,6 +33,8 @@ data class PlaybackResource(
     val sabrBootstrap: SabrBootstrap? = null,
     val sabrVideoBootstrap: SabrBootstrap? = null,
     val availableVideoHeights: List<Int> = emptyList(),
+    val counterpartSource: String? = null,
+    val musicVideoId: String? = null,
 ) {
     val hasDirectVideo: Boolean
         get() = !videoUrl.isNullOrBlank()

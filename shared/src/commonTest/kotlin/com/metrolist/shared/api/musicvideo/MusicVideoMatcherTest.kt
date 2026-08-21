@@ -426,4 +426,39 @@ class MusicVideoMatcherTest {
 
         assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
     }
+
+    @Test
+    fun matchesArtistColonPrefixedVideoTitle() {
+        val track = song("TRACK", "Blue Sky", "Artist Name", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Artist Name: Blue Sky - Official Music Video", "Artist Channel", "MUSIC_VIDEO_TYPE_UGC", 214),
+            )
+
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
+    }
+
+    @Test
+    fun prefersStandardVersionOverNewVersionWhenPlayingStandard() {
+        val standardTrack = song("TRACK", "123456", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "123456 (New Version)", "Artist", "MUSIC_VIDEO_TYPE_OMV", 213),
+                song("V2", "Artist - 123456 (Official Video)", "Record Label", "MUSIC_VIDEO_TYPE_VIDEO", 213),
+            )
+
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(standardTrack, candidates)?.id)
+    }
+
+    @Test
+    fun prefersNewVersionWhenPlayingNewVersion() {
+        val newVersionTrack = song("TRACK", "123456 (New Version)", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Artist - 123456 (Official Video)", "Record Label", "MUSIC_VIDEO_TYPE_VIDEO", 213),
+                song("V2", "123456 (New Version)", "Artist", "MUSIC_VIDEO_TYPE_OMV", 213),
+            )
+
+        assertEquals("V2", MusicVideoMatcher.findBestMatch(newVersionTrack, candidates)?.id)
+    }
 }

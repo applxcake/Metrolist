@@ -115,7 +115,12 @@ fun VideoStatsForNerdsOverlay(
                 },
             )
 
-            // Row 2: Video Codec
+            // Row 2: MV Source
+            if (stats.counterpartSource.isNotBlank()) {
+                StatRow("MV Source", stats.counterpartSource)
+            }
+
+            // Row 3: Video Codec
             val videoCodecInfo =
                 if (stats.videoCodec.isNotBlank()) {
                     "${stats.videoCodec}${if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""}"

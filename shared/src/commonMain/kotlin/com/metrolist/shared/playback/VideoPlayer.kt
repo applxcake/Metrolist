@@ -32,6 +32,7 @@ data class VideoPlayerStats(
     val volume: Float = 1.0f,
     val isPaused: Boolean = false,
     val isResolving: Boolean = false,
+    val counterpartSource: String = "",
 )
 
 expect class VideoFrame

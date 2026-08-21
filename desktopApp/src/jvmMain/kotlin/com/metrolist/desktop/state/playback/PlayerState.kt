@@ -286,12 +286,16 @@ object PlayerState {
             }
         val activeAudioClock = if (videoPlayer.hasOwnAudio) stats.audioClockMs else pos
         val syncOffset = activeAudioClock - stats.videoPtsMs
+        val counterpart = res?.counterpartSource ?: ""
+        val mvVid = res?.musicVideoId
+        val displayVid = if (!mvVid.isNullOrBlank() && mvVid != vid) "$vid (MV: $mvVid)" else vid
         return stats.copy(
-            videoId = vid,
+            videoId = displayVid,
             volume = volume,
             audioClockMs = activeAudioClock,
             avSyncOffsetMs = syncOffset,
             streamSource = resolvedSource,
+            counterpartSource = counterpart,
             isResolving = isVideoResolving,
         )
     }
@@ -318,6 +322,9 @@ object PlayerState {
         sb.appendLine("=== Metrolist Video Stats for Nerds ===")
         sb.appendLine("Video ID: ${stats.videoId.ifBlank { "N/A" }}")
         sb.appendLine("Track: ${track?.title ?: "Unknown"} - $artistNames")
+        if (stats.counterpartSource.isNotBlank()) {
+            sb.appendLine("MV Source: ${stats.counterpartSource}")
+        }
         sb.appendLine("CPN: ${stats.cpn.ifBlank { "N/A" }}")
         sb.appendLine("Video Codec: ${stats.videoCodec.ifBlank { "N/A" }}$videoBitrateStr")
         sb.appendLine("Audio Codec: ${stats.audioCodec.ifBlank { "N/A" }}$audioBitrateStr")
@@ -1404,7 +1411,11 @@ object PlayerState {
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
         val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen
         val hints = song.toContentHints().copy(wantVideo = wantVideo)
-        return fetchPlaybackResource(song.id, hints, showError, song)
+        val resource = fetchPlaybackResource(song.id, hints, showError && !wantVideo, song)
+        if (resource == null && wantVideo) {
+            return fetchPlaybackResource(song.id, hints.copy(wantVideo = false), showError, song)
+        }
+        return resource
     }
 
     internal suspend fun fetchPlaybackResource(

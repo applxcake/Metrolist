@@ -124,18 +124,22 @@ object MusicVideoMatcher {
             ?.first
     }
 
-    private val BRACKET_PATTERN = Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}""")
-    private val DECORATOR_PATTERN =
+    private val BRACKETED_DECORATOR_PATTERN =
         Regex(
-            """\b(official\s+music\s+video|official\s+video|official\s+lyric\s+video|official\s+audio|official\s+4k\s+video|official\s+hd\s+video|official\s+visualizer|official\s+visualiser|music\s+video|lyric\s+video|lyrics\s+video|full\s+video|clip\s+officiel|video\s+oficial|video\s+clip|videoclip|visualizer|visualiser|sing[- ]?along|singalong|audio\s+only|official|audio|video|mv|m/v|hd|hq|4k|1080p)\b""",
+            """[\(\[\{]\s*(?:official\s+music\s+video|official\s+video|official\s+lyric\s+video|official\s+audio|official\s+4k\s+video|official\s+hd\s+video|official\s+visualizer|official\s+visualiser|music\s+video|lyric\s+video|lyrics\s+video|full\s+video|clip\s+officiel|video\s+oficial|video\s+clip|videoclip|visualizer|visualiser|sing[- ]?along|singalong|audio\s+only|official|audio|video|mv|m/v|hd|hq|4k|1080p)\s*[\)\]\}]""",
             RegexOption.IGNORE_CASE,
         )
-    private val ARTIST_TITLE_DELIMITERS = listOf(" - ", " – ", " — ", " : ", " | ", " // ", " • ")
+    private val DECORATOR_PATTERN =
+        Regex(
+            """\b(official\s+music\s+video|official\s+video|official\s+lyric\s+video|official\s+audio|official\s+4k\s+video|official\s+hd\s+video|official\s+visualizer|official\s+visualiser|music\s+video|lyric\s+video|lyrics\s+video|full\s+video|clip\s+officiel|video\s+oficial|video\s+clip|videoclip|visualizer|visualiser|sing[- ]?along|singalong|audio\s+only|official|mv|m/v|hd|hq|4k|1080p)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+    private val DELIMITER_REGEX = Regex("""\s+[-–—~]\s+|\s*[:|/•]\s*|\s*//\s*""")
 
     internal fun cleanCoreTitle(title: String): String {
-        val withoutBrackets = title.replace(BRACKET_PATTERN, " ").trim()
-        val withoutDecorators = withoutBrackets.replace(DECORATOR_PATTERN, " ").trim()
-        val cleaned = withoutDecorators.ifBlank { withoutBrackets.ifBlank { title } }
+        val withoutBracketDecorators = title.replace(BRACKETED_DECORATOR_PATTERN, " ").trim()
+        val withoutDecorators = withoutBracketDecorators.replace(DECORATOR_PATTERN, " ").trim()
+        val cleaned = withoutDecorators.ifBlank { withoutBracketDecorators.ifBlank { title } }
         return normalizeTitle(cleaned)
     }
 
@@ -143,12 +147,21 @@ object MusicVideoMatcher {
         title: String,
         artistNames: Set<String>,
     ): String {
-        for (delimiter in ARTIST_TITLE_DELIMITERS) {
-            if (title.contains(delimiter)) {
-                val parts = title.split(delimiter, limit = 2)
-                val prefix = normalizeName(parts[0])
-                if (artistNames.any { artist -> prefix == artist || prefix.contains(artist) || artist.contains(prefix) }) {
-                    return parts[1].trim()
+        for (artist in artistNames) {
+            if (artist.isBlank()) continue
+            val artistPattern = Regex("""^${Regex.escape(artist)}(?:\s*:\s*|\s+[-–—~|/•]\s*|\s*[/|•]\s*)""", RegexOption.IGNORE_CASE)
+            val match = artistPattern.find(title)
+            if (match != null) {
+                return title.substring(match.range.last + 1).trim()
+            }
+            val normTitle = normalizeTitle(title)
+            val normArtist = normalizeName(artist)
+            if (normTitle.startsWith(normArtist)) {
+                val after = title.drop(artist.length).trimStart()
+                val sepPattern = Regex("""^(?:\s*:\s*|\s+[-–—~|/•]\s*|\s*[/|•]\s*)""")
+                val sepMatch = sepPattern.find(after)
+                if (sepMatch != null) {
+                    return after.substring(sepMatch.range.last + 1).trim()
                 }
             }
         }
@@ -212,11 +225,7 @@ object MusicVideoMatcher {
     }
 
     private fun splitTitleSegments(title: String): List<String> {
-        var current = listOf(title)
-        for (delimiter in ARTIST_TITLE_DELIMITERS) {
-            current = current.flatMap { it.split(delimiter) }
-        }
-        return current.map { it.trim() }.filter { it.isNotBlank() }
+        return title.split(DELIMITER_REGEX).map { it.trim() }.filter { it.isNotBlank() }
     }
 
     internal fun isDisqualifiedVariant(
@@ -305,9 +314,14 @@ object MusicVideoMatcher {
 
         val trackTitle = normalizeTitle(track.title)
         val candidateTitle = normalizeTitle(candidate.title)
+        val strippedCandidateTitle = cleanCoreTitle(stripArtistPrefix(candidate.title, trackArtistNames))
+        val coreTrackTitle = cleanCoreTitle(track.title)
+
         if (trackTitle.isNotBlank()) {
             when {
-                candidateTitle == trackTitle || cleanCoreTitle(candidate.title) == cleanCoreTitle(track.title) -> {
+                candidateTitle == trackTitle ||
+                    cleanCoreTitle(candidate.title) == coreTrackTitle ||
+                    strippedCandidateTitle == coreTrackTitle -> {
                     score += SCORE_EXACT_TITLE
                 }
 
@@ -411,7 +425,7 @@ object MusicVideoMatcher {
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(
-            """\b(remix|remaster|cover|karaoke|instrumental|acapella|a cappella|reverb|slowed|sped[ -_]?up|bass[ -_]?boosted|nightcore|tutorial|lyrics?|lyric[ -]?video|lyrics[ -]?video|loop|8d|8d audio|extended|ai|live|live[ -]?performance|live[ -]?session|acoustic|visuali[sz]er|audio|audio[ -]?only|hq|hd|fan[ -]?made|reaction|behind[ -]?the[ -]?scenes|trailer|teaser|from[ -]?the[ -]?album|10[ -]?hours|1[ -]?hour|compilation|mashup|mega[ -]?mix|medley)\b""",
+            """\b(remix|remaster|cover|karaoke|instrumental|acapella|a cappella|reverb|slowed|sped[ -_]?up|bass[ -_]?boosted|nightcore|tutorial|lyrics?|lyric[ -]?video|lyrics[ -]?video|loop|8d|8d audio|extended|extended[ -]?version|new[ -]?version|alternate[ -]?version|re[ -]?recorded|rerecorded|remake|re[ -]?mastered|\d{4}[ -]?version|deluxe[ -]?version|ai|live|live[ -]?performance|live[ -]?session|acoustic|visuali[sz]er|audio[ -]?only|fan[ -]?made|reaction|behind[ -]?the[ -]?scenes|trailer|teaser|from[ -]?the[ -]?album|10[ -]?hours|1[ -]?hour|compilation|mashup|mega[ -]?mix|medley)\b""",
             RegexOption.IGNORE_CASE,
         )
 }
