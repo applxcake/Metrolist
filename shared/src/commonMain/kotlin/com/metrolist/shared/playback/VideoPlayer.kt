@@ -1,5 +1,39 @@
 package com.metrolist.shared.playback
 
+data class VideoPlayerStats(
+    val videoId: String = "",
+    val cpn: String = "",
+    val videoCodec: String = "",
+    val audioCodec: String = "",
+    val containerFormat: String = "",
+    val videoResolution: String = "",
+    val optimalResolution: String = "",
+    val viewportResolution: String = "",
+    val fps: Double = 0.0,
+    val targetFps: Double = 0.0,
+    val videoBitrateKbps: Long = 0L,
+    val audioBitrateKbps: Long = 0L,
+    val audioSampleRate: Int = 0,
+    val audioChannels: Int = 0,
+    val pixelFormat: String = "",
+    val colorSpace: String = "",
+    val colorConversion: String = "",
+    val decodedFrames: Long = 0L,
+    val renderedFrames: Long = 0L,
+    val droppedFrames: Long = 0L,
+    val videoPtsMs: Long = 0L,
+    val audioClockMs: Long = 0L,
+    val avSyncOffsetMs: Long = 0L,
+    val renderDurationMs: Double = 0.0,
+    val streamSource: String = "",
+    val mediaSizeBytes: Long = 0L,
+    val streamPositionBytes: Long = 0L,
+    val bufferHealthMs: Long = 0L,
+    val volume: Float = 1.0f,
+    val isPaused: Boolean = false,
+    val isResolving: Boolean = false,
+)
+
 expect class VideoFrame
 
 /**
@@ -15,6 +49,9 @@ expect class VideoPlayer(
 ) {
     /** True if the loaded resource contains its own audio track. */
     val hasOwnAudio: Boolean
+
+    /** Returns comprehensive real-time playback and decoding statistics. */
+    fun getStats(): VideoPlayerStats
 
     /**
      * Loads a video stream.

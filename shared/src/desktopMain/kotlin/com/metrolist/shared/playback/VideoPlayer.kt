@@ -77,16 +77,118 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var loadJobId = 0L
 
+    @Volatile
+    private var currentVideoId: String = ""
+
+    @Volatile
+    private var currentCpn: String = ""
+
+    @Volatile
+    private var decodedFramesCount = 0L
+
+    @Volatile
+    private var renderedFramesCount = 0L
+
+    @Volatile
+    private var droppedFramesCount = 0L
+
+    @Volatile
+    private var lastRenderDurationNanos = 0L
+
+    @Volatile
+    private var lastVideoPtsMs = 0L
+
+    @Volatile
+    private var streamSourceDescription = ""
+
+    private val frameRenderTimestamps = ArrayDeque<Long>(120)
+    private val renderDurations = ArrayDeque<Long>(60)
+
+    private fun generateCpn(): String {
+        val allowedChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        val random = java.util.concurrent.ThreadLocalRandom.current()
+        return (1..16)
+            .map { allowedChars[random.nextInt(allowedChars.length)] }
+            .joinToString("")
+    }
+
     /** True when the loaded stream contains its own audio track. */
     actual val hasOwnAudio: Boolean
         get() = audioRenderer != null
+
+    actual fun getStats(): VideoPlayerStats {
+        val g = grabber
+        val now = System.nanoTime()
+        val currentFps =
+            synchronized(frameRenderTimestamps) {
+                val cutoff = now - 1_000_000_000L
+                while (frameRenderTimestamps.isNotEmpty() && frameRenderTimestamps.first() < cutoff) {
+                    frameRenderTimestamps.removeFirst()
+                }
+                frameRenderTimestamps.size.toDouble()
+            }
+        val avgRenderDurationMs =
+            synchronized(renderDurations) {
+                if (renderDurations.isEmpty()) 0.0 else renderDurations.average() / 1_000_000.0
+            }
+
+        val nativeW = g?.imageWidth ?: 0
+        val nativeH = g?.imageHeight ?: 0
+        val vCodec = g?.videoCodecName ?: ""
+        val aCodec = g?.audioCodecName ?: ""
+        val container = g?.formatName ?: ""
+        val rawPixFmt = g?.rawPixelFormatName ?: "yuv420p"
+        val colorSpace = g?.colorSpaceName ?: "bt709"
+        val vBitrate = (g?.videoBitrate ?: 0) / 1000L
+        val aBitrate = (g?.audioBitrate ?: 0) / 1000L
+        val masterClock = audioClock()
+        val pts = lastVideoPtsMs
+        val syncOffset = masterClock - pts
+        val mediaSize = seekableSource?.mediaSize ?: 0L
+        val mediaPos = seekableSource?.mediaPosition ?: 0L
+
+        return VideoPlayerStats(
+            videoId = currentVideoId,
+            cpn = currentCpn,
+            videoCodec = vCodec,
+            audioCodec = aCodec,
+            containerFormat = container,
+            videoResolution = if (nativeW > 0) "${nativeW}x${nativeH}" else "",
+            optimalResolution = if (targetWidth > 0) "${targetWidth}x${targetHeight}" else "",
+            fps = currentFps,
+            targetFps = g?.frameRate ?: 0.0,
+            videoBitrateKbps = vBitrate,
+            audioBitrateKbps = aBitrate,
+            audioSampleRate = g?.sampleRate ?: 48000,
+            audioChannels = g?.audioChannels ?: 2,
+            pixelFormat = rawPixFmt,
+            colorSpace = colorSpace,
+            colorConversion = "swscale RGBA (SIMD Aligned)",
+            decodedFrames = decodedFramesCount,
+            renderedFrames = renderedFramesCount,
+            droppedFrames = droppedFramesCount,
+            videoPtsMs = pts,
+            audioClockMs = masterClock,
+            avSyncOffsetMs = syncOffset,
+            renderDurationMs = avgRenderDurationMs.takeIf { it > 0.0 } ?: (lastRenderDurationNanos / 1_000_000.0),
+            streamSource = streamSourceDescription,
+            mediaSizeBytes = mediaSize,
+            streamPositionBytes = mediaPos,
+            bufferHealthMs = 0L,
+            volume = volume,
+            isPaused = isPaused,
+            isResolving = !isRunning && loadJobId != 0L,
+        )
+    }
 
     actual fun load(
         url: String,
         headers: Map<String, String>,
         positionProvider: () -> Long,
-    ): Boolean =
-        prepare(positionProvider, null) {
+    ): Boolean {
+        currentVideoId = Regex("[?&]v=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1) ?: ""
+        streamSourceDescription = if (url.startsWith("http", ignoreCase = true)) "HTTP Range (Direct Chunked)" else "Local File Stream"
+        return prepare(positionProvider, null) {
             val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
             val grabberInput =
                 if (isHttp) {
@@ -141,6 +243,7 @@ actual class VideoPlayer actual constructor(
                 }
             }
         }
+    }
 
     actual fun load(
         source: SeekableMediaSource,
@@ -151,6 +254,7 @@ actual class VideoPlayer actual constructor(
             source.close()
             return false
         }
+        streamSourceDescription = if (source is HttpRangeInputStream) "HTTP Range (Direct Chunked)" else "SABR Video Stream"
         val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
         return prepare(positionProvider, source) {
             FFmpegFrameGrabber(input, maximumSize).apply {
@@ -170,6 +274,13 @@ actual class VideoPlayer actual constructor(
         seekableSource = source
         this.positionProvider = positionProvider
         resetMasterClock(0L)
+        currentCpn = generateCpn()
+        decodedFramesCount = 0L
+        renderedFramesCount = 0L
+        droppedFramesCount = 0L
+        lastVideoPtsMs = 0L
+        synchronized(frameRenderTimestamps) { frameRenderTimestamps.clear() }
+        synchronized(renderDurations) { renderDurations.clear() }
         val currentLoadJobId = System.nanoTime()
         loadJobId = currentLoadJobId
         return try {
@@ -277,6 +388,7 @@ actual class VideoPlayer actual constructor(
                             }
 
                             frame.image != null || frame.type == Frame.Type.VIDEO -> {
+                                decodedFramesCount++
                                 val force = isPaused || !initialVideoFrameRendered
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
@@ -449,6 +561,7 @@ actual class VideoPlayer actual constructor(
         if (!forceRender) {
             val diff = clock - frameMs
             if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
+                droppedFramesCount++
                 return false
             }
         }
@@ -466,19 +579,45 @@ actual class VideoPlayer actual constructor(
         val dstAddr = bitmapAddresses[bufferIndex]
         if (dstAddr == 0L) return false
 
+        val renderStartNanos = System.nanoTime()
         val success = g.processImageToAddress(dstAddr, stride)
-        if (!success) return false
+        if (!success) {
+            droppedFramesCount++
+            return false
+        }
 
         if (!forceRender) {
             val currentClock = audioClock()
             if (currentClock < frameMs) {
-                if (!waitForAudioClock(frameMs)) return false
+                if (!waitForAudioClock(frameMs)) {
+                    droppedFramesCount++
+                    return false
+                }
             }
         }
 
         val bitmap = bitmapPool[bufferIndex]
         bitmap.notifyPixelsChanged()
         onFrame(bitmap)
+
+        val renderDuration = System.nanoTime() - renderStartNanos
+        lastRenderDurationNanos = renderDuration
+        lastVideoPtsMs = frameMs
+        renderedFramesCount++
+
+        val now = System.nanoTime()
+        synchronized(frameRenderTimestamps) {
+            frameRenderTimestamps.addLast(now)
+            val cutoff = now - 1_000_000_000L
+            while (frameRenderTimestamps.isNotEmpty() && frameRenderTimestamps.first() < cutoff) {
+                frameRenderTimestamps.removeFirst()
+            }
+        }
+        synchronized(renderDurations) {
+            renderDurations.addLast(renderDuration)
+            if (renderDurations.size > 60) renderDurations.removeFirst()
+        }
+
         return true
     }
 

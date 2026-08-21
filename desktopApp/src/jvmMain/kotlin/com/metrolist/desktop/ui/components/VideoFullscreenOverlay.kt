@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,12 +61,16 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
@@ -401,6 +408,17 @@ private fun VideoPlayerArea(
                     onOffsetChange = onSubtitleOffsetChange,
                 )
             }
+
+            // Stats for Nerds floating overlay
+            if (UiState.showVideoStatsForNerds) {
+                VideoStatsForNerdsOverlay(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 16.dp, top = 68.dp),
+                    onClose = { UiState.showVideoStatsForNerds = false },
+                )
+            }
         }
 
         // Top-left Close button overlay
@@ -702,8 +720,115 @@ private fun VideoFullscreenDisplay(
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    VideoRenderer(
-        modifier = modifier.clickable { onTogglePlay() },
-        contentScale = ContentScale.Fit,
-    )
+    var showContextMenu by remember { mutableStateOf(false) }
+    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
+    val density = LocalDensity.current
+
+    Box(
+        modifier =
+            modifier.pointerInput(density) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press) {
+                            val change = event.changes.firstOrNull() ?: continue
+                            if (event.buttons.isSecondaryPressed) {
+                                menuOffset = with(density) { DpOffset(change.position.x.toDp(), change.position.y.toDp()) }
+                                showContextMenu = true
+                            } else if (event.buttons.isPrimaryPressed) {
+                                onTogglePlay()
+                            }
+                        }
+                    }
+                }
+            },
+    ) {
+        VideoRenderer(
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
+
+        VideoContextMenu(
+            expanded = showContextMenu,
+            offset = menuOffset,
+            onDismiss = { showContextMenu = false },
+        )
+    }
+}
+
+@Composable
+fun VideoContextMenu(
+    expanded: Boolean,
+    offset: DpOffset,
+    onDismiss: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        offset = offset,
+        modifier =
+            Modifier
+                .widthIn(min = 220.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+    ) {
+        DropdownMenuItem(
+            text = { Text("Stats for nerds") },
+            leadingIcon = {
+                Icon(
+                    imageVector = MetrolistIcons.Default.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            trailingIcon = {
+                if (UiState.showVideoStatsForNerds) {
+                    Icon(
+                        imageVector = MetrolistIcons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            },
+            onClick = {
+                UiState.showVideoStatsForNerds = !UiState.showVideoStatsForNerds
+                onDismiss()
+            },
+        )
+
+        DropdownMenuItem(
+            text = { Text("Copy debug info") },
+            leadingIcon = {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            onClick = {
+                PlayerState.copyVideoDebugInfo()
+                onDismiss()
+            },
+        )
+
+        val track = PlayerState.currentTrack
+        if (track != null) {
+            DropdownMenuItem(
+                text = { Text("Copy URL at current time") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                onClick = {
+                    val sec = (PlayerState.player.currentPosition.value / 1000L).coerceAtLeast(0L)
+                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}&t=${sec}s")
+                    onDismiss()
+                },
+            )
+        }
+    }
 }

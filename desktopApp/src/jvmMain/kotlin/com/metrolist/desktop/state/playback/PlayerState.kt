@@ -40,6 +40,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.VideoPlayer
+import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -262,6 +263,55 @@ object PlayerState {
             isVideoActive = false
             updateVideoAudioRouting()
         }
+    }
+
+    fun getVideoStats(): VideoPlayerStats {
+        val stats = videoPlayer.getStats()
+        val song = currentTrack
+        val vid = stats.videoId.ifBlank { song?.id ?: "" }
+        val pos = player.currentPosition.value
+        val res = player.currentPlaybackResource.value
+        val isSabr = res?.hasSabrVideo == true
+        val resolvedSource =
+            if (stats.streamSource.isNotBlank()) {
+                stats.streamSource
+            } else if (isSabr) {
+                "SABR Video Stream"
+            } else if (res?.videoUrl?.startsWith("http", ignoreCase = true) == true) {
+                "HTTP Range (Direct Chunked)"
+            } else {
+                "Local Video Stream"
+            }
+        return stats.copy(
+            videoId = vid,
+            volume = volume,
+            audioClockMs = pos,
+            streamSource = resolvedSource,
+            isResolving = isVideoResolving,
+        )
+    }
+
+    fun copyVideoDebugInfo() {
+        val stats = getVideoStats()
+        val track = currentTrack
+        val sb = StringBuilder()
+        sb.appendLine("=== Metrolist Video Stats for Nerds ===")
+        sb.appendLine("Video ID: ${stats.videoId}")
+        sb.appendLine("Track: ${track?.title ?: "Unknown"} - ${track?.artists?.joinToString { it.name } ?: "Unknown"}")
+        sb.appendLine("CPN: ${stats.cpn}")
+        sb.appendLine("Video Codec: ${stats.videoCodec.ifBlank { "Unknown" }} (${stats.videoBitrateKbps} kbps)")
+        sb.appendLine("Audio Codec: ${stats.audioCodec.ifBlank { "opus/fltp" }} (${stats.audioBitrateKbps} kbps, ${stats.audioSampleRate} Hz, ${stats.audioChannels} ch)")
+        sb.appendLine("Container: ${stats.containerFormat.ifBlank { "matroska,webm" }}")
+        sb.appendLine("Resolution: ${stats.videoResolution} (Optimal: ${stats.optimalResolution})")
+        sb.appendLine("FPS: ${"%.2f".format(stats.fps)} / ${"%.2f".format(stats.targetFps)} (Nominal)")
+        sb.appendLine("Pixel Format: ${stats.pixelFormat} (${stats.colorSpace}) -> ${stats.colorConversion}")
+        sb.appendLine("Frames: ${stats.decodedFrames} decoded, ${stats.renderedFrames} rendered, ${stats.droppedFrames} dropped")
+        sb.appendLine("A/V Sync Offset: ${stats.avSyncOffsetMs} ms (PTS: ${stats.videoPtsMs} ms, Audio: ${stats.audioClockMs} ms)")
+        sb.appendLine("Render Latency: ${"%.2f".format(stats.renderDurationMs)} ms")
+        sb.appendLine("Stream Source: ${stats.streamSource}")
+        sb.appendLine("Stream Position: ${stats.streamPositionBytes} / ${stats.mediaSizeBytes} bytes")
+        sb.appendLine("Volume: ${(stats.volume * 100).toInt()}%")
+        AppState.copyToClipboard(sb.toString())
     }
 
     private fun updateVideoAudioRouting() {

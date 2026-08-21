@@ -50,6 +50,7 @@ object UiState {
     var showLyricsDrawer by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
+    var showVideoStatsForNerds by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showLyricsSettings by mutableStateOf(false)
     var showPrivacySettings by mutableStateOf(false)

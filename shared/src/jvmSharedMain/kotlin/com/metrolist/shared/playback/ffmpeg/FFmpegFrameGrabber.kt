@@ -521,6 +521,32 @@ class FFmpegFrameGrabber : FrameGrabber {
             super.audioBitrate = value
         }
 
+    val formatName: String?
+        get() = oc?.takeUnless { it.isNull }?.iformat()?.name()?.string
+
+    val rawPixelFormatName: String?
+        get() =
+            video_c?.takeUnless { it.isNull }?.let {
+                val fmt = it.pix_fmt()
+                if (fmt != AV_PIX_FMT_NONE) av_get_pix_fmt_name(fmt)?.string else null
+            }
+
+    val colorSpaceName: String?
+        get() =
+            video_c?.takeUnless { it.isNull }?.let {
+                when (it.colorspace()) {
+                    1 -> "bt709"
+                    2 -> "unspecified"
+                    4 -> "fcc"
+                    5 -> "bt470bg"
+                    6 -> "smpte170m"
+                    7 -> "smpte240m"
+                    9 -> "bt2020nc"
+                    10 -> "bt2020c"
+                    else -> null
+                }
+            }
+
     override var sampleFormat: Int
         get() {
             return if (sampleMode == SampleMode.SHORT || sampleMode == SampleMode.FLOAT) {

@@ -7,10 +7,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,11 +18,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -73,7 +82,7 @@ private fun VideoOnlyCard(colorScheme: androidx.compose.material3.ColorScheme) {
                     .background(Color.Black),
         ) {
             VideoPreview(
-                modifier = Modifier.fillMaxSize().clickable { UiState.showVideoFullscreen = true },
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -81,8 +90,28 @@ private fun VideoOnlyCard(colorScheme: androidx.compose.material3.ColorScheme) {
 
 @Composable
 private fun VideoPreview(modifier: Modifier = Modifier) {
+    var showContextMenu by remember { mutableStateOf(false) }
+    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
+    val density = LocalDensity.current
+
     Box(
-        modifier = modifier,
+        modifier =
+            modifier.pointerInput(density) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press) {
+                            val change = event.changes.firstOrNull() ?: continue
+                            if (event.buttons.isSecondaryPressed) {
+                                menuOffset = with(density) { DpOffset(change.position.x.toDp(), change.position.y.toDp()) }
+                                showContextMenu = true
+                            } else if (event.buttons.isPrimaryPressed) {
+                                UiState.showVideoFullscreen = true
+                            }
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         VideoRenderer(
@@ -97,5 +126,12 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
                 strokeWidth = 3.dp,
             )
         }
+
+        VideoContextMenu(
+            expanded = showContextMenu,
+            offset = menuOffset,
+            onDismiss = { showContextMenu = false },
+        )
     }
 }
+

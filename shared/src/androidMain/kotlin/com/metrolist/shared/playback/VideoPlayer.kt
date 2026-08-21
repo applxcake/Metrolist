@@ -50,6 +50,22 @@ actual class VideoPlayer actual constructor(
 
     actual val hasOwnAudio: Boolean = false
 
+    actual fun getStats(): VideoPlayerStats {
+        val player = exoPlayer
+        val format = player?.videoFormat
+        return VideoPlayerStats(
+            videoCodec = format?.sampleMimeType ?: "",
+            videoResolution = if (format != null) "${format.width}x${format.height}" else "",
+            fps = format?.frameRate?.toDouble() ?: 0.0,
+            targetFps = format?.frameRate?.toDouble() ?: 0.0,
+            videoBitrateKbps = (format?.bitrate?.toLong() ?: 0L) / 1000L,
+            videoPtsMs = player?.currentPosition ?: 0L,
+            audioClockMs = positionProvider(),
+            volume = player?.volume ?: 0f,
+            isPaused = player?.isPlaying == false,
+        )
+    }
+
     actual fun load(
         url: String,
         headers: Map<String, String>,
