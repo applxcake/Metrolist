@@ -239,7 +239,7 @@ class MusicService :
                     val currentSong = player.currentSong.value ?: return@collectLatest
                     val currentResource = player.currentPlaybackResource.value ?: return@collectLatest
 
-                    if (currentSong.isVideoSong && (currentResource.videoUrl != null) != wantVideo) {
+                    if (currentSong.canSwitchToMusicVideo && (currentResource.videoUrl != null) != wantVideo) {
                         val position = player.currentPosition.value
                         val resumePlayback = player.isPlaying.value
                         val playbackInstanceId = player.currentPlaybackInstanceId
