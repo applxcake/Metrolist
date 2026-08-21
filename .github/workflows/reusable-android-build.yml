@@ -18,6 +18,11 @@ on:
         required: false
         default: android-build
         type: string
+      staging-release-tag:
+        description: Draft release tag used for cross-job package handoff
+        required: false
+        default: ''
+        type: string
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -50,9 +55,6 @@ on:
         required: false
       SENTRY_AUTH_TOKEN:
         required: false
-
-permissions:
-  contents: read
 
 jobs:
   build:
@@ -203,4 +205,13 @@ jobs:
           name: ${{ inputs.artifact-name }}
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 4
+
+      - name: Upload Android staging asset
+        if: inputs.staging-release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RELEASE_TAG: ${{ inputs.staging-release-tag }}
+          PACKAGE_PATH: ${{ steps.apk.outputs.path }}
+        run: gh release upload "$STAGING_RELEASE_TAG" "$PACKAGE_PATH" --clobber --repo "$GITHUB_REPOSITORY"

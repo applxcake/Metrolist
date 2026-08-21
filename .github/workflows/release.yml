@@ -204,7 +204,7 @@ jobs:
           name: release-windows-manager
           path: manager-source/dist/metrolist-installer-windows-x64-${{ needs.prepare.outputs.version }}.exe
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 4
 
   publish:
     name: Publish stable release

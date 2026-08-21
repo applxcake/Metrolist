@@ -13,6 +13,11 @@ on:
         required: false
         default: ''
         type: string
+      staging-release-tag:
+        description: Draft release tag used for cross-job package handoff
+        required: false
+        default: ''
+        type: string
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -32,9 +37,6 @@ on:
         required: false
       SENTRY_AUTH_TOKEN:
         required: false
-
-permissions:
-  contents: read
 
 jobs:
   package:
@@ -129,8 +131,8 @@ jobs:
           try {
             $manifest = $zip.Entries | Where-Object FullName -eq "install-manifest.json"
             $launcher = $zip.Entries | Where-Object FullName -eq "Metrolist.exe"
-            $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe$' })
-            $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe\.sha256$' })
+            $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe$' })
+            $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe\.sha256$' })
             if ($null -eq $manifest) { throw "Portable ZIP is missing install-manifest.json" }
             if ($null -eq $launcher) { throw "Portable ZIP is missing Metrolist.exe" }
             if ($helper.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper, found $($helper.Count)" }
@@ -146,4 +148,12 @@ jobs:
           name: ${{ inputs.artifact-prefix }}desktop-windows
           path: dist/Metrolist-Desktop-Windows.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 4
+
+      - name: Upload Windows staging asset
+        if: inputs.staging-release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RELEASE_TAG: ${{ inputs.staging-release-tag }}
+        run: gh release upload "$STAGING_RELEASE_TAG" "dist/Metrolist-Desktop-Windows.zip" --clobber --repo "$GITHUB_REPOSITORY"

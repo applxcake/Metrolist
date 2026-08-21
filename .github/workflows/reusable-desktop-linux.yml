@@ -13,6 +13,11 @@ on:
         required: false
         default: ''
         type: string
+      staging-release-tag:
+        description: Draft release tag used for cross-job package handoff
+        required: false
+        default: ''
+        type: string
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -25,9 +30,6 @@ on:
         required: false
       LASTFM_SECRET:
         required: false
-
-permissions:
-  contents: read
 
 jobs:
   package:
@@ -108,4 +110,13 @@ jobs:
           name: ${{ inputs.artifact-prefix }}desktop-linux
           path: ${{ steps.package.outputs.path }}
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 4
+
+      - name: Upload Linux staging asset
+        if: inputs.staging-release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RELEASE_TAG: ${{ inputs.staging-release-tag }}
+          PACKAGE_PATH: ${{ steps.package.outputs.path }}
+        run: gh release upload "$STAGING_RELEASE_TAG" "$PACKAGE_PATH" --clobber --repo "$GITHUB_REPOSITORY"

@@ -93,7 +93,7 @@ jobs:
           name: android-lint-report
           path: androidApp/build/reports/lint*
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 4
 
   test:
     name: Unit tests
