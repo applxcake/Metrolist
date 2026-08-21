@@ -106,7 +106,9 @@ actual class VideoPlayer actual constructor(
 
     private fun generateCpn(): String {
         val allowedChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        val random = java.util.concurrent.ThreadLocalRandom.current()
+        val random =
+            java.util.concurrent.ThreadLocalRandom
+                .current()
         return (1..16)
             .map { allowedChars[random.nextInt(allowedChars.length)] }
             .joinToString("")
@@ -153,8 +155,8 @@ actual class VideoPlayer actual constructor(
             videoCodec = vCodec,
             audioCodec = aCodec,
             containerFormat = container,
-            videoResolution = if (nativeW > 0) "${nativeW}x${nativeH}" else "",
-            optimalResolution = if (targetWidth > 0) "${targetWidth}x${targetHeight}" else "",
+            videoResolution = if (nativeW > 0) "${nativeW}x$nativeH" else "",
+            optimalResolution = if (targetWidth > 0) "${targetWidth}x$targetHeight" else "",
             fps = currentFps,
             targetFps = g?.frameRate ?: 0.0,
             videoBitrateKbps = vBitrate,
@@ -561,7 +563,6 @@ actual class VideoPlayer actual constructor(
             }
 
             else -> {}
-        }
         }
     }
 

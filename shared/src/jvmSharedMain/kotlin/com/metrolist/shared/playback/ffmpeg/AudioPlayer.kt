@@ -21,7 +21,9 @@ class AudioPlayer(
     private var decodeThread: Thread? = null
     private var renderThread: Thread? = null
     private var seekThread: Thread? = null
-    private val seekLock = Any()
+
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private val seekLock = java.lang.Object()
     private var pendingSeek: Pair<Long, Long>? = null
     private var seekRequestVersion = 0L
     private var completedSeekVersion = 0L

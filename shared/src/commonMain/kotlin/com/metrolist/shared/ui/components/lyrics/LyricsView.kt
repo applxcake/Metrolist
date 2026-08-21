@@ -339,7 +339,8 @@ fun LyricsView(
                 val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
                 if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf LyricsScrollTarget(-1, emptyList())
                 val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
-                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, lastActiveLineIndex)
+                val currentIdx =
+                    calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, lastActiveLineIndex)
                 val scrollLookAhead: Long =
                     if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
                         val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
@@ -353,11 +354,12 @@ fun LyricsView(
                 val predIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, predictiveActiveIndices, predictiveTime, lastActiveLineIndex)
                 val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, predIdx, currentLyricsPos, shouldFollowPlayback)
 
-                val highlightActiveIndices = findActiveRetimedLineIndices(
-                    retimedLyrics,
-                    adjustedEndMaxByIndex,
-                    currentLyricsPos + HIGHLIGHT_LOOK_AHEAD_MS,
-                )
+                val highlightActiveIndices =
+                    findActiveRetimedLineIndices(
+                        retimedLyrics,
+                        adjustedEndMaxByIndex,
+                        currentLyricsPos + HIGHLIGHT_LOOK_AHEAD_MS,
+                    )
                 LyricsScrollTarget(playbackIdx, highlightActiveIndices)
             }
         }

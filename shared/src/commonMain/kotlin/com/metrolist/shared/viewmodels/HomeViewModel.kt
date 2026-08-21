@@ -4,9 +4,9 @@ import androidx.compose.runtime.Stable
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.api.lastfm.LastFmObsession
 import com.metrolist.shared.api.lastfm.LastFmTopArtist
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SpeedDialItem

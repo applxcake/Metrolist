@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,6 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 
 @Composable
 fun MetadataLink(
@@ -298,15 +298,16 @@ fun YTGridItem(
     ) {
         Box {
             val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
-            val imageModifier = if (fillWidth) {
-                Modifier.fillMaxWidth().aspectRatio(aspectRatio)
-            } else {
-                if (aspectRatio != 1f) {
-                    Modifier.size(width = imageSize * aspectRatio, height = imageSize)
+            val imageModifier =
+                if (fillWidth) {
+                    Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                 } else {
-                    Modifier.size(imageSize)
+                    if (aspectRatio != 1f) {
+                        Modifier.size(width = imageSize * aspectRatio, height = imageSize)
+                    } else {
+                        Modifier.size(imageSize)
+                    }
                 }
-            }
 
             Box(
                 modifier =
@@ -541,7 +542,7 @@ fun YTListItem(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ItemStatusBadges(item)
 
@@ -609,16 +610,29 @@ fun YTListItem(
                 } else {
                     val subtitle =
                         when (item) {
-                            is ArtistItem -> item.monthlyListeners ?: item.subscribers ?: "Artist"
-                            is PlaylistItem -> listOfNotNull(item.author, item.songCount).joinToString(" • ")
-                            is PodcastItem -> listOfNotNull(item.author, item.episodeCount).joinToString(" • ")
-                            is EpisodeItem ->
+                            is ArtistItem -> {
+                                item.monthlyListeners ?: item.subscribers ?: "Artist"
+                            }
+
+                            is PlaylistItem -> {
+                                listOfNotNull(item.author, item.songCount).joinToString(" • ")
+                            }
+
+                            is PodcastItem -> {
+                                listOfNotNull(item.author, item.episodeCount).joinToString(" • ")
+                            }
+
+                            is EpisodeItem -> {
                                 listOfNotNull(
                                     item.author?.name,
                                     item.publishDateText,
                                     item.duration?.let(::formatDuration),
                                 ).joinToString(" • ")
-                            is BrowseItem -> item.subtitle ?: ""
+                            }
+
+                            is BrowseItem -> {
+                                item.subtitle ?: ""
+                            }
                         }
                     if (subtitle.isNotEmpty()) {
                         Text(

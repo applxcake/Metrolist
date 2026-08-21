@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,6 +42,7 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 enum class HomeShelfStyle {
     CAROUSEL,
@@ -158,7 +158,7 @@ fun LazyListScope.renderHomeShelves(
                         onAlbumClick = onAlbumClick,
                         onShowSurpriseMenu = onShowSurpriseMenu,
                         isLandscape = isLandscape,
-                        isWide = isWide
+                        isWide = isWide,
                     )
                 }
             }
@@ -268,11 +268,24 @@ private fun HomeGridShelf(
 ) {
     val rows = shelf.rows ?: 2
     val itemWidth = if (isWide) 460.dp else 300.dp
-    val gridHeight = if (isWide) {
-        if (rows == 1) 120.dp else if (rows == 2) 240.dp else 360.dp
-    } else {
-        if (rows == 1) 80.dp else if (rows == 2) 160.dp else 240.dp
-    }
+    val gridHeight =
+        if (isWide) {
+            if (rows == 1) {
+                120.dp
+            } else if (rows == 2) {
+                240.dp
+            } else {
+                360.dp
+            }
+        } else {
+            if (rows == 1) {
+                80.dp
+            } else if (rows == 2) {
+                160.dp
+            } else {
+                240.dp
+            }
+        }
 
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),

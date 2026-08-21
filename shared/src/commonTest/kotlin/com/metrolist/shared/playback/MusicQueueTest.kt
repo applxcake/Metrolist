@@ -190,8 +190,20 @@ class MusicQueueTest {
         queue.updateCurrentDuration(183L)
         queue.getNext()
 
-        assertEquals(183L, queue.items.value.first().duration)
-        assertEquals(183L, queue.snapshot().originalItems.first().duration)
+        assertEquals(
+            183L,
+            queue.items.value
+                .first()
+                .duration,
+        )
+        assertEquals(
+            183L,
+            queue
+                .snapshot()
+                .originalItems
+                .first()
+                .duration,
+        )
     }
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)

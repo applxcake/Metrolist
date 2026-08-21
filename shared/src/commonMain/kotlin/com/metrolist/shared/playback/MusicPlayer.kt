@@ -39,7 +39,10 @@ expect class MusicPlayer() {
         startPlaying: Boolean = false,
     )
 
-    fun addToQueue(song: SongItem, playNext: Boolean = false)
+    fun addToQueue(
+        song: SongItem,
+        playNext: Boolean = false,
+    )
 
     fun removeQueueItem(index: Int)
 

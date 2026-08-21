@@ -175,7 +175,7 @@ private fun AlbumHeaderWide(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.Start,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",

@@ -18,13 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -42,7 +42,10 @@ fun ItemStatusBadges(
     isDownloaded: Boolean = false,
 ) {
     when (item) {
-        is SongItem -> SongStatusBadges(item, isDownloaded)
+        is SongItem -> {
+            SongStatusBadges(item, isDownloaded)
+        }
+
         is AlbumItem -> {
             if (item.isNew || item.isExplicit) {
                 Row(
@@ -55,7 +58,7 @@ fun ItemStatusBadges(
             }
         }
 
-        else -> Unit
+        else -> {}
     }
 }
 
@@ -63,7 +66,9 @@ fun ItemStatusBadges(
 fun NewBadge(modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+        shape =
+            androidx.compose.foundation.shape
+                .RoundedCornerShape(2.dp),
         modifier = modifier.height(14.dp),
     ) {
         androidx.compose.foundation.layout.Box(
@@ -72,11 +77,12 @@ fun NewBadge(modifier: Modifier = Modifier) {
         ) {
             Text(
                 "NEW",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
+                style =
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             )
         }
     }

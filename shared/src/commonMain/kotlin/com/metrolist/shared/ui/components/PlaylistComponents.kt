@@ -108,7 +108,7 @@ private fun PlaylistHeaderWide(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.Start,
     ) {
         AsyncImage(
             url = playlist?.thumbnail ?: "",
@@ -175,10 +175,11 @@ private fun PlaylistActions(
             onClick = onPlayAll,
             modifier = Modifier.heightIn(min = 48.dp),
             shape = RoundedCornerShape(100.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
         ) {
             Icon(MetrolistIcons.Rounded.PlayArrow, null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
@@ -189,9 +190,10 @@ private fun PlaylistActions(
             onClick = onShuffle,
             modifier = Modifier.heightIn(min = 48.dp),
             shape = RoundedCornerShape(100.dp),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-            )
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                ),
         ) {
             Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

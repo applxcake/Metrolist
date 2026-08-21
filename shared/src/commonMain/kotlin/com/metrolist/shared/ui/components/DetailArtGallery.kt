@@ -64,21 +64,23 @@ fun DetailArtGallery(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val isLandscape = maxWidth > 600.dp
         val pageWidth = (maxWidth - 72.dp).coerceAtLeast(220.dp)
-        
+
         // On desktop/landscape, we cap the size of the gallery items
-        val pageSize = if (isLandscape) {
-            minOf(pageWidth, 400.dp)
-        } else {
-            pageWidth
-        }
+        val pageSize =
+            if (isLandscape) {
+                minOf(pageWidth, 400.dp)
+            } else {
+                pageWidth
+            }
 
         HorizontalPager(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = (maxWidth - pageSize) / 2),
             pageSpacing = 16.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
         ) { page ->
             val item = items.getOrNull(page)
             val itemModifier =

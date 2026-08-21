@@ -395,8 +395,11 @@ class YouTubeRepository(
                     element.values.forEach(::visit)
                 }
 
-                is JsonArray -> element.forEach(::visit)
-                else -> Unit
+                is JsonArray -> {
+                    element.forEach(::visit)
+                }
+
+                else -> {}
             }
         }
 
@@ -1330,7 +1333,7 @@ class YouTubeRepository(
     suspend fun getLibraryUploadSongs(limit: Int? = 100): List<SongItem> =
         try {
             if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
-                        val songs = mutableListOf<SongItem>()
+            val songs = mutableListOf<SongItem>()
             val response =
                 innerTube
                     .browse(
@@ -1376,7 +1379,6 @@ class YouTubeRepository(
                 }
                 continuation = continuationShelves.firstNotNullOfOrNull { it.continuationToken() }
             }
-
 
             val distinctSongs = songs.distinctBy { it.id }
             if (limit == null) distinctSongs else distinctSongs.take(limit)

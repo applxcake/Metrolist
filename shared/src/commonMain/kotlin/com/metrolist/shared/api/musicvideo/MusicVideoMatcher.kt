@@ -14,7 +14,11 @@ object MusicVideoMatcher {
     ): SongItem? {
         val tracks = candidates.filterIsInstance<SongItem>().filterNot { it.isVideoSong }.filter { it.id != video.id }
         val artistIds = video.artists.mapNotNull { it.id }.toSet()
-        val artistNames = video.artists.map { normalizeName(it.name) }.filter { it.isNotBlank() }.toSet()
+        val artistNames =
+            video.artists
+                .map { normalizeName(it.name) }
+                .filter { it.isNotBlank() }
+                .toSet()
         val titleMatches = tracks.filter { candidate -> titleMatches(video.title, candidate.title, artistNames) }
         val eligibleTracks = titleMatches.ifEmpty { return null }
         val artistMatches =
@@ -34,8 +38,7 @@ object MusicVideoMatcher {
                     scoreCandidate(video, candidate, artistNames) +
                         if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
                 if (score > 0) candidate to score else null
-            }
-            .maxByOrNull { it.second }
+            }.maxByOrNull { it.second }
             ?.first
     }
 
@@ -123,8 +126,7 @@ object MusicVideoMatcher {
             .mapNotNull { candidate ->
                 val score = scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = false)
                 if (score > 0) candidate to score else null
-            }
-            .maxByOrNull { it.second }
+            }.maxByOrNull { it.second }
             ?.first
     }
 
@@ -237,9 +239,7 @@ object MusicVideoMatcher {
         return false
     }
 
-    private fun splitTitleSegments(title: String): List<String> {
-        return title.split(DELIMITER_REGEX).map { it.trim() }.filter { it.isNotBlank() }
-    }
+    private fun splitTitleSegments(title: String): List<String> = title.split(DELIMITER_REGEX).map { it.trim() }.filter { it.isNotBlank() }
 
     internal fun isDisqualifiedVariant(
         trackTitle: String,
@@ -304,7 +304,10 @@ object MusicVideoMatcher {
 
     internal fun normalizeName(name: String): String = normalizeTitle(name)
 
-    internal fun levenshteinDistance(s1: String, s2: String): Int {
+    internal fun levenshteinDistance(
+        s1: String,
+        s2: String,
+    ): Int {
         if (s1 == s2) return 0
         if (s1.isEmpty()) return s2.length
         if (s2.isEmpty()) return s1.length
@@ -316,18 +319,22 @@ object MusicVideoMatcher {
             for (j in 1..s2.length) {
                 val temp = dp[j]
                 val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
-                dp[j] = minOf(
-                    dp[j] + 1,
-                    dp[j - 1] + 1,
-                    prev + cost,
-                )
+                dp[j] =
+                    minOf(
+                        dp[j] + 1,
+                        dp[j - 1] + 1,
+                        prev + cost,
+                    )
                 prev = temp
             }
         }
         return dp[s2.length]
     }
 
-    internal fun levenshteinSimilarity(s1: String, s2: String): Double {
+    internal fun levenshteinSimilarity(
+        s1: String,
+        s2: String,
+    ): Double {
         if (s1 == s2) return 1.0
         val maxLen = maxOf(s1.length, s2.length)
         if (maxLen == 0) return 1.0
@@ -366,11 +373,12 @@ object MusicVideoMatcher {
         val coreTrackTitle = cleanCoreTitle(track.title)
 
         if (trackTitle.isNotBlank()) {
-            val titleSim = maxOf(
-                levenshteinSimilarity(coreTrackTitle, cleanCoreTitle(candidate.title)),
-                levenshteinSimilarity(coreTrackTitle, strippedCandidateTitle),
-                levenshteinSimilarity(trackTitle, candidateTitle),
-            )
+            val titleSim =
+                maxOf(
+                    levenshteinSimilarity(coreTrackTitle, cleanCoreTitle(candidate.title)),
+                    levenshteinSimilarity(coreTrackTitle, strippedCandidateTitle),
+                    levenshteinSimilarity(trackTitle, candidateTitle),
+                )
 
             when {
                 candidateTitle == trackTitle ||

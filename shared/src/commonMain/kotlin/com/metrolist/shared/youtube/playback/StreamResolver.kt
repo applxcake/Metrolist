@@ -1,7 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 interface StreamResolver {
     suspend fun resolve(

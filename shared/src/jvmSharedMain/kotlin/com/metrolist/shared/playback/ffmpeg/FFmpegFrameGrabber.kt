@@ -522,7 +522,12 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
 
     val formatName: String?
-        get() = oc?.takeUnless { it.isNull }?.iformat()?.name()?.string
+        get() =
+            oc
+                ?.takeUnless { it.isNull }
+                ?.iformat()
+                ?.name()
+                ?.string
 
     val rawPixelFormatName: String?
         get() =

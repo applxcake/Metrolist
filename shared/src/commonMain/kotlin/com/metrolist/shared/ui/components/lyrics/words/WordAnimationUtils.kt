@@ -715,11 +715,15 @@ internal fun DrawScope.drawRomanizedWordClusters(
 
                                 if (i < lineClusters.size - 1) {
                                     val nextCluster = lineClusters[i + 1]
-                                    val nextStart = charXMap.getOrElse(nextCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                                    val nextStart =
+                                        charXMap.getOrElse(
+                                            nextCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1)),
+                                        ) { 0f }
                                     if (curGX in sEnd..nextStart) {
                                         val gapDur = maxOf(1f, nextStart - sEnd)
                                         val gapProg = (curGX - sEnd) / gapDur
-                                        val nextDrawX = getX(nextCluster.startIndex) - lineStart + lineLeft + getShift(nextCluster.wordIndex)
+                                        val nextDrawX =
+                                            getX(nextCluster.startIndex) - lineStart + lineLeft + getShift(nextCluster.wordIndex)
                                         val nextRomStart = nextDrawX - firstRomX
                                         computedX = romEnd + gapProg * (nextRomStart - romEnd)
                                         found = true
@@ -733,7 +737,14 @@ internal fun DrawScope.drawRomanizedWordClusters(
                 }
             }
 
-        val brushShift = if ((li == activeLineIdx || lineClusters.any { it.wordIndex == activeSylIdx }) && isActiveSylLastOfLine) activeSylProgress * halfGradientWidth else 0f
+        val brushShift =
+            if ((li == activeLineIdx || lineClusters.any { it.wordIndex == activeSylIdx }) &&
+                isActiveSylLastOfLine
+            ) {
+                activeSylProgress * halfGradientWidth
+            } else {
+                0f
+            }
         val localX = curRomGX + brushShift
 
         for (cluster in lineClusters) {

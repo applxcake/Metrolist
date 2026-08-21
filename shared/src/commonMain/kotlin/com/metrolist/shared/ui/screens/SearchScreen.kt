@@ -216,16 +216,18 @@ fun SearchBar(
     }
 
     BoxWithConstraints(
-        modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
     ) {
         val isWide = maxWidth > 480.dp
 
         if (!isWide) {
-            val searchBarColors = SearchBarDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
+            val searchBarColors =
+                SearchBarDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
             MaterialSearchBar(
                 inputField = {
                     SearchBarDefaults.InputField(
@@ -233,9 +235,10 @@ fun SearchBar(
                         onSearch = onSearch,
                         expanded = true,
                         onExpandedChange = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester),
                         placeholder = { Text(text = placeholder, maxLines = 1, overflow = TextOverflow.Clip) },
                         leadingIcon = {
                             if (isQuerySubmitted) {
@@ -247,7 +250,11 @@ fun SearchBar(
                                     )
                                 }
                             } else {
-                                Icon(imageVector = MetrolistIcons.Default.Search, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
                             }
                         },
                         trailingIcon = {
@@ -283,22 +290,25 @@ fun SearchBar(
             val fontSize = 14.sp
 
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(barHeight)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(barHeight)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
                 BasicTextField(
                     state = textFieldState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { isFocused = it.isFocused },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = fontSize
-                    ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { isFocused = it.isFocused },
+                    textStyle =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = fontSize,
+                        ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     onKeyboardAction = { onSearch(textFieldState.text.toString()) },
@@ -306,18 +316,18 @@ fun SearchBar(
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (isQuerySubmitted) {
                                 IconButton(
                                     onClick = onBack,
-                                    modifier = Modifier.size(barHeight)
+                                    modifier = Modifier.size(barHeight),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = backLabel,
                                         modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             } else {
@@ -325,7 +335,7 @@ fun SearchBar(
                                     imageVector = MetrolistIcons.Default.Search,
                                     contentDescription = null,
                                     modifier = Modifier.size(iconSize),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
 
@@ -336,7 +346,7 @@ fun SearchBar(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = fontSize),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     )
                                 }
                                 innerTextField()
@@ -347,30 +357,30 @@ fun SearchBar(
                                     onClick = {
                                         onClear()
                                     },
-                                    modifier = Modifier.size(barHeight)
+                                    modifier = Modifier.size(barHeight),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Clear,
                                         contentDescription = clearLabel,
                                         modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             } else if (onMicrophoneClick != null) {
                                 IconButton(
                                     onClick = onMicrophoneClick,
-                                    modifier = Modifier.size(barHeight)
+                                    modifier = Modifier.size(barHeight),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Rounded.Mic,
                                         contentDescription = microphoneContentDescription,
                                         modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                         }
-                    }
+                    },
                 )
             }
         }
@@ -380,29 +390,30 @@ fun SearchBar(
             expanded = isFocused && history.isNotEmpty() && query.isEmpty(),
             onDismissRequest = { isFocused = false },
             offset = DpOffset(0.dp, 4.dp),
-            modifier = Modifier
-                .width(maxWidth)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            modifier =
+                Modifier
+                    .width(maxWidth)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
         ) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                 history.forEach { historyItem ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onHistoryItemClick(historyItem)
-                                isFocused = false
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onHistoryItemClick(historyItem)
+                                    isFocused = false
+                                }.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
                             MetrolistIcons.Outlined.History,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = historyItem,
@@ -410,17 +421,17 @@ fun SearchBar(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         IconButton(
                             onClick = { onRemoveHistoryItem(historyItem) },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             )
                         }
                     }

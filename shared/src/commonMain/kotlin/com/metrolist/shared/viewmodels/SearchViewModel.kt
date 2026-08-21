@@ -353,7 +353,10 @@ class SearchViewModel(
     fun clearSearchHistory() {
         historySyncJob?.cancel()
         val remoteItems = _uiState.value.remoteSearchHistoryFeedbackTokens
-        val localOnlyItems = _uiState.value.searchHistory.filterNot(remoteItems::containsKey).toSet()
+        val localOnlyItems =
+            _uiState.value.searchHistory
+                .filterNot(remoteItems::containsKey)
+                .toSet()
         removeLocalSearchHistory(localOnlyItems)
         if (remoteItems.isNotEmpty()) {
             removeRemoteSearchHistory(remoteItems)

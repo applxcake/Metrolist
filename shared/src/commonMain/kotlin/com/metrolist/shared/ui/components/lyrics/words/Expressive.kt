@@ -279,10 +279,11 @@ internal fun ExpressiveWordAnimation(
                         val prevHasDash = prev.syllable.text.any { it.isDash() }
                         val gapHasDash =
                             if (current.startOffset > prev.endOffset) {
-                                formattedMainText.substring(
-                                    prev.endOffset.coerceIn(0, formattedMainText.length),
-                                    current.startOffset.coerceIn(0, formattedMainText.length),
-                                ).any { it.isDash() }
+                                formattedMainText
+                                    .substring(
+                                        prev.endOffset.coerceIn(0, formattedMainText.length),
+                                        current.startOffset.coerceIn(0, formattedMainText.length),
+                                    ).any { it.isDash() }
                             } else {
                                 false
                             }
@@ -915,7 +916,11 @@ internal fun ExpressiveWordAnimation(
                                 val base = groupPos * baseScalePerSegment
                                 val springPart =
                                     peakScale *
-                                        (1f - kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) * (1f - sungFactor))
+                                        (
+                                            1f -
+                                                kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) *
+                                                (1f - sungFactor)
+                                        )
                                 crescendoDeltaX = base + springPart
                                 crescendoDeltaY = base + springPart
                             }

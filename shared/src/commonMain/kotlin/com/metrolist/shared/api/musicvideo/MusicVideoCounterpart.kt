@@ -47,7 +47,9 @@ data class MusicVideoCounterpart(
     val positionMap: CounterpartPositionMap?,
 )
 
-enum class CounterpartResolutionSource(val displayName: String) {
+enum class CounterpartResolutionSource(
+    val displayName: String,
+) {
     AUTHORITATIVE("Authoritative (/next)"),
     ALBUM_RELEASE("Album Release"),
     HEURISTIC("Heuristic Search"),

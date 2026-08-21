@@ -109,7 +109,7 @@ fun ArtistContent(
                         isWide = isWide,
                         text = text,
                         onShuffleClick = onShuffleClick,
-                        onMixClick = onMixClick
+                        onMixClick = onMixClick,
                     )
                 }
             }
@@ -172,48 +172,53 @@ private fun ArtistHeader(
     onMixClick: () -> Unit = {},
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = if (isWide) 400.dp else 320.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (isWide) 400.dp else 320.dp),
     ) {
         // Banner background
         if (artist.banner != null) {
             AsyncImage(
                 url = artist.banner,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
             )
             // Expressive Scrim
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
-                                MaterialTheme.colorScheme.surface
-                            )
-                        )
-                    )
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                                        MaterialTheme.colorScheme.surface,
+                                    ),
+                            ),
+                        ),
             )
         }
 
         // Content
         Box(modifier = Modifier.fillMaxSize().padding(bottom = 32.dp), contentAlignment = Alignment.BottomCenter) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = 1400.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = if (isWide) 48.dp else 16.dp),
+                modifier =
+                    Modifier
+                        .widthIn(max = 1400.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isWide) 48.dp else 16.dp),
                 horizontalAlignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally,
             ) {
                 if (!isWide || artist.banner == null) {
                     AsyncImage(
                         url = artist.thumbnail ?: "",
-                        modifier = Modifier
-                            .size(if (isWide) 200.dp else 160.dp)
-                            .clip(CircleShape),
+                        modifier =
+                            Modifier
+                                .size(if (isWide) 200.dp else 160.dp)
+                                .clip(CircleShape),
                         contentScale = ContentScale.Crop,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -230,7 +235,7 @@ private fun ArtistHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = if (isWide) Arrangement.Start else Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     artist.monthlyListeners?.let {
                         Text(
@@ -252,7 +257,7 @@ private fun ArtistHeader(
                 // M3E Buttons
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Shuffle Button
                     Surface(
@@ -260,12 +265,12 @@ private fun ArtistHeader(
                         modifier = Modifier.height(44.dp),
                         shape = RoundedCornerShape(100.dp),
                         color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
@@ -280,12 +285,16 @@ private fun ArtistHeader(
                         shape = RoundedCornerShape(100.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        border =
+                            androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            ),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))

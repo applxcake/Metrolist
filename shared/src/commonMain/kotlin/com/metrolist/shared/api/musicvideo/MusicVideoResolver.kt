@@ -151,7 +151,10 @@ class MusicVideoResolver(
         return resolveVideoBySearch(song)
     }
 
-    private suspend fun lookupAlbumVideo(song: SongItem, albumId: String): String? {
+    private suspend fun lookupAlbumVideo(
+        song: SongItem,
+        albumId: String,
+    ): String? {
         val albumPage =
             try {
                 albumLookup(albumId)

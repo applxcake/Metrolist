@@ -83,14 +83,22 @@ actual class AudioRenderer actual constructor(
         val shortsIn = volumeShortsIn
         val shortsOut = volumeShortsOut
 
-        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shortsIn, 0, sampleCount)
+        ByteBuffer
+            .wrap(data)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .asShortBuffer()
+            .get(shortsIn, 0, sampleCount)
         for (i in 0 until sampleCount) {
             val sample = shortsIn[i]
             val scaled = (sample * volume).toInt()
             shortsOut[i] = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         val result = volumeBuffer
-        ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(shortsOut, 0, sampleCount)
+        ByteBuffer
+            .wrap(result)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .asShortBuffer()
+            .put(shortsOut, 0, sampleCount)
         return result
     }
 

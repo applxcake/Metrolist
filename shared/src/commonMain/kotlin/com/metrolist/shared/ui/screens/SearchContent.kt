@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -92,16 +93,15 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ItemStatusBadges
+import com.metrolist.shared.ui.components.MetadataLink
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.YTListItem
-import com.metrolist.shared.ui.components.ArtistSubtitle
-import com.metrolist.shared.ui.components.MetadataLink
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.viewmodels.SearchPresentation
@@ -556,8 +556,13 @@ private fun RecentSearchItemCard(
                 ),
     ) {
         Box(
-            modifier = Modifier.size(cardSize).clip(ComponentShapes.ThumbnailShape).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier
+                    .size(
+                        cardSize,
+                    ).clip(ComponentShapes.ThumbnailShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 com.metrolist.shared.ui.components.images.AsyncImage(
@@ -620,7 +625,12 @@ private fun SearchSuggestionsList(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                        modifier =
+                            Modifier
+                                .widthIn(
+                                    max = 1400.dp,
+                                ).fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -648,7 +658,12 @@ private fun SearchSuggestionsList(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
+                        modifier =
+                            Modifier
+                                .widthIn(
+                                    max = 1400.dp,
+                                ).fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -780,7 +795,7 @@ private fun SearchRecommendationRow(
         ) {
             Box(
                 modifier = Modifier.size(52.dp).clip(artworkShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 if (item.thumbnail != null) {
                     com.metrolist.shared.ui.components.images.AsyncImage(
@@ -1031,9 +1046,10 @@ private fun TopResultCard(
     isWide: Boolean = false,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -1041,18 +1057,20 @@ private fun TopResultCard(
             if (mainItem.thumbnail != null) {
                 com.metrolist.shared.ui.components.images.AsyncImage(
                     url = mainItem.thumbnail,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .blur(56.dp)
-                        .graphicsLayer(alpha = 0.38f),
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .blur(56.dp)
+                            .graphicsLayer(alpha = 0.38f),
                     contentScale = ContentScale.Crop,
                 )
                 Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.66f),
-                        ),
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.66f),
+                            ),
                 )
             }
 
@@ -1061,27 +1079,30 @@ private fun TopResultCard(
 
                 if (isWideCard && mainItem is ArtistItem) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                            .padding(8.dp)
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                                .padding(8.dp),
                     ) {
                         // Left: Artist Card
                         Row(
-                            modifier = Modifier
-                                .weight(0.45f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onItemClick(mainItem) }
-                                .padding(24.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier =
+                                Modifier
+                                    .weight(0.45f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onItemClick(mainItem) }
+                                    .padding(24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(if (isWide) 140.dp else 100.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center
+                                modifier =
+                                    Modifier
+                                        .size(if (isWide) 140.dp else 100.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 if (mainItem.thumbnail != null) {
                                     com.metrolist.shared.ui.components.images.AsyncImage(
@@ -1098,27 +1119,32 @@ private fun TopResultCard(
                                     style = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = listOfNotNull(
-                                        text.artist,
-                                        mainItem.monthlyListeners?.let {
-                                            if (it.contains(text.monthlyAudience, ignoreCase = true)) it
-                                            else "$it ${text.monthlyAudience.lowercase()}"
-                                        } ?: mainItem.subscribers
-                                    ).joinToString(" • "),
+                                    text =
+                                        listOfNotNull(
+                                            text.artist,
+                                            mainItem.monthlyListeners?.let {
+                                                if (it.contains(text.monthlyAudience, ignoreCase = true)) {
+                                                    it
+                                                } else {
+                                                    "$it ${text.monthlyAudience.lowercase()}"
+                                                }
+                                            } ?: mainItem.subscribers,
+                                        ).joinToString(" • "),
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.height(24.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     // Shuffle Button
                                     Surface(
                                         onClick = { onShuffleClick(mainItem) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp),
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .height(48.dp),
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -1126,50 +1152,52 @@ private fun TopResultCard(
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
+                                            horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Shuffle,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(20.dp),
                                             )
                                             Spacer(Modifier.width(8.dp))
                                             Text(
                                                 text.shuffle,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
                                             )
                                         }
                                     }
                                     // Mix Button
                                     Surface(
                                         onClick = { onMixClick(mainItem) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp),
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .height(48.dp),
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        )
+                                        border =
+                                            androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            ),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
+                                            horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Outlined.Sensors,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(20.dp),
                                             )
                                             Spacer(Modifier.width(8.dp))
                                             Text(
                                                 text.mix,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
                                             )
                                         }
                                     }
@@ -1183,11 +1211,12 @@ private fun TopResultCard(
 
                         // Right: Related Songs (Shelf with translucent background)
                         Column(
-                            modifier = Modifier
-                                .weight(0.55f)
-                                .fillMaxHeight()
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            modifier =
+                                Modifier
+                                    .weight(0.55f)
+                                    .fillMaxHeight()
+                                    .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             relatedItems.forEach { song ->
                                 TopResultItem(
@@ -1206,24 +1235,27 @@ private fun TopResultCard(
                 } else {
                     // Mobile or Song Top Result
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp)
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
                     ) {
                         if (mainItem is ArtistItem) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onItemClick(mainItem) }
-                                    .padding(horizontal = 16.dp)
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onItemClick(mainItem) }
+                                        .padding(horizontal = 16.dp),
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(if (isWide) 100.dp else 72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                                    contentAlignment = Alignment.Center
+                                    modifier =
+                                        Modifier
+                                            .size(if (isWide) 100.dp else 72.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     if (mainItem.thumbnail != null) {
                                         com.metrolist.shared.ui.components.images.AsyncImage(
@@ -1238,18 +1270,22 @@ private fun TopResultCard(
                                     Text(
                                         text = mainItem.title,
                                         style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
                                     )
                                     Text(
-                                        text = listOfNotNull(
-                                            text.artist,
-                                            mainItem.monthlyListeners?.let {
-                                                if (it.contains(text.monthlyAudience, ignoreCase = true)) it
-                                                else "$it ${text.monthlyAudience.lowercase()}"
-                                            } ?: mainItem.subscribers
-                                        ).joinToString(" • "),
+                                        text =
+                                            listOfNotNull(
+                                                text.artist,
+                                                mainItem.monthlyListeners?.let {
+                                                    if (it.contains(text.monthlyAudience, ignoreCase = true)) {
+                                                        it
+                                                    } else {
+                                                        "$it ${text.monthlyAudience.lowercase()}"
+                                                    }
+                                                } ?: mainItem.subscribers,
+                                            ).joinToString(" • "),
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -1263,10 +1299,11 @@ private fun TopResultCard(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                 )
                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     relatedItems.forEach { song ->
                                         TopResultItem(
@@ -1286,17 +1323,19 @@ private fun TopResultCard(
                             // Song/Album Top Result
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onItemClick(mainItem) }
-                                    .padding(16.dp)
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onItemClick(mainItem) }
+                                        .padding(16.dp),
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(if (isWide) 120.dp else 80.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                                    contentAlignment = Alignment.Center
+                                    modifier =
+                                        Modifier
+                                            .size(if (isWide) 120.dp else 80.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     if (mainItem.thumbnail != null) {
                                         com.metrolist.shared.ui.components.images.AsyncImage(
@@ -1313,7 +1352,7 @@ private fun TopResultCard(
                                         style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         val subtitleStyle =
@@ -1326,19 +1365,19 @@ private fun TopResultCard(
                                                     imageVector = SongStatusIcons.Explicit,
                                                     contentDescription = null,
                                                     tint = subtitleColor,
-                                                    modifier = Modifier.size(14.dp).padding(end = 4.dp)
+                                                    modifier = Modifier.size(14.dp).padding(end = 4.dp),
                                                 )
                                             }
 
                                             Text(
                                                 text = "Song",
                                                 style = subtitleStyle,
-                                                color = subtitleColor
+                                                color = subtitleColor,
                                             )
                                             Text(
                                                 text = " • ",
                                                 style = subtitleStyle,
-                                                color = subtitleColor
+                                                color = subtitleColor,
                                             )
 
                                             ArtistSubtitle(
@@ -1370,7 +1409,7 @@ private fun TopResultCard(
                                                 Text(
                                                     text = subtitle,
                                                     style = subtitleStyle,
-                                                    color = subtitleColor
+                                                    color = subtitleColor,
                                                 )
                                             }
                                         }
@@ -1382,7 +1421,7 @@ private fun TopResultCard(
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                        modifier = Modifier.padding(horizontal = 16.dp),
                                     ) {
                                         // Play Button
                                         Surface(
@@ -1390,12 +1429,12 @@ private fun TopResultCard(
                                             modifier = Modifier.height(40.dp),
                                             shape = RoundedCornerShape(100.dp),
                                             color = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 20.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
+                                                horizontalArrangement = Arrangement.Center,
                                             ) {
                                                 Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
                                                 Spacer(Modifier.width(8.dp))
@@ -1410,14 +1449,22 @@ private fun TopResultCard(
                                             shape = RoundedCornerShape(100.dp),
                                             color = MaterialTheme.colorScheme.surfaceVariant,
                                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                            border =
+                                                androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                ),
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 20.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
+                                                horizontalArrangement = Arrangement.Center,
                                             ) {
-                                                Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, null, modifier = Modifier.size(20.dp))
+                                                Icon(
+                                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                                    null,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(text.save, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                             }
@@ -1435,19 +1482,19 @@ private fun TopResultCard(
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 ) {
                                     Surface(
                                         onClick = { onItemClick(mainItem) },
                                         modifier = Modifier.height(36.dp).weight(1f),
                                         shape = RoundedCornerShape(100.dp),
                                         color = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
+                                            horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -1460,12 +1507,16 @@ private fun TopResultCard(
                                         shape = RoundedCornerShape(100.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                        border =
+                                            androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            ),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
+                                            horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -1497,19 +1548,21 @@ private fun TopResultItem(
     val isCurrentSong = item is SongItem && item.id == currentSongId
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+            modifier =
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
@@ -1522,9 +1575,10 @@ private fun TopResultItem(
             }
             if (isCurrentSong) {
                 Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.Black.copy(alpha = 0.4f)),
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .background(Color.Black.copy(alpha = 0.4f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     NowPlayingBars(isPlaying, Color.White)
@@ -1543,17 +1597,17 @@ private fun TopResultItem(
                 overflow = TextOverflow.Ellipsis,
                 color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
-            
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (item is SongItem && item.isExplicit) {
                     Icon(
                         imageVector = SongStatusIcons.Explicit,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp).padding(end = 4.dp)
+                        modifier = Modifier.size(14.dp).padding(end = 4.dp),
                     )
                 }
-                
+
                 if (item is SongItem) {
                     ArtistSubtitle(
                         artists = item.artists,
@@ -1822,7 +1876,10 @@ private fun searchSectionTitle(
         else -> title
     }
 
-private fun searchItemSubtitle(item: YTItem, text: SearchContentText): String =
+private fun searchItemSubtitle(
+    item: YTItem,
+    text: SearchContentText,
+): String =
     when (item) {
         is SongItem -> {
             listOfNotNull(
@@ -1864,7 +1921,10 @@ private fun searchItemSubtitle(item: YTItem, text: SearchContentText): String =
         }
     }
 
-private fun quickSearchItemSubtitle(item: YTItem, text: SearchContentText): String {
+private fun quickSearchItemSubtitle(
+    item: YTItem,
+    text: SearchContentText,
+): String {
     val type =
         when (item) {
             is SongItem -> text.track
@@ -1885,7 +1945,10 @@ private fun formatDuration(durationSec: Long): String {
 }
 
 @Composable
-private fun NoResultsFound(text: SearchContentText, modifier: Modifier = Modifier) {
+private fun NoResultsFound(
+    text: SearchContentText,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier.fillMaxSize().padding(top = 72.dp),
         contentAlignment = Alignment.TopCenter,

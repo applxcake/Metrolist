@@ -76,28 +76,30 @@ fun AlbumContent(
         if (isWide) {
             // Desktop Wide Layout: Centered 1400dp content
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-                contentAlignment = Alignment.TopCenter
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                contentAlignment = Alignment.TopCenter,
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = 1400.dp)
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(48.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxHeight()
+                            .widthIn(max = 1400.dp)
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
                 ) {
                     // Left Panel: Header
                     Column(
                         modifier = Modifier.width(350.dp),
-                        horizontalAlignment = Alignment.Start
+                        horizontalAlignment = Alignment.Start,
                     ) {
                         if (onBackClick != null) {
                             FilledTonalIconButton(
                                 onClick = onBackClick,
-                                modifier = Modifier.padding(bottom = 16.dp)
+                                modifier = Modifier.padding(bottom = 16.dp),
                             ) {
                                 Icon(com.metrolist.shared.ui.icons.MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                             }
@@ -182,7 +184,7 @@ fun AlbumContent(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val itemModifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth()
 

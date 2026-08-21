@@ -1,9 +1,9 @@
 package com.metrolist.shared.youtube.extraction
 
+import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.StreamResolveException
-import com.metrolist.shared.playback.PlaybackFailureCategory
 
 internal data class PlayabilityFailure(
     val status: String?,
@@ -36,12 +36,24 @@ private fun PlayabilityFailure.isAgeRestricted(): Boolean {
             .any(normalizedReason::contains)
 }
 
-private fun classifyPlayabilityFailure(status: String?, reason: String?): PlaybackFailureCategory {
+private fun classifyPlayabilityFailure(
+    status: String?,
+    reason: String?,
+): PlaybackFailureCategory {
     val normalizedStatus = status.orEmpty().uppercase()
     return when {
-        normalizedStatus in setOf("AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED", "CONTENT_CHECK_REQUIRED") -> PlaybackFailureCategory.PLAYABILITY
+        normalizedStatus in
+            setOf(
+                "AGE_CHECK_REQUIRED",
+                "AGE_VERIFICATION_REQUIRED",
+                "CONTENT_CHECK_REQUIRED",
+            )
+        -> PlaybackFailureCategory.PLAYABILITY
+
         normalizedStatus in setOf("UNPLAYABLE", "VIDEO_UNAVAILABLE", "LIVE_STREAM_OFFLINE") -> PlaybackFailureCategory.UNAVAILABLE
+
         normalizedStatus == "LOGIN_REQUIRED" -> PlaybackFailureCategory.TOKEN
+
         else -> PlaybackFailureCategory.PLAYABILITY
     }
 }

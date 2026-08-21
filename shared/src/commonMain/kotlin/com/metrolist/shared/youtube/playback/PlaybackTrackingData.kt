@@ -44,8 +44,7 @@ internal fun replaceClientPlaybackNonce(
     return url.replaceRange(existing.range, "$separator$CLIENT_PLAYBACK_NONCE_PARAMETER=$clientPlaybackNonce")
 }
 
-internal fun PlaybackResource.withFreshClientPlaybackNonce(): PlaybackResource =
-    withClientPlaybackNonce(generateClientPlaybackNonce())
+internal fun PlaybackResource.withFreshClientPlaybackNonce(): PlaybackResource = withClientPlaybackNonce(generateClientPlaybackNonce())
 
 internal fun PlaybackResource.withClientPlaybackNonce(clientPlaybackNonce: String): PlaybackResource {
     requireValidClientPlaybackNonce(clientPlaybackNonce)
