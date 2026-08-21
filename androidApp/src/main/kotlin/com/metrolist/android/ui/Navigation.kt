@@ -115,6 +115,9 @@ sealed class Screen(
     data object Recognition : Screen()
 
     @Serializable
+    data object RecognitionHistory : Screen()
+
+    @Serializable
     data object Login : Screen()
 
     @Serializable

@@ -8,10 +8,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,12 +31,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,7 +101,10 @@ import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RecognitionScreen(onNavigateBack: () -> Unit) {
+fun RecognitionScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
@@ -111,15 +117,8 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
         }
     val status by MusicRecognitionService.status.collectAsState()
     var hasPermission by remember { mutableStateOf(MusicRecognitionService.hasRecordPermission(context)) }
-    var showHistory by remember { mutableStateOf(false) }
-    var historyQuery by remember { mutableStateOf("") }
-    var confirmClearHistory by remember { mutableStateOf(false) }
     var playlistSong by remember { mutableStateOf<SongItem?>(null) }
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
-    val recognitionHistory by remember(historyQuery) {
-        if (historyQuery.isBlank()) database.dao().recognitionHistory() else database.dao().searchRecognitionHistory(historyQuery.trim())
-    }.collectAsState(initial = emptyList())
-
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasPermission = granted
@@ -165,104 +164,83 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     }
 
     SettingsSubScreen(
-        title = stringResource(R.string.song_recognition),
+        title = stringResource(R.string.recognition),
         onNavigateBack = onNavigateBack,
+        actions = {
+            IconButton(onClick = onNavigateToHistory) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.History,
+                    contentDescription = stringResource(R.string.recognition_history),
+                )
+            }
+        },
         contentScrollable = false,
     ) {
-        if (showHistory) {
-            RecognitionHistoryContent(
-                history = recognitionHistory,
-                query = historyQuery,
-                onQueryChange = { historyQuery = it },
-                onClose = { showHistory = false },
-                onPlay = { entry ->
-                    entry.toSongItem()?.let { playerConnection?.playSong(it, "") }
-                },
-                onDelete = { entry -> scope.launch(Dispatchers.IO) { database.dao().deleteRecognitionHistoryById(entry.id) } },
-                onClear = { confirmClearHistory = true },
-            )
-        } else {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                TextButton(onClick = { showHistory = true }) { Text(stringResource(R.string.recognition_history)) }
-                AnimatedContent(
-                    targetState = status,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    label = "recognition_status",
-                ) { current ->
-                    when (current) {
-                        RecognitionStatus.Ready -> {
-                            if (hasMicrophone) {
-                                ReadyRecognition(::startRecognition)
-                            } else {
-                                MessageRecognition(
-                                    stringResource(R.string.microphone_unavailable),
-                                    stringResource(R.string.device_has_no_microphone),
-                                    null,
-                                )
-                            }
-                        }
-
-                        RecognitionStatus.Listening -> {
-                            BusyRecognition(
-                                stringResource(R.string.listening),
-                                stringResource(R.string.keep_microphone_close),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top,
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AnimatedContent(
+                targetState = status,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                label = "recognition_status",
+            ) { current ->
+                when (current) {
+                    RecognitionStatus.Ready -> {
+                        if (hasMicrophone) {
+                            ReadyRecognition(::startRecognition)
+                        } else {
+                            MessageRecognition(
+                                stringResource(R.string.microphone_unavailable),
+                                stringResource(R.string.device_has_no_microphone),
+                                null,
                             )
                         }
+                    }
 
-                        RecognitionStatus.Processing -> {
-                            BusyRecognition(
-                                stringResource(R.string.matching),
-                                stringResource(R.string.checking_shazam_fingerprint),
-                            )
-                        }
+                    RecognitionStatus.Listening -> {
+                        BusyRecognition(
+                            stringResource(R.string.listening),
+                            stringResource(R.string.keep_microphone_close),
+                        )
+                    }
 
-                        is RecognitionStatus.NoMatch -> {
-                            MessageRecognition(stringResource(R.string.no_match), current.message, ::startRecognition)
-                        }
+                    RecognitionStatus.Processing -> {
+                        BusyRecognition(
+                            stringResource(R.string.matching),
+                            stringResource(R.string.checking_shazam_fingerprint),
+                        )
+                    }
 
-                        is RecognitionStatus.Error -> {
-                            MessageRecognition(stringResource(R.string.recognition_failed), current.message, ::startRecognition)
-                        }
+                    is RecognitionStatus.NoMatch -> {
+                        MessageRecognition(stringResource(R.string.no_match), current.message, ::startRecognition)
+                    }
 
-                        is RecognitionStatus.Success -> {
-                            val song = current.result.toSongItem()
-                            ResultRecognition(
-                                result = current.result,
-                                song = song,
-                                isLiked = song?.let { SongLikeState.isLiked(it.id) } == true,
-                                onRetry = ::startRecognition,
-                                onPlay = { song?.let { playerConnection?.playSong(it, "") } },
-                                onLike = { song?.let(SongLikeState::toggleLike) },
-                                onAddToPlaylist = { playlistSong = song },
-                            )
-                        }
+                    is RecognitionStatus.Error -> {
+                        MessageRecognition(stringResource(R.string.recognition_failed), current.message, ::startRecognition)
+                    }
+
+                    is RecognitionStatus.Success -> {
+                        val song = current.result.toSongItem()
+                        ResultRecognition(
+                            result = current.result,
+                            song = song,
+                            isLiked = song?.let { SongLikeState.isLiked(it.id) } == true,
+                            onRetry = ::startRecognition,
+                            onPlay = { song?.let { playerConnection?.playSong(it, "") } },
+                            onLike = { song?.let(SongLikeState::toggleLike) },
+                            onAddToPlaylist = { playlistSong = song },
+                        )
                     }
                 }
             }
         }
-    }
-
-    if (confirmClearHistory) {
-        AlertDialog(
-            onDismissRequest = { confirmClearHistory = false },
-            title = { Text(stringResource(R.string.clear_recognition_history_question)) },
-            text = { Text(stringResource(R.string.clear_recognition_history_description)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClearHistory = false
-                    scope.launch(Dispatchers.IO) { database.dao().clearRecognitionHistory() }
-                }) { Text(stringResource(R.string.clear), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 
     playlistSong?.let { song ->
@@ -319,11 +297,10 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecognitionHistoryContent(
+fun RecognitionHistoryContent(
     history: List<RecognitionHistory>,
     query: String,
     onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
     onPlay: (RecognitionHistory) -> Unit,
     onDelete: (RecognitionHistory) -> Unit,
     onClear: () -> Unit,
@@ -354,23 +331,18 @@ private fun RecognitionHistoryContent(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.recognition_history),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onClose) { Text(stringResource(R.string.recognize)) }
-            TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text(stringResource(R.string.clear)) }
-        }
-        SearchBar(
-            inputField = {
+            Surface(
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 0.dp,
+            ) {
                 SearchBarDefaults.InputField(
                     state = textFieldState,
                     onSearch = {},
-                    expanded = true,
+                    expanded = false,
                     onExpandedChange = {},
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     placeholder = {
                         Text(stringResource(R.string.search_recognized_songs))
                     },
@@ -392,16 +364,24 @@ private fun RecognitionHistoryContent(
                     },
                     colors = searchBarColors.inputFieldColors,
                 )
-            },
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            colors = searchBarColors,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            windowInsets = WindowInsets(0),
-            content = {},
-        )
+            }
+            Spacer(Modifier.size(8.dp))
+            FilledTonalIconButton(
+                onClick = onClear,
+                enabled = history.isNotEmpty(),
+                modifier = Modifier.size(56.dp),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.clear),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
