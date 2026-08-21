@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 data class PlaylistContentText(
     val play: String,
@@ -60,6 +62,7 @@ fun PlaylistContent(
     header: @Composable (() -> Unit)? = null,
     orderControls: @Composable (() -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
+    reorderMode: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
@@ -133,6 +136,18 @@ fun PlaylistContent(
                                     onClick = { onTrackClick(song, index) },
                                     onShowMenu = { onTrackMenuClick(song) },
                                     onArtistClick = onArtistClick,
+                                    leadingContent = if (reorderMode) {
+                                        {
+                                            Icon(
+                                                imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
 
@@ -230,6 +245,18 @@ fun PlaylistContent(
                             onClick = { onTrackClick(song, index) },
                             onShowMenu = { onTrackMenuClick(song) },
                             onArtistClick = onArtistClick,
+                            leadingContent = if (reorderMode) {
+                                {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }

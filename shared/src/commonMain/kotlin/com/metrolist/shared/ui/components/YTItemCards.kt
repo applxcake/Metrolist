@@ -149,6 +149,7 @@ fun SongListItem(
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
 ) {
     Row(
@@ -163,7 +164,17 @@ fun SongListItem(
                 ).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (index != null || isCurrent) {
+        leadingContent?.let {
+            Box(
+                modifier = Modifier.width(36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                it()
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+
+        if (leadingContent == null && (index != null || isCurrent)) {
             Box(
                 modifier = Modifier.width(36.dp),
                 contentAlignment = Alignment.Center,
@@ -179,7 +190,9 @@ fun SongListItem(
                 }
             }
             Spacer(Modifier.width(8.dp))
-        } else if (song.thumbnail != null) {
+        }
+
+        if (song.thumbnail != null && (leadingContent != null || (index == null && !isCurrent))) {
             Box(
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
