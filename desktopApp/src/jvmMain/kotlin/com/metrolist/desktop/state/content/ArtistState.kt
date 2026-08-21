@@ -449,11 +449,9 @@ object ArtistState {
         val artistInfo = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
         AppState.scope.launch {
             try {
-                val radioSongs = GlobalYouTubeRepository.instance.startArtistRadio(artistInfo.id)
+                val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startArtistRadio(artistInfo.id) }
                 if (radioSongs.isNotEmpty()) {
-                    PlayerState.replaceQueue(radioSongs, 0)
-                    val resource = PlayerState.fetchPlaybackResource(radioSongs[0])
-                    if (resource != null) PlayerState.player.play(radioSongs[0], resource)
+                    PlayerState.playTrack(radioSongs[0], radioSongs)
                 }
             } catch (_: Exception) {
             }
@@ -471,11 +469,7 @@ object ArtistState {
                 .filterIsInstance<SongItem>()
         if (songs.isEmpty()) return
         val shuffled = songs.shuffled()
-        AppState.scope.launch {
-            PlayerState.replaceQueue(shuffled, 0)
-            val resource = PlayerState.fetchPlaybackResource(shuffled[0])
-            if (resource != null) PlayerState.player.play(shuffled[0], resource)
-        }
+        PlayerState.playTrack(shuffled[0], shuffled)
     }
 
     fun fetchArtistIconOnDemand(

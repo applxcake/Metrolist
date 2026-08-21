@@ -195,13 +195,15 @@ object PlayerState {
             if (resource != null && song != null && resource.videoId != player.currentSong.value?.id) {
                 val currentPos = player.currentPosition.value
                 val wasPlaying = isPlaying
-                player.playRecovered(
-                    song = song,
-                    resource = resource,
-                    positionMs = currentPos,
-                    resumePlayback = wasPlaying,
-                    shouldCommit = { currentTrack?.id == song.id },
-                )
+                scope.launch(Dispatchers.IO) {
+                    player.playRecovered(
+                        song = song,
+                        resource = resource,
+                        positionMs = currentPos,
+                        resumePlayback = wasPlaying,
+                        shouldCommit = { currentTrack?.id == song.id },
+                    )
+                }
             }
             startVideo()
         }
@@ -328,12 +330,12 @@ object PlayerState {
     }
 
     private fun startVideo(force: Boolean = false) {
+        if (!UiState.showVideoViewer) return
         if (isVideoActive && !force) return
         videoPlaybackJob?.cancel()
         videoPlaybackJob =
             scope.launch {
                 isVideoResolving = true
-                val wasPlaying = isPlaying
                 try {
                     val resource = player.currentPlaybackResource.value
                     if (resource == null) {
@@ -348,13 +350,7 @@ object PlayerState {
                         return@launch
                     }
 
-                    // Pause the main audio while the video is still resolving so audio does not
-                    // play over a black frame. It is resumed once the first video frame is ready
-                    // (or when the coroutine ends, so playback never stays silent).
-                    if (wasPlaying) {
-                        player.pause()
-                        audioPausedForVideo = true
-                    }
+                    val wasPlaying = isPlaying
 
                     val loaded =
                         withContext(Dispatchers.IO) {
@@ -383,10 +379,6 @@ object PlayerState {
                     waitForFirstVideoFrame()
                 } finally {
                     isVideoResolving = false
-                    if (audioPausedForVideo) {
-                        player.resume()
-                        audioPausedForVideo = false
-                    }
                 }
             }
     }
@@ -604,7 +596,9 @@ object PlayerState {
                                             ?.takeIf { decision.action == PlaybackRecoveryAction.REFRESH_TOKEN },
                                 )
                             try {
-                                resolver.refresh(videoId, retryHints, playbackAudioQuality())
+                                withContext(Dispatchers.IO) {
+                                    resolver.refresh(videoId, retryHints, playbackAudioQuality())
+                                }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
@@ -618,19 +612,21 @@ object PlayerState {
 
                     var prepareFailure: Throwable? = null
                     val recovered =
-                        player.playRecovered(
-                            song = track,
-                            resource = nextResource,
-                            positionMs = failure.playbackPositionMs,
-                            resumePlayback = failure.resumePlayback,
-                            shouldCommit = {
-                                isCurrentPlaybackTransition(generation) &&
-                                    player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
-                                    currentTrack?.id == videoId
-                            },
-                            onPrepareFailure = { prepareFailure = it },
-                            recoveryPlaybackInstanceId = failedPlaybackInstanceId,
-                        )
+                        withContext(Dispatchers.IO) {
+                            player.playRecovered(
+                                song = track,
+                                resource = nextResource,
+                                positionMs = failure.playbackPositionMs,
+                                resumePlayback = failure.resumePlayback,
+                                shouldCommit = {
+                                    isCurrentPlaybackTransition(generation) &&
+                                        player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                        currentTrack?.id == videoId
+                                },
+                                onPrepareFailure = { prepareFailure = it },
+                                recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                            )
+                        }
                     PlaybackErrorReporter.report(
                         failure = failure,
                         context =
@@ -1024,9 +1020,10 @@ object PlayerState {
         scope.launch {
             try {
                 val track = queue.currentItem() ?: return@launch
-                val resource = fetchPlaybackResource(track)
+                val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(track) }
                 if (resource == null || !isCurrentPlaybackTransition(generation) || !restoringPersistedPlayback) return@launch
-                if (player.playPaused(track, resource)) {
+                val prepared = withContext(Dispatchers.IO) { player.playPaused(track, resource) }
+                if (prepared) {
                     player.seekTo(state.positionMs.coerceAtLeast(0L))
                 }
             } finally {
@@ -1226,7 +1223,7 @@ object PlayerState {
                 stopVideo()
 
                 val resource =
-                    fetchPlaybackResource(next) ?: run {
+                    withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: run {
                         cancelCrossfadeState()
                         consumePendingEOF()
                         return@launch
@@ -1236,11 +1233,13 @@ object PlayerState {
 
                 val targetVol = (volume * 100).toInt()
                 val preloadToken =
-                    player.prepareNextTrack(
-                        resource,
-                        expectedCurrentPlaybackInstanceId = crossfadeOriginalPlaybackInstanceId,
-                        expectedCurrentVideoId = crossfadeOriginalResource?.videoId,
-                    )
+                    withContext(Dispatchers.IO) {
+                        player.prepareNextTrack(
+                            resource,
+                            expectedCurrentPlaybackInstanceId = crossfadeOriginalPlaybackInstanceId,
+                            expectedCurrentVideoId = crossfadeOriginalResource?.videoId,
+                        )
+                    }
                 if (preloadToken == null) {
                     player.cancelNext()
                     cancelCrossfadeState()
@@ -1292,7 +1291,8 @@ object PlayerState {
                     consumePendingEOF()
                     return@launch
                 }
-                if (!player.swapToNext(preloadToken, resource)) {
+                val swapped = withContext(Dispatchers.IO) { player.swapToNext(preloadToken, resource) }
+                if (!swapped) {
                     player.cancelNext()
                     cancelCrossfadeState()
                     consumePendingEOF()
@@ -1320,7 +1320,7 @@ object PlayerState {
         val expectedVideoId = player.currentPlaybackResource.value?.videoId ?: currentTrack?.id
         gaplessPreloadExpectedInstanceId = expectedInstanceId
         val preloadJob =
-            scope.launch {
+            scope.launch(Dispatchers.IO) {
                 val resource = fetchPlaybackResource(next)
                 if (
                     resource == null || player.currentPlaybackInstanceId != expectedInstanceId ||
@@ -1335,9 +1335,11 @@ object PlayerState {
                         expectedCurrentVideoId = expectedVideoId,
                         startPaused = true,
                     ) ?: return@launch
-                gaplessPreloadSong = next
-                gaplessPreloadResource = resource
-                gaplessPreloadToken = token
+                withContext(Dispatchers.Main) {
+                    gaplessPreloadSong = next
+                    gaplessPreloadResource = resource
+                    gaplessPreloadToken = token
+                }
             }
         gaplessPreloadJob = preloadJob
         preloadJob.invokeOnCompletion {
@@ -1581,16 +1583,16 @@ object PlayerState {
                 stopVideo()
                 isVideoResolving = true
                 if (localPath != null) {
-                    player.play(playableTrack, localPath)
+                    withContext(Dispatchers.IO) { player.play(playableTrack, localPath) }
                     println("[PlayerState] Started local playback")
                 } else if (cachedPath != null) {
-                    player.play(playableTrack, cachedPath)
+                    withContext(Dispatchers.IO) { player.play(playableTrack, cachedPath) }
                     attachBackgroundVideoResource(playableTrack, generation)
                     println("[PlayerState] Started cached playback")
                 } else {
-                    val resource = fetchPlaybackResource(playableTrack, showError = true)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(playableTrack, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        player.play(playableTrack, resource)
+                        withContext(Dispatchers.IO) { player.play(playableTrack, resource) }
                         if (!resource.hasVideo) {
                             if (resource.isSabr) markVideoUnavailable() else attachBackgroundVideoResource(playableTrack, generation)
                         }
@@ -1661,29 +1663,26 @@ object PlayerState {
                 isVideoResolving = true
             }
             if (localPath != null) {
-                withContext(Dispatchers.Main) {
-                    if (!isCurrentPlaybackTransition(generation)) return@withContext
-                    player.play(playableTrack, localPath)
-                    println("[PlayerState] Started local playback (suspend)")
-                }
+                if (!isCurrentPlaybackTransition(generation)) return@withContext false
+                player.play(playableTrack, localPath)
+                println("[PlayerState] Started local playback (suspend)")
             } else if (cachedPath != null) {
-                withContext(Dispatchers.Main) {
-                    if (!isCurrentPlaybackTransition(generation)) return@withContext
-                    player.play(playableTrack, cachedPath)
-                    attachBackgroundVideoResource(playableTrack, generation)
-                    println("[PlayerState] Started cached playback (suspend)")
-                }
+                if (!isCurrentPlaybackTransition(generation)) return@withContext false
+                player.play(playableTrack, cachedPath)
+                attachBackgroundVideoResource(playableTrack, generation)
+                println("[PlayerState] Started cached playback (suspend)")
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null && isCurrentPlaybackTransition(generation)) {
-                    withContext(Dispatchers.Main) {
-                        if (!isCurrentPlaybackTransition(generation)) return@withContext
-                        player.play(playableTrack, resource)
-                        if (!resource.hasVideo) {
-                            if (resource.isSabr) markVideoUnavailable() else attachBackgroundVideoResource(playableTrack, generation)
+                    player.play(playableTrack, resource)
+                    if (!resource.hasVideo) {
+                        if (resource.isSabr) {
+                            withContext(Dispatchers.Main) { markVideoUnavailable() }
+                        } else {
+                            attachBackgroundVideoResource(playableTrack, generation)
                         }
-                        println("[PlayerState] Started playback (suspend)")
                     }
+                    println("[PlayerState] Started playback (suspend)")
                 } else {
                     withContext(Dispatchers.Main) { isVideoResolving = false }
                     return@withContext false
@@ -1711,7 +1710,7 @@ object PlayerState {
         generation: Long,
     ) {
         if (song.id.startsWith("local_")) return
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             val hints = song.toContentHints().copy(wantVideo = true)
             var resource: PlaybackResource? = null
 
@@ -1748,10 +1747,16 @@ object PlayerState {
                     } else {
                         player.attachPlaybackResource(resource)
                     }
-                    isVideoAvailable = true
-                    startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
+                    withContext(Dispatchers.Main) {
+                        isVideoAvailable = true
+                        if (UiState.showVideoViewer) {
+                            startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
+                        }
+                    }
                 } else {
-                    markVideoUnavailable()
+                    withContext(Dispatchers.Main) {
+                        markVideoUnavailable()
+                    }
                 }
             }
         }
@@ -1795,9 +1800,9 @@ object PlayerState {
                     )
                 if (decision.action == PlaybackQueueAction.REPLAY_CURRENT) {
                     val replaySong = decision.song ?: return@launch
-                    val resource = fetchPlaybackResource(replaySong, showError = true)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(replaySong, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        player.play(replaySong, resource)
+                        withContext(Dispatchers.IO) { player.play(replaySong, resource) }
                         if (!resource.hasVideo) attachBackgroundVideoResource(replaySong, generation)
                         scrobbleManager.onPlaybackInstanceStart(replaySong)
                         return@launch
@@ -1814,19 +1819,19 @@ object PlayerState {
                 }
 
                 if (decision.action == PlaybackQueueAction.PLAY_NEXT && decision.song != null) {
-                    val resource = fetchPlaybackResource(decision.song)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(decision.song) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         queue.getNext()
-                        player.play(decision.song, resource)
+                        withContext(Dispatchers.IO) { player.play(decision.song, resource) }
                         if (!resource.hasVideo) attachBackgroundVideoResource(decision.song, generation)
                     }
                 } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
                     val first = queue.currentItem()
                     if (first != null) {
-                        val resource = fetchPlaybackResource(first)
+                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(first) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            player.play(first, resource)
+                            withContext(Dispatchers.IO) { player.play(first, resource) }
                             if (!resource.hasVideo) attachBackgroundVideoResource(first, generation)
                         }
                     }
@@ -1915,9 +1920,9 @@ object PlayerState {
                 val firstRecommended = queue.getNext()
                 if (queueMutated || firstRecommended != null) queueChanged()
                 if (firstRecommended != null) {
-                    val resource = fetchPlaybackResource(firstRecommended)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(firstRecommended) }
                     if (resource != null) {
-                        player.play(firstRecommended, resource)
+                        withContext(Dispatchers.IO) { player.play(firstRecommended, resource) }
                         if (!resource.hasVideo) attachBackgroundVideoResource(firstRecommended, playbackTransitionGeneration)
                     }
                 }
@@ -1942,9 +1947,9 @@ object PlayerState {
                 } else {
                     val prev = queue.getPrevious()
                     if (prev != null) {
-                        val resource = fetchPlaybackResource(prev)
+                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            player.play(prev, resource)
+                            withContext(Dispatchers.IO) { player.play(prev, resource) }
                             if (!resource.hasVideo) attachBackgroundVideoResource(prev, generation)
                         }
                     } else {
@@ -2112,15 +2117,15 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
-                val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
+                val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(song.id) }
                 val filteredSongs = BlockedContent.filterSongs((listOf(song) + radioSongs).distinctBy { it.id })
                 if (filteredSongs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
                     val seedIndex = filteredSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
                     val seed = filteredSongs[seedIndex]
                     replaceQueue(filteredSongs, seedIndex)
-                    val resource = fetchPlaybackResource(seed)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(seed) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        player.play(seed, resource)
+                        withContext(Dispatchers.IO) { player.play(seed, resource) }
                         if (!resource.hasVideo) attachBackgroundVideoResource(seed, generation)
                     }
                 }
@@ -2133,10 +2138,10 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 try {
-                    val radioSongs = GlobalYouTubeRepository.instance.startRadio(videoId)
+                    val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(videoId) }
                     val target =
                         radioSongs.firstOrNull { it.id == videoId }
-                            ?: GlobalYouTubeRepository.instance.getSongMetadata(videoId)
+                            ?: withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
                             ?: run {
                                 if (isCurrentPlaybackTransition(generation)) {
                                     playerErrorMessage = "The requested track could not be found."
@@ -2156,9 +2161,9 @@ object PlayerState {
                     if (isCurrentPlaybackTransition(generation)) {
                         val targetIndex = songs.indexOfFirst { it.id == playableTarget.id }
                         replaceQueue(songs, targetIndex)
-                        val resource = fetchPlaybackResource(playableTarget, showError = false)
+                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(playableTarget, showError = false) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            player.play(playableTarget, resource)
+                            withContext(Dispatchers.IO) { player.play(playableTarget, resource) }
                             if (!resource.hasVideo) attachBackgroundVideoResource(playableTarget, generation)
                         } else if (resource == null && isCurrentPlaybackTransition(generation)) {
                             playerErrorMessage = "Unable to play the requested link."

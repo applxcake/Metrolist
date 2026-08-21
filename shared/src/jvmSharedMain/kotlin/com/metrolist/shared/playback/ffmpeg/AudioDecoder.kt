@@ -26,6 +26,8 @@ class AudioDecoder private constructor(
                 options["reconnect"] = "1"
                 options["reconnect_streamed"] = "1"
                 options["reconnect_delay_max"] = "5"
+                options["timeout"] = "15000000"
+                options["rw_timeout"] = "15000000"
                 val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
                 if (!ua.isNullOrBlank()) {
                     options["user_agent"] = ua
