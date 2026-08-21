@@ -2748,59 +2748,25 @@ class YouTubeRepository(
                     }.firstOrNull()
 
             val songs =
-                if (songsShelf != null) {
-                    val directSongs = mutableListOf<SongItem>()
-                    val shelfContents = songsShelf["contents"]?.jsonArray ?: emptyList()
-                    shelfContents.forEach {
-                        val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
-                        if (item is SongItem) {
-                            directSongs.add(
-                                item.copy(
-                                    album = AlbumTiny(albumItem.id, albumItem.title),
-                                    thumbnail = item.thumbnail ?: albumItem.thumbnail,
-                                ),
-                            )
-                        }
-                    }
-                    val continuationTokens = songsShelf.findContinuationTokens()
-                    if (continuationTokens.isNotEmpty()) {
-                        val continuationPages =
-                            collectPages(
-                                initial =
-                                    ParsedPage(
-                                        emptyList<SongItem>(),
-                                        songsShelf.findContinuationToken(),
-                                        continuationTokens.size > 1,
+                getAlbumSongs(playlistId, albumItem).ifEmpty {
+                    if (songsShelf != null) {
+                        val directSongs = mutableListOf<SongItem>()
+                        val shelfContents = songsShelf["contents"]?.jsonArray ?: emptyList()
+                        shelfContents.forEach {
+                            val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                            if (item is SongItem) {
+                                directSongs.add(
+                                    item.copy(
+                                        album = AlbumTiny(albumItem.id, albumItem.title),
+                                        thumbnail = item.thumbnail ?: albumItem.thumbnail,
                                     ),
-                                maxRequests = Int.MAX_VALUE,
-                            ) { continuation ->
-                                val contResponse =
-                                    innerTube.browse(
-                                        YouTubeClient.WEB_REMIX,
-                                        continuation = continuation,
-                                        setLogin = true,
-                                    )
-                                check(contResponse.status.isSuccess()) {
-                                    "Album continuation failed with HTTP ${contResponse.status.value}"
-                                }
-                                val parsed = parseBrowseResponse(contResponse.body<BrowseResponse>())
-                                val pageSongs =
-                                    parsed.sections.values
-                                        .flatten()
-                                        .filterIsInstance<SongItem>()
-                                        .map { song ->
-                                            song.copy(
-                                                album = AlbumTiny(albumItem.id, albumItem.title),
-                                                thumbnail = song.thumbnail ?: albumItem.thumbnail,
-                                            )
-                                        }
-                                ParsedPage(pageSongs, parsed.continuation, parsed.continuationAmbiguous)
+                                )
                             }
-                        directSongs += continuationPages.items
+                        }
+                        directSongs
+                    } else {
+                        emptyList()
                     }
-                    directSongs
-                } else {
-                    getAlbumSongs(playlistId, albumItem)
                 }
 
             var otherVersions = emptyList<AlbumItem>()
@@ -2844,6 +2810,54 @@ class YouTubeRepository(
                     artistAlbums = artistAlbums,
                     description = description,
                 ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun getAlbumVideoPage(albumId: String): AlbumPage? {
+        return try {
+            val response =
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = albumId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+
+            val secondaryContents =
+                response.contents
+                    ?.twoColumnBrowseResultsRenderer
+                    ?.get("secondaryContents")
+                    ?.jsonObject
+                    ?.get("sectionListRenderer")
+                    ?.jsonObject
+                    ?.get("contents")
+                    ?.jsonArray ?: JsonArray(emptyList())
+
+            val songsShelf =
+                secondaryContents
+                    .mapNotNull {
+                        it.jsonObject["musicShelfRenderer"]?.jsonObject
+                            ?: it.jsonObject["musicPlaylistShelfRenderer"]?.jsonObject
+                    }.firstOrNull() ?: return null
+
+            val directSongs = mutableListOf<SongItem>()
+            val shelfContents = songsShelf["contents"]?.jsonArray ?: emptyList()
+            shelfContents.forEach {
+                val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                if (item is SongItem) {
+                    directSongs.add(item)
+                }
+            }
+            if (directSongs.isEmpty()) return null
+
+            AlbumPage(
+                album = AlbumItem(id = albumId, title = "", thumbnail = null, artists = emptyList()),
+                songs = directSongs,
             )
         } catch (e: CancellationException) {
             throw e

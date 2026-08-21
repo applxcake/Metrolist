@@ -67,7 +67,8 @@ class MusicVideoResolver(
         GlobalYouTubeRepository.instance.getMusicVideoCounterpart(item.id, item.endpointParams)
     },
     private val albumLookup: suspend (String) -> AlbumPage? = { albumId ->
-        GlobalYouTubeRepository.instance.getAlbum(albumId)
+        GlobalYouTubeRepository.instance.getAlbumVideoPage(albumId)
+            ?: GlobalYouTubeRepository.instance.getAlbum(albumId)
     },
     private val songLookup: suspend (String) -> SongItem? = { videoId ->
         GlobalYouTubeRepository.instance.getSongMetadata(videoId)
