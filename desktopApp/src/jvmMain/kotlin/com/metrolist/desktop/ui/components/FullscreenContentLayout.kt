@@ -193,6 +193,7 @@ fun FullscreenContentLayout(
                     currentPosition = currentPosition,
                     offset = subtitleOffset,
                     onOffsetChange = { subtitleOffset = it },
+                    bottomPadding = 120.dp,
                 )
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
@@ -47,6 +48,7 @@ fun SubtitleOverlay(
     offset: IntOffset,
     onOffsetChange: (IntOffset) -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 120.dp,
 ) {
     val lyrics = LyricsState.currentLyricsEntries
     if (lyrics.isEmpty()) return
@@ -83,7 +85,7 @@ fun SubtitleOverlay(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(bottom = 120.dp, start = 32.dp, end = 32.dp),
+                .padding(bottom = bottomPadding, start = 32.dp, end = 32.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(

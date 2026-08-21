@@ -319,6 +319,7 @@ private fun VideoPlayerArea(
     var isControlsVisible by remember { mutableStateOf(true) }
     var lastActivityTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isDraggingSeekbar by remember { mutableStateOf(false) }
+    val areControlsVisible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar
 
     val resetInactivity =
         remember {
@@ -354,7 +355,7 @@ private fun VideoPlayerArea(
             }
         }
 
-    val currentPointerIcon = if (!isControlsVisible && PlayerState.isPlaying && !isDraggingSeekbar) blankCursor else PointerIcon.Default
+    val currentPointerIcon = if (!areControlsVisible) blankCursor else PointerIcon.Default
 
     Box(
         modifier =
@@ -402,10 +403,16 @@ private fun VideoPlayerArea(
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !showLyrics) {
                 val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+                val animatedBottomPadding by animateDpAsState(
+                    targetValue = if (areControlsVisible) 220.dp else 120.dp,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                    label = "subtitleBottomPadding",
+                )
                 SubtitleOverlay(
                     currentPosition = currentPosition,
                     offset = subtitleOffset,
                     onOffsetChange = onSubtitleOffsetChange,
+                    bottomPadding = animatedBottomPadding,
                 )
             }
 
@@ -423,7 +430,7 @@ private fun VideoPlayerArea(
 
         // Top-left Close button overlay
         AnimatedVisibility(
-            visible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
+            visible = areControlsVisible,
             modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(200)),
@@ -445,7 +452,7 @@ private fun VideoPlayerArea(
 
         // Bottom video controls bar (shows on mouse move, stays visible when paused or dragging)
         AnimatedVisibility(
-            visible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
+            visible = areControlsVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(200)),
