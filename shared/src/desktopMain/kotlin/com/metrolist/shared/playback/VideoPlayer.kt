@@ -221,11 +221,7 @@ actual class VideoPlayer actual constructor(
         val currentPositionProvider = positionProvider
         isRunning = true
         isPaused = startPaused
-        if (!startPaused) {
-            audioRenderer?.resume()
-        } else {
-            audioRenderer?.pause()
-        }
+        audioRenderer?.pause()
         decodeThread =
             Thread {
                 var initialVideoFrameRendered = false
@@ -241,6 +237,7 @@ actual class VideoPlayer actual constructor(
                                 println("[VideoPlayer] Initial seek failed: ${e.message}")
                             }
                         }
+                        audioRenderer?.flush()
                         audioRenderer?.resetPosition(startMs)
                         discardAudioUntilMs = startMs
                         resetMasterClock(startMs)
@@ -250,6 +247,8 @@ actual class VideoPlayer actual constructor(
                         if (seekTarget != null) {
                             pendingSeekMs = null
                             playbackSource?.updatePlaybackPosition(seekTarget)
+                            audioRenderer?.flush()
+                            audioRenderer?.pause()
                             var landedMs = seekTarget
                             try {
                                 g.setTimestamp(seekTarget * 1000, false)
@@ -274,7 +273,7 @@ actual class VideoPlayer actual constructor(
                         playbackSource?.updatePlaybackPosition(currentPositionProvider())
                         when {
                             frame.samples != null && audioRenderer != null -> {
-                                if (!isPaused) writeAudio(frame)
+                                if (!isPaused && initialVideoFrameRendered) writeAudio(frame)
                             }
 
                             frame.image != null || frame.type == Frame.Type.VIDEO -> {
@@ -282,6 +281,9 @@ actual class VideoPlayer actual constructor(
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
                                     if (!initialVideoFrameRendered) {
+                                        if (!isPaused) {
+                                            audioRenderer?.resume()
+                                        }
                                         onRenderedFirstFrame()
                                     }
                                     initialVideoFrameRendered = true
@@ -512,7 +514,11 @@ actual class VideoPlayer actual constructor(
             val clock = audioClock()
             val remainingMs = frameMs - clock
             if (remainingMs <= 0) return true
-            if (remainingMs > MAX_WAIT_MS) return true
+            if (remainingMs > 500L) {
+                anchorAudioMs = frameMs
+                anchorNanos = System.nanoTime()
+                return true
+            }
             if (remainingMs > 3) {
                 LockSupport.parkNanos((remainingMs - 2) * 1_000_000L)
             } else {

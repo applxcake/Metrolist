@@ -166,6 +166,14 @@ object PlayerState {
                     isVideoResolving = false
                 }
             },
+            onRenderedFirstFrame = {
+                isVideoResolving = false
+                videoSeekTimeoutJob?.cancel()
+                if (audioPausedForVideo) {
+                    audioPausedForVideo = false
+                    player.resume()
+                }
+            },
         )
     var videoFrame by mutableStateOf<Bitmap?>(null, policy = neverEqualPolicy())
     var isVideoAvailable by mutableStateOf(false)
@@ -173,6 +181,7 @@ object PlayerState {
     var isVideoActive by mutableStateOf(false)
     private var audioPausedForVideo = false
     private var videoPlaybackJob: Job? = null
+    private var videoSeekTimeoutJob: Job? = null
 
     fun toggleVideoViewer() {
         if (UiState.showVideoViewer) {
@@ -220,12 +229,17 @@ object PlayerState {
     }
 
     private fun stopVideo() {
+        videoSeekTimeoutJob?.cancel()
         videoPlaybackJob?.cancel()
         videoPlaybackJob = null
         videoPlayer.close()
         videoFrame = null
         isVideoActive = false
         isVideoResolving = false
+        if (audioPausedForVideo) {
+            audioPausedForVideo = false
+            player.resume()
+        }
         updateVideoAudioRouting()
     }
 
@@ -2169,17 +2183,10 @@ object PlayerState {
     fun seekRelative(deltaMs: Long) {
         if (isListenTogetherGuest()) return
 
-        cancelCrossfadeForManualAction()
-        invalidatePersistedRestore()
         val newPos =
             (player.currentPosition.value + deltaMs)
                 .coerceIn(0, player.duration.value)
-        player.seekTo(newPos)
-        if (isVideoActive) {
-            isVideoResolving = true
-            videoPlayer.seekTo(newPos)
-        }
-        persistPlaybackState()
+        seekToPositionInternal(newPos)
     }
 
     fun seekToPosition(positionMs: Long) {
@@ -2198,6 +2205,20 @@ object PlayerState {
         player.seekTo(targetMs)
         if (isVideoActive) {
             isVideoResolving = true
+            videoSeekTimeoutJob?.cancel()
+            if (isPlaying && !videoPlayer.hasOwnAudio) {
+                audioPausedForVideo = true
+                player.pause()
+                videoSeekTimeoutJob =
+                    scope.launch {
+                        delay(2500L)
+                        if (audioPausedForVideo) {
+                            audioPausedForVideo = false
+                            isVideoResolving = false
+                            player.resume()
+                        }
+                    }
+            }
             videoPlayer.seekTo(targetMs)
         }
         persistPlaybackState()
@@ -2227,12 +2248,7 @@ object PlayerState {
         val dur = player.duration.value
         if (dur > 0) {
             val targetMs = (fraction * dur).toLong()
-            player.seekTo(targetMs)
-            if (isVideoActive) {
-                isVideoResolving = true
-                videoPlayer.seekTo(targetMs)
-            }
-            persistPlaybackState()
+            seekToPositionInternal(targetMs)
         }
     }
 
