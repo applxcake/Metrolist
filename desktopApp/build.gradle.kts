@@ -431,10 +431,6 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach {
     dependsOn(syncExternalResources)
 }
 
-tasks.matching { it.name == "prepareAppResourcesWindows" }.configureEach {
-    dependsOn(syncExternalResources)
-}
-
 tasks
     .matching {
         it.name == "build" ||
@@ -704,8 +700,8 @@ fun registerWindowsPortableArchive(
             }
             val requiredLoginHelperResources =
                 setOf(
-                    "resources/windows/metro-wv2-helper.exe",
-                    "resources/windows/metro-wv2-helper.exe.sha256",
+                    "metro-wv2-helper.exe",
+                    "metro-wv2-helper.exe.sha256",
                 )
             val packagedFiles =
                 directory
@@ -714,8 +710,9 @@ fun registerWindowsPortableArchive(
                     .map { it.relativeTo(directory).invariantSeparatorsPath }
                     .toSet()
             requiredLoginHelperResources.forEach { requiredPath ->
-                if (packagedFiles.none { it.endsWith(requiredPath) }) {
-                    throw GradleException("Windows application directory is missing $requiredPath")
+                val resourceSuffixes = setOf("resources/$requiredPath", "resources/windows/$requiredPath")
+                if (packagedFiles.none { packagedFile -> resourceSuffixes.any(packagedFile::endsWith) }) {
+                    throw GradleException("Windows application directory is missing resources/$requiredPath")
                 }
             }
         }
