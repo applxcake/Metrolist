@@ -32,11 +32,12 @@ actual typealias VideoFrame = Any
  * It synchronizes to the provided master clock (usually the FFmpeg audio clock).
  */
 @UnstableApi
+@Suppress("UNUSED_PARAMETER")
 actual class VideoPlayer actual constructor(
     private val onFrame: (VideoFrame) -> Unit,
     private val onEnded: () -> Unit,
     private val onSeekLanded: ((Long) -> Unit)?,
-    private val onVideoSizeChanged: (Int, Int) -> Unit,
+    private val onVideoSizeChanged: (width: Int, height: Int) -> Unit,
     private val onRenderedFirstFrame: () -> Unit,
 ) {
     private val context = AndroidContextProvider.applicationContext

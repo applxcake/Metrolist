@@ -6,6 +6,7 @@ import com.google.android.play.core.splitinstall.SplitInstallManager
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
 import com.google.android.play.core.splitinstall.SplitInstallRequest
 import com.google.android.play.core.splitinstall.SplitInstallSessionState
+import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListener
 import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -33,38 +34,48 @@ class RomanizerDownloadManager(
                     .addModule(moduleName)
                     .build()
 
-            val listener = { state: SplitInstallSessionState ->
-                if (state.moduleNames().contains(moduleName)) {
-                    when (state.status()) {
-                        SplitInstallSessionStatus.DOWNLOADING -> {
-                            val progress =
-                                if (state.totalBytesToDownload() > 0) {
-                                    (state.bytesDownloaded() * 100 / state.totalBytesToDownload()).toInt()
-                                } else {
-                                    0
-                                }
-                            trySend(DownloadStatus.Downloading(progress))
-                        }
-
-                        SplitInstallSessionStatus.INSTALLED -> {
-                            try {
-                                SplitCompat.install(context)
-                                val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
-                                clazz.getMethod("init").invoke(null)
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to initialize romanizer module")
+            val listener =
+                SplitInstallStateUpdatedListener { state: SplitInstallSessionState ->
+                    if (state.moduleNames().contains(moduleName)) {
+                        when (state.status()) {
+                            SplitInstallSessionStatus.DOWNLOADING -> {
+                                val progress =
+                                    if (state.totalBytesToDownload() > 0) {
+                                        (state.bytesDownloaded() * 100 / state.totalBytesToDownload()).toInt()
+                                    } else {
+                                        0
+                                    }
+                                trySend(DownloadStatus.Downloading(progress))
                             }
-                            trySend(DownloadStatus.Installed)
-                            close()
-                        }
 
-                        SplitInstallSessionStatus.FAILED -> {
-                            trySend(DownloadStatus.Failed(state.errorCode()))
-                            close()
+                            SplitInstallSessionStatus.INSTALLED -> {
+                                try {
+                                    SplitCompat.install(context)
+                                    val clazz = Class.forName("com.metrolist.romanizer.RomanizerInitializer")
+                                    clazz.getMethod("init").invoke(null)
+                                } catch (e: Exception) {
+                                    Timber.e(e, "Failed to initialize romanizer module")
+                                }
+                                trySend(DownloadStatus.Installed)
+                                close()
+                            }
+
+                            SplitInstallSessionStatus.FAILED -> {
+                                trySend(DownloadStatus.Failed(state.errorCode()))
+                                close()
+                            }
+
+                            SplitInstallSessionStatus.CANCELED,
+                            SplitInstallSessionStatus.CANCELING,
+                            SplitInstallSessionStatus.DOWNLOADED,
+                            SplitInstallSessionStatus.INSTALLING,
+                            SplitInstallSessionStatus.PENDING,
+                            SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION,
+                            SplitInstallSessionStatus.UNKNOWN,
+                            -> {}
                         }
                     }
                 }
-            }
 
             splitInstallManager.registerListener(listener)
             splitInstallManager

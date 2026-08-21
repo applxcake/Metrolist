@@ -55,10 +55,10 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLProtocol
-import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.cancel
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -162,8 +162,9 @@ fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
 
     return entries
         .asSequence()
-        .filterNot { (section) -> section.equals("header", ignoreCase = true) }
-        .flatMap { (_, items) -> items.asSequence() }
+        .filterNot { (section) ->
+            section.equals("header", ignoreCase = true) || section.contains("suggest", ignoreCase = true)
+        }.flatMap { (_, items) -> items.asSequence() }
         .mapNotNull { item ->
             when (item) {
                 is SongItem -> item
@@ -739,16 +740,6 @@ class YouTubeRepository(
             ?.get("url")
             .primitiveText()
             ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
-
-    private fun parseDurationSeconds(text: String?): Long? {
-        val parts = text?.split(":")?.mapNotNull { it.trim().toLongOrNull() } ?: return null
-        return when (parts.size) {
-            1 -> parts[0]
-            2 -> parts[0] * 60 + parts[1]
-            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
-            else -> null
-        }
-    }
 
     private fun String.isMetadataSeparator(): Boolean = isBlank() || this == "•" || this == "&" || this == ","
 

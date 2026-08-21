@@ -63,7 +63,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,7 +180,7 @@ fun PlaylistScreen(
             displayedSongs
                 .asSequence()
                 .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
-                .take(PlaylistArtworkPrefetchCount)
+                .take(PLAYLIST_ARTWORK_PREFETCH_COUNT)
                 .mapNotNull { it.thumbnail }
                 .distinct()
                 .toList()
@@ -234,6 +236,7 @@ fun PlaylistScreen(
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -261,9 +264,7 @@ fun PlaylistScreen(
                     }
                 },
                 navigationIcon = {
-                    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                    val isWide = configuration.screenWidthDp > 840
-                    if (!isWide || scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (!isWideLayout || scrollBehavior.state.overlappedFraction > 0.5f) {
                         FilledTonalIconButton(
                             onClick = onBackClick,
                             colors =
@@ -831,4 +832,4 @@ private fun playlistSongItemKey(
     index: Int,
 ): String = "playlist_song:${song.playlistSetVideoId ?: song.playlistOccurrenceKey(index)}"
 
-private const val PlaylistArtworkPrefetchCount = 10
+private const val PLAYLIST_ARTWORK_PREFETCH_COUNT = 10

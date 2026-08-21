@@ -40,8 +40,8 @@ import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.ui.GlobalPlaybackStatusCoordinator
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
-import com.metrolist.shared.BuildConfig
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordActivityBuilder
@@ -1254,14 +1254,13 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult
-                .AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-                        .buildUpon()
-                        .add(MediaSessionConstants.CommandToggleLike)
-                        .build(),
-                ).build()
+            MediaSession.ConnectionResult.accept(
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                    .buildUpon()
+                    .add(MediaSessionConstants.CommandToggleLike)
+                    .build(),
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+            )
 
         override fun onCustomCommand(
             session: MediaSession,

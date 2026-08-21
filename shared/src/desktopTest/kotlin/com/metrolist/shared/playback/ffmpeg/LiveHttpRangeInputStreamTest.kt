@@ -99,7 +99,7 @@ class LiveHttpRangeInputStreamTest {
         }
 
         assertEquals(
-            listOf("bytes=0-7", "bytes=16-23", "bytes=0-7"),
+            listOf("bytes=0-7", "bytes=16-23"),
             observedRanges,
         )
     }

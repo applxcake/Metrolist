@@ -74,7 +74,7 @@ namespace MetroWv2Helper
             _webView.CoreWebView2.Navigate(loginUrl);
         }
 
-        private async void OnSourceChanged(object sender, CoreWebView2SourceChangedEventArgs e)
+        private async void OnSourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
         {
             if (_completed) return;
 

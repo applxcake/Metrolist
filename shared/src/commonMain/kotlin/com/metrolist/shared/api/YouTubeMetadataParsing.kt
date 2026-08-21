@@ -2,8 +2,10 @@ package com.metrolist.shared.api
 
 internal fun parseDurationSeconds(text: String?): Long? {
     val parts = text?.trim()?.split(':') ?: return null
-    if (parts.isEmpty() || parts.size > 3) return null
-    return parts.fold(0L) { total, part -> total * 60L + (part.toLongOrNull() ?: return null) }
+    if (parts.size !in 2..3) return null
+    val values = parts.map { it.toLongOrNull() ?: return null }
+    if (values.any { it < 0L } || values.drop(1).any { it > 59L }) return null
+    return values.fold(0L) { total, value -> total * 60L + value }
 }
 
 internal fun String.playlistIdFromCanonicalUrl(): String? =

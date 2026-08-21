@@ -11,6 +11,7 @@
     <plurals name="n_selected">
         <item quantity="one">Vybrána %d</item>
         <item quantity="few">Vybrány %d</item>
+        <item quantity="many">Vybráno %d</item>
         <item quantity="other">Vybráno %d</item>
     </plurals>
     <string name="history">Historie</string>
@@ -83,26 +84,31 @@
     <plurals name="n_artist">
         <item quantity="one">%d umělec</item>
         <item quantity="few">%d umělci</item>
+        <item quantity="many">%d umělců</item>
         <item quantity="other">%d umělců</item>
     </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="few">%d alba</item>
+        <item quantity="many">%d alb</item>
         <item quantity="other">%d alb</item>
     </plurals>
     <plurals name="n_week">
         <item quantity="one">%d týden</item>
         <item quantity="few">%d týdny</item>
+        <item quantity="many">%d týdnů</item>
         <item quantity="other">%d týdnů</item>
     </plurals>
     <plurals name="n_month">
         <item quantity="one">%d měsíc</item>
         <item quantity="few">%d měsíce</item>
+        <item quantity="many">%d měsíců</item>
         <item quantity="other">%d měsíců</item>
     </plurals>
     <plurals name="n_year">
         <item quantity="one">%d rok</item>
         <item quantity="few">%d roky</item>
+        <item quantity="many">%d let</item>
         <item quantity="other">%d let</item>
     </plurals>
     <string name="undo">Zrušit</string>

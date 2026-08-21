@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,12 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.metrolist.android.R
 import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
@@ -423,7 +427,7 @@ private fun LastfmHintCard(
     bodyText: String,
     artistName: String,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val lastfmUrl = "https://www.last.fm/music/${artistName.replace(" ", "+")}"
     val linkText = stringResource(R.string.lastfm_link_text)
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -442,36 +446,34 @@ private fun LastfmHintCard(
             Spacer(Modifier.height(8.dp))
             val annotatedText =
                 buildAnnotatedString {
-                    append(bodyText)
                     val linkStart = bodyText.indexOf(linkText)
-                    if (linkStart >= 0) {
-                        addStringAnnotation(
-                            tag = "URL",
-                            annotation = lastfmUrl,
-                            start = linkStart,
-                            end = linkStart + linkText.length,
-                        )
-                        addStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            linkStart,
-                            linkStart + linkText.length,
-                        )
+                    if (linkStart < 0) {
+                        append(bodyText)
+                    } else {
+                        append(bodyText.substring(0, linkStart))
+                        withLink(
+                            LinkAnnotation.Clickable("URL") {
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, lastfmUrl.toUri()))
+                                } catch (_: Exception) {
+                                }
+                            },
+                        ) {
+                            withStyle(
+                                SpanStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            ) {
+                                append(linkText)
+                            }
+                        }
+                        append(bodyText.substring(linkStart + linkText.length))
                     }
                 }
-            ClickableText(
+            Text(
                 text = annotatedText,
                 style = MaterialTheme.typography.bodyMedium.copy(color = hintColor),
-                onClick = { offset ->
-                    annotatedText.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it.item)))
-                        } catch (_: Exception) {
-                        }
-                    }
-                },
             )
         }
     }

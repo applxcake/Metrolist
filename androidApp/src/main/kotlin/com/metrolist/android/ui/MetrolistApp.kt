@@ -257,10 +257,9 @@ fun MetrolistApp(
         }
 
     val coroutineScope = rememberCoroutineScope()
-    remember(authManager) {
+    LaunchedEffect(authManager) {
         authManager.restorePersistedSession()
-        coroutineScope.launch { authManager.restoreSession() }
-        Unit
+        authManager.restoreSession()
     }
 
     LaunchedEffect(Unit) {
@@ -1521,7 +1520,7 @@ fun getEntryProvider(
             )
         }
 
-                entry<Screen.Recognition>(metadata = navTabMetadata) {
+        entry<Screen.Recognition>(metadata = navTabMetadata) {
             RecognitionScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToHistory = { navigator.navigate(Screen.RecognitionHistory) },

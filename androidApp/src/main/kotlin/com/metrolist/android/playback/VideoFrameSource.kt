@@ -1,10 +1,10 @@
 package com.metrolist.android.playback
 
-import android.util.Log
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
+import timber.log.Timber
 import java.util.concurrent.locks.LockSupport
 import kotlin.math.roundToInt
 
@@ -105,9 +105,9 @@ class VideoFrameSource(
             g.imageHeight = targetHeight
             grabber = g
             true
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             runCatching { close() }
-            Log.w(TAG, "video load failed: ${e.message}")
+            Timber.w("Video load failed")
             false
         }
     }
@@ -126,8 +126,8 @@ class VideoFrameSource(
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
                                 g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
-                            } catch (e: Exception) {
-                                Log.w(TAG, "video initial seek failed: ${e.message}")
+                            } catch (_: Exception) {
+                                Timber.w("Video initial seek failed")
                             }
                         }
                         resetMasterClock(startMs)
@@ -138,8 +138,8 @@ class VideoFrameSource(
                             pendingSeekMs = null
                             try {
                                 g.setTimestamp(seekTarget * 1000, false)
-                            } catch (e: Exception) {
-                                Log.w(TAG, "video seek failed: ${e.message}")
+                            } catch (_: Exception) {
+                                Timber.w("Video seek failed")
                             }
                             resetMasterClock(seekTarget)
                             initialFrameRendered = false
@@ -157,8 +157,8 @@ class VideoFrameSource(
                     }
                 } catch (_: InterruptedException) {
                     // Thread interrupted on stop/close
-                } catch (e: Exception) {
-                    Log.w(TAG, "video decode loop failed", e)
+                } catch (_: Exception) {
+                    Timber.w("Video decode loop failed")
                 } finally {
                     isRunning = false
                 }

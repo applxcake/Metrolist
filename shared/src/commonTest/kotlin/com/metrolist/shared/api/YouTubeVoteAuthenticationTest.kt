@@ -11,6 +11,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -19,6 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class YouTubeVoteAuthenticationTest {
@@ -102,7 +104,7 @@ class YouTubeVoteAuthenticationTest {
             Settings.shared.innerTubeCookie = "SAPISID=new"
             innerTube.cookie = Settings.shared.innerTubeCookie
             respondToRequest.complete(Unit)
-            vote.await()
+            assertFailsWith<CancellationException> { vote.await() }
 
             assertEquals("SAPISID=new", innerTube.cookie)
             assertEquals("SAPISID=new", Settings.shared.innerTubeCookie)

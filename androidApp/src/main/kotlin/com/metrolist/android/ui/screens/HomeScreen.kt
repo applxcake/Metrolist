@@ -38,9 +38,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -202,7 +202,10 @@ fun HomeScreen(
     val fabNestedScrollConnection =
         remember {
             object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
                     if (source == NestedScrollSource.UserInput) {
                         when {
                             available.y < -1f -> showFloatingActions = false
@@ -246,6 +249,7 @@ fun HomeScreen(
     val tiledSectionFocusRequester = remember { FocusRequester() }
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
+
     fun shuffleHomeContent() {
         val connection = playerConnection
         if (connection == null) {
@@ -301,8 +305,7 @@ fun HomeScreen(
                             async(Dispatchers.IO) {
                                 runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
                             }
-                        }
-                        .awaitAll()
+                        }.awaitAll()
                         .flatten()
                         .distinctBy(SongItem::id)
                         .filterNot { song -> directSongs.any { it.id == song.id } }
@@ -316,9 +319,11 @@ fun HomeScreen(
                             queueTitle = resources.getString(R.string.shuffle),
                         )
                     }
+
                     directSongs.isNotEmpty() -> {
                         loadedCollectionSongs.forEach { song -> connection.addToQueue(song) }
                     }
+
                     else -> {
                         Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
                     }
@@ -462,17 +467,17 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                                SmallFloatingActionButton(
-                    onClick = onNavigateToRecognition,
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.Equalizer,
-                        contentDescription = stringResource(R.string.recognize_music),
-                    )
-                }
+                    SmallFloatingActionButton(
+                        onClick = onNavigateToRecognition,
+                        shape = RoundedCornerShape(8.dp),
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.Equalizer,
+                            contentDescription = stringResource(R.string.recognize_music),
+                        )
+                    }
                     FloatingActionButton(
                         onClick = { if (!isShuffling) shuffleHomeContent() },
                         shape = RoundedCornerShape(12.dp),

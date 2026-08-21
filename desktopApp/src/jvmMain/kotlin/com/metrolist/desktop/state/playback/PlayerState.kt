@@ -604,9 +604,7 @@ object PlayerState {
                                     resolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
                                 }
 
-                                else -> {
-                                    Unit
-                                }
+                                else -> {}
                             }
                             budget = budget.consumeRequest()
                             val retryHints =

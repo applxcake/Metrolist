@@ -2,6 +2,7 @@ package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.PoTokenResult
@@ -13,6 +14,7 @@ import com.metrolist.shared.youtube.strategy.ClientSelectionResult
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import com.metrolist.shared.youtube.strategy.SelectedClient
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -26,6 +28,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,6 +37,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlayerClientDirectorTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun requiredPoTokenClientIsNotAcceptedWhenProviderHasNoToken() =
         runBlocking {

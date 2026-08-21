@@ -114,13 +114,15 @@ class MusicPlayerRestoreTest {
             )
         try {
             Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
             player.setQueue(songs, startIndex = 1, startPlaying = true)
-            assertTrue(player.playPaused(songs[1], resource(songs[1].id, file.toString())))
+            val prepared = player.playPaused(songs[1], resource(songs[1].id, file.toString()))
+            assertTrue(prepared, "playPaused failed: ${player.loadFailure.value?.category}")
 
             player.removeQueueItem(0)
 
             assertEquals(1L, player.latestQueuePlaybackRequestId)
-            assertSame(songs[1], player.currentSong.value)
+            assertEquals(songs[1].id, player.currentSong.value?.id)
             assertEquals(0, player.currentMediaItemIndex.value)
         } finally {
             player.release()
@@ -157,13 +159,12 @@ class MusicPlayerRestoreTest {
         val player = MusicPlayer()
         try {
             Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
             val song = SongItem("id", "Title", null, emptyList(), null)
             val original = resource(song.id, file.toString())
 
-            assertTrue(
-                player.playPaused(song, original),
-                "playPaused false; loadFailure=${player.loadFailure.value}",
-            )
+            val prepared = player.playPaused(song, original)
+            assertTrue(prepared, "playPaused failed: ${player.loadFailure.value?.category}")
             assertFalse(player.playRecovered(song, resource(song.id, "/missing/recovery.wav"), 500, false))
 
             assertSame(original, player.currentPlaybackResource.value)

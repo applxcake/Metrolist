@@ -99,7 +99,7 @@ class Settings(
     var hidePodcasts by preference(false)
     var hideShortSongs by preference(HideShortSongsKey.name, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)
-    var blockAiSlopArtists by preference(BlockAiSlopArtistsKey.name, false)
+    var blockAiSlopArtists by preference(BlockAiSlopArtistsKey.name, true)
     var aiSlopBlocklistCache by preference(AiSlopBlocklistCacheKey.name, "")
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey.name, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey.name, "")

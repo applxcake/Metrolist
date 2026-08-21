@@ -388,14 +388,6 @@ internal object YouTubeItemParser {
             val text = run.string("text")?.trim().orEmpty()
             if (text.isBlank() || text in setOf("•", "&", ",") || text.isPodcastDateText()) return@forEach
             val lower = text.lowercase()
-            if (lower in setOf("song", "video", "album", "single", "ep")) {
-                type = text
-                return@forEach
-            }
-            if (lower.contains("views") || lower.contains("plays") || lower.contains("listeners") || lower.contains("audience")) {
-                playCountText = text
-                return@forEach
-            }
             val endpoint = run["navigationEndpoint"]?.jsonObject
             val browseId = endpoint.browseId()
             when {
@@ -409,6 +401,17 @@ internal object YouTubeItemParser {
 
                 browseId != null -> {
                     ambiguousLinks += browseId to text
+                }
+
+                lower in setOf("song", "video", "album", "single", "ep") -> {
+                    type = text
+                }
+
+                lower.contains("views") ||
+                    lower.contains("plays") ||
+                    lower.contains("listeners") ||
+                    lower.contains("audience") -> {
+                    playCountText = text
                 }
 
                 parseDurationSeconds(text) != null -> {

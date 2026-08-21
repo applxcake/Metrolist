@@ -35,8 +35,7 @@ abstract class FrameGrabber : Closeable {
                 try {
                     val c = get(name)
                     c.getMethod("tryLoad").invoke(null)
-                } catch (t: Throwable) {
-                    continue
+                } catch (_: Throwable) {
                 }
             }
         }
@@ -72,7 +71,7 @@ abstract class FrameGrabber : Closeable {
         @JvmStatic
         @Throws(Exception::class)
         fun get(className: String): Class<out FrameGrabber> {
-            val fullClassName = FrameGrabber::class.java.`package`.name + "." + className
+            val fullClassName = FrameGrabber::class.java.packageName + "." + className
             return try {
                 Class.forName(fullClassName).asSubclass(FrameGrabber::class.java)
             } catch (e: ClassNotFoundException) {

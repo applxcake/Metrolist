@@ -171,9 +171,7 @@ fun FloatingSearchOverlay(
                     PlaylistAlbumState.fetchAlbumData(item.id)
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
             animateDismiss()
         } else {
@@ -480,9 +478,7 @@ fun FloatingSearchOverlay(
                                                     PlaylistAlbumState.fetchAlbumData(item.id)
                                                 }
 
-                                                else -> {
-                                                    Unit
-                                                }
+                                                else -> {}
                                             }
                                             animateDismiss()
                                         }

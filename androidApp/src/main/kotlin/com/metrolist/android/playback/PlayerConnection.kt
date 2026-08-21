@@ -38,8 +38,8 @@ class PlayerConnection(
     private val _volume = MutableStateFlow(1f)
     val volume: StateFlow<Float> = _volume.asStateFlow()
 
-    private val _playbackSpeed = MutableStateFlow(1f)
-    val playbackSpeedFlow: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    private val _playbackSpeedFlow = MutableStateFlow(1f)
+    val playbackSpeedFlow: StateFlow<Float> = _playbackSpeedFlow.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -86,8 +86,8 @@ class PlayerConnection(
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
 
-    private val _videoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
-    val isVideoViewerVisible: StateFlow<Boolean> = _videoViewerVisible.asStateFlow()
+    private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
+    val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
@@ -151,7 +151,7 @@ class PlayerConnection(
             player.volume.collect { _volume.value = it }
         }
         scope.launch {
-            player.playbackSpeed.collect { _playbackSpeed.value = it }
+            player.playbackSpeed.collect { _playbackSpeedFlow.value = it }
         }
         scope.launch {
             player.currentPosition.collect {
@@ -354,13 +354,13 @@ class PlayerConnection(
 
     fun setVideoViewerActive(active: Boolean) {
         Settings.shared.videoViewerVisible = active
-        _videoViewerVisible.value = active
+        _isVideoViewerVisible.value = active
     }
 
     fun toggleVideoViewer() {
         val next = !Settings.shared.videoViewerVisible
         Settings.shared.videoViewerVisible = next
-        _videoViewerVisible.value = next
+        _isVideoViewerVisible.value = next
     }
 
     fun changeMusicVideoResolution(quality: com.metrolist.shared.settings.MusicVideoQuality) {
@@ -380,7 +380,7 @@ class PlayerConnection(
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
 
-    fun playbackSpeed(): Float = _playbackSpeed.value
+    fun playbackSpeed(): Float = _playbackSpeedFlow.value
 
     fun playQueueFromRemote(
         songs: List<SongItem>,

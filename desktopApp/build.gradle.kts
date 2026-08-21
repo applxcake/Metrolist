@@ -431,6 +431,10 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach {
     dependsOn(syncExternalResources)
 }
 
+tasks.matching { it.name == "prepareAppResourcesWindows" }.configureEach {
+    dependsOn(syncExternalResources)
+}
+
 tasks
     .matching {
         it.name == "build" ||

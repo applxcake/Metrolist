@@ -278,7 +278,7 @@ fun QueueScreen(
                     }
 
                 // Commit reorder to player when dragging stops
-                val isDragging = reorderableState?.isAnyItemDragging == true
+                val isDragging = reorderableState.isAnyItemDragging
                 LaunchedEffect(isDragging) {
                     if (!isDragging) {
                         onEvent(QueueEvent.CommitReorder)
@@ -840,7 +840,6 @@ private fun TrackItem(
                     )
                 }
             }
-
 
             if (isSelected) {
                 Icon(

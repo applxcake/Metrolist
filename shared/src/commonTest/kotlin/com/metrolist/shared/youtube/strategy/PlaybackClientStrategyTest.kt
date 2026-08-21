@@ -2,11 +2,24 @@ package com.metrolist.shared.youtube.strategy
 
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.russhwolf.settings.MapSettings
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PlaybackClientStrategyTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun baselineAutomaticOrderIsExplicitForEachContentType() {
         val previous = Settings.shared.playbackClientHealthJson

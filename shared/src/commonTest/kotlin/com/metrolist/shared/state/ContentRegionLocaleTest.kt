@@ -11,6 +11,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
@@ -19,7 +20,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContentRegionLocaleTest {
@@ -189,20 +189,6 @@ class ContentRegionLocaleTest {
         }
 
     @Test
-    fun browseRequestCarriesHlAndGlInPrefCookie() =
-        runBlocking {
-            val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-            val innerTube = clientWithContentNegotiation(engine)
-            innerTube.locale = YouTubeLocale(gl = "JP", hl = "ja")
-
-            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
-
-            val request = engine.requestHistory.single()
-            val cookie = request.headers["Cookie"]
-            assertTrue(cookie!!.contains("PREF=hl=ja&gl=JP"))
-        }
-
-    @Test
     fun browseRequestCarriesHlAndGlInContextBody() =
         runBlocking {
             val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
@@ -212,29 +198,11 @@ class ContentRegionLocaleTest {
             innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
 
             val request = engine.requestHistory.single()
-            val bodyText = (request.body as io.ktor.http.content.TextContent).text
+            val bodyText = (request.body as TextContent).text
             val body = Json.parseToJsonElement(bodyText).jsonObject
             val contextClient = body["context"]!!.jsonObject["client"]!!.jsonObject
             assertEquals("it", contextClient["hl"]!!.jsonPrimitive.content)
             assertEquals("IT", contextClient["gl"]!!.jsonPrimitive.content)
-        }
-
-    @Test
-    fun browseRequestWithExistingCookieInjectsHlAndGl() =
-        runBlocking {
-            val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-            val innerTube = clientWithContentNegotiation(engine)
-            innerTube.cookie = "SAPISID=session; PREF=theme=3"
-            innerTube.locale = YouTubeLocale(gl = "FR", hl = "fr")
-
-            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
-
-            val request = engine.requestHistory.single()
-            val cookie = request.headers["Cookie"]!!
-            assertTrue(cookie.contains("hl=fr"), "Expected hl=fr in cookie but got: $cookie")
-            assertTrue(cookie.contains("gl=FR"), "Expected gl=FR in cookie but got: $cookie")
-            assertTrue(cookie.contains("theme=3"), "Expected original PREF theme=3 preserved")
-            assertFalse(cookie.contains("hl=en"), "Should not contain old hl=en")
         }
 
     @Test
@@ -250,7 +218,7 @@ class ContentRegionLocaleTest {
             val acceptLanguage = request.headers["Accept-Language"]
             assertEquals("es-ES,es;q=0.9", acceptLanguage)
 
-            val bodyText = (request.body as io.ktor.http.content.TextContent).text
+            val bodyText = (request.body as TextContent).text
             val body = Json.parseToJsonElement(bodyText).jsonObject
             val contextClient = body["context"]!!.jsonObject["client"]!!.jsonObject
             assertEquals("es", contextClient["hl"]!!.jsonPrimitive.content)

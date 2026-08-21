@@ -54,6 +54,7 @@ private enum class PlaybackLogFilter {
 fun PlaybackEventLogSection() {
     val context = LocalContext.current
     val events by PlaybackEventLog.events.collectAsState()
+    val logClearedMessage = stringResource(R.string.devtools_playback_log_cleared)
     var filter by remember { mutableStateOf(PlaybackLogFilter.ALL) }
     val visible =
         remember(events, filter) {
@@ -119,7 +120,7 @@ fun PlaybackEventLogSection() {
                 OutlinedButton(
                     onClick = {
                         PlaybackEventLog.clear()
-                        Toast.makeText(context, context.getString(R.string.devtools_playback_log_cleared), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, logClearedMessage, Toast.LENGTH_SHORT).show()
                     },
                     enabled = events.isNotEmpty(),
                     modifier = Modifier.weight(1f),

@@ -7,6 +7,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.core.net.toUri
+import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
@@ -21,6 +22,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.utils.canonicalArtworkUrl
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
  * Replicates the behavior expected by MediaLibrarySession for persistent notifications.
  */
 @UnstableApi
+@Suppress("OVERRIDE_DEPRECATION")
 class FFmpegPlayer(
     private val musicPlayer: MusicPlayer,
 ) : Player {
@@ -277,7 +280,7 @@ class FFmpegPlayer(
                 setIdentifiers: Boolean,
             ): Period {
                 val durationMs = musicPlayer.duration.value
-                period.set(WINDOW_UID, WINDOW_UID, 0, C.msToUs(durationMs), 0)
+                period.set(WINDOW_UID, WINDOW_UID, 0, Util.msToUs(durationMs), 0, AdPlaybackState.NONE, false)
                 return period
             }
 
@@ -316,7 +319,7 @@ class FFmpegPlayer(
 
     override fun setPlaylistMetadata(mediaMetadata: MediaMetadata) { }
 
-    override fun getTrackSelectionParameters(): TrackSelectionParameters = TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT
+    override fun getTrackSelectionParameters(): TrackSelectionParameters = TrackSelectionParameters.DEFAULT
 
     override fun setTrackSelectionParameters(parameters: TrackSelectionParameters) { }
 

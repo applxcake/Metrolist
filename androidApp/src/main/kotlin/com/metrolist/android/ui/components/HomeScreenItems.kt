@@ -200,7 +200,7 @@ fun SectionTitle(
                         .size(28.dp)
                         .clip(
                             if (isArtistEndpoint) {
-                                artistArtworkShape(0, thumbnailUrl ?: "")
+                                artistArtworkShape(0, thumbnailUrl)
                             } else {
                                 RoundedCornerShape(
                                     ThumbnailCornerRadius,

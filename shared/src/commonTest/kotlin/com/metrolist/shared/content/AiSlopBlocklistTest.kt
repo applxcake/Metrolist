@@ -21,6 +21,11 @@ class AiSlopBlocklistTest {
     }
 
     @Test
+    fun enabledByDefault() {
+        assertTrue(Settings.shared.blockAiSlopArtists)
+    }
+
+    @Test
     fun parsesOnlySupportedChannelEntries() {
         val parsed =
             AiSlopBlocklist.parse(

@@ -138,18 +138,19 @@ fun PlaylistContent(
                                     onClick = { onTrackClick(song, index) },
                                     onShowMenu = { onTrackMenuClick(song) },
                                     onArtistClick = onArtistClick,
-                                    leadingContent = if (reorderMode) {
-                                        {
-                                            Icon(
-                                                imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
+                                    leadingContent =
+                                        if (reorderMode) {
+                                            {
+                                                Icon(
+                                                    imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
 
@@ -247,18 +248,19 @@ fun PlaylistContent(
                             onClick = { onTrackClick(song, index) },
                             onShowMenu = { onTrackMenuClick(song) },
                             onArtistClick = onArtistClick,
-                            leadingContent = if (reorderMode) {
-                                {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
+                            leadingContent =
+                                if (reorderMode) {
+                                    {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                         )
                     }
                 }

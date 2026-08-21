@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.playback.assumeAudioOutputAvailable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -14,12 +15,11 @@ class AudioPlayerTest {
         val file = Files.createTempFile("metrolist-audio-player", ".wav")
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
+            assumeAudioOutputAvailable()
             val player = AudioPlayer()
 
-            assertTrue(
-                player.prepareFile(file.toString(), startPaused = true),
-                "prepareFile failed: ${player.prepareFailure?.stackTraceToString()}",
-            )
+            val prepared = player.prepareFile(file.toString(), startPaused = true)
+            assertTrue(prepared, "prepareFile failed: ${player.prepareFailure?.javaClass?.simpleName}")
             assertTrue(player.isPrepared)
             assertFalse(player.workersActive)
             assertFalse(player.isPlaying())

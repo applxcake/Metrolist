@@ -42,7 +42,7 @@ internal class SabrInputStream(
     private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
     private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,
     private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,
-    tempDirectory: File = File(System.getProperty("java.io.tmpdir")),
+    tempDirectory: File = File(checkNotNull(System.getProperty("java.io.tmpdir")) { "JVM temporary directory is unavailable" }),
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {

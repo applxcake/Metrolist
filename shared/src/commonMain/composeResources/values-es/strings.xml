@@ -204,7 +204,7 @@
     <string name="app_language">Idioma de la aplicación</string>
     <string name="app_language_group">Idioma</string>
     <string name="app_language_system">Predeterminado del sistema</string>
-    <string name="search_placeholder">Buscar música...</string>
+    <string name="search_placeholder">Buscar música&#8230;</string>
     <string name="clear">Borrar</string>
     <string name="suggestions">Sugerencias</string>
     <string name="recent_searches">Búsquedas recientes</string>
@@ -215,12 +215,12 @@
     <string name="ok">Aceptar</string>
     <string name="account_user_icon">Usuario</string>
     <string name="account_not_signed_in">No has iniciado sesión</string>
-    <string name="account_logging_out">Cerrando sesión...</string>
+    <string name="account_logging_out">Cerrando sesión&#8230;</string>
     <string name="account_logout_confirm">¿Seguro que quieres cerrar sesión?</string>
     <string name="account_sign_in">Iniciar sesión</string>
     <string name="account_logout_webview_failed">Sesión cerrada, pero no se pudo eliminar el perfil de inicio de sesión del WebView.</string>
     <string name="account_webview_remove_failed">No se pudo eliminar el perfil de inicio de sesión del WebView.</string>
-    <string name="account_cleaning_up">Limpiando...</string>
+    <string name="account_cleaning_up">Limpiando&#8230;</string>
     <string name="account_retry_cleanup">Reintentar limpieza</string>
     <string name="account_login_with_token">Iniciar sesión con token</string>
     <string name="account_login_with_token_hint">Toca para ver o editar los tokens</string>
@@ -245,7 +245,7 @@
     <string name="spotify_session_sign_in">Inicia sesión en Spotify para continuar</string>
     <string name="spotify_login_sign_in">Inicio de sesión de Spotify</string>
     <string name="spotify_login_ready">Listo para abrir el inicio de sesión de Spotify.</string>
-    <string name="spotify_login_waiting">Esperando el inicio de sesión de Spotify...</string>
+    <string name="spotify_login_waiting">Esperando el inicio de sesión de Spotify&#8230;</string>
     <string name="spotify_login_open">Inicio de sesión abierto</string>
     <string name="spotify_login_button">Abrir inicio de sesión de Spotify</string>
     <string name="spotify_import_picker_title">Elegir listas de reproducción de Spotify</string>

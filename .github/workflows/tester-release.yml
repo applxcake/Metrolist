@@ -195,7 +195,7 @@ jobs:
           persist-credentials: false
 
       - name: Download release artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           pattern: tester-*
           path: release-assets
@@ -341,7 +341,7 @@ jobs:
           )
 
       - name: Upload release metadata artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: tester-metadata
           path: |
@@ -349,7 +349,7 @@ jobs:
             release-assets/SHA256SUMS
             release-assets/metrolist-${{ needs.prepare.outputs.version }}-build-info.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload Android APK to Pixeldrain
         id: pixeldrain-android
@@ -481,3 +481,33 @@ jobs:
             --data-binary @discord-payload.json \
             --output /dev/null \
             "$DISCORD_WEBHOOK_URL"
+
+  cleanup-artifacts:
+    name: Clean up intermediate artifacts
+    if: always() && needs.prepare.outputs.should-release == 'true'
+    needs:
+      - prepare
+      - android
+      - windows
+      - linux
+      - macos
+      - publish
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete artifacts from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+            --jq '.artifacts[].id' > artifact-ids.txt
+          while IFS= read -r artifact_id; do
+            [[ -z "$artifact_id" ]] || gh api --method DELETE \
+              "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+          done < artifact-ids.txt

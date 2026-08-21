@@ -6,6 +6,12 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
+# JavaCPP's runtime jar includes optional desktop JMX and OSGi integration.
+-dontwarn java.lang.management.BufferPoolMXBean
+-dontwarn javax.management.MalformedObjectNameException
+-dontwarn javax.management.ObjectName
+-dontwarn org.osgi.annotation.versioning.ConsumerType
+
 # pinyin uses Class.newInstance() for its segment and dictionary implementations.
 -keep,allowobfuscation class com.github.houbb.pinyin.** {
     public <init>();

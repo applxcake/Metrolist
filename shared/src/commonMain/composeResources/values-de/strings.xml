@@ -198,7 +198,7 @@
     <string name="app_language">App-Sprache</string>
     <string name="app_language_group">Sprache</string>
     <string name="app_language_system">Systemstandard</string>
-    <string name="search_placeholder">Musik suchen...</string>
+    <string name="search_placeholder">Musik suchen&#8230;</string>
     <string name="clear">Leeren</string>
     <string name="suggestions">Vorschläge</string>
     <string name="recent_searches">Letzte Suchanfragen</string>
@@ -209,12 +209,12 @@
     <string name="ok">OK</string>
     <string name="account_user_icon">Benutzer</string>
     <string name="account_not_signed_in">Nicht angemeldet</string>
-    <string name="account_logging_out">Wird abgemeldet...</string>
+    <string name="account_logging_out">Wird abgemeldet&#8230;</string>
     <string name="account_logout_confirm">Möchtest du dich wirklich abmelden?</string>
     <string name="account_sign_in">Anmelden</string>
     <string name="account_logout_webview_failed">Abgemeldet, aber das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
     <string name="account_webview_remove_failed">Das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
-    <string name="account_cleaning_up">Wird aufgeräumt...</string>
+    <string name="account_cleaning_up">Wird aufgeräumt&#8230;</string>
     <string name="account_retry_cleanup">Aufräumen erneut versuchen</string>
     <string name="account_login_with_token">Mit Token anmelden</string>
     <string name="account_login_with_token_hint">Tippen, um Token anzuzeigen oder zu bearbeiten</string>
@@ -239,7 +239,7 @@
     <string name="spotify_session_sign_in">Melde dich bei Spotify an, um fortzufahren</string>
     <string name="spotify_login_sign_in">Spotify-Anmeldung</string>
     <string name="spotify_login_ready">Bereit, die Spotify-Anmeldung zu öffnen.</string>
-    <string name="spotify_login_waiting">Warte auf die Spotify-Anmeldung...</string>
+    <string name="spotify_login_waiting">Warte auf die Spotify-Anmeldung&#8230;</string>
     <string name="spotify_login_open">Anmeldung geöffnet</string>
     <string name="spotify_login_button">Spotify-Anmeldung öffnen</string>
     <string name="spotify_import_picker_title">Spotify-Playlists auswählen</string>

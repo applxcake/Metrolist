@@ -208,7 +208,7 @@
     <string name="album_charts">Album top</string>
     <string name="editorial_playlists">Playlist editoriali</string>
     <string name="recap_playlists">Playlist recap</string>
-    <string name="search_placeholder">Cerca musica...</string>
+    <string name="search_placeholder">Cerca musica&#8230;</string>
     <string name="clear">Pulisci</string>
     <string name="suggestions">Suggerimenti</string>
     <string name="recent_searches">Ricerche recenti</string>
@@ -219,12 +219,12 @@
     <string name="ok">OK</string>
     <string name="account_user_icon">Utente</string>
     <string name="account_not_signed_in">Non connesso</string>
-    <string name="account_logging_out">Disconnessione...</string>
+    <string name="account_logging_out">Disconnessione&#8230;</string>
     <string name="account_logout_confirm">Vuoi davvero disconnetterti?</string>
     <string name="account_sign_in">Accedi</string>
     <string name="account_logout_webview_failed">Disconnesso, ma non è stato possibile rimuovere il profilo di accesso della WebView.</string>
     <string name="account_webview_remove_failed">Non è stato possibile rimuovere il profilo di accesso della WebView.</string>
-    <string name="account_cleaning_up">Pulizia...</string>
+    <string name="account_cleaning_up">Pulizia&#8230;</string>
     <string name="account_retry_cleanup">Riprova pulizia</string>
     <string name="account_login_with_token">Accedi con token</string>
     <string name="account_login_with_token_hint">Tocca per visualizzare o modificare i token</string>
@@ -249,7 +249,7 @@
     <string name="spotify_session_sign_in">Accedi a Spotify per continuare</string>
     <string name="spotify_login_sign_in">Accesso a Spotify</string>
     <string name="spotify_login_ready">Pronto per aprire l’accesso a Spotify.</string>
-    <string name="spotify_login_waiting">In attesa dell’accesso a Spotify...</string>
+    <string name="spotify_login_waiting">In attesa dell’accesso a Spotify&#8230;</string>
     <string name="spotify_login_open">Accesso aperto</string>
     <string name="spotify_login_button">Apri accesso a Spotify</string>
     <string name="spotify_import_picker_title">Scegli le playlist Spotify</string>

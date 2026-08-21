@@ -61,7 +61,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -172,6 +174,7 @@ fun AlbumScreen(
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -187,9 +190,7 @@ fun AlbumScreen(
                     }
                 },
                 navigationIcon = {
-                    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                    val isWide = configuration.screenWidthDp > 840
-                    if (!isWide || scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (!isWideLayout || scrollBehavior.state.overlappedFraction > 0.5f) {
                         FilledTonalIconButton(
                             onClick = onBackClick,
                             colors =

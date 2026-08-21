@@ -50,7 +50,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             storedSelection.filterTo(linkedSetOf()) { stored -> options.any { it.id == stored } }
         }
     var selectedIds by remember {
-        mutableStateOf(
+        mutableStateOf<Set<String>>(
             validStoredSelection.takeIf(Set<String>::isNotEmpty)
                 ?: automaticOptions.mapTo(linkedSetOf()) { it.id },
         )

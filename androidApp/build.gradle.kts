@@ -206,7 +206,7 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
-    implementation("com.google.android.play:feature-delivery-ktx:2.1.0")
+    implementation(libs.playDelivery)
 
     releaseImplementation(libs.sentry.android.ndk)
 
