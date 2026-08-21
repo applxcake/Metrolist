@@ -52,6 +52,7 @@ import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -272,14 +273,16 @@ internal fun shouldShowVideoButton(
     isVideoAvailable: Boolean,
     songId: String?,
     musicVideoType: String?,
-): Boolean =
-    !isListenTogetherGuest &&
-        musicVideosEnabled &&
-        !hideVideoSongs &&
-        isVideoAvailable &&
-        songId != null &&
-        musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
-        !songId.startsWith("local_")
+): Boolean {
+    if (isListenTogetherGuest) return false
+    if (hideVideoSongs) return false
+    if (!isVideoAvailable) return false
+    if (songId == null) return false
+    if (musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return false
+    if (songId.startsWith("local_")) return false
+    val alreadyVideo = isVideoType(musicVideoType)
+    return alreadyVideo || musicVideosEnabled
+}
 
 @Composable
 private fun sleepTimerContentDescription(state: SleepTimerState): String {

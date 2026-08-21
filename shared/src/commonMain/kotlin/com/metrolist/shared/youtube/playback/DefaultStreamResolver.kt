@@ -4,6 +4,7 @@ import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.youtube.extraction.StreamExtractor
@@ -462,7 +463,7 @@ class DefaultStreamResolver(
         )
 
         val sourceSong = hints.sourceSong
-        val mappingActive = hints.wantVideo && musicVideoResolver != null && sourceSong != null
+        val mappingActive = hints.wantVideo && musicVideoResolver != null && sourceSong != null && !sourceSong.isVideoSong
 
         val (audioStream, videoStream) =
             coroutineScope {

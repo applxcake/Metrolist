@@ -119,6 +119,7 @@ import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -1510,13 +1511,14 @@ fun StandardBottomPlayer(
 
 internal fun shouldShowVideoButton(): Boolean {
     val track = PlayerState.currentTrack
-    return !PlayerState.isListenTogetherGuest() &&
-        Settings.shared.enableMusicVideos &&
-        !Settings.shared.hideVideoSongs &&
-        PlayerState.isVideoAvailable &&
-        track != null &&
-        track.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
-        !track.id.startsWith("local_")
+    if (PlayerState.isListenTogetherGuest()) return false
+    if (Settings.shared.hideVideoSongs) return false
+    if (!PlayerState.isVideoAvailable) return false
+    if (track == null) return false
+    if (track.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return false
+    if (track.id.startsWith("local_")) return false
+    val alreadyVideo = isVideoType(track.musicVideoType)
+    return alreadyVideo || Settings.shared.enableMusicVideos
 }
 
 @Composable
