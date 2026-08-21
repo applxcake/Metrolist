@@ -8,7 +8,7 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
+import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch

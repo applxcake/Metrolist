@@ -431,7 +431,7 @@
     <string name="settings_updates_available_description">A new Metrolist update is available</string>
     <string name="settings_about_title">About Metrolist</string>
     <string name="devtools_title" translatable="false">Devtools</string>
-    <string name="devtools_description" translatable="false">InnerTube playback diagnostics</string>
+    <string name="devtools_description" translatable="false">InnerTubeX playback diagnostics</string>
     <string name="devtools_enabled" translatable="false">Devtools enabled</string>
     <string name="devtools_playback_client" translatable="false">Playback client</string>
     <string name="devtools_playback_client_description" translatable="false">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>

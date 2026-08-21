@@ -46,7 +46,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.innertube.models.AccountInfo
+import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.state.GlobalInnerTube

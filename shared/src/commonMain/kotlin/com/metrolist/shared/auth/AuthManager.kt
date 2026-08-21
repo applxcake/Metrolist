@@ -1,8 +1,8 @@
 package com.metrolist.shared.auth
 
-import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.utils.parseCookieString
-import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
+import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.utils.parseCookieString
+import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository

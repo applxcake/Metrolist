@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
+import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.ui.components.images.AsyncImage
 
 @Composable

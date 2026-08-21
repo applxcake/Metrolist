@@ -3,7 +3,7 @@ package com.metrolist.shared.auth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.settings.Settings
 
 object YouTubeSessionState {

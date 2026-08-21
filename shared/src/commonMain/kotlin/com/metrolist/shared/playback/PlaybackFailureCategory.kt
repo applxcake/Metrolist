@@ -1,7 +1,7 @@
 package com.metrolist.shared.playback
 
-import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
-import com.metrolist.shared.api.innertube.sabr.SabrProtocolException
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.youtube.playback.StreamResolveException
 
 enum class PlaybackFailureCategory {

@@ -52,8 +52,8 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
+import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState

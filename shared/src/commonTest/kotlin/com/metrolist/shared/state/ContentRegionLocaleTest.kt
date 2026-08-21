@@ -1,8 +1,8 @@
 package com.metrolist.shared.state
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.YouTubeLocale
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient

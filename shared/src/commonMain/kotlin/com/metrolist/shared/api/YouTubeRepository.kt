@@ -1,13 +1,14 @@
 package com.metrolist.shared.api
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
-import com.metrolist.shared.api.innertube.models.response.BrowseResponse
-import com.metrolist.shared.api.innertube.models.response.CreatePlaylistResponse
-import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeDataPage
+import com.metrolist.innertubex.models.response.AccountsListResponse
+import com.metrolist.innertubex.models.response.BrowseResponse
+import com.metrolist.innertubex.models.response.CreatePlaylistResponse
+import com.metrolist.innertubex.models.response.GetQueueResponse
+import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -51,8 +52,11 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLProtocol
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.cancel
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -276,7 +280,7 @@ class YouTubeRepository(
     companion object {
         private const val TAG = "YouTubeRepository"
         private const val UPLOAD_TRACKS_BROWSE_ID = "FEmusic_library_privately_owned_tracks"
-        private const val MAX_UPLOAD_BYTES = 314_572_800
+        private const val MAX_UPLOAD_BYTES = 314_572_800L
         private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
         private const val PLAYLIST_EDIT_THROTTLE_MS = 500L
     }
@@ -1264,7 +1268,7 @@ class YouTubeRepository(
         }
     }
 
-    suspend fun getLibrary(): com.metrolist.shared.api.innertube.models.YouTubeDataPage<YTItem> =
+    suspend fun getLibrary(): YouTubeDataPage<YTItem> =
         try {
             val response =
                 innerTube
@@ -1274,13 +1278,11 @@ class YouTubeRepository(
                         setLogin = true,
                     ).body<BrowseResponse>()
             val parsed = parseBrowseResponse(response)
-            com.metrolist.shared.api.innertube.models
-                .YouTubeDataPage(parsed.sections.values.flatten(), parsed.continuation)
+            YouTubeDataPage(parsed.sections.values.flatten(), parsed.continuation)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            com.metrolist.shared.api.innertube.models
-                .YouTubeDataPage(emptyList())
+            YouTubeDataPage(emptyList())
         }
 
     suspend fun getCompleteLibraryItemsResult(): LibraryItemsResult {
@@ -2058,7 +2060,7 @@ class YouTubeRepository(
     suspend fun getPlaylistPage(
         playlistId: String,
         continuation: String? = null,
-    ): com.metrolist.shared.api.innertube.models.YouTubeDataPage<YTItem> {
+    ): YouTubeDataPage<YTItem> {
         val httpResponse =
             if (continuation == null) {
                 val browseId = playlistId.toPlaylistBrowseId()
@@ -2079,7 +2081,7 @@ class YouTubeRepository(
         check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
         val response = httpResponse.body<BrowseResponse>()
         val parsed = parseBrowseResponse(response)
-        return com.metrolist.shared.api.innertube.models.YouTubeDataPage(
+        return YouTubeDataPage(
             items = BlockedContent.filterItems(parsed.sections.values.flatten()),
             continuation = parsed.continuation,
         )
@@ -3948,7 +3950,8 @@ class YouTubeRepository(
 
     suspend fun uploadSong(
         fileName: String,
-        bytes: ByteArray,
+        contentLength: Long,
+        content: () -> ByteReadChannel,
     ): UploadSongResult =
         try {
             if (!innerTube.hasSapCookieAuth()) {
@@ -3958,19 +3961,23 @@ class YouTubeRepository(
             if (extension !in SUPPORTED_UPLOAD_EXTENSIONS) {
                 return UploadSongResult(false, "Unsupported file type. Use mp3, m4a, wma, flac, or ogg.")
             }
-            if (bytes.isEmpty()) return UploadSongResult(false, "The selected file is empty.")
-            if (bytes.size >= MAX_UPLOAD_BYTES) return UploadSongResult(false, "YouTube Music uploads must be smaller than 300 MB.")
+            if (contentLength <= 0L) return UploadSongResult(false, "The selected file is empty or its size is unavailable.")
+            if (contentLength >= MAX_UPLOAD_BYTES) {
+                return UploadSongResult(false, "YouTube Music uploads must be smaller than 300 MB.")
+            }
 
-            val response = innerTube.uploadSong(fileName, bytes)
-            if (response.status.value in 200..299) {
+            val response = innerTube.uploadSong(fileName, contentLength, content)
+            val status = response.status.value
+            response.bodyAsChannel().cancel(null)
+            if (status in 200..299) {
                 UploadSongResult(true)
             } else {
-                UploadSongResult(false, "Upload failed (${response.status.value}).")
+                UploadSongResult(false, "Upload failed ($status).")
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "uploadSong failed: ${e.message}", e)
+            YtLogger.e(TAG, "uploadSong failed (${e::class.simpleName})")
             UploadSongResult(false, e.message ?: "Upload failed.")
         }
 

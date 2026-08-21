@@ -136,19 +136,19 @@ The client matrix and benchmark test two normal, two explicit, and two kids musi
 
 ```bash
 # Per-client player response matrix; fails only when a stream has no usable client by default
-./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true
+./gradlew :shared:desktopTest --tests com.metrolist.shared.youtube.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true
 
 # Optional strict mode: fail on every individual client/stream incompatibility too
-./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true -DfailLiveInnerTubeClientFailures=true
+./gradlew :shared:desktopTest --tests com.metrolist.shared.youtube.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true -DfailLiveInnerTubeClientFailures=true
 
 # Signed-in read-only repository parser smoke suite
-./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveYouTubeRepositorySmokeTest -DrunLiveInnerTubeClientTests=true
+./gradlew :shared:desktopTest --tests com.metrolist.shared.youtube.innertube.LiveYouTubeRepositorySmokeTest -DrunLiveInnerTubeClientTests=true
 
 # Per-client player request benchmark; failed first probes are reported once and skip remaining iterations
-./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientBenchmarkTest -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
+./gradlew :shared:desktopTest --tests com.metrolist.shared.youtube.innertube.LiveInnerTubeClientBenchmarkTest -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
 
 # Actual audio playback matrix; every catalog client plays three URLs for 90 seconds with forward/backward seeks
-./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubePlaybackMatrixTest -DrunLiveInnerTubePlaybackMatrix=true
+./gradlew :shared:desktopTest --tests com.metrolist.shared.youtube.innertube.LiveInnerTubePlaybackMatrixTest -DrunLiveInnerTubePlaybackMatrix=true
 ```
 
 Benchmark reports are written under `shared/build/reports/live-innertube/`.

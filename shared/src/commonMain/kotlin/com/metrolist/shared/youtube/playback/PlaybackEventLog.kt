@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.api.innertube.sabr.SabrResponseDiagnostics
+import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

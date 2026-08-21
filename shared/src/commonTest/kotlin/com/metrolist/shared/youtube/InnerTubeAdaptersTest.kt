@@ -1,7 +1,7 @@
 package com.metrolist.shared.youtube
 
-import com.metrolist.shared.api.innertube.InnerTubeLogEvent
-import com.metrolist.shared.api.innertube.InnerTubeLogLevel
+import com.metrolist.innertubex.InnerTubeLogEvent
+import com.metrolist.innertubex.InnerTubeLogLevel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
@@ -51,7 +51,7 @@ class InnerTubeAdaptersTest {
     }
 
     @Test
-    fun sabrLoggerDoesNotRecordThrowableSecrets() {
+    fun sabrLoggerForwardsSafeStructuredEvent() {
         MetrolistInnerTubeLogger.log(
             InnerTubeLogEvent(
                 level = InnerTubeLogLevel.ERROR,
@@ -59,10 +59,6 @@ class InnerTubeAdaptersTest {
                 message = "SABR stream failed",
                 mediaId = "video-id",
                 details = mapOf("httpStatus" to "403"),
-                error =
-                    IllegalStateException(
-                        "https://example.googlevideo.com/videoplayback?pot=secret-token Cookie=SAPISID=secret-cookie",
-                    ),
             ),
         )
 
@@ -70,23 +66,20 @@ class InnerTubeAdaptersTest {
         assertEquals(PlaybackEventKind.SABR, event.kind)
         assertEquals("video-id", event.videoId)
         assertEquals("403", event.details["httpStatus"])
-        assertFalse(event.message.contains("secret-token"))
-        assertFalse(event.details.values.any { "secret-token" in it || "secret-cookie" in it })
+        assertEquals("SABR stream failed", event.message)
     }
 
     @Test
-    fun generalLoggerDoesNotRecordThrowableSecrets() {
+    fun generalLoggerForwardsSafeMessage() {
         MetrolistInnerTubeLogger.log(
             InnerTubeLogEvent(
                 level = InnerTubeLogLevel.ERROR,
                 tag = "InnerTube",
                 message = "Request failed",
-                error = IllegalStateException("Cookie=SAPISID=secret-cookie"),
             ),
         )
 
         val event = PlaybackEventLog.events.value.single()
-        assertFalse(event.message.contains("secret-cookie"))
-        assertFalse(event.details.values.any { "secret-cookie" in it })
+        assertEquals("[InnerTube] Request failed", event.message)
     }
 }

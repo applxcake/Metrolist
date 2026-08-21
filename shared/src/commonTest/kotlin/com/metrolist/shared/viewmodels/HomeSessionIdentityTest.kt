@@ -1,6 +1,6 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.innertubex.InnerTube
 import kotlin.test.Test
 import kotlin.test.assertNotEquals
 

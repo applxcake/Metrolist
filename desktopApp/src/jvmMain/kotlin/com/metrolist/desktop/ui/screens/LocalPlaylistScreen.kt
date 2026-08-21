@@ -55,6 +55,7 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatFileSize
+import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -294,7 +295,9 @@ private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
                     try {
                         val result =
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.uploadSong(file.name, file.readBytes())
+                                GlobalYouTubeRepository.instance.uploadSong(file.name, file.length()) {
+                                    file.inputStream().toByteReadChannel(Dispatchers.IO)
+                                }
                             }
                         if (result.success) {
                             refreshUploads()
@@ -360,21 +363,63 @@ private fun LocalPlaylistLayout(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 960.dp || maxHeight < 700.dp) {
-            LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, {
-                query =
-                    it
-            }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, {
-                confirmClear =
-                    true
-            })
+            LocalPlaylistCompactLayout(
+                title,
+                subtitle,
+                icon,
+                iconBackground,
+                iconTint,
+                displayedSongs,
+                colorScheme,
+                emptyMessage,
+                emptyHint,
+                listState,
+                extraInfoProvider,
+                headerActionLabel,
+                headerActionIcon,
+                isHeaderActionLoading,
+                onHeaderAction,
+                selectionEnabled,
+                query,
+                { query = it },
+                sort,
+                { sort = it },
+                selectedIds,
+                displayedIds,
+                toggleSelection,
+                removeOne,
+                { confirmSelectedRemoval = true },
+                { confirmClear = true },
+            )
         } else {
-            LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, {
-                query =
-                    it
-            }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, {
-                confirmClear =
-                    true
-            })
+            LocalPlaylistDesktopLayout(
+                title,
+                subtitle,
+                icon,
+                iconBackground,
+                iconTint,
+                displayedSongs,
+                colorScheme,
+                emptyMessage,
+                emptyHint,
+                listState,
+                extraInfoProvider,
+                headerActionLabel,
+                headerActionIcon,
+                isHeaderActionLoading,
+                onHeaderAction,
+                selectionEnabled,
+                query,
+                { query = it },
+                sort,
+                { sort = it },
+                selectedIds,
+                displayedIds,
+                toggleSelection,
+                removeOne,
+                { confirmSelectedRemoval = true },
+                { confirmClear = true },
+            )
         }
     }
 

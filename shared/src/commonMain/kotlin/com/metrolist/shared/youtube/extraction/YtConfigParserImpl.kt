@@ -1,8 +1,8 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
-import com.metrolist.shared.api.innertube.models.YouTubeClient
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient

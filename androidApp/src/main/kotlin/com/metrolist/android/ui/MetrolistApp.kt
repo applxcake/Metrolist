@@ -184,7 +184,7 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
-import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
+import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerBottomSpacing

@@ -19,9 +19,9 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
-import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao

@@ -103,7 +103,7 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
-import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
+import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.model.AlbumItem

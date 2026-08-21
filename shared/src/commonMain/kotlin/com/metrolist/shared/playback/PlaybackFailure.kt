@@ -1,6 +1,6 @@
 package com.metrolist.shared.playback
 
-import com.metrolist.shared.api.innertube.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrFailureKind
 
 data class PlaybackFailure(
     val stage: String,

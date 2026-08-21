@@ -41,7 +41,7 @@ import com.metrolist.android.ui.GlobalPlaybackStatusCoordinator
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
+import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordActivityBuilder

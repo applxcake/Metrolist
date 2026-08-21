@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.strategy
 
-import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.innertubex.utils.sha1
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState

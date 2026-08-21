@@ -1,15 +1,15 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import com.metrolist.shared.api.innertube.LiveInnerTubeSuite
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
-import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
-import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
-import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
-import com.metrolist.shared.api.innertube.withLiveInnerTubeClient
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.response.PlayerResponse
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrAudioStream
+import com.metrolist.innertubex.sabr.toSabrBootstrap
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.youtube.innertube.LiveInnerTubeSuite
+import com.metrolist.shared.youtube.innertube.withLiveInnerTubeClient
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.call.body
 import kotlinx.coroutines.delay

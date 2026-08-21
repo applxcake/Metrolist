@@ -1,6 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import com.metrolist.shared.api.innertube.sabr.SabrChunk
+import com.metrolist.innertubex.sabr.SabrChunk
 import com.metrolist.shared.playback.SeekableMediaSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

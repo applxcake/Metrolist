@@ -1,10 +1,10 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
-import com.metrolist.shared.api.innertube.sabr.SabrProtocolException
-import com.metrolist.shared.api.innertube.sabr.SabrResponseDiagnostics
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrProtocolException
+import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube

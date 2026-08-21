@@ -1,7 +1,7 @@
 package com.metrolist.shared.youtube.strategy
 
-import com.metrolist.shared.api.innertube.models.PoTokenBinding
-import com.metrolist.shared.api.innertube.models.YouTubeClient
+import com.metrolist.innertubex.models.PoTokenBinding
+import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 enum class ClientLifecycle {

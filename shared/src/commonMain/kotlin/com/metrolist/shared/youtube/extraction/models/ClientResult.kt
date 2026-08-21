@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.extraction.models
 
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.innertubex.models.response.PlayerResponse
 
 data class ClientResult(
     val clientName: String,

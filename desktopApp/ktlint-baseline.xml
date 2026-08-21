@@ -24,8 +24,6 @@
         <error line="11" column="1" source="standard:no-wildcard-imports" />
         <error line="17" column="1" source="standard:no-wildcard-imports" />
         <error line="18" column="1" source="standard:no-wildcard-imports" />
-        <error line="363" column="141" source="standard:max-line-length" />
-        <error line="371" column="141" source="standard:max-line-length" />
     </file>
     <file name="src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/SettingsScreen.kt">
         <error line="1" column="1" source="standard:no-empty-file" />

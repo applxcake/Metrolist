@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format
+import com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.Format
 import com.metrolist.shared.youtube.playback.AudioQuality
 import kotlin.test.Test
 import kotlin.test.assertEquals

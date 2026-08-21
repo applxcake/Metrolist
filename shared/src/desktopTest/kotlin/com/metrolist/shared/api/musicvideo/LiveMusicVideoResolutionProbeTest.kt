@@ -1,10 +1,10 @@
 package com.metrolist.shared.api.musicvideo
 
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.api.innertube.LiveInnerTubeSuite
-import com.metrolist.shared.api.innertube.withLiveInnerTubeClient
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.innertube.LiveInnerTubeSuite
+import com.metrolist.shared.youtube.innertube.withLiveInnerTubeClient
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertIs

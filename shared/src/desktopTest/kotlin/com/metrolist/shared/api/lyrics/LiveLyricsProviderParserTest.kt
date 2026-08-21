@@ -1,6 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.network.createHttpClient

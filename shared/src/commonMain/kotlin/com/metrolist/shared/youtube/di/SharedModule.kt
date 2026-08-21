@@ -1,8 +1,8 @@
 package com.metrolist.shared.youtube.di
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
-import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi

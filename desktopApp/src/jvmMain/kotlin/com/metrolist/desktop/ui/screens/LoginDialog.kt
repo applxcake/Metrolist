@@ -34,8 +34,8 @@ import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
-import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
+import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.Strings

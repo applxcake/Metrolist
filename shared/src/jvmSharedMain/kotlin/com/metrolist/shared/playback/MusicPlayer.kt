@@ -1,9 +1,9 @@
 package com.metrolist.shared.playback
 
-import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
-import com.metrolist.shared.api.innertube.sabr.SabrAudioStream
-import com.metrolist.shared.api.innertube.sabr.SabrVideoStream
-import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrAudioStream
+import com.metrolist.innertubex.sabr.SabrVideoStream
+import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier

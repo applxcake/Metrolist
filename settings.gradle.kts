@@ -1,11 +1,16 @@
 @file:Suppress("UnstableApiUsage")
 
+val useLocalInnerTubeX = providers.gradleProperty("useLocalInnerTubeX").isPresent
+val useMavenLocalInnerTubeX = providers.gradleProperty("useMavenLocalInnerTubeX").isPresent
+if (useLocalInnerTubeX && useMavenLocalInnerTubeX) {
+    error("-PuseLocalInnerTubeX and -PuseMavenLocalInnerTubeX are mutually exclusive")
+}
+
 pluginManagement {
     repositories {
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven { setUrl("https://jitpack.io") }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
     }
 }
@@ -26,9 +31,13 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
     repositories {
+        if (useMavenLocalInnerTubeX) mavenLocal()
         google()
         mavenCentral()
-        maven { setUrl("https://jitpack.io") }
+        maven {
+            setUrl("https://jitpack.io")
+            content { includeGroup("com.github.MetrolistGroup.innertubex") }
+        }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
         maven("https://jogamp.org/deployment/maven")
         maven {
@@ -39,8 +48,14 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Metrolist"
+if (useLocalInnerTubeX) {
+    includeBuild("../innertubex") {
+        dependencySubstitution {
+            substitute(module("com.github.MetrolistGroup.innertubex:innertubex")).using(project(":"))
+        }
+    }
+}
 include(":shared")
-include(":innertube")
 include(":listenTogetherProto")
 include(":androidApp")
 include(":desktopApp")

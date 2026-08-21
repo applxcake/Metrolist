@@ -3,10 +3,10 @@ package com.metrolist.android.playback.sabr
 import android.net.TestUri
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
-import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
-import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
-import com.metrolist.shared.api.innertube.sabr.SabrChunk
-import com.metrolist.shared.api.innertube.sabr.SabrFormatId
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrChunk
+import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow

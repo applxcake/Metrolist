@@ -1,9 +1,9 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
-import com.metrolist.shared.api.innertube.models.YouTubeLocale
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -93,6 +93,7 @@ object GlobalYouTube {
         currentStreamResolver()?.close()
         runCatching { GlobalContext.get().get<YouTubeCipherService>().dispose() }
         runCatching { GlobalContext.get().get<TokenProvider>().close() }
+        innerTube.close()
         client.close()
     }
 }

@@ -17,6 +17,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
+val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("v0.1.1")
 
 kotlin {
     // Standard KMP configuration for Android
@@ -39,7 +40,7 @@ kotlin {
         }
         getByName("commonMain") {
             dependencies {
-                api(project(":innertube"))
+                api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
                 api(libs.runtime)
                 api(libs.foundation)

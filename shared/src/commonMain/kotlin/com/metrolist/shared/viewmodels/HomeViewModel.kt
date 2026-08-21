@@ -1,7 +1,7 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
-import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmObsession

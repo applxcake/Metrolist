@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.extraction.models
 
-import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import kotlin.time.Instant

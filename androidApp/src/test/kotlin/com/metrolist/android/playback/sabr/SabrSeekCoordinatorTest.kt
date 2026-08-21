@@ -1,6 +1,6 @@
 package com.metrolist.android.playback.sabr
 
-import com.metrolist.shared.api.innertube.sabr.SabrChunk
+import com.metrolist.innertubex.sabr.SabrChunk
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -1,7 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.utils.sha1
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.canSwitchToMusicVideo

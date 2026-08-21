@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrBootstrap
 import kotlin.time.Instant
 
 data class PlaybackResource(

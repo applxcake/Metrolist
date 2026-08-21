@@ -1,11 +1,11 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
-import com.metrolist.shared.api.innertube.sabr.ExperimentalSabrApi
-import com.metrolist.shared.api.innertube.sabr.sabrRequestOrigin
-import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.models.response.PlayerResponse
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.sabrRequestOrigin
+import com.metrolist.innertubex.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
@@ -1095,10 +1095,10 @@ class InnerTubeExtractor(
     private fun String.extractCodecs(): String? = Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)
 
     private fun selectBestAudioFormat(
-        formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
+        formats: List<com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.Format>,
         audioQuality: AudioQuality = AudioQuality.AUTO,
         requireUrl: Boolean = true,
-    ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? =
+    ): com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.Format? =
         com.metrolist.shared.youtube.extraction
             .selectBestAudioFormat(formats, audioQuality, requireUrl)
 }

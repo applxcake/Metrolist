@@ -1,8 +1,8 @@
 package com.metrolist.shared.api
 
-import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
-import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
+import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.response.AccountMenuResponse
+import com.metrolist.innertubex.models.response.AccountsListResponse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

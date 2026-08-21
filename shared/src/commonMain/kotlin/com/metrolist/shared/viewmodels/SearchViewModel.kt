@@ -1,6 +1,6 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
+import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions

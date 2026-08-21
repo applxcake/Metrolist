@@ -5,7 +5,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
-import com.metrolist.shared.api.innertube.sabr.findSabrProtocolException
+import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages

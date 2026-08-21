@@ -1,9 +1,9 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.PoTokenBinding
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.PoTokenBinding
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig

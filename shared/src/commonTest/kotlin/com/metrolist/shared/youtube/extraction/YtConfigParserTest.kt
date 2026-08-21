@@ -1,7 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

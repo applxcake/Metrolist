@@ -27,7 +27,7 @@ subprojects {
 
     configure<KtlintExtension> {
         version.set("1.8.0")
-        if (name in setOf("androidApp", "desktopApp", "innertube", "shared")) {
+        if (name in setOf("androidApp", "desktopApp", "shared")) {
             baseline.set(layout.projectDirectory.file("ktlint-baseline.xml"))
         }
         additionalEditorconfig.set(

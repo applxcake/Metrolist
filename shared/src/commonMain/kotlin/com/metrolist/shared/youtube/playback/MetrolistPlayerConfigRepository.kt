@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.api.innertube.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.shared.settings.Settings
 
 object MetrolistPlayerConfigRepository : PlayerConfigRepository {

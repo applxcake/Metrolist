@@ -108,6 +108,7 @@ import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
+import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -243,8 +244,10 @@ fun AutoPlaylistScreen(
                     val result =
                         withContext(Dispatchers.IO) {
                             val fileName = context.displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "upload"
-                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
-                            GlobalYouTubeRepository.instance.uploadSong(fileName, bytes)
+                            val contentLength = context.contentLength(uri) ?: 0L
+                            GlobalYouTubeRepository.instance.uploadSong(fileName, contentLength) {
+                                requireNotNull(context.contentResolver.openInputStream(uri)).toByteReadChannel(Dispatchers.IO)
+                            }
                         }
                     if (result.success) {
                         Toast.makeText(context, R.string.uploaded_song_to_youtube_music, Toast.LENGTH_SHORT).show()
@@ -728,4 +731,9 @@ private const val MAX_LIKED_PLAYLIST_PAGES = 50
 private fun Context.displayName(uri: Uri): String? =
     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+
+private fun Context.contentLength(uri: Uri): Long? =
+    contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it >= 0L } else null
     }

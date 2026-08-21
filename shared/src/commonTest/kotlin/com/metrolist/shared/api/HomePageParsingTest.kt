@@ -1,6 +1,6 @@
 package com.metrolist.shared.api
 
-import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings

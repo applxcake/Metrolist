@@ -1,8 +1,8 @@
 package com.metrolist.shared.youtube.lyrics
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.GetTranscriptResponse
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.response.GetTranscriptResponse
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import io.ktor.client.call.body

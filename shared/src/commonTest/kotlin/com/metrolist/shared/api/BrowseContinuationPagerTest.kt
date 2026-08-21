@@ -1,6 +1,6 @@
 package com.metrolist.shared.api
 
-import com.metrolist.shared.api.innertube.models.response.BrowseResponse
+import com.metrolist.innertubex.models.response.BrowseResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

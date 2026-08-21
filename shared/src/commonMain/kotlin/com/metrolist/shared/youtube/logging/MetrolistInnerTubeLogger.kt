@@ -1,8 +1,8 @@
 package com.metrolist.shared.youtube.logging
 
-import com.metrolist.shared.api.innertube.InnerTubeLogEvent
-import com.metrolist.shared.api.innertube.InnerTubeLogLevel
-import com.metrolist.shared.api.innertube.InnerTubeLogger
+import com.metrolist.innertubex.InnerTubeLogEvent
+import com.metrolist.innertubex.InnerTubeLogLevel
+import com.metrolist.innertubex.InnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 
