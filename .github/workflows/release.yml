@@ -47,7 +47,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   android:
-    name: Android release
+    name: Android
     needs: prepare
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
@@ -69,13 +69,12 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   windows:
-    name: Windows portable
+    name: Windows
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-windows.yml
     permissions:
       contents: read
     with:
-      target: windows
       upload-artifact: true
       artifact-prefix: release-
       upload-sentry: true
@@ -86,13 +85,12 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   linux:
-    name: Linux release
+    name: Linux
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-linux.yml
     permissions:
       contents: read
     with:
-      target: linux
       upload-artifact: true
       artifact-prefix: release-
     secrets:
@@ -101,13 +99,12 @@ jobs:
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
 
   macos:
-    name: macOS release
+    name: macOS
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-macos.yml
     permissions:
       contents: read
     with:
-      target: macos
       upload-artifact: true
       artifact-prefix: release-
     secrets:

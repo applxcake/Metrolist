@@ -5,7 +5,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-desktop.yml'
-      - '.github/workflows/reusable-desktop-build.yml'
+      - '.github/workflows/reusable-desktop-*.yml'
       - '.github/actions/**'
       - 'build.gradle.kts'
       - 'gradle.properties'
@@ -24,7 +24,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-desktop.yml'
-      - '.github/workflows/reusable-desktop-build.yml'
+      - '.github/workflows/reusable-desktop-*.yml'
       - '.github/actions/**'
       - 'build.gradle.kts'
       - 'gradle.properties'
@@ -46,12 +46,11 @@ concurrency:
 
 jobs:
   build:
-    name: Build Desktop
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    name: Desktop
+    uses: ./.github/workflows/reusable-desktop-verify.yml
     permissions:
       contents: read
     with:
-      target: verify
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}

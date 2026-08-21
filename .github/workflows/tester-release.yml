@@ -105,7 +105,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   android:
-    name: Android release
+    name: Android
     if: needs.prepare.outputs.should-release == 'true'
     needs: prepare
     uses: ./.github/workflows/reusable-android-build.yml
@@ -128,14 +128,13 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   windows:
-    name: Windows release
+    name: Windows
     if: needs.prepare.outputs.should-release == 'true'
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-windows.yml
     permissions:
       contents: read
     with:
-      target: windows
       upload-artifact: true
       artifact-prefix: tester-
       upload-sentry: true
@@ -146,14 +145,13 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   linux:
-    name: Linux release
+    name: Linux
     if: needs.prepare.outputs.should-release == 'true'
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-linux.yml
     permissions:
       contents: read
     with:
-      target: linux
       upload-artifact: true
       artifact-prefix: tester-
     secrets:
@@ -162,14 +160,13 @@ jobs:
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
 
   macos:
-    name: macOS release
+    name: macOS
     if: needs.prepare.outputs.should-release == 'true'
     needs: prepare
-    uses: ./.github/workflows/reusable-desktop-build.yml
+    uses: ./.github/workflows/reusable-desktop-macos.yml
     permissions:
       contents: read
     with:
-      target: macos
       upload-artifact: true
       artifact-prefix: tester-
     secrets:

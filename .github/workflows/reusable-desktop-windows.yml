@@ -1,0 +1,149 @@
+name: Desktop Windows
+
+on:
+  workflow_call:
+    inputs:
+      upload-artifact:
+        description: Upload packaged output as workflow artifacts
+        required: false
+        default: false
+        type: boolean
+      artifact-prefix:
+        description: Prefix for workflow artifact names
+        required: false
+        default: ''
+        type: string
+      cache-read-only:
+        description: Keep the Gradle cache read-only
+        required: false
+        default: false
+        type: boolean
+      upload-sentry:
+        description: Require Sentry credentials and upload desktop source context
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        required: false
+      LASTFM_API_KEY:
+        required: false
+      LASTFM_SECRET:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ZIP
+    runs-on: blacksmith-4vcpu-windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Validate release credentials
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          UPLOAD_SENTRY: ${{ inputs.upload-sentry }}
+        run: |
+          set -euo pipefail
+          test -n "$LASTFM_API_KEY" || { echo "LASTFM_API_KEY is required for release builds" >&2; exit 1; }
+          test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for release builds" >&2; exit 1; }
+          if [[ "$UPLOAD_SENTRY" == "true" ]]; then
+            test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required when Sentry upload is enabled" >&2; exit 1; }
+          fi
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-scope: desktop-windows
+          cache-read-only: ${{ inputs.cache-read-only }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Generate installer icons
+        uses: ./.github/actions/generate-icons
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          global-json-file: metro-wv2-helper/global.json
+
+      - name: Build Windows login helper
+        shell: pwsh
+        working-directory: metro-wv2-helper
+        run: |
+          $output = "../desktopApp/src/desktopMain/resources/windows"
+          dotnet publish "metro-wv2-helper.csproj" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=true
+          if ($LASTEXITCODE -ne 0) { throw "Windows login helper build failed with exit code $LASTEXITCODE" }
+          $helper = Join-Path $output "metro-wv2-helper.exe"
+          if (-not (Test-Path $helper -PathType Leaf)) { throw "Windows login helper was not produced at $helper" }
+
+      - name: Install pinned GStreamer runtime
+        shell: pwsh
+        run: |
+          $version = "1.26.5"
+          $installer = Join-Path $env:RUNNER_TEMP "gstreamer.msi"
+          Invoke-WebRequest "https://gstreamer.freedesktop.org/data/pkg/windows/$version/msvc/gstreamer-1.0-msvc-x86_64-$version.msi" -OutFile $installer
+          $actual = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "fd232941f1d59ef30735b2940eeda024451da8c2cac6b79a31d26da1c352f2e6"
+          if ($actual -ne $expected) { throw "GStreamer installer checksum mismatch: $actual" }
+          $process = Start-Process msiexec.exe -ArgumentList "/i", $installer, "/qn", "/norestart", "INSTALLDIR=C:\gstreamer" -Wait -PassThru
+          $successfulExitCodes = @(0, 1641, 3010)
+          if ($process.ExitCode -notin $successfulExitCodes) { throw "GStreamer installer failed with exit code $($process.ExitCode)" }
+          "GSTREAMER_ROOT_X86_64=C:\gstreamer\1.0\msvc_x86_64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build Windows portable package
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          ./gradlew \
+            :desktopApp:clean \
+            :desktopApp:jvmTest \
+            :desktopApp:assembleWindowsRelease \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache
+
+      - name: Verify Windows portable package
+        shell: pwsh
+        run: |
+          $archive = "dist/Metrolist-Desktop-Windows.zip"
+          if (-not (Test-Path $archive)) { throw "Missing $archive" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive))
+          try {
+            $manifest = $zip.Entries | Where-Object FullName -eq "install-manifest.json"
+            $launcher = $zip.Entries | Where-Object FullName -eq "Metrolist.exe"
+            $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe$' })
+            $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe\.sha256$' })
+            if ($null -eq $manifest) { throw "Portable ZIP is missing install-manifest.json" }
+            if ($null -eq $launcher) { throw "Portable ZIP is missing Metrolist.exe" }
+            if ($helper.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper, found $($helper.Count)" }
+            if ($helperChecksum.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper checksum, found $($helperChecksum.Count)" }
+          } finally {
+            $zip.Dispose()
+          }
+
+      - name: Upload Windows artifact
+        if: inputs.upload-artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact-prefix }}desktop-windows
+          path: dist/Metrolist-Desktop-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
