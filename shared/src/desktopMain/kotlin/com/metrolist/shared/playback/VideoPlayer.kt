@@ -562,6 +562,7 @@ actual class VideoPlayer actual constructor(
 
             else -> {}
         }
+        }
     }
 
     private fun renderVideo(

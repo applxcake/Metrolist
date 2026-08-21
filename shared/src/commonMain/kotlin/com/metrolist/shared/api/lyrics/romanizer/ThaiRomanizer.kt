@@ -485,9 +485,7 @@ internal fun romanizeThai(text: String): String {
                         afterCh == SARA_A || afterCh == SARA_AA || afterCh == SARA_AM ||
                         (nxt in clusterLeaders && afterCh in clusterSecond)
                 when {
-                    startsNextSyllable -> {
-                        Unit
-                    }
+                    startsNextSyllable -> {}
 
                     after < n && afterCh == THANTHAKHAT -> {
                         i += 2

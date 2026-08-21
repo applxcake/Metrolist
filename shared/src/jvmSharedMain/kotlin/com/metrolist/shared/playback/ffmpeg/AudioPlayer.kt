@@ -21,7 +21,7 @@ class AudioPlayer(
     private var decodeThread: Thread? = null
     private var renderThread: Thread? = null
     private var seekThread: Thread? = null
-    private val seekLock = java.lang.Object()
+    private val seekLock = Any()
     private var pendingSeek: Pair<Long, Long>? = null
     private var seekRequestVersion = 0L
     private var completedSeekVersion = 0L

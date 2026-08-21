@@ -516,7 +516,7 @@ internal fun buildRomanizedWordClusters(
     if (!hasRomanWords && !hasRomanText) return emptyList()
 
     val sylRomanData: List<Triple<String, Long, Long>> =
-        if (hasRomanWords && romanizedWords != null) {
+        if (hasRomanWords) {
             val rWords = romanizedWords.filter { !it.isBackground }
             alignedSyllables.mapIndexed { i, syl ->
                 val rw = rWords.getOrNull(i)

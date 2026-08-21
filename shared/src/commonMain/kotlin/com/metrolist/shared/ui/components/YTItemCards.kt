@@ -367,8 +367,6 @@ fun YTGridItem(
                 is EpisodeItem -> "Episode"
 
                 is BrowseItem -> item.subtitle ?: ""
-
-                else -> ""
             }
 
         if (subtitle.isNotEmpty()) {
@@ -608,7 +606,6 @@ fun YTListItem(
                                     item.duration?.let(::formatDuration),
                                 ).joinToString(" • ")
                             is BrowseItem -> item.subtitle ?: ""
-                            else -> ""
                         }
                     if (subtitle.isNotEmpty()) {
                         Text(

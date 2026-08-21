@@ -400,7 +400,7 @@ class YouTubeRepository(
             }
         }
 
-        this?.let(::visit)
+        if (this != null) visit(this)
         return matches
     }
 
