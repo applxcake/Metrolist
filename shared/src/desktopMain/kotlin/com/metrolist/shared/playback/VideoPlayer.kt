@@ -343,7 +343,7 @@ actual class VideoPlayer actual constructor(
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
                                 g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
-                                onSeekLanded?.invoke(g.timestamp / 1000)
+                                onSeekLanded?.invoke((g.timestamp / 1000).takeIf { it > 0 } ?: startMs)
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Initial seek failed: ${e.message}")
                             }
@@ -363,7 +363,7 @@ actual class VideoPlayer actual constructor(
                             var landedMs = seekTarget
                             try {
                                 g.setTimestamp(seekTarget * 1000, false)
-                                landedMs = g.timestamp / 1000
+                                landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: seekTarget
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Seek failed: ${e.message}")
                             }
@@ -422,9 +422,10 @@ actual class VideoPlayer actual constructor(
     }
 
     actual fun pause() {
+        val currentMs = if (audioRenderer != null) audioRenderer!!.getPlayedPositionMs() else positionProvider()
         isPaused = true
         audioRenderer?.pause()
-        anchorAudioMs = audioClock()
+        anchorAudioMs = currentMs
         anchorNanos = System.nanoTime()
     }
 
@@ -432,8 +433,10 @@ actual class VideoPlayer actual constructor(
         if (decodeThread?.isAlive != true) {
             play(startPaused = false)
         } else {
-            audioRenderer?.resume()
+            val currentMs = if (audioRenderer != null) audioRenderer!!.getPlayedPositionMs() else positionProvider()
+            anchorAudioMs = currentMs
             anchorNanos = System.nanoTime()
+            audioRenderer?.resume()
             isPaused = false
         }
     }
@@ -640,6 +643,13 @@ actual class VideoPlayer actual constructor(
         val expected = anchorAudioMs + (now - anchorNanos) / 1_000_000L
         val drift = rawAudio - expected
         if (kotlin.math.abs(drift) > 120L) {
+            // When syncing to an external audio provider (e.g. MusicPlayer),
+            // during/immediately after a seek, the reported raw audio position may temporarily
+            // be stale until the audio player's seek completes.
+            // Avoid snapping anchorAudioMs backward/forward during this brief post-seek transition window.
+            if (audioRenderer == null && (now - anchorNanos) < 1_500_000_000L && kotlin.math.abs(drift) > 1000L) {
+                return expected
+            }
             anchorAudioMs = rawAudio
             anchorNanos = now
             return rawAudio
@@ -648,15 +658,20 @@ actual class VideoPlayer actual constructor(
     }
 
     private fun waitForAudioClock(frameMs: Long): Boolean {
+        val startWaitNanos = System.nanoTime()
         while (isRunning && !isPaused) {
             if (pendingSeekMs != null) return false
             val clock = audioClock()
             val remainingMs = frameMs - clock
             if (remainingMs <= 0) return true
             if (remainingMs > 500L) {
-                anchorAudioMs = frameMs
-                anchorNanos = System.nanoTime()
-                return true
+                val waitedMs = (System.nanoTime() - startWaitNanos) / 1_000_000L
+                if (waitedMs > MAX_WAIT_MS) {
+                    resetMasterClock(frameMs)
+                    return true
+                }
+                LockSupport.parkNanos(10_000_000L)
+                continue
             }
             if (remainingMs > 3) {
                 LockSupport.parkNanos((remainingMs - 2) * 1_000_000L)

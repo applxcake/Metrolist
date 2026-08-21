@@ -282,10 +282,13 @@ object PlayerState {
             } else {
                 "Local Video Stream"
             }
+        val activeAudioClock = if (videoPlayer.hasOwnAudio) stats.audioClockMs else pos
+        val syncOffset = activeAudioClock - stats.videoPtsMs
         return stats.copy(
             videoId = vid,
             volume = volume,
-            audioClockMs = pos,
+            audioClockMs = activeAudioClock,
+            avSyncOffsetMs = syncOffset,
             streamSource = resolvedSource,
             isResolving = isVideoResolving,
         )
