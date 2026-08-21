@@ -69,6 +69,28 @@ class MusicVideoResolverTest {
     }
 
     @Test
+    fun twoPassSearchUpgradesNonOfficialExactMatchToOfficial() {
+        val settings = Settings(MapSettings())
+        // Pass 1 ("... official video") returns a same-titled non-OMV upload; pass 2 ("... ") surfaces
+        // the genuine official music video, which must win over the non-official clip.
+        val nonOfficial = song("VNON", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_VIDEO")
+        val official = song("VOMV", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
+        val (resolver, calls) =
+            resolverWith(
+                settings,
+                SearchResultPage(listOf(nonOfficial), null),
+                SearchResultPage(listOf(official), null),
+            )
+        val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+
+        runBlocking {
+            val result = resolver.resolveMusicVideo(track)
+            assertEquals(MusicVideoResult.Found("VOMV"), result)
+        }
+        assertEquals(2, calls.size)
+    }
+
+    @Test
     fun authoritativeCounterpartWinsWithoutSearch() {
         val settings = Settings(MapSettings())
         var searchCalls = 0
@@ -79,7 +101,7 @@ class MusicVideoResolverTest {
                     searchCalls++
                     SearchResultPage(emptyList(), null)
                 },
-                counterpartLookup = { MusicVideoCounterpart(it.id, "MVID", positionMap) },
+                counterpartLookup = { MusicVideoCounterpart(it.id, "MVID", "MUSIC_VIDEO_TYPE_OMV", positionMap) },
                 songLookup = { null },
                 settings = settings,
             )
@@ -118,7 +140,7 @@ class MusicVideoResolverTest {
         val resolver =
             MusicVideoResolver(
                 search = { _, _ -> SearchResultPage(emptyList(), null) },
-                counterpartLookup = { MusicVideoCounterpart(it.id, "TRACK", map) },
+                counterpartLookup = { MusicVideoCounterpart(it.id, "TRACK", "MUSIC_VIDEO_TYPE_OMV", map) },
                 songLookup = { track },
                 settings = settings,
             )
@@ -175,7 +197,7 @@ class MusicVideoResolverTest {
                 search = { _, _ -> SearchResultPage(emptyList(), null) },
                 counterpartLookup = {
                     counterpartCalls++
-                    MusicVideoCounterpart(it.id, "MVID", null)
+                    MusicVideoCounterpart(it.id, "MVID", "MUSIC_VIDEO_TYPE_OMV", null)
                 },
                 songLookup = { null },
                 settings = settings,
@@ -215,7 +237,7 @@ class MusicVideoResolverTest {
             assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
             assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
         }
-        assertEquals(1, calls.size)
+        assertEquals(2, calls.size)
     }
 
     @Test
@@ -349,7 +371,7 @@ class MusicVideoResolverTest {
             fakeClock.advance(NEGATIVE_TTL_PLUS_ONE_DAY)
             assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
         }
-        assertEquals(2, searchCalls)
+        assertEquals(4, searchCalls)
     }
 
     @Test
@@ -375,9 +397,9 @@ class MusicVideoResolverTest {
                 resolver.resolveMusicVideo(song("T$i", "Track $i", "Artist $i", "MUSIC_VIDEO_TYPE_ATV"))
             }
             resolver.resolveMusicVideo(song("T-EXTRA", "Track Extra", "Artist Extra", "MUSIC_VIDEO_TYPE_ATV"))
-            assertEquals(MUSIC_VIDEO_CACHE_CAPACITY + 1, searchCalls)
+            assertEquals((MUSIC_VIDEO_CACHE_CAPACITY + 1) * 2, searchCalls)
             resolver.resolveMusicVideo(song("T1", "Track 1", "Artist 1", "MUSIC_VIDEO_TYPE_ATV"))
-            assertEquals(MUSIC_VIDEO_CACHE_CAPACITY + 2, searchCalls)
+            assertEquals((MUSIC_VIDEO_CACHE_CAPACITY + 2) * 2, searchCalls)
         }
     }
 
@@ -444,7 +466,7 @@ class MusicVideoResolverTest {
             resolver.resolveMusicVideo(trackBA)
             resolver.resolveMusicVideo(trackAOnly)
         }
-        assertEquals(2, searchCalls)
+        assertEquals(4, searchCalls)
     }
 
     @Test

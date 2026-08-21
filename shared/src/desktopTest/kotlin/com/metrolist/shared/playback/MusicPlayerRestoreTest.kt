@@ -2,10 +2,13 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -13,6 +16,118 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MusicPlayerRestoreTest {
+    @Test
+    fun queueTransitionRequestsResolutionWithoutOpeningAnEmptySource() =
+        runBlocking {
+            val player = MusicPlayer()
+            val songs =
+                listOf(
+                    SongItem("first", "First", null, emptyList(), null),
+                    SongItem("second", "Second", null, emptyList(), null),
+                )
+            try {
+                player.setQueue(songs, startIndex = 0, startPlaying = false)
+                player.skipToQueueItem(1)
+
+                assertEquals(QueuePlaybackRequest(1L, songs[1]), player.queuePlaybackRequests.first())
+                assertEquals(0L, player.currentPlaybackInstanceId)
+                assertSame(songs[1], player.currentSong.value)
+                assertNull(player.currentPlaybackResource.value)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun stalePreparedPlaybackIsNotCommitted() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-stale-playback", ".wav")
+            val player = MusicPlayer()
+            try {
+                Files.write(file, silentWav())
+                val song = SongItem("id", "Title", null, emptyList(), null)
+
+                assertFalse(
+                    player.prepareAndPlay(
+                        song = song,
+                        resource = resource(song.id, file.toString()),
+                        shouldCommit = { false },
+                    ),
+                )
+                assertNull(player.currentSong.value)
+                assertNull(player.currentPlaybackResource.value)
+            } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun removingAnInFlightItemRequestsItsReplacement() =
+        runBlocking {
+            val player = MusicPlayer()
+            val songs =
+                listOf(
+                    SongItem("first", "First", null, emptyList(), null),
+                    SongItem("second", "Second", null, emptyList(), null),
+                )
+            try {
+                player.setQueue(songs, startIndex = 0, startPlaying = true)
+
+                player.removeQueueItem(0)
+
+                assertEquals(QueuePlaybackRequest(2L, songs[1]), player.queuePlaybackRequests.first())
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun removingAnEarlierItemKeepsTheCurrentInFlightRequest() =
+        runBlocking {
+            val player = MusicPlayer()
+            val songs =
+                listOf(
+                    SongItem("first", "First", null, emptyList(), null),
+                    SongItem("second", "Second", null, emptyList(), null),
+                )
+            try {
+                player.setQueue(songs, startIndex = 1, startPlaying = true)
+
+                player.removeQueueItem(0)
+
+                assertEquals(1L, player.latestQueuePlaybackRequestId)
+                assertEquals(QueuePlaybackRequest(1L, songs[1]), player.queuePlaybackRequests.first())
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun removingAnEarlierItemDoesNotRestartActivePlayback() {
+        val file = Files.createTempFile("metrolist-active-queue", ".wav")
+        val player = MusicPlayer()
+        val songs =
+            listOf(
+                SongItem("first", "First", null, emptyList(), null),
+                SongItem("second", "Second", null, emptyList(), null),
+            )
+        try {
+            Files.write(file, silentWav())
+            player.setQueue(songs, startIndex = 1, startPlaying = true)
+            assertTrue(player.playPaused(songs[1], resource(songs[1].id, file.toString())))
+
+            player.removeQueueItem(0)
+
+            assertEquals(1L, player.latestQueuePlaybackRequestId)
+            assertSame(songs[1], player.currentSong.value)
+            assertEquals(0, player.currentMediaItemIndex.value)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
     @Test
     fun failedPausedLoadRetainsCurrentSongForRetry() {
         val player = MusicPlayer()
@@ -45,10 +160,13 @@ class MusicPlayerRestoreTest {
             val song = SongItem("id", "Title", null, emptyList(), null)
             val original = resource(song.id, file.toString())
 
-            assertTrue(player.playPaused(song, original))
+            assertTrue(
+                player.playPaused(song, original),
+                "playPaused false; loadFailure=${player.loadFailure.value}",
+            )
             assertFalse(player.playRecovered(song, resource(song.id, "/missing/recovery.wav"), 500, false))
 
-            assertSame(original, player.currentPlaybackResource)
+            assertSame(original, player.currentPlaybackResource.value)
             assertSame(song, player.currentSong.value)
         } finally {
             player.release()
@@ -69,7 +187,7 @@ class MusicPlayerRestoreTest {
 
     private fun silentWav(): ByteArray {
         val sampleRate = 8_000
-        val samples = 800
+        val samples = 8_000
         val dataSize = samples * 2
         val bytes = ByteArray(44 + dataSize)
 

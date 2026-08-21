@@ -9,4 +9,7 @@
     <cache-path
         name="crash_logs"
         path="crashes/" />
+    <cache-path
+        name="playback_logs"
+        path="playback_logs/" />
 </paths>

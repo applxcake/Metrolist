@@ -167,7 +167,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
                         optionToString = { mode ->
                             when (mode) {
                                 AutomotivePinnedPlaylistPlaybackMode.IN_ORDER -> stringResource(R.string.android_auto_play_in_order)
-                                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> stringResource(R.string.android_auto_shuffle)
+                                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> stringResource(R.string.shuffle)
                             }
                         },
                         onOptionSelected = { mode ->
@@ -257,7 +257,7 @@ private fun PinnedPlaylistDialog(
 
                                                     AutomotivePlaylistSource.AUTO -> {
                                                         stringResource(
-                                                            R.string.android_auto_automatic_playlist,
+                                                            R.string.hidden_item_type_auto,
                                                         )
                                                     }
                                                 },

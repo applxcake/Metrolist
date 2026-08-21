@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,11 +51,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_more
-import com.metrolist.desktop.generated.resources.cd_playback_position
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_playback_position
+import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -87,6 +88,7 @@ fun PlayerContentColumn(
             isPlaying = isPlaying,
             artworkSize = artworkSize,
             toggleWindowFullscreen = toggleWindowFullscreen,
+            isExpanded = PlayerState.isExpanded,
         )
     }
 }
@@ -97,15 +99,22 @@ fun PlayerCoreContent(
     isPlaying: Boolean,
     artworkSize: Dp,
     toggleWindowFullscreen: () -> Unit,
+    isExpanded: Boolean = false,
 ) {
     val playerMenu = rememberCursorContextMenuState()
 
     Box(
-        modifier = Modifier.widthIn(max = 700.dp).padding(horizontal = 24.dp).cursorContextMenu(playerMenu),
+        modifier =
+            Modifier
+                .then(if (isExpanded) Modifier.fillMaxHeight().padding(vertical = 48.dp) else Modifier)
+                .widthIn(max = 700.dp)
+                .padding(horizontal = 24.dp)
+                .cursorContextMenu(playerMenu),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier,
         ) {
             Box(
                 modifier =
@@ -131,7 +140,7 @@ fun PlayerCoreContent(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             Text(
                 currentTrack?.title ?: "Not Playing",
@@ -143,7 +152,7 @@ fun PlayerCoreContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 currentTrack?.artists?.joinToString { it.name } ?: "",
                 style = MaterialTheme.typography.titleMedium,
@@ -156,13 +165,14 @@ fun PlayerCoreContent(
 
             ActiveLyricsLine(
                 modifier = Modifier.fillMaxWidth(),
+                compact = true,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
 
             PlayerProgressSection()
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
 
             Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 PlayerPrimaryControls(
@@ -224,12 +234,16 @@ fun PlayerCoreContent(
                         },
                         repeatMode = PlayerState.repeatMode,
                         onVideoClick =
-                            if (PlayerState.isVideoAvailable) {
+                            if (shouldShowVideoButton()) {
                                 { PlayerState.toggleVideoViewer() }
                             } else {
                                 null
                             },
                         isVideoActive = UiState.showVideoViewer,
+                        onSubtitleClick = {
+                            PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+                        },
+                        isSubtitleActive = PlayerState.isSubtitleActive,
                     )
                 }
 
@@ -246,7 +260,7 @@ fun PlayerCoreContent(
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.MoreVert,
-                                    contentDescription = stringResource(Res.string.cd_more),
+                                    contentDescription = stringResource(Res.string.more),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -336,7 +350,7 @@ fun PlayerProgressSection() {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(36.dp)
                     .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
                         contentDescription = playbackPositionDescription

@@ -9,17 +9,21 @@ import com.metrolist.shared.api.innertube.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.extraction.models.diagnosticSummary
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
+import com.metrolist.shared.youtube.playback.appendClientPlaybackNonce
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -35,10 +39,10 @@ class InnerTubeExtractor(
         private const val TAG = "InnerTubeExtractor"
         private const val DEFAULT_BOUNDED_RANGE_CHUNK_BYTES = 1_048_576L
         private const val PLAYER_CONFIG_CACHE_TTL_MS = 30 * 60 * 1000L
-        private const val DEFAULT_PLAYER_URL = "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
         private const val PREWARM_VIDEO_ID = "dQw4w9WgXcQ"
         private const val WEB_EMBEDDED_PLAYER_ID = "WEB_EMBEDDED_PLAYER"
         private const val WEB_KIDS_ID = "WEB_KIDS"
+        private const val MAX_PLAYER_REQUESTS_PER_EXTRACTION = 4
     }
 
     private data class CachedPlayerConfig(
@@ -87,11 +91,15 @@ class InnerTubeExtractor(
         hints: ContentHints,
         excludedClients: Set<String>,
         audioQuality: AudioQuality,
+        clientPlaybackNonce: String,
     ): ExtractedStream? {
         val totalStart = Clock.System.now().toEpochMilliseconds()
-        val diagnostics = ExtractionDiagnostics()
+        val diagnostics =
+            ExtractionDiagnostics(
+                maxPlayerRequests = if (hints.playbackClientOverrideId != null) 1 else MAX_PLAYER_REQUESTS_PER_EXTRACTION,
+            )
         return try {
-            extractWithDiagnostics(videoId, hints, excludedClients, audioQuality, totalStart, diagnostics)
+            extractWithDiagnostics(videoId, hints, excludedClients, audioQuality, clientPlaybackNonce, totalStart, diagnostics)
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
@@ -117,10 +125,11 @@ class InnerTubeExtractor(
         hints: ContentHints,
         excludedClients: Set<String>,
         audioQuality: AudioQuality,
+        clientPlaybackNonce: String,
         totalStart: Long,
         diagnostics: ExtractionDiagnostics,
     ): ExtractedStream? {
-        YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
+        YtLogger.d(TAG, "extract start videoId=$videoId hints=${hints.diagnosticSummary()} quality=$audioQuality")
 
         val embeddedOverrideId =
             hints.playbackClientOverrideId?.takeIf { id ->
@@ -135,6 +144,7 @@ class InnerTubeExtractor(
                     videoId = videoId,
                     hints = hints,
                     excludedClients = excludedClients,
+                    clientPlaybackNonce = clientPlaybackNonce,
                     totalStartMs = totalStart,
                     audioQuality = audioQuality,
                     diagnostics = diagnostics,
@@ -149,6 +159,7 @@ class InnerTubeExtractor(
                 videoId = videoId,
                 hints = hints,
                 excludedClients = excludedClients,
+                clientPlaybackNonce = clientPlaybackNonce,
                 useLoginCookies = cookieFirst,
                 totalStartMs = totalStart,
                 audioQuality = audioQuality,
@@ -166,12 +177,31 @@ class InnerTubeExtractor(
                     videoId = videoId,
                     hints = hints,
                     excludedClients = excludedClients,
+                    clientPlaybackNonce = clientPlaybackNonce,
                     useLoginCookies = true,
                     totalStartMs = totalStart,
                     audioQuality = audioQuality,
                     diagnostics = diagnostics,
                 )
             if (authenticatedStream != null) return authenticatedStream
+        }
+
+        // Age-restricted videos can require the embedded player context even when
+        // the regular watch-page clients have already been retried with cookies.
+        // Uploaded songs intentionally do not use this path because embedded
+        // playback does not expose the user's private upload library.
+        if (hints.isAgeRestricted == true && hints.playbackClientOverrideId == null) {
+            val embeddedStream =
+                extractWithEmbeddedConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    clientPlaybackNonce = clientPlaybackNonce,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
+            if (embeddedStream != null) return embeddedStream
         }
 
         val classifiedFailure = classifyPlayabilityFailures(diagnostics.failures)
@@ -181,6 +211,7 @@ class InnerTubeExtractor(
                     videoId = videoId,
                     hints = hints,
                     excludedClients = excludedClients,
+                    clientPlaybackNonce = clientPlaybackNonce,
                     totalStartMs = totalStart,
                     audioQuality = audioQuality,
                     diagnostics = diagnostics,
@@ -208,6 +239,7 @@ class InnerTubeExtractor(
         videoId: String,
         hints: ContentHints,
         excludedClients: Set<String>,
+        clientPlaybackNonce: String,
         totalStartMs: Long,
         audioQuality: AudioQuality,
         diagnostics: ExtractionDiagnostics,
@@ -226,6 +258,7 @@ class InnerTubeExtractor(
                     playbackClientOverrideId = WEB_KIDS_ID,
                 ),
             excludedClients = excludedClients,
+            clientPlaybackNonce = clientPlaybackNonce,
             playerConfig = config,
             totalStartMs = totalStartMs,
             audioQuality = audioQuality,
@@ -237,6 +270,7 @@ class InnerTubeExtractor(
         videoId: String,
         hints: ContentHints,
         excludedClients: Set<String>,
+        clientPlaybackNonce: String,
         totalStartMs: Long,
         audioQuality: AudioQuality,
         diagnostics: ExtractionDiagnostics,
@@ -275,6 +309,7 @@ class InnerTubeExtractor(
                         } ?: WEB_EMBEDDED_PLAYER_ID,
                 ),
             excludedClients = excludedClients,
+            clientPlaybackNonce = clientPlaybackNonce,
             playerConfig = config,
             totalStartMs = totalStartMs,
             audioQuality = audioQuality,
@@ -323,6 +358,7 @@ class InnerTubeExtractor(
         videoId: String,
         hints: ContentHints,
         excludedClients: Set<String>,
+        clientPlaybackNonce: String,
         useLoginCookies: Boolean,
         totalStartMs: Long,
         audioQuality: AudioQuality = AudioQuality.AUTO,
@@ -330,7 +366,6 @@ class InnerTubeExtractor(
     ): ExtractedStream? {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig = getCachedPlayerConfig(useLoginCookies, nowMs)
-        val attemptedCachedConfig = cachedConfig != null
         if (cachedConfig != null) {
             diagnostics.usedAuthenticatedWatchPage =
                 diagnostics.usedAuthenticatedWatchPage || cachedConfig.usedLoginCookies
@@ -345,6 +380,7 @@ class InnerTubeExtractor(
                     videoId = videoId,
                     hints = hints,
                     excludedClients = excludedClients,
+                    clientPlaybackNonce = clientPlaybackNonce,
                     playerConfig = cachedConfig.config,
                     totalStartMs = totalStartMs,
                     audioQuality = audioQuality,
@@ -357,46 +393,6 @@ class InnerTubeExtractor(
                 "watch page cache stale for extraction videoId=$videoId useLoginCookies=$useLoginCookies, fetching fresh config",
             )
         }
-
-        if (!attemptedCachedConfig && hints.isExplicit != true) {
-            val optimisticStartMs = Clock.System.now().toEpochMilliseconds()
-            YtLogger.d(
-                TAG,
-                "watch page skip attempt videoId=$videoId useLoginCookies=$useLoginCookies",
-            )
-            val optimisticStream =
-                extractWithConfig(
-                    videoId = videoId,
-                    hints = hints,
-                    excludedClients = excludedClients,
-                    playerConfig = buildOptimisticPlayerConfig(),
-                    totalStartMs = totalStartMs,
-                    allowCipherProcessing = false,
-                    audioQuality = audioQuality,
-                    diagnostics = diagnostics,
-                )
-            if (optimisticStream != null) {
-                YtLogger.d(
-                    TAG,
-                    "watch page skipped videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
-                )
-                return optimisticStream
-            }
-            YtLogger.d(
-                TAG,
-                "watch page skip fallback videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
-            )
-        } else if (!attemptedCachedConfig) {
-            YtLogger.d(TAG, "watch page skip bypassed for explicit videoId=$videoId useLoginCookies=$useLoginCookies")
-        }
-
-        val fetchHints =
-            if (hints.isExplicit == false && hints.isKidsContent != true && hints.isLive != true) {
-                YtLogger.d(TAG, "watch page retry promoting to explicit clients videoId=$videoId")
-                hints.copy(isExplicit = true)
-            } else {
-                hints
-            }
 
         val configStart = Clock.System.now().toEpochMilliseconds()
         var fetchedFreshConfig = false
@@ -418,8 +414,9 @@ class InnerTubeExtractor(
         )
         return extractWithConfig(
             videoId = videoId,
-            hints = fetchHints,
+            hints = hints,
             excludedClients = excludedClients,
+            clientPlaybackNonce = clientPlaybackNonce,
             playerConfig = freshCachedConfig.config,
             totalStartMs = totalStartMs,
             audioQuality = audioQuality,
@@ -472,24 +469,18 @@ class InnerTubeExtractor(
         playerConfigCache = null
     }
 
-    private fun buildOptimisticPlayerConfig(): PlayerConfig =
-        PlayerConfig(
-            playerUrl = DEFAULT_PLAYER_URL,
-            signatureTimestamp = null,
-            visitorData = innerTube.visitorData,
-            clientVersion = null,
-        )
-
     private suspend fun extractWithConfig(
         videoId: String,
         hints: ContentHints,
         excludedClients: Set<String>,
+        clientPlaybackNonce: String,
         playerConfig: PlayerConfig,
         totalStartMs: Long,
         allowCipherProcessing: Boolean = true,
         audioQuality: AudioQuality = AudioQuality.AUTO,
         diagnostics: ExtractionDiagnostics,
     ): ExtractedStream? {
+        if (diagnostics.requestBudget.remaining <= 0) return null
         YtLogger.d(
             TAG,
             "extract pass videoId=$videoId sts=${playerConfig.signatureTimestamp != null} hasVisitorData=${!playerConfig.visitorData
@@ -508,6 +499,7 @@ class InnerTubeExtractor(
                 acceptCipherOnlyResponse = allowCipherProcessing,
                 directAudioOnlyClients = !allowCipherProcessing,
                 wantVideo = hints.wantVideo,
+                requestBudget = diagnostics.requestBudget,
             )
         diagnostics.failures += batch.failures
         diagnostics.requestFailures += batch.requestFailures
@@ -533,10 +525,8 @@ class InnerTubeExtractor(
                 )
                 continue
             }
-            val playbackTrackingUrl =
-                response.playbackTracking
-                    ?.videostatsPlaybackUrl
-                    ?.baseUrl
+            val playbackTracking =
+                response.playbackTracking.toPlaybackTrackingData(clientPlaybackNonce)
 
             val allFormats =
                 (streamingData.formats ?: emptyList()) +
@@ -550,10 +540,6 @@ class InnerTubeExtractor(
             val isLive = response.videoDetails?.isLiveContent == true
 
             if (result.useSabr) {
-                if (hints.wantVideo) {
-                    YtLogger.d(TAG, "extract skip audio-only SABR response because video was requested videoId=$videoId")
-                    continue
-                }
                 val audioFormat =
                     selectBestAudioFormat(
                         formats = allFormats.filter(PlayerResponse.StreamingData.Format::isAudio),
@@ -564,7 +550,28 @@ class InnerTubeExtractor(
                     YtLogger.d(TAG, "extract skip SABR response without an audio format videoId=$videoId")
                     continue
                 }
+                val videoFormat =
+                    if (hints.wantVideo) {
+                        selectBestVideoFormat(
+                            formats = allFormats.filterNot(PlayerResponse.StreamingData.Format::isAudio),
+                            requireUrl = false,
+                            quality = hints.videoQuality,
+                        )
+                    } else {
+                        null
+                    }
+                if (hints.wantVideo && videoFormat == null) {
+                    YtLogger.d(TAG, "extract skip SABR response without a video format videoId=$videoId")
+                    continue
+                }
                 val rawSabrUrl = streamingData.serverAbrStreamingUrl
+                if (rawSabrUrl?.hasNParameter() == true && !allowCipherProcessing) {
+                    YtLogger.d(
+                        TAG,
+                        "extract skip SABR n-solving in optimistic pass videoId=$videoId client=${result.clientName}",
+                    )
+                    continue
+                }
                 val processedSabrUrl =
                     if (rawSabrUrl?.hasNParameter() == true) {
                         cipherService
@@ -587,6 +594,7 @@ class InnerTubeExtractor(
                     YtLogger.w(TAG, "extract rejected SABR endpoint with unresolved n parameter videoId=$videoId")
                     continue
                 }
+                val trackedSabrUrl = processedSabrUrl?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
                 val bootstrapResult =
                     runCatching {
                         response.toSabrBootstrap(
@@ -596,7 +604,8 @@ class InnerTubeExtractor(
                             poToken = result.streamingDataPoToken,
                             requestUserAgent = result.userAgent,
                             requestOrigin = sabrRequestOrigin(result.clientName),
-                            serverAbrStreamingUrlOverride = processedSabrUrl,
+                            serverAbrStreamingUrlOverride = trackedSabrUrl,
+                            videoFormat = videoFormat,
                         )
                     }
                 val bootstrap = bootstrapResult.getOrNull()
@@ -631,18 +640,33 @@ class InnerTubeExtractor(
                     profileId = result.profileId,
                     requireBoundedRange = false,
                     rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                    playbackTrackingUrl = playbackTrackingUrl,
+                    playbackTracking = playbackTracking,
                     streamDiagnostics = diagnostics.snapshot(),
+                    videoUrl = videoFormat?.let { "sabr-video://$videoId" },
+                    videoWidth = videoFormat?.width,
+                    videoHeight = videoFormat?.height,
+                    videoMimeType = videoFormat?.mimeType?.substringBefore(';')?.trim(),
+                    videoCodecs = videoFormat?.mimeType?.extractCodecs(),
+                    videoBitrate = videoFormat?.bitrate,
+                    videoItag = videoFormat?.itag,
+                    videoContentLengthBytes = videoFormat?.contentLength,
                     sabrBootstrap = bootstrap,
+                    sabrVideoBootstrap = bootstrap.takeIf { videoFormat != null },
+                    availableVideoHeights = availableVideoHeights,
                 )
             }
 
-            val hlsManifestUrl = streamingData.hlsManifestUrl?.withPoToken(result.streamingDataPoToken)
+            val hlsManifestUrl =
+                streamingData.hlsManifestUrl
+                    ?.withPoToken(result.streamingDataPoToken)
+                    ?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
             val hasAnyVideoFormat = allFormats.any { it.width != null }
             val needsVideoButNoVideoFormats = hints.wantVideo && !hasAnyVideoFormat
 
-            if (!hlsManifestUrl.isNullOrBlank() && (isLive || allFormats.isEmpty() || needsVideoButNoVideoFormats)) {
-                val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+            if (
+                !hlsManifestUrl.isNullOrBlank() &&
+                (isLive || allFormats.isEmpty() || needsVideoButNoVideoFormats || result.clientName == "TVHTML5_SIMPLY")
+            ) {
                 YtLogger.d(TAG, "extract success HLS videoId=$videoId client=${result.clientName}")
                 return ExtractedStream(
                     videoId = videoId,
@@ -659,9 +683,10 @@ class InnerTubeExtractor(
                     sampleRate = null,
                     clientName = result.clientName,
                     profileId = result.profileId,
-                    requireBoundedRange = requireBoundedRange,
-                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                    playbackTrackingUrl = playbackTrackingUrl,
+                    requireBoundedRange = false,
+                    useRangeChunks = false,
+                    rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
+                    playbackTracking = playbackTracking,
                     streamDiagnostics = diagnostics.snapshot(),
                 )
             }
@@ -690,13 +715,37 @@ class InnerTubeExtractor(
                 if (wantVideo) allFormats.filter { it.width != null && !it.url.isNullOrBlank() } else emptyList()
             val directFastPathVideo = selectBestVideoFormat(directVideoFormats, quality = hints.videoQuality)
             if (directFastPathCandidate != null && (!wantVideo || directFastPathVideo != null)) {
-                val directUrl = directFastPathCandidate.url.orEmpty().withPoToken(result.streamingDataPoToken)
-                val directVideoUrl = directFastPathVideo?.url?.withPoToken(result.streamingDataPoToken)
+                val directUrl =
+                    appendClientPlaybackNonce(
+                        directFastPathCandidate.url.orEmpty().withPoToken(result.streamingDataPoToken),
+                        clientPlaybackNonce,
+                    )
+                val directVideoUrl =
+                    directFastPathVideo
+                        ?.url
+                        ?.withPoToken(result.streamingDataPoToken)
+                        ?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
                 // Fast path: if the selected URLs are already playback-ready, skip cipher/ejs work.
                 if (!directUrl.hasNParameter() && directVideoUrl?.hasNParameter() != true) {
                     val expireSeconds = extractExpire(directUrl)
                     val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
-                    val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+                    val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
+                    val directHeaders = buildHeaders(result.clientName, result.userAgent)
+                    val contentLength =
+                        resolveBoundedContentLength(
+                            directFastPathCandidate.contentLength,
+                            directUrl,
+                            directHeaders,
+                            requireBoundedRange,
+                        )
+                    if (requireBoundedRange && contentLength == null) {
+                        YtLogger.d(
+                            TAG,
+                            "extract skip bounded media without content length " +
+                                "videoId=$videoId client=${result.clientName}",
+                        )
+                        continue
+                    }
                     val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
                     YtLogger.d(
                         TAG,
@@ -706,14 +755,10 @@ class InnerTubeExtractor(
                     return ExtractedStream(
                         videoId = videoId,
                         audioUrl = directUrl,
-                        headers =
-                            buildHeaders(
-                                clientName = result.clientName,
-                                userAgent = result.userAgent,
-                            ),
+                        headers = directHeaders,
                         loudnessDb = directFastPathCandidate.loudnessDb,
                         expiresAt = expiresAt,
-                        contentLengthBytes = directFastPathCandidate.contentLength,
+                        contentLengthBytes = contentLength,
                         itag = directFastPathCandidate.itag,
                         mimeType = directFastPathCandidate.mimeType.substringBefore(";").trim(),
                         codecs = directFastPathCandidate.mimeType.extractCodecs(),
@@ -722,8 +767,9 @@ class InnerTubeExtractor(
                         clientName = result.clientName,
                         profileId = result.profileId,
                         requireBoundedRange = requireBoundedRange,
-                        rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                        playbackTrackingUrl = playbackTrackingUrl,
+                        useRangeChunks = usesChunkedMediaRanges(result.clientName),
+                        rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
+                        playbackTracking = playbackTracking,
                         streamDiagnostics = diagnostics.snapshot(),
                         videoUrl = directVideoUrl,
                         videoWidth = directFastPathVideo?.width,
@@ -815,7 +861,10 @@ class InnerTubeExtractor(
                 continue
             }
 
-            val url = audioFormat.url?.withPoToken(result.streamingDataPoToken)
+            val url =
+                audioFormat.url
+                    ?.withPoToken(result.streamingDataPoToken)
+                    ?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
             if (url.isNullOrBlank()) {
                 YtLogger.d(
                     TAG,
@@ -823,10 +872,30 @@ class InnerTubeExtractor(
                 )
                 continue
             }
-            val videoUrl = processedVideoFormat?.url?.withPoToken(result.streamingDataPoToken)
+            val videoUrl =
+                processedVideoFormat
+                    ?.url
+                    ?.withPoToken(result.streamingDataPoToken)
+                    ?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
             val expireSeconds = extractExpire(url)
             val expiresAt = expireSeconds?.let { Instant.fromEpochSeconds(it) }
-            val requireBoundedRange = shouldUseBoundedRange(result.clientName)
+            val requireBoundedRange = requiresBoundedMediaRange(result.clientName)
+            val directHeaders = buildHeaders(result.clientName, result.userAgent)
+            val contentLength =
+                resolveBoundedContentLength(
+                    audioFormat.contentLength,
+                    url,
+                    directHeaders,
+                    requireBoundedRange,
+                )
+            if (requireBoundedRange && contentLength == null) {
+                YtLogger.d(
+                    TAG,
+                    "extract skip bounded media without content length " +
+                        "videoId=$videoId client=${result.clientName}",
+                )
+                continue
+            }
             val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
             val selectedDirectUrl = audioFormat.itag in directAudioItags
             YtLogger.d(
@@ -837,14 +906,10 @@ class InnerTubeExtractor(
             return ExtractedStream(
                 videoId = videoId,
                 audioUrl = url,
-                headers =
-                    buildHeaders(
-                        clientName = result.clientName,
-                        userAgent = result.userAgent,
-                    ),
+                headers = directHeaders,
                 loudnessDb = audioFormat.loudnessDb,
                 expiresAt = expiresAt,
-                contentLengthBytes = audioFormat.contentLength,
+                contentLengthBytes = contentLength,
                 itag = audioFormat.itag,
                 mimeType = audioFormat.mimeType.substringBefore(";").trim(),
                 codecs = audioFormat.mimeType.extractCodecs(),
@@ -853,8 +918,9 @@ class InnerTubeExtractor(
                 clientName = result.clientName,
                 profileId = result.profileId,
                 requireBoundedRange = requireBoundedRange,
-                rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                playbackTrackingUrl = playbackTrackingUrl,
+                useRangeChunks = usesChunkedMediaRanges(result.clientName),
+                rangeChunkSizeBytes = mediaRangeChunkSize(result.clientName),
+                playbackTracking = playbackTracking,
                 streamDiagnostics = diagnostics.snapshot(),
                 videoUrl = videoUrl,
                 videoWidth = processedVideoFormat?.width,
@@ -875,8 +941,8 @@ class InnerTubeExtractor(
                 fallbackResult.response.streamingData
                     ?.hlsManifestUrl
                     ?.withPoToken(fallbackResult.streamingDataPoToken)
+                    ?.let { appendClientPlaybackNonce(it, clientPlaybackNonce) }
             if (!hlsManifestUrl.isNullOrBlank()) {
-                val requireBoundedRange = shouldUseBoundedRange(fallbackResult.clientName)
                 YtLogger.d(TAG, "extract success HLS fallback videoId=$videoId client=${fallbackResult.clientName}")
                 return ExtractedStream(
                     videoId = videoId,
@@ -893,22 +959,45 @@ class InnerTubeExtractor(
                     sampleRate = null,
                     clientName = fallbackResult.clientName,
                     profileId = fallbackResult.profileId,
-                    requireBoundedRange = requireBoundedRange,
-                    rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
-                    playbackTrackingUrl =
-                        fallbackResult.response.playbackTracking
-                            ?.videostatsPlaybackUrl
-                            ?.baseUrl,
+                    requireBoundedRange = false,
+                    useRangeChunks = false,
+                    rangeChunkSizeBytes = mediaRangeChunkSize(fallbackResult.clientName),
+                    playbackTracking =
+                        fallbackResult.response.playbackTracking.toPlaybackTrackingData(clientPlaybackNonce),
                     streamDiagnostics = diagnostics.snapshot(),
                 )
             }
         }
 
         YtLogger.d(TAG, "extract failed all playable client candidates produced no usable audio videoId=$videoId")
-        return null
+        val failedProfiles =
+            results
+                .flatMap { result -> listOf(result.profileId, result.clientName) }
+                .filter(String::isNotBlank)
+                .toSet()
+        val nextExcludedClients = excludedClients + failedProfiles
+        if (nextExcludedClients.size == excludedClients.size) return null
+        YtLogger.d(
+            TAG,
+            "extract retrying after unusable resolved response videoId=$videoId excludedProfiles=${failedProfiles.size}",
+        )
+        return extractWithConfig(
+            videoId = videoId,
+            hints = hints,
+            excludedClients = nextExcludedClients,
+            clientPlaybackNonce = clientPlaybackNonce,
+            playerConfig = playerConfig,
+            totalStartMs = totalStartMs,
+            allowCipherProcessing = allowCipherProcessing,
+            audioQuality = audioQuality,
+            diagnostics = diagnostics,
+        )
     }
 
-    private class ExtractionDiagnostics {
+    private class ExtractionDiagnostics(
+        maxPlayerRequests: Int,
+    ) {
+        val requestBudget = PlayerRequestBudget(maxPlayerRequests)
         val failures = mutableListOf<PlayabilityFailure>()
         val requestFailures = mutableListOf<Throwable>()
         val attempts = mutableListOf<StreamAttemptDiagnostic>()
@@ -929,10 +1018,26 @@ class InnerTubeExtractor(
 
     private fun String.hasNParameter(): Boolean = contains("&n=") || contains("?n=")
 
+    private suspend fun resolveBoundedContentLength(
+        contentLength: Long?,
+        url: String,
+        headers: Map<String, String>,
+        requireBoundedRange: Boolean,
+    ): Long? {
+        contentLength?.takeIf { it > 0L }?.let { return it }
+        if (!requireBoundedRange) return null
+        return withTimeoutOrNull(8.seconds) {
+            innerTube.mediaContentLength(url, headers)
+        }
+    }
+
     private fun buildHeaders(
         clientName: String,
         userAgent: String,
     ): Map<String, String> {
+        if (clientName == "ANDROID_VR" || clientName == "VISIONOS" || clientName == "TVHTML5_SIMPLY") {
+            return emptyMap()
+        }
         val headers = linkedMapOf<String, String>()
         headers["User-Agent"] = userAgent
         headers["Accept"] = "*/*"
@@ -972,13 +1077,21 @@ class InnerTubeExtractor(
         return headers
     }
 
-    private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
-
     private fun String.withPoToken(poToken: String?): String {
         if (poToken.isNullOrBlank() || contains("&pot=") || contains("?pot=")) return this
         val separator = if ('?' in this) "&" else "?"
         return "$this${separator}pot=${poToken.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")}"
     }
+
+    private fun PlayerResponse.PlaybackTracking?.toPlaybackTrackingData(clientPlaybackNonce: String) =
+        PlaybackTrackingData(
+            clientPlaybackNonce = clientPlaybackNonce,
+            playbackUrl = this?.videostatsPlaybackUrl?.baseUrl,
+            watchtimeUrl = this?.videostatsWatchtimeUrl?.baseUrl,
+            scheduledFlushWalltimeSeconds = this?.videostatsScheduledFlushWalltimeSeconds,
+            defaultFlushIntervalSeconds = this?.videostatsDefaultFlushIntervalSeconds,
+            resolvedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
+        )
 
     private fun String.extractCodecs(): String? = Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)
 
@@ -990,3 +1103,10 @@ class InnerTubeExtractor(
         com.metrolist.shared.youtube.extraction
             .selectBestAudioFormat(formats, audioQuality, requireUrl)
 }
+
+internal fun requiresBoundedMediaRange(clientName: String): Boolean =
+    clientName == "ANDROID_VR" || clientName == "IOS" || clientName == "TVHTML5_SIMPLY"
+
+internal fun usesChunkedMediaRanges(clientName: String): Boolean = clientName == "ANDROID_VR" || clientName == "TVHTML5_SIMPLY"
+
+internal fun mediaRangeChunkSize(clientName: String): Long = if (usesChunkedMediaRanges(clientName)) 512L * 1_024L else 1_024L * 1_024L

@@ -9,9 +9,11 @@ import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.log10
 
-class AudioRenderer(
-    private val audioFormat: AudioFormat,
+actual class AudioRenderer actual constructor(
+    private val sampleRate: Int,
+    private val channelCount: Int,
 ) {
+    private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
     private val masterGainControl: FloatControl?
 
@@ -43,7 +45,7 @@ class AudioRenderer(
             }
     }
 
-    fun writePcmData(data: ByteArray?) {
+    actual fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return
         if (!line.isOpen || !isPlaying) return
 
@@ -91,7 +93,7 @@ class AudioRenderer(
     @Volatile
     private var positionAnchorLineFrame = 0L
 
-    fun resetPosition(mediaMs: Long) {
+    actual fun resetPosition(mediaMs: Long) {
         positionAnchorMediaMs = mediaMs
         positionAnchorLineFrame = line.getLongFramePosition()
     }
@@ -99,7 +101,7 @@ class AudioRenderer(
     /**
      * Milliseconds of audio actually played through the line since [mediaMs] was anchored.
      */
-    fun getPlayedPositionMs(): Long {
+    actual fun getPlayedPositionMs(): Long {
         val sampleRate = audioFormat.sampleRate
         return if (line.isOpen && sampleRate > 0f) {
             positionAnchorMediaMs + (line.getLongFramePosition() - positionAnchorLineFrame) * 1000L / sampleRate.toLong()
@@ -108,7 +110,7 @@ class AudioRenderer(
         }
     }
 
-    fun pause() {
+    actual fun pause() {
         synchronized(safeLock) {
             isPlaying = false
             if (line.isOpen && line.isActive) {
@@ -120,7 +122,7 @@ class AudioRenderer(
         }
     }
 
-    fun resume() {
+    actual fun resume() {
         synchronized(safeLock) {
             isPlaying = true
             if (line.isOpen && !line.isActive) {
@@ -132,7 +134,7 @@ class AudioRenderer(
         }
     }
 
-    fun flush() {
+    actual fun flush() {
         synchronized(safeLock) {
             if (line.isOpen) {
                 line.flush()
@@ -140,7 +142,7 @@ class AudioRenderer(
         }
     }
 
-    fun setVolume(volume: Float) {
+    actual fun setVolume(volume: Float) {
         val clampedVol = volume.coerceIn(0.0f, 1.0f)
         this.volume = clampedVol
         masterGainControl?.let { control ->
@@ -157,11 +159,17 @@ class AudioRenderer(
         }
     }
 
-    fun getVolume(): Float = this.volume
+    actual fun getVolume(): Float = this.volume
 
-    fun isPlaying(): Boolean = this.isPlaying
+    actual fun isPlaying(): Boolean = this.isPlaying
 
-    fun close() {
+    actual fun getAudioSessionId(): Int = 0
+
+    actual fun setPreferredDevice(device: Any?) {
+        // Not implemented on desktop yet
+    }
+
+    actual fun close() {
         synchronized(safeLock) {
             isPlaying = false
             if (line.isOpen) {

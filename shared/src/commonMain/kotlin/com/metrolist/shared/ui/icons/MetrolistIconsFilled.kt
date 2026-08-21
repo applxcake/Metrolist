@@ -27,38 +27,17 @@ object MetrolistIconsFilled {
         )
     }
 
-    val BarChart4Bars: ImageVector by lazy {
-        materialSymbol(
-            name = "Filled.BarChart4Bars",
-            pathData = "M80-120v-80h800v80H80Zm40-120v-280h120v280H120Zm200 0v-480h120v480H320Zm200 0v-360h120v360H520Zm200 0v-600h120v600H720Z",
-        )
-    }
-
-    val SportsEsports: ImageVector by lazy {
-        materialSymbol(
-            name = "Filled.SportsEsports",
-            pathData = "M182-200q-51 0-79-35.5T82-322l42-300q9-60 53.5-99T282-760h396q60 0 104.5 39t53.5 99l42 300q7 51-21 86.5T778-200q-21 0-39-7.5T706-230l-90-90H344l-90 90q-15 15-33 22.5t-39 7.5Zm526.5-251.5Q720-463 720-480t-11.5-28.5Q697-520 680-520t-28.5 11.5Q640-497 640-480t11.5 28.5Q663-440 680-440t28.5-11.5Zm-80-120Q640-583 640-600t-11.5-28.5Q617-640 600-640t-28.5 11.5Q560-617 560-600t11.5 28.5Q583-560 600-560t28.5-11.5ZM310-440h60v-70h70v-60h-70v-70h-60v70h-70v60h70v70Z",
-        )
-    }
-
-    val Tv: ImageVector by lazy {
-        materialSymbol(
-            name = "Filled.Tv",
-            pathData = "M320-120v-80H160q-33 0-56.5-23.5T80-280v-480q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v480q0 33-23.5 56.5T800-200H640v80H320Z",
-        )
-    }
-
-    val HourglassBottom: ImageVector by lazy {
-        materialSymbol(
-            name = "Filled.HourglassBottom",
-            pathData = "M593-567q47-47 47-113v-120H320v120q0 66 47 113t113 47q66 0 113-47ZM160-80v-80h80v-120q0-61 28.5-114.5T348-480q-51-32-79.5-85.5T240-680v-120h-80v-80h640v80h-80v120q0 61-28.5 114.5T612-480q51 32 79.5 85.5T720-280v120h80v80H160Z",
-        )
-    }
-
     val BarChart: ImageVector by lazy {
         materialSymbol(
             name = "Filled.BarChart",
             pathData = "M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z",
+        )
+    }
+
+    val BarChart4Bars: ImageVector by lazy {
+        materialSymbol(
+            name = "Filled.BarChart4Bars",
+            pathData = "M80-120v-80h800v80H80Zm40-120v-280h120v280H120Zm200 0v-480h120v480H320Zm200 0v-360h120v360H520Zm200 0v-600h120v600H720Z",
         )
     }
 
@@ -108,6 +87,13 @@ object MetrolistIconsFilled {
         materialSymbol(
             name = "Filled.Close",
             pathData = "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z",
+        )
+    }
+
+    val ClosedCaption: ImageVector by lazy {
+        materialSymbol(
+            name = "Filled.ClosedCaption",
+            pathData = "M200-160Q167-160 143.5-183.5Q120-207 120-240V-720Q120-753 143.5-776.5Q167-800 200-800H760Q793-800 816.5-776.5Q840-753 840-720V-240Q840-207 816.5-183.5Q793-160 760-160ZM200-240H760Q760-240 760-240Q760-240 760-240V-720Q760-720 760-720Q760-720 760-720H200Q200-720 200-720Q200-720 200-720V-240Q200-240 200-240Q200-240 200-240ZM280-360H400Q417-360 428.5-371.5Q440-383 440-400V-440H380V-420Q380-420 380-420Q380-420 380-420H300Q300-420 300-420Q300-420 300-420V-540Q300-540 300-540Q300-540 300-540H380Q380-540 380-540Q380-540 380-540V-520H440V-560Q440-577 428.5-588.5Q417-600 400-600H280Q263-600 251.5-588.5Q240-577 240-560V-400Q240-383 251.5-371.5Q263-360 280-360ZM560-360H680Q697-360 708.5-371.5Q720-383 720-400V-440H660V-420Q660-420 660-420Q660-420 660-420H580Q580-420 580-420Q580-420 580-420V-540Q580-540 580-540Q580-540 580-540H660Q660-540 660-540Q660-540 660-540V-520H720V-560Q720-577 708.5-588.5Q697-600 680-600H560Q543-600 531.5-588.5Q520-577 520-560V-400Q520-383 531.5-371.5Q543-360 560-360ZM200-240Q200-240 200-240Q200-240 200-240V-720Q200-720 200-720Q200-720 200-720H760Q760-720 760-720Q760-720 760-720V-240Q760-240 760-240Q760-240 760-240Z",
         )
     }
 
@@ -227,6 +213,13 @@ object MetrolistIconsFilled {
         materialSymbol(
             name = "Filled.HorizontalRule",
             pathData = "M160-440v-80h640v80H160Z",
+        )
+    }
+
+    val HourglassBottom: ImageVector by lazy {
+        materialSymbol(
+            name = "Filled.HourglassBottom",
+            pathData = "M593-567q47-47 47-113v-120H320v120q0 66 47 113t113 47q66 0 113-47ZM160-80v-80h80v-120q0-61 28.5-114.5T348-480q-51-32-79.5-85.5T240-680v-120h-80v-80h640v80h-80v120q0 61-28.5 114.5T612-480q51 32 79.5 85.5T720-280v120h80v80H160Z",
         )
     }
 
@@ -419,6 +412,13 @@ object MetrolistIconsFilled {
         )
     }
 
+    val SportsEsports: ImageVector by lazy {
+        materialSymbol(
+            name = "Filled.SportsEsports",
+            pathData = "M182-200q-51 0-79-35.5T82-322l42-300q9-60 53.5-99T282-760h396q60 0 104.5 39t53.5 99l42 300q7 51-21 86.5T778-200q-21 0-39-7.5T706-230l-90-90H344l-90 90q-15 15-33 22.5t-39 7.5Zm526.5-251.5Q720-463 720-480t-11.5-28.5Q697-520 680-520t-28.5 11.5Q640-497 640-480t11.5 28.5Q663-440 680-440t28.5-11.5Zm-80-120Q640-583 640-600t-11.5-28.5Q617-640 600-640t-28.5 11.5Q560-617 560-600t11.5 28.5Q583-560 600-560t28.5-11.5ZM310-440h60v-70h70v-60h-70v-70h-60v70h-70v60h70v70Z",
+        )
+    }
+
     val Star: ImageVector by lazy {
         materialSymbol(
             name = "Filled.Star",
@@ -430,6 +430,13 @@ object MetrolistIconsFilled {
         materialSymbol(
             name = "Filled.Sync",
             pathData = "M160-160v-80h110l-16-14q-49-49-71.5-106.5T160-478q0-111 66.5-197.5T400-790v84q-72 26-116 88.5T240-478q0 45 17 87.5t53 78.5l10 10v-98h80v240H160Zm400-10v-84q72-26 116-88.5T720-482q0-45-17-87.5T650-648l-10-10v98h-80v-240h240v80H690l16 14q49 49 71.5 106.5T800-482q0 111-66.5 197.5T560-170Z",
+        )
+    }
+
+    val Tv: ImageVector by lazy {
+        materialSymbol(
+            name = "Filled.Tv",
+            pathData = "M320-120v-80H160q-33 0-56.5-23.5T80-280v-480q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v480q0 33-23.5 56.5T800-200H640v80H320Z",
         )
     }
 
@@ -453,4 +460,5 @@ object MetrolistIconsFilled {
             pathData = "m40-120 440-760 440 760H40Zm468.5-131.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Z",
         )
     }
+
 }

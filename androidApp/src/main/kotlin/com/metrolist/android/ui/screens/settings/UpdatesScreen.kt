@@ -152,7 +152,7 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
             is AppUpdateState.Available -> {
                 UpdateDetails(
                     release = current.release,
-                    buttonText = stringResource(R.string.updates_download),
+                    buttonText = stringResource(R.string.action_download),
                     onAction = { scope.launch { AppUpdateManager.download(context, current.release) } },
                 )
             }

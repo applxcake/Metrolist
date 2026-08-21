@@ -329,12 +329,11 @@ Icon(painter = painterResource("icon.png"), contentDescription = "Icon")
 
 ### Android Resources
 
-Follow standard Android resource organization:
+Follow standard Android resource organization for platform resources. Localized strings are shared with desktop:
 
 ```
 androidApp/src/main/res/
 ├── values/
-│   ├── strings.xml          # All English strings
 │   ├── colors.xml
 │   └── themes.xml
 ├── drawable/
@@ -344,11 +343,15 @@ androidApp/src/main/res/
 
 ### Shared Resources
 
-Shared resources (for commonMain) are placed in:
+Shared resources (for Android and desktop) are placed in:
 
 ```
 shared/src/commonMain/composeResources/
+├── values/strings.xml       # All English strings
+└── values-*/strings.xml     # Localized strings
 ```
+
+Android includes this directory in its resource set, so both Android `R.string` references and Compose Multiplatform `Res.string` references use the same files.
 
 ## Common Tasks
 
@@ -381,7 +384,7 @@ Switch(
 Add all strings to:
 
 ```
-androidApp/src/main/res/values/strings.xml
+shared/src/commonMain/composeResources/values/strings.xml
 ```
 
 **Do not** modify other language files (translations are managed separately).

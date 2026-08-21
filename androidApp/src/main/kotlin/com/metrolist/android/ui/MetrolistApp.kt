@@ -1,13 +1,14 @@
 package com.metrolist.android.ui
 
-import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -17,7 +18,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,11 +34,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -50,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -82,13 +89,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -104,7 +108,6 @@ import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalShowIconContainer
-import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -116,10 +119,10 @@ import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
+import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.PinnableAppItem
-import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.AboutArtistScreen
 import com.metrolist.android.ui.screens.AlbumScreen
@@ -159,6 +162,7 @@ import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScree
 import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSourcePreferencesScreen
 import com.metrolist.android.ui.screens.settings.MiniPlayerStyleSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlayerArtworkSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
@@ -193,7 +197,6 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
-import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
@@ -201,17 +204,24 @@ import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
+import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
+import kotlinx.coroutines.withContext
+import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MetrolistApp(
     incomingIntent: Intent? = null,
@@ -221,6 +231,13 @@ fun MetrolistApp(
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
+    val globalPlaybackStatus by GlobalPlaybackStatusCoordinator.state.collectAsState()
+
+    DisposableEffect(context) {
+        val monitor = GlobalPlaybackNetworkMonitor(context)
+        monitor.start()
+        onDispose(monitor::stop)
+    }
 
     val themeMode = Settings.shared.themeMode
     val pureBlack = Settings.shared.pureBlack || themeMode == ThemeMode.PURE_BLACK
@@ -239,10 +256,17 @@ fun MetrolistApp(
             ThemeMode.AUTO -> isSystemInDarkTheme()
         }
 
+    val coroutineScope = rememberCoroutineScope()
+    remember(authManager) {
+        authManager.restorePersistedSession()
+        coroutineScope.launch { authManager.restoreSession() }
+        Unit
+    }
+
     LaunchedEffect(Unit) {
-        authManager.restoreSession()
-        GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
-        runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
+        withContext(Dispatchers.IO) {
+            runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
+        }
     }
 
     val systemJvmLocale = LocalLocale.current.platformLocale
@@ -255,8 +279,6 @@ fun MetrolistApp(
         systemCountry = systemCountry,
         systemLanguage = systemLanguage,
     )
-
-    GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
     val libraryViewModel: LibraryViewModel = koinViewModel()
@@ -512,7 +534,7 @@ fun MetrolistApp(
                 0.dp
             }
 
-        val coroutineScope = rememberCoroutineScope()
+        val menuState = remember { MenuState() }
         val routeIndexMap =
             remember {
                 mapOf(
@@ -525,282 +547,302 @@ fun MetrolistApp(
         val quickSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
         val quickEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
-        var sideMenuOpen by remember { mutableStateOf(false) }
-        val sideMenuProgress by animateFloatAsState(
-            targetValue = if (sideMenuOpen) 1f else 0f,
-            animationSpec = tween(durationMillis = 350),
-            label = "sideMenuProgress",
-        )
-        val sideMenuWidth = minOf(340.dp, windowWidth * 0.84f)
-        val menuWidthPx = with(LocalDensity.current) { sideMenuWidth.toPx() }
-        val sideMenuDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
-
-        BackHandler(enabled = sideMenuOpen) { sideMenuOpen = false }
-
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
+            LocalMenuState provides menuState,
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val maxHeight = this.maxHeight
-
-                val playerBottomSheetState =
-                    rememberBottomSheetState(
-                        dismissedBound = 0.dp,
-                        collapsedBound = miniPlayerCollapsedBound,
-                        expandedBound = maxHeight,
-                        initialAnchor = dismissedAnchor,
-                    )
-                var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
-                var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
-                val miniPlayerFocusRequester = remember { FocusRequester() }
-                val youtubeMusicLabel = stringResource(R.string.youtube_music)
-
-                LaunchedEffect(Unit) {
-                    playerBottomSheetState.snapTo(0.dp)
-                }
-
-                LaunchedEffect(incomingIntent) {
-                    val intent = incomingIntent ?: return@LaunchedEffect
-                    val destination = intent.toIncomingDestination()
-                    if (destination != null && destination !is IncomingDestination.Search) {
-                        pendingSearchQuery = null
-                    }
-                    when (destination) {
-                        null -> {}
-
-                        IncomingDestination.Home -> {
-                            navigationState.topLevelRoute = Screen.Home
-                        }
-
-                        IncomingDestination.Library -> {
-                            navigationState.topLevelRoute = Screen.Library
-                        }
-
-                        IncomingDestination.Updates -> {
-                            navigator.navigate(Screen.Updates)
-                        }
-
-                        IncomingDestination.Login -> {
-                            navigator.navigate(Screen.Login)
-                        }
-
-                        IncomingDestination.BackupRestore -> {
-                            navigator.navigate(Screen.BackupRestore)
-                        }
-
-                        IncomingDestination.Player -> {
-                            pendingOpenPlayer = true
-                        }
-
-                        is IncomingDestination.Search -> {
-                            pendingSearchQuery = destination.query
-                            navigationState.topLevelRoute = Screen.Search
-                        }
-
-                        is IncomingDestination.PlaySearch -> {
-                            if (!playerConnection.isConnected.value) {
-                                playerConnection.isConnected.first { it }
-                            }
-                            val songs =
-                                runCatching {
-                                    GlobalYouTubeRepository.instance
-                                        .searchFiltered(destination.query, SearchFilter.SONG)
-                                        .items
-                                        .filterIsInstance<SongItem>()
-                                }.getOrDefault(emptyList())
-                            if (songs.isNotEmpty()) {
-                                playerConnection.playQueue(songs, finite = true)
+            Column(Modifier.fillMaxSize()) {
+                val rootColumnScope = this
+                GlobalPlaybackStatusStrip(globalPlaybackStatus)
+                BoxWithConstraints(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(
+                            if (globalPlaybackStatus != null) {
+                                Modifier.consumeWindowInsets(WindowInsets.statusBars)
                             } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    val maxHeight = this.maxHeight
+
+                    val playerBottomSheetState =
+                        rememberBottomSheetState(
+                            dismissedBound = 0.dp,
+                            collapsedBound = miniPlayerCollapsedBound,
+                            expandedBound = maxHeight,
+                            initialAnchor = dismissedAnchor,
+                        )
+                    var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
+                    var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
+                    val miniPlayerFocusRequester = remember { FocusRequester() }
+                    val youtubeMusicLabel = stringResource(R.string.youtube_music)
+
+                    LaunchedEffect(Unit) {
+                        playerBottomSheetState.snapTo(0.dp)
+                    }
+
+                    LaunchedEffect(incomingIntent) {
+                        val intent = incomingIntent ?: return@LaunchedEffect
+                        val destination = intent.toIncomingDestination()
+                        if (destination != null && destination !is IncomingDestination.Search) {
+                            pendingSearchQuery = null
+                        }
+                        when (destination) {
+                            null -> {}
+
+                            IncomingDestination.Home -> {
+                                navigationState.topLevelRoute = Screen.Home
+                            }
+
+                            IncomingDestination.Library -> {
+                                navigationState.topLevelRoute = Screen.Library
+                            }
+
+                            IncomingDestination.Updates -> {
+                                navigator.navigate(Screen.Updates)
+                            }
+
+                            IncomingDestination.Login -> {
+                                navigator.navigate(Screen.Login)
+                            }
+
+                            IncomingDestination.BackupRestore -> {
+                                navigator.navigate(Screen.BackupRestore)
+                            }
+
+                            IncomingDestination.Player -> {
+                                pendingOpenPlayer = true
+                            }
+
+                            is IncomingDestination.Search -> {
                                 pendingSearchQuery = destination.query
                                 navigationState.topLevelRoute = Screen.Search
                             }
-                        }
 
-                        is IncomingDestination.Album -> {
-                            navigator.navigate(Screen.Album(destination.id))
-                        }
-
-                        is IncomingDestination.Artist -> {
-                            navigator.navigate(Screen.Artist(destination.id))
-                        }
-
-                        is IncomingDestination.Playlist -> {
-                            navigator.navigate(Screen.Playlist(destination.id))
-                        }
-
-                        is IncomingDestination.AutoPlaylist -> {
-                            navigator.navigate(Screen.AutoPlaylist(destination.type))
-                        }
-
-                        is IncomingDestination.Browse -> {
-                            navigator.navigate(Screen.Browse(destination.id, destination.params, destination.title))
-                        }
-
-                        is IncomingDestination.ListenTogether -> {
-                            listenTogetherManager.setPairedRoomCode(destination.roomCode)
-                            listenTogetherManager.joinRoom(destination.roomCode)
-                            navigator.navigate(Screen.ListenTogether)
-                        }
-
-                        is IncomingDestination.PlayVideo -> {
-                            if (!playerConnection.isConnected.value) {
-                                playerConnection.isConnected.first { it }
+                            is IncomingDestination.PlaySearch -> {
+                                if (!playerConnection.isConnected.value) {
+                                    playerConnection.isConnected.first { it }
+                                }
+                                val songs =
+                                    runCatching {
+                                        GlobalYouTubeRepository.instance
+                                            .searchFiltered(destination.query, SearchFilter.SONG)
+                                            .items
+                                            .filterIsInstance<SongItem>()
+                                    }.getOrDefault(emptyList())
+                                if (songs.isNotEmpty()) {
+                                    playerConnection.playQueue(songs, finite = true)
+                                } else {
+                                    pendingSearchQuery = destination.query
+                                    navigationState.topLevelRoute = Screen.Search
+                                }
                             }
-                            val info =
-                                runCatching {
-                                    GlobalYouTubeRepository.instance.getSongPlayerInformation(destination.videoId)
-                                }.getOrNull()
-                            val song =
-                                SongItem(
-                                    id = destination.videoId,
-                                    title = info?.title ?: destination.videoId,
-                                    thumbnail = info?.thumbnail,
-                                    artists = listOf(ArtistTiny(id = null, name = info?.artist ?: youtubeMusicLabel)),
-                                    album = null,
-                                    duration = info?.durationSeconds,
-                                )
-                            playerConnection.playSong(song, "")
-                        }
-                    }
-                    onIncomingIntentConsumed(intent)
-                }
 
-                LaunchedEffect(pendingOpenPlayer, hasMedia) {
-                    if (pendingOpenPlayer && hasMedia) {
-                        playerBottomSheetState.expandSoft()
-                        pendingOpenPlayer = false
-                    }
-                }
+                            is IncomingDestination.Album -> {
+                                navigator.navigate(Screen.Album(destination.id))
+                            }
 
-                // When the collapsed bound changes (e.g. rotation changes insets),
-                // snap to the new bound immediately to avoid a frame where
-                // isCollapsed is false (old value ≠ new bound), which would
-                // briefly reveal the player screen.
-                LaunchedEffect(miniPlayerCollapsedBound) {
-                    if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded) {
-                        playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
-                    }
-                }
+                            is IncomingDestination.Artist -> {
+                                navigator.navigate(Screen.Artist(destination.id))
+                            }
 
-                LaunchedEffect(currentSong?.id, showMiniPlayer) {
-                    when {
-                        !hasMedia -> {
-                            playerBottomSheetState.dismiss()
-                        }
+                            is IncomingDestination.Playlist -> {
+                                navigator.navigate(Screen.Playlist(destination.id))
+                            }
 
-                        !showMiniPlayer -> {
-                            playerBottomSheetState.dismiss()
-                        }
+                            is IncomingDestination.AutoPlaylist -> {
+                                navigator.navigate(Screen.AutoPlaylist(destination.type))
+                            }
 
-                        else -> {
-                            if (hasMedia && !playerBottomSheetState.isExpanded) {
-                                playerBottomSheetState.collapseSoft()
+                            is IncomingDestination.Browse -> {
+                                navigator.navigate(Screen.Browse(destination.id, destination.params, destination.title))
+                            }
+
+                            is IncomingDestination.ListenTogether -> {
+                                listenTogetherManager.setPairedRoomCode(destination.roomCode)
+                                listenTogetherManager.joinRoom(destination.roomCode)
+                                navigator.navigate(Screen.ListenTogether)
+                            }
+
+                            is IncomingDestination.PlayVideo -> {
+                                if (!playerConnection.isConnected.value) {
+                                    playerConnection.isConnected.first { it }
+                                }
+                                val info =
+                                    runCatching {
+                                        GlobalYouTubeRepository.instance.getSongPlayerInformation(destination.videoId)
+                                    }.getOrNull()
+                                val song =
+                                    SongItem(
+                                        id = destination.videoId,
+                                        title = info?.title ?: destination.videoId,
+                                        thumbnail = info?.thumbnail,
+                                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: youtubeMusicLabel)),
+                                        album = null,
+                                        duration = info?.durationSeconds,
+                                    )
+                                playerConnection.playSong(song, "")
                             }
                         }
+                        onIncomingIntentConsumed(intent)
                     }
-                }
 
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationX = -sideMenuDirection * menuWidthPx * sideMenuProgress },
-                ) {
-                    Scaffold(
-                        containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                        contentWindowInsets = WindowInsets(0),
-                        topBar = {
-                            AnimatedVisibility(
-                                visible = shouldShowTopBar,
-                                enter = fadeIn(animationSpec = tween(durationMillis = 300)),
-                                exit = fadeOut(animationSpec = tween(durationMillis = 200)),
-                            ) {
-                                val accountName = authManager.accountName
-                                val accountThumbnail = authManager.accountThumbnail
+                    LaunchedEffect(pendingOpenPlayer, hasMedia) {
+                        if (pendingOpenPlayer && hasMedia) {
+                            playerBottomSheetState.expandSoft()
+                            pendingOpenPlayer = false
+                        }
+                    }
 
-                                TopAppBar(
-                                    modifier =
-                                        Modifier
-                                            .padding(start = navigationRailWidth),
-                                    navigationIcon = {
-                                    },
-                                    title = {
-                                        AppTitleWithUpdateWarning(
-                                            title =
-                                                when (navigationState.topLevelRoute) {
-                                                    Screen.Home -> stringResource(R.string.home)
-                                                    Screen.Library -> stringResource(R.string.filter_library)
-                                                    Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
-                                                    else -> ""
-                                                },
-                                            showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
-                                        )
-                                    },
-                                    actions = {
-                                        val pinnedIds = PinnableAppItem.loadPinnedIds()
-                                        PinnableAppItem.entries.forEach { item ->
-                                            val isPinned = item.id in pinnedIds
-                                            AnimatedVisibility(
-                                                visible = isPinned,
-                                                enter =
-                                                    expandHorizontally(
-                                                        expandFrom = Alignment.End,
-                                                        animationSpec = spring(stiffness = 200f),
-                                                    ) + fadeIn(spring(stiffness = 200f)),
-                                                exit =
-                                                    shrinkHorizontally(
-                                                        shrinkTowards = Alignment.End,
-                                                        animationSpec = spring(stiffness = 200f),
-                                                    ) + fadeOut(spring(stiffness = 200f)),
-                                            ) {
-                                                IconButton(onClick = {
-                                                    when (item) {
-                                                        PinnableAppItem.HISTORY -> navigator.navigate(Screen.History)
-                                                        PinnableAppItem.STATISTICS -> navigator.navigate(Screen.Statistics)
-                                                        PinnableAppItem.INTEGRATIONS -> navigator.navigate(Screen.Integrations)
-                                                        PinnableAppItem.SETTINGS -> navigator.navigate(Screen.Settings)
+                    // When the collapsed bound changes (e.g. rotation changes insets),
+                    // snap to the new bound immediately to avoid a frame where
+                    // isCollapsed is false (old value ≠ new bound), which would
+                    // briefly reveal the player screen.
+                    LaunchedEffect(miniPlayerCollapsedBound) {
+                        if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded) {
+                            playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
+                        }
+                    }
+
+                    LaunchedEffect(currentSong?.id, showMiniPlayer) {
+                        when {
+                            !hasMedia -> {
+                                playerBottomSheetState.dismiss()
+                            }
+
+                            !showMiniPlayer -> {
+                                playerBottomSheetState.dismiss()
+                            }
+
+                            else -> {
+                                if (hasMedia && !playerBottomSheetState.isExpanded) {
+                                    playerBottomSheetState.collapseSoft()
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize(),
+                    ) {
+                        Scaffold(
+                            containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                            contentWindowInsets = WindowInsets(0),
+                            topBar = {
+                                rootColumnScope.AnimatedVisibility(
+                                    visible = shouldShowTopBar,
+                                    enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+                                    exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                                ) {
+                                    val accountName = authManager.accountName
+                                    val accountThumbnail = authManager.accountThumbnail
+
+                                    TopAppBar(
+                                        modifier =
+                                            Modifier
+                                                .padding(start = navigationRailWidth),
+                                        navigationIcon = {
+                                        },
+                                        title = {
+                                            AppTitleWithUpdateWarning(
+                                                title =
+                                                    when (navigationState.topLevelRoute) {
+                                                        Screen.Home -> stringResource(R.string.home)
+                                                        Screen.Library -> stringResource(R.string.filter_library)
+                                                        Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
+                                                        else -> ""
+                                                    },
+                                                showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                            )
+                                        },
+                                        actions = {
+                                            val pinnedIds = PinnableAppItem.loadPinnedIds()
+                                            PinnableAppItem.entries.forEach { item ->
+                                                val isPinned = item.id in pinnedIds
+                                                rootColumnScope.AnimatedVisibility(
+                                                    visible = isPinned,
+                                                    enter =
+                                                        expandHorizontally(
+                                                            expandFrom = Alignment.End,
+                                                            animationSpec = spring(stiffness = 200f),
+                                                        ) + fadeIn(spring(stiffness = 200f)),
+                                                    exit =
+                                                        shrinkHorizontally(
+                                                            shrinkTowards = Alignment.End,
+                                                            animationSpec = spring(stiffness = 200f),
+                                                        ) + fadeOut(spring(stiffness = 200f)),
+                                                ) {
+                                                    IconButton(onClick = {
+                                                        when (item) {
+                                                            PinnableAppItem.HISTORY -> navigator.navigate(Screen.History)
+                                                            PinnableAppItem.STATISTICS -> navigator.navigate(Screen.Statistics)
+                                                            PinnableAppItem.INTEGRATIONS -> navigator.navigate(Screen.Integrations)
+                                                            PinnableAppItem.SETTINGS -> navigator.navigate(Screen.Settings)
+                                                        }
+                                                    }) {
+                                                        Icon(
+                                                            item.icon,
+                                                            contentDescription = stringResource(item.labelResId),
+                                                            modifier = Modifier.size(24.dp),
+                                                        )
                                                     }
-                                                }) {
+                                                }
+                                            }
+                                            if (Settings.shared.devtoolsUnlocked) {
+                                                IconButton(onClick = { navigator.navigate(Screen.Devtools) }) {
                                                     Icon(
-                                                        item.icon,
-                                                        contentDescription = stringResource(item.labelResId),
+                                                        MetrolistIcons.Outlined.Settings,
+                                                        contentDescription = stringResource(R.string.devtools_title),
                                                         modifier = Modifier.size(24.dp),
                                                     )
                                                 }
                                             }
-                                        }
-                                        if (Settings.shared.devtoolsUnlocked) {
-                                            IconButton(onClick = { navigator.navigate(Screen.Devtools) }) {
+                                            IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
                                                 Icon(
-                                                    MetrolistIcons.Outlined.Settings,
-                                                    contentDescription = stringResource(R.string.devtools_title),
+                                                    MetrolistIcons.Outlined.Group,
+                                                    contentDescription = stringResource(R.string.listen_together),
                                                     modifier = Modifier.size(24.dp),
                                                 )
                                             }
-                                        }
-                                        IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
-                                            Icon(
-                                                MetrolistIcons.Outlined.Group,
-                                                contentDescription = stringResource(R.string.listen_together),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                        val updatePending = stringResource(R.string.update_pending)
-                                        AnimatedVisibility(
-                                            visible = !sideMenuOpen,
-                                            enter =
-                                                expandHorizontally(expandFrom = Alignment.End) +
-                                                    fadeIn(tween(durationMillis = 350)),
-                                            exit =
-                                                shrinkHorizontally(shrinkTowards = Alignment.End) +
-                                                    fadeOut(tween(durationMillis = 350)),
-                                        ) profileVisibility@{
+                                            val updatePending = stringResource(R.string.update_pending)
+                                            val menuState = LocalMenuState.current
                                             IconButton(
-                                                onClick = { sideMenuOpen = true },
+                                                onClick = {
+                                                    menuState.show {
+                                                        AccountMenu(
+                                                            onClose = { menuState.dismiss() },
+                                                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                                                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                                                            onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
+                                                            onNavigateToHistory = { navigator.navigate(Screen.History) },
+                                                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                                                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                                                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                                                            onLogout = {
+                                                                coroutineScope.launch {
+                                                                    authManager.clearAllCredentials()
+                                                                    context.packageManager
+                                                                        .getLaunchIntentForPackage(context.packageName)
+                                                                        ?.apply {
+                                                                            addFlags(
+                                                                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                                            )
+                                                                        }?.let(context::startActivitySafely)
+                                                                }
+                                                            },
+                                                        )
+                                                    }
+                                                },
                                                 modifier =
                                                     if (hasPendingUpdate) {
                                                         Modifier.semantics { stateDescription = updatePending }
@@ -809,412 +851,346 @@ fun MetrolistApp(
                                                     },
                                             ) {
                                                 TopBarProfileAvatar(
-                                                    animatedVisibilityScope = this@profileVisibility,
                                                     accountName = accountName,
                                                     accountThumbnail = accountThumbnail,
                                                     hasPendingUpdate = hasPendingUpdate,
                                                 )
                                             }
-                                        }
-                                    },
-                                    scrollBehavior = topAppBarScrollBehavior,
-                                    colors =
-                                        TopAppBarDefaults.topAppBarColors(
-                                            containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                            scrolledContainerColor =
-                                                if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                            titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        ),
-                                    windowInsets = TopAppBarDefaults.windowInsets,
-                                )
-                            }
-                        },
-                        modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                    ) { paddingValues ->
-                        Box(Modifier.fillMaxSize()) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize(),
-                            ) {
+                                        },
+                                        scrollBehavior = topAppBarScrollBehavior,
+                                        colors =
+                                            TopAppBarDefaults.topAppBarColors(
+                                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                scrolledContainerColor =
+                                                    if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
+                                        windowInsets =
+                                            if (globalPlaybackStatus != null) {
+                                                WindowInsets(0)
+                                            } else {
+                                                TopAppBarDefaults.windowInsets
+                                            },
+                                    )
+                                }
+                            },
+                            modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                        ) { paddingValues ->
+                            Box(Modifier.fillMaxSize()) {
                                 Box(
                                     modifier =
                                         Modifier
-                                            .fillMaxSize()
-                                            .padding(start = navigationRailWidth)
-                                            .padding(bottom = paddingValues.calculateBottomPadding())
-                                            .focusGroup()
-                                            .focusRestorer()
-                                            .then(
-                                                if (useNavigationRail) {
-                                                    Modifier.focusProperties {
-                                                        onExit = {
-                                                            if (requestedFocusDirection == FocusDirection.Left) {
-                                                                selectedRailFocusRequester.requestFocus()
+                                            .fillMaxSize(),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(start = navigationRailWidth)
+                                                .padding(bottom = paddingValues.calculateBottomPadding())
+                                                .focusGroup()
+                                                .focusRestorer()
+                                                .then(
+                                                    if (useNavigationRail) {
+                                                        Modifier.focusProperties {
+                                                            onExit = {
+                                                                if (requestedFocusDirection == FocusDirection.Left) {
+                                                                    selectedRailFocusRequester.requestFocus()
+                                                                }
                                                             }
                                                         }
-                                                    }
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ),
-                                ) {
-                                    NavDisplay(
-                                        entries =
-                                            navigationState.toEntries(
-                                                getEntryProvider(
-                                                    navigator,
-                                                    authManager,
-                                                    context,
-                                                    coroutineScope,
-                                                    pendingSearchQuery,
-                                                    libraryViewModel,
+                                                    } else {
+                                                        Modifier
+                                                    },
                                                 ),
-                                            ),
-                                        onBack = {
-                                            if (!navigator.goBack()) {
-                                                onExitApp()
-                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                val target = resolveAndPersistStartupScreen()
-                                                navigationState.startRoute = target
-                                                navigator.navigate(target)
-                                            }
-                                        },
-                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                        modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                                        transitionSpec = {
-                                            val targetKey = targetState.key as? Screen
-                                            val initialKey = initialState.key as? Screen
-
-                                            val targetIndex = routeIndexMap[targetKey] ?: -1
-                                            val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                            val enterTransition =
-                                                if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                    slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                        fadeIn(quickEffectsSpec)
-                                                } else {
-                                                    slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                        fadeIn(quickEffectsSpec)
+                                    ) {
+                                        NavDisplay(
+                                            entries =
+                                                navigationState.toEntries(
+                                                    getEntryProvider(
+                                                        navigator,
+                                                        authManager,
+                                                        context,
+                                                        coroutineScope,
+                                                        pendingSearchQuery,
+                                                        libraryViewModel,
+                                                        topAppBarScrollBehavior,
+                                                    ),
+                                                ),
+                                            onBack = {
+                                                if (!navigator.goBack()) {
+                                                    onExitApp()
+                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                    val target = resolveAndPersistStartupScreen()
+                                                    navigationState.startRoute = target
+                                                    navigator.navigate(target)
                                                 }
-
-                                            val exitTransition =
-                                                if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                    slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                        fadeOut(quickEffectsSpec)
-                                                } else {
-                                                    slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                        fadeOut(quickEffectsSpec)
-                                                }
-
-                                            enterTransition togetherWith exitTransition
-                                        },
-                                        popTransitionSpec = {
-                                            val targetKey = targetState.key as? Screen
-                                            val initialKey = initialState.key as? Screen
-
-                                            val targetIndex = routeIndexMap[targetKey] ?: -1
-                                            val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                            val enterTransition =
-                                                if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                    slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                        fadeIn(quickEffectsSpec)
-                                                } else {
-                                                    slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                        fadeIn(quickEffectsSpec)
-                                                }
-
-                                            val exitTransition =
-                                                if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                    slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                        fadeOut(quickEffectsSpec)
-                                                } else {
-                                                    slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                        fadeOut(quickEffectsSpec)
-                                                }
-
-                                            enterTransition togetherWith exitTransition
-                                        },
-                                        predictivePopTransitionSpec = {
-                                            val targetKey = targetState.key as? Screen
-                                            val initialKey = initialState.key as? Screen
-
-                                            val targetIndex = routeIndexMap[targetKey] ?: -1
-                                            val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                            val enterTransition =
-                                                if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                    slideInHorizontally { it / 8 } + fadeIn()
-                                                } else {
-                                                    slideInHorizontally { -it / 8 } + fadeIn()
-                                                }
-
-                                            val exitTransition =
-                                                if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                    slideOutHorizontally { -it / 8 } + fadeOut()
-                                                } else {
-                                                    slideOutHorizontally { it / 8 } + fadeOut()
-                                                }
-
-                                            enterTransition togetherWith exitTransition
-                                        },
-                                    )
-                                }
-
-                                installedReleaseNotes?.let { release ->
-                                    ReleaseNotesSheet(
-                                        release = release,
-                                        onDismiss = {
-                                            installedReleaseNotes = null
-                                            AppUpdateManager.clearPendingRelease()
-                                        },
-                                    )
-                                }
-
-                                if (useNavigationRail) {
-                                    SideNavigationRail(
-                                        navigator = navigator,
-                                        navigationState = navigationState,
-                                        selectedItemFocusRequester = selectedRailFocusRequester,
-                                        bottomExitFocusRequester =
-                                            if (shouldShowMiniPlayer) {
-                                                miniPlayerFocusRequester
-                                            } else {
-                                                FocusRequester.Default
                                             },
-                                        onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                                        modifier = Modifier.align(Alignment.CenterStart),
-                                    )
+                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                            modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                            transitionSpec = {
+                                                val targetKey = targetState.key as? Screen
+                                                val initialKey = initialState.key as? Screen
+
+                                                val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                val enterTransition =
+                                                    if (targetIndex == -1 || targetIndex > initialIndex) {
+                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                            fadeIn(quickEffectsSpec)
+                                                    } else {
+                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                            fadeIn(quickEffectsSpec)
+                                                    }
+
+                                                val exitTransition =
+                                                    if (targetIndex == -1 || targetIndex > initialIndex) {
+                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                            fadeOut(quickEffectsSpec)
+                                                    } else {
+                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                            fadeOut(quickEffectsSpec)
+                                                    }
+
+                                                enterTransition togetherWith exitTransition
+                                            },
+                                            popTransitionSpec = {
+                                                val targetKey = targetState.key as? Screen
+                                                val initialKey = initialState.key as? Screen
+
+                                                val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                val enterTransition =
+                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                            fadeIn(quickEffectsSpec)
+                                                    } else {
+                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                            fadeIn(quickEffectsSpec)
+                                                    }
+
+                                                val exitTransition =
+                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                            fadeOut(quickEffectsSpec)
+                                                    } else {
+                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                            fadeOut(quickEffectsSpec)
+                                                    }
+
+                                                enterTransition togetherWith exitTransition
+                                            },
+                                            predictivePopTransitionSpec = {
+                                                val targetKey = targetState.key as? Screen
+                                                val initialKey = initialState.key as? Screen
+
+                                                val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                val enterTransition =
+                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                        slideInHorizontally { it / 8 } + fadeIn()
+                                                    } else {
+                                                        slideInHorizontally { -it / 8 } + fadeIn()
+                                                    }
+
+                                                val exitTransition =
+                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                        slideOutHorizontally { -it / 8 } + fadeOut()
+                                                    } else {
+                                                        slideOutHorizontally { it / 8 } + fadeOut()
+                                                    }
+
+                                                enterTransition togetherWith exitTransition
+                                            },
+                                        )
+                                    }
+
+                                    installedReleaseNotes?.let { release ->
+                                        ReleaseNotesSheet(
+                                            release = release,
+                                            onDismiss = {
+                                                installedReleaseNotes = null
+                                                AppUpdateManager.clearPendingRelease()
+                                            },
+                                        )
+                                    }
+
+                                    if (useNavigationRail) {
+                                        SideNavigationRail(
+                                            navigator = navigator,
+                                            navigationState = navigationState,
+                                            selectedItemFocusRequester = selectedRailFocusRequester,
+                                            bottomExitFocusRequester =
+                                                if (shouldShowMiniPlayer) {
+                                                    miniPlayerFocusRequester
+                                                } else {
+                                                    FocusRequester.Default
+                                                },
+                                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                            modifier = Modifier.align(Alignment.CenterStart),
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    BottomSheet(
-                        state = playerBottomSheetState,
-                        modifier = Modifier.fillMaxSize(),
-                        background = {
-                            if (hasMedia) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(Color.Black.copy(alpha = 0.5f)),
-                                )
-                            }
-                        },
-                        onDismiss = null,
-                        collapsedContentAlpha = { progress -> 1f - progress },
-                        isCollapsedContentClickable = false,
-                        isExpandable = !playerBottomSheetState.isCollapsed,
-                        preserveContentWhenCollapsed = true,
-                        collapsedContent = {
-                            if (shouldShowMiniPlayer) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .padding(start = navigationRailWidth)
-                                            .padding(bottom = miniPlayerBottomOffset),
-                                ) {
-                                    MiniPlayer(
-                                        onExpand = {
-                                            focusPlayPauseOnPlayerExpand = false
-                                            playerBottomSheetState.expandSoft()
-                                        },
-                                        onDpadExpand = {
-                                            focusPlayPauseOnPlayerExpand = true
-                                            playerBottomSheetState.expandSoft()
-                                        },
-                                        onDismiss = {
-                                            playerConnection.stop()
-                                            playerBottomSheetState.dismiss()
-                                        },
-                                        modifier = Modifier.align(Alignment.TopCenter),
-                                        bottomSheetState = playerBottomSheetState,
-                                        cardFocusRequester = miniPlayerFocusRequester,
+                        BottomSheet(
+                            state = playerBottomSheetState,
+                            modifier = Modifier.fillMaxSize(),
+                            background = {
+                                if (hasMedia) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(Color.Black.copy(alpha = 0.5f)),
                                     )
                                 }
-                            }
-                        },
-                    ) {
-                        PlayerScreen(
-                            bottomSheetState = playerBottomSheetState,
-                            requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
-                            onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
-                            onClose = {
-                                playerBottomSheetState.collapseSoft()
-                                if (isAndroidTv) {
-                                    coroutineScope.launch {
-                                        delay(250.milliseconds)
-                                        runCatching { miniPlayerFocusRequester.requestFocus() }
+                            },
+                            onDismiss = null,
+                            collapsedContentAlpha = { progress -> 1f - progress },
+                            isCollapsedContentClickable = false,
+                            isExpandable = !playerBottomSheetState.isCollapsed,
+                            preserveContentWhenCollapsed = true,
+                            collapsedContent = {
+                                if (shouldShowMiniPlayer) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(start = navigationRailWidth)
+                                                .padding(bottom = miniPlayerBottomOffset),
+                                    ) {
+                                        MiniPlayer(
+                                            onExpand = {
+                                                focusPlayPauseOnPlayerExpand = false
+                                                playerBottomSheetState.expandSoft()
+                                            },
+                                            onDpadExpand = {
+                                                focusPlayPauseOnPlayerExpand = true
+                                                playerBottomSheetState.expandSoft()
+                                            },
+                                            onDismiss = {
+                                                playerConnection.stop()
+                                                playerBottomSheetState.dismiss()
+                                            },
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                            bottomSheetState = playerBottomSheetState,
+                                            cardFocusRequester = miniPlayerFocusRequester,
+                                        )
                                     }
                                 }
                             },
-                            onNavigateToAlbum = { albumId ->
-                                playerBottomSheetState.collapseSoft()
-                                navigator.navigate(Screen.Album(albumId))
-                            },
-                            onNavigateToArtist = { artistId ->
-                                playerBottomSheetState.collapseSoft()
-                                navigator.navigate(Screen.Artist(artistId))
-                            },
-                            onNavigateToListenTogether = {
-                                playerBottomSheetState.collapseSoft()
-                                navigator.navigate(Screen.ListenTogether)
-                            },
-                        )
-
-                        // BottomSheetMenu for lyrics overflow and other menus
-                        val menuState = remember { MenuState() }
-                        CompositionLocalProvider(LocalMenuState provides menuState) {
-                            BottomSheetMenu(state = menuState)
-                        }
-                    }
-                }
-
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerCollapsedBound + 16.dp).zIndex(100f),
-                )
-
-                if (!useNavigationRail) {
-                    BottomBar(
-                        navigator = navigator,
-                        navigationState = navigationState,
-                        playerBottomSheetState = playerBottomSheetState,
-                        navigationBarHeight = navigationBarHeight,
-                        navigationBarContentHeight = navigationBarContentHeight,
-                        onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-
-                if (sideMenuOpen || sideMenuProgress > 0.001f) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = sideMenuProgress }
-                                .background(Color.Black.copy(alpha = 0.5f * sideMenuProgress))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) { sideMenuOpen = false },
-                    )
-                }
-                AnimatedVisibility(
-                    visible = sideMenuOpen,
-                    enter = fadeIn(tween(1)),
-                    exit = fadeOut(tween(350)),
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                ) {
-                    CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
-                        SideMenu(
-                            progress = sideMenuProgress,
-                            isOpen = sideMenuOpen,
-                            onClose = { sideMenuOpen = false },
-                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                            onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
-                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                            onNavigateToHistory = { navigator.navigate(Screen.History) },
-                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                            onLogout = {
-                                coroutineScope.launch {
-                                    authManager.clearAllCredentials()
-                                    context.packageManager
-                                        .getLaunchIntentForPackage(context.packageName)
-                                        ?.apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                        }?.let(context::startActivitySafely)
-                                }
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .width(sideMenuWidth)
-                                    .graphicsLayer {
-                                        translationX = sideMenuDirection * menuWidthPx * (1f - sideMenuProgress)
-                                    },
-                        )
-                    }
-                }
-
-                if (showContinuePlaybackPrompt) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            Settings.shared.pendingContinuePlayback = false
-                            showContinuePlaybackPrompt = false
-                        },
-                        title = { Text(stringResource(R.string.continue_playback_title)) },
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.continue_playback_message,
-                                    currentSong?.title.orEmpty(),
-                                ),
+                        ) {
+                            PlayerScreen(
+                                bottomSheetState = playerBottomSheetState,
+                                requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
+                                onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
+                                onClose = {
+                                    playerBottomSheetState.collapseSoft()
+                                    if (isAndroidTv) {
+                                        coroutineScope.launch {
+                                            delay(250.milliseconds)
+                                            runCatching { miniPlayerFocusRequester.requestFocus() }
+                                        }
+                                    }
+                                },
+                                onNavigateToAlbum = { albumId ->
+                                    playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Album(albumId))
+                                },
+                                onNavigateToArtist = { artistId ->
+                                    playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Artist(artistId))
+                                },
+                                onNavigateToListenTogether = {
+                                    playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.ListenTogether)
+                                },
                             )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    Settings.shared.pendingContinuePlayback = false
-                                    showContinuePlaybackPrompt = false
-                                    if (!playerConnection.isPlaying.value) {
-                                        playerConnection.togglePlayPause()
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(R.string.yes))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    Settings.shared.pendingContinuePlayback = false
-                                    showContinuePlaybackPrompt = false
-                                },
-                            ) {
-                                Text(stringResource(R.string.no))
-                            }
-                        },
+                        }
+                    }
+
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerCollapsedBound + 16.dp).zIndex(100f),
                     )
+
+                    if (!useNavigationRail) {
+                        BottomBar(
+                            navigator = navigator,
+                            navigationState = navigationState,
+                            playerBottomSheetState = playerBottomSheetState,
+                            navigationBarHeight = navigationBarHeight,
+                            navigationBarContentHeight = navigationBarContentHeight,
+                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
+
+                    if (showContinuePlaybackPrompt) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                Settings.shared.pendingContinuePlayback = false
+                                showContinuePlaybackPrompt = false
+                            },
+                            title = { Text(stringResource(R.string.continue_playback_title)) },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.continue_playback_message,
+                                        currentSong?.title.orEmpty(),
+                                    ),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        Settings.shared.pendingContinuePlayback = false
+                                        showContinuePlaybackPrompt = false
+                                        if (!playerConnection.isPlaying.value) {
+                                            playerConnection.togglePlayPause()
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.yes))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        Settings.shared.pendingContinuePlayback = false
+                                        showContinuePlaybackPrompt = false
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.no))
+                                }
+                            },
+                        )
+                    }
+
+                    BottomSheetMenu(state = menuState)
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun TopBarProfileAvatar(
-    animatedVisibilityScope: AnimatedVisibilityScope,
     accountName: String,
     accountThumbnail: String,
     hasPendingUpdate: Boolean,
 ) {
     Box(modifier = Modifier.size(30.dp)) {
-        val sharedScope = LocalSharedTransitionScope.current
-        val avatarModifier =
-            if (sharedScope != null) {
-                with(sharedScope) {
-                    Modifier.sharedElement(
-                        sharedContentState = rememberSharedContentState(key = "profileAvatar"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        boundsTransform = { _, _ -> tween(durationMillis = 350) },
-                    )
-                }
-            } else {
-                Modifier
-            }
         Box(
             modifier =
-                avatarModifier
+                Modifier
                     .align(Alignment.Center)
                     .size(24.dp)
                     .clip(CircleShape)
@@ -1231,7 +1207,7 @@ private fun TopBarProfileAvatar(
                 AsyncImage(
                     url = accountThumbnail,
                     contentDescription = stringResource(R.string.profile),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
                 )
             } else {
                 Icon(
@@ -1308,327 +1284,185 @@ private fun GitHubRelease.changelogSnippet(): String {
             else -> 0
         }
     return lines
-        .drop(startIndex)
-        .map { line ->
-            line
-                .trimStart('#', ' ')
-                .replace(Regex("^[-*]\\s+"), "• ")
-                .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
-        }.take(5)
+        .subList(startIndex, lines.size)
+        .take(15)
         .joinToString("\n")
-        .take(420)
 }
 
-val navTabMetadata = emptyMap<String, Any>()
+val navTabMetadata: Map<String, Any> = mapOf("nav_tab" to true)
 
-private sealed interface IncomingDestination {
-    data object Home : IncomingDestination
+sealed class IncomingDestination {
+    object Home : IncomingDestination()
 
-    data object Library : IncomingDestination
+    object Library : IncomingDestination()
 
-    data object Updates : IncomingDestination
+    object Updates : IncomingDestination()
 
-    data object Login : IncomingDestination
+    object Login : IncomingDestination()
 
-    data object BackupRestore : IncomingDestination
+    object BackupRestore : IncomingDestination()
 
-    data object Player : IncomingDestination
+    object Player : IncomingDestination()
 
     data class Search(
-        val query: String? = null,
-    ) : IncomingDestination
+        val query: String?,
+    ) : IncomingDestination()
 
     data class PlaySearch(
         val query: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class Album(
         val id: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class Artist(
         val id: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class Playlist(
         val id: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class AutoPlaylist(
         val type: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class Browse(
         val id: String,
-        val params: String? = null,
-        val title: String? = null,
-    ) : IncomingDestination
+        val params: String?,
+        val title: String?,
+    ) : IncomingDestination()
 
     data class ListenTogether(
         val roomCode: String,
-    ) : IncomingDestination
+    ) : IncomingDestination()
 
     data class PlayVideo(
         val videoId: String,
-        val playlistId: String? = null,
-    ) : IncomingDestination
+        val playlistId: String?,
+    ) : IncomingDestination()
 }
 
-private fun Intent.toIncomingDestination(): IncomingDestination? {
-    when (action) {
-        MainActivity.ACTION_SEARCH -> {
-            return IncomingDestination.Search()
-        }
-
-        MainActivity.ACTION_LIBRARY -> {
-            return IncomingDestination.Library
-        }
-
-        MainActivity.ACTION_UPDATES -> {
-            return IncomingDestination.Updates
-        }
-
-        MainActivity.ACTION_LOGIN -> {
-            return IncomingDestination.Login
-        }
-
-        MainActivity.ACTION_BACKUP_RESTORE -> {
-            return IncomingDestination.BackupRestore
-        }
-
-        MusicService.ACTION_OPEN_PLAYER -> {
-            return IncomingDestination.Player
-        }
-
-        MainActivity.ACTION_OPEN_WIDGET_TARGET -> {
-            return widgetTargetDestination()
-        }
-
-        "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
-            getStringExtra(SearchManager.QUERY)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { return IncomingDestination.PlaySearch(it) }
-        }
+fun Intent.toIncomingDestination(): IncomingDestination? {
+    if (action == MainActivity.ACTION_OPEN_WIDGET_TARGET) {
+        return widgetTargetDestination()
     }
 
-    val rawText = getStringExtra(Intent.EXTRA_TEXT)?.firstUrlOrSelf()
-    if (action == Intent.ACTION_SEND && rawText != null && !rawText.looksLikeUrl()) {
-        return IncomingDestination.Search(rawText.trim())
-    }
-
-    val rawUri = data?.toString() ?: rawText ?: return null
-    val uri = rawUri.toUri()
-
-    if (uri.host.equals("metrolist.cc", ignoreCase = true) || uri.host.equals("listen", ignoreCase = true)) {
-        val listenCode =
-            uri.getQueryParameter("code")
-                ?: uri.getQueryParameter("room")
-                ?: uri.pathSegments.getOrNull(1)
-        val isListenLink = uri.pathSegments.firstOrNull() == "listen" || uri.host.equals("listen", ignoreCase = true)
-        if (!listenCode.isNullOrBlank() && isListenLink) {
-            return IncomingDestination.ListenTogether(listenCode.sanitizeRoomCode())
-        }
-    }
-
-    val vndVideoId =
-        uri
-            .takeIf { it.scheme?.startsWith("vnd.youtube", ignoreCase = true) == true }
-            ?.schemeSpecificPart
-            ?.trimStart('/', ':')
-            ?.takeIf { it.length == 11 }
-    if (vndVideoId != null) {
-        return IncomingDestination.PlayVideo(vndVideoId)
-    }
-
-    when (val parsed = YouTubeUrlParser.parse(rawUri)) {
-        is YouTubeUrlParser.ParsedUrl.Video -> {
-            return IncomingDestination.PlayVideo(parsed.id, uri.getQueryParameter("list"))
-        }
-
-        is YouTubeUrlParser.ParsedUrl.Playlist -> {
-            return IncomingDestination.Playlist(parsed.id)
-        }
-
-        is YouTubeUrlParser.ParsedUrl.Album -> {
-            return if (parsed.id.isAlbumLikeId()) {
-                IncomingDestination.Album(parsed.id)
-            } else {
-                IncomingDestination.Playlist(parsed.id)
+    if (action == Intent.ACTION_VIEW) {
+        val rawUri = dataString ?: return null
+        when (val parsed = YouTubeUrlParser.parse(rawUri)) {
+            is YouTubeUrlParser.ParsedUrl.Video -> {
+                return IncomingDestination.PlayVideo(parsed.id, null)
             }
-        }
 
-        is YouTubeUrlParser.ParsedUrl.Artist -> {
-            return if (parsed.id.startsWith("MPRE")) {
-                IncomingDestination.Album(parsed.id)
-            } else {
-                IncomingDestination.Artist(parsed.id)
+            is YouTubeUrlParser.ParsedUrl.Playlist -> {
+                return IncomingDestination.Playlist(parsed.id)
             }
-        }
 
-        null -> {}
-    }
-
-    return when (uri.pathSegments.firstOrNull()) {
-        "watch", "v", "embed" -> {
-            uri.getQueryParameter("v")?.let { IncomingDestination.PlayVideo(it, uri.getQueryParameter("list")) }
-        }
-
-        "playlist" -> {
-            uri.getQueryParameter("list")?.let { playlistId ->
-                if (playlistId.isAlbumLikeId()) IncomingDestination.Album(playlistId) else IncomingDestination.Playlist(playlistId)
+            is YouTubeUrlParser.ParsedUrl.Album -> {
+                return IncomingDestination.Album(parsed.id)
             }
-        }
 
-        "browse" -> {
-            uri.lastPathSegment?.let { browseId ->
-                if (browseId.startsWith("MPRE")) IncomingDestination.Album(browseId) else IncomingDestination.Browse(browseId)
+            is YouTubeUrlParser.ParsedUrl.Artist -> {
+                return IncomingDestination.Artist(parsed.id)
             }
-        }
 
-        "channel", "c", "user" -> {
-            uri.lastPathSegment?.let { IncomingDestination.Artist(it) }
-        }
-
-        "search" -> {
-            uri.getQueryParameter("q")?.let { IncomingDestination.Search(it) }
-        }
-
-        else -> {
-            if (uri.host.equals("youtu.be", ignoreCase = true)) {
-                uri.pathSegments.firstOrNull()?.let { IncomingDestination.PlayVideo(it, uri.getQueryParameter("list")) }
-            } else {
-                null
+            null -> {
+                if (rawUri.startsWith("metrolist://listen-together/")) {
+                    return IncomingDestination.ListenTogether(rawUri.removePrefix("metrolist://listen-together/").sanitizeRoomCode())
+                }
             }
         }
     }
-}
 
-private fun Intent.widgetTargetDestination(): IncomingDestination? {
-    val targetType = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE)
-    val targetId = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_ID)?.takeIf { it.isNotBlank() }
-    return when (targetType) {
-        "local", "online" -> targetId?.let { IncomingDestination.Playlist(it) }
-        "liked" -> IncomingDestination.AutoPlaylist("liked")
-        "downloaded" -> IncomingDestination.AutoPlaylist("downloaded")
-        "top" -> IncomingDestination.AutoPlaylist("top50")
+    return when (action) {
+        MainActivity.ACTION_SEARCH -> IncomingDestination.Search(null)
+        MainActivity.ACTION_LIBRARY -> IncomingDestination.Library
+        MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
+        MainActivity.ACTION_LOGIN -> IncomingDestination.Login
+        MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
         else -> null
     }
 }
 
-private fun String.firstUrlOrSelf(): String =
-    Regex("""(https?://\S+|youtu\.be/\S+|music\.youtube\.com/\S+|youtube\.com/\S+)""")
-        .find(this)
-        ?.value
-        ?.trimEnd(')', ']', '.', ',', ';')
-        ?: this
-
-private fun String.looksLikeUrl(): Boolean =
-    startsWith("http://", ignoreCase = true) ||
-        startsWith("https://", ignoreCase = true) ||
-        startsWith("youtu.be/", ignoreCase = true) ||
-        startsWith("youtube.com/", ignoreCase = true) ||
-        startsWith("music.youtube.com/", ignoreCase = true)
-
-private fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.take(8).uppercase()
-
-private fun String.isAlbumLikeId(): Boolean = startsWith("OLAK5uy_") || startsWith("MPRE")
-
-private fun resolveAndPersistStartupScreen(): Screen {
-    val normalized =
-        normalizeDefaultOpenTab(
-            current = Settings.shared.defaultOpenTab,
-            showHome = Settings.shared.showBottomNavHome,
-            showSearch = Settings.shared.showBottomNavSearch,
-            showLibrary = Settings.shared.showBottomNavLibrary,
-        )
-    Settings.shared.defaultOpenTab = normalized
-    return when (normalized) {
-        "HOME" -> Screen.Home
-        "SEARCH" -> Screen.Search
-        "MYSTERIOUS" -> Screen.EasterEgg
-        else -> Screen.Library
+fun Intent.widgetTargetDestination(): IncomingDestination? {
+    val id = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_ID) ?: return null
+    return when (getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE)) {
+        "ALBUM" -> IncomingDestination.Album(id)
+        "ARTIST" -> IncomingDestination.Artist(id)
+        "PLAYLIST" -> IncomingDestination.Playlist(id)
+        "AUTO_PLAYLIST" -> IncomingDestination.AutoPlaylist(id)
+        "SONG" -> IncomingDestination.PlayVideo(id, null)
+        else -> null
     }
 }
 
-private fun NavKey.isVisibleNavigationScreen(): Boolean =
+fun String.firstUrlOrSelf(): String {
+    val startIndex = indexOf("http")
+    if (startIndex == -1) return this
+    val endIndex = indexOfAny(charArrayOf(' ', '\n', '\t'), startIndex)
+    return if (endIndex == -1) substring(startIndex) else substring(startIndex, endIndex)
+}
+
+fun String.looksLikeUrl(): Boolean =
+    startsWith("http://", ignoreCase = true) ||
+        startsWith("https://", ignoreCase = true) ||
+        contains("youtube.com", ignoreCase = true) ||
+        contains("youtu.be", ignoreCase = true)
+
+fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(6)
+
+fun String.isAlbumLikeId(): Boolean = startsValue("MPREb_") || startsValue("FEmusic_library_privately_owned_release_detail") || length >= 20
+
+private fun String.startsValue(prefix: String): Boolean = startsWith(prefix)
+
+fun resolveAndPersistStartupScreen(): Screen {
+    val default =
+        when (Settings.shared.defaultOpenTab) {
+            "HOME" -> Screen.Home
+            "SEARCH" -> Screen.Search
+            "LIBRARY" -> Screen.Library
+            else -> Screen.Home
+        }
+    Settings.shared.isExpanded = false
+    return default
+}
+
+fun NavKey.isVisibleNavigationScreen(): Boolean =
     when (this) {
-        Screen.Home -> {
-            Settings.shared.showBottomNavHome
-        }
-
-        Screen.Search -> {
-            Settings.shared.showBottomNavSearch
-        }
-
-        Screen.Library -> {
-            Settings.shared.showBottomNavLibrary
-        }
-
-        Screen.EasterEgg -> {
-            !Settings.shared.showBottomNavHome &&
-                !Settings.shared.showBottomNavSearch &&
-                !Settings.shared.showBottomNavLibrary
-        }
-
-        else -> {
-            false
-        }
+        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg, Screen.Account -> true
+        else -> false
     }
 
 fun getEntryProvider(
     navigator: Navigator,
     authManager: AuthManager,
     context: Context,
-    coroutineScope: CoroutineScope,
-    pendingSearchQuery: String? = null,
+    scope: CoroutineScope,
+    pendingSearchQuery: String?,
     libraryViewModel: LibraryViewModel,
-): (NavKey) -> (NavEntry<NavKey>) =
+    topAppBarScrollBehavior: TopAppBarScrollBehavior,
+): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 libraryViewModel = libraryViewModel,
-                onNavigateToAlbum = { albumId ->
-                    navigator.navigate(Screen.Album(albumId))
-                },
-                onNavigateToArtist = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
-                },
-                onNavigateToPodcast = { podcastId ->
-                    navigator.navigate(Screen.Podcast(podcastId))
-                },
-                onNavigateToRecognition = {
-                    navigator.navigate(Screen.Recognition)
-                },
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onNavigateToRecognition = { navigator.navigate(Screen.Recognition) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
-                onNavigateToHomeSection = { key, title ->
-                    navigator.navigate(Screen.HomeSection(key, title))
-                },
+                onNavigateToHomeSection = { key, title -> navigator.navigate(Screen.HomeSection(key, title)) },
             )
         }
 
         entry<Screen.EasterEgg>(metadata = navTabMetadata) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "  /\\_/\\\n ( o.o )\n  > ^ <",
-                        style = MaterialTheme.typography.displaySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(
-                        text = stringResource(R.string.mysterious_fourth_tab_description),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.mysterious_fourth_tab_description))
             }
         }
 
@@ -1637,18 +1471,10 @@ fun getEntryProvider(
                 sectionKey = section.key,
                 title = section.title,
                 onBackClick = { navigator.goBack() },
-                onNavigateToAlbum = { albumId ->
-                    navigator.navigate(Screen.Album(albumId))
-                },
-                onNavigateToArtist = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
-                },
-                onNavigateToPodcast = { podcastId ->
-                    navigator.navigate(Screen.Podcast(podcastId))
-                },
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -1661,18 +1487,10 @@ fun getEntryProvider(
                 params = browse.params,
                 title = browse.title,
                 onBackClick = { navigator.goBack() },
-                onNavigateToAlbum = { albumId ->
-                    navigator.navigate(Screen.Album(albumId))
-                },
-                onNavigateToArtist = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
-                },
-                onNavigateToPodcast = { podcastId ->
-                    navigator.navigate(Screen.Podcast(podcastId))
-                },
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -1682,20 +1500,16 @@ fun getEntryProvider(
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
                 viewModel = libraryViewModel,
-                onNavigateToAlbum = { albumId ->
-                    navigator.navigate(Screen.Album(albumId))
-                },
-                onNavigateToArtist = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
-                },
+                topAppBarScrollBehavior = topAppBarScrollBehavior,
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToAutoPlaylist = { type ->
+                    // Keep auto playlists opened from Library on the Library stack,
+                    // so system/back navigation returns to the podcast library.
+                    navigator.navigate(Screen.Library)
                     navigator.navigate(Screen.AutoPlaylist(type))
-                },
-                onNavigateToPodcast = { podcastId ->
-                    navigator.navigate(Screen.Podcast(podcastId))
                 },
             )
         }
@@ -1754,7 +1568,7 @@ fun getEntryProvider(
                         hideToken = stringResource(R.string.token_login_hide_token),
                         tokenLabel = stringResource(R.string.token_login_token_label),
                         tokenPlaceholder = stringResource(R.string.token_login_token_placeholder),
-                        signIn = stringResource(R.string.token_login_sign_in),
+                        signIn = stringResource(R.string.account_sign_in),
                         saveChanges = stringResource(R.string.save_changes),
                     ),
                 onNavigateBack = { navigator.goBack() },
@@ -1767,12 +1581,8 @@ fun getEntryProvider(
                 albumId = album.id,
                 initialGallery = album.gallery,
                 onBackClick = { navigator.goBack() },
-                onArtistClick = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onAlbumClick = { newAlbumId ->
-                    navigator.navigate(Screen.Album(newAlbumId))
-                },
+                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },
             )
         }
 
@@ -1791,12 +1601,8 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId, galleryEnabled = true))
                 },
-                onNavigateToArtist = { artistId ->
-                    navigator.navigate(Screen.Artist(artistId))
-                },
-                onNavigateToPodcast = { podcastId ->
-                    navigator.navigate(Screen.Podcast(podcastId))
-                },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -1825,9 +1631,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.Discord>(metadata = navTabMetadata) {
-            DiscordSettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-            )
+            DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
@@ -1932,7 +1736,6 @@ fun getEntryProvider(
             AndroidAutoScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        // Settings sub-screens
         entry<Screen.Settings>(metadata = navTabMetadata) {
             SettingsScreen(
                 onNavigateBack = {
@@ -1982,23 +1785,13 @@ fun getEntryProvider(
             AccountPanel(
                 isLoggedIn = isLoggedIn,
                 onDismiss = { navigator.goBack() },
-                onNavigateToLogin = {
-                    navigator.navigate(Screen.Login)
-                },
-                onNavigateToTokenLogin = {
-                    navigator.navigate(Screen.TokenLogin)
-                },
-                onNavigateToSwitchChannel = {
-                    navigator.navigate(Screen.SwitchChannel)
-                },
-                onNavigateToSettings = {
-                    navigator.navigate(Screen.Settings)
-                },
-                onNavigateToIntegrations = {
-                    navigator.navigate(Screen.Integrations)
-                },
+                onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
+                onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                 onLogout = {
-                    coroutineScope.launch {
+                    scope.launch {
                         authManager.clearAllCredentials()
                         context.packageManager
                             .getLaunchIntentForPackage(context.packageName)
@@ -2036,13 +1829,17 @@ fun getEntryProvider(
         }
 
         entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
-            PlayerSettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-            )
+            PlayerSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Devtools>(metadata = navTabMetadata) {
-            DevtoolsSettingsScreen(onNavigateBack = { navigator.goBack() })
+            DevtoolsSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToPlaybackBenchmark = { navigator.navigate(Screen.PlaybackBenchmark) },
+            )
+        }
+        entry<Screen.PlaybackBenchmark>(metadata = navTabMetadata) {
+            PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Privacy>(metadata = navTabMetadata) {
@@ -2092,8 +1889,7 @@ fun getEntryProvider(
         }
     }
 
-internal fun String.isLikedMusicPlaylistId(): Boolean =
-    equals("liked", ignoreCase = true) ||
-        equals("LM", ignoreCase = true) ||
-        equals("VLLM", ignoreCase = true) ||
-        startsWith("LM:", ignoreCase = true)
+fun String.isLikedMusicPlaylistId(): Boolean =
+    this == "LM" ||
+        this == "VLLM" ||
+        startsWith("LM:")

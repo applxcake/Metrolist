@@ -667,7 +667,7 @@ object LyricsRomanizer {
             for (char in text) append(map[char] ?: char)
         }.replace(Regex("\\s+([,.!?;:])"), "$1")
 
-    internal fun romanizeKana(text: String): String {
+    fun romanizeKana(text: String): String {
         val normalized =
             text
                 .map { char ->

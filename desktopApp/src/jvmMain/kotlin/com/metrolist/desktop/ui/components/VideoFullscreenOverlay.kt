@@ -13,7 +13,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -39,7 +38,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -98,6 +96,7 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
     val visible = UiState.showVideoFullscreen && PlayerState.currentTrack != null
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     AnimatedVisibility(
         visible = visible,
@@ -117,6 +116,8 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                     onQueueClick = { showQueue = !showQueue },
                     showLyrics = showLyrics,
                     onLyricsClick = { showLyrics = !showLyrics },
+                    subtitleOffset = subtitleOffset,
+                    onSubtitleOffsetChange = { subtitleOffset = it },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
 
@@ -307,6 +308,8 @@ private fun VideoPlayerArea(
     onQueueClick: () -> Unit,
     showLyrics: Boolean,
     onLyricsClick: () -> Unit,
+    subtitleOffset: IntOffset,
+    onSubtitleOffsetChange: (IntOffset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isControlsVisible by remember { mutableStateOf(true) }
@@ -378,54 +381,51 @@ private fun VideoPlayerArea(
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val frame = PlayerState.videoFrame
-            when {
-                frame != null -> {
-                    Canvas(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .clickable {
-                                    resetInactivity()
-                                    PlayerState.togglePlay()
-                                },
-                    ) {
-                        val srcW = frame.width.toFloat()
-                        val srcH = frame.height.toFloat()
-                        if (srcW > 0f && srcH > 0f) {
-                            val scale = minOf(size.width / srcW, size.height / srcH)
-                            val dstW = (srcW * scale).roundToInt()
-                            val dstH = (srcH * scale).roundToInt()
-                            val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                            val offsetY = ((size.height - dstH) / 2f).roundToInt()
+            if (frame != null) {
+                Canvas(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clickable {
+                                resetInactivity()
+                                PlayerState.togglePlay()
+                            },
+                ) {
+                    val srcW = frame.width.toFloat()
+                    val srcH = frame.height.toFloat()
+                    if (srcW > 0f && srcH > 0f) {
+                        val scale = minOf(size.width / srcW, size.height / srcH)
+                        val dstW = (srcW * scale).roundToInt()
+                        val dstH = (srcH * scale).roundToInt()
+                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
 
-                            drawImage(
-                                image = frame,
-                                dstOffset = IntOffset(offsetX, offsetY),
-                                dstSize = IntSize(dstW, dstH),
-                            )
-                        }
+                        drawImage(
+                            image = frame,
+                            dstOffset = IntOffset(offsetX, offsetY),
+                            dstSize = IntSize(dstW, dstH),
+                        )
                     }
-                }
-
-                PlayerState.isVideoResolving -> {
-                    CircularProgressIndicator(color = Color.White)
-                }
-
-                else -> {
-                    AsyncImage(
-                        url = PlayerState.currentTrack?.previewThumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
             }
 
-            // Play controls over the video, visible on mouse move / interaction
-            OverlayPlayControls(
-                isVisible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar,
-                onUserInteract = resetInactivity,
-            )
+            if (PlayerState.isVideoResolving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = Color.White,
+                    strokeWidth = 4.dp,
+                )
+            }
+
+            // Subtitle Overlay
+            if (PlayerState.isSubtitleActive && !showLyrics) {
+                val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+                SubtitleOverlay(
+                    currentPosition = currentPosition,
+                    offset = subtitleOffset,
+                    onOffsetChange = onSubtitleOffsetChange,
+                )
+            }
         }
 
         // Top-left Close button overlay
@@ -477,42 +477,6 @@ private fun VideoPlayerArea(
 }
 
 @Composable
-private fun OverlayPlayControls(
-    isVisible: Boolean,
-    onUserInteract: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(200)),
-    ) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-            PlayerPrimaryControls(
-                isPlaying = PlayerState.isPlaying,
-                playText = "Play",
-                pauseText = "Pause",
-                onSkipPrevious = {
-                    onUserInteract()
-                    PlayerState.skipPrevious()
-                },
-                onTogglePlay = {
-                    onUserInteract()
-                    PlayerState.togglePlay()
-                },
-                onSkipNext = {
-                    onUserInteract()
-                    PlayerState.skipNext()
-                },
-                modifier = Modifier.widthIn(max = 280.dp),
-                buttonHeight = 64.dp,
-                showLabels = false,
-                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-            )
-        }
-    }
-}
-
-@Composable
 private fun FullscreenVideoControls(
     colorScheme: androidx.compose.material3.ColorScheme,
     showQueue: Boolean,
@@ -557,7 +521,7 @@ private fun FullscreenVideoControls(
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.9f),
                 )
-                Slider(
+                PlayerSlider(
                     value = currentProgress,
                     onValueChange = {
                         isDragging = true
@@ -571,6 +535,9 @@ private fun FullscreenVideoControls(
                         PlayerState.seekTo(dragProgress)
                         onUserInteract()
                     },
+                    style = Settings.shared.sliderStyle,
+                    isPlaying = PlayerState.isPlaying,
+                    color = colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -666,8 +633,33 @@ private fun FullscreenVideoControls(
                     }
                 }
 
-                // Center: Empty (controls are over the video)
-                Spacer(modifier = Modifier.weight(1f))
+                // Center: Primary Controls
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayerPrimaryControls(
+                        isPlaying = PlayerState.isPlaying,
+                        playText = "Play",
+                        pauseText = "Pause",
+                        onSkipPrevious = {
+                            onUserInteract()
+                            PlayerState.skipPrevious()
+                        },
+                        onTogglePlay = {
+                            onUserInteract()
+                            PlayerState.togglePlay()
+                        },
+                        onSkipNext = {
+                            onUserInteract()
+                            PlayerState.skipNext()
+                        },
+                        modifier = Modifier.widthIn(max = 200.dp),
+                        buttonHeight = 48.dp,
+                        showLabels = false,
+                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                    )
+                }
 
                 // Right: Actions
                 Row(
@@ -718,6 +710,11 @@ private fun FullscreenVideoControls(
                         sleepTimerContentDescription = null,
                         onVideoClick = null,
                         isVideoActive = true,
+                        onSubtitleClick = {
+                            onUserInteract()
+                            PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+                        },
+                        isSubtitleActive = PlayerState.isSubtitleActive,
                     )
                 }
             }

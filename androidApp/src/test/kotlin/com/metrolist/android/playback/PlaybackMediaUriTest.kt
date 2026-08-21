@@ -9,6 +9,13 @@ import org.junit.Test
 
 class PlaybackMediaUriTest {
     @Test
+    fun resolvedResourceUriIsNotAQueuePlaceholder() {
+        assertFalse(isUnresolvedPlaybackUri("metrolist://resource/resource-1"))
+        assertTrue(isUnresolvedPlaybackUri("metrolist://song-id/1"))
+        assertFalse(isUnresolvedPlaybackUri("https://example.com/audio"))
+    }
+
+    @Test
     fun boundResourcesHaveDistinctMediaSourceIdentities() {
         val first = playbackMediaUri("resource-1", hasVideo = true, videoItag = 160)
         val second = playbackMediaUri("resource-2", hasVideo = true, videoItag = 160)

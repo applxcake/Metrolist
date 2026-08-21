@@ -3,14 +3,62 @@ package com.metrolist.shared.playback.ffmpeg
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.delay
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.measureTime
 
 class LiveHttpRangeInputStreamTest {
+    @Test
+    fun stalledInitialRangeRequestIsBounded() {
+        val client =
+            HttpClient(
+                MockEngine {
+                    delay(250L)
+                    respond(
+                        content = ByteArray(8),
+                        status = HttpStatusCode.PartialContent,
+                    )
+                },
+            ) {
+                install(HttpTimeout)
+            }
+        try {
+            val input =
+                HttpRangeInputStream(
+                    httpClient = client,
+                    url = "https://rr1.googlevideo.com/videoplayback",
+                    requestHeaders = emptyMap(),
+                    mediaSize = 8L,
+                    startupRequestTimeoutMs = 25L,
+                )
+            try {
+                val elapsed =
+                    measureTime {
+                        assertFailsWith<IOException> {
+                            input.read()
+                        }
+                    }
+
+                assertTrue(elapsed.inWholeMilliseconds < 2_000L)
+                assertNotNull(input.streamFailure)
+            } finally {
+                input.close()
+            }
+        } finally {
+            client.close()
+        }
+    }
+
     @Test
     fun readsAndSeeksThroughBoundedHttpRanges() {
         val source = ByteArray(32) { it.toByte() }
@@ -33,7 +81,7 @@ class LiveHttpRangeInputStreamTest {
                 },
             )
         try {
-            LiveHttpRangeInputStream(
+            HttpRangeInputStream(
                 httpClient = client,
                 url = "https://rr1.googlevideo.com/videoplayback",
                 requestHeaders = mapOf(HttpHeaders.UserAgent to "test"),

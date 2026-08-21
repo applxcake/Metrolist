@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET_DEFAULT = ROOT / "androidApp/src/main/res/values/strings.xml"
+TARGET_DEFAULT = ROOT / "shared/src/commonMain/composeResources/values/strings.xml"
 TARGET_RESOURCES = TARGET_DEFAULT.parent.parent
 ATTRIBUTION = ROOT / "TRANSLATION_ATTRIBUTION.md"
 GENERATED_MARKER = "Imported from the official Metrolist Android translations."
@@ -42,6 +42,15 @@ RENAMED_RESOURCES = {
     "player_and_audio": "player_settings_title",
     "privacy": "privacy_settings_title",
     "backup_restore": "backup_restore_title",
+    "about_artist": "about",
+    "discord_details": "details",
+    "discord_status_connected": "listen_together_connected",
+    "filter_albums": "albums",
+    "filter_artists": "artists",
+    "filter_liked": "liked",
+    "listen_together_connecting": "scrobble_connecting",
+    "offline": "filter_downloaded",
+    "sort_by_artist": "artist",
 }
 
 
@@ -87,6 +96,22 @@ def source_revision(source_root: Path) -> str:
         return "unknown revision"
 
 
+def target_values_directory(source_directory: str) -> str:
+    if not source_directory.startswith("values-b+"):
+        return source_directory
+    qualifiers = source_directory.removeprefix("values-b+").split("+")
+    language = qualifiers[0]
+    region = next(
+        (
+            qualifier
+            for qualifier in qualifiers[1:]
+            if len(qualifier) == 2 and qualifier.isupper()
+        ),
+        None,
+    )
+    return f"values-{language}" + (f"-r{region}" if region else "")
+
+
 def compatible_direct_resources(
     source: dict[str, ElementTree.Element],
     target: dict[str, ElementTree.Element],
@@ -122,7 +147,8 @@ def render_locale(
     target_root: ElementTree.Element,
     compatible_direct: set[str],
     revision: str,
-) -> tuple[str, int]:
+    existing_resources: dict[str, ElementTree.Element],
+) -> tuple[str, int, int]:
     translated_by_target: dict[str, ElementTree.Element] = {}
     for name in compatible_direct:
         if name in locale_resources:
@@ -134,9 +160,12 @@ def render_locale(
     output_root = ElementTree.Element("resources")
     for target_element in target_root:
         name = target_element.attrib.get("name")
-        if name not in translated_by_target:
+        translated = translated_by_target.get(name)
+        if translated is None:
+            translated = existing_resources.get(name)
+        if translated is None:
             continue
-        translated = copy.deepcopy(translated_by_target[name])
+        translated = copy.deepcopy(translated)
         translated.attrib["name"] = name
         output_root.append(translated)
 
@@ -152,7 +181,7 @@ def render_locale(
         f"<!-- Source revision: {revision} -->\n"
         "<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->\n"
     )
-    return header + body + "\n", len(output_root)
+    return header + body + "\n", len(translated_by_target), len(output_root)
 
 
 def main() -> int:
@@ -188,20 +217,32 @@ def main() -> int:
         )
 
     expected_paths: set[Path] = set()
+    source_by_target: dict[Path, Path] = {}
     imported_resources = 0
     for source_path in sorted(source_resources_root.glob("values-*/strings.xml")):
         _, locale_resources = resource_map(source_path)
-        rendered, count = render_locale(
+        target_path = TARGET_RESOURCES / target_values_directory(source_path.parent.name) / "strings.xml"
+        existing_resources = resource_map(target_path)[1] if target_path.is_file() else {}
+        rendered, imported_count, total_count = render_locale(
             locale_resources,
             target_root,
             compatible_direct,
             revision,
+            existing_resources,
         )
-        if count == 0:
+        previous_source = source_by_target.get(target_path)
+        if imported_count == 0 and previous_source is not None:
             continue
-        target_path = TARGET_RESOURCES / source_path.parent.name / "strings.xml"
+        if total_count == 0:
+            continue
+        if previous_source is not None:
+            parser.error(
+                f"locale directories {previous_source.parent.name} and "
+                f"{source_path.parent.name} both map to {target_path.parent.name}"
+            )
+        source_by_target[target_path] = source_path
         expected_paths.add(target_path)
-        imported_resources += count
+        imported_resources += imported_count
         if args.check:
             if not target_path.is_file() or target_path.read_text(encoding="utf-8") != rendered:
                 print(f"Out of date: {target_path.relative_to(ROOT)}")

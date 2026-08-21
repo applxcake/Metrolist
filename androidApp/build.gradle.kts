@@ -83,10 +83,20 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
+
+            ndk {
+                abiFilters.clear()
+                abiFilters.add("arm64-v8a")
+            }
         }
         debug {
             // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
+
+            ndk {
+                abiFilters.clear()
+                abiFilters.add("arm64-v8a")
+            }
         }
     }
 
@@ -101,6 +111,12 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        getByName("main").res.directories.add(rootProject.file("shared/src/commonMain/composeResources").absolutePath)
+    }
+
+    dynamicFeatures += ":romanizer"
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -109,6 +125,26 @@ android {
             excludes += "META-INF/CONTRIBUTORS.md"
             excludes += "META-INF/LICENSE.md"
             excludes += "META-INF/*kuromoji*"
+            excludes += "lib/**"
+        }
+
+        jniLibs {
+            excludes += "**/libavdevice.so"
+            excludes += "**/libavfilter.so"
+            excludes += "**/libswscale.so"
+            excludes += "**/libpostproc.so"
+
+            excludes += "**/libjniavdevice.so"
+            excludes += "**/libjniavfilter.so"
+            excludes += "**/libjniswscale.so"
+            excludes += "**/libjnipostproc.so"
+
+            excludes += "**/lib/arm64-v8a/ffmpeg"
+            excludes += "**/lib/arm64-v8a/ffprobe"
+            excludes += "**/lib/x86_64/ffmpeg"
+            excludes += "**/lib/x86_64/ffprobe"
+
+            useLegacyPackaging = true
         }
     }
 
@@ -132,8 +168,7 @@ dependencies {
     implementation(libs.koin.androidx.compose)
 
     // Media Playback
-    implementation(libs.media3.exoplayer)
-    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.common)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource)
     implementation(libs.media3.ui)
@@ -151,9 +186,9 @@ dependencies {
     implementation(libs.sqlite.bundled)
 
     // UI Utilities
-    implementation(libs.shimmer)
     implementation(libs.palette)
     implementation(libs.materialKolor)
+    implementation(libs.shimmer)
     implementation(libs.compose.reorderable)
 
     implementation(libs.timber)
@@ -171,6 +206,7 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
+    implementation("com.google.android.play:feature-delivery-ktx:2.1.0")
 
     releaseImplementation(libs.sentry.android.ndk)
 

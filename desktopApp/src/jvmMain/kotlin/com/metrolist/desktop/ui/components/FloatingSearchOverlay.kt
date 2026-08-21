@@ -113,6 +113,7 @@ fun FloatingSearchOverlay(
     // Trigger entrance animation and focus
     LaunchedEffect(Unit) {
         isVisible = true
+        SearchState.refreshSearchHistory()
     }
 
     // Handle dismissal and focus with animation
@@ -135,7 +136,6 @@ fun FloatingSearchOverlay(
             val (finalQuery, _) = querySuggestions[selectedIndex]
             if (finalQuery.isNotBlank()) {
                 if (PlayerState.isExpanded) PlayerState.exitFullscreen()
-                SearchState.addSearchQuery(finalQuery)
                 SearchState.search(finalQuery)
                 animateDismiss()
             }
@@ -179,7 +179,6 @@ fun FloatingSearchOverlay(
         } else {
             if (query.isNotBlank()) {
                 if (PlayerState.isExpanded) PlayerState.exitFullscreen()
-                SearchState.addSearchQuery(query)
                 SearchState.search(query)
                 animateDismiss()
             }
@@ -358,7 +357,7 @@ fun FloatingSearchOverlay(
 
                     // Results / History Section
                     if (querySuggestions.isNotEmpty() ||
-                        presentation == SearchPresentation.SUGGESTIONS && recommendedItems.isNotEmpty()
+                        (presentation == SearchPresentation.SUGGESTIONS && recommendedItems.isNotEmpty())
                     ) {
                         HorizontalDivider(
                             modifier = Modifier.fillMaxWidth(),
@@ -391,7 +390,6 @@ fun FloatingSearchOverlay(
                                                 role = Role.RadioButton
                                             }.clickable {
                                                 if (PlayerState.isExpanded) PlayerState.exitFullscreen()
-                                                SearchState.addSearchQuery(entry)
                                                 SearchState.search(entry)
                                                 animateDismiss()
                                             }.padding(horizontal = 12.dp, vertical = 8.dp),

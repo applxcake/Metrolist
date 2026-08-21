@@ -1,6 +1,5 @@
 package com.metrolist.android
 
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -34,6 +33,3 @@ val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false 
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope: ProvidableCompositionLocal<SharedTransitionScope?> = compositionLocalOf { null }
-
-/** AnimatedVisibilityScope for the side menu (visible while the side menu is open). */
-val LocalSideMenuVisibilityScope: ProvidableCompositionLocal<AnimatedVisibilityScope?> = compositionLocalOf { null }

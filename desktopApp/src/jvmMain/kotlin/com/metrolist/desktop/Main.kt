@@ -76,13 +76,6 @@ import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.di.composeStateModule
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.action_log_in
-import com.metrolist.desktop.generated.resources.action_not_now
-import com.metrolist.desktop.generated.resources.action_ok
-import com.metrolist.desktop.generated.resources.playback_error
-import com.metrolist.desktop.generated.resources.youtube_signed_out_message
-import com.metrolist.desktop.generated.resources.youtube_signed_out_title
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
@@ -128,6 +121,13 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_login
+import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.generated.resources.playback_error
+import com.metrolist.shared.generated.resources.youtube_session_expired_message
+import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
@@ -310,10 +310,10 @@ fun WindowScope.App(
             if (YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
-                    title = { Text(stringResource(Res.string.youtube_signed_out_title)) },
+                    title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
                     text = {
                         Text(
-                            stringResource(Res.string.youtube_signed_out_message),
+                            stringResource(Res.string.youtube_session_expired_message),
                         )
                     },
                     confirmButton = {
@@ -324,7 +324,7 @@ fun WindowScope.App(
                                 UiState.showSwitchChannel = false
                             },
                         ) {
-                            Text(stringResource(Res.string.action_log_in))
+                            Text(stringResource(Res.string.action_login))
                         }
                     },
                     dismissButton = {
@@ -341,7 +341,7 @@ fun WindowScope.App(
                     text = { Text(PlayerState.playerErrorMessage) },
                     confirmButton = {
                         TextButton(onClick = { PlayerState.showPlayerError = false }) {
-                            Text(stringResource(Res.string.action_ok))
+                            Text(stringResource(Res.string.ok))
                         }
                     },
                 )
@@ -903,6 +903,9 @@ fun main() {
                     }
                 window.addWindowStateListener(windowStateListener)
 
+                var preFullscreenSize: java.awt.Dimension? = null
+                var preFullscreenLocation: java.awt.Point? = null
+
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentResized(e: java.awt.event.ComponentEvent?) {
@@ -910,25 +913,35 @@ fun main() {
                                 // componentResized fires after the window has settled, so
                                 // windowState.placement is reliable here.
                                 val isFs = windowState.placement == WindowPlacement.Fullscreen
+                                if (!isFs) {
+                                    // Save the user's manual window size and position while floating
+                                    preFullscreenSize = window.size
+                                    preFullscreenLocation = window.location
+                                }
                                 UiState.isNativeFullscreen = isFs
                             }
                         }
 
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                            if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
-                                !UiState.isMaximized
-                            ) {
-                                try {
-                                    val config = window.graphicsConfiguration ?: return
-                                    val insets =
-                                        java.awt.Toolkit
-                                            .getDefaultToolkit()
-                                            .getScreenInsets(config)
-                                    val minTopY = insets.top
-                                    if (window.y < minTopY) {
-                                        window.setLocation(window.x, minTopY)
+                            if (OsUtil.isMac) {
+                                if (windowState.placement != WindowPlacement.Fullscreen) {
+                                    preFullscreenLocation = window.location
+                                }
+                                if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
+                                    !UiState.isMaximized
+                                ) {
+                                    try {
+                                        val config = window.graphicsConfiguration ?: return
+                                        val insets =
+                                            java.awt.Toolkit
+                                                .getDefaultToolkit()
+                                                .getScreenInsets(config)
+                                        val minTopY = insets.top
+                                        if (window.y < minTopY) {
+                                            window.setLocation(window.x, minTopY)
+                                        }
+                                    } catch (_: Exception) {
                                     }
-                                } catch (_: Exception) {
                                 }
                             }
                         }

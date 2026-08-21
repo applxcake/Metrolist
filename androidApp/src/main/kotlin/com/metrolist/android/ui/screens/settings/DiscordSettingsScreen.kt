@@ -352,7 +352,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
     val statusText =
         when {
-            connectionStatus == DiscordRpcManager.Status.Connected -> stringResource(R.string.discord_status_connected)
+            connectionStatus == DiscordRpcManager.Status.Connected -> stringResource(R.string.listen_together_connected)
             connectionStatus == DiscordRpcManager.Status.Authorizing -> stringResource(R.string.discord_status_authorizing)
             !DiscordRpcManager.isInitialized() -> stringResource(R.string.discord_status_not_initialized)
             DiscordRpcManager.isAuthorized() -> stringResource(R.string.discord_status_authorized)
@@ -452,7 +452,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.discord_error),
+                                text = stringResource(R.string.error_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 fontWeight = FontWeight.Bold,
@@ -634,10 +634,10 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                     )
 
                     RichPresencePreview(
-                        songTitle = currentSong?.title ?: stringResource(R.string.discord_preview_song_title),
+                        songTitle = currentSong?.title ?: stringResource(R.string.song_title),
                         artistName =
                             currentSong?.artists?.joinToString(", ") { it.name }
-                                ?: stringResource(R.string.discord_preview_artist),
+                                ?: stringResource(R.string.artist),
                         albumName = currentSong?.album?.name,
                         thumbnailUrl = effectiveArtworkUrl ?: currentSong?.thumbnail,
                         artistThumbnailUrl = resolvedArtistThumbnail,
@@ -735,9 +735,9 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             )
                             add(
                                 Material3SettingsItem(
-                                    title = { Text(stringResource(R.string.discord_details)) },
+                                    title = { Text(stringResource(R.string.details)) },
                                     description = { Text(detailsTemplate) },
-                                    searchTitle = stringResource(R.string.discord_details),
+                                    searchTitle = stringResource(R.string.details),
                                     onClick = { showDetailsDialog = true },
                                 ),
                             )
@@ -994,7 +994,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
     if (showDetailsDialog) {
         TemplateFieldDialog(
-            title = stringResource(R.string.discord_details),
+            title = stringResource(R.string.details),
             value = detailsTemplate,
             onDone = {
                 detailsTemplate = it

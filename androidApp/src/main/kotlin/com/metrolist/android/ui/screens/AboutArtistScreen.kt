@@ -43,11 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
-import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.koin.androidx.compose.koinViewModel
@@ -264,7 +264,7 @@ fun AboutArtistScreen(
                                             fontWeight = FontWeight.Bold,
                                         )
                                         Text(
-                                            text = stringResource(R.string.artist_subscribers),
+                                            text = stringResource(R.string.subscribers),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -285,7 +285,7 @@ fun AboutArtistScreen(
                                         .padding(top = 24.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.about_artist),
+                                    text = stringResource(R.string.about),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -293,6 +293,8 @@ fun AboutArtistScreen(
                                 ExpandableText(
                                     text = description,
                                     collapsedMaxLines = 6,
+                                    showMoreText = stringResource(R.string.show_more),
+                                    showLessText = stringResource(R.string.show_less),
                                 )
                             }
                         }

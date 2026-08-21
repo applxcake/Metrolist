@@ -16,16 +16,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
+import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_diagnostics_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first
+import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first_description
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
-        storedClientId.takeIf {
-            it == PlaybackClientCatalog.AUTOMATIC_ID || PlaybackClientCatalog.find(it) != null
-        } ?: PlaybackClientCatalog.AUTOMATIC_ID
+        storedClientId.takeIf(PlaybackClientCatalog::isDevtoolsSelectionAllowed)
+            ?: PlaybackClientCatalog.AUTOMATIC_ID
     var selectedClientId by remember {
         mutableStateOf(initialClientId)
     }
@@ -34,25 +44,32 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
             Settings.shared.devtoolsPlaybackClient = initialClientId
         }
     }
+    val automaticTitle = stringResource(Res.string.devtools_playback_client_automatic)
+    val automaticDescription = stringResource(Res.string.devtools_playback_client_automatic_description)
+    val sabrFirstTitle = stringResource(Res.string.devtools_playback_client_sabr_first)
+    val sabrFirstDescription = stringResource(Res.string.devtools_playback_client_sabr_first_description)
     val options =
-        remember {
+        remember(automaticTitle, automaticDescription, sabrFirstTitle, sabrFirstDescription) {
             listOf(
                 ClientRow(
                     id = PlaybackClientCatalog.AUTOMATIC_ID,
-                    title = "Automatic",
-                    description = "Use the normal playback fallback strategy",
+                    title = automaticTitle,
+                    description = automaticDescription,
+                ),
+                ClientRow(
+                    id = PlaybackClientCatalog.SABR_FIRST_ID,
+                    title = sabrFirstTitle,
+                    description = sabrFirstDescription,
                 ),
             ) +
-                PlaybackClientCatalog.options.map { option ->
+                PlaybackClientCatalog.devtoolsOverrideOptions.map { option ->
                     ClientRow(
                         id = option.id,
                         title = option.displayName,
                         description =
                             "${option.client.clientName} · ${option.client.clientVersion} · " +
                                 (if (option.client.useSabr) "SABR" else "Direct") +
-                                option.manifest.notes
-                                    ?.let { " · $it" }
-                                    .orEmpty(),
+                                "\n${option.manifest.compactCapabilitySummary}",
                     )
                 }
         }
@@ -67,6 +84,9 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
             )
         }
         item {
+            PlaybackEventLogSection(colorScheme)
+        }
+        item {
             Material3SettingsGroup(
                 title = "Playback client",
                 colorScheme = colorScheme,
@@ -76,10 +96,26 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = {
                                 Text(
-                                    "Force a client for playback diagnostics. Downloads and background caching continue to use Automatic.",
+                                    stringResource(Res.string.devtools_playback_client_diagnostics_description),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.devtools_playback_client_legend_content)) },
+                            description = {
+                                Text(stringResource(Res.string.devtools_playback_client_legend_content_description))
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.devtools_playback_client_legend_access)) },
+                            description = {
+                                Text(stringResource(Res.string.devtools_playback_client_legend_access_description))
                             },
                             enabled = true,
                             onClick = null,

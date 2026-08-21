@@ -162,7 +162,7 @@ fun ListeningActivitySheet(
                             icon = MetrolistIcons.Filled.Visibility,
                             iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            title = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling)) },
+                            title = { Text(stringResource(R.string.scrobble_enable)) },
                             description = { Text(stringResource(R.string.lastfm_activity_enable_scrobbling_desc)) },
                             trailingContent = {
                                 ExpressiveSwitch(

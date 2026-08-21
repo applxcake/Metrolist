@@ -82,6 +82,7 @@ internal fun SimpleWordAnimation(
                 textMeasurer.measure(
                     text = AnnotatedString(formattedMainText),
                     style = lyricStyle,
+                    softWrap = true,
                     constraints = Constraints(minWidth = widthPx, maxWidth = widthPx),
                 )
             }
@@ -179,7 +180,7 @@ internal fun SimpleWordAnimation(
 
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
-                if (hasSyllableRomanization) (fontSizePx * 0.75f) else 0f
+                if (hasSyllableRomanization) (fontSizePx * 1.05f) else 0f
             }
 
         val reconstructedWords =
@@ -217,7 +218,7 @@ internal fun SimpleWordAnimation(
                 result
             }
 
-        val charXMap =
+        val charPositionMaps =
             rememberCharXMap(
                 mainText = formattedMainText,
                 textLayoutResult = textLayoutResult,
@@ -229,6 +230,8 @@ internal fun SimpleWordAnimation(
                 alignment = alignment,
                 fontSizePx = fontSizePx,
             )
+        val charXMap = charPositionMaps.charXMap
+        val romanStartShift = charPositionMaps.romanStartShift
 
         fun globalX(offset: Int): Float {
             if (offset < 0) return 0f
@@ -375,14 +378,28 @@ internal fun SimpleWordAnimation(
                 }
             }
         val isActiveSylLastOfLine =
-            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult) {
+            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult, formattedMainText) {
                 if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
-                    activeSylIdx == alignedSyllables.lastIndex || (
-                        activeSylIdx < alignedSyllables.lastIndex &&
+                    if (activeSylIdx == alignedSyllables.lastIndex) {
+                        true
+                    } else {
+                        val currentSyl = alignedSyllables[activeSylIdx]
+                        val nextSyl = alignedSyllables[activeSylIdx + 1]
+                        val nextLineIdx =
                             textLayoutResult.getLineForOffset(
-                                alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
-                            ) > activeLineIdx
-                    )
+                                nextSyl.startOffset.coerceIn(
+                                    0,
+                                    maxOf(
+                                        0,
+                                        formattedMainText.length - 1,
+                                    ),
+                                ),
+                            )
+                        val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                        val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                        val hasNewlineBetween = formattedMainText.substring(sOffset, eOffset).contains('\n')
+                        nextLineIdx > activeLineIdx || hasNewlineBetween
+                    }
                 } else {
                     false
                 }
@@ -401,7 +418,6 @@ internal fun SimpleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-        val lastAnimatedSylIdx = remember { mutableStateOf(-2) }
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
@@ -424,12 +440,10 @@ internal fun SimpleWordAnimation(
                 val progress = elapsed.toFloat() / dur.toFloat()
                 val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val realSeek = kotlin.math.abs(activeSylIdx - lastAnimatedSylIdx.value) > 1
-                val jumpedFar = realSeek && kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
                 if (animState.isFirstRun || jumpedFar) {
                     animState.globalX.snapTo(startValue)
                 }
-                lastAnimatedSylIdx.value = activeSylIdx
 
                 val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
@@ -491,13 +505,8 @@ internal fun SimpleWordAnimation(
                 val vc = clusters[idx]
                 val gapShift =
                     calculateGapShift(
-                        vcStart = vc.start,
-                        lineIdx = vc.lineIdx,
-                        vcX = vc.x,
-                        charXMap = charXMap,
-                        romanClusters = romanClusters,
-                        lineStarts = lineStarts,
-                        lineLefts = lineLefts,
+                        syllableIndex = vc.syllableIndex,
+                        romanStartShift = romanStartShift,
                     )
                 val cdDrawX = vc.x + gapShift
                 val cdDrawY = vc.y + vc.lineIdx * lineExtraHeight
@@ -509,7 +518,7 @@ internal fun SimpleWordAnimation(
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
                 if (!isActiveLine) {
-                    drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = lineColor, shadow = clearShadow)
+                    drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = SolidColor(lineColor), shadow = clearShadow)
                 } else {
                     drawWipeText(
                         vc = vc,
@@ -523,6 +532,7 @@ internal fun SimpleWordAnimation(
                         activeSylIdx = activeSylIdx,
                         activeLineIdx = activeLineIdx,
                         curGX = curGX,
+                        charXMap = charXMap,
                         isActiveSylLastOfLine = isActiveSylLastOfLine,
                         activeSylProgress = activeSylProgress,
                         gradientWidth = gradientWidth,
@@ -540,6 +550,7 @@ internal fun SimpleWordAnimation(
                 drawRomanizedWordClusters(
                     romanClusters = romanClusters,
                     charXMap = charXMap,
+                    romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,
                     lineRights = lineRights,
@@ -561,6 +572,9 @@ internal fun SimpleWordAnimation(
                     unlitBrush = unlitBrush,
                     litColor = litColor,
                     unlitColor = unlitColor,
+                    lineColor = lineColor,
+                    curSimpleState = 0f,
+                    expressiveAccent = expressiveAccent,
                     totalWidth = totalWidth,
                     extraPaddingPx = extraPaddingPx,
                 )

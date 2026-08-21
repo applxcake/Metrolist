@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,14 +71,25 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 
-internal const val STAGGER_BASE_DURATION_MS = 400
-internal const val STAGGER_DELAY_INCREMENT_MS = 40L
-
 private const val LYRICS_ANCHOR_RATIO = 0.5f
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
 private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 300.dp
+
+private data class LyricsScrollTarget(
+    val playbackListIndex: Int,
+    val activeIndices: List<Int>,
+)
+
+private data class TargetScrollSnapshot(
+    val target: LyricsScrollTarget,
+    val firstVisibleIndex: Int,
+    val firstVisibleOffset: Int,
+    val viewportHeight: Int,
+    val viewportWidth: Int,
+    val visibleItemsCount: Int,
+)
 
 @Composable
 fun LyricsView(
@@ -270,7 +282,17 @@ fun LyricsView(
         }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
-    var lastActiveLineIndex by remember(songId, lyrics) { mutableIntStateOf(0) }
+    var lastActiveLineIndex by remember(songId, lyrics) {
+        val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+        val initialIdx =
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
+                0
+            } else {
+                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
+            }
+        mutableIntStateOf(initialIdx.coerceAtLeast(0))
+    }
 
     val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
     val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
@@ -281,12 +303,22 @@ fun LyricsView(
             val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, lyricsPosition)
             val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, lyricsPosition, lastActiveLineIndex)
             if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
-                val rawEnd = retimedLyrics[currentIdx].adjustedEndTimeMs
+                val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
                 val gap = retimedLyrics[currentIdx + 1].entry.time - rawEnd
                 maxOf(SCROLL_LOOK_AHEAD_MIN_MS, minOf(SCROLL_LOOK_AHEAD_MAX_MS, gap))
             } else {
                 SCROLL_LOOK_AHEAD_MIN_MS
             }
+        }
+
+    val scrollDurationMs: Long =
+        remember(scrollLookAheadMs) {
+            calculateScrollDuration(scrollLookAheadMs)
+        }
+
+    val delayIncrementMs: Float =
+        remember(scrollDurationMs) {
+            calculateScrollDelayIncrement(scrollDurationMs)
         }
 
     val predictiveLineIndex: Int =
@@ -301,15 +333,52 @@ fun LyricsView(
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
     }
 
-    val playbackListIndex =
-        remember(predictiveLineIndex, lyricsItemIndex, lyricsPosition, shouldFollowPlayback) {
-            calculateLyricsPlaybackListIndex(lyricsItemIndex, predictiveLineIndex, lyricsPosition, shouldFollowPlayback)
+    val scrollTargetState =
+        remember(lyricsItemIndex, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, shouldFollowPlayback) {
+            derivedStateOf {
+                val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+                if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf LyricsScrollTarget(-1, emptyList())
+                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, lastActiveLineIndex)
+                val scrollLookAhead: Long =
+                    if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
+                        val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
+                        val gap = retimedLyrics[currentIdx + 1].entry.time - rawEnd
+                        maxOf(SCROLL_LOOK_AHEAD_MIN_MS, minOf(SCROLL_LOOK_AHEAD_MAX_MS, gap))
+                    } else {
+                        SCROLL_LOOK_AHEAD_MIN_MS
+                    }
+                val predictiveTime = currentLyricsPos + scrollLookAhead
+                val predictiveActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
+                val predIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, predictiveActiveIndices, predictiveTime, lastActiveLineIndex)
+                val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, predIdx, currentLyricsPos, shouldFollowPlayback)
+
+                val highlightActiveIndices = findActiveRetimedLineIndices(
+                    retimedLyrics,
+                    adjustedEndMaxByIndex,
+                    currentLyricsPos + HIGHLIGHT_LOOK_AHEAD_MS,
+                )
+                LyricsScrollTarget(playbackIdx, highlightActiveIndices)
+            }
         }
+    val playbackListIndex by remember { derivedStateOf { scrollTargetState.value.playbackListIndex } }
 
     val currentSongKey = songId?.toString()
     var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val lazyListState = rememberLazyListState()
+    val initialPlaybackListIndex =
+        remember(songId, lyrics) {
+            val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
+                0
+            } else {
+                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
+                val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, currentIdx, currentLyricsPos, shouldFollowPlayback)
+                playbackIdx.coerceAtLeast(0)
+            }
+        }
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex)
 
     LaunchedEffect(currentSongKey) {
         if (currentSongKey != null && lastHandledSongKey != currentSongKey) {
@@ -345,53 +414,62 @@ fun LyricsView(
         LaunchedEffect(
             songId,
             lyrics,
-            playbackListIndex,
             anchorPx,
             keepAliveZonePx,
             isAutoScrollEnabled,
-            activeLineIndices,
-            lazyListState.firstVisibleItemIndex,
         ) {
-            if (!isAutoScrollEnabled || playbackListIndex < 0 || lyrics.isEmpty()) return@LaunchedEffect
-            if (!scrollInCode.value) {
-                try {
-                    scrollInCode.value = true
+            snapshotFlow {
+                val target = scrollTargetState.value
+                val firstVisible = lazyListState.firstVisibleItemIndex
+                val firstVisibleOffset = lazyListState.firstVisibleItemScrollOffset
+                val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                val viewportWidth = lazyListState.layoutInfo.viewportSize.width
+                val count = lazyListState.layoutInfo.visibleItemsInfo.size
+                TargetScrollSnapshot(target, firstVisible, firstVisibleOffset, viewportHeight, viewportWidth, count)
+            }.collect { snapshot ->
+                val target = snapshot.target
+                val targetIndex = target.playbackListIndex
+                if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
+                if (!scrollInCode.value) {
+                    try {
+                        scrollInCode.value = true
 
-                    val blockListIndices =
-                        activeLineIndices
-                            .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                            .ifEmpty { listOf(playbackListIndex) }
+                        val blockListIndices =
+                            target.activeIndices
+                                .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
+                                .ifEmpty { listOf(targetIndex) }
 
-                    var items = lazyListState.layoutInfo.visibleItemsInfo
-                    var blockItems = items.filter { it.index in blockListIndices }
+                        var items = lazyListState.layoutInfo.visibleItemsInfo
+                        var blockItems = items.filter { it.index in blockListIndices }
 
-                    // If item is offscreen or unmeasured, scroll to it first so Compose measures it
-                    if (blockItems.isEmpty()) {
-                        lazyListState.scrollToItem(playbackListIndex, 0)
-                        items = lazyListState.layoutInfo.visibleItemsInfo
-                        blockItems = items.filter { it.index in blockListIndices }
-                    }
-
-                    val targetCenter =
-                        if (blockItems.isNotEmpty()) {
-                            val top = blockItems.minOf { it.offset }
-                            val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
-                            (top + contentBottom) / 2
-                        } else {
-                            null
+                        // If item is offscreen or unmeasured, scroll to it first so Compose measures it
+                        if (blockItems.isEmpty()) {
+                            lazyListState.scrollToItem(targetIndex, 0)
+                            items = lazyListState.layoutInfo.visibleItemsInfo
+                            blockItems = items.filter { it.index in blockListIndices }
                         }
-                    val targetItem = items.firstOrNull { it.index == playbackListIndex }
-                    val scrollOffset =
-                        (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
-                            lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
-                        )
 
-                    if (scrollOffset != null && abs(scrollOffset) > 1) {
-                        lazyListState.scrollBy(scrollOffset.toFloat())
+                        val targetCenter =
+                            if (blockItems.isNotEmpty()) {
+                                val top = blockItems.minOf { it.offset }
+                                val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
+                                (top + contentBottom) / 2
+                            } else {
+                                null
+                            }
+                        val targetItem = items.firstOrNull { it.index == targetIndex }
+                        val scrollOffset =
+                            (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
+                                lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
+                            )
+
+                        if (scrollOffset != null && abs(scrollOffset) > 1) {
+                            lazyListState.scrollBy(scrollOffset.toFloat())
+                        }
+                    } catch (_: Exception) {
+                    } finally {
+                        scrollInCode.value = false
                     }
-                } catch (_: Exception) {
-                } finally {
-                    scrollInCode.value = false
                 }
             }
         }
@@ -561,7 +639,7 @@ fun LyricsView(
                                                         idx - lastActiveLineIndex
                                                     }
                                                 val lineDistance = abs(signedDistance)
-                                                val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
+                                                val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                                 val lineCurrentPosition =
                                                     if (renderSyncedHighlights && lineDistance <= 2) {

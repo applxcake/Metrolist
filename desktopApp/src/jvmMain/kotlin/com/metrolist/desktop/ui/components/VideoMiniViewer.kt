@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MovieIcon
 import kotlin.math.roundToInt
 
@@ -96,45 +94,34 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            frame != null -> {
-                Canvas(
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    val srcW = frame.width.toFloat()
-                    val srcH = frame.height.toFloat()
-                    if (srcW > 0f && srcH > 0f) {
-                        val scale = maxOf(size.width / srcW, size.height / srcH)
-                        val dstW = (srcW * scale).roundToInt()
-                        val dstH = (srcH * scale).roundToInt()
-                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
+        if (frame != null) {
+            Canvas(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val srcW = frame.width.toFloat()
+                val srcH = frame.height.toFloat()
+                if (srcW > 0f && srcH > 0f) {
+                    val scale = maxOf(size.width / srcW, size.height / srcH)
+                    val dstW = (srcW * scale).roundToInt()
+                    val dstH = (srcH * scale).roundToInt()
+                    val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                    val offsetY = ((size.height - dstH) / 2f).roundToInt()
 
-                        drawImage(
-                            image = frame,
-                            dstOffset = IntOffset(offsetX, offsetY),
-                            dstSize = IntSize(dstW, dstH),
-                        )
-                    }
+                    drawImage(
+                        image = frame,
+                        dstOffset = IntOffset(offsetX, offsetY),
+                        dstSize = IntSize(dstW, dstH),
+                    )
                 }
             }
+        }
 
-            PlayerState.isVideoResolving -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = Color.White,
-                    strokeWidth = 2.dp,
-                )
-            }
-
-            else -> {
-                AsyncImage(
-                    url = PlayerState.currentTrack?.previewThumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        if (PlayerState.isVideoResolving) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                color = Color.White,
+                strokeWidth = 3.dp,
+            )
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
+import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.api.lastfm.LastFmObsession
 import com.metrolist.shared.api.lastfm.LastFmTopArtist
 import com.metrolist.shared.db.MusicDatabase
@@ -23,6 +25,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -49,10 +52,20 @@ fun Song.toSongItem(): SongItem =
         title = song.title,
         thumbnail = song.thumbnailUrl,
         artists =
-            orderedArtists.map {
-                com.metrolist.shared.model
-                    .ArtistTiny(it.id, it.name, it.thumbnailUrl)
-            },
+            orderedArtists
+                .map {
+                    com.metrolist.shared.model
+                        .ArtistTiny(it.id, it.name, it.thumbnailUrl)
+                }.ifEmpty {
+                    song.albumName
+                        ?.takeIf { name -> name.isNotBlank() && !name.equals("Unknown", ignoreCase = true) }
+                        ?.let { name ->
+                            listOf(
+                                com.metrolist.shared.model
+                                    .ArtistTiny(null, name),
+                            )
+                        }.orEmpty()
+                },
         album =
             song.albumId?.let {
                 com.metrolist.shared.model
@@ -128,6 +141,7 @@ class HomeViewModel(
     private var paginationInProgress = false
 
     init {
+        AuthManager().restorePersistedSession()
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
             speedDialRecommendationItems = restoredState.speedDialUnpinnedItems()
@@ -179,6 +193,20 @@ class HomeViewModel(
         }
 
         scope.launch {
+            GlobalYouTube.innerTube.sessionFlow
+                .map(InnerTube.SessionSnapshot::homeSessionIdentity)
+                .distinctUntilChanged()
+                .collect {
+                    val selectedChip = _uiState.value.selectedChip
+                    loadHomeData(
+                        params = selectedChip?.params,
+                        browseId = selectedChip?.browseId ?: "FEmusic_home",
+                        isRefresh = true,
+                    )
+                }
+        }
+
+        scope.launch {
             GlobalYouTube.regionApplied
                 .map { "${it.hl}:${it.gl}" }
                 .distinctUntilChanged()
@@ -187,16 +215,6 @@ class HomeViewModel(
                         invalidateCacheForLocaleChange()
                     }
                 }
-        }
-
-        if (restoredState != null) {
-            loadHomeData(
-                params = restoredState.selectedChip?.params,
-                browseId = restoredState.selectedChip?.browseId ?: "FEmusic_home",
-                isRefresh = true,
-            )
-        } else {
-            loadHomeData()
         }
     }
 
@@ -601,11 +619,11 @@ class HomeViewModel(
 
         val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
         playlists.add(
-            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)
+            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)?.withLikedThumbnailFallback()
                 ?: UserPlaylist(
                     id = "liked",
                     name = "Liked Songs",
-                    thumbnailUrl = null,
+                    thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
                     songCount = likedSongsCount,
                     isAutoPlaylist = true,
                 ),
@@ -661,6 +679,13 @@ class HomeViewModel(
             author = author,
             isAutoPlaylist = isAutoPlaylist,
         )
+
+    private fun UserPlaylist.withLikedThumbnailFallback(): UserPlaylist =
+        if (thumbnailUrl.isNullOrBlank()) {
+            copy(thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED)
+        } else {
+            this
+        }
 
     private fun String?.toSongCount(): Int? =
         this
@@ -1136,6 +1161,23 @@ class HomeViewModel(
         val lastFmImageUrl: String? = null,
     )
 }
+
+internal data class HomeSessionIdentity(
+    val cookie: String?,
+    val visitorData: String?,
+    val dataSyncId: String?,
+    val authUser: String,
+    val useLoginForBrowse: Boolean,
+)
+
+internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentity =
+    HomeSessionIdentity(
+        cookie = cookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        authUser = authUser,
+        useLoginForBrowse = useLoginForBrowse,
+    )
 
 internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
 

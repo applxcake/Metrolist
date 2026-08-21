@@ -191,7 +191,7 @@ class AudioCacheManager(
 
         try {
             val mimeType =
-                if (kind == KIND_DOWNLOAD) {
+                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
                     downloadWithRanges(resource, tempFile, control, onProgress)
                 } else {
                     null
@@ -326,7 +326,12 @@ class AudioCacheManager(
         if (totalBytes <= 0L) return null
         validateDownloadSize(tempFile, totalBytes)
 
-        val chunkSize = resource.rangeChunkSizeBytes.coerceAtLeast(MIN_RANGE_CHUNK_BYTES)
+        val chunkSize =
+            if (resource.useRangeChunks) {
+                resource.rangeChunkSizeBytes.coerceAtLeast(1L)
+            } else {
+                resource.rangeChunkSizeBytes.coerceAtLeast(MIN_RANGE_CHUNK_BYTES)
+            }
         val chunkCount = (totalBytes + chunkSize - 1) / chunkSize
         if (chunkCount <= 1) return null
 

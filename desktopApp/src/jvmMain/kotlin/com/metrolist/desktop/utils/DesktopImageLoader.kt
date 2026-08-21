@@ -8,9 +8,8 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
-import coil3.size.Dimension
 import com.metrolist.shared.utils.XdgUtils
-import com.metrolist.shared.utils.sizedArtworkUrl
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -22,7 +21,7 @@ import java.io.IOException
 import okhttp3.Interceptor as OkHttpInterceptor
 
 private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
-private const val MEMORY_CACHE_BYTES = 64L * 1024 * 1024
+private const val MEMORY_CACHE_BYTES = 128L * 1024 * 1024
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null
@@ -77,11 +76,7 @@ private object ArtworkSizingInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
-        val requestedSizePx =
-            listOf(chain.size.width, chain.size.height)
-                .mapNotNull { (it as? Dimension.Pixels)?.px }
-                .maxOrNull()
-        val sizedUrl = sizedArtworkUrl(url, requestedSizePx)
+        val sizedUrl = canonicalArtworkUrl(url)
         return if (sizedUrl == url) {
             chain.proceed()
         } else {

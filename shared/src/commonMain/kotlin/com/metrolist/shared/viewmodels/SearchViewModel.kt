@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
@@ -34,6 +36,11 @@ class SearchViewModel(
     private var searchJob: Job? = null
     private var filterJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var historySyncJob: Job? = null
+    private var historyMutationJob: Job? = null
+    private val historyMutationMutex = Mutex()
+    private val searchHistoryRevisions = mutableMapOf<String, Long>()
+    private var nextSearchHistoryRevision = 0L
     private var loadingContinuation: String? = null
     private var loadMoreGeneration = 0
 
@@ -85,7 +92,11 @@ class SearchViewModel(
                         }
                     }
                     try {
-                        val summary = GlobalYouTubeRepository.instance.getSearchSummary(newQuery)
+                        val summary =
+                            GlobalYouTubeRepository.instance.getSearchSummary(
+                                newQuery,
+                                recordSearchHistory = false,
+                            )
                         if (isCurrentSearchRequest(_uiState.value, newQuery, filter = null, submitted = false)) {
                             _uiState.update { state ->
                                 state.copy(
@@ -107,21 +118,31 @@ class SearchViewModel(
         if (newQuery.isNotBlank()) {
             suggestionsJob?.cancel()
             _uiState.update { it.copy(query = newQuery, isQuerySubmitted = true, searchSuggestions = null) }
-            search()
+            search(recordSearchHistory = !Settings.shared.pauseSearchHistory)
         } else if (newQuery.isEmpty()) {
             clearResults()
         }
     }
 
-    fun search() {
+    fun previewSearchQuery(newQuery: String) {
+        if (!shouldPreviewSearch(_uiState.value, newQuery)) return
+        suggestionsJob?.cancel()
+        _uiState.update { it.copy(query = newQuery, isQuerySubmitted = true, searchSuggestions = null) }
+        search(recordSearchHistory = false)
+    }
+
+    fun search(recordSearchHistory: Boolean = false) {
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
+        if (recordSearchHistory) addSearchHistory(currentQuery)
+        val pendingHistoryMutation = historyMutationJob.takeIf { recordSearchHistory }
 
         searchJob?.cancel()
         filterJob?.cancel()
         cancelLoadMore()
         searchJob =
             scope.launch {
+                pendingHistoryMutation?.join()
                 _uiState.update {
                     it.copy(
                         isSearching = true,
@@ -133,7 +154,11 @@ class SearchViewModel(
                 }
 
                 try {
-                    val summary = GlobalYouTubeRepository.instance.getSearchSummary(currentQuery)
+                    val summary =
+                        GlobalYouTubeRepository.instance.getSearchSummary(
+                            currentQuery,
+                            recordSearchHistory = recordSearchHistory,
+                        )
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         _uiState.update { state ->
                             state.copy(
@@ -157,16 +182,25 @@ class SearchViewModel(
     fun searchFiltered(filter: SearchFilter) {
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
+        val recordSearchHistory = !Settings.shared.pauseSearchHistory
+        if (recordSearchHistory) addSearchHistory(currentQuery)
+        val pendingHistoryMutation = historyMutationJob.takeIf { recordSearchHistory }
 
         filterJob?.cancel()
         searchJob?.cancel()
         cancelLoadMore()
         filterJob =
             scope.launch {
+                pendingHistoryMutation?.join()
                 _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
 
                 try {
-                    val result = GlobalYouTubeRepository.instance.searchFiltered(currentQuery, filter)
+                    val result =
+                        GlobalYouTubeRepository.instance.searchFiltered(
+                            currentQuery,
+                            filter,
+                            recordSearchHistory = recordSearchHistory,
+                        )
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->
                             state.copy(
@@ -200,14 +234,23 @@ class SearchViewModel(
         val continuation = state.filteredResults?.continuation ?: return
         val submitted = state.isQuerySubmitted
         if (!canLoadMoreFilteredResults(state, loadingContinuation)) return
+        val recordSearchHistory = !Settings.shared.pauseSearchHistory
+        val pendingHistoryMutation = historyMutationJob.takeIf { recordSearchHistory }
 
         loadingContinuation = continuation
         val generation = ++loadMoreGeneration
         loadMoreJob =
             scope.launch {
+                pendingHistoryMutation?.join()
                 _uiState.update { it.copy(isLoadingMore = true) }
                 try {
-                    val nextPage = GlobalYouTubeRepository.instance.searchFiltered(query, filter, continuation)
+                    val nextPage =
+                        GlobalYouTubeRepository.instance.searchFiltered(
+                            query,
+                            filter,
+                            continuation,
+                            recordSearchHistory = recordSearchHistory,
+                        )
                     _uiState.update { current ->
                         if (!isCurrentSearchRequest(current, query, filter, submitted) ||
                             current.filteredResults?.continuation != continuation
@@ -249,12 +292,14 @@ class SearchViewModel(
         cancelLoadMore()
         _uiState.update { it.copy(selectedFilter = null, unfilteredResults = null, filteredResults = null) }
         if (_uiState.value.query.isNotEmpty()) {
-            search()
+            search(recordSearchHistory = !Settings.shared.pauseSearchHistory)
         }
     }
 
     fun addSearchHistory(query: String) {
         if (!shouldAddSearchHistory(query, Settings.shared.pauseSearchHistory)) return
+        historySyncJob?.cancel()
+        searchHistoryRevisions[query] = ++nextSearchHistoryRevision
         _uiState.update { state ->
             val currentHistory = state.searchHistory.toMutableList()
             currentHistory.remove(query)
@@ -270,20 +315,89 @@ class SearchViewModel(
     fun searchFromHistory(query: String) {
         suggestionsJob?.cancel()
         _uiState.update { it.copy(query = query, isQuerySubmitted = true, searchSuggestions = null) }
-        search()
+        search(recordSearchHistory = !Settings.shared.pauseSearchHistory)
+    }
+
+    fun refreshSearchHistory() {
+        historySyncJob?.cancel()
+        val pendingMutation = historyMutationJob
+        historySyncJob =
+            scope.launch {
+                pendingMutation?.join()
+                val remoteHistory = GlobalYouTubeRepository.instance.getSearchHistory() ?: return@launch
+                _uiState.update { state ->
+                    val syncedHistory = remoteHistory.map { it.query }.distinctBy(String::lowercase).take(10)
+                    persistSearchHistory(syncedHistory)
+                    state.copy(
+                        searchHistory = syncedHistory,
+                        remoteSearchHistoryFeedbackTokens =
+                            remoteHistory
+                                .mapNotNull { entry ->
+                                    entry.feedbackToken?.let { entry.query to it }
+                                }.toMap(),
+                    )
+                }
+            }
     }
 
     fun removeSearchHistoryItem(query: String) {
-        _uiState.update { state ->
-            val updated = state.searchHistory.filter { it != query }
-            persistSearchHistory(updated)
-            state.copy(searchHistory = updated)
+        historySyncJob?.cancel()
+        val feedbackToken = _uiState.value.remoteSearchHistoryFeedbackTokens[query]
+        if (feedbackToken == null) {
+            removeLocalSearchHistory(setOf(query))
+        } else {
+            removeRemoteSearchHistory(mapOf(query to feedbackToken))
         }
     }
 
     fun clearSearchHistory() {
-        _uiState.update { it.copy(searchHistory = emptyList()) }
-        persistSearchHistory(emptyList())
+        historySyncJob?.cancel()
+        val remoteItems = _uiState.value.remoteSearchHistoryFeedbackTokens
+        val localOnlyItems = _uiState.value.searchHistory.filterNot(remoteItems::containsKey).toSet()
+        removeLocalSearchHistory(localOnlyItems)
+        if (remoteItems.isNotEmpty()) {
+            removeRemoteSearchHistory(remoteItems)
+        }
+    }
+
+    private fun removeLocalSearchHistory(queries: Set<String>) {
+        if (queries.isEmpty()) return
+        queries.forEach(searchHistoryRevisions::remove)
+        _uiState.update { state ->
+            val updated = state.searchHistory.filterNot(queries::contains)
+            persistSearchHistory(updated)
+            state.copy(
+                searchHistory = updated,
+                remoteSearchHistoryFeedbackTokens = state.remoteSearchHistoryFeedbackTokens - queries,
+            )
+        }
+    }
+
+    private fun removeRemoteSearchHistory(items: Map<String, String>) {
+        val versionedItems =
+            items.mapValues { (query, feedbackToken) ->
+                feedbackToken to searchHistoryRevisions.getOrPut(query) { ++nextSearchHistoryRevision }
+            }
+        historyMutationJob =
+            scope.launch {
+                historyMutationMutex.withLock {
+                    try {
+                        GlobalYouTubeRepository.instance.removeSearchHistoryItems(
+                            versionedItems.values.map { it.first },
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        return@withLock
+                    }
+                    val unchangedQueries =
+                        versionedItems
+                            .filter { (query, tokenAndRevision) ->
+                                searchHistoryRevisions[query] == tokenAndRevision.second
+                            }.keys
+                    removeLocalSearchHistory(unchangedQueries)
+                }
+            }
     }
 
     fun removeRecentPlayedSearchSong(song: YTItem) {
@@ -383,6 +497,8 @@ class SearchViewModel(
         searchJob?.cancel()
         filterJob?.cancel()
         loadMoreJob?.cancel()
+        historySyncJob?.cancel()
+        historyMutationJob?.cancel()
     }
 
     data class SearchUiState(
@@ -395,6 +511,7 @@ class SearchViewModel(
         val filteredResults: SearchResultPage? = null,
         val selectedFilter: SearchFilter? = null,
         val searchHistory: List<String> = emptyList(),
+        val remoteSearchHistoryFeedbackTokens: Map<String, String> = emptyMap(),
         val recentSearchItems: List<YTItem> = emptyList(),
         val hasSearched: Boolean = false,
         val searchSuggestions: SearchSuggestions? = null,
@@ -460,6 +577,11 @@ fun queryChangeState(
         isSearching = false,
         searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
     )
+
+internal fun shouldPreviewSearch(
+    state: SearchViewModel.SearchUiState,
+    query: String,
+): Boolean = query.isNotBlank() && (!state.isQuerySubmitted || state.query != query)
 
 internal fun appendSearchResultPage(
     current: SearchResultPage?,

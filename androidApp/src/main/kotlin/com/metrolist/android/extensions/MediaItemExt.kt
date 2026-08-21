@@ -14,6 +14,7 @@ import com.metrolist.android.models.MediaMetadata
 import com.metrolist.android.models.toMediaMetadata
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.utils.canonicalArtworkUrl
 
 val MediaItem.metadata: MediaMetadata?
     get() = localConfiguration?.tag as? MediaMetadata
@@ -31,7 +32,7 @@ fun Song.toMediaItem() =
                 .setTitle(song.title)
                 .setSubtitle(artists.joinToString { it.name })
                 .setArtist(artists.joinToString { it.name })
-                .setArtworkUri(song.thumbnailUrl?.toUri())
+                .setArtworkUri(song.thumbnailUrl?.let(::canonicalArtworkUrl)?.toUri())
                 .setAlbumTitle(song.albumName)
                 .setAlbumArtist(artists.firstOrNull()?.name)
                 .setDisplayTitle(song.title)
@@ -40,7 +41,7 @@ fun Song.toMediaItem() =
                 .setIsPlayable(true)
                 .setExtras(
                     Bundle().apply {
-                        putString("artwork_uri", song.thumbnailUrl)
+                        putString("artwork_uri", song.thumbnailUrl?.let(::canonicalArtworkUrl))
                     },
                 ).build(),
         ).build()
@@ -55,7 +56,7 @@ fun SongItem.toPlatformMediaMetadata(artworkUrl: String? = thumbnail): androidx.
         .setArtist(artistText)
         .setAlbumTitle(album?.name)
         .setAlbumArtist(artists.firstOrNull()?.name)
-        .setArtworkUri(artworkUrl?.toUri())
+        .setArtworkUri(artworkUrl?.let(::canonicalArtworkUrl)?.toUri())
         .setRecordingYear(year)
         .setTrackNumber(trackNumber)
         .setTotalTrackCount(totalTrackCount)
@@ -65,7 +66,7 @@ fun SongItem.toPlatformMediaMetadata(artworkUrl: String? = thumbnail): androidx.
         .setIsPlayable(true)
         .setExtras(
             Bundle().apply {
-                artworkUrl?.let { putString("artwork_uri", it) }
+                artworkUrl?.let(::canonicalArtworkUrl)?.let { putString("artwork_uri", it) }
             },
         ).build()
 }
@@ -83,7 +84,7 @@ fun MediaMetadata.toMediaItem() =
                 .setTitle(title)
                 .setSubtitle(artists.joinToString { it.name })
                 .setArtist(artists.joinToString { it.name })
-                .setArtworkUri(thumbnailUrl?.toUri())
+                .setArtworkUri(thumbnailUrl?.let(::canonicalArtworkUrl)?.toUri())
                 .setAlbumTitle(album?.title)
                 .setAlbumArtist(artists.firstOrNull()?.name)
                 .setDisplayTitle(title)
@@ -92,7 +93,7 @@ fun MediaMetadata.toMediaItem() =
                 .setIsPlayable(true)
                 .setExtras(
                     Bundle().apply {
-                        thumbnailUrl?.let { putString("artwork_uri", it) }
+                        thumbnailUrl?.let(::canonicalArtworkUrl)?.let { putString("artwork_uri", it) }
                     },
                 ).build(),
         ).build()

@@ -489,7 +489,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             RadioButton(selected = musicVideoQuality == option, onClick = null)
                             Text(
                                 when (option) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                     MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
                                     else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
                                 },
@@ -646,7 +646,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 title = stringResource(R.string.downloads),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     SettingsSubScreenItemRow(
                         item =
@@ -700,7 +700,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             title = stringResource(R.string.music_video_quality),
                             description =
                                 when (musicVideoQuality) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+                                    MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                     MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
                                     else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
                                 },
@@ -719,7 +719,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -817,7 +817,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 val imageCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -877,7 +877,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 val animatedCoverCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,

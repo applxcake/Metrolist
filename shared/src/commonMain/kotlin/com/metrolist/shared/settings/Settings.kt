@@ -13,12 +13,15 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
+import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.EnableMusicVideosKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
@@ -37,6 +40,7 @@ import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
+import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
@@ -91,6 +95,7 @@ class Settings(
     var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey.name, false)
+    var enableMusicVideos by preference(EnableMusicVideosKey.name, true)
     var hidePodcasts by preference(false)
     var hideShortSongs by preference(HideShortSongsKey.name, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)
@@ -122,6 +127,7 @@ class Settings(
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
+    var videoViewerVisible by preference(VideoViewerVisibleKey.name, false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey.name, false)
 
     var miniplayerFocusMode by preference(false)
@@ -206,6 +212,8 @@ class Settings(
     var lyricsRomanizeLanguages by preference(
         "Japanese:true,Korean:true,Chinese:true,Arabic:true,Hindi:true,Punjabi:true,Thai:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true",
     )
+    var highQualityJapaneseRomanization by preference(false)
+    var japaneseDictionaryStatus by preference("MISSING") // MISSING, DOWNLOADING, READY, ERROR
 
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)
@@ -359,9 +367,11 @@ class Settings(
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
+    var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey.name, "")
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
+    var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey.name, "")
 
     // --- Apple Music Artwork ---
     var enableAppleMusicArtwork by preference(false)
@@ -604,6 +614,7 @@ class Settings(
                 DevtoolsUnlockedKey.name,
                 DevtoolsPlaybackClientKey.name,
                 DevtoolsBenchmarkClientsKey.name,
+                "playbackClientHealthJson",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

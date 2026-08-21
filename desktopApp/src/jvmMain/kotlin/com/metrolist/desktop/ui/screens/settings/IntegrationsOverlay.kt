@@ -95,7 +95,6 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                 title = it.title,
                 subtitle = it.subtitle,
                 icon = it.icon,
-                content = it.screen,
             )
         }
 
@@ -104,7 +103,8 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         onDismiss = { UiState.showIntegrationsSettings = false },
         sections = sections,
         colorScheme = colorScheme,
-        searchLabel = "Search integrations",
+        searchEnabled = false,
+        content = { index -> IntegrationSection.entries[index].screen(colorScheme) },
     )
 }
 

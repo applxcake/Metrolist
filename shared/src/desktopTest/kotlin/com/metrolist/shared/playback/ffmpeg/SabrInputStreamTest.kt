@@ -5,9 +5,11 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -20,17 +22,57 @@ import kotlin.test.assertTrue
 
 class SabrInputStreamTest {
     @Test
+    fun stalledInitialProducerTimesOut() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ -> flow { awaitCancellation() } },
+                startupTimeoutMs = 50L,
+            )
+        try {
+            val error = assertFailsWith<IOException> { input.read() }
+            assertTrue(error.cause is SocketTimeoutException)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun producerStallAfterInitialMediaTimesOut() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        awaitCancellation()
+                    }
+                },
+                readTimeoutMs = 50L,
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            val error = assertFailsWith<IOException> { input.read() }
+            assertTrue(error.cause is SocketTimeoutException)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun readsAndSeeksThroughGrowingCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-test")
         lateinit var playbackPositionMs: () -> Long
+        var producerStarts = 0
         val input =
             SabrInputStream(
                 mediaSize = 6L,
                 streamFactory = { _, position ->
+                    producerStarts++
                     playbackPositionMs = position
                     flowOf(chunk("abc", 0), chunk("def", 3))
                 },
-                tempDirectory = directory,
+                tempDirectory = directory.toFile(),
             )
         val cacheFile = input.cacheFileForTest()
 
@@ -48,9 +90,10 @@ class SabrInputStreamTest {
             assertEquals(5_400L, playbackPositionMs())
             assertEquals('f'.code, input.read())
             assertEquals(-1, input.read())
+            assertEquals(1, producerStarts)
         } finally {
             input.close()
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
             Files.deleteIfExists(directory)
         }
     }
@@ -62,7 +105,7 @@ class SabrInputStreamTest {
             SabrInputStream(
                 mediaSize = null,
                 streamFactory = { _, _ -> flow { awaitCancellation() } },
-                tempDirectory = directory,
+                tempDirectory = directory.toFile(),
             )
         val cacheFile = input.cacheFileForTest()
         val executor = Executors.newSingleThreadExecutor()
@@ -72,7 +115,7 @@ class SabrInputStreamTest {
             input.close()
 
             assertEquals(-1, pendingRead.get(2, TimeUnit.SECONDS))
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
         } finally {
             input.close()
             executor.shutdownNow()
@@ -102,6 +145,32 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun cachedRandomAccessRemainsReadableAfterProducerFailure() {
+        val producerFailed = java.util.concurrent.CountDownLatch(1)
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                streamFactory = { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        producerFailed.countDown()
+                        throw IllegalStateException("transport failed")
+                    }
+                },
+            )
+        try {
+            assertTrue(producerFailed.await(1, TimeUnit.SECONDS))
+            val cached = ByteArray(3)
+            assertEquals(3, input.readAtMediaPosition(0, cached, 0, cached.size))
+            assertContentEquals("abc".encodeToByteArray(), cached)
+            assertFailsWith<IOException> { input.readAtMediaPosition(3, ByteArray(1), 0, 1) }
+            assertEquals(3, input.readAtMediaPosition(0, cached, 0, cached.size))
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun ffmpegDecodesSeekableSabrInput() {
         val wav = silentWav(sampleRate = 8_000, samples = 8_000)
         val input =
@@ -117,13 +186,13 @@ class SabrInputStreamTest {
         val cacheFile = input.cacheFileForTest()
         val decoder = AudioDecoder(input, wav.size)
         try {
-            assertEquals(8_000f, decoder.audioFormat.sampleRate)
+            assertEquals(8_000, decoder.sampleRate)
             assertNotNull(decoder.readPCMFrame())
             decoder.seekTo(500L)
             assertNotNull(decoder.readPCMFrame())
         } finally {
             decoder.close()
-            assertFalse(Files.exists(cacheFile))
+            assertFalse(cacheFile.exists())
         }
     }
 
@@ -153,6 +222,39 @@ class SabrInputStreamTest {
             input.beginPlaybackSeek(70_000L)
             assertEquals(6, input.seekToMediaPosition(6))
             assertContentEquals("XYZ".encodeToByteArray(), input.readNBytes(3))
+            assertEquals(listOf(0L, 60_000L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun equivalentUncachedSeeksReuseTheInFlightProducer() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val initialProducer = java.util.concurrent.CountDownLatch(1)
+        val seekProducer = java.util.concurrent.CountDownLatch(1)
+        val input =
+            SabrInputStream(
+                mediaSize = 12,
+                streamFactory = { initialPlayerTimeMs, _ ->
+                    starts += initialPlayerTimeMs
+                    flow {
+                        if (initialPlayerTimeMs == 0L) initialProducer.countDown() else seekProducer.countDown()
+                        awaitCancellation()
+                    }
+                },
+            )
+        try {
+            assertTrue(initialProducer.await(1, TimeUnit.SECONDS))
+            input.beginPlaybackSeek(70_000L)
+            input.seekToMediaPosition(6)
+            assertTrue(seekProducer.await(1, TimeUnit.SECONDS))
+
+            input.endPlaybackSeek(71_000L)
+            input.seekToMediaPosition(7)
+            input.updatePlaybackPosition(72_000L)
+            input.seekToMediaPosition(8)
+
             assertEquals(listOf(0L, 60_000L), starts)
         } finally {
             input.close()

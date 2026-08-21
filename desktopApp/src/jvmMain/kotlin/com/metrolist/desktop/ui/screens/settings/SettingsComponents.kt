@@ -69,10 +69,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_collapse
-import com.metrolist.desktop.generated.resources.cd_expand
 import com.metrolist.desktop.state.LanguageCodeToName
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.collapse
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -126,13 +126,18 @@ fun SettingsToggle(
             checked = checked,
             enabled = enabled,
             onCheckedChange = null,
-            thumbContent = {
-                Icon(
-                    imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            },
+            thumbContent =
+                if (checked) {
+                    {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                        )
+                    }
+                } else {
+                    null
+                },
         )
     }
 }
@@ -224,7 +229,7 @@ fun SliderStyleOption(
         SliderDefaults.colors(
             thumbColor = colorScheme.primary,
             activeTrackColor = colorScheme.primary,
-            inactiveTrackColor = colorScheme.outline.copy(alpha = 0.4f),
+            inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.24f),
         )
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -252,17 +257,16 @@ fun SliderStyleOption(
         ) {
             when (style) {
                 SliderStyle.DEFAULT -> {
-                    // Standard Material3 slider with vertical pill thumb
                     Slider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
                         colors = sliderColors,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
                         track = { sliderState ->
-                            PlayerSliderTrack(
+                            SliderDefaults.Track(
                                 sliderState = sliderState,
+                                modifier = Modifier.height(trackThickness),
                                 colors = sliderColors,
-                                trackHeight = trackThickness,
                             )
                         },
                     )
@@ -271,7 +275,6 @@ fun SliderStyleOption(
                 SliderStyle.WAVY,
                 SliderStyle.LINEAR_WAVY,
                 -> {
-                    // Wavy slider preview
                     WavySlider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
@@ -286,7 +289,6 @@ fun SliderStyleOption(
                 SliderStyle.SLIM,
                 SliderStyle.LINEAR,
                 -> {
-                    // Slim slider preview - no thumb, only track
                     Slider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
@@ -303,7 +305,6 @@ fun SliderStyleOption(
                 }
 
                 SliderStyle.SQUIGGLY -> {
-                    // Squiggly slider preview
                     SquigglySlider(
                         value = previewValue,
                         onValueChange = { previewValue = it },
@@ -337,9 +338,10 @@ fun SettingsLayout(content: @Composable ColumnScope.() -> Unit) {
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (isCompact) 16.dp else 48.dp)
                     .padding(
-                        horizontal = if (isCompact) 16.dp else 48.dp,
-                        vertical = if (isCompact) 16.dp else 24.dp,
+                        top = if (isCompact) 20.dp else 28.dp,
+                        bottom = if (isCompact) 20.dp else 28.dp,
                     ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -640,7 +642,7 @@ fun SettingsChevron(
     val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
     Icon(
         imageVector = MetrolistIcons.Default.ChevronRight,
-        contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
+        contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
         modifier = Modifier.graphicsLayer { rotationZ = rotation },
         tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
     )

@@ -23,14 +23,15 @@ import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -60,7 +61,7 @@ class PlayerViewModel(
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
     private val animatedArtworkService: AnimatedArtworkService,
-    private val musicVideoResolver: MusicVideoResolver,
+    private val musicVideoResolver: CounterpartResolution,
 ) : AndroidViewModel(application) {
     private val context: Application
         get() = getApplication()
@@ -209,6 +210,11 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(queueTitle = queueTitle)
             }.launchIn(viewModelScope)
 
+        playerConnection.queueChips
+            .onEach { queueChips ->
+                _uiState.value = _uiState.value.copy(queueChips = queueChips)
+            }.launchIn(viewModelScope)
+
         // Collect repeat mode
         playerConnection.repeatMode
             .onEach { repeatMode ->
@@ -304,6 +310,7 @@ class PlayerViewModel(
         counterpartFetchJob =
             viewModelScope.launch {
                 if (song.isVideoSong) {
+                    _uiState.value = _uiState.value.copy(isVideoAvailable = true)
                     val result = musicVideoResolver.resolveMusicTrack(song)
                     if (result is MusicTrackResult.Found && _uiState.value.currentSong?.id == song.id) {
                         val track = result.song
@@ -628,6 +635,10 @@ class PlayerViewModel(
         playerConnection.startRadio(song)
     }
 
+    fun selectQueueChip(chipId: String) {
+        playerConnection.selectQueueChip(chipId)
+    }
+
     fun addToQueue(song: SongItem) {
         playerConnection.addToQueue(song)
     }
@@ -651,6 +662,10 @@ class PlayerViewModel(
                 isQueueVisible = visible,
                 isLyricsVisible = if (visible) false else _uiState.value.isLyricsVisible,
             )
+    }
+
+    fun setSubtitleActive(active: Boolean) {
+        _uiState.value = _uiState.value.copy(isSubtitleActive = active)
     }
 
     fun shareSong() {
@@ -763,6 +778,7 @@ class PlayerViewModel(
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
+        prioritizeSubtitles: Boolean = false,
     ) {
         lyricsFetchJob?.cancel()
         lyricsFetchJob =
@@ -770,11 +786,17 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
                 val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
-
                 val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
 
-                val preferredProviders =
+                val baseProviders =
                     LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
+
+                val preferredProviders =
+                    if (prioritizeSubtitles) {
+                        listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
+                    } else {
+                        baseProviders
+                    }
 
                 val result =
                     lyricsRepository.getLyrics(
@@ -1006,11 +1028,13 @@ class PlayerViewModel(
         val currentQueueIndex: Int = -1,
         val isQueueLoading: Boolean = false,
         val queueTitle: String? = null,
+        val queueChips: List<RadioQueueChip> = emptyList(),
         val isVideoModeActive: Boolean = false,
         val isVideoModeResolving: Boolean = false,
         val isFullscreen: Boolean = false,
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
+        val isSubtitleActive: Boolean = false,
     )
 
     data class SongUiModel(

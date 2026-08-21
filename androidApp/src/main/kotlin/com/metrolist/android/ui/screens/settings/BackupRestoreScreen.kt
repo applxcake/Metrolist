@@ -184,7 +184,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SpotifyImportProgress(status = resources.getString(R.string.spotify_loading_title))
                 try {
                     val loaded = spotifyImportManager.loadPlaylists()
-                    check(loaded.isNotEmpty()) { resources.getString(R.string.spotify_no_playlists) }
+                    check(loaded.isNotEmpty()) { resources.getString(R.string.spotify_import_error_no_playlists) }
                     spotifyPlaylists = loaded
                     selectedSpotifyPlaylistUris = emptySet()
                     showSpotifyPlaylistPicker = true
@@ -302,14 +302,14 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             check(songs.isNotEmpty()) { resources.getString(R.string.playlist_import_no_matches) }
                             val destination =
                                 if (asSynced) {
-                                    PlaylistImportManager.Destination.NEW_SYNCED
+                                    PlaylistImportManager.Destination.NewSynced
                                 } else {
-                                    PlaylistImportManager.Destination.NEW_LOCAL
+                                    PlaylistImportManager.Destination.NewLocal
                                 }
                             spotifyOperationCancelable = false
                             spotifyImportProgress.value =
                                 SpotifyImportProgress(
-                                    status = resources.getString(R.string.spotify_importing_title),
+                                    status = resources.getString(R.string.spotify_import_importing_songs),
                                     playlistPosition = index + 1,
                                     playlistCount = playlistsToImport.size,
                                     trackPosition = 0,
@@ -323,7 +323,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                             if (progressJob?.isActive != false) {
                                                 spotifyImportProgress.value =
                                                     SpotifyImportProgress(
-                                                        status = resources.getString(R.string.spotify_importing_title),
+                                                        status = resources.getString(R.string.spotify_import_importing_songs),
                                                         playlistPosition = index + 1,
                                                         playlistCount = playlistsToImport.size,
                                                         trackPosition = imported,
@@ -382,7 +382,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         .makeText(
                             context,
                             resources.getString(
-                                R.string.spotify_batch_import_cancelled,
+                                R.string.spotify_import_canceled,
                                 importedPlaylists,
                                 playlistsToImport.size,
                             ),
@@ -412,7 +412,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             try {
                                 spotifyImportManager.authenticate(cookie)
                                 val loaded = spotifyImportManager.loadPlaylists()
-                                check(loaded.isNotEmpty()) { resources.getString(R.string.spotify_no_playlists) }
+                                check(loaded.isNotEmpty()) { resources.getString(R.string.spotify_import_error_no_playlists) }
                                 currentCoroutineContext().ensureActive()
                                 spotifyPlaylists = loaded
                                 selectedSpotifyPlaylistUris = emptySet()
@@ -655,7 +655,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         importSpotifyPlaylists(playlistsToImport, asSynced)
                     },
                 ) {
-                    Text(stringResource(R.string.import_spotify_playlist))
+                    Text(stringResource(R.string.spotify_import_multiple_title))
                 }
             },
             dismissButton = {
@@ -781,16 +781,16 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     val destination =
                                         chosenDestinationPlaylist?.let(PlaylistImportManager.Destination::EXISTING)
                                             ?: if (importAsSynced) {
-                                                PlaylistImportManager.Destination.NEW_SYNCED
+                                                PlaylistImportManager.Destination.NewSynced
                                             } else {
-                                                PlaylistImportManager.Destination.NEW_LOCAL
+                                                PlaylistImportManager.Destination.NewLocal
                                             }
                                     val importResult =
                                         if (pending is PendingPlaylistImport.Spotify) {
                                             spotifyOperationCancelable = false
                                             spotifyImportProgress.value =
                                                 SpotifyImportProgress(
-                                                    status = resources.getString(R.string.spotify_importing_title),
+                                                    status = resources.getString(R.string.spotify_import_importing_songs),
                                                     playlistPosition = 1,
                                                     playlistCount = 1,
                                                     trackPosition = 0,
@@ -803,7 +803,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                                         if (progressJob?.isActive != false) {
                                                             spotifyImportProgress.value =
                                                                 SpotifyImportProgress(
-                                                                    status = resources.getString(R.string.spotify_importing_title),
+                                                                    status = resources.getString(R.string.spotify_import_importing_songs),
                                                                     playlistPosition = 1,
                                                                     playlistCount = 1,
                                                                     trackPosition = imported,
@@ -943,7 +943,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         onClick = { showYouTubeImportDialog = true },
                     ),
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.import_spotify_playlist),
+                        title = stringResource(R.string.spotify_import_multiple_title),
                         description = stringResource(R.string.import_spotify_playlist_description),
                         enabled = !isBusy,
                         onClick = {

@@ -59,6 +59,7 @@ internal fun PlayerProgressSlider(
     textBackgroundColor: Color,
     reduceVisualEffects: Boolean,
     canSeek: Boolean,
+    showTimers: Boolean = true,
 ) {
     val progress by viewModel.progress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
@@ -196,20 +197,22 @@ internal fun PlayerProgressSlider(
         }
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = formatTime((sliderDisplayValue * duration).toLong()),
-            style = MaterialTheme.typography.labelMedium,
-            color = textBackgroundColor,
-        )
-        Text(
-            text = formatTime(duration),
-            style = MaterialTheme.typography.labelMedium,
-            color = textBackgroundColor,
-        )
+    if (showTimers) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formatTime((sliderDisplayValue * duration).toLong()),
+                style = MaterialTheme.typography.labelMedium,
+                color = textBackgroundColor,
+            )
+            Text(
+                text = formatTime(duration),
+                style = MaterialTheme.typography.labelMedium,
+                color = textBackgroundColor,
+            )
+        }
     }
 }
 

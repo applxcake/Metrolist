@@ -34,14 +34,18 @@ import kotlin.test.assertTrue
 
 class PlayerClientDirectorTest {
     @Test
-    fun requiredPoTokenClientIsSkippedWhenProviderHasNoToken() =
+    fun requiredPoTokenClientIsNotAcceptedWhenProviderHasNoToken() =
         runBlocking {
             var requests = 0
             val client =
                 HttpClient(
                     MockEngine {
                         requests++
-                        respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                        respond(
+                            PLAYER_RESPONSE.replace("?n=challenge", ""),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
                     },
                 ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
@@ -51,7 +55,12 @@ class PlayerClientDirectorTest {
                     innerTube = InnerTube(client, retryDelay = {}),
                     fallbackStrategy =
                         object : ClientFallbackStrategy {
-                            override fun resolveClients(hints: ContentHints) = listOf(YouTubeClient.TVHTML5_SIMPLY)
+                            val manifest = checkNotNull(PlaybackClientCatalog.findManifest("TVHTML5_SIMPLY"))
+
+                            override fun resolveClients(hints: ContentHints) = listOf(manifest.client)
+
+                            override fun selectClients(request: ClientSelectionRequest) =
+                                ClientSelectionResult(listOf(SelectedClient(manifest.client, manifest)))
                         },
                     tokenProvider = NoTokenProvider,
                 )
@@ -63,7 +72,7 @@ class PlayerClientDirectorTest {
                     hints = ContentHints(),
                 )
 
-            assertEquals(0, requests)
+            assertEquals(1, requests)
             assertEquals(0, batch.playableResponses.size)
             client.close()
         }
@@ -125,14 +134,14 @@ class PlayerClientDirectorTest {
                     hints = ContentHints(playbackClientOverrideId = "WEB_SABR"),
                 )
 
-            assertEquals(1, playerRequests)
+            assertEquals(0, playerRequests)
             assertEquals(1, tokenRequests)
             assertTrue(batch.playableResponses.isEmpty())
             httpClient.close()
         }
 
     @Test
-    fun unresolvedNUrlDoesNotStopClientFallback() =
+    fun resolvableCipherResponseStopsClientFallback() =
         runBlocking {
             var requests = 0
             val client =
@@ -167,8 +176,63 @@ class PlayerClientDirectorTest {
                     acceptCipherOnlyResponse = true,
                 )
 
-            assertEquals(2, requests)
-            assertEquals(2, batch.playableResponses.size)
+            assertEquals(1, requests)
+            assertEquals(1, batch.playableResponses.size)
+            client.close()
+        }
+
+    @Test
+    fun higherRankedCipherResponseStopsBeforeSabrFallback() =
+        runBlocking {
+            var requests = 0
+            val directManifest = checkNotNull(PlaybackClientCatalog.findManifest("TVHTML5_DOWNGRADED"))
+            val sabrManifest = checkNotNull(PlaybackClientCatalog.findManifest("WEB_REMIX_SABR"))
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val response =
+                            if (request.headers["X-YouTube-Client-Name"] == sabrManifest.client.clientId) {
+                                WEB_SABR_PLAYER_RESPONSE
+                            } else {
+                                PLAYER_RESPONSE
+                            }
+                        respond(response, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val director =
+                PlayerClientDirector(
+                    innerTube = InnerTube(client, retryDelay = {}),
+                    fallbackStrategy =
+                        object : ClientFallbackStrategy {
+                            override fun resolveClients(hints: ContentHints) = listOf(directManifest.client, sabrManifest.client)
+
+                            override fun selectClients(request: ClientSelectionRequest) =
+                                ClientSelectionResult(
+                                    listOf(
+                                        SelectedClient(directManifest.client, directManifest, score = 100),
+                                        SelectedClient(sabrManifest.client, sabrManifest, score = 50),
+                                    ),
+                                )
+                        },
+                    tokenProvider = NoTokenProvider,
+                )
+
+            val batch =
+                director.fetchPlayerResponses(
+                    videoId = "video",
+                    playerConfig = PlayerConfig("player.js", null, "visitor", null),
+                    hints = ContentHints(),
+                    acceptCipherOnlyResponse = true,
+                )
+
+            assertEquals(1, requests)
+            assertEquals(
+                listOf(directManifest.client.clientName),
+                batch.playableResponses.map { it.clientName },
+            )
             client.close()
         }
 
@@ -181,7 +245,7 @@ class PlayerClientDirectorTest {
                     MockEngine {
                         requests++
                         respond(
-                            PLAYER_RESPONSE,
+                            """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in"}}""",
                             HttpStatusCode.OK,
                             headersOf(HttpHeaders.ContentType, "application/json"),
                         )
@@ -194,6 +258,12 @@ class PlayerClientDirectorTest {
             innerTube.visitorData = "visitor-one"
             val tokenProvider =
                 object : TokenProvider {
+                    override val capabilities =
+                        TokenProviderCapabilities(
+                            providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                            usesWebView = true,
+                        )
+
                     override suspend fun getPoToken(
                         videoId: String,
                         visitorData: String,
@@ -206,7 +276,7 @@ class PlayerClientDirectorTest {
                         return PoTokenResult("player-token", "stream-token", visitorData)
                     }
                 }
-            val tokenClient = YouTubeClient.TVHTML5_SIMPLY.copy(loginSupported = true)
+            val tokenClient = YouTubeClient.WEB_REMIX.copy(requirePoToken = true)
             val director =
                 PlayerClientDirector(
                     innerTube,

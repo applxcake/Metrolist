@@ -4,7 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.components
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
@@ -87,6 +86,9 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -105,6 +107,7 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 @Stable
 class CursorContextMenuState {
@@ -536,7 +539,12 @@ fun SongContextMenu(
                     },
                 ),
                 listOfNotNull(
-                    speedDialAction(song, onDismiss),
+                    speedDialAction(
+                        item = song,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     PlayerMenuAction(
                         if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
@@ -617,7 +625,12 @@ fun AlbumContextMenu(
             listOf(
                 collectionQueueActions(album, songs, onDismiss),
                 listOfNotNull(
-                    speedDialAction(album, onDismiss),
+                    speedDialAction(
+                        item = album,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(album, songs, "Download album", onDismiss),
                 ),
@@ -664,7 +677,12 @@ fun ArtistContextMenu(
             listOf(
                 collectionQueueActions(artist, emptyList(), onDismiss),
                 listOfNotNull(
-                    speedDialAction(artist, onDismiss),
+                    speedDialAction(
+                        item = artist,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onToggleSubscription?.let { action ->
                         PlayerMenuAction(
                             if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
@@ -715,7 +733,12 @@ fun PlaylistContextMenu(
             listOf(
                 collectionQueueActions(playlist, songs, onDismiss),
                 listOfNotNull(
-                    speedDialAction(playlist, onDismiss),
+                    speedDialAction(
+                        item = playlist,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(playlist, songs, "Download playlist", onDismiss),
                 ),
@@ -777,7 +800,12 @@ fun PodcastContextMenu(
             listOf(
                 collectionQueueActions(podcast, songs, onDismiss),
                 listOfNotNull(
-                    speedDialAction(podcast, onDismiss),
+                    speedDialAction(
+                        item = podcast,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onToggleSaved?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.LibraryAdd,
@@ -860,7 +888,12 @@ fun EpisodeContextMenu(
                             onDismiss()
                         }
                     },
-                    speedDialAction(episode, onDismiss),
+                    speedDialAction(
+                        item = episode,
+                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
+                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
+                        onDismiss = onDismiss,
+                    ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     songDownloadAction(song, onDismiss),
                 ),
@@ -966,12 +999,14 @@ private fun suggestToHost(song: SongItem) {
 
 private fun speedDialAction(
     item: YTItem,
+    pinLabel: String,
+    unpinLabel: String,
     onDismiss: () -> Unit,
 ): PlayerMenuAction {
     val isPinned = item.id in HomeState.uiState.speedDialPinnedIds
     return PlayerMenuAction(
         MetrolistIcons.Filled.PushPin,
-        if (isPinned) "Unpin from Video picks" else "Pin to Video picks",
+        if (isPinned) unpinLabel else pinLabel,
     ) {
         if (isPinned) HomeState.unpinSpeedDialItem(item.id) else HomeState.pinSpeedDialItem(item)
         onDismiss()

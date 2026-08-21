@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
@@ -34,6 +35,15 @@ internal data class RomanizedWordCluster(
     val wordEndMs: Long,
     val originalCanvasX: Float,
     val subLayout: TextLayoutResult,
+    val romanWidth: Float =
+        maxOf(
+            subLayout.size.width.toFloat(),
+            if (subLayout.layoutInput.text.isNotEmpty()) {
+                subLayout.getHorizontalPosition(subLayout.layoutInput.text.length, true)
+            } else {
+                0f
+            },
+        ),
 )
 
 @Composable
@@ -128,13 +138,8 @@ internal fun buildFormattedMainText(
         val startX = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
         val endX = unconstrainedResult.getHorizontalPosition(syl.endOffset.coerceIn(0, mainText.length), true)
         val mainWidth = maxOf(1f, endX - startX)
-        val romWidth =
-            cluster
-                ?.subLayout
-                ?.size
-                ?.width
-                ?.toFloat() ?: 0f
-        sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth + fontSizePx * 0.15f)
+        val romWidth = cluster?.romanWidth ?: 0f
+        sylSlotWidths[sylIdx] = maxOf(mainWidth, romWidth)
     }
 
     val breakIndices = mutableListOf<Int>()
@@ -142,20 +147,42 @@ internal fun buildFormattedMainText(
 
     var currentLineSlotSum = 0f
     var syllablesOnCurrentLine = 0
+    var currentLineStartOffset = 0
 
     for ((sylIdx, syl) in alignedSyllables.withIndex()) {
         val slotW = sylSlotWidths[sylIdx]
+        val prevSyl = alignedSyllables.getOrNull(sylIdx - 1)
 
-        if (syllablesOnCurrentLine > 0 && currentLineSlotSum + slotW > widthPx) {
-            val breakAt = syl.startOffset.coerceIn(0, mainText.length)
-            if (breakAt > 0) {
+        if (prevSyl != null) {
+            val gapText = mainText.substring(prevSyl.endOffset.coerceIn(0, mainText.length), syl.startOffset.coerceIn(0, mainText.length))
+            if (gapText.contains('\n')) {
+                currentLineSlotSum = 0f
+                syllablesOnCurrentLine = 0
+                currentLineStartOffset = syl.startOffset.coerceIn(0, mainText.length)
+            } else {
+                val gapStart = unconstrainedResult.getHorizontalPosition(prevSyl.endOffset.coerceIn(0, mainText.length), true)
+                val gapEnd = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
+                val gapW = maxOf(0f, gapEnd - gapStart)
+                currentLineSlotSum += gapW
+            }
+        }
+
+        val breakThreshold = widthPx - fontSizePx * 0.1f
+        if (syllablesOnCurrentLine > 0 && currentLineSlotSum + slotW > breakThreshold) {
+            val rawBreakAt = syl.startOffset.coerceIn(0, mainText.length)
+            val breakAt = findSafeBreakOffset(mainText, rawBreakAt, currentLineStartOffset)
+            if (breakAt != null && breakAt > 0) {
                 breakIndices.add(breakAt)
                 if (mainText.getOrNull(breakAt - 1) == ' ') {
                     spaceReplaced.add(breakAt - 1)
                 }
+                currentLineStartOffset = breakAt
+                currentLineSlotSum = slotW
+                syllablesOnCurrentLine = 1
+            } else {
+                currentLineSlotSum += slotW
+                syllablesOnCurrentLine++
             }
-            currentLineSlotSum = slotW
-            syllablesOnCurrentLine = 1
         } else {
             currentLineSlotSum += slotW
             syllablesOnCurrentLine++
@@ -244,6 +271,47 @@ private fun isProhibitedLineStart(c: Char): Boolean =
         else -> false
     }
 
+private fun findSafeBreakOffset(
+    mainText: String,
+    rawBreakAt: Int,
+    lineStartOffset: Int,
+): Int? {
+    if (rawBreakAt <= lineStartOffset || rawBreakAt > mainText.length) return null
+
+    val before = mainText.getOrNull(rawBreakAt - 1)
+    val at = mainText.getOrNull(rawBreakAt)
+
+    val atCjkBoundary =
+        (before == null || before == ' ' || isCJKChar(before)) &&
+            (at == null || at == ' ' || isCJKChar(at) || before?.let { isCJKChar(it) } == true)
+
+    var candidate = rawBreakAt
+    if (!atCjkBoundary) {
+        var i = rawBreakAt
+        while (i > lineStartOffset) {
+            val c = mainText[i - 1]
+            val next = mainText.getOrNull(i)
+            if (c == ' ' || isCJKChar(c) || (next != null && isCJKChar(next))) {
+                candidate = i
+                break
+            }
+            i--
+        }
+        if (i <= lineStartOffset) return null
+    }
+
+    while (candidate > lineStartOffset && mainText.getOrNull(candidate)?.let { isProhibitedLineStart(it) } == true) {
+        candidate--
+        while (candidate > lineStartOffset &&
+            !(mainText[candidate - 1] == ' ' || isCJKChar(mainText[candidate - 1]))
+        ) {
+            candidate--
+        }
+    }
+
+    return if (candidate > lineStartOffset) candidate else null
+}
+
 @Composable
 internal fun rememberRomanClusters(
     showSyllableRomanization: Boolean,
@@ -289,6 +357,12 @@ internal fun rememberRomanClusters(
     }
 }
 
+internal class CharPositionMaps(
+    val charXMap: FloatArray,
+    val romanStartShift: FloatArray,
+    val lineTotalExtra: FloatArray,
+)
+
 @Composable
 internal fun rememberCharXMap(
     mainText: String,
@@ -300,7 +374,7 @@ internal fun rememberCharXMap(
     romanClusters: List<RomanizedWordCluster>,
     alignment: TextAlign,
     fontSizePx: Float,
-): FloatArray =
+): CharPositionMaps =
     remember(
         mainText,
         textLayoutResult,
@@ -312,17 +386,26 @@ internal fun rememberCharXMap(
         alignment,
         fontSizePx,
     ) {
-        buildCharXMap(
-            mainText = mainText,
-            textLayoutResult = textLayoutResult,
-            lineCount = lineCount,
-            lineIsRtl = lineIsRtl,
-            lineStarts = lineStarts,
-            alignedSyllables = alignedSyllables,
-            romanClusters = romanClusters,
-            alignment = alignment,
-            fontSizePx = fontSizePx,
-        )
+        val charXMap =
+            buildCharXMap(
+                mainText = mainText,
+                textLayoutResult = textLayoutResult,
+                lineCount = lineCount,
+                lineIsRtl = lineIsRtl,
+                lineStarts = lineStarts,
+            )
+        val (romanStartShift, lineTotalExtra) =
+            buildRomanStartShift(
+                mainText = mainText,
+                charXMap = charXMap,
+                textLayoutResult = textLayoutResult,
+                lineCount = lineCount,
+                alignedSyllables = alignedSyllables,
+                romanClusters = romanClusters,
+                alignment = alignment,
+                fontSizePx = fontSizePx,
+            )
+        CharPositionMaps(charXMap, romanStartShift, lineTotalExtra)
     }
 
 internal fun buildCharXMap(
@@ -331,71 +414,84 @@ internal fun buildCharXMap(
     lineCount: Int,
     lineIsRtl: BooleanArray,
     lineStarts: FloatArray,
+): FloatArray =
+    FloatArray(mainText.length + 1) { i ->
+        val idx = minOf(i, maxOf(0, mainText.length - 1))
+        val li = textLayoutResult.getLineForOffset(idx)
+        val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
+        val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
+        lineStarts[li] + local
+    }
+
+internal fun buildRomanStartShift(
+    mainText: String,
+    charXMap: FloatArray,
+    textLayoutResult: TextLayoutResult,
+    lineCount: Int,
     alignedSyllables: List<AlignedSyllable>,
     romanClusters: List<RomanizedWordCluster>,
     alignment: TextAlign,
     fontSizePx: Float,
-): FloatArray {
-    val map =
-        FloatArray(mainText.length + 1) { i ->
-            val idx = minOf(i, mainText.length - 1)
-            val li = textLayoutResult.getLineForOffset(idx)
-            val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-            val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
-            lineStarts[li] + local
+): Pair<FloatArray, FloatArray> {
+    val shiftByWordIndex = FloatArray(romanClusters.size + alignedSyllables.size)
+    val lineTotalExtra = FloatArray(lineCount)
+    if (romanClusters.isEmpty()) return shiftByWordIndex to lineTotalExtra
+
+    val clusterMap = romanClusters.associateBy { it.wordIndex }
+    var runningShift = 0f
+    var currentLine = -1
+
+    for ((sylIdx, syl) in alignedSyllables.withIndex()) {
+        val li = textLayoutResult.getLineForOffset(syl.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+        if (li != currentLine) {
+            currentLine = li
+            runningShift = 0f
         }
 
-    if (romanClusters.isNotEmpty()) {
-        val shiftPerOffset = FloatArray(mainText.length + 1)
-        val clusterMap = romanClusters.associateBy { it.wordIndex }
-        val lineTotalExtra = FloatArray(lineCount)
+        if (sylIdx < shiftByWordIndex.size) {
+            shiftByWordIndex[sylIdx] = runningShift
+        }
 
-        for ((sylIdx, syl) in alignedSyllables.withIndex()) {
-            val cluster = clusterMap[sylIdx] ?: continue
-            val sylStartLine = textLayoutResult.getLineForOffset(syl.startOffset)
-            val sylEndLine = textLayoutResult.getLineForOffset(minOf(syl.endOffset, mainText.length - 1))
-            val lineEndOff = textLayoutResult.getLineEnd(sylStartLine, visibleEnd = true)
+        val cluster = clusterMap[sylIdx] ?: continue
+        val sylEndLine = textLayoutResult.getLineForOffset(minOf(syl.endOffset, maxOf(0, mainText.length - 1)))
+        val lineEndOff = textLayoutResult.getLineEnd(li, visibleEnd = true)
 
-            val startX = map[syl.startOffset]
-            val endX = if (sylStartLine == sylEndLine) map[minOf(syl.endOffset, mainText.length)] else map[lineEndOff]
-            val mainWidth = maxOf(1f, endX - startX)
-            val romWidth =
-                cluster.subLayout.size.width
-                    .toFloat()
-
-            if (romWidth > mainWidth) {
-                val extra = romWidth - mainWidth + fontSizePx * 0.15f
-                lineTotalExtra[cluster.lineIdx] += extra
-                val shiftStart = minOf(syl.endOffset, lineEndOff)
-                for (o in shiftStart..lineEndOff) {
-                    shiftPerOffset[o] += extra
-                }
+        val startX = charXMap[syl.startOffset.coerceIn(0, charXMap.size - 1)]
+        val endX =
+            if (li == sylEndLine) {
+                charXMap[syl.endOffset.coerceIn(0, charXMap.size - 1)]
+            } else {
+                charXMap[lineEndOff.coerceIn(0, charXMap.size - 1)]
             }
-        }
+        val mainWidth = maxOf(1f, endX - startX)
+        val romWidth = cluster.romanWidth
 
-        for (i in 0..mainText.length) {
-            val idx = minOf(i, maxOf(0, mainText.length - 1))
-            val li = textLayoutResult.getLineForOffset(idx)
-            val centerAdj = if (alignment == TextAlign.Center) -lineTotalExtra[li] / 2f else 0f
-            map[i] += shiftPerOffset[i] + centerAdj
+        if (romWidth > mainWidth) {
+            val extra = romWidth - mainWidth
+            runningShift += extra
+            lineTotalExtra[li] += extra
         }
     }
-    return map
+
+    if (alignment == TextAlign.Center || alignment == TextAlign.End || alignment == TextAlign.Right) {
+        for (idx in shiftByWordIndex.indices) {
+            val syl = alignedSyllables.getOrNull(idx) ?: continue
+            val li = textLayoutResult.getLineForOffset(syl.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+            val totalExtra = lineTotalExtra.getOrElse(li) { 0f }
+            val correction = if (alignment == TextAlign.Center) totalExtra / 2f else totalExtra
+            shiftByWordIndex[idx] -= correction
+        }
+    }
+
+    return shiftByWordIndex to lineTotalExtra
 }
 
 internal fun calculateGapShift(
-    vcStart: Int,
-    lineIdx: Int,
-    vcX: Float,
-    charXMap: FloatArray,
-    romanClusters: List<RomanizedWordCluster>,
-    lineStarts: FloatArray,
-    lineLefts: FloatArray,
+    syllableIndex: Int,
+    romanStartShift: FloatArray,
 ): Float {
-    if (romanClusters.isEmpty() || vcStart >= charXMap.size) return 0f
-    val lineOff = lineStarts.getOrElse(lineIdx) { 0f }
-    val lineLeft = lineLefts.getOrElse(lineIdx) { 0f }
-    return charXMap[vcStart] - lineOff + lineLeft - vcX
+    if (syllableIndex < 0 || syllableIndex >= romanStartShift.size) return 0f
+    return romanStartShift[syllableIndex]
 }
 
 internal fun buildRomanizedWordClusters(
@@ -427,7 +523,15 @@ internal fun buildRomanizedWordClusters(
                 if (rw != null) {
                     val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
                     val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
-                    Triple(rw.text.stripBidiControls().trim(), sMs, eMs)
+                    val rawText = rw.text.stripBidiControls()
+                    val text =
+                        if (rw.hasTrailingSpace || syl.syllable.hasTrailingSpace || rawText.endsWith(" ")) {
+                            val trimmed = rawText.trimEnd()
+                            if (trimmed.isNotEmpty()) "$trimmed " else trimmed
+                        } else {
+                            rawText.trim()
+                        }
+                    Triple(text, sMs, eMs)
                 } else {
                     val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
                     val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
@@ -440,7 +544,14 @@ internal fun buildRomanizedWordClusters(
                 val propIdx = if (romanTokens.size > 1) (i * romanTokens.size) / alignedSyllables.size else 0
                 val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
                 val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-                Triple(romanTokens.getOrNull(propIdx).orEmpty(), sMs, eMs)
+                val token = romanTokens.getOrNull(propIdx).orEmpty()
+                val text =
+                    if (token.isNotEmpty() && syl.syllable.hasTrailingSpace) {
+                        "$token "
+                    } else {
+                        token
+                    }
+                Triple(text, sMs, eMs)
             }
         }
 
@@ -483,6 +594,7 @@ internal fun buildRomanizedWordClusters(
 internal fun DrawScope.drawRomanizedWordClusters(
     romanClusters: List<RomanizedWordCluster>,
     charXMap: FloatArray,
+    romanStartShift: FloatArray,
     lineBaselines: FloatArray,
     lineBottoms: FloatArray,
     lineRights: FloatArray,
@@ -504,6 +616,9 @@ internal fun DrawScope.drawRomanizedWordClusters(
     unlitBrush: Brush,
     litColor: Color,
     unlitColor: Color,
+    lineColor: Color = Color.Unspecified,
+    curSimpleState: Float = 0f,
+    expressiveAccent: Color = litColor,
     totalWidth: Float,
     extraPaddingPx: Float = 0f,
 ) {
@@ -515,71 +630,246 @@ internal fun DrawScope.drawRomanizedWordClusters(
         return charXMap[offset]
     }
 
+    fun getShift(wordIndex: Int): Float = romanStartShift.getOrElse(wordIndex) { 0f }
+
+    val halfGradientWidth = gradientWidth / 2f
+    val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+
     for (li in 0 until lineCount) {
         val lineClusters = romanClusters.filter { it.lineIdx == li }.sortedBy { it.wordIndex }
         if (lineClusters.isEmpty()) continue
 
         val lineLeft = lineLefts.getOrElse(li) { 0f }
         val lineStart = lineStarts.getOrElse(li) { 0f }
+        val lineWidth = lineWidths.getOrElse(li) { totalWidth }
 
-        val romXs = FloatArray(lineClusters.size)
-        for (i in lineClusters.indices) {
-            val cl = lineClusters[i]
-            val lineOff = lineStarts.getOrElse(cl.lineIdx) { 0f }
-            val ll = lineLefts.getOrElse(cl.lineIdx) { 0f }
-            romXs[i] = getX(cl.startIndex) - lineOff + ll
+        if (!isActiveLine) {
+            val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
+            val lineBrush = SolidColor(c)
+            for (cluster in lineClusters) {
+                val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
+                val gapShift = getShift(cluster.wordIndex)
+                val drawRomX = baseRomX + gapShift
+                val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
+                val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
+                val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
+                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = lineBrush, shadow = clearShadow)
+            }
+            continue
         }
 
-        for (i in lineClusters.indices) {
-            val cluster = lineClusters[i]
-            val romX = romXs[i]
-            val romWidth =
-                cluster.subLayout.size.width
-                    .toFloat()
+        val firstRomX =
+            lineClusters.first().let {
+                getX(it.startIndex) - lineStart + lineLeft + getShift(it.wordIndex)
+            }
+
+        val isLineInPast = activeLineIdx != -1 && li < activeLineIdx
+        val isLineInFuture = activeLineIdx != -1 && li > activeLineIdx
+
+        val curRomGX: Float =
+            when {
+                isLineInPast -> {
+                    lineWidth + gradientWidth * 2f
+                }
+
+                isLineInFuture -> {
+                    -gradientWidth * 2f
+                }
+
+                else -> {
+                    val firstCluster = lineClusters.first()
+                    val firstMainStart = charXMap.getOrElse(firstCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                    val lastCluster = lineClusters.last()
+                    val lastMainEnd = charXMap.getOrElse(lastCluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                    val lastDrawRomX = getX(lastCluster.startIndex) - lineStart + lineLeft + getShift(lastCluster.wordIndex)
+                    val lastRomEnd = (lastDrawRomX - firstRomX) + lastCluster.romanWidth
+
+                    when {
+                        curGX <= firstMainStart -> {
+                            curGX - firstMainStart
+                        }
+
+                        curGX >= lastMainEnd -> {
+                            lastRomEnd + (curGX - lastMainEnd)
+                        }
+
+                        else -> {
+                            var computedX = 0f
+                            var found = false
+                            for (i in 0 until lineClusters.size) {
+                                val cluster = lineClusters[i]
+                                val sStart = charXMap.getOrElse(cluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                                val sEnd = charXMap.getOrElse(cluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                                val drawX = getX(cluster.startIndex) - lineStart + lineLeft + getShift(cluster.wordIndex)
+                                val romStart = drawX - firstRomX
+                                val romWidth = cluster.romanWidth
+                                val romEnd = romStart + romWidth
+
+                                if (curGX in sStart..sEnd) {
+                                    val dur = maxOf(1f, sEnd - sStart)
+                                    val prog = (curGX - sStart) / dur
+                                    computedX = romStart + prog * romWidth
+                                    found = true
+                                    break
+                                }
+
+                                if (i < lineClusters.size - 1) {
+                                    val nextCluster = lineClusters[i + 1]
+                                    val nextStart = charXMap.getOrElse(nextCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+                                    if (curGX in sEnd..nextStart) {
+                                        val gapDur = maxOf(1f, nextStart - sEnd)
+                                        val gapProg = (curGX - sEnd) / gapDur
+                                        val nextDrawX = getX(nextCluster.startIndex) - lineStart + lineLeft + getShift(nextCluster.wordIndex)
+                                        val nextRomStart = nextDrawX - firstRomX
+                                        computedX = romEnd + gapProg * (nextRomStart - romEnd)
+                                        found = true
+                                        break
+                                    }
+                                }
+                            }
+                            if (found) computedX else (curGX - firstMainStart)
+                        }
+                    }
+                }
+            }
+
+        val brushShift = if ((li == activeLineIdx || lineClusters.any { it.wordIndex == activeSylIdx }) && isActiveSylLastOfLine) activeSylProgress * halfGradientWidth else 0f
+        val localX = curRomGX + brushShift
+
+        for (cluster in lineClusters) {
+            val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
+            val gapShift = getShift(cluster.wordIndex)
+            val drawRomX = baseRomX + gapShift
+            val romWidth = cluster.romanWidth
             val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
             val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
-            val topLeft = Offset(romX + extraPaddingPx, romY + extraPaddingPx)
+            val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
 
-            val romVc =
-                VisualCluster(
-                    start = cluster.startIndex,
-                    end = cluster.endIndex,
-                    lineIdx = cluster.lineIdx,
-                    x = romX,
-                    y = romY,
-                    width = romWidth,
-                    isHeavy = false,
-                    isRtl = false,
-                    subLayout = cluster.subLayout,
-                    syllableIndex = cluster.wordIndex,
-                )
+            val localStart = drawRomX - firstRomX
+            val localEnd = localStart + romWidth
 
-            drawWipeText(
-                vc = romVc,
-                topLeft = topLeft,
-                cdDrawX = romX,
-                isRtlLine = false,
-                lineLeft = lineLeft,
-                lineRight = lineRights.getOrElse(li) { totalWidth },
-                lineStart = lineStart,
-                lineWidth = lineWidths.getOrElse(li) { totalWidth },
-                activeSylIdx = if (isActiveLine) activeSylIdx else -1,
-                activeLineIdx = activeLineIdx,
-                curGX = curGX,
-                isActiveSylLastOfLine = isActiveSylLastOfLine,
-                activeSylProgress = activeSylProgress,
-                gradientWidth = gradientWidth,
-                pastBrush = pastBrush,
-                unlitBrush = unlitBrush,
-                litColor = litColor,
-                unlitColor = unlitColor,
-            )
+            if (localX >= localEnd + halfGradientWidth) {
+                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
+            } else if (localX <= localStart - halfGradientWidth) {
+                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
+            } else {
+                val relWiperX = localX - localStart
+                val bandStartRel: Float
+                val bandEndRel: Float
+                if (localX < halfGradientWidth) {
+                    val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
+                    val growWidth = maxOf(0.1f, gradientWidth * growProgress)
+                    bandStartRel = -localStart
+                    bandEndRel = growWidth - localStart
+                } else {
+                    bandStartRel = relWiperX - halfGradientWidth
+                    bandEndRel = relWiperX + halfGradientWidth
+                }
+                val brush =
+                    Brush.linearGradient(
+                        0.0f to litColor,
+                        0.1f to litColor,
+                        0.9f to unlitColor,
+                        1.0f to unlitColor,
+                        start = Offset(bandStartRel, 0f),
+                        end = Offset(bandEndRel, 0f),
+                    )
+                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
+            }
         }
     }
 }
 
 internal object FixedMotionDurationScale : MotionDurationScale {
     override val scaleFactor: Float get() = 1f
+}
+
+internal fun DrawScope.drawWipeText(
+    vc: VisualCluster,
+    topLeft: Offset,
+    cdDrawX: Float,
+    isRtlLine: Boolean,
+    lineLeft: Float,
+    lineRight: Float,
+    lineStart: Float,
+    lineWidth: Float,
+    activeSylIdx: Int,
+    activeLineIdx: Int,
+    curGX: Float,
+    charXMap: FloatArray,
+    isActiveSylLastOfLine: Boolean,
+    activeSylProgress: Float,
+    gradientWidth: Float,
+    pastBrush: Brush,
+    unlitBrush: Brush,
+    litColor: Color,
+    unlitColor: Color,
+    shadow: Shadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f),
+    gapShift: Float = 0f,
+) {
+    val halfGradientWidth = gradientWidth / 2f
+    val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft
+    val localEnd = localStart + vc.width
+
+    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
+    val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
+
+    val rawLocalX = curGX - lineStart
+    val brushShift =
+        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
+            activeSylProgress * halfGradientWidth
+        } else {
+            0f
+        }
+
+    val localX =
+        when {
+            activeSylIdx == -1 -> -gradientWidth * 2f
+            isPartOfActiveSyl -> rawLocalX + brushShift
+            vc.lineIdx < activeLineIdx -> lineWidth + gradientWidth * 2f
+            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
+            else -> rawLocalX + brushShift
+        }
+
+    if (localX >= localEnd + halfGradientWidth) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
+    } else if (localX <= localStart - halfGradientWidth) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+    } else {
+        val relWiperX = localX - localStart
+        val bandStartRel: Float
+        val bandEndRel: Float
+        if (localX < halfGradientWidth) {
+            val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
+            val growWidth = maxOf(0.1f, gradientWidth * growProgress)
+            if (isRtlLine) {
+                bandStartRel = vc.width + localStart
+                bandEndRel = vc.width + localStart - growWidth
+            } else {
+                bandStartRel = -localStart
+                bandEndRel = growWidth - localStart
+            }
+        } else {
+            if (isRtlLine) {
+                bandStartRel = vc.width - (relWiperX - halfGradientWidth)
+                bandEndRel = vc.width - (relWiperX + halfGradientWidth)
+            } else {
+                bandStartRel = relWiperX - halfGradientWidth
+                bandEndRel = relWiperX + halfGradientWidth
+            }
+        }
+
+        val brush =
+            Brush.linearGradient(
+                0.0f to litColor,
+                0.1f to litColor,
+                0.9f to unlitColor,
+                1.0f to unlitColor,
+                start = Offset(bandStartRel, 0f),
+                end = Offset(bandEndRel, 0f),
+            )
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
+    }
 }
 
 internal class LyricAnimationState {
@@ -688,7 +978,7 @@ internal fun isCJK(text: String): Boolean {
         ) {
             return true
         }
-        i += if (Character.isSupplementaryCodePoint(cp)) 2 else 1
+        i += if (cp > 0xFFFF) 2 else 1
     }
     return false
 }
@@ -700,7 +990,7 @@ internal fun isArabic(text: String): Boolean {
         if (cp in 0x0600..0x06FF || cp in 0x0750..0x077F || cp in 0x08A0..0x08FF || cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF) {
             return true
         }
-        i += if (Character.isSupplementaryCodePoint(cp)) 2 else 1
+        i += if (cp > 0xFFFF) 2 else 1
     }
     return false
 }
@@ -727,101 +1017,15 @@ internal fun isRtlText(text: String): Boolean {
         if (cp in 0x0590..0x08FF || cp in 0xFB1D..0xFDFF || cp in 0xFE70..0xFEFF) {
             return true
         }
-        i += if (Character.isSupplementaryCodePoint(cp)) 2 else 1
+        i += if (cp > 0xFFFF) 2 else 1
     }
     return false
 }
 
 internal fun accelerateDecelerateInterpolation(input: Float): Float = (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()
 
-internal fun DrawScope.drawWipeText(
-    vc: VisualCluster,
-    topLeft: Offset,
-    cdDrawX: Float,
-    isRtlLine: Boolean,
-    lineLeft: Float,
-    lineRight: Float,
-    lineStart: Float,
-    lineWidth: Float,
-    activeSylIdx: Int,
-    activeLineIdx: Int,
-    curGX: Float,
-    isActiveSylLastOfLine: Boolean,
-    activeSylProgress: Float,
-    gradientWidth: Float,
-    pastBrush: Brush,
-    unlitBrush: Brush,
-    litColor: Color,
-    unlitColor: Color,
-    shadow: Shadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f),
-    gapShift: Float = 0f,
-) {
-    val halfGradientWidth = gradientWidth / 2f
-    val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft
-    val localEnd = localStart + vc.width
-
-    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
-    val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
-
-    val rawLocalX = curGX - lineStart
-    val brushShift =
-        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
-            activeSylProgress * halfGradientWidth
-        } else {
-            0f
-        }
-
-    val localX =
-        when {
-            isPartOfActiveSyl -> rawLocalX + brushShift
-            vc.lineIdx < activeLineIdx -> lineWidth + gradientWidth * 2f
-            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
-            else -> rawLocalX + brushShift
-        }
-
-    if (localX >= localEnd + halfGradientWidth) {
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
-    } else if (localX <= 0f || localX <= localStart - halfGradientWidth) {
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
-    } else {
-        val translate = if (isRtlLine) lineRight - localX else lineLeft + localX
-        val bandStart: Float
-        val bandEnd: Float
-        if (localX < halfGradientWidth) {
-            val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
-            val growWidth = maxOf(0.1f, gradientWidth * growProgress)
-            if (isRtlLine) {
-                bandStart = lineRight - growWidth
-                bandEnd = lineRight
-            } else {
-                bandStart = lineLeft
-                bandEnd = lineLeft + growWidth
-            }
-        } else {
-            bandStart = translate - halfGradientWidth
-            bandEnd = translate + halfGradientWidth
-        }
-
-        val brush =
-            if (isRtlLine) {
-                Brush.linearGradient(
-                    0.0f to litColor,
-                    0.1f to litColor,
-                    0.9f to unlitColor,
-                    1.0f to unlitColor,
-                    start = Offset(bandEnd - cdDrawX, 0f),
-                    end = Offset(bandStart - cdDrawX, 0f),
-                )
-            } else {
-                Brush.linearGradient(
-                    0.0f to litColor,
-                    0.1f to litColor,
-                    0.9f to unlitColor,
-                    1.0f to unlitColor,
-                    start = Offset(bandStart - cdDrawX, 0f),
-                    end = Offset(bandEnd - cdDrawX, 0f),
-                )
-            }
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
+internal fun Char.isDash(): Boolean =
+    when (this) {
+        '-', '—', '–', '−', '―', '‐', '‑', '~', '〜', '〰', '\uFF0D' -> true
+        else -> false
     }
-}

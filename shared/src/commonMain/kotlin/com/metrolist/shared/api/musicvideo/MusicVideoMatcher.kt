@@ -223,8 +223,9 @@ object MusicVideoMatcher {
     private const val SCORE_CANDIDATE_ARTIST_MATCHES_TRACK = 3
     private const val SCORE_NON_OFFICIAL_PENALTY = -10
     private const val DURATION_TOLERANCE_SECONDS = 30L
-    private const val MAX_VIDEO_DURATION_RATIO = 3L
-    private const val MAX_VIDEO_DURATION_DELTA_SECONDS = 10L * 60L
+
+    private const val MAX_VIDEO_DURATION_RATIO = 2L
+    private const val MAX_VIDEO_DURATION_DELTA_SECONDS = 90L
 
     private fun durationCompatible(
         trackDuration: Long?,
@@ -242,7 +243,7 @@ object MusicVideoMatcher {
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(
-            """\b(remix|remaster|cover|karaoke|instrumental|acapella|a cappella|reverb|slowed|sped[ _]?up|bass[ _]?boosted|nightcore|tutorial|lyrics|loop|8d|8d audio|extended|ai)\b""",
+            """\b(remix|remaster|cover|karaoke|instrumental|acapella|a cappella|reverb|slowed|sped[ -_]?up|bass[ -_]?boosted|nightcore|tutorial|lyrics?|lyric[ -]?video|lyrics[ -]?video|loop|8d|8d audio|extended|ai|live|live[ -]?performance|live[ -]?session|acoustic|visuali[sz]er|audio|audio[ -]?only|hq|hd|fan[ -]?made|reaction|behind[ -]?the[ -]?scenes|trailer|teaser|from[ -]?the[ -]?album|10[ -]?hours|1[ -]?hour|compilation|mashup|mega[ -]?mix|medley)\b""",
             RegexOption.IGNORE_CASE,
         )
 }

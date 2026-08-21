@@ -23,28 +23,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import coil3.BitmapImage
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
-import com.metrolist.shared.utils.sizedArtworkUrl
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.net.URI
 import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
 import coil3.compose.AsyncImage as CoilAsyncImage
 import org.jetbrains.skia.Image as SkiaImage
 
 private const val THEME_SAMPLE_WIDTH = 256
-private const val MAX_THEME_ARTWORK_BYTES = 12 * 1024 * 1024
 
 /** Scale a SkiaImage down to fit within [maxWidth], preserving aspect ratio. */
 private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia.Image {
@@ -99,35 +99,36 @@ fun AsyncImage(
         return
     }
     val context = LocalPlatformContext.current
+    val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
     val model =
-        remember(url, maxDecodeWidth, context) {
+        remember(canonicalUrl, maxDecodeWidth, context) {
             if (maxDecodeWidth == null) {
-                url
+                canonicalUrl
             } else {
                 ImageRequest
                     .Builder(context)
-                    .data(url)
+                    .data(canonicalUrl)
                     .size(maxDecodeWidth, maxDecodeWidth)
                     .build()
             }
         }
-    var hasError by remember(url) { mutableStateOf(false) }
+    var hasError by remember(canonicalUrl) { mutableStateOf(false) }
 
-    LaunchedEffect(url, extractColor) {
+    LaunchedEffect(canonicalUrl, extractColor) {
         if (!extractColor || !Settings.shared.dynamicTheme) return@LaunchedEffect
-        val requestMutex = artworkThemeRequestMutexes.computeIfAbsent(url) { Mutex() }
+        val requestMutex = artworkThemeRequestMutexes.computeIfAbsent(canonicalUrl) { Mutex() }
         val themeData =
             try {
                 withContext(Dispatchers.IO) {
                     requestMutex.withLock {
-                        artworkThemeCacheMutex.withLock { artworkThemeCache[url] }
-                            ?: runCatching { loadArtworkTheme(url) }
+                        artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] }
+                            ?: runCatching { loadArtworkTheme(context, canonicalUrl) }
                                 .getOrNull()
-                                ?.also { theme -> artworkThemeCacheMutex.withLock { artworkThemeCache[url] = theme } }
+                                ?.also { theme -> artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] = theme } }
                     }
                 }
             } finally {
-                artworkThemeRequestMutexes.remove(url, requestMutex)
+                artworkThemeRequestMutexes.remove(canonicalUrl, requestMutex)
             } ?: return@LaunchedEffect
         if (Settings.shared.dynamicTheme) {
             UiState.seedColor = themeData.seedColor
@@ -160,17 +161,19 @@ fun AsyncImage(
     }
 }
 
-private fun loadArtworkTheme(url: String): ArtworkThemeData {
-    val sampleUrl = sizedArtworkUrl(url, THEME_SAMPLE_WIDTH)
-    val bytes =
-        try {
-            fetchArtworkBytes(sampleUrl)
-        } catch (e: Exception) {
-            if (sampleUrl == url) throw e
-            runCatching { fetchArtworkBytes(url) }.getOrElse { throw e }
-        }
-
-    return SkiaImage.makeFromEncoded(bytes).use { rawImage ->
+private suspend fun loadArtworkTheme(
+    context: PlatformContext,
+    url: String,
+): ArtworkThemeData {
+    val request =
+        ImageRequest
+            .Builder(context)
+            .data(url)
+            .size(THEME_SAMPLE_WIDTH, THEME_SAMPLE_WIDTH)
+            .build()
+    val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: error("Artwork theme request failed")
+    val bitmap = (result.image as? BitmapImage)?.bitmap ?: error("Artwork theme request did not return a bitmap")
+    return SkiaImage.makeFromBitmap(bitmap).use { rawImage ->
         val sampledImage = rawImage.scaledTo(THEME_SAMPLE_WIDTH)
         try {
             val extractor = ThemeColorExtractor()
@@ -182,33 +185,4 @@ private fun loadArtworkTheme(url: String): ArtworkThemeData {
             if (sampledImage !== rawImage) sampledImage.close()
         }
     }
-}
-
-private fun fetchArtworkBytes(requestUrl: String): ByteArray {
-    val connection = URI(requestUrl).toURL().openConnection()
-    connection.connectTimeout = 10_000
-    connection.readTimeout = 10_000
-    connection.setRequestProperty("User-Agent", "Mozilla/5.0")
-    connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-    connection.setRequestProperty("Referer", "https://www.youtube.com/")
-
-    return if (connection is java.net.HttpURLConnection) {
-        try {
-            connection.instanceFollowRedirects = true
-            connection.requestMethod = "GET"
-            connection.connect()
-            if (connection.responseCode >= 400) throw IOException("HTTP ${connection.responseCode}")
-            connection.inputStream.use(InputStream::readArtworkBytes)
-        } finally {
-            connection.disconnect()
-        }
-    } else {
-        connection.getInputStream().use(InputStream::readArtworkBytes)
-    }
-}
-
-private fun InputStream.readArtworkBytes(): ByteArray {
-    val bytes = readNBytes(MAX_THEME_ARTWORK_BYTES + 1)
-    if (bytes.size > MAX_THEME_ARTWORK_BYTES) throw IOException("Remote artwork exceeds the response size limit")
-    return bytes
 }

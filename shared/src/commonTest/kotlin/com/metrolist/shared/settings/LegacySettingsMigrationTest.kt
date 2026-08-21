@@ -5,8 +5,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.russhwolf.settings.Settings as KmpSettings
 
 class LegacySettingsMigrationTest {
+    @Test
+    fun acceptsCurrentOrdinalEnumsWithoutMigrationMarker() {
+        val backing =
+            MapSettings(
+                "playerThumbnailStyle" to PlayerThumbnailStyle.COMPACT.ordinal,
+                "playerBackgroundStyle" to PlayerBackgroundStyle.SOLID.ordinal,
+            )
+
+        val settings = Settings(StrictTypedSettings(backing))
+
+        assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
+        assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
+        assertEquals(2, backing.getInt("settingsMigrationVersion", 0))
+    }
+
     @Test
     fun convertsEnumsAndLegacyNumericTypesBeforeDelegatesRead() {
         val backing = MapSettings("themeMode" to "DARK", "selectedThemeColor" to 42, "topListLength" to "75")
@@ -226,4 +242,23 @@ class LegacySettingsMigrationTest {
         assertFalse(backing.hasKey("proxyUsername"))
         assertFalse(backing.hasKey("proxyPassword"))
     }
+}
+
+private class StrictTypedSettings(
+    private val delegate: KmpSettings,
+) : KmpSettings by delegate {
+    override fun getStringOrNull(key: String): String? = requireType(key) { delegate.getStringOrNull(key) }
+
+    override fun getBooleanOrNull(key: String): Boolean? = requireType(key) { delegate.getBooleanOrNull(key) }
+
+    override fun getIntOrNull(key: String): Int? = requireType(key) { delegate.getIntOrNull(key) }
+
+    override fun getLongOrNull(key: String): Long? = requireType(key) { delegate.getLongOrNull(key) }
+
+    override fun getFloatOrNull(key: String): Float? = requireType(key) { delegate.getFloatOrNull(key) }
+
+    private fun <T> requireType(
+        key: String,
+        read: () -> T?,
+    ): T? = read() ?: if (delegate.hasKey(key)) error("Preference $key has a different type") else null
 }

@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction.models
 
 import com.metrolist.shared.api.innertube.sabr.SabrBootstrap
+import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import kotlin.time.Instant
 
@@ -20,7 +21,8 @@ data class ExtractedStream(
     val profileId: String,
     val requireBoundedRange: Boolean,
     val rangeChunkSizeBytes: Long,
-    val playbackTrackingUrl: String? = null,
+    val useRangeChunks: Boolean = false,
+    val playbackTracking: PlaybackTrackingData? = null,
     val streamDiagnostics: StreamDiagnostics? = null,
     val videoUrl: String? = null,
     val videoWidth: Int? = null,
@@ -31,5 +33,6 @@ data class ExtractedStream(
     val videoItag: Int? = null,
     val videoContentLengthBytes: Long? = null,
     val sabrBootstrap: SabrBootstrap? = null,
+    val sabrVideoBootstrap: SabrBootstrap? = null,
     val availableVideoHeights: List<Int> = emptyList(),
 )

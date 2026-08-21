@@ -1,0 +1,270 @@
+package com.metrolist.shared.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.components.PlaylistHeader
+import com.metrolist.shared.ui.components.SongListItem
+
+data class PlaylistContentText(
+    val play: String,
+    val shuffle: String,
+    val songs: String,
+    val suggestions: String,
+    val unknownTrack: String,
+)
+
+@Composable
+fun PlaylistContent(
+    playlist: PlaylistItem?,
+    songs: List<SongItem>,
+    text: PlaylistContentText,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onTrackClick: (SongItem, Int) -> Unit,
+    onTrackMenuClick: (SongItem) -> Unit,
+    onBackClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
+    suggestions: List<SongItem> = emptyList(),
+    onArtistClick: (String) -> Unit = {},
+    header: @Composable (() -> Unit)? = null,
+    orderControls: @Composable (() -> Unit)? = null,
+    selectionControls: @Composable (() -> Unit)? = null,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val isWide = maxWidth > 840.dp
+
+        if (isWide) {
+            // Desktop Wide Layout: Centered 1400dp content
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 1400.dp)
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp)
+                ) {
+                    // Left Panel: Header
+                    Column(
+                        modifier = Modifier.width(350.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        if (onBackClick != null) {
+                            FilledTonalIconButton(
+                                onClick = onBackClick,
+                                modifier = Modifier.padding(bottom = 16.dp)
+                            ) {
+                                Icon(com.metrolist.shared.ui.icons.MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            }
+                        }
+
+                        if (header != null) {
+                            header()
+                        }
+
+                        PlaylistHeader(
+                            playlist = playlist,
+                            songs = songs,
+                            isWide = true,
+                            onPlayAll = onPlayAll,
+                            onShuffle = onShuffle,
+                            playLabel = text.play,
+                            shuffleLabel = text.shuffle,
+                        )
+                    }
+
+                    // Right Panel: Song List
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (orderControls != null) {
+                            orderControls()
+                        }
+
+                        if (selectionControls != null) {
+                            selectionControls()
+                        }
+
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(bottom = 32.dp)
+                        ) {
+                            itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
+                                SongListItem(
+                                    song = song,
+                                    index = index,
+                                    isCurrent = song.id == currentSongId,
+                                    isPlaying = isPlaying,
+                                    onClick = { onTrackClick(song, index) },
+                                    onShowMenu = { onTrackMenuClick(song) },
+                                    onArtistClick = onArtistClick,
+                                )
+                            }
+
+                            if (suggestions.isNotEmpty()) {
+                                item(key = "suggestions_title") {
+                                    Text(
+                                        text = text.suggestions,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(16.dp),
+                                    )
+                                }
+
+                                itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
+                                    SongListItem(
+                                        song = song,
+                                        index = null,
+                                        isCurrent = song.id == currentSongId,
+                                        isPlaying = isPlaying,
+                                        onClick = { onTrackClick(song, songs.size + index) },
+                                        onShowMenu = { onTrackMenuClick(song) },
+                                        onArtistClick = onArtistClick,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Mobile Layout: Single Column
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val itemModifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth()
+
+                if (onBackClick != null) {
+                    item(key = "back_button") {
+                        Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
+                            FilledTonalIconButton(onClick = onBackClick) {
+                                Icon(com.metrolist.shared.ui.icons.MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+
+                if (header != null) {
+                    item(key = "custom_header") {
+                        Box(itemModifier) {
+                            header()
+                        }
+                    }
+                }
+
+                item(key = "header") {
+                    Box(itemModifier) {
+                        PlaylistHeader(
+                            playlist = playlist,
+                            songs = songs,
+                            isWide = false,
+                            onPlayAll = onPlayAll,
+                            onShuffle = onShuffle,
+                            playLabel = text.play,
+                            shuffleLabel = text.shuffle,
+                        )
+                    }
+                }
+
+                if (orderControls != null) {
+                    item(key = "order_controls") {
+                        Box(itemModifier) {
+                            orderControls()
+                        }
+                    }
+                }
+
+                if (selectionControls != null) {
+                    item(key = "selection_controls") {
+                        Box(itemModifier) {
+                            selectionControls()
+                        }
+                    }
+                }
+
+                itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
+                    Box(itemModifier) {
+                        SongListItem(
+                            song = song,
+                            index = index,
+                            isCurrent = song.id == currentSongId,
+                            isPlaying = isPlaying,
+                            onClick = { onTrackClick(song, index) },
+                            onShowMenu = { onTrackMenuClick(song) },
+                            onArtistClick = onArtistClick,
+                        )
+                    }
+                }
+
+                if (suggestions.isNotEmpty()) {
+                    item(key = "suggestions_title") {
+                        Box(itemModifier) {
+                            Text(
+                                text = text.suggestions,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+
+                    itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
+                        Box(itemModifier) {
+                            SongListItem(
+                                song = song,
+                                index = null,
+                                isCurrent = song.id == currentSongId,
+                                isPlaying = isPlaying,
+                                onClick = { onTrackClick(song, songs.size + index) },
+                                onShowMenu = { onTrackMenuClick(song) },
+                                onArtistClick = onArtistClick,
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(32.dp))
+                }
+            }
+        }
+    }
+}

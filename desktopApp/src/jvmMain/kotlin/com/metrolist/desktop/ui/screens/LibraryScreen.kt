@@ -43,8 +43,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.your_playlists
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
@@ -61,6 +59,7 @@ import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -134,12 +133,6 @@ fun LibraryScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            UserPlaylistsHeader(
-                playlists = LibraryContentState.userPlaylists,
-                onPlaylistClick = { userPlaylist ->
-                    PlaylistAlbumState.fetchPlaylistData(userPlaylist.id, userPlaylist.thumbnailUrl)
-                },
-            )
             LibraryContent(
                 text = desktopLibraryContentText,
                 items = sections.values.flatten(),
@@ -429,77 +422,4 @@ private fun PlaylistNameDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
-}
-
-@Composable
-private fun UserPlaylistsHeader(
-    playlists: List<UserPlaylist>,
-    onPlaylistClick: (UserPlaylist) -> Unit,
-) {
-    if (playlists.isEmpty()) return
-    val title = stringResource(Res.string.your_playlists)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        androidx.compose.foundation.lazy.LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement =
-                androidx.compose.foundation.layout.Arrangement
-                    .spacedBy(8.dp),
-        ) {
-            items(playlists, key = { it.id }) { playlist ->
-                UserPlaylistChip(playlist, onPlaylistClick)
-            }
-        }
-    }
-}
-
-@Composable
-private fun UserPlaylistChip(
-    playlist: UserPlaylist,
-    onClick: (UserPlaylist) -> Unit,
-) {
-    Surface(
-        onClick = { onClick(playlist) },
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.width(140.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-        ) {
-            AsyncImage(
-                url = playlist.thumbnailUrl,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .size(width = 124.dp, height = 70.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-            )
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            val songCount = playlist.songCount
-            if (songCount != null) {
-                Text(
-                    text = songCount.toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }

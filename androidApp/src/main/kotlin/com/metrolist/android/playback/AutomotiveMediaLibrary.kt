@@ -659,7 +659,7 @@ internal class AutomotiveMediaLibrary(
         val subtitle =
             when (Settings.shared.androidAutoPinnedPlaylistPlaybackMode) {
                 AutomotivePinnedPlaylistPlaybackMode.IN_ORDER -> context.getString(R.string.android_auto_play_in_order)
-                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> context.getString(R.string.android_auto_shuffle)
+                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> context.getString(R.string.shuffle)
             }
         return MediaItem
             .Builder()

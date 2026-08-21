@@ -44,6 +44,10 @@ class SearchViewModel : ViewModel() {
         sharedViewModel.searchFromHistory(query)
     }
 
+    fun refreshSearchHistory() {
+        sharedViewModel.refreshSearchHistory()
+    }
+
     fun addPlayedSearchSong(song: SongItem) {
         sharedViewModel.addPlayedSearchSong(song)
     }

@@ -32,6 +32,8 @@ data class SongItem(
     val totalTrackCount: Int? = null,
     val genre: String? = null,
     val queueSourceTitle: String? = null,
+    val playCountText: String? = null,
+    val isNew: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -43,6 +45,8 @@ data class AlbumItem(
     val year: String? = null,
     val playlistId: String? = null,
     val isExplicit: Boolean = false,
+    val type: String? = null,
+    val isNew: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -79,6 +83,7 @@ data class PodcastItem(
     override val thumbnail: String?,
     val author: String? = null,
     val episodeCount: String? = null,
+    val channelId: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -213,9 +218,9 @@ enum class SearchFilter(
     ARTIST("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D", "Artists"),
     FEATURED_PLAYLIST("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D", "Playlists"),
     COMMUNITY_PLAYLIST("EgeKAQQoAEABagoQAxAEEAoQCRAF", "Community Playlists"),
-    PODCAST("EgWKAQioAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
-    EPISODE("EgWKAQisAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
-    PROFILE("", "Profiles"),
+    PODCAST("EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
+    EPISODE("EgWKAQJYAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
+    PROFILE("EgWKAQJYAWoSEAUQCRADEAQQEBAVEAoQDhAR", "Profiles"),
 }
 
 @Serializable
@@ -235,15 +240,10 @@ const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 
 val SongItem.isVideoSong: Boolean
-    get() {
-        val type = musicVideoType?.uppercase().orEmpty()
-        return type.contains("OMV") ||
-            type.contains("UGC") ||
-            type == MUSIC_VIDEO_TYPE_VIDEO
-    }
+    get() = isVideoType(musicVideoType)
 
 val SongItem.isOfficialMusicVideo: Boolean
-    get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
+    get() = isOfficialVideoType(musicVideoType)
 
 /** Video items that are not official music videos (e.g. UGC clips, regular videos). */
 val SongItem.isNonMusicalVideo: Boolean

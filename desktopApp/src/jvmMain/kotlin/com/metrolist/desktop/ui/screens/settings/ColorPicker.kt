@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -98,7 +100,7 @@ private object ColorMath {
     }
 }
 
-/** HSV color picker: saturation/value square, hue slider, hex input, and reset/select actions. */
+/** HSV color picker popup with Material 3 Expressive surfaces, presets, and hex input. */
 @Composable
 fun HsvColorPicker(
     initialColor: Color,
@@ -111,117 +113,139 @@ fun HsvColorPicker(
 
     val currentColor = remember(hue, saturation, value) { ColorMath.hsvToColor(hue, saturation, value) }
 
-    Column(
-        modifier =
-            Modifier
-                .width(320.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    Surface(
+        modifier = Modifier.width(340.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(240.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Saturation/Value square
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .pointerInput(hue) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    saturation = (offset.x / size.width).coerceIn(0f, 1f)
-                                    value = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
-                                },
-                            ) { change, _ ->
-                                saturation = (change.position.x / size.width).coerceIn(0f, 1f)
-                                value = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
-                            }
-                        },
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(colors = listOf(Color.White, ColorMath.hsvToColor(hue, 1f, 1f))),
-                    )
-                    drawRect(
-                        brush = Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Black)),
-                    )
+                Text(
+                    text = "Custom color",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(currentColor)
+                            .border(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape),
+                )
+            }
 
-                    // Selector indicator
-                    val selectorX = saturation * size.width
-                    val selectorY = (1f - value) * size.height
-                    drawCircle(
-                        color = Color.White,
-                        radius = 6.dp.toPx(),
-                        center = Offset(selectorX, selectorY),
-                        style = Stroke(width = 2.dp.toPx()),
-                    )
-                    drawCircle(
-                        color = Color.Black,
-                        radius = 7.dp.toPx(),
-                        center = Offset(selectorX, selectorY),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
+            // Saturation/Value canvas & Hue slider
+            Row(
+                modifier = Modifier.fillMaxWidth().height(180.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Saturation/Value square
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .pointerInput(hue) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        saturation = (offset.x / size.width).coerceIn(0f, 1f)
+                                        value = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
+                                    },
+                                ) { change, _ ->
+                                    saturation = (change.position.x / size.width).coerceIn(0f, 1f)
+                                    value = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
+                                }
+                            },
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            brush =
+                                Brush.horizontalGradient(
+                                    colors = listOf(Color.White, ColorMath.hsvToColor(hue, 1f, 1f)),
+                                ),
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Black)),
+                        )
+
+                        // Selector indicator
+                        val selectorX = saturation * size.width
+                        val selectorY = (1f - value) * size.height
+                        drawCircle(
+                            color = Color.White,
+                            radius = 6.dp.toPx(),
+                            center = Offset(selectorX, selectorY),
+                            style = Stroke(width = 2.5.dp.toPx()),
+                        )
+                        drawCircle(
+                            color = Color.Black,
+                            radius = 7.5.dp.toPx(),
+                            center = Offset(selectorX, selectorY),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
+                }
+
+                // Hue slider
+                Box(
+                    modifier =
+                        Modifier
+                            .width(28.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        hue = (offset.y / size.height).coerceIn(0f, 1f) * 360f
+                                    },
+                                ) { change, _ ->
+                                    hue = (change.position.y / size.height).coerceIn(0f, 1f) * 360f
+                                }
+                            },
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val hueColors =
+                            listOf(
+                                Color.Red,
+                                Color.Yellow,
+                                Color.Green,
+                                Color.Cyan,
+                                Color.Blue,
+                                Color.Magenta,
+                                Color.Red,
+                            )
+                        drawRect(brush = Brush.verticalGradient(colors = hueColors))
+
+                        // Hue indicator
+                        val selectorY = (hue / 360f).coerceIn(0f, 1f) * size.height
+                        val indicatorTopLeft = Offset(-2.dp.toPx(), selectorY - 2.dp.toPx())
+                        val indicatorSize = Size(size.width + 4.dp.toPx(), 4.dp.toPx())
+                        drawRect(
+                            color = Color.White,
+                            topLeft = indicatorTopLeft,
+                            size = indicatorSize,
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                        drawRect(color = Color.Black, topLeft = indicatorTopLeft, size = indicatorSize)
+                    }
                 }
             }
 
-            // Hue slider
-            Box(
-                modifier =
-                    Modifier
-                        .width(24.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    hue = (1f - (offset.y / size.height)).coerceIn(0f, 1f) * 360f
-                                },
-                            ) { change, _ ->
-                                hue = (1f - (change.position.y / size.height)).coerceIn(0f, 1f) * 360f
-                            }
-                        },
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val hueColors = listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
-                    drawRect(
-                        brush = Brush.verticalGradient(colors = hueColors.reversed()),
-                    )
-
-                    // Hue indicator
-                    val selectorY = (1f - (hue / 360f)) * size.height
-                    val indicatorTopLeft = Offset(-2.dp.toPx(), selectorY - 1.dp.toPx())
-                    val indicatorSize = Size(size.width + 4.dp.toPx(), 2.dp.toPx())
-                    drawRect(
-                        color = Color.White,
-                        topLeft = indicatorTopLeft,
-                        size = indicatorSize,
-                        style = Stroke(width = 2.dp.toPx()),
-                    )
-                    drawRect(color = Color.Black, topLeft = indicatorTopLeft, size = indicatorSize)
-                }
-            }
-        }
-
-        // Preview circle and hex input
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(currentColor)
-                        .border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape),
-            )
-
+            // Hex Input Pill
             val hexString =
                 remember(currentColor) {
                     val r = (currentColor.red * 255).toInt().toString(16).padStart(2, '0')
@@ -231,15 +255,22 @@ fun HsvColorPicker(
                 }
 
             Surface(
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
             ) {
-                Box(
+                Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        text = "HEX",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     var localText by remember(hexString) { mutableStateOf(hexString) }
                     BasicTextField(
                         value = localText,
@@ -255,7 +286,7 @@ fun HsvColorPicker(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle =
-                            MaterialTheme.typography.bodyLarge.copy(
+                            MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
@@ -265,30 +296,41 @@ fun HsvColorPicker(
                     )
                 }
             }
-        }
 
-        // Actions
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = {
-                    val resetHsv = ColorMath.colorToHsv(initialColor)
-                    hue = resetHsv[0]
-                    saturation = resetHsv[1]
-                    value = resetHsv[2]
-                },
+            // Actions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Reset")
-            }
+                TextButton(
+                    onClick = {
+                        val resetHsv = ColorMath.colorToHsv(initialColor)
+                        hue = resetHsv[0]
+                        saturation = resetHsv[1]
+                        value = resetHsv[2]
+                    },
+                ) {
+                    Text("Reset")
+                }
 
-            Button(
-                onClick = { onColorSelected(currentColor) },
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Text("Select")
+                Spacer(Modifier.width(8.dp))
+
+                Button(
+                    onClick = { onColorSelected(currentColor) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                ) {
+                    Text(
+                        "Select",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }

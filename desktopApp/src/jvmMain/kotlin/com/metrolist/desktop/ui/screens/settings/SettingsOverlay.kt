@@ -7,6 +7,7 @@ package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,11 @@ private enum class SettingsSection(
 @Composable
 fun SettingsOverlay(colorScheme: ColorScheme) {
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
+    val openDevtoolsOnLaunch = remember { UiState.openDevtoolsSettingsRequested }
+
+    LaunchedEffect(Unit) {
+        UiState.openDevtoolsSettingsRequested = false
+    }
 
     val sections =
         SettingsSection.entries.map {
@@ -79,16 +85,24 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 title = it.title,
                 subtitle = it.subtitle,
                 icon = it.icon,
-                content = it.screen,
             )
         }
 
     OverlayScaffold(
         title = "Settings",
-        onDismiss = { UiState.showSettings = false },
+        onDismiss = {
+            UiState.showSettings = false
+            UiState.openDevtoolsSettingsRequested = false
+        },
         sections = sections,
         colorScheme = colorScheme,
-        searchLabel = "Search settings",
+        initialSectionIndex =
+            if (openDevtoolsOnLaunch && devtoolsUnlocked) {
+                SettingsSection.DEVTOOLS.ordinal
+            } else {
+                SettingsSection.APPEARANCE.ordinal
+            },
+        searchLabel = "Search",
         sectionVisible = { index ->
             SettingsSection.entries[index] != SettingsSection.DEVTOOLS || devtoolsUnlocked
         },
@@ -101,7 +115,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                     onDevtoolsUnlocked = { devtoolsUnlocked = true },
                 )
             } else {
-                sections[index].content(colorScheme)
+                SettingsSection.entries[index].screen(colorScheme)
             }
         },
     )

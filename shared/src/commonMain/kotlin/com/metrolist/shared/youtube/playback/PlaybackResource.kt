@@ -18,8 +18,9 @@ data class PlaybackResource(
     val clientName: String = "unknown",
     val profileId: String = "unknown",
     val requireBoundedRange: Boolean = true,
+    val useRangeChunks: Boolean = false,
     val rangeChunkSizeBytes: Long = 1_048_576L,
-    val playbackTrackingUrl: String? = null,
+    val playbackTracking: PlaybackTrackingData? = null,
     val streamDiagnostics: StreamDiagnostics? = null,
     val videoUrl: String? = null,
     val videoWidth: Int? = null,
@@ -30,11 +31,21 @@ data class PlaybackResource(
     val videoItag: Int? = null,
     val videoContentLengthBytes: Long? = null,
     val sabrBootstrap: SabrBootstrap? = null,
+    val sabrVideoBootstrap: SabrBootstrap? = null,
     val availableVideoHeights: List<Int> = emptyList(),
 ) {
-    val hasVideo: Boolean
+    val hasDirectVideo: Boolean
         get() = !videoUrl.isNullOrBlank()
 
     val isSabr: Boolean
         get() = sabrBootstrap != null
+
+    val hasSabrVideo: Boolean
+        get() = sabrVideoBootstrap?.selectedVideoFormat != null
+
+    val hasVideo: Boolean
+        get() = hasDirectVideo || hasSabrVideo
+
+    val supportsDetachedPreload: Boolean
+        get() = !isSabr
 }

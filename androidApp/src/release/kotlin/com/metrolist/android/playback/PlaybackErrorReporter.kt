@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -82,11 +83,10 @@ internal object PlaybackErrorReporter {
             }
             context.clientName?.let { scope.setTag("playback.client", it) }
             context.profileId?.let { scope.setTag("playback.profile", it) }
-            context.responseCode?.let { scope.setTag("playback.http_status", it.toString()) }
-            context.playerErrorCode?.let { scope.setTag("playback.error_code", it.toString()) }
+            context.sourceName?.let { scope.setTag("playback.source", it) }
+            context.code?.let { scope.setTag("playback.error_code", it) }
             context.recovered?.let { scope.setTag("playback.recovered", it.toString()) }
-            context.queueIndex?.let { scope.setExtra("playback.queue_index", it.toString()) }
-            context.queueSize?.let { scope.setExtra("playback.queue_size", it.toString()) }
+            context.retryCount?.let { scope.setTag("playback.retry_count", it.toString()) }
             context.song?.let { song -> setSongExtras(song, scope::setExtra) }
             if (context.song != null && context.resource == null) {
                 resourceExtraKeys.forEach(scope::removeExtra)

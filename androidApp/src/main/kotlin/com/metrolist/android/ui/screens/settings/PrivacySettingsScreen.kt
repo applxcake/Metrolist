@@ -37,7 +37,7 @@ fun PrivacySettingsScreen(
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.privacy_history),
+            title = stringResource(R.string.history),
             items =
                 listOfNotNull(
                     SwitchSettingsItem(
@@ -168,10 +168,10 @@ private val HiddenLibraryItemType.labelRes: Int
     get() =
         when (this) {
             HiddenLibraryItemType.AUTO -> R.string.hidden_item_type_auto
-            HiddenLibraryItemType.PLAYLIST -> R.string.hidden_item_type_playlist
-            HiddenLibraryItemType.ALBUM -> R.string.hidden_item_type_album
-            HiddenLibraryItemType.ARTIST -> R.string.hidden_item_type_artist
-            HiddenLibraryItemType.PODCAST -> R.string.hidden_item_type_podcast
+            HiddenLibraryItemType.PLAYLIST -> R.string.playlist
+            HiddenLibraryItemType.ALBUM -> R.string.album
+            HiddenLibraryItemType.ARTIST -> R.string.artist
+            HiddenLibraryItemType.PODCAST -> R.string.podcast
             HiddenLibraryItemType.OTHER -> R.string.hidden_item_type_other
         }
 

@@ -40,6 +40,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Metrolist"
 include(":shared")
+include(":innertube")
 include(":listenTogetherProto")
 include(":androidApp")
 include(":desktopApp")
+include(":romanizer")

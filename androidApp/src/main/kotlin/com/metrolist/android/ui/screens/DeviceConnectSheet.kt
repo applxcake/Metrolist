@@ -138,7 +138,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(if (state.enabled) R.string.device_connect_disable else R.string.device_connect_enable),
+                    stringResource(if (state.enabled) R.string.disable else R.string.device_connect_enable),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.weight(1f))
@@ -297,7 +297,7 @@ private fun DeviceConnectPeerRow(
     val stateText =
         when (peer.state) {
             DeviceConnectManager.PeerState.CONNECTED -> stringResource(R.string.listen_together_connected)
-            DeviceConnectManager.PeerState.CONNECTING -> stringResource(R.string.listen_together_connecting)
+            DeviceConnectManager.PeerState.CONNECTING -> stringResource(R.string.scrobble_connecting)
             DeviceConnectManager.PeerState.HANDSHAKING -> stringResource(R.string.device_connect_handshaking)
             DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> stringResource(R.string.device_connect_account_mismatch)
             DeviceConnectManager.PeerState.ERROR -> stringResource(R.string.error_title)
@@ -338,7 +338,7 @@ private fun DeviceConnectPeerRow(
         } else if (peer.state != DeviceConnectManager.PeerState.CONNECTING &&
             peer.state != DeviceConnectManager.PeerState.HANDSHAKING
         ) {
-            Button(onClick = onConnect) { Text(stringResource(R.string.device_connect_connect)) }
+            Button(onClick = onConnect) { Text(stringResource(R.string.connect)) }
         }
     }
 }

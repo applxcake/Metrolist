@@ -42,7 +42,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
@@ -57,7 +56,7 @@ import com.metrolist.shared.ui.icons.PictureInPictureIcon
  */
 @Composable
 fun MusicVideoSurface(
-    player: ExoPlayer?,
+    player: Player?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
     fillContainer: Boolean = false,
@@ -207,11 +206,11 @@ fun MusicVideoSurface(
                         onClick = onPiPClick,
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.5f),
+                                containerColor = Color.White.copy(alpha = 0.15f),
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.size(32.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.size(40.dp, 32.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Icon(
                             imageVector = PictureInPictureIcon,
@@ -226,11 +225,11 @@ fun MusicVideoSurface(
                         onClick = onFullscreenClick,
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.5f),
+                                containerColor = Color.White.copy(alpha = 0.15f),
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.size(32.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.size(40.dp, 32.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Fullscreen,

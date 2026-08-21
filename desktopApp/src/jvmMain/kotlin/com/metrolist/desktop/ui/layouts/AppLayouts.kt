@@ -57,7 +57,6 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
-import com.metrolist.desktop.ui.components.FloatingAccountPanel
 import com.metrolist.desktop.ui.components.LyricsDrawer
 import com.metrolist.desktop.ui.components.PersistentPlayerDrawer
 import com.metrolist.desktop.ui.components.SidebarContent
@@ -208,6 +207,13 @@ fun WindowScope.ExpressLayout(
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
 
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
+
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {
         val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
@@ -293,6 +299,13 @@ private fun WindowScope.SidebarPriorityLayout(
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
 
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
+
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {
         val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
@@ -366,13 +379,6 @@ private fun WindowScope.SidebarPriorityLayout(
                 }
 
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    if (layoutState.showAccountPanel) {
-                        FloatingAccountPanel(
-                            colorScheme = MaterialTheme.colorScheme,
-                            onDismiss = layoutState.onDismissAccountPanel,
-                        )
-                    }
-
                     CustomTitleBar(
                         title = currentTitle,
                         colorScheme = MaterialTheme.colorScheme,
@@ -387,6 +393,8 @@ private fun WindowScope.SidebarPriorityLayout(
                         },
                         isEditingSidebar = LibraryState.isEditingSidebar,
                         onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                        selectedNavIndex = layoutState.selectedNavIndex,
+                        onNavSelect = layoutState.onNavSelect,
                         hideSearch = true,
                         onRefresh = refreshActionFor(pageKey),
                     )
@@ -475,6 +483,13 @@ private fun WindowScope.TopBarPlayerLayout(
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
 
+    LaunchedEffect(Unit) {
+        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
+            com.metrolist.shared.state.NavigationState
+                .navigateTo(mainTabIndex = currentNavIndex)
+        }
+    }
+
     // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
     LaunchedEffect(UiState.pendingNavTabIndex) {
         val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
@@ -535,15 +550,9 @@ private fun WindowScope.TopBarPlayerLayout(
                 showAccountPanel = layoutState.showAccountPanel,
                 onShowAccountPanel = layoutState.onShowAccountPanel,
                 onDismissAccountPanel = layoutState.onDismissAccountPanel,
+                onNavSelect = layoutState.onNavSelect,
                 onRefresh = refreshActionFor(pageKey),
             )
-
-            if (layoutState.showAccountPanel) {
-                FloatingAccountPanel(
-                    colorScheme = MaterialTheme.colorScheme,
-                    onDismiss = layoutState.onDismissAccountPanel,
-                )
-            }
 
             Row(modifier = Modifier.weight(1f).fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (sidebarVisible) {
@@ -670,15 +679,10 @@ private fun WindowScope.StandardLayoutWithSidebar(
                     onToggleSidebar = onToggleSidebar,
                     isEditingSidebar = LibraryState.isEditingSidebar,
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    selectedNavIndex = layoutState.selectedNavIndex,
+                    onNavSelect = layoutState.onNavSelect,
                     hideSearch = isSmallWindow,
                     onRefresh = refreshActionFor(pageKey),
-                )
-            }
-
-            if (layoutState.showAccountPanel) {
-                FloatingAccountPanel(
-                    colorScheme = colorScheme,
-                    onDismiss = layoutState.onDismissAccountPanel,
                 )
             }
 

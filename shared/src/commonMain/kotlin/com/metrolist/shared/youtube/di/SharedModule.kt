@@ -12,8 +12,10 @@ import com.metrolist.shared.youtube.extraction.PlayerClientDirector
 import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.YtConfigParser
 import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import com.metrolist.shared.youtube.playback.PlatformTokenProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.TokenProvider
@@ -31,7 +33,7 @@ val sharedModule =
                 encodeDefaults = true
             }
         }
-        single { RemotePlayerConfigStore(get()) }
+        single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
         single<YtConfigParser> { YtConfigParserImpl(get(), get(), get()) }
 
         single { ClientHealthTracker() }
@@ -46,7 +48,7 @@ val sharedModule =
             )
         }
 
-        single { YouTubeCipherService(get(), get()) }
+        single { YouTubeCipherService(get(), get(), MetrolistInnerTubeLogger) }
 
         single<TokenProvider> { PlatformTokenProvider() }
 
@@ -59,7 +61,16 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> { DefaultStreamResolver(get(), get(), getOrNull(), get()) }
+        single<StreamResolver> {
+            DefaultStreamResolver(
+                extractor = get(),
+                innerTube = get(),
+                tokenProvider = getOrNull(),
+                clientHealthTracker = get(),
+                playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
+                musicVideoResolver = get(),
+            )
+        }
 
         single<MusicVideoResolver> { MusicVideoResolver() }
 

@@ -1,0 +1,61 @@
+package com.metrolist.shared.playback
+
+enum class PlaybackRecoveryAction {
+    NONE,
+    RETRY_SAME_URL,
+    REFRESH_URL,
+    INVALIDATE_NETWORK,
+    REFRESH_TOKEN,
+    RETRY_CLIENT,
+    RELOAD_PLAYER_CONFIG,
+    REBUILD_RENDERER,
+}
+
+data class PlaybackRecoveryBudget(
+    val requestsRemaining: Int,
+    val attemptsRemaining: Int,
+    val deadlineAtMs: Long,
+) {
+    fun canStart(nowMs: Long): Boolean = requestsRemaining > 0 && attemptsRemaining > 0 && nowMs < deadlineAtMs
+
+    fun consumeRequest(): PlaybackRecoveryBudget = copy(requestsRemaining = (requestsRemaining - 1).coerceAtLeast(0))
+
+    fun consumeAttempt(): PlaybackRecoveryBudget = copy(attemptsRemaining = (attemptsRemaining - 1).coerceAtLeast(0))
+
+    companion object {
+        fun starting(nowMs: Long): PlaybackRecoveryBudget =
+            PlaybackRecoveryBudget(
+                requestsRemaining = 2,
+                attemptsRemaining = 3,
+                deadlineAtMs = nowMs + 30_000L,
+            )
+    }
+}
+
+data class PlaybackRecoveryDecision(
+    val action: PlaybackRecoveryAction,
+    val budget: PlaybackRecoveryBudget,
+)
+
+object PlaybackRecoveryPolicy {
+    fun decide(
+        category: PlaybackFailureCategory,
+        budget: PlaybackRecoveryBudget,
+        nowMs: Long,
+    ): PlaybackRecoveryDecision {
+        if (!budget.canStart(nowMs)) return PlaybackRecoveryDecision(PlaybackRecoveryAction.NONE, budget)
+        val action =
+            when (category) {
+                PlaybackFailureCategory.CDN_FORBIDDEN -> PlaybackRecoveryAction.REFRESH_URL
+                PlaybackFailureCategory.TOKEN, PlaybackFailureCategory.SABR_ATTESTATION -> PlaybackRecoveryAction.REFRESH_TOKEN
+                PlaybackFailureCategory.URL_EXPIRED -> PlaybackRecoveryAction.REFRESH_URL
+                PlaybackFailureCategory.SABR_PROTOCOL -> PlaybackRecoveryAction.RETRY_CLIENT
+                PlaybackFailureCategory.TIMEOUT, PlaybackFailureCategory.NETWORK -> PlaybackRecoveryAction.RETRY_SAME_URL
+                PlaybackFailureCategory.RATE_LIMIT -> PlaybackRecoveryAction.NONE
+                PlaybackFailureCategory.DECODER, PlaybackFailureCategory.RENDERER -> PlaybackRecoveryAction.REBUILD_RENDERER
+                PlaybackFailureCategory.PLAYABILITY, PlaybackFailureCategory.UNKNOWN -> PlaybackRecoveryAction.RETRY_CLIENT
+                PlaybackFailureCategory.UNAVAILABLE -> PlaybackRecoveryAction.NONE
+            }
+        return PlaybackRecoveryDecision(action, budget.consumeAttempt())
+    }
+}

@@ -7,13 +7,17 @@ package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
@@ -69,102 +74,119 @@ fun BrowseScreen(colorScheme: ColorScheme) {
         return
     }
 
-    if (pageData.sections.size == 1) {
-        val section = pageData.sections.first()
-        val sectionSongs = remember(section.items) { section.items.filterIsInstance<SongItem>() }
-        val isSongsOnly = remember(section.items) { section.items.all { it is SongItem } }
-        val isList = section.isListStyle || isSongsOnly
-        val titleToUse =
-            if (!pageTitle.isNullOrBlank()) pageTitle else section.title.ifBlank { "Browse" }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val isWide = maxWidth > 840.dp
+        val horizontalPadding = if (isWide) (maxWidth - 1400.dp).coerceAtLeast(0.dp) / 2 else 0.dp
 
-        val scope = rememberCoroutineScope()
+        if (pageData.sections.size == 1) {
+            val section = pageData.sections.first()
+            val sectionSongs = remember(section.items) { section.items.filterIsInstance<SongItem>() }
+            val isSongsOnly = remember(section.items) { section.items.all { it is SongItem } }
+            val isList = section.isListStyle || isSongsOnly
+            val titleToUse =
+                if (!pageTitle.isNullOrBlank()) pageTitle else section.title.ifBlank { "Browse" }
 
-        if (isList) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp),
-            ) {
-                item(key = "header") {
-                    NavigationTitle(
-                        title = titleToUse,
-                        onClick = null,
-                    )
+            val scope = rememberCoroutineScope()
+
+            if (isList) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = 32.dp),
+                ) {
+                    item(key = "header") {
+                        NavigationTitle(
+                            title = titleToUse,
+                            onClick = null,
+                            modifier = Modifier.padding(horizontal = 0.dp),
+                        )
+                    }
+
+                    itemsIndexed(
+                        section.items,
+                        key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
+                    ) { _, item ->
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            YTListItem(item, colorScheme) {
+                                openBrowseItem(item, sectionSongs)
+                            }
+                        }
+                    }
                 }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 200.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding =
+                        PaddingValues(
+                            start = horizontalPadding + 16.dp,
+                            end = horizontalPadding + 16.dp,
+                            top = 8.dp,
+                            bottom = 32.dp,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+                        NavigationTitle(
+                            title = titleToUse,
+                            onClick = null,
+                            modifier = Modifier.padding(horizontal = 0.dp),
+                        )
+                    }
 
-                itemsIndexed(
-                    section.items,
-                    key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
-                ) { _, item ->
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp)) {
-                        YTListItem(item, colorScheme) {
+                    itemsIndexed(
+                        section.items,
+                        key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
+                    ) { _, item ->
+                        val bringIntoViewRequester = remember { BringIntoViewRequester() }
+                        YTGridItem(
+                            item = item,
+                            colorScheme = colorScheme,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .bringIntoViewRequester(bringIntoViewRequester)
+                                    .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
+                            imageShape = RoundedCornerShape(12.dp),
+                        ) {
                             openBrowseItem(item, sectionSongs)
                         }
                     }
                 }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                    NavigationTitle(
-                        title = titleToUse,
-                        onClick = null,
-                    )
-                }
-
-                itemsIndexed(
-                    section.items,
-                    key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
-                ) { _, item ->
-                    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-                    YTGridItem(
-                        item = item,
-                        colorScheme = colorScheme,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .bringIntoViewRequester(bringIntoViewRequester)
-                                .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
-                        imageShape = RoundedCornerShape(12.dp),
-                    ) {
-                        openBrowseItem(item, sectionSongs)
-                    }
-                }
-            }
+            return@BoxWithConstraints
         }
-        return
-    }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
-    ) {
-        pageData.sections.forEachIndexed { index, section ->
-            if (section.items.isNotEmpty()) {
-                val sectionSongs = section.items.filterIsInstance<SongItem>()
-                val isSongsOnly = section.items.all { it is SongItem }
-                val titleToUse =
-                    if (!pageTitle.isNullOrBlank() &&
-                        (
-                            pageData.sections.size == 1 || section.title.isBlank() || section.title.equals("Tracks", ignoreCase = true) ||
-                                section.title.equals("Results", ignoreCase = true) ||
-                                section.title.equals("Items", ignoreCase = true)
-                        )
-                    ) {
-                        pageTitle
-                    } else {
-                        section.title
-                    }
-                item(key = "browse_${section.title}_$index") {
-                    if (section.isListStyle || isSongsOnly) {
-                        BrowseListSection(section.copy(title = titleToUse), section.items, sectionSongs, colorScheme, index)
-                    } else {
-                        BrowseCarouselSection(section.copy(title = titleToUse), sectionSongs, colorScheme, index)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = 32.dp),
+        ) {
+            pageData.sections.forEachIndexed { index, section ->
+                if (section.items.isNotEmpty()) {
+                    val sectionSongs = section.items.filterIsInstance<SongItem>()
+                    val isSongsOnly = section.items.all { it is SongItem }
+                    val titleToUse =
+                        if (!pageTitle.isNullOrBlank() &&
+                            (
+                                pageData.sections.size == 1 || section.title.isBlank() ||
+                                    section.title.equals(
+                                        "Tracks",
+                                        ignoreCase = true,
+                                    ) ||
+                                    section.title.equals("Results", ignoreCase = true) ||
+                                    section.title.equals("Items", ignoreCase = true)
+                            )
+                        ) {
+                            pageTitle
+                        } else {
+                            section.title
+                        }
+                    item(key = "browse_${section.title}_$index") {
+                        if (section.isListStyle || isSongsOnly) {
+                            BrowseListSection(section.copy(title = titleToUse), section.items, sectionSongs, colorScheme, index)
+                        } else {
+                            BrowseCarouselSection(section.copy(title = titleToUse), sectionSongs, colorScheme, index)
+                        }
                     }
                 }
             }

@@ -7,6 +7,7 @@ import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
 import com.metrolist.shared.youtube.extraction.PlayerClientDirector
 import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
@@ -28,7 +29,7 @@ class LivePlaybackResolutionBenchmarkTest {
 
             withLiveInnerTubeClient { httpClient, innerTube ->
                 val stream = LiveInnerTubeSuite.liveContentTypes().flatMap { it.streams }.first()
-                val remoteConfigStore = RemotePlayerConfigStore(httpClient)
+                val remoteConfigStore = RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository)
                 val extractor =
                     InnerTubeExtractor(
                         configParser = YtConfigParserImpl(httpClient, innerTube, remoteConfigStore),

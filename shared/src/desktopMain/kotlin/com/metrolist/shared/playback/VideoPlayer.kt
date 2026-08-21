@@ -13,11 +13,11 @@ import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import java.util.concurrent.locks.LockSupport
-import javax.sound.sampled.AudioFormat
 import kotlin.math.roundToInt
 
 /**
@@ -27,13 +27,16 @@ import kotlin.math.roundToInt
  *
  * When the stream has no audio track, falls back to the [positionProvider] master clock.
  */
-class VideoPlayer(
+actual class VideoPlayer actual constructor(
     private val onFrame: (ImageBitmap) -> Unit,
-    private val onEnded: () -> Unit = {},
-    private val onSeekLanded: ((Long) -> Unit)? = null,
+    private val onEnded: () -> Unit,
+    private val onSeekLanded: ((Long) -> Unit)?,
+    private val onVideoSizeChanged: (Int, Int) -> Unit,
+    private val onRenderedFirstFrame: () -> Unit,
 ) {
     private var grabber: FFmpegFrameGrabber? = null
     private var audioRenderer: AudioRenderer? = null
+    private var seekableSource: SeekableMediaSource? = null
 
     @Volatile
     private var isRunning = false
@@ -62,40 +65,64 @@ class VideoPlayer(
     private var loadJobId = 0L
 
     /** True when the loaded stream contains its own audio track. */
-    val hasOwnAudio: Boolean
+    actual val hasOwnAudio: Boolean
         get() = audioRenderer != null
 
-    fun load(
+    actual fun load(
         url: String,
-        headers: Map<String, String> = emptyMap(),
+        headers: Map<String, String>,
+        positionProvider: () -> Long,
+    ): Boolean =
+        prepare(positionProvider, null) {
+            FFmpegFrameGrabber(url).apply {
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    options["reconnect"] = "1"
+                    options["reconnect_streamed"] = "1"
+                    options["reconnect_delay_max"] = "5"
+                    options["timeout"] = "15000000"
+                    options["rw_timeout"] = "15000000"
+                    options["user_agent"] =
+                        headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                    headers
+                        .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+                        .takeIf { it.isNotEmpty() }
+                        ?.entries
+                        ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
+                        ?.let { options["headers"] = it }
+
+                    options["probesize"] = "2000000"
+                    options["analyzeduration"] = "2000000"
+                }
+            }
+        }
+
+    actual fun load(
+        source: SeekableMediaSource,
         positionProvider: () -> Long,
     ): Boolean {
+        val input = source as? InputStream
+        if (input == null) {
+            source.close()
+            return false
+        }
+        val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
+        return prepare(positionProvider, source) { FFmpegFrameGrabber(input, maximumSize) }
+    }
+
+    private fun prepare(
+        positionProvider: () -> Long,
+        source: SeekableMediaSource?,
+        createGrabber: () -> FFmpegFrameGrabber,
+    ): Boolean {
         close()
+        seekableSource = source
         this.positionProvider = positionProvider
         val currentLoadJobId = System.nanoTime()
         loadJobId = currentLoadJobId
         return try {
             val g =
-                FFmpegFrameGrabber(url).apply {
-                    if (url.startsWith("http://") || url.startsWith("https://")) {
-                        options["reconnect"] = "1"
-                        options["reconnect_streamed"] = "1"
-                        options["reconnect_delay_max"] = "5"
-                        options["timeout"] = "15000000"
-                        options["rw_timeout"] = "15000000"
-                        options["user_agent"] =
-                            headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
-                                ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-                        headers
-                            .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
-                            .takeIf { it.isNotEmpty() }
-                            ?.entries
-                            ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
-                            ?.let { options["headers"] = it }
-
-                        options["probesize"] = "2000000" // 2MB
-                        options["analyzeduration"] = "2000000" // 2 seconds
-                    }
+                createGrabber().apply {
                     sampleFormat = AV_SAMPLE_FMT_S16
                     pixelFormat = AV_PIX_FMT_RGBA
                     imageMode = FrameGrabber.ImageMode.COLOR
@@ -110,15 +137,7 @@ class VideoPlayer(
                 return false
             }
             if (g.hasAudio()) {
-                val audioFormat =
-                    AudioFormat(
-                        g.sampleRate.toFloat(),
-                        16,
-                        g.audioChannels,
-                        true,
-                        false,
-                    )
-                audioRenderer = AudioRenderer(audioFormat).also { it.setVolume(volume) }
+                audioRenderer = AudioRenderer(g.sampleRate, g.audioChannels).also { it.setVolume(volume) }
             }
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight
@@ -128,6 +147,7 @@ class VideoPlayer(
             g.imageWidth = targetWidth
             g.imageHeight = targetHeight
             grabber = g
+            onVideoSizeChanged(targetWidth, targetHeight)
             true
         } catch (e: Exception) {
             runCatching { close() }
@@ -135,9 +155,12 @@ class VideoPlayer(
         }
     }
 
-    fun play(startPaused: Boolean = false) {
+    actual fun play(startPaused: Boolean) {
         if (decodeThread?.isAlive == true) return
         val g = grabber ?: return
+        val playbackLoadJobId = loadJobId
+        val playbackSource = seekableSource
+        val currentPositionProvider = positionProvider
         isRunning = true
         isPaused = startPaused
         if (!startPaused) {
@@ -150,10 +173,11 @@ class VideoPlayer(
                 var initialVideoFrameRendered = false
                 try {
                     if (isRunning) {
-                        val startMs = positionProvider()
+                        val startMs = currentPositionProvider()
+                        playbackSource?.updatePlaybackPosition(startMs)
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
-                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, true)
+                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
                                 onSeekLanded?.invoke(g.timestamp / 1000)
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Initial seek failed: ${e.message}")
@@ -170,20 +194,24 @@ class VideoPlayer(
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
+                            playbackSource?.updatePlaybackPosition(seekTarget)
+                            var landedMs = seekTarget
                             try {
-                                g.setTimestamp(seekTarget * 1000, true)
-                                onSeekLanded?.invoke(g.timestamp / 1000)
+                                g.setTimestamp(seekTarget * 1000, false)
+                                landedMs = g.timestamp / 1000
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Seek failed: ${e.message}")
                             }
-                            audioRenderer?.resetPosition(seekTarget)
-                            discardAudioUntilMs = seekTarget
+                            onSeekLanded?.invoke(landedMs)
+                            audioRenderer?.resetPosition(landedMs)
+                            discardAudioUntilMs = landedMs
                             initialVideoFrameRendered = false
                         }
                         val frame = g.grabFrame(audioRenderer != null, true, true, false, false)
                         if (frame == null) {
                             break
                         }
+                        playbackSource?.updatePlaybackPosition(currentPositionProvider())
                         when {
                             frame.samples != null && audioRenderer != null -> {
                                 if (!isPaused) writeAudio(frame)
@@ -193,6 +221,9 @@ class VideoPlayer(
                                 val force = isPaused || !initialVideoFrameRendered
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
+                                    if (!initialVideoFrameRendered) {
+                                        onRenderedFirstFrame()
+                                    }
                                     initialVideoFrameRendered = true
                                 }
                             }
@@ -203,8 +234,10 @@ class VideoPlayer(
                 } catch (e: Exception) {
                     println("[VideoPlayer] Exception in decode loop: ${e.stackTraceToString()}")
                 } finally {
-                    isRunning = false
-                    onEnded()
+                    if (loadJobId == playbackLoadJobId) {
+                        isRunning = false
+                        onEnded()
+                    }
                 }
             }.apply {
                 priority = Thread.MAX_PRIORITY
@@ -214,12 +247,12 @@ class VideoPlayer(
             }
     }
 
-    fun pause() {
+    actual fun pause() {
         isPaused = true
         audioRenderer?.pause()
     }
 
-    fun resume() {
+    actual fun resume() {
         if (decodeThread?.isAlive != true) {
             play(startPaused = false)
         } else {
@@ -228,18 +261,22 @@ class VideoPlayer(
         }
     }
 
-    fun seekTo(positionMs: Long) {
-        pendingSeekMs = positionMs.coerceAtLeast(0L)
+    actual fun seekTo(positionMs: Long) {
+        val seekTargetMs = positionMs.coerceAtLeast(0L)
+        seekableSource?.updatePlaybackPosition(seekTargetMs)
+        pendingSeekMs = seekTargetMs
     }
 
-    fun isPlaying(): Boolean = isRunning && !isPaused
-
-    fun setVolume(volume: Float) {
+    actual fun setVolume(volume: Float) {
         this.volume = volume.coerceIn(0.0f, 1.0f)
         audioRenderer?.setVolume(this.volume)
     }
 
-    fun close() {
+    actual fun setSurface(surface: Any?) {
+        // No-op on desktop as it renders to ImageBitmap via onFrame
+    }
+
+    actual fun close() {
         isRunning = false
         isPaused = false
         val activeDecodeThread = decodeThread?.also { it.interrupt() }
@@ -248,6 +285,8 @@ class VideoPlayer(
         audioRenderer = null
         val activeGrabber = grabber
         grabber = null
+        val activeSource = seekableSource
+        seekableSource = null
         currentSkiaImage?.close()
         currentSkiaImage = null
         pendingSeekMs = null
@@ -264,6 +303,7 @@ class VideoPlayer(
                 runCatching { activeDecodeThread.join() }
                 runCatching { activeRenderer?.close() }
                 runCatching { activeGrabber?.release() }
+                runCatching { activeSource?.close() }
             }.apply {
                 name = "VideoCleanup-Thread"
                 isDaemon = true
@@ -272,6 +312,7 @@ class VideoPlayer(
         } else {
             runCatching { activeRenderer?.close() }
             runCatching { activeGrabber?.release() }
+            runCatching { activeSource?.close() }
         }
     }
 
@@ -387,7 +428,7 @@ class VideoPlayer(
     }
 
     private companion object {
-        const val MAX_DECODE_HEIGHT = 720
+        const val MAX_DECODE_HEIGHT = 1080
         const val SYNC_AHEAD_ALLOWANCE_MS = 1L
         const val DROP_THRESHOLD_MS = 150L
         const val MAX_WAIT_MS = 5_000L

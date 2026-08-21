@@ -283,7 +283,8 @@ object SongCacheManager {
                                     } catch (_: Exception) {
                                         AudioQuality.AUTO
                                     }
-                                GlobalYouTubeRepository.streamResolver?.refresh(song.id, song.toContentHints(), quality)
+                                val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+                                GlobalYouTubeRepository.streamResolver?.refresh(song.id, hints, quality)
                             }.getOrNull()
                             ?: throw IOException("Failed to get stream URL")
                     _cacheStatus.value = CacheStatus.DOWNLOADING

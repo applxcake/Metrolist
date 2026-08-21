@@ -130,6 +130,7 @@ data class PlaybackClientManifest(
     val poTokens: ClientPoTokenCapabilities = ClientPoTokenCapabilities(),
     val request: ClientRequestCapabilities = ClientRequestCapabilities(),
     val content: ClientContentCapabilities = ClientContentCapabilities(),
+    val benchmarkContent: ClientContentCapabilities = content,
     val priority: Int,
     val evidence: Set<String> = emptySet(),
     val notes: String? = null,
@@ -169,4 +170,26 @@ data class PlaybackClientManifest(
         val requiredRules = listOf(poTokens.player, poTokens.gvs).filter { it.requirement == PoTokenRequirement.REQUIRED }
         return requiredRules.all { rule -> rule.providers.any { it in kinds } }
     }
+
+    val compactCapabilitySummary: String
+        get() =
+            listOf(benchmarkContent.normal, benchmarkContent.explicit, benchmarkContent.kids)
+                .joinToString(" ") { it.statusEmoji } + " · ${authentication.accessEmoji}"
 }
+
+private val CapabilitySupport.statusEmoji: String
+    get() =
+        when (this) {
+            CapabilitySupport.SUPPORTED -> "✅"
+            CapabilitySupport.LIMITED -> "⚠️"
+            CapabilitySupport.UNKNOWN -> "❔"
+            CapabilitySupport.UNSUPPORTED -> "❌"
+        }
+
+private val AuthenticationPolicy.accessEmoji: String
+    get() =
+        when (this) {
+            AuthenticationPolicy.OPTIONAL -> "🔑"
+            AuthenticationPolicy.UNSUPPORTED -> "🕶️"
+            AuthenticationPolicy.REQUIRED -> "🪪"
+        }

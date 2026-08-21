@@ -9,10 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @Composable
 fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
@@ -245,11 +249,16 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
 
 @Composable
 fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
+    val romanizerDownloadManager: RomanizerDownloadManager = koinInject()
+    val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
     var syllableRomanization by remember { mutableStateOf(Settings.shared.lyricsSyllableRomanizationEnabled) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
+
+    var isInstalled by remember { mutableStateOf(romanizerDownloadManager.isInstalled()) }
+    var downloadStatus by remember { mutableStateOf<RomanizerDownloadManager.DownloadStatus?>(null) }
 
     fun persistLanguages(value: Map<String, Boolean>) {
         languages = value
@@ -302,6 +311,55 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                     ),
                 ),
         )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.offline_content),
+        ) {
+            val statusText =
+                when (val status = downloadStatus) {
+                    is RomanizerDownloadManager.DownloadStatus.Downloading -> {
+                        stringResource(
+                            R.string.romanizer_downloading,
+                            status.progress,
+                        )
+                    }
+
+                    is RomanizerDownloadManager.DownloadStatus.Installed -> {
+                        stringResource(R.string.romanizer_installed)
+                    }
+
+                    is RomanizerDownloadManager.DownloadStatus.Failed -> {
+                        "Failed to download"
+                    }
+
+                    else -> {
+                        if (isInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+                    }
+                }
+
+            ClickableSettingsItem(
+                title = stringResource(R.string.romanizer_feature_name),
+                description = stringResource(R.string.romanizer_download_description),
+                enabled = !isInstalled && downloadStatus !is RomanizerDownloadManager.DownloadStatus.Downloading,
+                onClick = {
+                    scope.launch {
+                        romanizerDownloadManager.download().collect {
+                            downloadStatus = it
+                            if (it is RomanizerDownloadManager.DownloadStatus.Installed) {
+                                isInstalled = true
+                            }
+                        }
+                    }
+                },
+                trailingContent = {
+                    androidx.compose.material3.Text(
+                        text = statusText,
+                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    )
+                },
+            ).let { SettingsSubScreenItemRow(it, isFirst = true, isLast = true) }
+        }
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.languages),

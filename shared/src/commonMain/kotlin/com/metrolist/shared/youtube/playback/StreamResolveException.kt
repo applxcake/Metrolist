@@ -1,12 +1,24 @@
 package com.metrolist.shared.youtube.playback
 
 import kotlinx.coroutines.CancellationException
+import com.metrolist.shared.playback.PlaybackFailureCategory
+
+private fun playbackFailureCategory(reason: StreamResolveException.Reason): PlaybackFailureCategory =
+    when (reason) {
+        StreamResolveException.Reason.NETWORK -> PlaybackFailureCategory.NETWORK
+        StreamResolveException.Reason.UNAVAILABLE,
+        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+        StreamResolveException.Reason.AGE_RESTRICTED -> PlaybackFailureCategory.UNAVAILABLE
+        StreamResolveException.Reason.NO_PLAYABLE_STREAM -> PlaybackFailureCategory.PLAYABILITY
+        StreamResolveException.Reason.UNKNOWN -> PlaybackFailureCategory.UNKNOWN
+    }
 
 class StreamResolveException(
     val reason: Reason,
     message: String,
     cause: Throwable? = null,
     val diagnostics: StreamDiagnostics? = null,
+    val category: PlaybackFailureCategory = playbackFailureCategory(reason),
 ) : IllegalStateException(message, cause) {
     enum class Reason {
         NO_PLAYABLE_STREAM,
@@ -16,6 +28,7 @@ class StreamResolveException(
         NETWORK,
         UNKNOWN,
     }
+
 }
 
 fun Throwable.shouldReportPlaybackFailure(): Boolean {

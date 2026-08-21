@@ -50,8 +50,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -65,8 +63,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -104,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
@@ -112,11 +109,15 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.AccountMenu
+import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_account_menu
+import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
@@ -124,6 +125,7 @@ import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -151,18 +153,15 @@ fun WindowScope.CustomTitleBar(
 
     val navItems: @Composable () -> Unit = {
         ConnectedTopBarNavButtons(
-            showAccountPanel = showAccountPanel,
-            onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
-            accountMenu = {
-                if (showAccountPanel) {
-                    AccountMenu(
-                        colorScheme = colorScheme,
-                        onDismiss = { showAccountPanel = false },
-                    )
-                }
-            },
             onRefresh = onRefresh,
         )
+    }
+    val navigateToNavItem: (String) -> Unit = { navId ->
+        LibraryState.sidebarNavItems
+            .filter { it.visible }
+            .indexOfFirst { it.id == navId }
+            .takeIf { it >= 0 }
+            ?.let(onNavSelect)
     }
 
     val sidebarItems: @Composable () -> Unit = {
@@ -252,6 +251,15 @@ fun WindowScope.CustomTitleBar(
                 if (isMacOS) {
                     navItems()
                 }
+                DevtoolsButton(colorScheme)
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
+                    onDismissAccountMenu = { showAccountPanel = false },
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
             }
         }
     }
@@ -305,6 +313,7 @@ fun WindowScope.TopBarWithPlayer(
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
     onDismissAccountPanel: () -> Unit = {},
+    onNavSelect: (Int) -> Unit = {},
     onRefresh: (() -> Unit)? = null,
 ) {
     val currentTrack = PlayerState.currentTrack
@@ -316,10 +325,15 @@ fun WindowScope.TopBarWithPlayer(
     val isMacOS = OsUtil.isMac
     val navItems: @Composable () -> Unit = {
         ConnectedTopBarNavButtons(
-            showAccountPanel = showAccountPanel,
-            onToggleAccountPanel = onShowAccountPanel,
             onRefresh = onRefresh,
         )
+    }
+    val navigateToNavItem: (String) -> Unit = { navId ->
+        LibraryState.sidebarNavItems
+            .filter { it.visible }
+            .indexOfFirst { it.id == navId }
+            .takeIf { it >= 0 }
+            ?.let(onNavSelect)
     }
 
     val backInteractionSource = remember { MutableInteractionSource() }
@@ -647,6 +661,17 @@ fun WindowScope.TopBarWithPlayer(
                 if (isMacOS) {
                     navItems()
                 }
+                DevtoolsButton(colorScheme)
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = {
+                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
+                    },
+                    onDismissAccountMenu = onDismissAccountPanel,
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
             }
         }
     }
@@ -708,16 +733,9 @@ private fun navigateForward() {
     restoreNavigationEntry(NavigationState.goForward())
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ConnectedTopBarNavButtons(
-    showAccountPanel: Boolean,
-    onToggleAccountPanel: () -> Unit,
-    accountMenu: (@Composable () -> Unit)? = null,
-    onRefresh: (() -> Unit)? = null,
-) {
-    val groupHeight = 36.dp
-    val iconSize = 18.dp
+fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
+    val iconSize = 20.dp
 
     val navActions =
         listOfNotNull(
@@ -738,81 +756,91 @@ fun ConnectedTopBarNavButtons(
             },
         )
 
-    ButtonGroup(
-        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(groupHeight),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        customItem(
-            buttonGroupContent = {
-                Box(Modifier.fillMaxSize()) {
-                    ToggleButton(
-                        checked = showAccountPanel,
-                        onCheckedChange = { onToggleAccountPanel() },
-                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Filled.MoreHoriz,
-                            contentDescription = "Menu",
-                            modifier = Modifier.size(iconSize),
-                        )
-                    }
-                    accountMenu?.invoke()
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    text = { Text("Menu") },
-                    onClick = {
-                        onToggleAccountPanel()
-                        menuState.dismiss()
-                    },
-                )
-            },
-        )
-
-        navActions.forEachIndexed { index, action ->
-            customItem(
-                buttonGroupContent = {
-                    val shapes =
-                        if (index == navActions.lastIndex) {
-                            ButtonGroupDefaults.connectedTrailingButtonShapes()
+        navActions.forEach { action ->
+            IconButton(
+                onClick = { action.onClick() },
+                enabled = action.enabled,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    action.icon,
+                    contentDescription = action.contentDescription,
+                    modifier = Modifier.size(iconSize),
+                    tint =
+                        if (action.enabled) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
-                            ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        }
-                    ToggleButton(
-                        checked = action.checked == true,
-                        onCheckedChange = { action.onClick() },
-                        enabled = action.enabled,
-                        shapes = shapes,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            action.icon,
-                            contentDescription = action.contentDescription,
-                            modifier = Modifier.size(iconSize),
-                        )
-                    }
-                },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        leadingIcon = {
-                            Icon(action.icon, contentDescription = null)
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                                .copy(
+                                    alpha = 0.38f,
+                                )
                         },
-                        text = { Text(action.contentDescription) },
-                        onClick = {
-                            action.onClick()
-                            menuState.dismiss()
-                        },
-                    )
-                },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevtoolsButton(colorScheme: ColorScheme) {
+    if (!Settings.shared.devtoolsUnlocked) return
+
+    IconButton(
+        onClick = {
+            UiState.showThemeSettings = false
+            UiState.openDevtoolsSettingsRequested = true
+            UiState.showSettings = true
+        },
+        modifier = Modifier.size(40.dp),
+    ) {
+        Icon(
+            MetrolistIcons.Outlined.Adb,
+            contentDescription = stringResource(Res.string.cd_devtools),
+            modifier = Modifier.size(20.dp),
+            tint = colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AccountMenuButton(
+    showAccountMenu: Boolean,
+    onToggleAccountMenu: () -> Unit,
+    onDismissAccountMenu: () -> Unit,
+    colorScheme: ColorScheme,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToStatistics: () -> Unit,
+) {
+    Box {
+        IconButton(
+            onClick = onToggleAccountMenu,
+            modifier = Modifier.size(40.dp),
+        ) {
+            val profilePicUrl = AuthState.profilePicUrl
+            if (AuthState.isSignedIn && !profilePicUrl.isNullOrBlank()) {
+                AsyncImage(
+                    url = profilePicUrl,
+                    modifier = Modifier.size(28.dp).clip(CircleShape),
+                )
+            } else {
+                Icon(
+                    MetrolistIcons.Outlined.AccountCircle,
+                    contentDescription = stringResource(Res.string.cd_account_menu),
+                    modifier = Modifier.size(24.dp),
+                    tint = if (showAccountMenu) colorScheme.primary else colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (showAccountMenu) {
+            AccountMenu(
+                colorScheme = colorScheme,
+                onDismiss = onDismissAccountMenu,
+                onNavigateToHistory = onNavigateToHistory,
+                onNavigateToStatistics = onNavigateToStatistics,
             )
         }
     }
@@ -864,14 +892,16 @@ fun M3ExpressiveSearchBar(
         SearchState.onQueryChange(searchText)
         if (searchText.isNotBlank()) {
             kotlinx.coroutines.delay(300L)
-            SearchState.search(searchText)
+            SearchState.previewSearch(searchText)
         } else {
             SearchState.reset()
         }
     }
 
     LaunchedEffect(isSearchFocused) {
-        if (!isSearchFocused) {
+        if (isSearchFocused) {
+            if (searchText.isEmpty()) SearchState.refreshSearchHistory()
+        } else {
             selectedIndex = -1
             if (!UiState.showFloatingSearch) {
                 focusManager.clearFocus()
@@ -964,7 +994,6 @@ fun M3ExpressiveSearchBar(
                                         PlayerState.exitFullscreen()
                                         val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
                                         if (targetQuery.isNotBlank()) {
-                                            SearchState.addSearchQuery(targetQuery)
                                             if (SearchState.search(targetQuery)) onSearchChange("")
                                         }
                                         isSearchFocused = false
@@ -999,7 +1028,6 @@ fun M3ExpressiveSearchBar(
             keyboardActions =
                 KeyboardActions(onSearch = {
                     PlayerState.exitFullscreen()
-                    SearchState.addSearchQuery(searchText)
                     if (SearchState.search(searchText)) onSearchChange("")
                     focusManager.clearFocus()
                 }),
@@ -1093,7 +1121,6 @@ fun M3ExpressiveSearchBar(
                                     .clickable {
                                         PlayerState.exitFullscreen()
                                         onSearchChange(query)
-                                        SearchState.addSearchQuery(query)
                                         if (SearchState.search(query)) onSearchChange("")
                                         isSearchFocused = false
                                     }.padding(horizontal = 10.dp, vertical = 6.dp),

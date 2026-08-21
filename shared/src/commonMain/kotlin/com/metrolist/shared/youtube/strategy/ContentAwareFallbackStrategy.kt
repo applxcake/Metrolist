@@ -53,8 +53,19 @@ class ContentAwareFallbackStrategy(
             candidates += SelectedClient(manifest.client, manifest, score, reasons)
         }
 
+        val orderedCandidates =
+            candidates.sortedWith(
+                compareBy<SelectedClient> {
+                    when (request.transportPreference) {
+                        PlaybackTransportPreference.AUTO -> if (it.client.useSabr) 1 else 0
+                        PlaybackTransportPreference.SABR -> if (it.client.useSabr) 0 else 1
+                        else -> 0
+                    }
+                }.thenByDescending { it.score }
+                    .thenBy { it.manifest?.id },
+            )
         return ClientSelectionResult(
-            candidates = candidates.sortedWith(compareByDescending<SelectedClient> { it.score }.thenBy { it.manifest?.id }),
+            candidates = orderedCandidates,
             rejected = rejected.distinctBy { it.manifest.id }.sortedBy { it.manifest.id },
         )
     }
@@ -79,8 +90,10 @@ class ContentAwareFallbackStrategy(
             if (checkContentSupport && contentSupport == CapabilitySupport.UNSUPPORTED) {
                 add("content type unsupported")
             }
-            if (request.hints.wantVideo && PlaybackTransport.DIRECT !in manifest.transports) {
-                add("audio-only transport cannot satisfy video request")
+            if (request.hints.wantVideo &&
+                manifest.transports.none { it == PlaybackTransport.DIRECT || it == PlaybackTransport.SABR }
+            ) {
+                add("transport cannot satisfy video request")
             }
 
             if (!request.javaScriptRuntimeAvailable && manifest.request.signatureCipher == JavaScriptRequirement.REQUIRED) {
@@ -193,6 +206,13 @@ class ContentAwareFallbackStrategy(
             PlaybackTransportPreference.HLS -> {
                 adjust(if (PlaybackTransport.HLS in manifest.transports) 30 else -30, "hls-preference")
             }
+        }
+
+        if (request.hints.wantVideo && manifest.client.clientName.startsWith("WEB")) {
+            adjust(25, "web-video-preferred")
+        }
+        if (request.hints.wantVideo && manifest.client.useWebPoTokens) {
+            adjust(30, "video-potoken-preferred")
         }
 
         when (manifest.lifecycle) {

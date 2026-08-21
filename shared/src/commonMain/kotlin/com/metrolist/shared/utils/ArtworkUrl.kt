@@ -5,6 +5,8 @@ private const val MaxArtworkSizePx = 1200
 
 private val GoogleArtworkSizeSuffix = Regex("=(?:s\\d+|w\\d+(?:-[^-?#=]+)*-h\\d+)([^?#]*)")
 
+fun canonicalArtworkUrl(url: String): String = sizedArtworkUrl(url, MaxArtworkSizePx)
+
 fun sizedArtworkUrl(
     url: String,
     requestedSizePx: Int?,

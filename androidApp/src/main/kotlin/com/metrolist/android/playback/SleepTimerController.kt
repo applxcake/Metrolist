@@ -130,24 +130,26 @@ class SleepTimerController(
     }
 }
 
-internal class ExoSleepTimerPlayer(
-    private val player: ExoMusicPlayer,
+internal class MusicSleepTimerPlayer(
+    private val player: com.metrolist.shared.playback.MusicPlayer,
 ) : SleepTimerPlayer {
     override val isAvailable: Boolean
-        get() = player.exoPlayerInstance != null
+        get() = true
     override val currentPositionMs: Long
         get() = player.currentPosition.value
     override val durationMs: Long
         get() = player.duration.value
     override var pauseAtEndOfMediaItems: Boolean
-        get() = player.exoPlayerInstance?.pauseAtEndOfMediaItems == true
-        set(value) {
-            player.exoPlayerInstance?.pauseAtEndOfMediaItems = value
-        }
+        get() = false
+        set(value) {}
 
     override fun pause() = player.pause()
 
-    override fun cancelCrossfadeTransition() = player.cancelCrossfadeTransition()
+    override fun cancelCrossfadeTransition() {
+        // MusicPlayer handles this internally
+    }
 
-    override fun setSleepTimerGain(gain: Float) = player.setSleepTimerGain(gain)
+    override fun setSleepTimerGain(gain: Float) {
+        player.setVolume((gain * 100).toInt())
+    }
 }

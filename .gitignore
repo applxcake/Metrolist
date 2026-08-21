@@ -53,6 +53,7 @@ skills
 stuff/*
 dist/
 tools/
+scripts/.fonts/
 /desktopApp/src/jvmMain/proto/listentogether.proto
 /linter/
 metro-wv2-helper/bin/

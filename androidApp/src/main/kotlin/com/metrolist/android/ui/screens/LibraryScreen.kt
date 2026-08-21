@@ -14,6 +14,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -88,11 +91,13 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -111,6 +116,7 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
+    topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -130,6 +136,10 @@ fun LibraryScreen(
                 },
             )
         }
+
+    BackHandler(enabled = selectedFilter != null) {
+        selectedFilter = null
+    }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
@@ -153,10 +163,17 @@ fun LibraryScreen(
             isLandscape -> systemNavigationInset
             else -> systemNavigationInset + NavigationBarHeight
         }
-    val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topBarOffset =
+        with(LocalDensity.current) {
+            (topAppBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
+        }
+    // The shared TopAppBar is part of the parent Scaffold. Follow its collapse offset
+    // so the library content does not retain a fixed empty bar-sized gap.
+    val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
     val likedTitle = stringResource(R.string.liked)
     val favoriteSongsSubtitle = stringResource(R.string.library_favorite_songs)
-    val downloadedTitle = stringResource(R.string.offline)
+    val downloadedTitle = stringResource(R.string.filter_downloaded)
     val offlineSongsSubtitle = stringResource(R.string.library_offline_songs)
     val topTitle = stringResource(R.string.my_top_100)
     val topSongsSubtitle = stringResource(R.string.library_top_songs)
@@ -383,79 +400,94 @@ fun LibraryScreen(
     }
 
     val content: @Composable () -> Unit = {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-            LibraryContent(
-                text =
-                    LibraryContentText(
-                        filterLabels =
-                            mapOf(
-                                LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
-                                LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
-                                LibraryFilter.ARTISTS to stringResource(R.string.artists),
-                                LibraryFilter.ALBUMS to stringResource(R.string.albums),
-                                LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
-                            ),
-                        sortLabels =
-                            mapOf(
-                                LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
-                                LibrarySortType.NAME to stringResource(R.string.sort_by_name),
-                                LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
-                            ),
-                        empty = stringResource(R.string.library_empty),
-                        sortOptions = stringResource(R.string.sort_options),
-                        grid = stringResource(R.string.grid_view),
-                        list = stringResource(R.string.list_view),
-                        artist = stringResource(R.string.artist),
-                    ),
-                items = uiState.items,
-                autoPlaylists = autoPlaylists,
-                hiddenItemKeys = hiddenItemKeys,
-                isLoading = uiState.isLoading,
-                isGridView = isGridView,
-                selectedFilter = selectedFilter,
-                sortType = sortType,
-                topPadding = topPadding,
-                compactGrid = !isLandscape,
-                onFilterChange = { selectedFilter = it },
-                onGridViewChange = {
-                    isGridView = it
-                    Settings.shared.libraryGridView = it
-                },
-                onSortTypeChange = { sortType = it },
-                onItemClick = { item ->
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                    )
-                },
-                onAutoPlaylistClick = {
-                    if (it == "uploaded") UploadNotificationState.markSeen()
-                    onNavigateToAutoPlaylist?.invoke(it)
-                },
-                itemContainer = { hiddenItem, item, onClick, itemContent ->
-                    val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .combinedClickable(
-                                onClick = onClick,
-                                onLongClickLabel = moreOptionsLabel,
-                                onLongClick = { menuItem = hiddenItem to item },
-                            ).padding(6.dp),
-                    ) {
-                        itemContent()
-                    }
-                },
-                sharedTransitionScope = this,
-                bottomPadding = bottomInset,
-                extraBottomPadding = 0.dp,
-            )
+        if (selectedFilter == LibraryFilter.PODCASTS) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = topPadding),
+            ) {
+                PodcastLibraryScreen(
+                    onNavigateToPodcast = onNavigateToPodcast,
+                    onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                )
+            }
+        } else {
+            SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                LibraryContent(
+                    text =
+                        LibraryContentText(
+                            filterLabels =
+                                mapOf(
+                                    LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
+                                    LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
+                                    LibraryFilter.ARTISTS to stringResource(R.string.artists),
+                                    LibraryFilter.ALBUMS to stringResource(R.string.albums),
+                                    LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
+                                ),
+                            sortLabels =
+                                mapOf(
+                                    LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
+                                    LibrarySortType.NAME to stringResource(R.string.sort_by_name),
+                                    LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
+                                ),
+                            empty = stringResource(R.string.library_empty),
+                            sortOptions = stringResource(R.string.sort_options),
+                            grid = stringResource(R.string.grid_view),
+                            list = stringResource(R.string.list_view),
+                            artist = stringResource(R.string.artist),
+                        ),
+                    items = uiState.items,
+                    autoPlaylists = autoPlaylists,
+                    hiddenItemKeys = hiddenItemKeys,
+                    isLoading = uiState.isLoading,
+                    isGridView = isGridView,
+                    selectedFilter = selectedFilter,
+                    sortType = sortType,
+                    topPadding = topPadding,
+                    compactGrid = !isLandscape,
+                    onFilterChange = { selectedFilter = it },
+                    onGridViewChange = {
+                        isGridView = it
+                        Settings.shared.libraryGridView = it
+                    },
+                    onSortTypeChange = { sortType = it },
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                    onAutoPlaylistClick = {
+                        if (it == "uploaded") UploadNotificationState.markSeen()
+                        onNavigateToAutoPlaylist?.invoke(it)
+                    },
+                    itemContainer = { hiddenItem, item, onClick, itemContent ->
+                        val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .combinedClickable(
+                                    onClick = onClick,
+                                    onLongClickLabel = moreOptionsLabel,
+                                    onLongClick = { menuItem = hiddenItem to item },
+                                ).padding(6.dp),
+                        ) {
+                            itemContent()
+                        }
+                    },
+                    sharedTransitionScope = this,
+                    bottomPadding = bottomInset,
+                    extraBottomPadding = 0.dp,
+                )
+            }
         }
     }
 

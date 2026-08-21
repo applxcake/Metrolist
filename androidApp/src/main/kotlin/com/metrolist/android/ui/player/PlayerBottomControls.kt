@@ -50,7 +50,9 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -103,6 +105,15 @@ internal fun PlayerBottomControls(
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
+    val showVideoButton =
+        shouldShowVideoButton(
+            isListenTogetherGuest = isListenTogetherGuest,
+            musicVideosEnabled = Settings.shared.enableMusicVideos,
+            hideVideoSongs = Settings.shared.hideVideoSongs,
+            isVideoAvailable = isVideoAvailable,
+            songId = currentSong?.id,
+            musicVideoType = currentSong?.musicVideoType,
+        )
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -181,7 +192,7 @@ internal fun PlayerBottomControls(
                 sleepTimerProgress = sleepTimerProgress,
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                 onVideoClick =
-                    if (!isListenTogetherGuest && (currentSong?.isVideoSong == true || isVideoAvailable)) {
+                    if (showVideoButton) {
                         {
                             if (currentSong?.isVideoSong == true) {
                                 playerConnection?.toggleVideoViewer()
@@ -253,6 +264,24 @@ internal fun PlayerBottomControls(
             }
         }
     }
+}
+
+internal fun shouldShowVideoButton(
+    isListenTogetherGuest: Boolean,
+    musicVideosEnabled: Boolean,
+    hideVideoSongs: Boolean,
+    isVideoAvailable: Boolean,
+    songId: String?,
+    musicVideoType: String?,
+): Boolean {
+    if (isListenTogetherGuest) return false
+    if (hideVideoSongs) return false
+    if (!isVideoAvailable) return false
+    if (songId == null) return false
+    if (musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return false
+    if (songId.startsWith("local_")) return false
+    val alreadyVideo = isVideoType(musicVideoType)
+    return alreadyVideo || musicVideosEnabled
 }
 
 @Composable

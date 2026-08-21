@@ -142,9 +142,9 @@ fun SongDetailsSheet(
         val loudnessDb = runtimeResource?.loudnessDb ?: storedFormat?.loudnessDb
         val details =
             buildList {
-                add(stringResource(R.string.song_title_short) to title)
-                add(stringResource(R.string.song_artist_short) to artistText)
-                albumText?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.media_type_album) to it) }
+                add(stringResource(R.string.title) to title)
+                add(stringResource(R.string.artist) to artistText)
+                albumText?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.album) to it) }
                 durationText?.let { add(stringResource(R.string.duration) to it) }
                 add(stringResource(R.string.media_id) to song.id)
                 add(stringResource(R.string.explicit) to stringResource(if (isExplicit) R.string.yes else R.string.no))
@@ -195,7 +195,7 @@ fun SongDetailsSheet(
                     add(stringResource(R.string.likes) to detailCount(likes, watchInformationLoading || voteInformationLoading))
                     add(stringResource(R.string.dislikes) to detailCount(voteInformation?.dislikeCount, voteInformationLoading))
                     add(
-                        stringResource(R.string.song_artist_short) to
+                        stringResource(R.string.artist) to
                             detailValue(displayArtist, playerInformationLoading || watchInformationLoading),
                     )
                     add(stringResource(R.string.description) to detailValue(watchInformation?.description, watchInformationLoading))

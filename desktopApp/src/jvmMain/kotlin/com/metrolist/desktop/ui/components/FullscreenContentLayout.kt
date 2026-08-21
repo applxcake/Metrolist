@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
@@ -73,6 +74,7 @@ fun FullscreenContentLayout(
         animationSpec = tween(450, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
         label = "lyricsFraction",
     )
+    var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -182,6 +184,16 @@ fun FullscreenContentLayout(
 
                     Spacer(Modifier.height(32.dp))
                 }
+            }
+
+            // Subtitle Overlay
+            if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
+                val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+                SubtitleOverlay(
+                    currentPosition = currentPosition,
+                    offset = subtitleOffset,
+                    onOffsetChange = { subtitleOffset = it },
+                )
             }
         }
     }

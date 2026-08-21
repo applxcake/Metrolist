@@ -587,7 +587,7 @@ private fun ListenTogetherCreateJoinScreen(
                     val statusText =
                         when (connectionState) {
                             ListenTogetherConnectionState.CONNECTING -> {
-                                stringResource(R.string.listen_together_connecting)
+                                stringResource(R.string.scrobble_connecting)
                             }
 
                             ListenTogetherConnectionState.RECONNECTING -> {

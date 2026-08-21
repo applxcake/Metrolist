@@ -51,7 +51,7 @@ fun WordLevelLyrics(
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
     showSyllableRomanization: Boolean =
-        Settings.shared.lyricsRomanizationEnabled && !Settings.shared.lyricsRomanizeAsMain &&
+        Settings.shared.lyricsRomanizationEnabled &&
             Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
     when (animationStyle) {
@@ -119,7 +119,7 @@ fun WordLevelLyrics(
         }
 
         LyricsAnimationStyle.NONE -> {
-            // Handled directly in Lines.kt, but if invoked falls back safely
+            Unit
         }
     }
 }

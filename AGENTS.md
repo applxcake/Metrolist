@@ -4,6 +4,7 @@
 |--------|---------|
 | `androidApp` | Android app |
 | `desktopApp` | Desktop app (`desktopMain` source set) |
+| `innertube` | Reusable Android/JVM KMP InnerTube client, cipher, and SABR implementation |
 | `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
 | `shared` | Shared KMP code (`commonMain`) |
 | `metroproto` | Protobuf definitions - **do not modify** |
@@ -27,7 +28,7 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 - **No foreign strings in resource files.** Each `values-XX/strings.xml` must contain only text in language XX. The base `values/strings.xml` must contain only English. Never mix languages across resource files (e.g. no Italian in `values/strings.xml`, no English in `values-it/strings.xml`).
 - **Desktop homepage sections:** Do not show library, personal, or locally-sourced sections on the desktop home page. Filter out all `FEmusic_library*` browse IDs and any section whose title is user-specific (e.g. "Tracks"). The homepage should only show discovery/recommendation content from the API.
 - **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
-- **Compose resources (Desktop):** String resources live in `desktopApp/src/jvmMain/composeResources/values*/strings.xml`. Use `stringResource(Res.string.xxx)` for localized text.
+- **Shared strings:** Android and desktop string resources live only in `shared/src/commonMain/composeResources/values*/strings.xml`. Desktop uses `com.metrolist.shared.generated.resources.Res`; Android consumes the same directory through its resource set.
 
 ## Code quality constraints
 
@@ -38,7 +39,7 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 - **No foreign strings in resource files.** Each `values-XX/strings.xml` must contain only text in language XX. The base `values/strings.xml` must contain only English. Never mix languages across resource files (e.g. no Italian in `values/strings.xml`, no English in `values-it/strings.xml`).
 - **Desktop homepage sections:** Do not show library, personal, or locally-sourced sections on the desktop home page. Filter out all `FEmusic_library*` browse IDs and any section whose title is user-specific (e.g. "Tracks"). The homepage should only show discovery/recommendation content from the API.
 - **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
-- **Compose resources (Desktop):** String resources live in `desktopApp/src/jvmMain/composeResources/values*/strings.xml`. Use `stringResource(Res.string.xxx)` for localized text.
+- **Shared strings:** Android and desktop string resources live only in `shared/src/commonMain/composeResources/values*/strings.xml`. Desktop uses `com.metrolist.shared.generated.resources.Res`; Android consumes the same directory through its resource set.
 
 ## Build & test
 
@@ -66,6 +67,6 @@ Fix compile errors before finishing. Ask a human for device/emulator testing hel
 
 **ListenTogether / protobuf:** Proto files live in `metroproto/`, protobuf generation lives in `listenTogetherProto`, and shared protocol models plus the JVM codec live in `shared`. Keep them in sync when touching protocol code.
 
-**Strings:** Edit only `androidApp/src/main/res/values/strings.xml` (English-US).
+**Strings:** Edit only `shared/src/commonMain/composeResources/values/strings.xml` for English strings. Android and desktop share this catalog; do not recreate platform-local string catalogs.
 
 **Style:** Always format code with `ktlint --format` before committing.

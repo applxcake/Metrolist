@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.components
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -93,10 +92,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.CoroutineScope
@@ -198,7 +200,7 @@ fun SectionTitle(
                         .size(28.dp)
                         .clip(
                             if (isArtistEndpoint) {
-                                CircleShape
+                                artistArtworkShape(0, thumbnailUrl ?: "")
                             } else {
                                 RoundedCornerShape(
                                     ThumbnailCornerRadius,
@@ -272,453 +274,6 @@ fun SectionTitle(
                     MetrolistIcons.Default.PlayArrow,
                     contentDescription = stringResource(R.string.play_all),
                 )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun SpeedDialGrid(
-    items: List<YTItem>,
-    pinnedIds: List<String>,
-    surprisePinned: Boolean,
-    playerConnection: PlayerConnection?,
-    scope: CoroutineScope,
-    onNavigateToAlbum: (String) -> Unit = {},
-    onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToPlaylist: (String) -> Unit = {},
-    onNavigateToPodcast: (String) -> Unit = {},
-    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-    onShowMenu: ((SongItem) -> Unit)? = null,
-    onShowSpeedDialMenu: ((YTItem) -> Unit)? = null,
-    onShowSurpriseMenu: (() -> Unit)? = null,
-    landscapeMaxItemSize: Dp = 136.dp,
-    rightExitFocusRequester: FocusRequester? = null,
-) {
-    val showSurprise = shouldShowSpeedDialSurprise(items.size, surprisePinned)
-    val surpriseIndex = minOf(8, items.size)
-    val contentCount = items.size + if (showSurprise) 1 else 0
-    val pagerState = rememberPagerState(pageCount = { (contentCount + 8) / 9 })
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    HorizontalPager(
-        state = pagerState,
-        pageSpacing = 16.dp,
-        modifier = Modifier.focusGroup(),
-    ) { page ->
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val itemGap = 6.dp
-            val maxItemSize = if (isLandscape) landscapeMaxItemSize else maxWidth
-            val itemSize = ((maxWidth - itemGap * 2) / 3).coerceAtMost(maxItemSize).coerceAtLeast(0.dp)
-            val gridHeight = itemSize * 3 + itemGap * 2
-
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(gridHeight),
-                verticalArrangement = Arrangement.spacedBy(itemGap),
-            ) {
-                for (row in 0..2) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(itemGap),
-                    ) {
-                        for (col in 0..2) {
-                            val index = col * 3 + row
-                            val contentIndex = page * 9 + index
-                            if (contentIndex < contentCount) {
-                                val itemModifier =
-                                    Modifier
-                                        .size(itemSize)
-                                        .then(
-                                            if (col == 2 && rightExitFocusRequester != null) {
-                                                Modifier.focusProperties { right = rightExitFocusRequester }
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
-                                if (showSurprise && contentIndex == surpriseIndex) {
-                                    Dice(
-                                        items,
-                                        isPinned = surprisePinned,
-                                        onShowMenu = onShowSurpriseMenu,
-                                        modifier = itemModifier,
-                                        playerConnection = playerConnection,
-                                        scope = scope,
-                                        onNavigateToAlbum = onNavigateToAlbum,
-                                        onNavigateToArtist = onNavigateToArtist,
-                                        onNavigateToPlaylist = onNavigateToPlaylist,
-                                        onNavigateToPodcast = onNavigateToPodcast,
-                                        onNavigateToBrowse = onNavigateToBrowse,
-                                    )
-                                } else {
-                                    val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
-                                    SpeedDialGridItem(
-                                        item = items[itemIndex],
-                                        isPinned = items[itemIndex].id in pinnedIds,
-                                        modifier = itemModifier,
-                                        playerConnection = playerConnection,
-                                        scope = scope,
-                                        onNavigateToAlbum = onNavigateToAlbum,
-                                        onNavigateToArtist = onNavigateToArtist,
-                                        onNavigateToPlaylist = onNavigateToPlaylist,
-                                        onNavigateToPodcast = onNavigateToPodcast,
-                                        onNavigateToBrowse = onNavigateToBrowse,
-                                        onShowMenu = onShowMenu,
-                                        onShowSpeedDialMenu = onShowSpeedDialMenu,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (pagerState.pageCount > 1) {
-        Row(
-            modifier =
-                Modifier
-                    .height(22.dp)
-                    .fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val selectedPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
-            repeat(pagerState.pageCount) { iteration ->
-                val selection = (1f - abs(selectedPage - iteration)).coerceIn(0f, 1f)
-                val color =
-                    if (selection > 0f) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    }
-                Box(
-                    modifier =
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(color)
-                            .size(
-                                width = 6.dp + 12.dp * selection,
-                                height = 6.dp,
-                            ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SpeedDialGridItem(
-    item: YTItem,
-    isPinned: Boolean,
-    modifier: Modifier = Modifier,
-    playerConnection: PlayerConnection?,
-    scope: CoroutineScope,
-    onNavigateToAlbum: (String) -> Unit = {},
-    onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToPlaylist: (String) -> Unit = {},
-    onNavigateToPodcast: (String) -> Unit = {},
-    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-    onShowMenu: ((SongItem) -> Unit)? = null,
-    onShowSpeedDialMenu: ((YTItem) -> Unit)? = null,
-) {
-    val shape =
-        when (item) {
-            is PodcastItem -> CircleShape
-            else -> RoundedCornerShape(LargeItemCornerRadius)
-        }
-    Box(
-        modifier =
-            modifier
-                .clip(shape)
-                .focusedItemBorder(shape)
-                .combinedClickable(
-                    onClick = {
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    },
-                    onLongClick = {
-                        if (onShowSpeedDialMenu != null) {
-                            onShowSpeedDialMenu(item)
-                        } else if (item is SongItem && onShowMenu != null) {
-                            onShowMenu(item)
-                        }
-                    },
-                ),
-    ) {
-        if (item.thumbnail != null) {
-            AsyncImage(
-                url = item.thumbnail,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors =
-                                listOf(
-                                    Color.Transparent,
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.55f),
-                                ),
-                        ),
-                    ),
-        )
-
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(7.dp)
-                    .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (item is SongItem) {
-                SongStatusBadges(item)
-            } else if (item is AlbumItem && item.isExplicit) {
-                ExplicitBadge()
-            }
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        if (isPinned) {
-            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
-        }
-    }
-}
-
-@Composable
-private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.size(26.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        contentColor = MaterialTheme.colorScheme.primary,
-        shadowElevation = 2.dp,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = MetrolistIcons.Filled.PushPin,
-                contentDescription = stringResource(R.string.pinned_to_speed_dial),
-                modifier = Modifier.size(15.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun Dice(
-    items: List<YTItem>,
-    isPinned: Boolean,
-    onShowMenu: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    playerConnection: PlayerConnection?,
-    scope: CoroutineScope,
-    onNavigateToAlbum: (String) -> Unit = {},
-    onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToPlaylist: (String) -> Unit = {},
-    onNavigateToPodcast: (String) -> Unit = {},
-    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-) {
-    var isRolling by remember { mutableStateOf(false) }
-    var showRollLoading by remember { mutableStateOf(false) }
-    var dotsVisible by remember { mutableStateOf(true) }
-    var diceFace by remember { mutableStateOf(5) }
-    val collapseProgress by animateFloatAsState(
-        targetValue = if (isRolling && !showRollLoading) 1f else 0f,
-        animationSpec = tween(durationMillis = 240),
-        label = "diceCollapse",
-    )
-
-    // Animation state for dot appearance
-    val animationProgress by animateFloatAsState(
-        targetValue = if (dotsVisible) 1f else 0f,
-        animationSpec =
-            tween(
-                durationMillis = 400,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing,
-            ),
-        label = "diceAnimation",
-    )
-
-    Box(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .focusedItemBorder(RoundedCornerShape(12.dp))
-                .combinedClickable(
-                    onLongClick = { onShowMenu?.invoke() },
-                    onClick = onClick@{
-                        if (isRolling) return@onClick
-                        val randomItem = items.randomOrNull() ?: return@onClick
-                        val nextFace = (1..6).filter { it != diceFace }.random()
-                        scope.launch {
-                            isRolling = true
-                            dotsVisible = false
-                            delay(260.milliseconds)
-                            showRollLoading = true
-                            delay(650.milliseconds)
-                            diceFace = nextFace
-                            showRollLoading = false
-                            dotsVisible = true
-                            delay(220.milliseconds)
-                            isRolling = false
-                            handleItemClick(
-                                randomItem,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope,
-                                onNavigateToBrowse,
-                            )
-                        }
-                    },
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isPinned) {
-            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
-        }
-        AnimatedContent(
-            targetState = showRollLoading,
-            transitionSpec = {
-                (
-                    fadeIn(animationSpec = tween(250)) +
-                        scaleIn(
-                            initialScale = 0.92f,
-                            animationSpec = tween(250),
-                        )
-                ).togetherWith(
-                    fadeOut(animationSpec = tween(250)) +
-                        scaleOut(
-                            targetScale = 0.92f,
-                            animationSpec = tween(250),
-                        ),
-                )
-            },
-            contentAlignment = Alignment.Center,
-            label = "diceLoadingTransition",
-        ) { loading ->
-            if (loading) {
-                ContainedLoadingIndicator(
-                    modifier = Modifier.size(48.dp),
-                    indicatorColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            } else {
-                AnimatedDiceFace(
-                    face = diceFace,
-                    modifier = Modifier.fillMaxSize(),
-                    dotColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    animationProgress = animationProgress,
-                    collapseProgress = collapseProgress,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AnimatedDiceFace(
-    face: Int,
-    modifier: Modifier = Modifier,
-    dotColor: Color,
-    animationProgress: Float,
-    collapseProgress: Float,
-) {
-    val dotPositions =
-        remember(face) {
-            when (face) {
-                1 -> listOf(4)
-                2 -> listOf(0, 8)
-                3 -> listOf(0, 4, 8)
-                4 -> listOf(0, 2, 6, 8)
-                5 -> listOf(0, 2, 4, 6, 8)
-                6 -> listOf(0, 2, 3, 5, 6, 8)
-                else -> listOf(4)
-            }
-        }
-
-    BoxWithConstraints(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        val size = minOf(maxWidth, maxHeight)
-        val density = LocalDensity.current
-
-        // Scaling factors based on the 123px design (123px container, 15px dots, 10px gaps)
-        val dotSize = size * (15f / 123f)
-        val gapSize = size * (10f / 123f)
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(gapSize),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            repeat(3) { row ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(gapSize),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    repeat(3) { col ->
-                        val index = row * 3 + col
-                        val hasDot = index in dotPositions
-                        val centerOffsetX = (dotSize + gapSize) * (1 - col).toFloat()
-                        val centerOffsetY = (dotSize + gapSize) * (1 - row).toFloat()
-                        Box(
-                            modifier = Modifier.size(dotSize),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (hasDot) {
-                                val dotDelay = (dotPositions.indexOf(index) * 50).coerceAtMost(250)
-                                val dotScale =
-                                    ((animationProgress * 1000 - dotDelay) / 200f).coerceIn(0f, 1f)
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .graphicsLayer {
-                                                translationX = with(density) { centerOffsetX.toPx() } * collapseProgress
-                                                translationY = with(density) { centerOffsetY.toPx() } * collapseProgress
-                                            }.fillMaxSize(dotScale)
-                                            .clip(CircleShape)
-                                            .background(dotColor),
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -1006,6 +561,7 @@ fun YtGridItem(
     val shape =
         imageShape
             ?: when (item) {
+                is ArtistItem -> artistArtworkShape(item.id.hashCode(), item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(ThumbnailCornerRadius)
             }
@@ -1024,7 +580,14 @@ fun YtGridItem(
                 ).padding(4.dp),
     ) {
         Box {
-            if (item.thumbnail != null) {
+            if (item.thumbnail.isAutoPlaylistIcon()) {
+                val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                AutoPlaylistThumbnail(
+                    iconIdentifier = item.thumbnail,
+                    modifier = base.shadow(8.dp, shape),
+                    shape = shape,
+                )
+            } else if (item.thumbnail != null) {
                 val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
                 val imageModifier = if (useInternalClip) base.clip(shape) else base
 
@@ -1077,11 +640,11 @@ fun YtGridItem(
                 ?: when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> stringResource(R.string.media_type_artist)
-                    is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                    is PodcastItem -> stringResource(R.string.media_type_podcast)
-                    is EpisodeItem -> stringResource(R.string.media_type_episode)
-                    is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                    is ArtistItem -> stringResource(R.string.artist)
+                    is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                    is PodcastItem -> stringResource(R.string.podcast)
+                    is EpisodeItem -> stringResource(R.string.episode)
+                    is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
                 }
 
         if (subtitle.isNotEmpty()) {
@@ -1233,11 +796,11 @@ private fun keepListeningSubtitle(item: YTItem): String =
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> stringResource(R.string.artist)
+                is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                is PodcastItem -> stringResource(R.string.podcast)
+                is EpisodeItem -> stringResource(R.string.episode)
+                is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
             },
         )
         if (item is SongItem) {
@@ -1352,16 +915,27 @@ private fun SquareImageStyleItem(
                     onLongClick = onLongClick,
                 ),
     ) {
-        AsyncImage(
-            url = thumbnailUrl,
-            contentDescription = title,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(imageShape),
-            contentScale = ContentScale.Crop,
-        )
+        if (thumbnailUrl.isAutoPlaylistIcon()) {
+            AutoPlaylistThumbnail(
+                iconIdentifier = thumbnailUrl,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                shape = imageShape,
+            )
+        } else {
+            AsyncImage(
+                url = thumbnailUrl,
+                contentDescription = title,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(imageShape),
+                contentScale = ContentScale.Crop,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = title,
@@ -1387,11 +961,11 @@ private fun squareImageSubtitle(item: YTItem): String =
     when (item) {
         is SongItem -> item.artists.joinToString { it.name }
         is AlbumItem -> item.artists.joinToString { it.name }
-        is ArtistItem -> stringResource(R.string.media_type_artist)
-        is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-        is PodcastItem -> stringResource(R.string.media_type_podcast)
-        is EpisodeItem -> stringResource(R.string.media_type_episode)
-        is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+        is ArtistItem -> stringResource(R.string.artist)
+        is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+        is PodcastItem -> stringResource(R.string.podcast)
+        is EpisodeItem -> stringResource(R.string.episode)
+        is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1577,6 +1151,7 @@ fun TrackItemCard(
     ) {
         val shape =
             when (item) {
+                is ArtistItem -> artistArtworkShape(item.id.hashCode(), item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(thumbnailRadius)
             }
@@ -1621,11 +1196,11 @@ fun TrackItemCard(
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> item.author ?: stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> item.author?.name ?: stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> stringResource(R.string.artist)
+                is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                is PodcastItem -> item.author ?: stringResource(R.string.podcast)
+                is EpisodeItem -> item.author?.name ?: stringResource(R.string.episode)
+                is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
             }
 
         if (subtitle.isNotEmpty()) {
@@ -1847,7 +1422,7 @@ fun NewReleaseItem(
                         stringResource(
                             R.string.artist_and_media_type,
                             album.artists.joinToString { it.name },
-                            stringResource(R.string.media_type_album),
+                            stringResource(R.string.album),
                         ),
                     textStyle = MaterialTheme.typography.bodySmall,
                 )

@@ -101,6 +101,21 @@ jobs:
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
 
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          global-json-file: metro-wv2-helper/global.json
+
+      - name: Build Windows login helper
+        shell: pwsh
+        working-directory: metro-wv2-helper
+        run: |
+          $output = "../desktopApp/src/desktopMain/resources/windows"
+          dotnet publish "metro-wv2-helper.csproj" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=true
+          if ($LASTEXITCODE -ne 0) { throw "Windows login helper build failed with exit code $LASTEXITCODE" }
+          $helper = Join-Path $output "metro-wv2-helper.exe"
+          if (-not (Test-Path $helper -PathType Leaf)) { throw "Windows login helper was not produced at $helper" }
+
       - name: Install pinned GStreamer runtime
         shell: pwsh
         run: |
@@ -142,8 +157,12 @@ jobs:
           try {
             $manifest = $zip.Entries | Where-Object FullName -eq "install-manifest.json"
             $launcher = $zip.Entries | Where-Object FullName -eq "Metrolist.exe"
+            $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe$' })
+            $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/windows/metro-wv2-helper\.exe\.sha256$' })
             if ($null -eq $manifest) { throw "Portable ZIP is missing install-manifest.json" }
             if ($null -eq $launcher) { throw "Portable ZIP is missing Metrolist.exe" }
+            if ($helper.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper, found $($helper.Count)" }
+            if ($helperChecksum.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper checksum, found $($helperChecksum.Count)" }
           } finally {
             $zip.Dispose()
           }
@@ -277,9 +296,6 @@ jobs:
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Prepare GStreamer
-        uses: ./.github/actions/prepare-macos-gstreamer
-
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
 
@@ -304,11 +320,9 @@ jobs:
         run: |
           set -euo pipefail
           app="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
-          gstreamer="$app/Contents/app/resources/gstreamer"
-          test -x "$gstreamer/libexec/gstreamer-1.0/gst-plugin-scanner"
-          test -d "$gstreamer/lib/gstreamer-1.0"
-          lipo -verify_arch "$NATIVE_ARCH" "$app/Contents/MacOS/Metrolist"
-          lipo -verify_arch "$NATIVE_ARCH" "$gstreamer/lib/libgstreamer-1.0.0.dylib"
+          test -d "$app"
+          test -x "$app/Contents/MacOS/Metrolist"
+          lipo "$app/Contents/MacOS/Metrolist" -verify_arch "$NATIVE_ARCH"
 
       - name: Collect macOS DMG
         id: package

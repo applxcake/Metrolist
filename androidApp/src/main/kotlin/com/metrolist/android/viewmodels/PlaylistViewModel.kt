@@ -18,6 +18,7 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -38,6 +39,7 @@ class PlaylistViewModel(
 ) : ViewModel() {
     private val resources = context.applicationContext.resources
     private val _playlistId = mutableStateOf(playlistId)
+    val playlistId: State<String?> = _playlistId
 
     private val _playlistInfo = mutableStateOf<PlaylistItem?>(null)
     val playlistInfo: State<PlaylistItem?> = _playlistInfo
@@ -597,7 +599,7 @@ class PlaylistViewModel(
                 libraryRemoveToken = song.libraryRemoveToken,
                 isUploaded = song.isUploaded,
                 uploadEntityId = song.uploadEntityId,
-                isVideo = song.musicVideoType != null && song.musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+                isVideo = isVideoType(song.musicVideoType),
             ),
         )
         song.artists.forEachIndexed { index, artist: ArtistTiny ->

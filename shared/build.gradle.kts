@@ -39,11 +39,14 @@ kotlin {
         }
         getByName("commonMain") {
             dependencies {
+                api(project(":innertube"))
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
-                implementation(libs.runtime)
-                implementation(libs.foundation)
-                implementation(libs.material)
-                implementation(libs.material3)
+                api(libs.runtime)
+                api(libs.foundation)
+                api(libs.material)
+                api(libs.material3)
+                api(libs.material3.adaptive)
+                api(libs.components.resources)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.websockets)
@@ -58,11 +61,10 @@ kotlin {
                 // Room KMP
                 implementation(libs.room.runtime)
 
-                // QuickJS for cipher deobfuscation
-                implementation(libs.quickjs.kt)
-
                 // Koin DI
                 implementation(libs.koin.core)
+
+                api("androidx.navigation3:navigation3-runtime:1.2.0-alpha07")
 
                 // Multiplatform Settings (KMP preferences)
                 api(libs.multiplatform.settings)
@@ -72,7 +74,7 @@ kotlin {
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
 
-                implementation(libs.kuromoji.ipadic)
+                api(libs.shimmer)
 
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
@@ -93,6 +95,7 @@ kotlin {
                     implementation(project(":listenTogetherProto"))
                     implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
+                    api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
         getByName("androidMain") {
@@ -111,7 +114,13 @@ kotlin {
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
-                implementation(libs.pinyin)
+
+                implementation(libs.media3.exoplayer)
+                implementation(libs.media3.common)
+                implementation(libs.media3.datasource)
+
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-arm64")
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-x86_64")
             }
         }
         getByName("desktopMain") {
@@ -137,8 +146,8 @@ kotlin {
                             else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
                         }
                     }
-                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
+                implementation(libs.kuromoji.ipadic)
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
@@ -165,6 +174,11 @@ kotlin {
             }
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.metrolist.shared.generated.resources"
+    publicResClass = true
 }
 
 val localPropertiesFile = rootProject.file("local.properties")

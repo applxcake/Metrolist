@@ -106,8 +106,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.cd_more
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
@@ -116,9 +114,12 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -868,19 +869,13 @@ fun PlayerSlider(
         Settings.shared.sliderTrackThicknessDp
             .coerceIn(2f, 10f)
             .dp
-    val presentationStyle =
-        when (style) {
-            SliderStyle.LINEAR -> SliderStyle.SLIM
-            SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
-            else -> style
-        }
     val sliderColors =
         SliderDefaults.colors(
             activeTrackColor = color,
             thumbColor = color,
-            inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
         )
-    when (presentationStyle) {
+    when (style) {
         SliderStyle.WAVY,
         SliderStyle.LINEAR_WAVY,
         -> {
@@ -914,28 +909,8 @@ fun PlayerSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                thumb = {
-                    if (isFocused) {
-                        Box(Modifier.size(12.dp).background(color, CircleShape))
-                    }
-                },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = sliderColors,
-                        trackHeight = if (isFocused) trackThickness + 4.dp else trackThickness,
-                    )
-                },
-                modifier = modifier.height(if (isFocused) 48.dp else 32.dp),
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
                 colors = sliderColors,
+                thumb = { Spacer(Modifier.size(0.dp)) },
                 track = { sliderState ->
                     PlayerSliderTrack(
                         sliderState = sliderState,
@@ -943,6 +918,22 @@ fun PlayerSlider(
                         trackHeight = trackThickness,
                     )
                 },
+                modifier = modifier,
+            )
+        }
+
+        SliderStyle.DEFAULT -> {
+            val defaultSliderColors =
+                SliderDefaults.colors(
+                    activeTrackColor = color,
+                    thumbColor = color,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = defaultSliderColors,
                 modifier = modifier,
             )
         }
@@ -1216,7 +1207,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = stringResource(Res.string.cd_more),
+                                        contentDescription = stringResource(Res.string.more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier
@@ -1418,8 +1409,8 @@ fun StandardBottomPlayer(
                             },
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =
-                                if (PlayerState.isVideoAvailable) {
-                                    { PlayerState.toggleVideoViewer() }
+                                if (shouldShowVideoButton()) {
+                                    { PlayerState.requestVideoMode() }
                                 } else {
                                     null
                                 },
@@ -1464,7 +1455,7 @@ fun StandardBottomPlayer(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = stringResource(Res.string.cd_more),
+                                        contentDescription = stringResource(Res.string.more),
                                         tint = iconColor,
                                         modifier =
                                             Modifier
@@ -1516,6 +1507,18 @@ fun StandardBottomPlayer(
             onDismiss = { showDetailsDialog = false },
         )
     }
+}
+
+internal fun shouldShowVideoButton(): Boolean {
+    val track = PlayerState.currentTrack
+    if (PlayerState.isListenTogetherGuest()) return false
+    if (Settings.shared.hideVideoSongs) return false
+    if (!PlayerState.isVideoAvailable) return false
+    if (track == null) return false
+    if (track.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return false
+    if (track.id.startsWith("local_")) return false
+    val alreadyVideo = isVideoType(track.musicVideoType)
+    return alreadyVideo || Settings.shared.enableMusicVideos
 }
 
 @Composable

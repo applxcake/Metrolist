@@ -698,6 +698,22 @@ fun registerWindowsPortableArchive(
             if (!directory.isDirectory || !directory.resolve("Metrolist.exe").isFile) {
                 throw GradleException("Windows application directory is incomplete at ${directory.absolutePath}")
             }
+            val requiredLoginHelperResources =
+                setOf(
+                    "resources/windows/metro-wv2-helper.exe",
+                    "resources/windows/metro-wv2-helper.exe.sha256",
+                )
+            val packagedFiles =
+                directory
+                    .walkTopDown()
+                    .filter(File::isFile)
+                    .map { it.relativeTo(directory).invariantSeparatorsPath }
+                    .toSet()
+            requiredLoginHelperResources.forEach { requiredPath ->
+                if (packagedFiles.none { it.endsWith(requiredPath) }) {
+                    throw GradleException("Windows application directory is missing $requiredPath")
+                }
+            }
         }
     }
 }

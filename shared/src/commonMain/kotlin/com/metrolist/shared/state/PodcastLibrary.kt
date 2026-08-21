@@ -1,8 +1,10 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.SetVideoIdEntity
+import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
@@ -42,6 +44,7 @@ object PodcastLibrary {
                     title = podcast.title,
                     author = podcast.author,
                     thumbnailUrl = podcast.thumbnail,
+                    channelId = podcast.channelId ?: existing.channelId,
                     bookmarkedAt = existing.bookmarkedAt ?: now,
                     lastUpdateTime = now,
                 ) ?: PodcastEntity(
@@ -49,6 +52,7 @@ object PodcastLibrary {
                     title = podcast.title,
                     author = podcast.author,
                     thumbnailUrl = podcast.thumbnail,
+                    channelId = podcast.channelId,
                     bookmarkedAt = now,
                 ),
             )
@@ -102,6 +106,7 @@ object PodcastLibrary {
                     title = podcast.title,
                     author = podcast.author,
                     thumbnailUrl = podcast.thumbnail ?: existing.thumbnailUrl,
+                    channelId = podcast.channelId ?: existing.channelId,
                     bookmarkedAt = if (saved) existing.bookmarkedAt ?: now else null,
                     lastUpdateTime = now,
                 ),
@@ -113,6 +118,7 @@ object PodcastLibrary {
                     title = podcast.title,
                     author = podcast.author,
                     thumbnailUrl = podcast.thumbnail,
+                    channelId = podcast.channelId,
                     bookmarkedAt = now,
                 ),
             )
@@ -155,7 +161,7 @@ object PodcastLibrary {
         inLibrary: kotlinx.datetime.LocalDateTime?,
     ) {
         val existing = database.dao().getSongById(episode.id)?.song
-        database.dao().upsert(
+        val song =
             existing?.copy(
                 title = episode.title,
                 duration = episode.duration?.toInt() ?: existing.duration,
@@ -173,8 +179,27 @@ object PodcastLibrary {
                 albumName = episode.author?.name,
                 inLibrary = inLibrary,
                 isEpisode = true,
-            ),
-        )
+            )
+        database.dao().upsert(song)
+
+        episode.author?.let { author ->
+            val artistId = author.id ?: return@let
+            val oldArtist = database.dao().getArtistById(artistId)
+            database.dao().upsert(
+                oldArtist?.copy(
+                    name = author.name,
+                    thumbnailUrl = author.thumbnail ?: oldArtist.thumbnailUrl,
+                    isPodcastChannel = true,
+                ) ?: ArtistEntity(
+                    id = artistId,
+                    name = author.name,
+                    thumbnailUrl = author.thumbnail,
+                    channelId = artistId,
+                    isPodcastChannel = true,
+                ),
+            )
+            database.dao().upsert(SongArtistMap(episode.id, artistId, 0))
+        }
         episode.playlistSetVideoId?.let { database.dao().insert(SetVideoIdEntity(episode.id, it)) }
     }
 }

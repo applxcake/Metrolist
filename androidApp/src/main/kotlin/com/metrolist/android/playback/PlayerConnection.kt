@@ -5,609 +5,101 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import android.os.SystemClock
-import android.widget.Toast
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
-import androidx.media3.common.Timeline
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import com.metrolist.android.R
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.playback.sabr.SabrPlaybackTelemetry
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.playback.MusicQueue
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-@UnstableApi
+val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
+
 class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
-) : ServiceConnection {
-    private var service: MusicService? = null
-    private var binder: MusicService.MusicBinder? = null
-    private var isBound = false
-    private var stateCollectionJobs: List<Job> = emptyList()
-    private var bindStartTime: Long = 0L
-    private var pendingArtworkSongId: String? = null
-    private var pendingArtworkUrl: String? = null
-    private var radioJob: Job? = null
-    private var radioGeneration = 0L
-    private var activeVideoSurfaceCount = 0
-
-    val isConnected = MutableStateFlow(false)
-
-    // Playback state
-    private val _isPlaying = MutableStateFlow(false)
-    val isPlaying: StateFlow<Boolean> = _isPlaying
+) {
+    private var musicService: MusicService? = null
+    private val _isConnected = MutableStateFlow(false)
+    val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
-    val currentSong: StateFlow<SongItem?> = _currentSong
+    val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
 
-    private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
-    val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
-    private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
-    val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl
+    private val _volume = MutableStateFlow(1f)
+    val volume: StateFlow<Float> = _volume.asStateFlow()
+
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeedFlow: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
-    val currentPosition: StateFlow<Long> = _currentPosition
-
-    val audioSessionId = MutableStateFlow(0)
+    val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
 
     private val _duration = MutableStateFlow(0L)
-    val duration: StateFlow<Long> = _duration
+    val duration: StateFlow<Long> = _duration.asStateFlow()
+
+    private val _shuffleModeEnabled = MutableStateFlow(false)
+    val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(0)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
+    private val _progress = MutableStateFlow(0f)
+    val progress: StateFlow<Float> = _progress.asStateFlow()
 
     private val _queueSongs = MutableStateFlow<List<SongItem>>(emptyList())
-    val queueSongs: StateFlow<List<SongItem>> = _queueSongs
+    val queueSongs: StateFlow<List<SongItem>> = _queueSongs.asStateFlow()
+
+    private val _currentMediaItemIndex = MutableStateFlow(-1)
+    val currentMediaItemIndex: StateFlow<Int> = _currentMediaItemIndex.asStateFlow()
 
     private val _isQueueLoading = MutableStateFlow(false)
-    private val radioLoadingState = MutableStateFlow(false)
-    val isQueueLoading: StateFlow<Boolean> =
-        combine(_isQueueLoading, radioLoadingState) { queueLoading, radioLoading -> queueLoading || radioLoading }
-            .stateIn(scope, SharingStarted.Eagerly, false)
+    val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
+
+    private val _isPlaybackLoading = MutableStateFlow(false)
+    val isPlaybackLoading: StateFlow<Boolean> = _isPlaybackLoading.asStateFlow()
+
+    private val _queueTitle = MutableStateFlow<String?>(null)
+    val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
+    private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
+    val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
+
+    private val _isVideoModeActive = MutableStateFlow(false)
+    val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()
+
+    private val _isVideoModeResolving = MutableStateFlow(false)
+    val isVideoModeResolving: StateFlow<Boolean> = _isVideoModeResolving.asStateFlow()
+
+    private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
+    val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl.asStateFlow()
+
+    private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
+    val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
+
+    private val _videoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
+    val isVideoViewerVisible: StateFlow<Boolean> = _videoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
-    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState
+    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
 
-    val progress: StateFlow<Float> =
-        combine(currentPosition, duration) { pos, dur ->
-            if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
-        }.stateIn(scope, SharingStarted.Lazily, 0f)
+    val videoPlayer: androidx.media3.common.Player?
+        get() = musicService?.media3Player
 
-    val playbackState = MutableStateFlow(PlaybackState.IDLE)
+    private val _audioSessionId = MutableStateFlow(0)
+    val audioSessionId: StateFlow<Int> = _audioSessionId.asStateFlow()
 
-    // Queue state
-    val queue = MusicQueue()
-    val queueTitle = MutableStateFlow<String?>(null)
-    val currentMediaItemIndex = MutableStateFlow(-1)
-
-    val canSkipPrevious = MutableStateFlow(false)
+    val canSkipPrevious = MutableStateFlow(true)
     val canSkipNext = MutableStateFlow(true)
-
-    val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
-    val shuffleModeEnabled = MutableStateFlow(false)
-
-    val volume = MutableStateFlow(1f)
-    val playbackSpeed = MutableStateFlow(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
-
-    val isVideoViewerActive = MutableStateFlow(false)
-    val isVideoModeActive = MutableStateFlow(false)
-    val isVideoModeResolving = MutableStateFlow(false)
-    val isVideoViewerVisible = MutableStateFlow(true)
-
-    init {
-        bindService()
-    }
-
-    private fun bindService() {
-        bindStartTime = SystemClock.elapsedRealtime()
-        val intent =
-            Intent(context, MusicService::class.java).apply {
-                putExtra("internal_bind", true)
-            }
-        context.bindService(intent, this, Context.BIND_AUTO_CREATE)
-    }
-
-    override fun onServiceConnected(
-        name: ComponentName?,
-        service: IBinder?,
-    ) {
-        binder = service as MusicService.MusicBinder
-        this.service = binder?.getService()
-        isConnected.value = true
-        isBound = true
-
-        setupPlayerListeners()
-        startCollectingPlayerState()
-        this.service?.setVideoViewerActive(isVideoViewerActive.value)
-
-        // Re-send any artwork URL that was set before the service bound
-        pendingArtworkUrl?.let { url ->
-            pendingArtworkSongId?.let { songId ->
-                this.service?.player?.setEffectiveArtworkUrl(songId, url)
-            }
-        }
-        pendingArtworkSongId = null
-        pendingArtworkUrl = null
-    }
-
-    override fun onServiceDisconnected(name: ComponentName?) {
-        stateCollectionJobs.forEach { it.cancel() }
-        stateCollectionJobs = emptyList()
-        pendingArtworkSongId = null
-        pendingArtworkUrl = null
-        service = null
-        binder = null
-        isConnected.value = false
-        isBound = false
-        _queueSongs.value = emptyList()
-        _isQueueLoading.value = false
-        _sleepTimerState.value = SleepTimerState()
-        queueTitle.value = null
-        currentMediaItemIndex.value = -1
-        isVideoModeActive.value = false
-        isVideoModeResolving.value = false
-    }
-
-    private fun startCollectingPlayerState() {
-        val currentService = service ?: return
-        val player = currentService.player
-
-        stateCollectionJobs =
-            listOf(
-                scope.launch { player.isPlaybackRequested.collect { _isPlaying.value = it } },
-                scope.launch {
-                    player.currentSong.collect { song ->
-                        _currentSong.value = song
-                    }
-                },
-                scope.launch { player.currentPlaybackResource.collect { _currentPlaybackResource.value = it } },
-                scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
-                scope.launch { currentService.player.audioSessionId.collect { audioSessionId.value = it } },
-                scope.launch { player.duration.collect { _duration.value = it } },
-                scope.launch { player.songQueue.collect { _queueSongs.value = it } },
-                scope.launch { currentService.isQueueLoading.collect { _isQueueLoading.value = it } },
-                scope.launch { currentService.queueTitle.collect { queueTitle.value = it } },
-                scope.launch { player.effectiveArtworkUrl.collect { _effectiveArtworkUrl.value = it } },
-                scope.launch { currentService.sleepTimerState.collect { _sleepTimerState.value = it } },
-                scope.launch { currentService.isVideoModeActive.collect { isVideoModeActive.value = it } },
-                scope.launch { currentService.isVideoModeResolving.collect { isVideoModeResolving.value = it } },
-            )
-
-        currentMediaItemIndex.value = player.currentMediaItemIndex
-        _currentPlaybackResource.value = currentService.player.currentPlaybackResource.value
-        updateCanSkip()
-    }
-
-    private fun setupPlayerListeners() {
-        val player = service?.player?.exoPlayerInstance ?: return
-
-        player.addListener(
-            object : Player.Listener {
-                override fun onMediaItemTransition(
-                    mediaItem: MediaItem?,
-                    reason: Int,
-                ) {
-                    currentMediaItemIndex.value = player.currentMediaItemIndex
-                    updateCanSkip()
-                }
-
-                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                    playbackSpeed.value = playbackParameters.speed
-                }
-
-                override fun onTimelineChanged(
-                    timeline: Timeline,
-                    reason: Int,
-                ) {
-                    currentMediaItemIndex.value = player.currentMediaItemIndex
-                    updateCanSkip()
-                }
-
-                override fun onRepeatModeChanged(repeatMode: Int) {
-                    this@PlayerConnection.repeatMode.value = repeatMode
-                    updateCanSkip()
-                }
-
-                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                    this@PlayerConnection.shuffleModeEnabled.value = shuffleModeEnabled
-                    updateCanSkip()
-                }
-
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    this@PlayerConnection.playbackState.value =
-                        when (playbackState) {
-                            Player.STATE_IDLE -> PlaybackState.IDLE
-                            Player.STATE_BUFFERING -> PlaybackState.BUFFERING
-                            Player.STATE_READY -> PlaybackState.READY
-                            Player.STATE_ENDED -> PlaybackState.ENDED
-                            else -> PlaybackState.IDLE
-                        }
-                }
-            },
-        )
-    }
-
-    private fun updateCanSkip() {
-        val player = service?.player?.exoPlayerInstance ?: return
-        canSkipPrevious.value = player.hasPreviousMediaItem()
-        canSkipNext.value = player.hasNextMediaItem() || repeatMode.value != Player.REPEAT_MODE_OFF
-    }
-
-    // Playback controls
-    private fun isGuestPlaybackLocked(): Boolean = AndroidListenTogetherManager.isGuestPlaybackLocked
-
-    fun playSong(
-        song: SongItem,
-        resource: PlaybackResource,
-    ) {
-        if (isGuestPlaybackLocked()) return
-        cancelPendingRadio()
-        service?.playSong(song, resource)
-    }
-
-    fun playSong(
-        song: SongItem,
-        url: String,
-    ) {
-        if (isGuestPlaybackLocked()) return
-        cancelPendingRadio()
-        service?.playSong(song, url)
-    }
-
-    fun playQueue(
-        songs: List<SongItem>,
-        startIndex: Int = 0,
-        queueTitle: String? = null,
-        finite: Boolean? = null,
-        transientMix: Boolean = false,
-    ) {
-        if (isGuestPlaybackLocked()) return
-        cancelPendingRadio()
-        service?.playQueue(songs, startIndex, queueTitle, finite, transientMix)
-    }
-
-    fun playQueueFromRemote(
-        songs: List<SongItem>,
-        startIndex: Int = 0,
-        queueTitle: String? = null,
-    ) {
-        cancelPendingRadio()
-        service?.playQueue(songs, startIndex, queueTitle, finite = true)
-    }
-
-    fun startRadio(song: SongItem) {
-        if (isGuestPlaybackLocked()) return
-        radioJob?.cancel()
-        val generation = ++radioGeneration
-        radioLoadingState.value = true
-        radioJob =
-            scope.launch {
-                try {
-                    val songs = GlobalYouTubeRepository.instance.startRadio(song.id)
-                    if (generation != radioGeneration) return@launch
-                    if (songs.isEmpty()) error(context.getString(R.string.radio_empty_error))
-                    val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-                    withContext(Dispatchers.Main.immediate) {
-                        if (generation == radioGeneration) {
-                            val mixSongs =
-                                songs.map { radioSong ->
-                                    if (radioSong.id == song.id) {
-                                        radioSong
-                                    } else {
-                                        radioSong.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX)
-                                    }
-                                }
-                            service?.playQueue(
-                                mixSongs,
-                                seedIndex,
-                                context.getString(R.string.song_mix_title, song.title),
-                                finite = false,
-                                transientMix = true,
-                            )
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (generation == radioGeneration) {
-                        Toast.makeText(context, e.message ?: context.getString(R.string.radio_load_error), Toast.LENGTH_LONG).show()
-                    }
-                } finally {
-                    if (generation == radioGeneration) radioLoadingState.value = false
-                }
-            }
-    }
-
-    private fun cancelPendingRadio() {
-        radioGeneration++
-        radioJob?.cancel()
-        radioJob = null
-        radioLoadingState.value = false
-    }
-
-    fun togglePlayPause() {
-        if (isGuestPlaybackLocked()) return
-        val player = service?.player ?: return
-        if (_isPlaying.value) {
-            player.pause()
-        } else {
-            player.resume()
-        }
-    }
-
-    fun setPlayingFromRemote(playing: Boolean) {
-        val player = service?.player ?: return
-        if (playing) {
-            player.resume()
-        } else {
-            player.pause()
-        }
-        _isPlaying.value = playing
-    }
-
-    fun stop() {
-        if (isGuestPlaybackLocked()) return
-        service?.stopPlayback()
-    }
-
-    fun startSleepTimer(
-        durationMs: Long,
-        fadeOut: Boolean,
-    ) {
-        service?.startSleepTimer(durationMs, fadeOut)
-    }
-
-    fun stopAfterCurrentSong(fadeOut: Boolean) {
-        service?.stopAfterCurrentSong(fadeOut)
-    }
-
-    fun cancelSleepTimer() {
-        service?.cancelSleepTimer()
-    }
-
-    fun seekTo(position: Long) {
-        if (isGuestPlaybackLocked()) return
-        service?.player?.seekTo(position)
-    }
-
-    fun seekToFromRemote(position: Long) {
-        service?.player?.seekTo(position)
-        _currentPosition.value = position.coerceAtLeast(0L)
-    }
-
-    fun playbackSpeed(): Float =
-        service
-            ?.player
-            ?.exoPlayerInstance
-            ?.playbackParameters
-            ?.speed ?: 1f
-
-    fun currentPositionMs(): Long = service?.player?.exoPlayerInstance?.currentPosition ?: _currentPosition.value
-
-    fun currentQueueIndex(): Int? = service?.player?.exoPlayerInstance?.currentMediaItemIndex
-
-    fun setPlaybackSpeedFromRemote(speed: Float) {
-        service?.player?.setPlaybackSpeed(speed)
-    }
-
-    fun setPlaybackSpeed(speed: Float) {
-        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
-        Settings.shared.playbackSpeed = normalizedSpeed
-        playbackSpeed.value = normalizedSpeed
-        service?.player?.setPlaybackSpeed(normalizedSpeed)
-    }
-
-    fun skipToNext() {
-        if (isGuestPlaybackLocked()) return
-        service?.skipToNext()
-    }
-
-    fun skipToPrevious() {
-        if (isGuestPlaybackLocked()) return
-        service?.skipToPrevious()
-    }
-
-    fun skipToNextFromRemote() {
-        service?.skipToNext()
-    }
-
-    fun skipToPreviousFromRemote() {
-        service?.skipToPrevious()
-    }
-
-    fun skipToQueueItem(index: Int) {
-        if (isGuestPlaybackLocked()) return
-        service?.skipToQueueItem(index)
-    }
-
-    fun setRepeatMode(mode: Int) {
-        if (isGuestPlaybackLocked()) return
-        val player = service?.player ?: return
-        if (repeatMode.value != mode) {
-            repeatMode.value = mode
-            updateCanSkip()
-        }
-        player.setRepeatMode(mode)
-    }
-
-    fun cycleRepeatMode() {
-        val currentMode = repeatMode.value
-        val nextMode =
-            when (currentMode) {
-                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-                else -> Player.REPEAT_MODE_OFF
-            }
-        setRepeatMode(nextMode)
-    }
-
-    fun toggleShuffle() {
-        if (isGuestPlaybackLocked()) return
-        val player = service?.player ?: return
-        player.setShuffleModeEnabled(!shuffleModeEnabled.value)
-    }
-
-    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
-        if (isGuestPlaybackLocked()) return
-        service?.changeMusicVideoResolution(quality)
-    }
-
-    fun toggleVideoMode() {
-        if (isGuestPlaybackLocked()) return
-        service?.toggleVideoMode()
-    }
-
-    fun toggleVideoViewer() {
-        isVideoViewerVisible.value = !isVideoViewerVisible.value
-    }
-
-    fun setVolume(volume: Float) {
-        service?.player?.setVolume((volume * 100).toInt())
-        this.volume.value = volume
-    }
-
-    fun setVideoViewerActive(active: Boolean) {
-        activeVideoSurfaceCount = (activeVideoSurfaceCount + if (active) 1 else -1).coerceAtLeast(0)
-        val hasActiveViewer = activeVideoSurfaceCount > 0
-        if (isVideoViewerActive.value == hasActiveViewer) return
-        isVideoViewerActive.value = hasActiveViewer
-        service?.setVideoViewerActive(hasActiveViewer)
-    }
-
-    fun setVolumeFromRemote(volume: Float) {
-        setVolume(volume)
-    }
-
-    fun applyAudioPreferences() {
-        service?.applyAudioPreferences()
-    }
-
-    fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource?.value
-
-    val videoPlayer: ExoPlayer?
-        get() = service?.player?.exoPlayerInstance
-
-    fun exoPlayer(): Player? = service?.player?.exoPlayerInstance
-
-    fun getSabrTelemetry(videoId: String): SabrPlaybackTelemetry? = service?.player?.sabrTelemetry(videoId)
-
-    suspend fun startPlaybackClientBenchmarkCase(
-        probe: PlaybackClientBenchmarkProbe,
-        clientId: String,
-        observer: PlaybackClientBenchmarkObserver,
-    ): PlaybackClientBenchmarkResolved =
-        checkNotNull(service) { "Music service is not connected" }
-            .startPlaybackClientBenchmarkCase(probe, clientId, observer)
-
-    fun beginPlaybackClientBenchmark() {
-        checkNotNull(service) { "Music service is not connected" }.beginPlaybackClientBenchmark()
-    }
-
-    fun finishPlaybackClientBenchmarkCase() {
-        service?.finishPlaybackClientBenchmarkCase()
-    }
-
-    suspend fun finishPlaybackClientBenchmark() = service?.finishPlaybackClientBenchmark()
-
-    fun removeQueueItem(index: Int) {
-        if (isGuestPlaybackLocked()) return
-        service?.removeQueueItems(setOf(index))
-    }
-
-    fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
-        if (isGuestPlaybackLocked()) return emptyList()
-        return service?.removeQueueItems(indices).orEmpty()
-    }
-
-    fun restoreQueueItems(items: List<RemovedQueueItem>) {
-        if (isGuestPlaybackLocked()) return
-        service?.restoreQueueItems(items)
-    }
-
-    fun moveQueueItem(
-        fromIndex: Int,
-        toIndex: Int,
-    ) {
-        if (isGuestPlaybackLocked()) return
-        service?.player?.moveQueueItem(fromIndex, toIndex)
-    }
-
-    fun playNext(index: Int) {
-        if (isGuestPlaybackLocked()) return
-        service?.playNext(index)
-    }
-
-    fun addToQueue(
-        song: SongItem,
-        playNext: Boolean = false,
-    ) {
-        if (isGuestPlaybackLocked()) return
-        service?.addToQueue(song, playNext)
-    }
-
-    fun addToQueueFromRemote(song: SongItem) {
-        service?.addToQueue(song)
-    }
-
-    fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
-        service?.replaceUpcomingQueueFromRemote(songs)
-    }
-
-    fun onSongDisliked(songId: String) {
-        if (isGuestPlaybackLocked()) return
-        service?.onSongDisliked(songId)
-    }
-
-    fun blockArtist(artistId: String) {
-        if (isGuestPlaybackLocked()) return
-        service?.blockArtist(artistId)
-    }
-
-    fun release() {
-        radioJob?.cancel()
-        if (isBound) {
-            context.unbindService(this)
-            isBound = false
-        }
-    }
-
-    fun setEffectiveArtworkUrl(
-        songId: String,
-        url: String,
-    ) {
-        val player = service?.player
-        if (player != null) {
-            player.setEffectiveArtworkUrl(songId, url)
-        } else {
-            pendingArtworkSongId = songId
-            pendingArtworkUrl = url
-        }
-    }
-
-    fun clearEffectiveArtworkUrl() {
-        pendingArtworkSongId = null
-        pendingArtworkUrl = null
-        service?.player?.clearEffectiveArtworkUrl()
-    }
 
     enum class PlaybackState {
         IDLE,
@@ -615,6 +107,318 @@ class PlayerConnection(
         READY,
         ENDED,
     }
-}
 
-val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
+    private val _playbackState = MutableStateFlow(PlaybackState.IDLE)
+    val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
+
+    private val serviceConnection =
+        object : ServiceConnection {
+            override fun onServiceConnected(
+                name: ComponentName?,
+                service: IBinder?,
+            ) {
+                val binder = service as MusicService.MusicBinder
+                val s = binder.getService()
+                musicService = s
+                _isConnected.value = true
+
+                observeService(s)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                musicService = null
+                _isConnected.value = false
+            }
+        }
+
+    init {
+        val intent =
+            Intent(context, MusicService::class.java).apply {
+                putExtra("internal_bind", true)
+            }
+        context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    private fun observeService(service: MusicService) {
+        val player = service.player
+        scope.launch {
+            player.currentSong.collect { _currentSong.value = it }
+        }
+        scope.launch {
+            player.isPlaying.collect { _isPlaying.value = it }
+        }
+        scope.launch {
+            player.volume.collect { _volume.value = it }
+        }
+        scope.launch {
+            player.playbackSpeed.collect { _playbackSpeed.value = it }
+        }
+        scope.launch {
+            player.currentPosition.collect {
+                _currentPosition.value = it
+                updateProgress()
+            }
+        }
+        scope.launch {
+            player.duration.collect {
+                _duration.value = it
+                updateProgress()
+            }
+        }
+        scope.launch {
+            player.songQueue.collect { _queueSongs.value = it }
+        }
+        scope.launch {
+            player.currentMediaItemIndex.collect { _currentMediaItemIndex.value = it }
+        }
+        scope.launch {
+            service.isQueueLoading.collect { _isQueueLoading.value = it }
+        }
+        scope.launch {
+            service.isPlaybackLoading.collect { _isPlaybackLoading.value = it }
+        }
+        scope.launch {
+            service.queueTitle.collect { _queueTitle.value = it }
+        }
+        scope.launch {
+            service.queueChips.collect { _queueChips.value = it }
+        }
+        scope.launch {
+            player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
+        }
+        scope.launch {
+            while (isActive) {
+                val service = musicService
+                if (service != null) {
+                    _sleepTimerState.value = service.sleepTimerController.state.value
+                }
+                delay(500)
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                _audioSessionId.value = musicService?.player?.getAudioSessionId() ?: 0
+                delay(1000)
+            }
+        }
+    }
+
+    private fun updateProgress() {
+        val dur = _duration.value
+        if (dur > 0) {
+            _progress.value = _currentPosition.value.toFloat() / dur.toFloat()
+        } else {
+            _progress.value = 0f
+        }
+    }
+
+    fun playSong(
+        song: SongItem,
+        url: String,
+    ) {
+        Settings.shared.androidMiniPlayerVisible = true
+        if (url.isBlank()) {
+            musicService?.playMix(song)
+        } else {
+            musicService?.player?.play(song, url)
+        }
+    }
+
+    fun playNext(song: SongItem) {
+        addToQueue(song, playNext = true)
+    }
+
+    fun playNext(index: Int) {
+        // TODO: Implement move to play next
+    }
+
+    fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+        finite: Boolean = true,
+    ) {
+        Settings.shared.androidMiniPlayerVisible = true
+        musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite)
+    }
+
+    fun togglePlayPause() {
+        val p = musicService?.player ?: return
+        if (p.isPlaying.value) p.pause() else p.resume()
+    }
+
+    fun seekTo(position: Long) {
+        musicService?.player?.seekTo(position)
+    }
+
+    fun setVolume(volume: Float) {
+        musicService?.player?.setVolume((volume * 100).toInt())
+    }
+
+    fun skipToNext() {
+        musicService?.player?.skipToNext()
+    }
+
+    fun skipToPrevious() {
+        musicService?.player?.skipToPrevious()
+    }
+
+    fun skipToQueueItem(index: Int) {
+        musicService?.player?.skipToQueueItem(index)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        musicService?.player?.setPlaybackSpeed(speed)
+    }
+
+    fun setRepeatMode(mode: Int) {
+        _repeatMode.value = mode
+    }
+
+    fun cycleRepeatMode() {
+        val nextMode = (_repeatMode.value + 1) % 3
+        setRepeatMode(nextMode)
+    }
+
+    fun toggleShuffle() {
+        _shuffleModeEnabled.value = !_shuffleModeEnabled.value
+    }
+
+    fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) {
+        musicService?.sleepTimerController?.start(durationMs, fadeOut)
+    }
+
+    fun stopAfterCurrentSong(fadeOut: Boolean) {
+        musicService?.sleepTimerController?.stopAfterCurrentSong(fadeOut)
+    }
+
+    fun cancelSleepTimer() {
+        musicService?.sleepTimerController?.cancel()
+    }
+
+    fun startRadio(song: SongItem) {
+        musicService?.playMix(song)
+    }
+
+    fun selectQueueChip(chipId: String) {
+        musicService?.selectQueueChip(chipId)
+    }
+
+    fun addToQueue(
+        song: SongItem,
+        playNext: Boolean = false,
+    ) {
+        musicService?.player?.addToQueue(song, playNext)
+    }
+
+    fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
+        val list = mutableListOf<RemovedQueueItem>()
+        indices.forEach { index ->
+            _queueSongs.value.getOrNull(index)?.let { song ->
+                list.add(RemovedQueueItem(index, song))
+                musicService?.player?.removeQueueItem(index)
+            }
+        }
+        return list
+    }
+
+    fun restoreQueueItems(items: List<RemovedQueueItem>) {
+        items.forEach { musicService?.player?.addToQueue(it.song, false) }
+    }
+
+    fun moveQueueItem(
+        from: Int,
+        to: Int,
+    ) {
+    }
+
+    fun onSongDisliked(songId: String) {
+    }
+
+    fun blockArtist(artistId: String) {
+    }
+
+    fun setEffectiveArtworkUrl(
+        songId: String,
+        url: String,
+    ) {
+    }
+
+    fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
+
+    fun clearEffectiveArtworkUrl() {
+    }
+
+    fun setVideoViewerActive(active: Boolean) {
+        Settings.shared.videoViewerVisible = active
+        _videoViewerVisible.value = active
+    }
+
+    fun toggleVideoViewer() {
+        val next = !Settings.shared.videoViewerVisible
+        Settings.shared.videoViewerVisible = next
+        _videoViewerVisible.value = next
+    }
+
+    fun changeMusicVideoResolution(quality: com.metrolist.shared.settings.MusicVideoQuality) {
+    }
+
+    fun toggleVideoMode() {
+    }
+
+    fun stop() {
+        musicService?.player?.stop()
+    }
+
+    fun applyAudioPreferences() {
+    }
+
+    fun currentPositionMs(): Long = _currentPosition.value
+
+    fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
+
+    fun playbackSpeed(): Float = _playbackSpeed.value
+
+    fun playQueueFromRemote(
+        songs: List<SongItem>,
+        startIndex: Int,
+        title: String?,
+    ) {
+        playQueue(songs, startIndex, finite = true)
+    }
+
+    fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
+        // TODO: Implement this properly in MusicService/MusicPlayer
+    }
+
+    fun addToQueueFromRemote(song: SongItem) {
+        addToQueue(song)
+    }
+
+    fun skipToNextFromRemote() {
+        skipToNext()
+    }
+
+    fun skipToPreviousFromRemote() {
+        skipToPrevious()
+    }
+
+    fun setPlayingFromRemote(playing: Boolean) {
+        if (playing) musicService?.player?.resume() else musicService?.player?.pause()
+    }
+
+    fun seekToFromRemote(positionMs: Long) {
+        seekTo(positionMs)
+    }
+
+    fun setPlaybackSpeedFromRemote(speed: Float) {
+        musicService?.player?.setPlaybackSpeed(speed)
+    }
+
+    fun setVolumeFromRemote(volume: Float) {
+        musicService?.player?.setVolume((volume * 100).toInt())
+    }
+}

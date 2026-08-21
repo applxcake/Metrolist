@@ -30,17 +30,51 @@ expect class MusicPlayer() {
 
     fun setPlaybackSpeed(speed: Float)
 
+    val songQueue: StateFlow<List<SongItem>>
+    val currentMediaItemIndex: StateFlow<Int>
+
     fun setQueue(
         songs: List<SongItem>,
+        startIndex: Int = 0,
         startPlaying: Boolean = false,
     )
+
+    fun addToQueue(song: SongItem, playNext: Boolean = false)
+
+    fun removeQueueItem(index: Int)
+
+    fun skipToNext()
+
+    fun skipToPrevious()
+
+    fun skipToQueueItem(index: Int)
+
+    /**
+     * Sets the preferred audio device for playback.
+     */
+    fun setPreferredDevice(device: Any?)
+
+    fun getAudioSessionId(): Int
 
     fun release()
 
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>
+    val volume: StateFlow<Float>
+    val playbackSpeed: StateFlow<Float>
     val currentPosition: StateFlow<Long>
     val duration: StateFlow<Long>
+    val currentPlaybackResource: StateFlow<PlaybackResource?>
+    val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest>
+    val latestQueuePlaybackRequestId: Long
     val onEOF: SharedFlow<Unit>
     val loadError: StateFlow<String?>
+
+    var videoEnabled: Boolean
+    var videoFrameListener: ((Any) -> Unit)?
 }
+
+data class QueuePlaybackRequest(
+    val requestId: Long,
+    val song: SongItem,
+)

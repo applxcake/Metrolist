@@ -36,4 +36,12 @@ class ArtworkUrlTest {
         assertEquals("file:///music/cover.jpg", sizedArtworkUrl("file:///music/cover.jpg", 4000))
         assertEquals("https://example.com/cover.jpg", sizedArtworkUrl("https://example.com/cover.jpg", null))
     }
+
+    @Test
+    fun canonicalArtworkUsesOneBestGoogleResolution() {
+        val expected = "https://yt3.googleusercontent.com/image=s1200-l90-rj"
+        assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s100-l90-rj"))
+        assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s544-l90-rj"))
+        assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=w1200-h1200-l90-rj"))
+    }
 }

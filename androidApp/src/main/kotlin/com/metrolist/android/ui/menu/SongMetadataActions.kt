@@ -6,6 +6,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
 internal suspend fun editSongMetadata(
@@ -52,7 +53,7 @@ internal suspend fun refetchSongMetadata(
                 explicit = refreshed.isExplicit,
                 libraryAddToken = refreshed.libraryAddToken ?: base.libraryAddToken,
                 libraryRemoveToken = refreshed.libraryRemoveToken ?: base.libraryRemoveToken,
-                isVideo = refreshed.musicVideoType != null && refreshed.musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+                isVideo = isVideoType(refreshed.musicVideoType),
             ),
         )
 
@@ -117,6 +118,6 @@ private fun SongItem.toEntity() =
         isUploaded = isUploaded,
         isLocal = isLocal,
         uploadEntityId = uploadEntityId,
-        isVideo = musicVideoType != null && musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+        isVideo = isVideoType(musicVideoType),
         isEpisode = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
     )

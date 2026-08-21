@@ -11,29 +11,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.action_ok
-import com.metrolist.desktop.generated.resources.spotify_import_alert_title
-import com.metrolist.desktop.generated.resources.spotify_import_all_already_in_destination
-import com.metrolist.desktop.generated.resources.spotify_import_canceled
-import com.metrolist.desktop.generated.resources.spotify_import_error_import_failed
-import com.metrolist.desktop.generated.resources.spotify_import_error_load_playlists
-import com.metrolist.desktop.generated.resources.spotify_import_error_no_matched_songs
-import com.metrolist.desktop.generated.resources.spotify_import_error_no_playlists
-import com.metrolist.desktop.generated.resources.spotify_import_error_sign_in_failed
-import com.metrolist.desktop.generated.resources.spotify_import_imported_all
-import com.metrolist.desktop.generated.resources.spotify_import_imported_none
-import com.metrolist.desktop.generated.resources.spotify_import_imported_partial
-import com.metrolist.desktop.generated.resources.spotify_import_imported_songs
-import com.metrolist.desktop.generated.resources.spotify_import_importing_songs
-import com.metrolist.desktop.generated.resources.spotify_import_loading_library
-import com.metrolist.desktop.generated.resources.spotify_import_loading_playlists
-import com.metrolist.desktop.generated.resources.spotify_import_matching_songs
-import com.metrolist.desktop.generated.resources.spotify_import_skipped_playlists
-import com.metrolist.desktop.generated.resources.spotify_imported_song
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.generated.resources.spotify_import_alert_title
+import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
+import com.metrolist.shared.generated.resources.spotify_import_canceled
+import com.metrolist.shared.generated.resources.spotify_import_error_import_failed
+import com.metrolist.shared.generated.resources.spotify_import_error_load_playlists
+import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_songs
+import com.metrolist.shared.generated.resources.spotify_import_error_no_playlists
+import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
+import com.metrolist.shared.generated.resources.spotify_import_imported_all
+import com.metrolist.shared.generated.resources.spotify_import_imported_none
+import com.metrolist.shared.generated.resources.spotify_import_imported_partial
+import com.metrolist.shared.generated.resources.spotify_import_imported_songs
+import com.metrolist.shared.generated.resources.spotify_import_importing_songs
+import com.metrolist.shared.generated.resources.spotify_import_loading_library
+import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
+import com.metrolist.shared.generated.resources.spotify_import_matching_songs
+import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
+import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import io.ktor.client.engine.cio.CIO
@@ -219,7 +219,7 @@ internal fun DesktopSpotifyImportFlow(
                                         .import(
                                             playlist.name,
                                             songs,
-                                            PlaylistImportManager.Destination.NEW_SYNCED,
+                                            PlaylistImportManager.Destination.NewSynced,
                                         ) { imported, total ->
                                             if (parentJob?.isActive != false) {
                                                 progress =
@@ -292,7 +292,7 @@ internal fun DesktopSpotifyImportFlow(
                     check(songs.isNotEmpty()) { noMatchedSongs }
                     val destination =
                         selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
-                            ?: PlaylistImportManager.Destination.NEW_SYNCED
+                            ?: PlaylistImportManager.Destination.NewSynced
                     operationCancelable = false
                     progress = DesktopSpotifyProgress(importingSongs, songPosition = 0, songCount = songs.size)
                     val parentJob = currentCoroutineContext()[Job]
@@ -396,7 +396,7 @@ internal fun DesktopSpotifyImportFlow(
             onDismissRequest = { errorMessage = null },
             title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.action_ok)) } },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }

@@ -2,15 +2,17 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 
 class MusicQueue {
     private val _items = MutableStateFlow<List<SongItem>>(emptyList())
-    val items = _items.asStateFlow()
+    val items: StateFlow<List<SongItem>> = _items.asStateFlow()
+    val songs: StateFlow<List<SongItem>> = items
 
     private val _currentIndex = MutableStateFlow(-1)
-    val currentIndex = _currentIndex.asStateFlow()
+    val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
 
     private var originalItems = emptyList<SongItem>()
     var isShuffled = false
@@ -63,6 +65,8 @@ class MusicQueue {
         }
     }
 
+    fun next(): SongItem? = getNext()
+
     fun getPrevious(): SongItem? {
         val prevIdx = _currentIndex.value - 1
         return if (prevIdx >= 0) {
@@ -73,9 +77,38 @@ class MusicQueue {
         }
     }
 
+    fun previous(): SongItem? = getPrevious()
+
     fun currentItem(): SongItem? {
         val idx = _currentIndex.value
         return if (idx in _items.value.indices) _items.value[idx] else null
+    }
+
+    fun currentSong(): SongItem? = currentItem()
+
+    fun updateCurrentDuration(durationSeconds: Long): SongItem? {
+        if (durationSeconds <= 0L) return null
+        val index = _currentIndex.value
+        val current = _items.value.getOrNull(index) ?: return null
+        if ((current.duration ?: 0L) > 0L) return null
+
+        val updated = current.copy(duration = durationSeconds)
+        _items.value = _items.value.toMutableList().apply { this[index] = updated }
+        val originalIndex =
+            originalItems.indexOfFirst { it === current }.takeIf { it >= 0 }
+                ?: originalItems.indexOf(current)
+        if (originalIndex >= 0) {
+            originalItems = originalItems.toMutableList().apply { this[originalIndex] = updated }
+        }
+        return updated
+    }
+
+    fun skipTo(index: Int): SongItem? {
+        if (index in _items.value.indices) {
+            _currentIndex.value = index
+            return _items.value[index]
+        }
+        return null
     }
 
     fun addToQueue(
@@ -149,6 +182,10 @@ class MusicQueue {
             }
         originalItems = if (isShuffled) updatedOriginalItems else _items.value
         return QueueRemoval(removed, removedOriginalItems, previousCurrentIndex, _currentIndex.value)
+    }
+
+    fun removeQueueItem(index: Int) {
+        removeAt(setOf(index))
     }
 
     fun restore(removal: QueueRemoval) {

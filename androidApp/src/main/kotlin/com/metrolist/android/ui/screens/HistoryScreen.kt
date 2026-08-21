@@ -348,8 +348,8 @@ fun HistoryScreen(
                                                         when (it) {
                                                             HistorySortMode.NEWEST -> R.string.collection_sort_newest
                                                             HistorySortMode.OLDEST -> R.string.collection_sort_oldest
-                                                            HistorySortMode.TITLE -> R.string.collection_sort_title
-                                                            HistorySortMode.ARTIST -> R.string.sort_by_artist
+                                                            HistorySortMode.TITLE -> R.string.title
+                                                            HistorySortMode.ARTIST -> R.string.artist
                                                             HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
                                                         },
                                                     )

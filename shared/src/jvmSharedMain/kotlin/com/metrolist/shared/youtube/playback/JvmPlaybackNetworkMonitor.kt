@@ -1,0 +1,77 @@
+package com.metrolist.shared.youtube.playback
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.net.NetworkInterface
+import java.security.MessageDigest
+
+class JvmPlaybackNetworkMonitor(
+    private val scope: CoroutineScope,
+    private val pollIntervalMs: Long = 2_000L,
+    private val onNetworkChanged: () -> Unit = {},
+) {
+    private var job: Job? = null
+    private var lastState: PlaybackNetworkState? = null
+
+    fun start() {
+        if (job?.isActive == true) return
+        job =
+            scope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    val state = snapshot()
+                    val changed = lastState?.let { it != state } == true
+                    lastState = state
+                    PlaybackNetworkStateStore.publish(state)
+                    if (changed) onNetworkChanged()
+                    delay(pollIntervalMs)
+                }
+            }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+    }
+
+    private fun snapshot(): PlaybackNetworkState {
+        val interfaces =
+            generateSequence(NetworkInterface.getNetworkInterfaces()?.takeIf { it.hasMoreElements() }) { enumeration ->
+                enumeration.takeIf { it.hasMoreElements() }
+            }.map { it.nextElement() }
+                .filter { network -> runCatching { network.isUp && !network.isLoopback }.getOrDefault(false) }
+                .sortedBy(NetworkInterface::getName)
+                .toList()
+        if (interfaces.isEmpty()) return PlaybackNetworkState(scope = "offline", connected = false)
+
+        val fingerprint =
+            buildString {
+                interfaces.forEach { network ->
+                    append(network.name)
+                    append(':')
+                    network.inetAddresses
+                        .toList()
+                        .mapNotNull { it.hostAddress }
+                        .sorted()
+                        .forEach { address -> append(address).append(',') }
+                    append(';')
+                }
+                listOf("http", "https", "socks").forEach { scheme ->
+                    append(System.getProperty("$scheme.proxyHost").orEmpty())
+                    append(':')
+                    append(System.getProperty("$scheme.proxyPort").orEmpty())
+                    append(';')
+                }
+            }
+        val digest =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(fingerprint.encodeToByteArray())
+                .take(8)
+                .joinToString("") { byte -> "%02x".format(byte) }
+        return PlaybackNetworkState(scope = "network-$digest", connected = true)
+    }
+}
