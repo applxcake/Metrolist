@@ -137,8 +137,8 @@ actual class VideoPlayer actual constructor(
         val vCodec = g?.videoCodecName ?: ""
         val aCodec = g?.audioCodecName ?: ""
         val container = g?.formatName ?: ""
-        val rawPixFmt = g?.rawPixelFormatName ?: "yuv420p"
-        val colorSpace = g?.colorSpaceName ?: "bt709"
+        val rawPixFmt = g?.rawPixelFormatName ?: ""
+        val colorSpace = g?.colorSpaceName ?: ""
         val vBitrate = (g?.videoBitrate ?: 0) / 1000L
         val aBitrate = (g?.audioBitrate ?: 0) / 1000L
         val masterClock = audioClock()
@@ -159,11 +159,11 @@ actual class VideoPlayer actual constructor(
             targetFps = g?.frameRate ?: 0.0,
             videoBitrateKbps = vBitrate,
             audioBitrateKbps = aBitrate,
-            audioSampleRate = g?.sampleRate ?: 48000,
-            audioChannels = g?.audioChannels ?: 2,
+            audioSampleRate = g?.sampleRate ?: 0,
+            audioChannels = g?.audioChannels ?: 0,
             pixelFormat = rawPixFmt,
             colorSpace = colorSpace,
-            colorConversion = "swscale RGBA (SIMD Aligned)",
+            colorConversion = if (rawPixFmt.isNotBlank()) "swscale RGBA (SIMD Aligned)" else "",
             decodedFrames = decodedFramesCount,
             renderedFrames = renderedFramesCount,
             droppedFrames = droppedFramesCount,
