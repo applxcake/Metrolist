@@ -133,10 +133,6 @@ class VideoFrameSource(
                         resetMasterClock(startMs)
                     }
                     while (isRunning) {
-                        if (isPaused && initialFrameRendered) {
-                            Thread.sleep(10)
-                            continue
-                        }
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
@@ -147,6 +143,10 @@ class VideoFrameSource(
                             }
                             resetMasterClock(seekTarget)
                             initialFrameRendered = false
+                        }
+                        if (isPaused && initialFrameRendered) {
+                            Thread.sleep(10)
+                            continue
                         }
                         val frame = g.grabFrame(false, true, true, false, false) ?: break
                         if (frame.image != null) {

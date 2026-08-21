@@ -246,10 +246,6 @@ actual class VideoPlayer actual constructor(
                         resetMasterClock(startMs)
                     }
                     while (isRunning) {
-                        if (isPaused && initialVideoFrameRendered) {
-                            Thread.sleep(50)
-                            continue
-                        }
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
@@ -266,6 +262,10 @@ actual class VideoPlayer actual constructor(
                             discardAudioUntilMs = landedMs
                             resetMasterClock(landedMs)
                             initialVideoFrameRendered = false
+                        }
+                        if (isPaused && initialVideoFrameRendered) {
+                            Thread.sleep(50)
+                            continue
                         }
                         val frame = g.grabFrame(audioRenderer != null, true, false, false, false)
                         if (frame == null) {

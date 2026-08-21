@@ -285,7 +285,7 @@ object MacMediaManager {
                         val selPosTime = sel("positionTime")
                         val doubleVal = invokeDoubleMsgSend(event, selPosTime)
                         val targetMs = (doubleVal * 1000.0).toLong()
-                        SwingUtilities.invokeLater { PlayerState.player.seekTo(targetMs) }
+                        SwingUtilities.invokeLater { PlayerState.seekToPosition(targetMs) }
                     }
                     return 0
                 }

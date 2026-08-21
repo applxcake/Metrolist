@@ -78,7 +78,7 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
     }
 
     override suspend fun seekToFromRemote(positionMs: Long) {
-        PlayerState.player.seekTo(positionMs.coerceAtLeast(0L))
+        PlayerState.seekToPositionInternal(positionMs.coerceAtLeast(0L))
     }
 
     override suspend fun setPlaybackSpeedFromRemote(speed: Float) {

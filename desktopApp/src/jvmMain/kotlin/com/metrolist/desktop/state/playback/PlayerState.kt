@@ -151,8 +151,6 @@ object PlayerState {
     private var gaplessPreloadSong: SongItem? = null
     private var gaplessPreloadResource: PlaybackResource? = null
     private var gaplessPreloadExpectedInstanceId = 0L
-    private var resumeAfterVideoSeek = false
-
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
@@ -165,10 +163,6 @@ object PlayerState {
             onEnded = { handleVideoEnded() },
             onSeekLanded = {
                 if (isVideoActive) {
-                    if (resumeAfterVideoSeek) {
-                        player.resume()
-                        resumeAfterVideoSeek = false
-                    }
                     isVideoResolving = false
                 }
             },
@@ -2180,31 +2174,31 @@ object PlayerState {
         val newPos =
             (player.currentPosition.value + deltaMs)
                 .coerceIn(0, player.duration.value)
+        player.seekTo(newPos)
         if (isVideoActive) {
-            resumeAfterVideoSeek = isPlaying
-            if (isPlaying) player.pause()
             isVideoResolving = true
             videoPlayer.seekTo(newPos)
-        } else {
-            player.seekTo(newPos)
         }
         persistPlaybackState()
     }
 
     fun seekToPosition(positionMs: Long) {
         if (isListenTogetherGuest()) return
+        val dur = player.duration.value
+        val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
+        ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
+        seekToPositionInternal(targetMs)
+    }
+
+    fun seekToPositionInternal(positionMs: Long) {
         cancelCrossfadeForManualAction()
         invalidatePersistedRestore()
         val dur = player.duration.value
         val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
-        ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
+        player.seekTo(targetMs)
         if (isVideoActive) {
-            resumeAfterVideoSeek = isPlaying
-            if (isPlaying) player.pause()
             isVideoResolving = true
             videoPlayer.seekTo(targetMs)
-        } else {
-            player.seekTo(targetMs)
         }
         persistPlaybackState()
     }
@@ -2233,13 +2227,10 @@ object PlayerState {
         val dur = player.duration.value
         if (dur > 0) {
             val targetMs = (fraction * dur).toLong()
+            player.seekTo(targetMs)
             if (isVideoActive) {
-                resumeAfterVideoSeek = isPlaying
-                if (isPlaying) player.pause()
                 isVideoResolving = true
                 videoPlayer.seekTo(targetMs)
-            } else {
-                player.seekTo(targetMs)
             }
             persistPlaybackState()
         }
