@@ -14,19 +14,29 @@ object MusicVideoMatcher {
     ): SongItem? {
         val tracks = candidates.filterIsInstance<SongItem>().filterNot { it.isVideoSong }.filter { it.id != video.id }
         val artistIds = video.artists.mapNotNull { it.id }.toSet()
-        val artistNames = video.artists.map { normalizeName(it.name) }.toSet()
-        val titleMatches = tracks.filter { candidate -> titleMatches(video.title, candidate.title) }
+        val artistNames = video.artists.map { normalizeName(it.name) }.filter { it.isNotBlank() }.toSet()
+        val titleMatches = tracks.filter { candidate -> titleMatches(video.title, candidate.title, artistNames) }
         val eligibleTracks = titleMatches.ifEmpty { return null }
         val artistMatches =
             if (artistIds.isNotEmpty()) {
                 eligibleTracks.filter { it.sharesArtistId(artistIds) }.ifEmpty { nameMatching(eligibleTracks, artistNames) }
-            } else {
+            } else if (artistNames.isNotEmpty()) {
                 nameMatching(eligibleTracks, artistNames)
+            } else {
+                eligibleTracks
             }
-        return artistMatches.ifEmpty { eligibleTracks }.maxByOrNull { candidate ->
-            scoreCandidate(video, candidate, artistNames) +
-                if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
-        }
+        val pool = artistMatches.ifEmpty { if (artistNames.isEmpty()) eligibleTracks else emptyList() }
+        if (pool.isEmpty()) return null
+
+        return pool
+            .mapNotNull { candidate ->
+                val score =
+                    scoreCandidate(video, candidate, artistNames) +
+                        if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
+                if (score > 0) candidate to score else null
+            }
+            .maxByOrNull { it.second }
+            ?.first
     }
 
     fun findBestMatch(
@@ -69,9 +79,15 @@ object MusicVideoMatcher {
                 .filter { it.isNotBlank() }
                 .toSet()
 
-        val highConfidence =
+        val eligible =
             candidates.filter { candidate ->
-                val titleMatches = titleMatches(candidate.title, track.title)
+                if (isDisqualifiedVariant(track.title, candidate.title)) {
+                    return@filter false
+                }
+
+                val titleMatches = titleMatches(candidate.title, track.title, trackArtistNames)
+                if (!titleMatches) return@filter false
+
                 val artistMetadataMatches =
                     if (trackArtistIds.isNotEmpty()) {
                         candidate.sharesArtistId(trackArtistIds)
@@ -80,53 +96,148 @@ object MusicVideoMatcher {
                     } else {
                         true
                     }
+
                 val artistInTitle =
                     trackArtistNames.any { artist ->
                         artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
                     }
                 val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
-                titleMatches &&
-                    (
+                val highConfidence =
+                    titleMatches &&
                         (
-                            artistMetadataMatches &&
-                                (isOfficial || normalizeTitle(candidate.title) == normalizeTitle(track.title))
-                        ) ||
-                            artistInTitle
-                    )
+                            (
+                                artistMetadataMatches &&
+                                    (isOfficial || cleanCoreTitle(candidate.title) == cleanCoreTitle(track.title) || normalizeTitle(candidate.title) == normalizeTitle(track.title))
+                            ) ||
+                                artistInTitle
+                        )
+
+                highConfidence
             }
 
-        return highConfidence.maxByOrNull { candidate ->
-            scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = false)
-        }
+        return eligible
+            .mapNotNull { candidate ->
+                val score = scoreCandidate(track, candidate, trackArtistNames, applyArtistBonus = false)
+                if (score > 0) candidate to score else null
+            }
+            .maxByOrNull { it.second }
+            ?.first
     }
 
     private val BRACKET_PATTERN = Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}""")
+    private val DECORATOR_PATTERN =
+        Regex(
+            """\b(official\s+music\s+video|official\s+video|official\s+lyric\s+video|official\s+audio|official\s+4k\s+video|official\s+hd\s+video|official\s+visualizer|official\s+visualiser|music\s+video|lyric\s+video|lyrics\s+video|full\s+video|clip\s+officiel|video\s+oficial|video\s+clip|videoclip|visualizer|visualiser|sing[- ]?along|singalong|audio\s+only|official|audio|video|mv|m/v|hd|hq|4k|1080p)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+    private val ARTIST_TITLE_DELIMITERS = listOf(" - ", " – ", " — ", " : ", " | ", " // ", " • ")
 
     internal fun cleanCoreTitle(title: String): String {
         val withoutBrackets = title.replace(BRACKET_PATTERN, " ").trim()
-        val cleaned = if (withoutBrackets.isNotBlank()) withoutBrackets else title
+        val withoutDecorators = withoutBrackets.replace(DECORATOR_PATTERN, " ").trim()
+        val cleaned = withoutDecorators.ifBlank { withoutBrackets.ifBlank { title } }
         return normalizeTitle(cleaned)
     }
 
-    private fun titleMatches(
+    internal fun stripArtistPrefix(
+        title: String,
+        artistNames: Set<String>,
+    ): String {
+        for (delimiter in ARTIST_TITLE_DELIMITERS) {
+            if (title.contains(delimiter)) {
+                val parts = title.split(delimiter, limit = 2)
+                val prefix = normalizeName(parts[0])
+                if (artistNames.any { artist -> prefix == artist || prefix.contains(artist) || artist.contains(prefix) }) {
+                    return parts[1].trim()
+                }
+            }
+        }
+        return title
+    }
+
+    internal fun titleMatches(
         videoTitle: String,
         trackTitle: String,
+        artistNames: Set<String> = emptySet(),
     ): Boolean {
         val normVideo = normalizeTitle(videoTitle)
         val normTrack = normalizeTitle(trackTitle)
         if (normVideo.isBlank() || normTrack.length < MIN_TITLE_COMPARE_LENGTH) return false
         if (normVideo == normTrack) return true
 
+        val strippedVideo = if (artistNames.isNotEmpty()) stripArtistPrefix(videoTitle, artistNames) else videoTitle
         val coreTrack = cleanCoreTitle(trackTitle)
-        val coreVideo = cleanCoreTitle(videoTitle)
+        val coreVideo = cleanCoreTitle(strippedVideo)
 
         if (coreTrack.isNotBlank() && coreVideo.isNotBlank()) {
             if (coreTrack == coreVideo) return true
-            if (coreTrack.length >= MIN_TITLE_COMPARE_LENGTH && normVideo.contains(coreTrack)) return true
-            if (coreVideo.length >= MIN_TITLE_COMPARE_LENGTH && normTrack.contains(coreVideo)) return true
+            if (normVideo == coreTrack || normalizeTitle(strippedVideo) == coreTrack) return true
+
+            if (coreVideo.startsWith(coreTrack)) {
+                val remainder = coreVideo.removePrefix(coreTrack).trim()
+                if (remainder.isBlank() ||
+                    remainder.all { it.isDigit() || it.isWhitespace() } ||
+                    remainder.matches(Regex("""^(?:19|20)\d{2}|pt\s*\d+|part\s*\d+|vol\s*\d+$""", RegexOption.IGNORE_CASE))
+                ) {
+                    return true
+                }
+            }
+
+            val segments = splitTitleSegments(videoTitle)
+            for (segment in segments) {
+                val coreSegment = cleanCoreTitle(segment)
+                if (coreSegment.isNotBlank()) {
+                    if (coreSegment == coreTrack) return true
+                    if (coreSegment.startsWith(coreTrack)) {
+                        val remainder = coreSegment.removePrefix(coreTrack).trim()
+                        if (remainder.isBlank() ||
+                            remainder.all { it.isDigit() || it.isWhitespace() } ||
+                            remainder.matches(Regex("""^(?:19|20)\d{2}|pt\s*\d+|part\s*\d+|vol\s*\d+$""", RegexOption.IGNORE_CASE))
+                        ) {
+                            return true
+                        }
+                    }
+                }
+            }
+
+            if (coreTrack.startsWith(coreVideo) &&
+                coreVideo.length >= 6 &&
+                coreVideo.length.toDouble() / coreTrack.length >= 0.6
+            ) {
+                return true
+            }
         }
 
         return false
+    }
+
+    private fun splitTitleSegments(title: String): List<String> {
+        var current = listOf(title)
+        for (delimiter in ARTIST_TITLE_DELIMITERS) {
+            current = current.flatMap { it.split(delimiter) }
+        }
+        return current.map { it.trim() }.filter { it.isNotBlank() }
+    }
+
+    internal fun isDisqualifiedVariant(
+        trackTitle: String,
+        candidateTitle: String,
+    ): Boolean {
+        val normTrack = normalizeTitle(trackTitle)
+        val normCandidate = normalizeTitle(candidateTitle)
+        for (variant in DISQUALIFYING_VARIANTS) {
+            val variantNorm = normalizeTitle(variant)
+            if (!normTrack.containsWord(variantNorm) && normCandidate.containsWord(variantNorm)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun String.containsWord(word: String): Boolean {
+        if (word.isBlank() || this.isBlank()) return false
+        val regex = Regex("""(?:\b|\s|^)${Regex.escape(word)}(?:\b|\s|$)""", RegexOption.IGNORE_CASE)
+        return regex.containsMatchIn(this)
     }
 
     private fun nameMatching(
@@ -140,18 +251,25 @@ object MusicVideoMatcher {
                 }
         }
 
-    private fun candidateMatchesTrackArtist(
+    internal fun candidateMatchesTrackArtist(
         candidateArtists: List<ArtistTiny>,
         trackArtistNames: Set<String>,
-    ): Boolean =
-        candidateArtists.any { artist ->
+    ): Boolean {
+        if (candidateArtists.isEmpty() || trackArtistNames.isEmpty()) return false
+        return candidateArtists.any { artist ->
             val normalized = normalizeName(artist.name)
+            if (normalized.isBlank()) return@any false
             trackArtistNames.any { trackName ->
-                val shorter = minOf(normalized.length, trackName.length)
-                shorter >= MIN_ARTIST_NAME_LENGTH &&
-                    (normalized.contains(trackName) || trackName.contains(normalized))
+                if (trackName.isBlank()) return@any false
+                normalized == trackName ||
+                    (
+                        normalized.length >= MIN_ARTIST_NAME_LENGTH &&
+                            trackName.length >= MIN_ARTIST_NAME_LENGTH &&
+                            (normalized.contains(trackName) || trackName.contains(normalized))
+                    )
             }
         }
+    }
 
     private fun SongItem.sharesArtistId(trackArtistIds: Set<String>): Boolean =
         artists.any { artist -> artist.id != null && artist.id in trackArtistIds }
@@ -177,8 +295,6 @@ object MusicVideoMatcher {
             }
 
             type.contains("ATV") -> {
-                // If we're looking for a real music video, a static art track is a poor match.
-                // If we're looking for a "song" release from a video, an art track is perfect.
                 score += if (isLookingForVideo) SCORE_STATIC_ART_TRACK_PENALTY else SCORE_GENERIC_VIDEO
             }
 
@@ -191,7 +307,7 @@ object MusicVideoMatcher {
         val candidateTitle = normalizeTitle(candidate.title)
         if (trackTitle.isNotBlank()) {
             when {
-                candidateTitle == trackTitle -> {
+                candidateTitle == trackTitle || cleanCoreTitle(candidate.title) == cleanCoreTitle(track.title) -> {
                     score += SCORE_EXACT_TITLE
                 }
 
@@ -200,8 +316,7 @@ object MusicVideoMatcher {
                 }
 
                 candidateTitle.length >= MIN_TITLE_COMPARE_LENGTH && trackTitle.contains(candidateTitle) -> {
-                    score +=
-                        SCORE_TRACK_CONTAINS_TITLE
+                    score += SCORE_TRACK_CONTAINS_TITLE
                 }
             }
         }
@@ -214,7 +329,9 @@ object MusicVideoMatcher {
             score += SCORE_CANDIDATE_ARTIST_MATCHES_TRACK
         }
 
-        if (NON_OFFICIAL_VARIANT_PATTERN.containsMatchIn(candidate.title)) {
+        if (NON_OFFICIAL_VARIANT_PATTERN.containsMatchIn(candidate.title) &&
+            !NON_OFFICIAL_VARIANT_PATTERN.containsMatchIn(track.title)
+        ) {
             score += SCORE_NON_OFFICIAL_PENALTY
         }
 
@@ -259,6 +376,38 @@ object MusicVideoMatcher {
     private const val MIN_ARTIST_NAME_LENGTH = 3
 
     private val NON_WORD_PATTERN = Regex("[^\\p{L}\\p{N}]+")
+
+    private val DISQUALIFYING_VARIANTS =
+        listOf(
+            "cover",
+            "karaoke",
+            "instrumental",
+            "tribute",
+            "parody",
+            "reaction",
+            "tutorial",
+            "piano tutorial",
+            "guitar tutorial",
+            "how to play",
+            "lesson",
+            "ai cover",
+            "fan made",
+            "fan-made",
+            "fanmade",
+            "slowed",
+            "sped up",
+            "sped-up",
+            "speed up",
+            "nightcore",
+            "8d audio",
+            "8d",
+            "gameplay",
+            "walkthrough",
+            "teaser",
+            "trailer",
+            "behind the scenes",
+            "synthesia",
+        )
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(

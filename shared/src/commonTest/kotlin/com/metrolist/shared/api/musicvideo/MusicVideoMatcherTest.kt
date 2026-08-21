@@ -390,4 +390,40 @@ class MusicVideoMatcherTest {
 
         assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
     }
+
+    @Test
+    fun rejectsCoverByOtherSingerEvenWhenOriginalArtistInTitle() {
+        val originalTrack = song("TRACK", "Hello", "Adele", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Adele - Hello (Cover by Luciana Zogbi)", "Luciana Zogbi", "MUSIC_VIDEO_TYPE_VIDEO", 295),
+                song("V2", "Hello - Adele | Guitar Tutorial", "Guitar Lessons", "MUSIC_VIDEO_TYPE_VIDEO", 300),
+                song("V3", "Hello (Karaoke Version) - In the style of Adele", "Sing King", "MUSIC_VIDEO_TYPE_VIDEO", 295),
+            )
+
+        assertNull(MusicVideoMatcher.findBestMatch(originalTrack, candidates))
+    }
+
+    @Test
+    fun matchesOfficialVideoWithArtistPrefixInTitle() {
+        val originalTrack = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "Rick Astley - Never Gonna Give You Up (Official Music Video)", "RickAstleyVEVO", "MUSIC_VIDEO_TYPE_OMV", 214),
+            )
+
+        assertEquals("V1", MusicVideoMatcher.findBestMatch(originalTrack, candidates)?.id)
+    }
+
+    @Test
+    fun rejectsSubstringTitleCollisions() {
+        val track = song("TRACK", "Lover", "Taylor Swift", "MUSIC_VIDEO_TYPE_ATV")
+        val candidates =
+            listOf(
+                song("V1", "I Need a Lover", "Taylor Swift", "MUSIC_VIDEO_TYPE_VIDEO", 220),
+                song("V2", "Lover of Mine", "Taylor Swift", "MUSIC_VIDEO_TYPE_VIDEO", 220),
+            )
+
+        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
+    }
 }

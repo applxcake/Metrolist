@@ -134,4 +134,3 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         )
     }
 }
-

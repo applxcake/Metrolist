@@ -247,7 +247,7 @@ class MusicVideoResolver(
                 return MusicVideoResult.Error
             }
         val officialMatch = MusicVideoMatcher.findBestMatch(item, officialPage.items)
-        if (officialMatch != null && acceptsMusicVideoType(officialMatch.musicVideoType)) {
+        if (officialMatch != null && isOfficialVideoType(officialMatch.musicVideoType)) {
             return MusicVideoResult.Found(officialMatch.id)
         }
 
@@ -262,19 +262,16 @@ class MusicVideoResolver(
             }
         val wideMatch = MusicVideoMatcher.findBestMatch(item, widePage.items)
 
-        val official =
-            wideMatch?.takeIf { acceptsMusicVideoType(it.musicVideoType) }
-                ?: officialVideoFallback(widePage.items, officialPage.items)
-        return official?.let { MusicVideoResult.Found(it.id) } ?: MusicVideoResult.NotFound
-    }
+        if (wideMatch != null && isOfficialVideoType(wideMatch.musicVideoType)) {
+            return MusicVideoResult.Found(wideMatch.id)
+        }
 
-    private fun officialVideoFallback(
-        wideItems: List<YTItem>,
-        officialItems: List<YTItem>,
-    ): SongItem? =
-        (wideItems + officialItems)
-            .filterIsInstance<SongItem>()
-            .firstOrNull { acceptsMusicVideoType(it.musicVideoType) }
+        val bestMatch =
+            officialMatch?.takeIf { acceptsMusicVideoType(it.musicVideoType) }
+                ?: wideMatch?.takeIf { acceptsMusicVideoType(it.musicVideoType) }
+
+        return bestMatch?.let { MusicVideoResult.Found(it.id) } ?: MusicVideoResult.NotFound
+    }
 
     private suspend fun lookupAuthoritative(item: SongItem): MusicVideoCounterpart? {
         cacheMutex.withLock { authoritativeCache[item.id] }?.let { return it }
@@ -368,13 +365,15 @@ class MusicVideoResolver(
         song: SongItem,
         includeOfficial: Boolean,
     ): String {
-        val artist = song.artists.firstOrNull()?.name
-        val base =
-            if (artist.isNullOrBlank()) {
-                song.title.trim()
-            } else {
-                "${song.title.trim()} $artist".trim()
+        val artists = song.artists.map { it.name.trim() }.filter { it.isNotBlank() }
+        val artistPart =
+            when {
+                artists.isEmpty() -> ""
+                artists.size == 1 -> artists[0]
+                else -> artists.take(2).joinToString(" ")
             }
+        val cleanTitle = song.title.trim()
+        val base = if (artistPart.isBlank()) cleanTitle else "$cleanTitle $artistPart"
         return if (includeOfficial) "$base official video" else base
     }
 

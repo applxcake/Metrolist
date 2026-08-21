@@ -299,19 +299,34 @@ object PlayerState {
     fun copyVideoDebugInfo() {
         val stats = getVideoStats()
         val track = currentTrack
+        val artistNames = track?.artists?.joinToString { it.name } ?: "Unknown"
+        val videoBitrateStr = if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""
+        val audioBitrateStr = if (stats.audioBitrateKbps > 0) " (${stats.audioBitrateKbps} kbps)" else ""
+        val optimalResStr =
+            if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) {
+                " (Optimal: ${stats.optimalResolution})"
+            } else {
+                ""
+            }
+        val pixelFormatStr =
+            "${stats.pixelFormat.ifBlank { "N/A" }} (${stats.colorSpace.ifBlank { "N/A" }}) -> " +
+                stats.colorConversion.ifBlank { "N/A" }
+        val framesStr = "${stats.decodedFrames} decoded, ${stats.renderedFrames} rendered, ${stats.droppedFrames} dropped"
+        val syncStr = "${stats.avSyncOffsetMs} ms (PTS: ${stats.videoPtsMs} ms, Audio: ${stats.audioClockMs} ms)"
+
         val sb = StringBuilder()
         sb.appendLine("=== Metrolist Video Stats for Nerds ===")
         sb.appendLine("Video ID: ${stats.videoId.ifBlank { "N/A" }}")
-        sb.appendLine("Track: ${track?.title ?: "Unknown"} - ${track?.artists?.joinToString { it.name } ?: "Unknown"}")
+        sb.appendLine("Track: ${track?.title ?: "Unknown"} - $artistNames")
         sb.appendLine("CPN: ${stats.cpn.ifBlank { "N/A" }}")
-        sb.appendLine("Video Codec: ${stats.videoCodec.ifBlank { "N/A" }}${if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""}")
-        sb.appendLine("Audio Codec: ${stats.audioCodec.ifBlank { "N/A" }}${if (stats.audioBitrateKbps > 0) " (${stats.audioBitrateKbps} kbps)" else ""}")
+        sb.appendLine("Video Codec: ${stats.videoCodec.ifBlank { "N/A" }}$videoBitrateStr")
+        sb.appendLine("Audio Codec: ${stats.audioCodec.ifBlank { "N/A" }}$audioBitrateStr")
         sb.appendLine("Container: ${stats.containerFormat.ifBlank { "N/A" }}")
-        sb.appendLine("Resolution: ${stats.videoResolution.ifBlank { "N/A" }}${if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) " (Optimal: ${stats.optimalResolution})" else ""}")
+        sb.appendLine("Resolution: ${stats.videoResolution.ifBlank { "N/A" }}$optimalResStr")
         sb.appendLine("FPS: ${"%.2f".format(stats.fps)} / ${"%.2f".format(stats.targetFps)} (Nominal)")
-        sb.appendLine("Pixel Format: ${stats.pixelFormat.ifBlank { "N/A" }} (${stats.colorSpace.ifBlank { "N/A" }}) -> ${stats.colorConversion.ifBlank { "N/A" }}")
-        sb.appendLine("Frames: ${stats.decodedFrames} decoded, ${stats.renderedFrames} rendered, ${stats.droppedFrames} dropped")
-        sb.appendLine("A/V Sync Offset: ${stats.avSyncOffsetMs} ms (PTS: ${stats.videoPtsMs} ms, Audio: ${stats.audioClockMs} ms)")
+        sb.appendLine("Pixel Format: $pixelFormatStr")
+        sb.appendLine("Frames: $framesStr")
+        sb.appendLine("A/V Sync Offset: $syncStr")
         sb.appendLine("Render Latency: ${"%.2f".format(stats.renderDurationMs)} ms")
         sb.appendLine("Stream Source: ${stats.streamSource.ifBlank { "N/A" }}")
         sb.appendLine("Stream Position: ${stats.streamPositionBytes} / ${stats.mediaSizeBytes} bytes")

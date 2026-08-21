@@ -85,8 +85,7 @@ fun VideoStatsForNerdsOverlay(
                                 (dragOffset.y + dragAmount.y).roundToInt(),
                             )
                     }
-                }
-                .clip(RoundedCornerShape(6.dp))
+                }.clip(RoundedCornerShape(6.dp))
                 .background(StatsBackground)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
                 .width(IntrinsicSize.Max)
