@@ -840,6 +840,8 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
+    fun currentPlaybackPositionMs(): Long = audioPlayer.getCurrentPosition()
+
     private fun reportPrepareFailure(
         videoId: String,
         playbackInstanceId: Long,

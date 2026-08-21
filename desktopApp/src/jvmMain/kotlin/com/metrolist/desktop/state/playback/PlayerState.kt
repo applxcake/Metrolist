@@ -7,8 +7,8 @@ package com.metrolist.desktop.state
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
-import org.jetbrains.skia.Bitmap
 import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
@@ -74,6 +74,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import org.jetbrains.skia.Bitmap
 import org.koin.core.context.GlobalContext
 import kotlin.math.cos
 import kotlin.math.sin
@@ -172,7 +173,7 @@ object PlayerState {
                 }
             },
         )
-    var videoFrame by mutableStateOf<Bitmap?>(null)
+    var videoFrame by mutableStateOf<Bitmap?>(null, policy = neverEqualPolicy())
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
@@ -185,6 +186,19 @@ object PlayerState {
         } else {
             if (!isVideoAvailable) return
             UiState.showVideoViewer = true
+            val resource = player.currentPlaybackResource.value
+            val song = currentTrack
+            if (resource != null && song != null && resource.videoId != player.currentSong.value?.id) {
+                val currentPos = player.currentPosition.value
+                val wasPlaying = isPlaying
+                player.playRecovered(
+                    song = song,
+                    resource = resource,
+                    positionMs = currentPos,
+                    resumePlayback = wasPlaying,
+                    shouldCommit = { currentTrack?.id == song.id },
+                )
+            }
             startVideo()
         }
     }
@@ -1659,7 +1673,20 @@ object PlayerState {
                 if (resource != null && resource.hasVideo) {
                     val wasVideoAvailable = isVideoAvailable
                     val oldUrl = player.currentPlaybackResource.value?.videoUrl
-                    player.attachPlaybackResource(resource)
+                    val shouldSwitchAudio = UiState.showVideoViewer && resource.videoId != player.currentSong.value?.id
+                    if (shouldSwitchAudio) {
+                        val currentPos = player.currentPosition.value
+                        val wasPlaying = isPlaying
+                        player.playRecovered(
+                            song = song,
+                            resource = resource,
+                            positionMs = currentPos,
+                            resumePlayback = wasPlaying,
+                            shouldCommit = { isCurrentPlaybackTransition(generation) && currentTrack?.id == song.id },
+                        )
+                    } else {
+                        player.attachPlaybackResource(resource)
+                    }
                     isVideoAvailable = true
                     startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
                 } else {

@@ -100,14 +100,33 @@ object MusicVideoMatcher {
         }
     }
 
+    private val BRACKET_PATTERN = Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}""")
+
+    internal fun cleanCoreTitle(title: String): String {
+        val withoutBrackets = title.replace(BRACKET_PATTERN, " ").trim()
+        val cleaned = if (withoutBrackets.isNotBlank()) withoutBrackets else title
+        return normalizeTitle(cleaned)
+    }
+
     private fun titleMatches(
         videoTitle: String,
         trackTitle: String,
     ): Boolean {
-        val video = normalizeTitle(videoTitle)
-        val track = normalizeTitle(trackTitle)
-        return video.isNotBlank() && track.length >= MIN_TITLE_COMPARE_LENGTH &&
-            (video == track || video.contains(track) || track.contains(video))
+        val normVideo = normalizeTitle(videoTitle)
+        val normTrack = normalizeTitle(trackTitle)
+        if (normVideo.isBlank() || normTrack.length < MIN_TITLE_COMPARE_LENGTH) return false
+        if (normVideo == normTrack) return true
+
+        val coreTrack = cleanCoreTitle(trackTitle)
+        val coreVideo = cleanCoreTitle(videoTitle)
+
+        if (coreTrack.isNotBlank() && coreVideo.isNotBlank()) {
+            if (coreTrack == coreVideo) return true
+            if (coreTrack.length >= MIN_TITLE_COMPARE_LENGTH && normVideo.contains(coreTrack)) return true
+            if (coreVideo.length >= MIN_TITLE_COMPARE_LENGTH && normTrack.contains(coreVideo)) return true
+        }
+
+        return false
     }
 
     private fun nameMatching(

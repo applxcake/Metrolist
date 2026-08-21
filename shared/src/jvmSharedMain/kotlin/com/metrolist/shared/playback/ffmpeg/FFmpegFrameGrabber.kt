@@ -300,11 +300,6 @@ class FFmpegFrameGrabber : FrameGrabber {
         audio_c?.let { avcodec_free_context(it) }
         audio_c = null
 
-        if (sourceInputStream == null && oc != null && !oc!!.isNull) {
-            avformat_close_input(oc)
-            oc = null
-        }
-
         img_convert_ctx?.let { sws_freeContext(it) }
         img_convert_ctx = null
 
@@ -329,35 +324,30 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         sourceInputStream?.let { is_ ->
             try {
-                if (oc == null) {
-                    if (closeInputStream) is_.close()
-                } else if (maximumSize > 0) {
-                    if (is_ is SeekableMediaInput) {
-                        is_.seekToMediaPosition(0L)
-                    } else {
-                        try {
-                            is_.reset()
-                        } catch (ex: IOException) {
-                            System.err.println("Error on InputStream.reset(): $ex")
-                        }
-                    }
-                }
+                if (closeInputStream) is_.close()
             } catch (ex: IOException) {
-                throw Exception("Error on InputStream.close(): ", ex)
+                System.err.println("Error on InputStream.close(): $ex")
             } finally {
                 inputStreams.remove(oc)
-                avio?.let { a ->
-                    if (a.buffer() != null) {
-                        av_free(a.buffer())
-                        a.buffer(null)
-                    }
-                    av_free(a)
-                }
-                avio = null
-                oc?.let { avformat_close_input(it) }
-                oc = null
             }
         }
+
+        avio?.let { a ->
+            if (a.buffer() != null) {
+                av_free(a.buffer())
+                a.buffer(null)
+            }
+            av_free(a)
+        }
+        avio = null
+
+        oc?.let {
+            if (!it.isNull) {
+                avformat_close_input(it)
+            }
+        }
+        oc = null
+
         Pointer.trimMemory()
     }
 

@@ -462,46 +462,8 @@ class DefaultStreamResolver(
                 },
         )
 
-        val sourceSong = hints.sourceSong
-        val mappingActive = hints.wantVideo && musicVideoResolver != null && sourceSong != null && !sourceSong.isVideoSong
-
-        val (audioStream, videoStream) =
-            coroutineScope {
-                val audioAsync =
-                    async {
-                        extractor.extract(videoId, hints, excludedClients, audioQuality)
-                    }
-
-                val videoAsync =
-                    if (mappingActive) {
-                        async {
-                            try {
-                                val mvResult = musicVideoResolver.resolveMusicVideo(sourceSong)
-                                if (mvResult is MusicVideoResult.Found && mvResult.videoId != videoId) {
-                                    YtLogger.d(TAG, "resolving video counterpart videoId=${mvResult.videoId} for $videoId")
-                                    extractor.extract(
-                                        mvResult.videoId,
-                                        hints.copy(wantVideo = true),
-                                        excludedClients,
-                                        audioQuality,
-                                    )
-                                } else {
-                                    null
-                                }
-                            } catch (e: Exception) {
-                                YtLogger.w(TAG, "video mapping failed for $videoId: ${e.message}")
-                                null
-                            }
-                        }
-                    } else {
-                        null
-                    }
-
-                audioAsync.await() to videoAsync?.await()
-            }
-
         val stream =
-            audioStream
+            extractor.extract(videoId, hints, excludedClients, audioQuality)
                 ?: throw StreamResolveException(
                     reason =
                         if (hints.isExplicit == true) {
@@ -515,26 +477,10 @@ class DefaultStreamResolver(
         YtLogger.d(
             TAG,
             "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} " +
-                "videoItag=${stream.videoItag ?: videoStream?.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
+                "videoItag=${stream.videoItag ?: "none"} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
         )
 
-        val resource =
-            if (videoStream != null) {
-                stream.toPlaybackResource(videoId).copy(
-                    videoUrl = videoStream.videoUrl,
-                    videoWidth = videoStream.videoWidth,
-                    videoHeight = videoStream.videoHeight,
-                    videoMimeType = videoStream.videoMimeType,
-                    videoCodecs = videoStream.videoCodecs,
-                    videoBitrate = videoStream.videoBitrate,
-                    videoItag = videoStream.videoItag,
-                    videoContentLengthBytes = videoStream.videoContentLengthBytes,
-                    sabrVideoBootstrap = videoStream.sabrVideoBootstrap,
-                    availableVideoHeights = videoStream.availableVideoHeights,
-                )
-            } else {
-                stream.toPlaybackResource(videoId)
-            }
+        val resource = stream.toPlaybackResource(videoId)
 
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,
@@ -542,7 +488,6 @@ class DefaultStreamResolver(
                 append("Resolved a ${if (resource.isSabr) "SABR" else "direct"} stream from ${resource.clientName}")
                 append(" (profile ${resource.profileId}")
                 resource.itag?.let { append(", itag $it") }
-                if (videoStream != null) append(", merged video from ${videoStream.clientName}")
                 append(") in ${Clock.System.now().toEpochMilliseconds() - startTime}ms.")
             },
             videoId = videoId,

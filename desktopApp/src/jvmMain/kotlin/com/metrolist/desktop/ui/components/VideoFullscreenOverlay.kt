@@ -368,9 +368,7 @@ private fun VideoPlayerArea(
                                 }
 
                                 PointerEventType.Exit -> {
-                                    if (PlayerState.isPlaying && !isDraggingSeekbar) {
-                                        isControlsVisible = false
-                                    }
+                                    // Let inactivity timer handle auto-hide so popups and menus are not closed abruptly
                                 }
                             }
                         }

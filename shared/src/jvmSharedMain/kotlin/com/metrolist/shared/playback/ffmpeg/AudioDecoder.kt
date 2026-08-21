@@ -26,9 +26,10 @@ class AudioDecoder private constructor(
                 options["reconnect"] = "1"
                 options["reconnect_streamed"] = "1"
                 options["reconnect_delay_max"] = "5"
-                options["user_agent"] =
-                    headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
-                        ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                if (!ua.isNullOrBlank()) {
+                    options["user_agent"] = ua
+                }
                 headers
                     .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
                     .takeIf { it.isNotEmpty() }
@@ -66,9 +67,7 @@ class AudioDecoder private constructor(
     private var loggedImageMissing = false
     private var videoFrameCount = 0
 
-    fun readFrame(videoEnabled: Boolean): Frame? {
-        return frameGrabber.grabFrame(true, videoEnabled, true, false, false)
-    }
+    fun readFrame(videoEnabled: Boolean): Frame? = frameGrabber.grabFrame(true, videoEnabled, true, false, false)
 
     fun readPCMFrame(videoListener: ((Frame) -> Unit)? = null): ByteArray? {
         if (!loggedDecodeState) {

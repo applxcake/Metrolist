@@ -13,17 +13,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -45,17 +49,21 @@ fun SubtitleOverlay(
     modifier: Modifier = Modifier,
 ) {
     val lyrics = LyricsState.currentLyricsEntries
+    if (lyrics.isEmpty()) return
+
     val lyricsOffsetMs = LyricsState.currentLyricsOffsetMs
     val lyricsPosition = currentPosition - lyricsOffsetMs
 
-    val currentLineIndex = lyrics.indexOfLast { it.time <= lyricsPosition }
+    val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
     val lineEndTime =
-        currentLine?.let {
-            LyricsUtils.getLineEndTime(it, nextLine)
-        } ?: 0L
+        if (currentLine != null) {
+            LyricsUtils.getLineEndTime(currentLine, nextLine)
+        } else {
+            0L
+        }
 
     val inSignificantGap =
         currentLine != null && nextLine != null &&
@@ -98,12 +106,12 @@ fun SubtitleOverlay(
                     },
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.5f),
+                color = Color.Black.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.widthIn(max = 600.dp),
+                modifier = Modifier.wrapContentSize(Alignment.Center).widthIn(min = 160.dp, max = 800.dp),
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
@@ -131,6 +139,7 @@ fun SubtitleOverlay(
                             val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !currentWords.isNullOrEmpty()
 
                             val textMeasurer = rememberTextMeasurer()
+                            val density = LocalDensity.current
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
@@ -138,27 +147,42 @@ fun SubtitleOverlay(
                                     textAlign = TextAlign.Center,
                                 )
 
+                            val measuredWidth =
+                                remember(textToShow, style, density) {
+                                    val measured =
+                                        textMeasurer.measure(
+                                            text = textToShow,
+                                            style = style,
+                                        )
+                                    with(density) { measured.size.width.toDp() }
+                                }
+
                             val isActiveLineForHighlight = lyricsPosition >= line.time && lyricsPosition <= lineEndTime
 
                             if (isWordAnimEnabled) {
-                                WordLevelLyrics(
-                                    mainText = textToShow,
-                                    words = currentWords,
-                                    isActiveLine = isActiveLineForHighlight,
-                                    currentPosition = lyricsPosition,
-                                    adjustedEndTimeMs = null,
-                                    lyricStyle = style,
-                                    lineColor = Color.White,
-                                    expressiveAccent = Color.White,
-                                    isBackground = false,
-                                    focusedAlpha = 0.35f,
-                                    alignment = TextAlign.Center,
-                                    textMeasurer = textMeasurer,
-                                    isPlaying = PlayerState.isPlaying,
-                                    animationStyle = animStyle,
-                                    romanizedWords = line.romanizedWords,
-                                    romanizedText = line.romanizedText,
-                                )
+                                Box(
+                                    modifier = Modifier.widthIn(min = 120.dp, max = 760.dp).width(minOf(760.dp, measuredWidth + 48.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    WordLevelLyrics(
+                                        mainText = textToShow,
+                                        words = currentWords,
+                                        isActiveLine = isActiveLineForHighlight,
+                                        currentPosition = lyricsPosition,
+                                        adjustedEndTimeMs = if (lineEndTime != Long.MAX_VALUE) lineEndTime else null,
+                                        lyricStyle = style,
+                                        lineColor = Color.White.copy(alpha = 0.35f),
+                                        expressiveAccent = Color.White,
+                                        isBackground = false,
+                                        focusedAlpha = 0.35f,
+                                        alignment = TextAlign.Center,
+                                        textMeasurer = textMeasurer,
+                                        isPlaying = PlayerState.isPlaying,
+                                        animationStyle = animStyle,
+                                        romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
+                                        romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
+                                    )
+                                }
                             } else {
                                 val color by animateColorAsState(
                                     if (isActiveLineForHighlight) Color.White else Color.White.copy(alpha = 0.35f),

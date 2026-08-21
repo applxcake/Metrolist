@@ -186,11 +186,10 @@ class InnerTubeExtractor(
             if (authenticatedStream != null) return authenticatedStream
         }
 
-        // Age-restricted videos can require the embedded player context even when
-        // the regular watch-page clients have already been retried with cookies.
+        // Embedded player context fallback when the regular watch-page clients fail.
         // Uploaded songs intentionally do not use this path because embedded
         // playback does not expose the user's private upload library.
-        if (hints.isAgeRestricted == true && hints.playbackClientOverrideId == null) {
+        if (hints.playbackClientOverrideId == null && hints.isUploaded != true) {
             val embeddedStream =
                 extractWithEmbeddedConfig(
                     videoId = videoId,

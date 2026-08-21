@@ -127,7 +127,8 @@ object ComposeTrayManager {
         val tooltip =
             currentTrack?.let { track ->
                 val state = if (isPlaying) "Playing" else "Paused"
-                "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
+                val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "Unknown"
+                "$state: ${track.title} • $artistStr"
             } ?: "Metrolist"
 
         @Suppress("DEPRECATION")
@@ -138,8 +139,10 @@ object ComposeTrayManager {
             menuContent = {
                 // Current track info (if playing)
                 currentTrack?.let { track ->
-                    Item(label = track.title, isEnabled = false)
-                    Item(label = "by ${track.artists.joinToString { it.name }}", isEnabled = false)
+                    val titleLabel = track.title.takeIf { it.isNotBlank() } ?: "Unknown Title"
+                    val artistLabel = "by " + (track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "Unknown")
+                    Item(label = titleLabel, isEnabled = false)
+                    Item(label = artistLabel, isEnabled = false)
                     Divider()
                 }
 

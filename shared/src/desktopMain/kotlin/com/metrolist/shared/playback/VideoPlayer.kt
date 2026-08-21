@@ -4,6 +4,8 @@ import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
+import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
+import com.metrolist.shared.state.GlobalYouTube
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.jetbrains.skia.Bitmap
@@ -57,18 +59,14 @@ actual class VideoPlayer actual constructor(
     private var volume = 1.0f
 
     @Volatile
-    private var lastMasterClockMs = 0L
+    private var anchorAudioMs = 0L
 
     @Volatile
-    private var lastMasterClockNanos = 0L
-
-    @Volatile
-    private var lastReturnedClockMs = 0L
+    private var anchorNanos = 0L
 
     private fun resetMasterClock(initialMs: Long = 0L) {
-        lastMasterClockMs = initialMs
-        lastMasterClockNanos = System.nanoTime()
-        lastReturnedClockMs = initialMs
+        anchorAudioMs = initialMs
+        anchorNanos = System.nanoTime()
     }
 
     private var decodeThread: Thread? = null
@@ -89,28 +87,57 @@ actual class VideoPlayer actual constructor(
         positionProvider: () -> Long,
     ): Boolean =
         prepare(positionProvider, null) {
-            FFmpegFrameGrabber(url).apply {
-                options["hwaccel"] = "auto"
-                videoOptions["threads"] = "auto"
-                videoOptions["flags"] = "low_delay"
-                if (url.startsWith("http://") || url.startsWith("https://")) {
-                    options["reconnect"] = "1"
-                    options["reconnect_streamed"] = "1"
-                    options["reconnect_delay_max"] = "5"
-                    options["timeout"] = "15000000"
-                    options["rw_timeout"] = "15000000"
-                    options["user_agent"] =
-                        headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
-                            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-                    headers
-                        .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
-                        .takeIf { it.isNotEmpty() }
-                        ?.entries
-                        ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
-                        ?.let { options["headers"] = it }
+            val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+            val grabberInput =
+                if (isHttp) {
+                    val clen =
+                        Regex("[?&]clen=([0-9]+)")
+                            .find(url)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toLongOrNull()
+                    HttpRangeInputStream(
+                        httpClient = GlobalYouTube.client,
+                        url = url,
+                        requestHeaders = headers,
+                        mediaSize = clen ?: 0L,
+                        chunkSize = 2 * 1024 * 1024,
+                        prefetchAhead = true,
+                    )
+                } else {
+                    null
+                }
+            if (grabberInput != null) {
+                FFmpegFrameGrabber(grabberInput).apply {
+                    videoOptions["threads"] = "auto"
+                    videoOptions["flags"] = "low_delay"
+                    imageScalingFlags = 1
+                }
+            } else {
+                FFmpegFrameGrabber(url).apply {
+                    options["hwaccel"] = "auto"
+                    videoOptions["threads"] = "auto"
+                    videoOptions["flags"] = "low_delay"
+                    imageScalingFlags = 1
+                    if (url.startsWith("http://") || url.startsWith("https://")) {
+                        options["reconnect"] = "1"
+                        options["reconnect_streamed"] = "1"
+                        options["reconnect_delay_max"] = "5"
+                        options["timeout"] = "15000000"
+                        options["rw_timeout"] = "15000000"
+                        options["user_agent"] =
+                            headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                                ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                        headers
+                            .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+                            .takeIf { it.isNotEmpty() }
+                            ?.entries
+                            ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
+                            ?.let { options["headers"] = it }
 
-                    options["probesize"] = "1000000"
-                    options["analyzeduration"] = "1000000"
+                        options["probesize"] = "1000000"
+                        options["analyzeduration"] = "1000000"
+                    }
                 }
             }
         }
@@ -125,7 +152,13 @@ actual class VideoPlayer actual constructor(
             return false
         }
         val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
-        return prepare(positionProvider, source) { FFmpegFrameGrabber(input, maximumSize) }
+        return prepare(positionProvider, source) {
+            FFmpegFrameGrabber(input, maximumSize).apply {
+                videoOptions["threads"] = "auto"
+                videoOptions["flags"] = "low_delay"
+                imageScalingFlags = 1
+            }
+        }
     }
 
     private fun prepare(
@@ -161,8 +194,13 @@ actual class VideoPlayer actual constructor(
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight
             val scale = if (nativeHeight > MAX_DECODE_HEIGHT) MAX_DECODE_HEIGHT.toFloat() / nativeHeight else 1f
-            targetWidth = (nativeWidth * scale).roundToInt().coerceAtLeast(2)
-            targetHeight = (nativeHeight * scale).roundToInt().coerceAtLeast(2)
+            var calcW = (nativeWidth * scale).roundToInt().coerceAtLeast(4)
+            var calcH = (nativeHeight * scale).roundToInt().coerceAtLeast(4)
+            // Ensure width and height are divisible by 4 for SIMD accelerated swscale (NEON / AVX2)
+            calcW = (calcW / 4) * 4
+            calcH = (calcH / 4) * 4
+            targetWidth = calcW
+            targetHeight = calcH
             g.imageWidth = targetWidth
             g.imageHeight = targetHeight
             grabber = g
@@ -272,9 +310,8 @@ actual class VideoPlayer actual constructor(
     actual fun pause() {
         isPaused = true
         audioRenderer?.pause()
-        lastMasterClockMs = audioClock()
-        lastMasterClockNanos = System.nanoTime()
-        lastReturnedClockMs = lastMasterClockMs
+        anchorAudioMs = audioClock()
+        anchorNanos = System.nanoTime()
     }
 
     actual fun resume() {
@@ -282,7 +319,7 @@ actual class VideoPlayer actual constructor(
             play(startPaused = false)
         } else {
             audioRenderer?.resume()
-            lastMasterClockNanos = System.nanoTime()
+            anchorNanos = System.nanoTime()
             isPaused = false
         }
     }
@@ -408,14 +445,12 @@ actual class VideoPlayer actual constructor(
         val frameMs = frame.timestamp / 1000
         val clock = audioClock()
         if (!forceRender) {
-            if (clock < frameMs - SYNC_AHEAD_ALLOWANCE_MS) {
-                if (!waitForAudioClock(frameMs)) return false
-            }
             val diff = clock - frameMs
             if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
                 return false
             }
         }
+
         val g = grabber ?: return false
         val targetWidth = frame.imageWidth
         val targetHeight = frame.imageHeight
@@ -425,12 +460,19 @@ actual class VideoPlayer actual constructor(
         val stride = currentStride
         if (stride <= 0) return false
 
-        bufferIndex = (bufferIndex + 1) % 3
+        bufferIndex = (bufferIndex + 1) % bitmapPool.size
         val dstAddr = bitmapAddresses[bufferIndex]
         if (dstAddr == 0L) return false
 
         val success = g.processImageToAddress(dstAddr, stride)
         if (!success) return false
+
+        if (!forceRender) {
+            val currentClock = audioClock()
+            if (currentClock < frameMs) {
+                if (!waitForAudioClock(frameMs)) return false
+            }
+        }
 
         val bitmap = bitmapPool[bufferIndex]
         bitmap.notifyPixelsChanged()
@@ -439,35 +481,29 @@ actual class VideoPlayer actual constructor(
     }
 
     private fun audioClock(): Long {
-        val renderer = audioRenderer
-        val rawClock =
-            if (renderer != null) {
-                renderer.getPlayedPositionMs()
+        if (isPaused) {
+            return anchorAudioMs
+        }
+        val rawAudio =
+            if (audioRenderer != null) {
+                audioRenderer!!.getPlayedPositionMs()
             } else {
                 positionProvider()
             }
         val now = System.nanoTime()
-        if (isPaused) {
-            lastMasterClockMs = rawClock
-            lastMasterClockNanos = now
-            lastReturnedClockMs = rawClock
-            return rawClock
+        if (anchorNanos == 0L) {
+            anchorAudioMs = rawAudio
+            anchorNanos = now
+            return rawAudio
         }
-        if (kotlin.math.abs(rawClock - lastMasterClockMs) > 500L) {
-            lastMasterClockMs = rawClock
-            lastMasterClockNanos = now
-            lastReturnedClockMs = rawClock
-            return rawClock
+        val expected = anchorAudioMs + (now - anchorNanos) / 1_000_000L
+        val drift = rawAudio - expected
+        if (kotlin.math.abs(drift) > 120L) {
+            anchorAudioMs = rawAudio
+            anchorNanos = now
+            return rawAudio
         }
-        if (rawClock != lastMasterClockMs) {
-            lastMasterClockMs = rawClock
-            lastMasterClockNanos = now
-        }
-        val elapsedMs = ((now - lastMasterClockNanos) / 1_000_000L).coerceIn(0L, 150L)
-        val interpolated = rawClock + elapsedMs
-        val clock = if (interpolated >= lastReturnedClockMs) interpolated else lastReturnedClockMs
-        lastReturnedClockMs = clock
-        return clock
+        return expected
     }
 
     private fun waitForAudioClock(frameMs: Long): Boolean {
@@ -477,15 +513,18 @@ actual class VideoPlayer actual constructor(
             val remainingMs = frameMs - clock
             if (remainingMs <= 0) return true
             if (remainingMs > MAX_WAIT_MS) return true
-            val parkNanos = (remainingMs * 1_000_000L).coerceAtMost(10_000_000L)
-            LockSupport.parkNanos(parkNanos)
+            if (remainingMs > 3) {
+                LockSupport.parkNanos((remainingMs - 2) * 1_000_000L)
+            } else {
+                Thread.onSpinWait()
+            }
         }
         return isRunning
     }
 
     private var bufferIndex = 0
-    private val bitmapPool = Array(3) { Bitmap() }
-    private val bitmapAddresses = LongArray(3) { 0L }
+    private val bitmapPool = Array(4) { Bitmap() }
+    private val bitmapAddresses = LongArray(4) { 0L }
     private var cachedW = 0
     private var cachedH = 0
     private var currentStride = 0
@@ -511,8 +550,7 @@ actual class VideoPlayer actual constructor(
 
     private companion object {
         const val MAX_DECODE_HEIGHT = 2160
-        const val SYNC_AHEAD_ALLOWANCE_MS = 2L
-        const val DROP_THRESHOLD_MS = 60L
+        const val DROP_THRESHOLD_MS = 200L
         const val MAX_WAIT_MS = 5_000L
         const val INITIAL_SEEK_MIN_MS = 1_000L
         const val INITIAL_SEEK_LEAD_MS = 0L

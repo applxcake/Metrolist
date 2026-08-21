@@ -42,9 +42,9 @@ internal fun videoFormatScore(format: Format): Long {
     val codec = format.mimeType.lowercase()
     val codecRank =
         when {
-            "av01" in codec -> 3L
-            "vp09" in codec || "vp9" in codec || "video/webm" in codec -> 2L
-            "avc1" in codec || "video/mp4" in codec -> 1L
+            "vp09" in codec || "vp9" in codec || "video/webm" in codec -> 3L
+            "avc1" in codec || "video/mp4" in codec -> 2L
+            "av01" in codec -> 1L
             else -> 0L
         }
     return height.toLong() * 1_000_000_000_000L + codecRank * 1_000_000_000L + format.bitrate
