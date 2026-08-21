@@ -158,7 +158,7 @@ object PlayerState {
     var isSubtitleActive by mutableStateOf(false)
 
     // Video Viewer
-    private val videoPlayer =
+    private val videoPlayer: VideoPlayer =
         VideoPlayer(
             onFrame = { frame -> videoFrame = frame },
             onEnded = { handleVideoEnded() },
@@ -694,7 +694,7 @@ object PlayerState {
                         accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
                         isCurrentlyPlaying = false
                     }
-                    if (isVideoActive) videoPlayer.pause()
+                    if (isVideoActive && !audioPausedForVideo) videoPlayer.pause()
                 }
                 DiscordRpcState.updateDiscordRpc()
                 persistPlaybackState()

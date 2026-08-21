@@ -374,6 +374,16 @@ actual class VideoPlayer actual constructor(
                             initialVideoFrameRendered = false
                         }
                         if (isPaused && initialVideoFrameRendered) {
+                            if (audioRenderer == null) {
+                                val currentPos = currentPositionProvider()
+                                val now = System.nanoTime()
+                                if (anchorNanos > 0L && currentPos > anchorAudioMs + 100L) {
+                                    isPaused = false
+                                    anchorAudioMs = currentPos
+                                    anchorNanos = now
+                                    continue
+                                }
+                            }
                             Thread.sleep(50)
                             continue
                         }
