@@ -131,12 +131,10 @@ android {
         jniLibs {
             excludes += "**/libavdevice.so"
             excludes += "**/libavfilter.so"
-            excludes += "**/libswscale.so"
             excludes += "**/libpostproc.so"
 
             excludes += "**/libjniavdevice.so"
             excludes += "**/libjniavfilter.so"
-            excludes += "**/libjniswscale.so"
             excludes += "**/libjnipostproc.so"
 
             excludes += "**/lib/arm64-v8a/ffmpeg"

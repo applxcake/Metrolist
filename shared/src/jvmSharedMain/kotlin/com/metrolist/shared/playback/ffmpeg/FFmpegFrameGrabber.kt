@@ -61,6 +61,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 Loader.load(org.bytedeco.ffmpeg.global.swresample::class.java)
                 Loader.load(org.bytedeco.ffmpeg.global.avcodec::class.java)
                 Loader.load(org.bytedeco.ffmpeg.global.avformat::class.java)
+                Loader.load(org.bytedeco.ffmpeg.global.swscale::class.java)
 
                 av_jni_set_java_vm(Loader.getJavaVM(), null)
                 avformat_network_init()
@@ -80,7 +81,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         private val inputStreams = Collections.synchronizedMap(HashMap<Pointer, InputStream>())
 
-        private val readCallback =
+        private val readCallback by lazy {
             object : Read_packet_Pointer_BytePointer_int() {
                 override fun call(
                     opaque: Pointer?,
@@ -105,8 +106,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                     }
                 }
             }.retainReference<Read_packet_Pointer_BytePointer_int>()
+        }
 
-        private val seekCallback =
+        private val seekCallback by lazy {
             object : Seek_Pointer_long_int() {
                 override fun call(
                     opaque: Pointer?,
@@ -180,6 +182,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     }
                 }
             }.retainReference<Seek_Pointer_long_int>()
+        }
     }
 
     private var sourceInputStream: InputStream? = null

@@ -10,14 +10,14 @@ import org.bytedeco.javacpp.tools.Logger
 class FFmpegLogCallback : LogCallback() {
     companion object {
         private val logger = Logger.create(FFmpegLogCallback::class.java)
-        private val instance = FFmpegLogCallback().retainReference<FFmpegLogCallback>()
+        private val instanceRef by lazy { FFmpegLogCallback().retainReference<FFmpegLogCallback>() }
 
         @JvmStatic
-        fun getInstance(): FFmpegLogCallback = instance
+        fun getInstance(): FFmpegLogCallback = instanceRef
 
         @JvmStatic
         fun set() {
-            setLogCallback(instance)
+            setLogCallback(instanceRef)
         }
 
         @JvmStatic
