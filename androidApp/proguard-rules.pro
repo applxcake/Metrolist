@@ -29,4 +29,5 @@
     @org.bytedeco.javacpp.annotation.* <methods>;
 }
 -keep class org.bytedeco.javacpp.* { *; }
+-keep class org.bytedeco.ffmpeg.** { *; }
 -keep class org.bytedeco.javacpp.presets.** { *; }
