@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -392,11 +393,19 @@ fun SideNavigationRail(
                     navigator.navigate(screen)
                 },
                 icon = { ItemIcon(screen, isSelected) },
-                label = { screen.labelRes?.let { Text(stringResource(it)) } },
+                label = {
+                    screen.labelRes?.let {
+                        Text(
+                            text = stringResource(it),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
                 railExpanded = false,
                 modifier =
                     Modifier
-                        .padding(horizontal = 12.dp)
                         .then(
                             if (index == items.lastIndex) {
                                 Modifier.focusProperties { down = bottomExitFocusRequester }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
@@ -241,9 +242,15 @@ fun HomeScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
-    val navigationBottomPadding = if (isLandscape || miniPlayerInset > 0.dp) 0.dp else NavigationBarHeight
+    val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBottomPadding =
+        when {
+            miniPlayerInset > 0.dp -> 0.dp
+            isLandscape -> systemNavigationInset
+            else -> NavigationBarHeight + systemNavigationInset
+        }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topAppBarHeight = 64.dp
+    val topAppBarHeight = 56.dp
     val topPadding = statusBarPadding + topAppBarHeight
 
     val tiledSectionFocusRequester = remember { FocusRequester() }
