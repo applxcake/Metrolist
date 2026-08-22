@@ -217,10 +217,13 @@ object PlayerState {
             return
         }
         scope.launch {
-            if (player.refreshPlaybackResource(wantVideo = true)) {
+            val refreshed = player.refreshPlaybackResource(wantVideo = true)
+            if (refreshed && player.currentPlaybackResource.value?.hasVideo == true) {
                 isVideoAvailable = true
                 UiState.showVideoViewer = true
                 startVideo(force = true)
+            } else {
+                markVideoUnavailable()
             }
         }
     }
@@ -737,8 +740,8 @@ object PlayerState {
                 currentTrack = song
                 stopVideo()
                 song?.let {
-                    isVideoAvailable = true
-                    startVideo()
+                    isVideoAvailable = player.currentPlaybackResource.value?.hasVideo == true
+                    if (isVideoAvailable) startVideo()
 
                     if (it.isVideoSong) {
                         scope.launch {

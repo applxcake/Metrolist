@@ -48,6 +48,7 @@ fun VideoMiniViewer(
 ) {
     val visible =
         UiState.showVideoViewer &&
+            PlayerState.isVideoAvailable &&
             PlayerState.currentTrack != null &&
             !PlayerState.isExpanded &&
             !UiState.showVideoFullscreen

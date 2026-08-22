@@ -97,7 +97,7 @@ import java.awt.image.BufferedImage
 
 @Composable
 fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
-    val visible = UiState.showVideoFullscreen && PlayerState.currentTrack != null
+    val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
