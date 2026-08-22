@@ -246,6 +246,13 @@ class FFmpegFrameGrabber : FrameGrabber {
         this.maximumSize = maximumSize
     }
 
+    var isHardwareAccelerated: Boolean = false
+        private set
+    var hardwareDeviceName: String? = null
+        private set
+    private var hw_device_ctx: AVBufferRef? = null
+    private var get_format_callback: AVCodecContext.Get_format_AVCodecContext_IntPointer? = null
+
     override fun release() {
         synchronized(org.bytedeco.ffmpeg.global.avcodec::class.java) {
             releaseUnsafe()
@@ -255,6 +262,17 @@ class FFmpegFrameGrabber : FrameGrabber {
     @Synchronized
     fun releaseUnsafe() {
         started = false
+
+        hw_device_ctx?.let {
+            av_buffer_unref(it)
+            it.releaseReference()
+        }
+        hw_device_ctx = null
+
+        get_format_callback?.releaseReference()
+        get_format_callback = null
+        isHardwareAccelerated = false
+        hardwareDeviceName = null
 
         plane_ptr?.releaseReference()
         plane_ptr2?.releaseReference()
@@ -635,23 +653,29 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             val options = AVDictionary(null)
+            val isRawDemuxer = !super.format.isNullOrEmpty() && (super.format == "rawvideo" || super.format == "image2")
             if (super.frameRate > 0) {
                 val r = av_d2q(super.frameRate, 1001000)
                 av_dict_set(options, "framerate", "${r.num()}/${r.den()}", 0)
             }
-            if (super.pixelFormat >= 0) {
+            if (super.pixelFormat >= 0 && isRawDemuxer) {
                 av_dict_set(options, "pixel_format", av_get_pix_fmt_name(super.pixelFormat).string, 0)
-            } else if (imageMode != ImageMode.RAW && videoStream >= 0) {
+            } else if (imageMode != ImageMode.RAW && videoStream >= 0 && isRawDemuxer) {
                 av_dict_set(options, "pixel_format", if (imageMode == ImageMode.COLOR) "bgr24" else "gray8", 0)
             }
             if (super.imageWidth > 0 &&
-                super.imageHeight > 0
+                super.imageHeight > 0 &&
+                isRawDemuxer
             ) {
                 av_dict_set(options, "video_size", "${super.imageWidth}x${super.imageHeight}", 0)
             }
-            if (super.sampleRate > 0) av_dict_set(options, "sample_rate", "${super.sampleRate}", 0)
-            if (super.audioChannels > 0) av_dict_set(options, "channels", "${super.audioChannels}", 0)
-            for ((key, value) in this.options) av_dict_set(options, key, value, 0)
+            if (super.sampleRate > 0 && !super.format.isNullOrEmpty() && super.format!!.startsWith("s16")) av_dict_set(options, "sample_rate", "${super.sampleRate}", 0)
+            if (super.audioChannels > 0 && !super.format.isNullOrEmpty() && super.format!!.startsWith("s16")) av_dict_set(options, "channels", "${super.audioChannels}", 0)
+            for ((key, value) in this.options) {
+                if (key != "hwaccel") {
+                    av_dict_set(options, key, value, 0)
+                }
+            }
 
             sourceInputStream?.let { is_ ->
                 val bis = if (is_ is SeekableMediaInput || is_.markSupported()) is_ else BufferedInputStream(is_)
@@ -773,34 +797,103 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                 val vOptions = AVDictionary(null)
                 for ((key, value) in videoOptions) av_dict_set(vOptions, key, value, 0)
-                video_c!!.thread_count(0)
-                video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+
                 val hwaccelOpt = this.options["hwaccel"]
-                if (!hwaccelOpt.isNullOrEmpty()) {
-                    val targetHwName =
+                var hwAccelConfigured = false
+                if (!hwaccelOpt.isNullOrEmpty() && hwaccelOpt != "none" && hwaccelOpt != "0") {
+                    val targetHwNames =
                         when (hwaccelOpt) {
                             "auto" -> {
                                 val osName = System.getProperty("os.name")?.lowercase() ?: ""
                                 when {
-                                    osName.contains("mac") -> "videotoolbox"
-                                    osName.contains("win") -> "d3d11va"
-                                    else -> "vaapi"
+                                    osName.contains("mac") -> listOf("videotoolbox")
+                                    osName.contains("win") -> listOf("d3d11va", "dxva2")
+                                    else -> listOf("vaapi", "cuda", "vdpau")
                                 }
                             }
 
-                            else -> {
-                                hwaccelOpt
-                            }
+                            else -> listOf(hwaccelOpt)
                         }
-                    val hwType = av_hwdevice_find_type_by_name(targetHwName)
-                    if (hwType != AV_HWDEVICE_TYPE_NONE) {
+
+                    for (hwName in targetHwNames) {
+                        val hwType = av_hwdevice_find_type_by_name(hwName)
+                        if (hwType == AV_HWDEVICE_TYPE_NONE) continue
                         val hwCtx = AVBufferRef()
                         if (av_hwdevice_ctx_create(hwCtx, hwType, null as String?, null as AVDictionary?, 0) >= 0) {
-                            video_c!!.hw_device_ctx(hwCtx)
+                            val refForCodec = av_buffer_ref(hwCtx)
+                            video_c!!.hw_device_ctx(refForCodec)
+                            hw_device_ctx = hwCtx.retainReference<AVBufferRef>()
+                            hardwareDeviceName = hwName
+
+                            val targetHwPixFmt = getHwPixelFormat(hwType)
+                            if (targetHwPixFmt != AV_PIX_FMT_NONE) {
+                                val cb =
+                                    object : AVCodecContext.Get_format_AVCodecContext_IntPointer() {
+                                        override fun call(
+                                            ctx: AVCodecContext?,
+                                            fmt: IntPointer?,
+                                        ): Int {
+                                            return try {
+                                                if (fmt != null) {
+                                                    val safeFmt = fmt.capacity(64)
+                                                    var i = 0
+                                                    while (i < 64) {
+                                                        val p = safeFmt.get(i.toLong())
+                                                        if (p == AV_PIX_FMT_NONE) break
+                                                        if (p == targetHwPixFmt) {
+                                                            isHardwareAccelerated = true
+                                                            return p
+                                                        }
+                                                        i++
+                                                    }
+                                                    isHardwareAccelerated = false
+                                                    safeFmt.get(0L)
+                                                } else {
+                                                    AV_PIX_FMT_NONE
+                                                }
+                                            } catch (_: Throwable) {
+                                                isHardwareAccelerated = false
+                                                fmt?.get(0L) ?: AV_PIX_FMT_NONE
+                                            }
+                                        }
+                                    }.retainReference<AVCodecContext.Get_format_AVCodecContext_IntPointer>()
+                                get_format_callback = cb
+                                video_c!!.get_format(cb)
+                            }
+                            hwAccelConfigured = true
+                            break
                         }
                     }
                 }
-                if (avcodec_open2(video_c, codec, vOptions) < 0) throw Exception("avcodec_open2() error: Could not open video codec.")
+
+                if (hwAccelConfigured) {
+                    // Hardware accelerated decoders (e.g. VideoToolbox) require single-threaded decoding
+                    video_c!!.thread_count(1)
+                    video_c!!.thread_type(0)
+                } else {
+                    video_c!!.thread_count(0)
+                    video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+                }
+
+                var openResult = avcodec_open2(video_c, codec, vOptions)
+                if (openResult < 0 && hwAccelConfigured) {
+                    // Graceful fallback to software multi-threaded decoding if hwaccel failed to open
+                    hw_device_ctx?.let {
+                        av_buffer_unref(it)
+                        it.releaseReference()
+                    }
+                    hw_device_ctx = null
+                    get_format_callback?.releaseReference()
+                    get_format_callback = null
+                    isHardwareAccelerated = false
+                    hardwareDeviceName = null
+                    video_c!!.hw_device_ctx(null)
+                    video_c!!.get_format(null)
+                    video_c!!.thread_count(0)
+                    video_c!!.thread_type(3)
+                    openResult = avcodec_open2(video_c, codec, vOptions)
+                }
+                if (openResult < 0) throw Exception("avcodec_open2() error $openResult: Could not open video codec.")
                 FFmpegLogCallback.logRejectedOptions(vOptions, "avcodec_open2")
                 av_dict_free(vOptions)
 
@@ -850,16 +943,19 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     private fun initPictureRGB() {
-        val width = if (super.imageWidth > 0) super.imageWidth else video_c!!.width()
-        val height = if (super.imageHeight > 0) super.imageHeight else video_c!!.height()
+        val width = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        val height = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: 0
+        if (width <= 0 || height <= 0) return
 
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
+                val fmt = pixelFormat
+                if (!isValidSoftwareFormat(fmt)) return
+
                 image_ptr?.let { av_free(it[0]) }
                 image_buf = null
                 image_ptr = null
 
-                val fmt = pixelFormat
                 val align = 64
                 var stride = width
                 var i = 1
@@ -871,6 +967,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 }
 
                 val size = av_image_get_buffer_size(fmt, stride, height, 1)
+                if (size <= 0) return
                 val ptr = BytePointer(av_malloc(size.toLong())).capacity(size.toLong())
                 image_ptr = arrayOf(ptr)
                 image_buf = arrayOf(ptr.asBuffer())
@@ -907,59 +1004,119 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
     }
 
+    private fun getHwPixelFormat(hwDeviceType: Int): Int {
+        return when (hwDeviceType) {
+            AV_HWDEVICE_TYPE_VIDEOTOOLBOX -> AV_PIX_FMT_VIDEOTOOLBOX
+            AV_HWDEVICE_TYPE_D3D11VA -> AV_PIX_FMT_D3D11
+            AV_HWDEVICE_TYPE_DXVA2 -> AV_PIX_FMT_DXVA2_VLD
+            AV_HWDEVICE_TYPE_VAAPI -> AV_PIX_FMT_VAAPI
+            AV_HWDEVICE_TYPE_CUDA -> AV_PIX_FMT_CUDA
+            AV_HWDEVICE_TYPE_QSV -> AV_PIX_FMT_QSV
+            AV_HWDEVICE_TYPE_VULKAN -> AV_PIX_FMT_VULKAN
+            AV_HWDEVICE_TYPE_VDPAU -> AV_PIX_FMT_VDPAU
+            AV_HWDEVICE_TYPE_MEDIACODEC -> AV_PIX_FMT_MEDIACODEC
+            else -> AV_PIX_FMT_NONE
+        }
+    }
+
+    private fun isHardwareFormat(fmt: Int): Boolean {
+        if (fmt < 0) return false
+        if (fmt == AV_PIX_FMT_VIDEOTOOLBOX ||
+            fmt == AV_PIX_FMT_D3D11 ||
+            fmt == AV_PIX_FMT_DXVA2_VLD ||
+            fmt == AV_PIX_FMT_VAAPI ||
+            fmt == AV_PIX_FMT_CUDA ||
+            fmt == AV_PIX_FMT_QSV ||
+            fmt == AV_PIX_FMT_VULKAN ||
+            fmt == AV_PIX_FMT_VDPAU ||
+            fmt == AV_PIX_FMT_MEDIACODEC
+        ) return true
+        val desc = av_pix_fmt_desc_get(fmt)
+        if (desc == null || desc.isNull) return false
+        return (desc.flags().toInt() and 8) != 0
+    }
+
+    private fun isValidSoftwareFormat(fmt: Int): Boolean {
+        if (fmt < 0 || fmt == AV_PIX_FMT_NONE) return false
+        val desc = av_pix_fmt_desc_get(fmt)
+        if (desc == null || desc.isNull) return false
+        return (desc.flags().toInt() and 8) == 0
+    }
+
     fun processImage() {
-        frame!!.imageWidth = if (super.imageWidth > 0) super.imageWidth else video_c!!.width()
-        frame!!.imageHeight = if (super.imageHeight > 0) super.imageHeight else video_c!!.height()
+        frame!!.imageWidth = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        frame!!.imageHeight = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: 0
         frame!!.imageDepth = Frame.DEPTH_UBYTE
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
                 if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
+                val pic = picture ?: return
+                if (pic.isNull) return
+
                 val isHardwareFrame =
-                    (picture!!.hw_frames_ctx() != null && !picture!!.hw_frames_ctx().isNull) ||
-                        picture!!.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
-                        picture!!.format() == AV_PIX_FMT_D3D11 ||
-                        picture!!.format() == AV_PIX_FMT_VAAPI ||
-                        picture!!.format() == AV_PIX_FMT_CUDA
+                    (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
+                        isHardwareFormat(pic.format())
 
                 val sourceFrame =
                     if (isHardwareFrame) {
-                        if (hardware_picture == null) hardware_picture = av_frame_alloc()
-                        av_hwframe_transfer_data(hardware_picture, picture, 0)
-                        av_frame_copy_props(hardware_picture, picture)
-                        hardware_picture!!
+                        if (hardware_picture == null) {
+                            hardware_picture = av_frame_alloc()
+                        } else {
+                            av_frame_unref(hardware_picture)
+                        }
+                        val hwPic = hardware_picture ?: return
+                        val srcW = if (pic.width() > 0) pic.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+                        val srcH = if (pic.height() > 0) pic.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
+                        hwPic.width(srcW)
+                        hwPic.height(srcH)
+                        hwPic.format(AV_PIX_FMT_NONE)
+
+                        val ret = av_hwframe_transfer_data(hwPic, pic, 0)
+                        if (ret < 0) return
+                        av_frame_copy_props(hwPic, pic)
+                        if (hwPic.width() <= 0 && srcW > 0) hwPic.width(srcW)
+                        if (hwPic.height() <= 0 && srcH > 0) hwPic.height(srcH)
+                        hwPic
                     } else {
-                        picture!!
+                        pic
                     }
 
-                if (frame!!.imageWidth != picture_rgb!!.width() || frame!!.imageHeight != picture_rgb!!.height()) initPictureRGB()
+                val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+                val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
+                val srcFmt = sourceFrame.format()
+                val dstFmt = pixelFormat
+                val dstW = frame!!.imageWidth
+                val dstH = frame!!.imageHeight
+
+                if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0 ||
+                    !isValidSoftwareFormat(srcFmt) || !isValidSoftwareFormat(dstFmt)
+                ) {
+                    return
+                }
+
+                if (dstW != picture_rgb!!.width() || dstH != picture_rgb!!.height()) initPictureRGB()
                 av_frame_copy_props(picture_rgb, sourceFrame)
                 img_convert_ctx =
                     sws_getCachedContext(
                         img_convert_ctx,
-                        sourceFrame.width(),
-                        sourceFrame.height(),
-                        sourceFrame.format(),
-                        frame!!.imageWidth,
-                        frame!!.imageHeight,
-                        pixelFormat,
-                        if (imageScalingFlags !=
-                            0
-                        ) {
-                            imageScalingFlags
-                        } else {
-                            SWS_FAST_BILINEAR
-                        },
+                        srcW,
+                        srcH,
+                        srcFmt,
+                        dstW,
+                        dstH,
+                        dstFmt,
+                        if (imageScalingFlags != 0) imageScalingFlags else SWS_FAST_BILINEAR,
                         null,
                         null,
                         null as DoublePointer?,
                     )
-                if (img_convert_ctx == null) throw Exception("sws_getCachedContext() error: Cannot initialize the conversion context.")
+                if (img_convert_ctx == null) return
                 sws_scale(
                     img_convert_ctx,
                     PointerPointer<Pointer>(sourceFrame),
                     sourceFrame.linesize(),
                     0,
-                    sourceFrame.height(),
+                    srcH,
                     PointerPointer<Pointer>(picture_rgb),
                     picture_rgb!!.linesize(),
                 )
@@ -969,18 +1126,26 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             ImageMode.RAW -> {
-                frame!!.imageStride = picture!!.linesize(0)
-                val ptr = picture!!.data(0)
+                val pic = picture ?: return
+                if (pic.isNull) return
+                frame!!.imageStride = pic.linesize(0)
+                val ptr = pic.data(0)
                 if (ptr != null && ptr != image_ptr!![0]) {
                     image_ptr!![0] = ptr.capacity((frame!!.imageHeight * frame!!.imageStride).toLong())
                     image_buf!![0] = ptr.asBuffer()
                 }
                 frame!!.image = image_buf
-                frame!!.opaque = picture
+                frame!!.opaque = pic
             }
         }
-        frame!!.image!![0]!!.limit(frame!!.imageHeight * frame!!.imageStride)
-        frame!!.imageChannels = frame!!.imageStride / frame!!.imageWidth
+        frame!!.image?.get(0)?.let { buf ->
+            if (frame!!.imageStride > 0 && frame!!.imageHeight > 0) {
+                buf.limit(frame!!.imageHeight * frame!!.imageStride)
+                if (frame!!.imageWidth > 0) {
+                    frame!!.imageChannels = frame!!.imageStride / frame!!.imageWidth
+                }
+            }
+        }
     }
 
     /**
@@ -993,36 +1158,61 @@ class FFmpegFrameGrabber : FrameGrabber {
         dstStride: Int,
     ): Boolean {
         if (dstAddress == 0L || dstStride <= 0) return false
-        val targetW = if (super.imageWidth > 0) super.imageWidth else video_c?.width() ?: return false
-        val targetH = if (super.imageHeight > 0) super.imageHeight else video_c?.height() ?: return false
+        val targetW = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: return false
+        val targetH = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: return false
+        if (targetW <= 0 || targetH <= 0) return false
         val pic = picture ?: return false
+        if (pic.isNull) return false
 
         val isHardwareFrame =
             (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
-                pic.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
-                pic.format() == AV_PIX_FMT_D3D11 ||
-                pic.format() == AV_PIX_FMT_VAAPI ||
-                pic.format() == AV_PIX_FMT_CUDA
+                isHardwareFormat(pic.format())
 
         val sourceFrame =
             if (isHardwareFrame) {
-                if (hardware_picture == null) hardware_picture = av_frame_alloc()
-                av_hwframe_transfer_data(hardware_picture, pic, 0)
-                av_frame_copy_props(hardware_picture, pic)
-                hardware_picture!!
+                if (hardware_picture == null) {
+                    hardware_picture = av_frame_alloc()
+                } else {
+                    av_frame_unref(hardware_picture)
+                }
+                val hwPic = hardware_picture ?: return false
+                val srcW = if (pic.width() > 0) pic.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+                val srcH = if (pic.height() > 0) pic.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
+                hwPic.width(srcW)
+                hwPic.height(srcH)
+                hwPic.format(AV_PIX_FMT_NONE)
+
+                val ret = av_hwframe_transfer_data(hwPic, pic, 0)
+                if (ret < 0) return false
+                av_frame_copy_props(hwPic, pic)
+                if (hwPic.width() <= 0 && srcW > 0) hwPic.width(srcW)
+                if (hwPic.height() <= 0 && srcH > 0) hwPic.height(srcH)
+                hwPic
             } else {
                 pic
             }
 
+        val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
+        val srcFmt = sourceFrame.format()
+        val dstFmt = pixelFormat
+
+        // Guard against any invalid dimensions or formats to prevent native swscale assertions from crashing the JVM
+        if (srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0 ||
+            !isValidSoftwareFormat(srcFmt) || !isValidSoftwareFormat(dstFmt)
+        ) {
+            return false
+        }
+
         img_convert_ctx =
             sws_getCachedContext(
                 img_convert_ctx,
-                sourceFrame.width(),
-                sourceFrame.height(),
-                sourceFrame.format(),
+                srcW,
+                srcH,
+                srcFmt,
                 targetW,
                 targetH,
-                pixelFormat,
+                dstFmt,
                 if (imageScalingFlags != 0) imageScalingFlags else SWS_FAST_BILINEAR,
                 null,
                 null,
@@ -1033,7 +1223,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             custom_target_picture = av_frame_alloc()
         }
         val targetFrame = custom_target_picture ?: return false
-        targetFrame.format(pixelFormat)
+        targetFrame.format(dstFmt)
         targetFrame.width(targetW)
         targetFrame.height(targetH)
 
@@ -1051,7 +1241,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 sourceFrame.data(),
                 sourceFrame.linesize(),
                 0,
-                sourceFrame.height(),
+                srcH,
                 targetFrame.data(),
                 targetFrame.linesize(),
             )
@@ -1059,16 +1249,28 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     private fun processSamples() {
-        val sample_format = samples_frame!!.format()
-        val planes = if (av_sample_fmt_is_planar(sample_format) != 0) samples_frame!!.ch_layout().nb_channels() else 1
+        val sFrame = samples_frame ?: return
+        if (sFrame.isNull) return
+        val audioCtx = audio_c ?: return
+        if (audioCtx.isNull) return
+
+        val sample_format = sFrame.format()
+        if (sample_format == AV_SAMPLE_FMT_NONE || sFrame.nb_samples() <= 0) return
+        val nbChannels = audioCtx.ch_layout().nb_channels()
+        if (nbChannels <= 0) return
+
+        val planes = if (av_sample_fmt_is_planar(sample_format) != 0) sFrame.ch_layout().nb_channels() else 1
+        if (planes <= 0) return
         val data_size =
             av_samples_get_buffer_size(
                 null as IntPointer?,
-                audio_c!!.ch_layout().nb_channels(),
-                samples_frame!!.nb_samples(),
-                audio_c!!.sample_fmt(),
+                nbChannels,
+                sFrame.nb_samples(),
+                audioCtx.sample_fmt(),
                 1,
             ) / planes
+        if (data_size <= 0) return
+
         if (samples_buf == null || samples_buf!!.size != planes) {
             samples_ptr = arrayOfNulls(planes)
             samples_buf = arrayOfNulls(planes)
@@ -1076,26 +1278,30 @@ class FFmpegFrameGrabber : FrameGrabber {
         frame!!.sampleRate = sampleRate
         frame!!.audioChannels = audioChannels
         frame!!.samples = samples_buf
-        frame!!.opaque = samples_frame
-        val sample_size = data_size / av_get_bytes_per_sample(sample_format)
+        frame!!.opaque = sFrame
+        val bytesPerSample = av_get_bytes_per_sample(sample_format)
+        if (bytesPerSample <= 0) return
+        val sample_size = data_size / bytesPerSample
         for (i in 0 until planes) {
-            val p = samples_frame!!.data(i)
-            if (p != samples_ptr!![i] || samples_ptr!![i]!!.capacity() < data_size.toLong()) {
-                samples_ptr!![i] = p.capacity(data_size.toLong())
-                val b = p.asBuffer()
-                when (sample_format) {
-                    AV_SAMPLE_FMT_U8, AV_SAMPLE_FMT_U8P -> samples_buf!![i] = b
-                    AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_S16P -> samples_buf!![i] = b.asShortBuffer()
-                    AV_SAMPLE_FMT_S32, AV_SAMPLE_FMT_S32P -> samples_buf!![i] = b.asIntBuffer()
-                    AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_FLTP -> samples_buf!![i] = b.asFloatBuffer()
-                    AV_SAMPLE_FMT_DBL, AV_SAMPLE_FMT_DBLP -> samples_buf!![i] = b.asDoubleBuffer()
+            val p = sFrame.data(i)
+            if (p != null && !p.isNull) {
+                if (p != samples_ptr!![i] || samples_ptr!![i]!!.capacity() < data_size.toLong()) {
+                    samples_ptr!![i] = p.capacity(data_size.toLong())
+                    val b = p.asBuffer()
+                    when (sample_format) {
+                        AV_SAMPLE_FMT_U8, AV_SAMPLE_FMT_U8P -> samples_buf!![i] = b
+                        AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_S16P -> samples_buf!![i] = b.asShortBuffer()
+                        AV_SAMPLE_FMT_S32, AV_SAMPLE_FMT_S32P -> samples_buf!![i] = b.asIntBuffer()
+                        AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_FLTP -> samples_buf!![i] = b.asFloatBuffer()
+                        AV_SAMPLE_FMT_DBL, AV_SAMPLE_FMT_DBLP -> samples_buf!![i] = b.asDoubleBuffer()
+                    }
                 }
+                samples_buf!![i]?.position(0)?.limit(sample_size)
             }
-            samples_buf!![i]!!.position(0).limit(sample_size)
         }
 
-        if (audio_c!!.ch_layout().nb_channels() != audioChannels || audio_c!!.sample_fmt() != sampleFormat ||
-            audio_c!!.sample_rate() != sampleRate
+        if (audioCtx.ch_layout().nb_channels() != audioChannels || audioCtx.sample_fmt() != sampleFormat ||
+            audioCtx.sample_rate() != sampleRate
         ) {
             if (samples_convert_ctx == null || samples_channels != audioChannels || samples_format != sampleFormat ||
                 samples_rate != sampleRate
@@ -1107,27 +1313,30 @@ class FFmpegFrameGrabber : FrameGrabber {
                         default_layout,
                         sampleFormat,
                         sampleRate,
-                        audio_c!!.ch_layout(),
-                        audio_c!!.sample_fmt(),
-                        audio_c!!.sample_rate(),
+                        audioCtx.ch_layout(),
+                        audioCtx.sample_fmt(),
+                        audioCtx.sample_rate(),
                         0,
                         null,
                     ) < 0
                 ) {
-                    throw Exception("swr_alloc_set_opts2() error: Cannot allocate the conversion context.")
+                    return
                 } else if (swr_init(samples_convert_ctx) < 0) {
-                    throw Exception("swr_init() error: Cannot initialize the conversion context.")
+                    return
                 }
                 samples_channels = audioChannels
                 samples_format = sampleFormat
                 samples_rate = sampleRate
             }
 
-            val sample_size_in = samples_frame!!.nb_samples()
-            val planes_out = if (av_sample_fmt_is_planar(samples_format) != 0) samples_frame!!.ch_layout().nb_channels() else 1
+            val sample_size_in = sFrame.nb_samples()
+            val planes_out = if (av_sample_fmt_is_planar(samples_format) != 0) sFrame.ch_layout().nb_channels() else 1
+            if (planes_out <= 0) return
             val sample_size_out = swr_get_out_samples(samples_convert_ctx, sample_size_in)
             val sample_bytes_out = av_get_bytes_per_sample(samples_format)
+            if (sample_bytes_out <= 0 || sample_size_out <= 0) return
             val buffer_size_out = sample_size_out * sample_bytes_out * (if (planes_out > 1) 1 else samples_channels)
+            if (buffer_size_out <= 0) return
             if (samples_buf_out == null || samples_buf_out!!.size != planes_out ||
                 samples_ptr_out!![0]!!.capacity() < buffer_size_out.toLong()
             ) {
@@ -1159,12 +1368,12 @@ class FFmpegFrameGrabber : FrameGrabber {
 
             val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
             if (ret < 0) {
-                throw Exception("swr_convert() error: Cannot convert audio samples.")
+                return
             }
             val outLimit = ret * (if (planes_out > 1) 1 else audioChannels)
             for (i in 0 until planes_out) {
-                samples_ptr_out!![i]!!.position(0L).limit(outLimit.toLong())
-                samples_buf_out!![i]!!.position(0).limit(outLimit)
+                samples_ptr_out!![i]?.position(0L)?.limit(outLimit.toLong())
+                samples_buf_out!![i]?.position(0)?.limit(outLimit)
             }
         }
     }

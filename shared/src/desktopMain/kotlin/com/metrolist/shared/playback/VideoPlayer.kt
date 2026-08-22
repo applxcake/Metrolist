@@ -6,7 +6,7 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.state.GlobalYouTube
-import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGRA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -136,7 +136,10 @@ actual class VideoPlayer actual constructor(
 
         val nativeW = g?.imageWidth ?: 0
         val nativeH = g?.imageHeight ?: 0
-        val vCodec = g?.videoCodecName ?: ""
+        val isHw = g?.isHardwareAccelerated ?: false
+        val hwName = g?.hardwareDeviceName
+        val hwStr = if (isHw && !hwName.isNullOrBlank()) " (HW: $hwName)" else if (isHw) " (HW)" else ""
+        val vCodec = (g?.videoCodecName ?: "") + hwStr
         val aCodec = g?.audioCodecName ?: ""
         val container = g?.formatName ?: ""
         val rawPixFmt = g?.rawPixelFormatName ?: ""
@@ -165,7 +168,7 @@ actual class VideoPlayer actual constructor(
             audioChannels = g?.audioChannels ?: 0,
             pixelFormat = rawPixFmt,
             colorSpace = colorSpace,
-            colorConversion = if (rawPixFmt.isNotBlank()) "swscale RGBA (SIMD Aligned)" else "",
+            colorConversion = if (rawPixFmt.isNotBlank()) "swscale BGRA (SIMD Aligned)" else "",
             decodedFrames = decodedFramesCount,
             renderedFrames = renderedFramesCount,
             droppedFrames = droppedFramesCount,
@@ -213,14 +216,15 @@ actual class VideoPlayer actual constructor(
                 }
             if (grabberInput != null) {
                 FFmpegFrameGrabber(grabberInput).apply {
-                    videoOptions["threads"] = "auto"
+                    options["hwaccel"] = "auto"
+                    videoOptions["threads"] = OPTIMAL_VIDEO_THREADS
                     videoOptions["flags"] = "low_delay"
                     imageScalingFlags = 1
                 }
             } else {
                 FFmpegFrameGrabber(url).apply {
                     options["hwaccel"] = "auto"
-                    videoOptions["threads"] = "auto"
+                    videoOptions["threads"] = OPTIMAL_VIDEO_THREADS
                     videoOptions["flags"] = "low_delay"
                     imageScalingFlags = 1
                     if (url.startsWith("http://") || url.startsWith("https://")) {
@@ -260,7 +264,8 @@ actual class VideoPlayer actual constructor(
         val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
         return prepare(positionProvider, source) {
             FFmpegFrameGrabber(input, maximumSize).apply {
-                videoOptions["threads"] = "auto"
+                options["hwaccel"] = "auto"
+                videoOptions["threads"] = OPTIMAL_VIDEO_THREADS
                 videoOptions["flags"] = "low_delay"
                 imageScalingFlags = 1
             }
@@ -289,7 +294,7 @@ actual class VideoPlayer actual constructor(
             val g =
                 createGrabber().apply {
                     sampleFormat = AV_SAMPLE_FMT_S16
-                    pixelFormat = AV_PIX_FMT_RGBA
+                    pixelFormat = AV_PIX_FMT_BGRA
                     imageMode = FrameGrabber.ImageMode.COLOR
                     start()
                 }
@@ -582,10 +587,10 @@ actual class VideoPlayer actual constructor(
         }
 
         val g = grabber ?: return false
-        val targetWidth = frame.imageWidth
-        val targetHeight = frame.imageHeight
-        if (currentStride == 0 || targetWidth != cachedW || targetHeight != cachedH) {
-            prepareBitmapPool(targetWidth, targetHeight)
+        val currentTargetW = if (targetWidth > 0) targetWidth else if (frame.imageWidth > 0) frame.imageWidth else g.imageWidth
+        val currentTargetH = if (targetHeight > 0) targetHeight else if (frame.imageHeight > 0) frame.imageHeight else g.imageHeight
+        if (currentStride == 0 || currentTargetW != cachedW || currentTargetH != cachedH) {
+            prepareBitmapPool(currentTargetW, currentTargetH)
         }
         val stride = currentStride
         if (stride <= 0) return false
@@ -685,10 +690,10 @@ actual class VideoPlayer actual constructor(
                 LockSupport.parkNanos(10_000_000L)
                 continue
             }
-            if (remainingMs > 3) {
-                LockSupport.parkNanos((remainingMs - 2) * 1_000_000L)
+            if (remainingMs > 1L) {
+                LockSupport.parkNanos((remainingMs - 1L) * 1_000_000L)
             } else {
-                Thread.onSpinWait()
+                LockSupport.parkNanos((remainingMs * 1_000_000L).coerceAtLeast(100_000L))
             }
         }
         return isRunning
@@ -710,7 +715,7 @@ actual class VideoPlayer actual constructor(
         cachedH = height
         val stride = width * 4
         currentStride = stride
-        val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+        val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
         for (i in bitmapPool.indices) {
             val bitmap = bitmapPool[i]
             bitmap.reset()
@@ -721,6 +726,7 @@ actual class VideoPlayer actual constructor(
     }
 
     private companion object {
+        val OPTIMAL_VIDEO_THREADS = minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors())).toString()
         const val MAX_DECODE_HEIGHT = 2160
         const val DROP_THRESHOLD_MS = 200L
         const val MAX_WAIT_MS = 5_000L

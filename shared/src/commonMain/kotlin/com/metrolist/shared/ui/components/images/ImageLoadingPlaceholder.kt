@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -26,21 +27,27 @@ internal fun ImageLoadingPlaceholder(
         return
     }
     val transition = rememberInfiniteTransition(label = "artworkShimmer")
-    val progress by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(1_100), RepeatMode.Restart),
-        label = "artworkShimmerProgress",
-    )
+    val progress =
+        transition.animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(tween(1_100), RepeatMode.Restart),
+            label = "artworkShimmerProgress",
+        )
     val highlight = MaterialTheme.colorScheme.surfaceVariant
     Box(
         modifier =
-            modifier.clearAndSetSemantics { }.background(
-                Brush.linearGradient(
-                    colors = listOf(base, highlight, base),
-                    start = Offset(progress * 360f, 0f),
-                    end = Offset(progress * 360f + 240f, 240f),
-                ),
-            ),
+            modifier
+                .clearAndSetSemantics { }
+                .drawBehind {
+                    val p = progress.value
+                    drawRect(
+                        Brush.linearGradient(
+                            colors = listOf(base, highlight, base),
+                            start = Offset(p * 360f, 0f),
+                            end = Offset(p * 360f + 240f, 240f),
+                        ),
+                    )
+                },
     )
 }

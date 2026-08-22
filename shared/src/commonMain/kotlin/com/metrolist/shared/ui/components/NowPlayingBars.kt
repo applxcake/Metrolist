@@ -6,19 +6,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,47 +37,62 @@ fun NowPlayingBars(
         )
         return
     }
-    val heights =
-        if (animated) {
-            val infiniteTransition = rememberInfiniteTransition(label = "bars")
-            val bar1 by infiniteTransition.animateFloat(
-                0.3f,
-                1f,
-                infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
-                label = "b1",
-            )
-            val bar2 by infiniteTransition.animateFloat(
-                1f,
-                0.3f,
-                infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-                label = "b2",
-            )
-            val bar3 by infiniteTransition.animateFloat(
-                0.5f,
-                1f,
-                infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-                label = "b3",
-            )
-            listOf(bar1, bar2, bar3)
-        } else {
-            listOf(0.45f, 1f, 0.7f)
-        }
+    val infiniteTransition = if (animated) rememberInfiniteTransition(label = "bars") else null
+    val bar1 =
+        infiniteTransition?.animateFloat(
+            0.3f,
+            1f,
+            infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b1",
+        )
+    val bar2 =
+        infiniteTransition?.animateFloat(
+            1f,
+            0.3f,
+            infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b2",
+        )
+    val bar3 =
+        infiniteTransition?.animateFloat(
+            0.5f,
+            1f,
+            infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b3",
+        )
 
-    Row(
-        modifier
-            .size(20.dp)
-            .semantics { playbackStateDescription?.let { contentDescription = it } },
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+    Canvas(
+        modifier =
+            modifier
+                .size(20.dp)
+                .semantics { playbackStateDescription?.let { contentDescription = it } },
     ) {
-        heights.forEach { h ->
-            Box(
-                modifier =
-                    Modifier
-                        .width(4.dp)
-                        .fillMaxHeight(h)
-                        .background(color, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
-            )
-        }
+        val totalW = size.width
+        val totalH = size.height
+        val barW = totalW * 0.2f
+        val gap = (totalW - barW * 3f) / 4f
+        val radius = CornerRadius(barW / 2f, barW / 2f)
+
+        val h1 = (bar1?.value ?: 0.45f) * totalH
+        val h2 = (bar2?.value ?: 1f) * totalH
+        val h3 = (bar3?.value ?: 0.7f) * totalH
+
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(gap, totalH - h1),
+            size = Size(barW, h1),
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(gap * 2f + barW, totalH - h2),
+            size = Size(barW, h2),
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(gap * 3f + barW * 2f, totalH - h3),
+            size = Size(barW, h3),
+            cornerRadius = radius,
+        )
     }
 }

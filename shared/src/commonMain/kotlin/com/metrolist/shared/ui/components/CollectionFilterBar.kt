@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenu
@@ -39,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -146,13 +149,28 @@ fun CollectionFilterBar(
                         SplitButtonDefaults.TonalLeadingButton(
                             onClick = { onSortChange(sort.next()) },
                         ) {
-                            Text(text.sortLabels.getValue(sort))
+                            Text(
+                                text = text.sortLabels.getValue(sort),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     },
                     trailingButton = {
                         SplitButtonDefaults.TonalTrailingButton(
                             checked = sortExpanded,
                             onCheckedChange = { sortExpanded = it },
+                            modifier =
+                                Modifier.clip(
+                                    RoundedCornerShape(
+                                        topStart = 4.dp,
+                                        bottomStart = 4.dp,
+                                        topEnd = 24.dp,
+                                        bottomEnd = 24.dp,
+                                    ),
+                                ),
+                            shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
                         ) {
                             val rotation by animateFloatAsState(
                                 targetValue = if (sortExpanded) 180f else 0f,
@@ -175,7 +193,14 @@ fun CollectionFilterBar(
                 ) {
                     CollectionSort.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(text.sortLabels.getValue(option)) },
+                            text = {
+                                Text(
+                                    text = text.sortLabels.getValue(option),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             onClick = {
                                 onSortChange(option)
                                 sortExpanded = false
@@ -189,17 +214,32 @@ fun CollectionFilterBar(
                 enabled = selectAllEnabled,
             ) {
                 Text(
-                    if (allDisplayedSelected && selectAllEnabled) text.deselectAll else text.selectAll,
+                    text = if (allDisplayedSelected && selectAllEnabled) text.deselectAll else text.selectAll,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (selectedCount > 0) {
                 TextButton(onClick = onRemoveSelected) {
-                    Text(text.removeSelected(selectedCount), color = MaterialTheme.colorScheme.error)
+                    Text(
+                    text = text.removeSelected(selectedCount),
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 }
             }
             if (onClear != null) {
                 TextButton(onClick = onClear) {
-                    Text(text.clear ?: "", color = MaterialTheme.colorScheme.error)
+                    Text(
+                    text = text.clear ?: "",
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 }
             }
         }

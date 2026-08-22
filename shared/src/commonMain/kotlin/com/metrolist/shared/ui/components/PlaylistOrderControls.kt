@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +81,16 @@ fun PlaylistOrderControls(
                         checked = sortMenuExpanded,
                         onCheckedChange = { sortMenuExpanded = it },
                         enabled = !reorderMode,
+                        modifier =
+                            Modifier.clip(
+                                RoundedCornerShape(
+                                    topStart = 4.dp,
+                                    bottomStart = 4.dp,
+                                    topEnd = 24.dp,
+                                    bottomEnd = 24.dp,
+                                ),
+                            ),
+                        shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                     ) {
                         val rotation by animateFloatAsState(
                             targetValue = if (sortMenuExpanded) 180f else 0f,
@@ -102,7 +113,12 @@ fun PlaylistOrderControls(
             ) {
                 PlaylistSongSort.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(text.sortLabels.getValue(option)) },
+                        text = {                         Text(
+                            text = text.sortLabels.getValue(option),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        ) },
                         onClick = {
                             onSortChange(option)
                             sortMenuExpanded = false
@@ -115,6 +131,7 @@ fun PlaylistOrderControls(
                             if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     enabled = !reorderMode,

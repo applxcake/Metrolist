@@ -102,24 +102,27 @@ fun LiquidBackground(
 
     val infiniteTransition = rememberInfiniteTransition(label = "LiquidRotations")
 
-    val rotM by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = -360f,
-        animationSpec = infiniteRepeatable(tween(130_000, easing = LinearEasing)),
-        label = "rotM",
-    )
-    val rotN by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
-        label = "rotN",
-    )
-    val rotO by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(70_000, easing = LinearEasing)),
-        label = "rotO",
-    )
+    val rotM =
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = -360f,
+            animationSpec = infiniteRepeatable(tween(130_000, easing = LinearEasing)),
+            label = "rotM",
+        )
+    val rotN =
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
+            label = "rotN",
+        )
+    val rotO =
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(70_000, easing = LinearEasing)),
+            label = "rotO",
+        )
 
     Box(
         modifier =
@@ -186,24 +189,28 @@ fun LiquidBackground(
                         val offsetY = -(maxDim - h) / 2f
                         val pivot = maxDim / 2f
 
+                        val curRotM = rotM.value
+                        val curRotN = rotN.value
+                        val curRotO = rotO.value
+
                         withTransform({
                             translate(left = offsetX, top = offsetY)
-                            rotate(degrees = rotM, pivot = Offset(pivot, pivot))
+                            rotate(degrees = curRotM, pivot = Offset(pivot, pivot))
                         }) {
                             with(targetPainter) { draw(size = artSize, colorFilter = colorFilter, alpha = layerAlpha) }
                         }
 
                         withTransform({
                             translate(left = offsetX - 0.95f * w, top = offsetY - 0.7f * h)
-                            rotate(degrees = rotN, pivot = Offset(pivot, pivot))
+                            rotate(degrees = curRotN, pivot = Offset(pivot, pivot))
                         }) {
                             with(targetPainter) { draw(size = artSize, colorFilter = colorFilter, alpha = layerAlpha) }
                         }
 
                         withTransform({
-                            rotate(degrees = rotO, pivot = Offset(w / 2f, h / 2f))
+                            rotate(degrees = curRotO, pivot = Offset(w / 2f, h / 2f))
                             translate(left = offsetX - 0.5f * w, top = offsetY + 0.7f * h)
-                            rotate(degrees = rotO, pivot = Offset(pivot, pivot))
+                            rotate(degrees = curRotO, pivot = Offset(pivot, pivot))
                         }) {
                             with(targetPainter) { draw(size = artSize, colorFilter = colorFilter, alpha = layerAlpha) }
                         }

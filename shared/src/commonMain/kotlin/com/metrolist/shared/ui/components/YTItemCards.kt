@@ -246,6 +246,9 @@ fun SongListItem(
                         text = " • $mins:${secs.toString().padStart(2, '0')}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -359,7 +362,8 @@ fun YTGridItem(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
@@ -413,7 +417,13 @@ fun YTGridItem(
                                         item.isVideoSong -> "Video"
                                         else -> "Song"
                                     }
-                                Text(text = type, style = subtitleStyle, color = subtitleColor)
+                                Text(
+                                text = type,
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                             }
 
                             val album = item.album
@@ -448,7 +458,13 @@ fun YTGridItem(
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             val type = item.type ?: "Album"
-                            Text(text = "$type • ", style = subtitleStyle, color = subtitleColor)
+                            Text(
+                                text = "$type • ",
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                             ArtistSubtitle(
                                 artists = item.artists,
                                 onArtistClick = onArtistClick,
@@ -458,7 +474,13 @@ fun YTGridItem(
                                 clickable = clickableMetadata,
                             )
                             if (item.year != null) {
-                                Text(text = " • ${item.year}", style = subtitleStyle, color = subtitleColor)
+                                Text(
+                                    text = " • ${item.year}",
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
                             }
                         }
                     }
@@ -593,7 +615,13 @@ fun YTListItem(
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             val type = item.type ?: "Album"
-                            Text(text = "$type • ", style = subtitleStyle, color = subtitleColor)
+                            Text(
+                                text = "$type • ",
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                             ArtistSubtitle(
                                 artists = item.artists,
                                 onArtistClick = onArtistClick,
@@ -603,7 +631,13 @@ fun YTListItem(
                                 clickable = clickableMetadata,
                             )
                             if (item.year != null) {
-                                Text(text = " • ${item.year}", style = subtitleStyle, color = subtitleColor)
+                                Text(
+                                    text = " • ${item.year}",
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
                             }
                         }
                     }
@@ -698,7 +732,8 @@ fun GridCard(
             title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
             modifier = titleModifier,

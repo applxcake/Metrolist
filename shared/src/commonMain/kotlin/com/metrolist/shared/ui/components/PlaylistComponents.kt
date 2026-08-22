@@ -82,7 +82,8 @@ private fun PlaylistHeaderCompact(
             text = playlist?.title ?: "",
             style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
             fontWeight = FontWeight.Bold,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -122,7 +123,8 @@ private fun PlaylistHeaderWide(
             text = playlist?.title ?: "",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
-            maxLines = 3,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -131,6 +133,9 @@ private fun PlaylistHeaderWide(
                 text = author,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -147,6 +152,9 @@ private fun PlaylistHeaderWide(
             text = metadata,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
 
         Spacer(Modifier.height(32.dp))

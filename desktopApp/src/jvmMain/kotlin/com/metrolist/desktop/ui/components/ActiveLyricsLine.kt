@@ -155,8 +155,8 @@ fun ActiveLyricsLine(
                                 textMeasurer = textMeasurer,
                                 isPlaying = isPlaying,
                                 animationStyle = animStyle,
-                                romanizedWords = line.romanizedWords,
-                                romanizedText = line.romanizedText,
+                                romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
+                                romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
                             )
                         } else {
                             Text(

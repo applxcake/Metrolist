@@ -272,13 +272,28 @@ private fun LibraryHeader(
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(onClick = { onSortTypeChange(sortType.next()) }) {
-                            Text(text.sortLabels.getValue(sortType), maxLines = 1)
+                            Text(
+                                text = text.sortLabels.getValue(sortType),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     },
                     trailingButton = {
                         SplitButtonDefaults.TonalTrailingButton(
                             checked = sortExpanded,
                             onCheckedChange = { sortExpanded = it },
+                            modifier =
+                                Modifier.clip(
+                                    RoundedCornerShape(
+                                        topStart = 4.dp,
+                                        bottomStart = 4.dp,
+                                        topEnd = 24.dp,
+                                        bottomEnd = 24.dp,
+                                    ),
+                                ),
+                            shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                         ) {
                             val rotation by animateFloatAsState(if (sortExpanded) 180f else 0f)
                             Icon(
@@ -292,7 +307,14 @@ private fun LibraryHeader(
                 DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
                     LibrarySortType.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(text.sortLabels.getValue(option)) },
+                            text = {
+                                Text(
+                                    text = text.sortLabels.getValue(option),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             onClick = {
                                 onSortTypeChange(option)
                                 sortExpanded = false
@@ -455,7 +477,14 @@ private fun AutoPlaylistBadge(
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
     }
 }
 
