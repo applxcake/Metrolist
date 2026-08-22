@@ -121,6 +121,9 @@ kotlin {
 
                 // Better Linux system tray support with ComposeNativeTray
                 implementation(libs.composenativetray)
+                implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
+                    isTransitive = false
+                }
             }
         }
 

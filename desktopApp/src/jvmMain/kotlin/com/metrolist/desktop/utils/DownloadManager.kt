@@ -6,6 +6,8 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -31,6 +33,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +48,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
@@ -62,6 +66,10 @@ data class DownloadedFile(
     val thumbnailFilePath: String?,
     val duration: Long?,
     val downloadDate: Long,
+    val album: String? = null,
+    val year: Int? = null,
+    val sourceUrl: String? = null,
+    val mimeType: String? = null,
 ) {
     fun toSongItem(): SongItem {
         val localThumb =
@@ -74,14 +82,11 @@ data class DownloadedFile(
         return SongItem(
             id = songId,
             title = title,
-            artists =
-                listOf(
-                    com.metrolist.shared.model
-                        .ArtistTiny(id = null, name = artist),
-                ),
+            artists = artist.takeIf(String::isNotBlank)?.let { listOf(ArtistTiny(id = null, name = it)) }.orEmpty(),
             thumbnail = localThumb ?: thumbnailUrl ?: "https://i.ytimg.com/vi/$songId/hqdefault.jpg",
             duration = duration,
-            album = null,
+            album = album?.let { AlbumTiny(id = null, name = it) },
+            year = year,
         )
     }
 }
@@ -104,6 +109,7 @@ object DownloadManager {
         }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val downloadSemaphore = Semaphore(6)
+    private val transcodeSemaphore = Semaphore(2)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val metadataLock = Any()
     private val json = Json { ignoreUnknownKeys = true }
@@ -165,6 +171,62 @@ object DownloadManager {
         val file = File(base, name).canonicalFile
         require(file.parentFile == base) { "Invalid download path" }
         return file
+    }
+
+    internal fun buildAudioBaseName(
+        title: String,
+        artist: String,
+        songId: String,
+    ): String {
+        val rawTitle = title.takeIf(String::isNotBlank) ?: songId
+        val rawName = artist.takeIf(String::isNotBlank)?.let { "$rawTitle by $it" } ?: rawTitle
+        val sanitized =
+            rawName
+                .replace(Regex("""[\u0000-\u001F\u007F<>:"/\\|?*]"""), "_")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .trimEnd('.', ' ')
+                .ifBlank { songId }
+                .let { if (WINDOWS_RESERVED_FILE_NAME.matches(it)) "_$it" else it }
+        return truncateUtf8(sanitized, MAX_AUDIO_BASE_NAME_BYTES)
+    }
+
+    private fun reserveM4aDestination(song: SongItem): File {
+        val artist = song.artists.joinToString(", ") { it.name }
+        val baseName = buildAudioBaseName(song.title, artist, song.id)
+        val idSuffix = song.id.take(8)
+        repeat(MAX_FILE_NAME_ATTEMPTS) { attempt ->
+            val suffix =
+                when (attempt) {
+                    0 -> ""
+                    1 -> " [$idSuffix]"
+                    else -> " [$idSuffix-$attempt]"
+                }
+            val candidate = fileInDownloadDir("$baseName$suffix.m4a")
+            try {
+                Files.createFile(candidate.toPath())
+                return candidate
+            } catch (_: FileAlreadyExistsException) {
+            }
+        }
+        throw IOException("Unable to reserve a unique download filename")
+    }
+
+    private fun truncateUtf8(
+        value: String,
+        maxBytes: Int,
+    ): String {
+        val result = StringBuilder()
+        var byteCount = 0
+        val codePoints = value.codePoints().iterator()
+        while (codePoints.hasNext()) {
+            val part = String(Character.toChars(codePoints.nextInt()))
+            val partBytes = part.toByteArray(Charsets.UTF_8).size
+            if (byteCount + partBytes > maxBytes) break
+            result.append(part)
+            byteCount += partBytes
+        }
+        return result.toString().trimEnd('.', ' ')
     }
 
     fun safePersistedFile(path: String): File? =
@@ -491,7 +553,7 @@ object DownloadManager {
                         updateProgress(song.id, 0f)
 
                         var downloadedAudioPath: String? = null
-                        var maxRetries = 3
+                        val maxRetries = 3
                         var attempt = 0
 
                         while (attempt < maxRetries && downloadedAudioPath == null) {
@@ -502,7 +564,7 @@ object DownloadManager {
                                         ?: throw IOException("Failed to resolve stream URL")
                                 var lastProgressBytes = 0L
                                 downloadedAudioPath =
-                                    downloadUrl(resource.url, song.id, false, resource.headers) { written, total ->
+                                    downloadUrl(resource.url, "${song.id}.source", false, resource.headers) { written, total ->
                                         if (written - lastProgressBytes >= PROGRESS_STEP_BYTES) {
                                             lastProgressBytes = written
                                             if (total != null && total > 0) {
@@ -521,17 +583,36 @@ object DownloadManager {
                         }
 
                         audioPath = downloadedAudioPath ?: throw IOException("Failed to download audio after $maxRetries attempts")
+                        val sourceFile = safePersistedFile(audioPath) ?: throw IOException("Downloaded source file is unavailable")
+                        val destination = reserveM4aDestination(song)
+                        try {
+                            transcodeSemaphore.withPermit {
+                                AudioDownloadTranscoder.transcodeToM4a(sourceFile, destination, song) { progress ->
+                                    coroutineContext.ensureActive()
+                                    updateProgress(song.id, 0.7f + progress * 0.3f)
+                                }
+                            }
+                            audioPath = destination.absolutePath
+                            runCatching { Files.deleteIfExists(sourceFile.toPath()) }
+                        } catch (e: Throwable) {
+                            destination.delete()
+                            throw e
+                        }
 
                         val entry =
                             DownloadedFile(
                                 songId = song.id,
                                 title = song.title,
-                                artist = song.artists.firstOrNull()?.name ?: "Unknown Artist",
+                                artist = song.artists.joinToString(", ") { it.name },
                                 thumbnailUrl = song.thumbnail,
                                 audioFilePath = audioPath,
                                 thumbnailFilePath = null,
                                 duration = song.duration,
                                 downloadDate = System.currentTimeMillis(),
+                                album = song.album?.name,
+                                year = song.year,
+                                sourceUrl = "https://music.youtube.com/watch?v=${song.id}",
+                                mimeType = "audio/mp4",
                             )
                         synchronized(metadataLock) {
                             if (activeJobs[song.id] !== coroutineContext[Job]) throw CancellationException("Download removed")
@@ -662,4 +743,8 @@ object DownloadManager {
         scope.cancel()
         client.close()
     }
+
+    private const val MAX_AUDIO_BASE_NAME_BYTES = 180
+    private const val MAX_FILE_NAME_ATTEMPTS = 10_000
+    private val WINDOWS_RESERVED_FILE_NAME = Regex("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$")
 }
