@@ -86,6 +86,7 @@ fun ArtistContent(
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     header: @Composable (() -> Unit)? = null,
+    footer: @Composable (() -> Unit)? = null,
     showArtistHeader: Boolean = true,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -122,6 +123,12 @@ fun ArtistContent(
                 onViewAllClick = onViewAllClick,
                 isWide = isWide,
             )
+
+            if (footer != null) {
+                item(key = "custom_footer") {
+                    footer()
+                }
+            }
         }
     }
 }

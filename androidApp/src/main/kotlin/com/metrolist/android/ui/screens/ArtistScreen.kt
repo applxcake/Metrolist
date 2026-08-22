@@ -355,6 +355,15 @@ fun ArtistScreen(
                                     }
                                 }
                             },
+                            footer = {
+                                ArtistAboutSection(
+                                    info = artistInfo,
+                                    lastFmPhotoUrl = lastFmPhotoUrl,
+                                    lastFmBio = lastFmBio,
+                                    onAboutClick = { onNavigateToAboutArtist(artistInfo.id, artistInfo.title) },
+                                )
+                                Spacer(Modifier.height(24.dp))
+                            },
                         )
                     }
                 }
@@ -1014,7 +1023,7 @@ private fun ArtistAboutSection(
         ) {
             Column(Modifier.clickable(onClick = onAboutClick)) {
                 // Large hero image
-                val imageUrl = lastFmPhotoUrl ?: info.thumbnail
+                val imageUrl = info.banner ?: info.thumbnail ?: lastFmPhotoUrl
                 if (!imageUrl.isNullOrBlank()) {
                     AsyncImage(
                         url = imageUrl,
