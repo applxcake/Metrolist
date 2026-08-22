@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
@@ -276,6 +277,37 @@ class PlayHistoryRepository(
                 (listOf<Any?>(sinceMs, untilMs) + filter.args).toTypedArray(),
             ) { c -> buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) } }
         }
+
+    suspend fun recordLocalPlay(
+        song: SongItem,
+        playTimeMs: Long,
+    ) = withContext(Dispatchers.IO) {
+        if (song.id.isBlank()) return@withContext
+        dao.upsert(
+            SongEntity(
+                id = song.id,
+                title = song.title,
+                duration = song.duration?.toInt() ?: -1,
+                thumbnailUrl = song.thumbnail,
+                albumName = song.album?.name,
+                albumId = song.album?.id,
+                explicit = song.isExplicit,
+            ),
+        )
+        song.artists.forEachIndexed { artistIndex, artist ->
+            val artistId = artist.id ?: "unknown"
+            dao.upsert(ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail))
+            dao.upsert(SongArtistMap(songId = song.id, artistId = artistId, position = artistIndex))
+        }
+        dao.insert(
+            Event(
+                songId = song.id,
+                timestamp = Instant.fromEpochMilliseconds(System.currentTimeMillis()).toLocalDateTime(TimeZone.UTC),
+                playTime = playTimeMs,
+                source = "LOCAL",
+            ),
+        )
+    }
 
     suspend fun getSongListeningStats(songId: String): SongListeningStats =
         withContext(Dispatchers.IO) {

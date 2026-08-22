@@ -32,6 +32,7 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.constants.MediaSessionConstants
+import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
@@ -127,6 +128,7 @@ class MusicService :
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val streamResolver: StreamResolver by inject()
     private val database: MusicDatabase by inject()
+    private val historyRepository: PlayHistoryRepository by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val playbackNetworkMonitor by lazy {
@@ -182,6 +184,12 @@ class MusicService :
     private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
     private val healthyQueueRequestIds = linkedSetOf<Long>()
 
+    private var listeningSongId: String? = null
+    private var lastListeningSong: SongItem? = null
+    private var listeningPlayStartMs: Long = 0L
+    private var listeningAccumulatedMs: Long = 0L
+    private var listeningIsPlaying: Boolean = false
+
     private val persistenceJson =
         Json {
             ignoreUnknownKeys = true
@@ -222,6 +230,7 @@ class MusicService :
         setupMediaSession()
         setupMediaController()
         observePlaybackEvents()
+        observeListeningHistory()
 
         restorePersistedPlayback()
         startPlaybackPersistence()
@@ -404,6 +413,56 @@ class MusicService :
                     }
                 }
             }
+        }
+    }
+
+    private fun observeListeningHistory() {
+        serviceScope.launch {
+            player.isPlaying.collectLatest { isPlaying ->
+                if (isPlaying && !listeningIsPlaying) {
+                    listeningPlayStartMs = System.currentTimeMillis()
+                    listeningIsPlaying = true
+                } else if (!isPlaying && listeningIsPlaying) {
+                    listeningAccumulatedMs += (System.currentTimeMillis() - listeningPlayStartMs).coerceAtLeast(0L)
+                    listeningIsPlaying = false
+                }
+            }
+        }
+        serviceScope.launch {
+            player.currentSong.collectLatest { song ->
+                val previous = lastListeningSong
+                val previousSongId = listeningSongId
+                val previousPlayTime =
+                    if (previousSongId != null) {
+                        var totalPlayTime = listeningAccumulatedMs
+                        if (listeningIsPlaying) {
+                            totalPlayTime += (System.currentTimeMillis() - listeningPlayStartMs).coerceAtLeast(0L)
+                        }
+                        totalPlayTime
+                    } else {
+                        null
+                    }
+                if (previous != null && previousSongId != null && previousPlayTime != null) {
+                    val songToRecord = previous
+                    val playTimeMs = previousPlayTime
+                    serviceScope.launch { recordLocalPlayIfQualified(songToRecord, playTimeMs) }
+                }
+                lastListeningSong = song
+                listeningSongId = song?.id
+                listeningAccumulatedMs = 0L
+                listeningPlayStartMs = System.currentTimeMillis()
+            }
+        }
+    }
+
+    private suspend fun recordLocalPlayIfQualified(
+        song: SongItem,
+        playTimeMs: Long,
+    ) {
+        val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
+        if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        withContext(Dispatchers.IO) {
+            historyRepository.recordLocalPlay(song, playTimeMs)
         }
     }
 
