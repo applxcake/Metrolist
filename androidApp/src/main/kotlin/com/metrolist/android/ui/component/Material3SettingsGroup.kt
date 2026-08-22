@@ -62,12 +62,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
-import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import kotlinx.coroutines.delay
 import timber.log.Timber
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Android 16 style flat settings group component
@@ -168,21 +165,7 @@ private fun Material3SettingsItemRow(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberHapticManager()
-    val highlightTarget = SettingsSearchHighlightState.target
-    val isSearchHighlighted =
-        item.searchTitle?.let { title ->
-            SettingsSearchHighlightState.matches(title, item.searchDescription)
-        } == true
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
-
-    LaunchedEffect(highlightTarget, isSearchHighlighted) {
-        if (isSearchHighlighted && highlightTarget != null) {
-            delay(120.milliseconds)
-            bringIntoViewRequester.bringIntoView()
-            delay(2_200.milliseconds)
-            SettingsSearchHighlightState.clearIf(highlightTarget)
-        }
-    }
 
     LaunchedEffect(isFocused) {
         if (isFocused) bringIntoViewRequester.bringIntoView()
@@ -190,9 +173,7 @@ private fun Material3SettingsItemRow(
 
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (isSearchHighlighted) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else if (isPressed) {
+            if (isPressed) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainer

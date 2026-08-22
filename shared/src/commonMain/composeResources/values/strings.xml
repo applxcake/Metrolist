@@ -317,6 +317,10 @@
     <string name="search_history">Search history</string>
     <string name="pause_search_history">Pause search history</string>
     <string name="clear_search_history">Clear search history</string>
+    <string name="settings_clear_search_history_description">Remove saved search queries from this device and YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">This removes all saved search queries. This action cannot be undone.</string>
+    <string name="settings_show_secret">Show secret</string>
+    <string name="settings_hide_secret">Hide secret</string>
     <string name="block_screenshots">Block screenshots</string>
     <string name="block_screenshots_desc">Blocks screenshots and screen recording. App content is also hidden from the Recents screen and other non-secure displays.</string>
     <string name="hidden_playlists">Hidden library items</string>
@@ -570,7 +574,7 @@
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics sources</string>
     <string name="sources">Sources</string>
-    <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
+    <string name="lyrics_upstream_providers_desc">Set source priority with the arrow buttons. Toggle each source on or off. The app tries enabled sources in this order.</string>
     <string name="lyrics_provider_better_lyrics_description">Word-synced TTML with singer roles, background vocals, and transliterations when available.</string>
     <string name="lyrics_provider_unison_description">Crowdsourced source matching by YouTube ID or metadata that can return word-synced, line-synced, or plain lyrics.</string>
     <string name="lyrics_provider_lrclib_description">Community database with line-synced or plain lyrics.</string>
@@ -1588,6 +1592,7 @@
     <string name="romanizer_download_description">Download local Japanese (15MB) and Chinese romanization libraries for better offline performance.</string>
     <string name="romanizer_downloading">Downloading (%1$d%%)…</string>
     <string name="romanizer_installed">Installed</string>
+    <string name="romanizer_download_failed">Download failed</string>
 
     <!-- Lyrics Offset Settings -->
     <string name="lyrics_offset">Lyrics Offset</string>
@@ -1889,4 +1894,60 @@
     <string name="spotify_imported_song">Imported %1$d song.</string>
     <string name="spotify_import_alert_title">Spotify import</string>
     <string name="devtools_playback_client_diagnostics_description" translatable="false">Force a client for playback diagnostics. Downloads and background caching continue to use Automatic.</string>
+
+    <!-- Shared settings UI -->
+    <string name="settings_localization">Localization</string>
+    <string name="settings_content_language">Default content language</string>
+    <string name="settings_content_country">Default content country</string>
+    <string name="settings_layouts">Layouts</string>
+    <string name="settings_app_layout">App layout</string>
+    <string name="settings_layout_canvas">Canvas</string>
+    <string name="settings_layout_studio">Studio</string>
+    <string name="settings_layout_stage">Stage</string>
+    <string name="settings_layout_flow">Flow</string>
+    <string name="settings_floating_search">Floating search</string>
+    <string name="settings_floating_search_description">Open search in a spotlight popup</string>
+    <string name="settings_system_window_frame">System window frame</string>
+    <string name="settings_system_window_frame_description">Use the system window frame instead of custom decorations. Requires a restart.</string>
+    <string name="settings_crop_album_art">Crop album art</string>
+    <string name="settings_crop_album_art_description">Crop album artwork to fit the player interface</string>
+    <string name="settings_default">Default</string>
+    <string name="settings_solid">Solid</string>
+    <string name="settings_swap_player_controls">Swap player buttons and song info</string>
+    <string name="settings_swap_player_controls_description">Place player controls in the middle and song information on the left</string>
+    <string name="settings_player_interface">Player interface</string>
+    <string name="settings_rounded_play_button_description">Use a rounded rectangle for the main play and pause button</string>
+    <string name="settings_show_artist_photos">Show artist photos</string>
+    <string name="settings_show_artist_photos_description">Display artist photos throughout the app</string>
+    <string name="settings_artist_sources">Artist artwork sources</string>
+    <string name="settings_artist_icon_source">Artist icon source</string>
+    <string name="settings_artist_icon_source_description">Choose the source used for artist icons</string>
+    <string name="settings_artist_banner_source">Artist banner source</string>
+    <string name="settings_artist_banner_source_description">Choose the source used for artist banners</string>
+    <string name="settings_artist_source_youtube" translatable="false">YouTube</string>
+    <string name="settings_artist_source_itunes" translatable="false">iTunes</string>
+    <string name="settings_artist_source_lastfm" translatable="false">Last.fm</string>
+    <string name="settings_artist_source_custom">Custom</string>
+    <string name="settings_lastfm_photo_auto_cycle">Cycle Last.fm photos</string>
+    <string name="settings_lastfm_photo_auto_cycle_description">Automatically rotate through available artist photos</string>
+    <string name="settings_lastfm_photo_cycle_interval">Photo cycle interval</string>
+    <string name="settings_seconds_value">%1$d seconds</string>
+    <string name="settings_playback_speed_locked_listen_together">Playback speed is fixed while using Listen Together</string>
+    <string name="settings_diagnostic_logging">Diagnostic logging</string>
+    <string name="settings_diagnostic_logging_description">Write application diagnostics to the local log file</string>
+    <string name="settings_view_application_logs">View application logs</string>
+    <string name="settings_view_application_logs_description">Open the in-app diagnostic log viewer</string>
+    <string name="settings_open_log_folder">Open log folder</string>
+    <string name="settings_open_log_folder_description">Open the directory containing application logs</string>
+    <string name="settings_theme_color">Theme color</string>
+    <string name="settings_theme_color_description">Choose the color used to generate the app palette</string>
+    <string name="settings_color_hex">Hex color</string>
+    <string name="settings_home_sections">Home sections</string>
+    <string name="settings_home_sections_description">Choose which sections appear on the home page</string>
+    <string name="settings_home_section_items">%1$d items</string>
+    <string name="settings_home_section_dynamic">Dynamic section from the home page</string>
+    <string name="settings_advanced_lyrics">Advanced lyrics</string>
+    <string name="settings_advanced_lyrics_description">Configure lyric providers, translation, and romanization</string>
+    <string name="settings_manage_blocklists">Manage blocklists</string>
+    <string name="settings_manage_blocklists_description">Review blocked songs and artists</string>
 </resources>

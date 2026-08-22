@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,11 +55,8 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
-import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.
@@ -248,24 +242,9 @@ internal fun SettingsSubScreenItemRow(
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val highlightTarget = SettingsSearchHighlightState.target
-    val isSearchHighlighted = SettingsSearchHighlightState.matches(item.title, item.description)
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-
-    LaunchedEffect(highlightTarget, isSearchHighlighted) {
-        if (isSearchHighlighted && highlightTarget != null) {
-            delay(120.milliseconds)
-            bringIntoViewRequester.bringIntoView()
-            delay(2_200.milliseconds)
-            SettingsSearchHighlightState.clearIf(highlightTarget)
-        }
-    }
-
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (isSearchHighlighted) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else if (isPressed) {
+            if (isPressed) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
@@ -277,7 +256,6 @@ internal fun SettingsSubScreenItemRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .bringIntoViewRequester(bringIntoViewRequester)
                 .focusProperties { canFocus = item.enabled && item.onClick != null }
                 .padding(horizontal = 16.dp)
                 .background(

@@ -5,11 +5,17 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.YTItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 object HiddenLibraryItems {
+    private val _version = MutableStateFlow(0)
+    val version: StateFlow<Int> = _version.asStateFlow()
+
     private val store =
         HiddenLibraryItemStore(
             read = { Settings.shared.hiddenLibraryPlaylistsJson },
@@ -22,17 +28,29 @@ object HiddenLibraryItems {
 
     fun isHidden(item: YTItem): Boolean = store.isHidden(HiddenLibraryItem.from(item).key)
 
-    fun hide(item: YTItem) = store.hide(HiddenLibraryItem.from(item))
+    fun hide(item: YTItem) {
+        store.hide(HiddenLibraryItem.from(item))
+        _version.value++
+    }
 
-    fun hide(item: HiddenLibraryItem) = store.hide(item)
+    fun hide(item: HiddenLibraryItem) {
+        store.hide(item)
+        _version.value++
+    }
 
     fun hideAuto(
         type: String,
         title: String,
         subtitle: String,
-    ) = store.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title, subtitle = subtitle))
+    ) {
+        store.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title, subtitle = subtitle))
+        _version.value++
+    }
 
-    fun restore(key: HiddenLibraryItemKey) = store.restore(key)
+    fun restore(key: HiddenLibraryItemKey) {
+        store.restore(key)
+        _version.value++
+    }
 }
 
 class HiddenLibraryItemStore(

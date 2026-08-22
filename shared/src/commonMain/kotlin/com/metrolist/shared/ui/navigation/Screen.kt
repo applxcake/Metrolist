@@ -97,13 +97,6 @@ sealed class Screen : NavKey {
         val title: String? = null,
     ) : Screen()
 
-    // Settings sub-screens
-    @Serializable
-    data object Appearance : Screen()
-
-    @Serializable
-    data object PlayerAudio : Screen()
-
     @Serializable
     data object Integrations : Screen()
 
@@ -138,33 +131,6 @@ sealed class Screen : NavKey {
     data object AndroidAuto : Screen()
 
     @Serializable
-    data object ContentFilters : Screen()
-
-    @Serializable
-    data object Lyrics : Screen()
-
-    @Serializable
-    data object LyricsSource : Screen()
-
-    @Serializable
-    data object LyricsAiTranslation : Screen()
-
-    @Serializable
-    data object LyricsRomanization : Screen()
-
-    @Serializable
-    data object Privacy : Screen()
-
-    @Serializable
-    data object HiddenPlaylists : Screen()
-
-    @Serializable
-    data object BlockedSongs : Screen()
-
-    @Serializable
-    data object BlockedArtists : Screen()
-
-    @Serializable
     data object Storage : Screen()
 
     @Serializable
@@ -181,18 +147,6 @@ sealed class Screen : NavKey {
 
     @Serializable
     data object PlaybackBenchmark : Screen()
-
-    @Serializable
-    data object Fonts : Screen()
-
-    @Serializable
-    data object PlayerStyle : Screen()
-
-    @Serializable
-    data object PlayerArtwork : Screen()
-
-    @Serializable
-    data object MiniPlayerStyle : Screen()
 
     @Serializable
     data class AutoPlaylist(

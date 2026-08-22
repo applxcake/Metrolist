@@ -13,7 +13,6 @@ import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.PlaylistViewModel
-import com.metrolist.android.viewmodels.PrivacyViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
@@ -95,13 +94,6 @@ val viewModelsModule =
                 get(),
                 get(),
                 CounterpartResolution,
-            )
-        }
-
-        viewModel {
-            PrivacyViewModel(
-                get(),
-                get(),
             )
         }
     }

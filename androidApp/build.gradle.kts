@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.util.Locale
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.ksp)
@@ -10,6 +12,27 @@ plugins {
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
+val bundledLanguageTags =
+    rootProject
+        .file("shared/src/commonMain/composeResources")
+        .listFiles()
+        .orEmpty()
+        .asSequence()
+        .filter { it.isDirectory && it.name.startsWith("values-") && it.name != "values-xml" }
+        .map { directory ->
+            val qualifier = directory.name.removePrefix("values-")
+            val languageTag =
+                if (qualifier.startsWith("b+")) {
+                    qualifier.removePrefix("b+").replace('+', '-')
+                } else {
+                    qualifier.replace(Regex("-r(?=[A-Z]{2}(?:$|-))"), "-")
+                }
+            Locale.forLanguageTag(languageTag).toLanguageTag()
+        }.filter { it.isNotBlank() && it != "und" }
+        .distinct()
+        .sorted()
+        .toList()
+        .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
 sentry {
     includeProguardMapping.set(true)
@@ -49,6 +72,7 @@ android {
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
+        buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""

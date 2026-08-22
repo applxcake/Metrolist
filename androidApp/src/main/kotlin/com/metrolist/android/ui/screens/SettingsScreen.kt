@@ -2,25 +2,15 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,415 +18,477 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.imageLoader
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
-import com.metrolist.android.ui.component.Material3SettingsGroup
-import com.metrolist.android.ui.component.Material3SettingsItem
-import com.metrolist.android.ui.component.rememberSettingsIconTones
-import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.RomanizerDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
+import com.metrolist.android.utils.AppFontManager
+import com.metrolist.android.utils.AppIcon
+import com.metrolist.android.utils.IconUtils
+import com.metrolist.android.utils.QuickFontManager
+import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.isAndroidAutomotive
-import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.viewmodels.SearchViewModel
+import com.metrolist.shared.settings.FontOption
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.settings.SettingsChangeEffect
+import com.metrolist.shared.ui.settings.SettingsChoice
+import com.metrolist.shared.ui.settings.SettingsHostAction
+import com.metrolist.shared.ui.settings.SettingsHostChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.SharedSettingsHost
+import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
+import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
-import com.metrolist.shared.settings.Settings as SharedSettings
+import com.metrolist.shared.settings.Settings as SharedPreferences
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToAppearance: () -> Unit,
     onNavigateToAndroidAuto: () -> Unit,
-    onNavigateToPlayerAudio: () -> Unit,
-    onNavigateToContentFilters: () -> Unit,
-    onNavigateToLyrics: () -> Unit,
-    onNavigateToPrivacy: () -> Unit,
     onNavigateToStorage: () -> Unit,
     onNavigateToBackupRestore: () -> Unit,
     onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit,
-    onNavigateToIntegrations: () -> Unit,
-    onNavigateToDiscord: () -> Unit,
-    onNavigateToLastFm: () -> Unit,
-    onNavigateToListenTogether: () -> Unit,
-    onNavigateToFonts: () -> Unit,
-    onNavigateToPlayerStyle: () -> Unit,
-    onNavigateToPlayerArtwork: () -> Unit,
-    onNavigateToMiniPlayerStyle: () -> Unit,
-    onNavigateToHiddenPlaylists: () -> Unit,
-    onNavigateToBlockedSongs: () -> Unit,
-    onNavigateToBlockedArtists: () -> Unit,
-    onNavigateToLyricsSource: () -> Unit,
-    onNavigateToLyricsAiTranslation: () -> Unit,
-    onNavigateToLyricsRomanization: () -> Unit,
     onNavigateToDevtools: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val playerConnection = LocalPlayerConnection.current
     val audioCacheManager: AudioCacheManager = koinInject()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val titleFontSize = 32.sp
-
+    val romanizerDownloadManager: RomanizerDownloadManager = koinInject()
+    val homeViewModel: HomeViewModel = koinViewModel()
+    val searchViewModel: SearchViewModel = koinViewModel()
+    val scope = rememberCoroutineScope()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val showIconContainers = LocalShowIconContainer.current
+    val appUpdateState by AppUpdateManager.state.collectAsState()
+    val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
+    val configuration = LocalConfiguration.current
+    val systemLocale = remember(configuration) { Locale.getDefault() }
+    val systemDefaultLabel = stringResource(R.string.app_language_system)
+    val contentLanguageChoices =
+        remember(systemLocale, systemDefaultLabel) {
+            listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
+                BuildConfig.BUNDLED_LANGUAGE_TAGS
+                    .split(',')
+                    .asSequence()
+                    .map { tag ->
+                        val label = Locale.forLanguageTag(tag).getDisplayName(systemLocale).ifBlank { tag }
+                        SettingsChoice(tag, label)
+                    }.sortedBy(SettingsChoice::label)
+                    .toList()
+        }
+    val contentCountryChoices =
+        remember(systemLocale, systemDefaultLabel) {
+            listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
+                Locale
+                    .getAvailableLocales()
+                    .asSequence()
+                    .map(Locale::getCountry)
+                    .filter(String::isNotBlank)
+                    .distinct()
+                    .map { code ->
+                        val label =
+                            Locale
+                                .Builder()
+                                .setRegion(code)
+                                .build()
+                                .getDisplayCountry(systemLocale)
+                                .ifBlank { code }
+                        SettingsChoice(code, label)
+                    }.sortedBy(SettingsChoice::label)
+                    .toList()
+        }
+    val deviceLanguageLabel = stringResource(R.string.device_language)
+    val lyricsTargetLanguageChoices =
+        remember(contentLanguageChoices, deviceLanguageLabel) {
+            listOf(SettingsChoice("device", deviceLanguageLabel)) + contentLanguageChoices.drop(1)
+        }
+    val appIconChoices = AppIcon.entries.map { icon -> SettingsChoice(icon.name, stringResource(icon.labelRes)) }
+    var romanizerInstalled by remember { mutableStateOf(romanizerDownloadManager.isInstalled()) }
+    var romanizerDownloadStatus by remember { mutableStateOf<RomanizerDownloadManager.DownloadStatus?>(null) }
+    val romanizerStatus =
+        when (val status = romanizerDownloadStatus) {
+            is RomanizerDownloadManager.DownloadStatus.Downloading -> stringResource(R.string.romanizer_downloading, status.progress)
+            RomanizerDownloadManager.DownloadStatus.Installed -> stringResource(R.string.romanizer_installed)
+            is RomanizerDownloadManager.DownloadStatus.Failed -> stringResource(R.string.romanizer_download_failed)
+            null -> if (romanizerInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+        }
+    val customFontFile = SharedPreferences.shared.androidCustomFontFile
+    val hasCustomFont = AppFontManager.hasImportedFont(context, customFontFile)
+    var downloadingFontId by remember { mutableStateOf<String?>(null) }
+    var installedFontIds by remember { mutableStateOf<Set<String>?>(null) }
+    val importCustomFontLabel = stringResource(R.string.app_font_import_custom)
+    LaunchedEffect(downloadingFontId) {
+        installedFontIds = QuickFontManager.downloadedFontIds(context)
+    }
+    val fontPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                withContext(Dispatchers.IO) { AppFontManager.importFont(context, uri) }
+                    .onSuccess { font ->
+                        SharedPreferences.shared.appFont = FontOption.SYSTEM
+                        SharedPreferences.shared.androidCustomFontFile = font.fileName
+                        SharedPreferences.shared.androidCustomFontName = font.displayName
+                        SharedPreferences.shared.androidActiveFontId = QuickFontManager.CUSTOM_ID
+                        Toast.makeText(context, resources.getString(R.string.app_font_applied, font.displayName), Toast.LENGTH_SHORT).show()
+                    }.onFailure {
+                        Toast.makeText(context, R.string.app_font_invalid, Toast.LENGTH_LONG).show()
+                    }
+            }
+        }
+    val fontPrimaryActions =
+        listOf(
+            SettingsHostAction(
+                id = "resetFont",
+                title = stringResource(R.string.app_font_reset),
+                description = stringResource(R.string.app_font_reset_description),
+                onClick = {
+                    SharedPreferences.shared.appFont = FontOption.SYSTEM
+                    SharedPreferences.shared.androidActiveFontId = QuickFontManager.SYSTEM_ID
+                    SharedPreferences.shared.androidCustomFontFile = ""
+                    SharedPreferences.shared.androidCustomFontName = ""
+                    AppFontManager.removeImportedFont(context)
+                },
+            ),
+            SettingsHostAction(
+                id = "importFont",
+                title = stringResource(R.string.app_font_choose),
+                description = if (hasCustomFont) SharedPreferences.shared.androidCustomFontName else importCustomFontLabel,
+                onClick = {
+                    fontPicker.launch(
+                        arrayOf(
+                            "font/ttf",
+                            "font/otf",
+                            "application/x-font-ttf",
+                            "application/x-font-opentype",
+                            "application/octet-stream",
+                        ),
+                    )
+                },
+            ),
+        )
+    val fontDownloadActions =
+        QuickFontManager.fonts.map { font ->
+            val fontName = stringResource(font.labelRes)
+            val isDownloaded = font.id in installedFontIds.orEmpty()
+            val isActive = activeFontId() == font.id && isDownloaded
+            SettingsHostAction(
+                id = "downloadFont:${font.id}",
+                title = fontName,
+                description =
+                    when {
+                        downloadingFontId == font.id -> stringResource(R.string.app_font_downloading, fontName)
+                        installedFontIds == null -> stringResource(R.string.app_font_checking)
+                        isActive -> stringResource(R.string.app_font_active)
+                        isDownloaded -> stringResource(R.string.app_font_installed)
+                        else -> stringResource(R.string.app_font_download_and_use)
+                    },
+                enabled = installedFontIds != null && downloadingFontId == null,
+                onClick = {
+                    if (isDownloaded) {
+                        SharedPreferences.shared.appFont = FontOption.SYSTEM
+                        SharedPreferences.shared.androidActiveFontId = font.id
+                    } else {
+                        downloadingFontId = font.id
+                        scope.launch {
+                            QuickFontManager
+                                .downloadFonts(context, font.id)
+                                .onSuccess {
+                                    SharedPreferences.shared.appFont = FontOption.SYSTEM
+                                    SharedPreferences.shared.androidActiveFontId = font.id
+                                }.onFailure {
+                                    Toast
+                                        .makeText(
+                                            context,
+                                            resources.getString(R.string.app_font_download_error, fontName),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                }
+                            downloadingFontId = null
+                        }
+                    }
+                },
+            )
+        }
     var totalCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingCacheSize by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        isCalculatingCacheSize = true
         while (isActive) {
+            isCalculatingCacheSize = true
             val exoplayerDir = context.filesDir.resolve("exoplayer")
             val coilDir = context.cacheDir.resolve("coil")
-            val imageDiskCache = context.imageLoader.diskCache
             val songCacheSize =
                 withContext(Dispatchers.IO) {
                     audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
                 }
             val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-            val imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
+            val imageCacheSize =
+                withContext(Dispatchers.IO) {
+                    context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
+                }
             totalCacheSize = songCacheSize + imageCacheSize + downloadSize
             isCalculatingCacheSize = false
             delay(1000.milliseconds)
         }
     }
 
-    val palette = MaterialTheme.colorScheme
-    val iconTones = rememberSettingsIconTones()
-    val appUpdateState by AppUpdateManager.state.collectAsState()
-
-    val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
-
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    val searchEntries = rememberSettingsSearchEntries(hasAndroidAuto)
-    val searchResults = remember(searchEntries, searchQuery) { searchEntries.searchSettings(searchQuery) }
+    val availablePages =
+        buildSet {
+            add(SettingsPageId.FONTS)
+            add(SettingsPageId.PLAYER_STYLE)
+            add(SettingsPageId.PLAYER_ARTWORK)
+            add(SettingsPageId.MINI_PLAYER_STYLE)
+            add(SettingsPageId.LYRICS_SOURCES)
+            add(SettingsPageId.LYRICS_AI_TRANSLATION)
+            add(SettingsPageId.LYRICS_ROMANIZATION)
+            add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
+            add(SettingsPageId.BLOCKED_SONGS)
+            add(SettingsPageId.BLOCKED_ARTISTS)
+            add(SettingsPageId.STORAGE)
+            add(SettingsPageId.BACKUP_RESTORE)
+            add(SettingsPageId.UPDATES)
+            add(SettingsPageId.ABOUT)
+            add(SettingsPageId.SUPPORTED_LINKS)
+            if (SharedPreferences.shared.devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
+            if (hasAndroidAuto) add(SettingsPageId.ANDROID_AUTO)
+        }
 
     fun openSupportedLinks() {
         val intent =
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.fromParts("package", context.packageName, null)
             }
-        if (intent.resolveActivity(context.packageManager) != null) {
-            context.startActivity(intent)
-        }
+        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
     }
 
-    fun openSearchEntry(entry: SettingsSearchEntry) {
-        SettingsSearchHighlightState.highlight(entry)
-        when (entry.destination) {
-            SettingsSearchDestination.Appearance -> onNavigateToAppearance()
-            SettingsSearchDestination.Fonts -> onNavigateToFonts()
-            SettingsSearchDestination.PlayerStyle -> onNavigateToPlayerStyle()
-            SettingsSearchDestination.PlayerArtwork -> onNavigateToPlayerArtwork()
-            SettingsSearchDestination.MiniPlayerStyle -> onNavigateToMiniPlayerStyle()
-            SettingsSearchDestination.AndroidAuto -> onNavigateToAndroidAuto()
-            SettingsSearchDestination.PlayerAudio -> onNavigateToPlayerAudio()
-            SettingsSearchDestination.ContentFilters -> onNavigateToContentFilters()
-            SettingsSearchDestination.Lyrics -> onNavigateToLyrics()
-            SettingsSearchDestination.LyricsSource -> onNavigateToLyricsSource()
-            SettingsSearchDestination.LyricsAiTranslation -> onNavigateToLyricsAiTranslation()
-            SettingsSearchDestination.LyricsRomanization -> onNavigateToLyricsRomanization()
-            SettingsSearchDestination.Privacy -> onNavigateToPrivacy()
-            SettingsSearchDestination.HiddenPlaylists -> onNavigateToHiddenPlaylists()
-            SettingsSearchDestination.BlockedSongs -> onNavigateToBlockedSongs()
-            SettingsSearchDestination.BlockedArtists -> onNavigateToBlockedArtists()
-            SettingsSearchDestination.Storage -> onNavigateToStorage()
-            SettingsSearchDestination.BackupRestore -> onNavigateToBackupRestore()
-            SettingsSearchDestination.Updates -> onNavigateToUpdates()
-            SettingsSearchDestination.About -> onNavigateToAbout()
-            SettingsSearchDestination.Integrations -> onNavigateToIntegrations()
-            SettingsSearchDestination.Discord -> onNavigateToDiscord()
-            SettingsSearchDestination.LastFm -> onNavigateToLastFm()
-            SettingsSearchDestination.ListenTogether -> onNavigateToListenTogether()
-            SettingsSearchDestination.OpenSupportedLinks -> openSupportedLinks()
-        }
-    }
+    SharedSettingsScreen(
+        host =
+            SharedSettingsHost(
+                platform = SettingsPlatform.ANDROID,
+                onClose = onNavigateBack,
+                bottomContentPadding = miniPlayerInset,
+                storageSummary =
+                    if (isCalculatingCacheSize) {
+                        stringResource(R.string.calculating)
+                    } else {
+                        stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
+                    },
+                updateSummary =
+                    if (
+                        appUpdateState is AppUpdateState.Available ||
+                        appUpdateState is AppUpdateState.Downloading ||
+                        appUpdateState is AppUpdateState.Downloaded ||
+                        (appUpdateState as? AppUpdateState.Error)?.release != null
+                    ) {
+                        stringResource(R.string.settings_updates_available_description)
+                    } else {
+                        stringResource(R.string.updates_no_updates)
+                    },
+                availablePages = availablePages,
+                customPageIcons =
+                    mapOf(
+                        SettingsPageId.ANDROID_AUTO to { tint ->
+                            Icon(
+                                painter = painterResource(R.drawable.ic_android_auto),
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                    ),
+                showIconContainers = showIconContainers,
+                paletteStyleEnabled =
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
+                        SharedPreferences.shared.dynamicTheme,
+                paletteStyleDescription =
+                    stringResource(R.string.theme_palette_style_system_description).takeUnless {
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
+                            SharedPreferences.shared.dynamicTheme
+                    },
+                hostChoices =
+                    mapOf(
+                        SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
+                        SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
+                        SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
+                        SettingsHostChoice.APP_ICON to appIconChoices,
+                    ),
+                onHostChoiceSelected = { choice, selected ->
+                    when (choice) {
+                        SettingsHostChoice.CONTENT_LANGUAGE -> {
+                            SharedPreferences.shared.contentLanguage = selected
+                        }
 
-    fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
+                        SettingsHostChoice.CONTENT_COUNTRY -> {
+                            SharedPreferences.shared.contentCountry = selected
+                        }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        SettingsHostChoice.APP_LANGUAGE -> {}
+
+                        SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
+                            SharedPreferences.shared.lyricsAiTargetLanguage = selected
+                        }
+
+                        SettingsHostChoice.APP_ICON -> {
+                            val icon = AppIcon.fromPreference(selected)
+                            SharedPreferences.shared.appIcon = icon.name
+                            IconUtils.setIcon(context, icon)
+                        }
+
+                        SettingsHostChoice.ARTIST_ICON_SOURCE,
+                        SettingsHostChoice.ARTIST_BANNER_SOURCE,
+                        -> {
+                        }
+                    }
+                    if (choice == SettingsHostChoice.CONTENT_LANGUAGE || choice == SettingsHostChoice.CONTENT_COUNTRY) {
+                        GlobalYouTube.applyContentRegion(
+                            contentCountry = SharedPreferences.shared.contentCountry,
+                            contentLanguage = SharedPreferences.shared.contentLanguage,
+                            systemCountry = systemLocale.country,
+                            systemLanguage = systemLocale.language,
+                        )
+                        homeViewModel.refresh {}
                     }
                 },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
-        LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp + miniPlayerInset),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                SettingsSearchField(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    onClear = { searchQuery = "" },
-                    modifier = Modifier.padding(horizontal = 16.dp).tvFocusHighlight(RoundedCornerShape(12.dp)),
-                )
-            }
+                romanizerStatus = romanizerStatus,
+                romanizerDownloadEnabled =
+                    !romanizerInstalled && romanizerDownloadStatus !is RomanizerDownloadManager.DownloadStatus.Downloading,
+                onDownloadRomanizer = {
+                    scope.launch {
+                        romanizerDownloadManager.download().collect { status ->
+                            romanizerDownloadStatus = status
+                            if (status is RomanizerDownloadManager.DownloadStatus.Installed) romanizerInstalled = true
+                        }
+                    }
+                },
+                fontPrimaryActions = fontPrimaryActions,
+                fontDownloadActions = fontDownloadActions,
+                onClearSearchHistory = searchViewModel::clearSearchHistory,
+                onOpenPage = { page ->
+                    when (page) {
+                        SettingsPageId.ANDROID_AUTO -> {
+                            onNavigateToAndroidAuto()
+                        }
 
-            if (searchQuery.isBlank()) {
-                item {
-                    Material3SettingsGroup(
-                        title = stringResource(R.string.settings_interface),
-                        items =
-                            buildList {
-                                add(
-                                    Material3SettingsItem(
-                                        MetrolistIcons.Outlined.Palette,
-                                        title = { Text(stringResource(R.string.appearance_title)) },
-                                        description = { Text(stringResource(R.string.settings_appearance_description)) },
-                                        iconContainerColor = tone("orange").second,
-                                        iconTint = tone("orange").first,
-                                        onClick = onNavigateToAppearance,
-                                    ),
-                                )
-                                if (hasAndroidAuto) {
-                                    add(
-                                        Material3SettingsItem(
-                                            leadingContent = {
-                                                val showIconBg = LocalShowIconContainer.current
-                                                val indicatorColor = if (showIconBg) tone("orange").second else Color.Transparent
-                                                val iconColor =
-                                                    if (showIconBg) {
-                                                        tone(
-                                                            "orange",
-                                                        ).first
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    }
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .size(32.dp)
-                                                            .clip(CircleShape)
-                                                            .background(indicatorColor),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.ic_android_auto),
-                                                        contentDescription = null,
-                                                        tint = iconColor,
-                                                        modifier = Modifier.size(24.dp),
-                                                    )
-                                                }
-                                            },
-                                            title = { Text(stringResource(R.string.android_auto_title)) },
-                                            description = { Text(stringResource(R.string.settings_android_auto_description)) },
-                                            onClick = onNavigateToAndroidAuto,
-                                        ),
-                                    )
-                                }
-                            },
-                    )
-                }
+                        SettingsPageId.STORAGE -> {
+                            onNavigateToStorage()
+                        }
 
-                item {
-                    Material3SettingsGroup(
-                        title = stringResource(R.string.settings_playback),
-                        items =
-                            listOf(
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.PlayArrow,
-                                    title = { Text(stringResource(R.string.player_settings_title)) },
-                                    description = { Text(stringResource(R.string.settings_player_audio_description)) },
-                                    iconContainerColor = tone("rose").second,
-                                    iconTint = tone("rose").first,
-                                    onClick = onNavigateToPlayerAudio,
-                                ),
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Language,
-                                    title = { Text(stringResource(R.string.settings_content_title)) },
-                                    description = { Text(stringResource(R.string.settings_content_description)) },
-                                    iconContainerColor = tone("rose").second,
-                                    iconTint = tone("rose").first,
-                                    onClick = onNavigateToContentFilters,
-                                ),
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Lyrics,
-                                    title = { Text(stringResource(R.string.lyrics_settings_title)) },
-                                    description = { Text(stringResource(R.string.settings_lyrics_description)) },
-                                    iconContainerColor = tone("rose").second,
-                                    iconTint = tone("rose").first,
-                                    onClick = onNavigateToLyrics,
-                                ),
-                            ),
-                    )
-                }
+                        SettingsPageId.BACKUP_RESTORE -> {
+                            onNavigateToBackupRestore()
+                        }
 
-                item {
-                    Material3SettingsGroup(
-                        title = stringResource(R.string.settings_privacy_security),
-                        items =
-                            listOf(
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Security,
-                                    title = { Text(stringResource(R.string.privacy_settings_title)) },
-                                    description = { Text(stringResource(R.string.settings_privacy_description)) },
-                                    iconContainerColor = tone("cyan").second,
-                                    iconTint = tone("cyan").first,
-                                    onClick = onNavigateToPrivacy,
-                                ),
-                            ),
-                    )
-                }
+                        SettingsPageId.UPDATES -> {
+                            onNavigateToUpdates()
+                        }
 
-                item {
-                    Material3SettingsGroup(
-                        title = stringResource(R.string.settings_storage_data),
-                        items =
-                            listOf(
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Storage,
-                                    title = { Text(stringResource(R.string.storage)) },
-                                    description = {
-                                        Text(
-                                            if (isCalculatingCacheSize) {
-                                                stringResource(R.string.calculating)
-                                            } else {
-                                                stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
-                                            },
-                                        )
-                                    },
-                                    iconContainerColor = tone("gold").second,
-                                    iconTint = tone("gold").first,
-                                    onClick = onNavigateToStorage,
-                                ),
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.SettingsBackupRestore,
-                                    title = { Text(stringResource(R.string.backup_restore_title)) },
-                                    description = { Text(stringResource(R.string.settings_backup_restore_description)) },
-                                    iconContainerColor = tone("gold").second,
-                                    iconTint = tone("gold").first,
-                                    onClick = onNavigateToBackupRestore,
-                                ),
-                            ),
-                    )
-                }
+                        SettingsPageId.ABOUT -> {
+                            onNavigateToAbout()
+                        }
 
-                item {
-                    Material3SettingsGroup(
-                        title = stringResource(R.string.settings_application_about),
-                        items =
-                            buildList {
-                                if (SharedSettings.shared.devtoolsUnlocked) {
-                                    add(
-                                        Material3SettingsItem(
-                                            MetrolistIcons.Outlined.Settings,
-                                            title = { Text(stringResource(R.string.devtools_title)) },
-                                            description = { Text(stringResource(R.string.devtools_description)) },
-                                            iconContainerColor = tone("neutral").second,
-                                            iconTint = tone("neutral").first,
-                                            onClick = onNavigateToDevtools,
-                                        ),
-                                    )
-                                }
-                                add(
-                                    Material3SettingsItem(
-                                        MetrolistIcons.Outlined.AddLink,
-                                        title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
-                                        description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
-                                        iconContainerColor = tone("blue").second,
-                                        iconTint = tone("blue").first,
-                                        onClick = ::openSupportedLinks,
-                                    ),
-                                )
-                                add(
-                                    Material3SettingsItem(
-                                        MetrolistIcons.Outlined.Update,
-                                        title = { Text(stringResource(R.string.settings_updates_title)) },
-                                        description = {
-                                            Text(
-                                                if (
-                                                    appUpdateState is AppUpdateState.Available ||
-                                                    appUpdateState is AppUpdateState.Downloading ||
-                                                    appUpdateState is AppUpdateState.Downloaded ||
-                                                    (appUpdateState as? AppUpdateState.Error)?.release != null
-                                                ) {
-                                                    stringResource(R.string.settings_updates_available_description)
-                                                } else {
-                                                    stringResource(R.string.updates_no_updates)
-                                                },
-                                            )
-                                        },
-                                        iconContainerColor = tone("neutral").second,
-                                        iconTint = tone("neutral").first,
-                                        onClick = onNavigateToUpdates,
-                                    ),
-                                )
-                                add(
-                                    Material3SettingsItem(
-                                        MetrolistIcons.Outlined.Info,
-                                        title = { Text(stringResource(R.string.settings_about_title)) },
-                                        iconContainerColor = tone("neutral").second,
-                                        iconTint = tone("neutral").first,
-                                        onClick = onNavigateToAbout,
-                                    ),
-                                )
-                            },
-                    )
-                }
-            } else {
-                item {
-                    SettingsSearchResults(
-                        query = searchQuery,
-                        results = searchResults,
-                        onEntryClick = ::openSearchEntry,
-                    )
-                }
-            }
-        }
-    }
+                        SettingsPageId.DEVTOOLS -> {
+                            onNavigateToDevtools()
+                        }
+
+                        SettingsPageId.SUPPORTED_LINKS -> {
+                            openSupportedLinks()
+                        }
+
+                        SettingsPageId.APPEARANCE,
+                        SettingsPageId.PLAYER,
+                        SettingsPageId.CONTENT,
+                        SettingsPageId.LYRICS,
+                        SettingsPageId.PRIVACY,
+                        SettingsPageId.FONTS,
+                        SettingsPageId.PLAYER_STYLE,
+                        SettingsPageId.PLAYER_ARTWORK,
+                        SettingsPageId.MINI_PLAYER_STYLE,
+                        SettingsPageId.LYRICS_SOURCES,
+                        SettingsPageId.LYRICS_AI_TRANSLATION,
+                        SettingsPageId.LYRICS_ROMANIZATION,
+                        SettingsPageId.HIDDEN_LIBRARY_ITEMS,
+                        SettingsPageId.BLOCKED_SONGS,
+                        SettingsPageId.BLOCKED_ARTISTS,
+                        -> {
+                        }
+                    }
+                },
+                onSettingChanged = { effect, value ->
+                    when (effect) {
+                        SettingsChangeEffect.AUDIO -> {
+                            playerConnection?.applyAudioPreferences()
+                        }
+
+                        SettingsChangeEffect.SENTRY -> {
+                            value?.let(SentryManager::setEnabled)
+                        }
+
+                        SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE -> {
+                            if (value == true) {
+                                requireDownloadNotifications { SharedPreferences.shared.autoDownloadOnLike = true }
+                            } else {
+                                SharedPreferences.shared.autoDownloadOnLike = false
+                            }
+                        }
+
+                        SettingsChangeEffect.CONTENT,
+                        SettingsChangeEffect.RESTART,
+                        SettingsChangeEffect.PLAYBACK_SPEED,
+                        SettingsChangeEffect.LOGGING,
+                        SettingsChangeEffect.ARTIST_PHOTO_AUTO_CYCLE,
+                        SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL,
+                        -> {}
+                    }
+                },
+                backHandler = { enabled, onBack -> BackHandler(enabled = enabled, onBack = onBack) },
+            ),
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 private fun File.calculateDirectorySize(): Long {
     if (!exists()) return 0L
-    var size = 0L
-    listFiles()?.forEach { file ->
-        size +=
-            if (file.isDirectory) {
-                file.calculateDirectorySize()
-            } else {
-                file.length()
-            }
+    return listFiles().orEmpty().sumOf { file ->
+        if (file.isDirectory) file.calculateDirectorySize() else file.length()
     }
-    return size
 }
+
+private fun activeFontId(): String =
+    SharedPreferences.shared.androidActiveFontId.ifEmpty {
+        when {
+            SharedPreferences.shared.appFont == FontOption.GOOGLE_SANS -> QuickFontManager.GOOGLE_SANS_ID
+            SharedPreferences.shared.androidCustomFontFile.isNotBlank() -> QuickFontManager.CUSTOM_ID
+            else -> QuickFontManager.SYSTEM_ID
+        }
+    }

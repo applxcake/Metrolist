@@ -1,122 +1,339 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.DesktopLocaleManager
+import com.metrolist.desktop.state.HomeState
+import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.SentryManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_language_system
+import com.metrolist.shared.generated.resources.device_language
+import com.metrolist.shared.generated.resources.settings_artist_source_custom
+import com.metrolist.shared.generated.resources.settings_artist_source_itunes
+import com.metrolist.shared.generated.resources.settings_artist_source_lastfm
+import com.metrolist.shared.generated.resources.settings_artist_source_youtube
+import com.metrolist.shared.generated.resources.settings_home_section_dynamic
+import com.metrolist.shared.generated.resources.settings_home_section_items
+import com.metrolist.shared.generated.resources.settings_open_log_folder
+import com.metrolist.shared.generated.resources.settings_open_log_folder_description
+import com.metrolist.shared.generated.resources.settings_playback_speed_locked_listen_together
+import com.metrolist.shared.generated.resources.settings_view_application_logs
+import com.metrolist.shared.generated.resources.settings_view_application_logs_description
+import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.icons.MetrolistIcons
-
-private enum class SettingsSection(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val screen: @Composable (ColorScheme) -> Unit,
-) {
-    APPEARANCE(
-        "Appearance",
-        "Theme, colors, and visual preferences",
-        MetrolistIcons.Outlined.Palette,
-        { cs -> AppearanceSettingsScreen(cs) },
-    ),
-    PLAYER(
-        "Player & Audio",
-        "Playback settings and audio preferences",
-        MetrolistIcons.Outlined.PlayArrow,
-        { cs -> PlayerSettingsScreen(cs) },
-    ),
-    CONTENT(
-        "Content & Filters",
-        "Content filtering and display options",
-        MetrolistIcons.Outlined.Language,
-        { cs -> ContentSettingsScreen(cs) },
-    ),
-    LYRICS(
-        "Lyrics",
-        "Lyrics providers and priority settings",
-        MetrolistIcons.Outlined.Translate,
-        { cs -> LyricsSettingsScreen(cs) },
-    ),
-    PRIVACY(
-        "Privacy",
-        "History and data privacy controls",
-        MetrolistIcons.Outlined.Security,
-        { cs -> PrivacySettingsScreen(cs) },
-    ),
-    STORAGE(
-        "Storage",
-        "Cache management and storage settings",
-        MetrolistIcons.Outlined.Storage,
-        { cs -> StorageSettingsScreen(cs) },
-    ),
-    BACKUP_RESTORE(
-        "Backup and restore",
-        "Export or restore app data",
-        MetrolistIcons.Outlined.SettingsBackupRestore,
-        { cs -> BackupRestoreSettingsScreen(cs) },
-    ),
-    UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
-    DEVTOOLS("Devtools", "Playback client diagnostics", MetrolistIcons.Outlined.Adb, { cs -> DevtoolsSettingsScreen(cs) }),
-    ABOUT("About Metrolist", "App information and release notes", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
-}
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.settings.SettingsChangeEffect
+import com.metrolist.shared.ui.settings.SettingsChoice
+import com.metrolist.shared.ui.settings.SettingsHomeSection
+import com.metrolist.shared.ui.settings.SettingsHostAction
+import com.metrolist.shared.ui.settings.SettingsHostChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.SharedSettingsHost
+import com.metrolist.shared.ui.settings.SharedSettingsScreen
+import org.jetbrains.compose.resources.stringResource
+import java.awt.Desktop
+import java.util.Locale
 
 @Composable
 fun SettingsOverlay(colorScheme: ColorScheme) {
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val openDevtoolsOnLaunch = remember { UiState.openDevtoolsSettingsRequested }
+    val isInListenTogetherRoom by ListenTogetherState.listenTogetherManager.isInRoom.collectAsState()
+    val inlinePages =
+        buildSet {
+            add(SettingsPageId.STORAGE)
+            add(SettingsPageId.BACKUP_RESTORE)
+            add(SettingsPageId.UPDATES)
+            add(SettingsPageId.ABOUT)
+            if (devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
+        }
+    val availablePages =
+        inlinePages +
+            setOf(
+                SettingsPageId.HIDDEN_LIBRARY_ITEMS,
+                SettingsPageId.BLOCKED_SONGS,
+                SettingsPageId.BLOCKED_ARTISTS,
+                SettingsPageId.LYRICS_SOURCES,
+                SettingsPageId.LYRICS_AI_TRANSLATION,
+                SettingsPageId.LYRICS_ROMANIZATION,
+            )
+    val systemDefaultLabel = stringResource(Res.string.app_language_system)
+    val systemLocale = Locale.getDefault()
+    val appLanguageChoices =
+        DesktopLocaleManager.languages().map { language ->
+            SettingsChoice(
+                id = language.tag,
+                label = if (language.isSystem) systemDefaultLabel else requireNotNull(language.displayName),
+            )
+        }
+    val contentLanguageChoices = appLanguageChoices
+    val deviceLanguageLabel = stringResource(Res.string.device_language)
+    val lyricsTargetLanguageChoices =
+        listOf(SettingsChoice("device", deviceLanguageLabel)) + appLanguageChoices.filterNot { it.id == GlobalYouTube.SYSTEM }
+    val artistSourceChoices =
+        ArtistSource.entries.map { source ->
+            SettingsChoice(
+                id = source.name,
+                label =
+                    stringResource(
+                        when (source) {
+                            ArtistSource.YOUTUBE -> Res.string.settings_artist_source_youtube
+                            ArtistSource.ITUNES -> Res.string.settings_artist_source_itunes
+                            ArtistSource.LASTFM -> Res.string.settings_artist_source_lastfm
+                            ArtistSource.CUSTOM -> Res.string.settings_artist_source_custom
+                        },
+                    ),
+            )
+        }
+    val contentCountryChoices =
+        listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
+            Locale
+                .getAvailableLocales()
+                .asSequence()
+                .map(Locale::getCountry)
+                .filter(String::isNotBlank)
+                .distinct()
+                .map { code ->
+                    SettingsChoice(
+                        code,
+                        Locale
+                            .Builder()
+                            .setRegion(code)
+                            .build()
+                            .getDisplayCountry(systemLocale)
+                            .ifBlank { code },
+                    )
+                }.sortedBy(SettingsChoice::label)
+                .toList()
+    val homeSections =
+        HomeState.homePageData.sections.mapIndexed { index, section ->
+            SettingsHomeSection(
+                id = "${section.browseId ?: section.title}:$index",
+                preferenceKey = section.title,
+                title = section.title,
+                description =
+                    section.subtitle
+                        ?: if (section.items.isNotEmpty()) {
+                            stringResource(Res.string.settings_home_section_items, section.items.size)
+                        } else {
+                            stringResource(Res.string.settings_home_section_dynamic)
+                        },
+                visible = Settings.shared.shouldShowHomeSection(section.title),
+            )
+        }
+    val privacyDiagnosticActions =
+        listOf(
+            SettingsHostAction(
+                id = "viewApplicationLogs",
+                title = stringResource(Res.string.settings_view_application_logs),
+                description = stringResource(Res.string.settings_view_application_logs_description),
+                onClick = { UiState.showLogViewer = true },
+            ),
+            SettingsHostAction(
+                id = "openLogFolder",
+                title = stringResource(Res.string.settings_open_log_folder),
+                description = stringResource(Res.string.settings_open_log_folder_description),
+                enabled = Desktop.isDesktopSupported(),
+                onClick = { runCatching { Desktop.getDesktop().open(AppLogger.getLogDirectory()) } },
+            ),
+        )
 
     LaunchedEffect(Unit) {
         UiState.openDevtoolsSettingsRequested = false
     }
 
-    val sections =
-        SettingsSection.entries.map {
-            OverlaySection(
-                title = it.title,
-                subtitle = it.subtitle,
-                icon = it.icon,
-            )
-        }
-
-    OverlayScaffold(
-        title = "Settings",
-        onDismiss = {
+    Dialog(
+        onDismissRequest = {
             UiState.showSettings = false
             UiState.openDevtoolsSettingsRequested = false
         },
-        sections = sections,
-        colorScheme = colorScheme,
-        initialSectionIndex =
-            if (openDevtoolsOnLaunch && devtoolsUnlocked) {
-                SettingsSection.DEVTOOLS.ordinal
-            } else {
-                SettingsSection.APPEARANCE.ordinal
-            },
-        searchLabel = "Search",
-        sectionVisible = { index ->
-            SettingsSection.entries[index] != SettingsSection.DEVTOOLS || devtoolsUnlocked
-        },
-        content = { index ->
-            if (UiState.showThemeSettings) {
-                ThemeSettingsScreen()
-            } else if (SettingsSection.entries[index] == SettingsSection.ABOUT) {
-                AboutScreen(
-                    colorScheme = colorScheme,
-                    onDevtoolsUnlocked = { devtoolsUnlocked = true },
-                )
-            } else {
-                SettingsSection.entries[index].screen(colorScheme)
-            }
-        },
-    )
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Card(
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .widthIn(max = 1180.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 800.dp)
+                    .fillMaxHeight(),
+            shape = RoundedCornerShape(32.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        ) {
+            SharedSettingsScreen(
+                host =
+                    SharedSettingsHost(
+                        platform = SettingsPlatform.DESKTOP,
+                        showIconContainers = false,
+                        onClose = {
+                            UiState.showSettings = false
+                            UiState.openDevtoolsSettingsRequested = false
+                        },
+                        availablePages = availablePages,
+                        inlinePages = inlinePages,
+                        initialPage = SettingsPageId.DEVTOOLS.takeIf { openDevtoolsOnLaunch && devtoolsUnlocked },
+                        onSettingChanged = { effect, value ->
+                            when (effect) {
+                                SettingsChangeEffect.SENTRY -> {
+                                    value?.let(SentryManager::setEnabled)
+                                }
+
+                                SettingsChangeEffect.RESTART -> {
+                                    UiState.restartRequested = true
+                                }
+
+                                SettingsChangeEffect.LOGGING -> {
+                                    value?.let(AppLogger::setEnabled)
+                                }
+
+                                SettingsChangeEffect.ARTIST_PHOTO_AUTO_CYCLE -> {
+                                    if (value != null && value != ArtistState.lastFmPhotoAutoCycle) ArtistState.toggleLastFmAutoCycle()
+                                }
+
+                                SettingsChangeEffect.AUDIO,
+                                SettingsChangeEffect.CONTENT,
+                                SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
+                                SettingsChangeEffect.PLAYBACK_SPEED,
+                                SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL,
+                                -> {
+                                }
+                            }
+                        },
+                        onFloatSettingChanged = { effect, value ->
+                            when (effect) {
+                                SettingsChangeEffect.PLAYBACK_SPEED -> PlayerState.setPlaybackSpeed(value)
+                                SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL -> ArtistState.updateLastFmPhotoCycleInterval(value)
+                                else -> Unit
+                            }
+                        },
+                        hostChoices =
+                            mapOf(
+                                SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
+                                SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
+                                SettingsHostChoice.APP_LANGUAGE to appLanguageChoices,
+                                SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
+                                SettingsHostChoice.ARTIST_ICON_SOURCE to artistSourceChoices,
+                                SettingsHostChoice.ARTIST_BANNER_SOURCE to artistSourceChoices,
+                            ),
+                        onHostChoiceSelected = { choice, value ->
+                            when (choice) {
+                                SettingsHostChoice.CONTENT_LANGUAGE -> {
+                                    Settings.shared.contentLanguage = value
+                                }
+
+                                SettingsHostChoice.CONTENT_COUNTRY -> {
+                                    Settings.shared.contentCountry = value
+                                }
+
+                                SettingsHostChoice.APP_LANGUAGE -> {
+                                    Settings.shared.appLanguage = value
+                                    UiState.restartRequested = true
+                                }
+
+                                SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
+                                    Settings.shared.lyricsAiTargetLanguage = value
+                                }
+
+                                SettingsHostChoice.APP_ICON -> {
+                                }
+
+                                SettingsHostChoice.ARTIST_ICON_SOURCE -> {
+                                    ArtistState.updateArtistIconSource(ArtistSource.valueOf(value))
+                                }
+
+                                SettingsHostChoice.ARTIST_BANNER_SOURCE -> {
+                                    ArtistState.updateArtistBannerSource(ArtistSource.valueOf(value))
+                                }
+                            }
+                            if (choice == SettingsHostChoice.CONTENT_LANGUAGE || choice == SettingsHostChoice.CONTENT_COUNTRY) {
+                                val systemLocale = Locale.getDefault()
+                                GlobalYouTube.applyContentRegion(
+                                    contentCountry = Settings.shared.contentCountry,
+                                    contentLanguage = Settings.shared.contentLanguage,
+                                    systemCountry = systemLocale.country,
+                                    systemLanguage = systemLocale.language,
+                                )
+                                HomeState.fetchHomeData()
+                            }
+                        },
+                        currentSeedColor = UiState.seedColor.value.toLong(),
+                        onSeedColorSelected = { UiState.seedColor = Color(it.toULong()) },
+                        playbackSpeedEnabled = !isInListenTogetherRoom,
+                        playbackSpeedOverride = 1f.takeIf { isInListenTogetherRoom },
+                        playbackSpeedDescription =
+                            stringResource(Res.string.settings_playback_speed_locked_listen_together).takeIf {
+                                isInListenTogetherRoom
+                            },
+                        homeSections = homeSections,
+                        onHomeSectionVisibilityChanged = { sectionTitle, visible ->
+                            Settings.shared.toggleHomeSectionVisibility(sectionTitle, visible)
+                        },
+                        onClearSearchHistory = SearchState::clearSearchHistory,
+                        privacyDiagnosticActions = privacyDiagnosticActions,
+                        pageContent = { page ->
+                            when (page) {
+                                SettingsPageId.STORAGE -> {
+                                    StorageSettingsScreen(colorScheme)
+                                }
+
+                                SettingsPageId.BACKUP_RESTORE -> {
+                                    BackupRestoreSettingsScreen(colorScheme)
+                                }
+
+                                SettingsPageId.UPDATES -> {
+                                    UpdatesSettingsScreen(colorScheme)
+                                }
+
+                                SettingsPageId.DEVTOOLS -> {
+                                    DevtoolsSettingsScreen(colorScheme)
+                                }
+
+                                SettingsPageId.ABOUT -> {
+                                    AboutScreen(
+                                        colorScheme = colorScheme,
+                                        onDevtoolsUnlocked = { devtoolsUnlocked = true },
+                                    )
+                                }
+
+                                else -> {}
+                            }
+                        },
+                    ),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }

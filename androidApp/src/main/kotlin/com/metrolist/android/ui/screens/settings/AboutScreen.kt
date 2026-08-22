@@ -46,7 +46,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.AboutCommunityLinkKind
 import com.metrolist.shared.ui.screens.AboutContent
 import com.metrolist.shared.ui.screens.AboutContributor
-import com.metrolist.shared.ui.screens.AboutScreenText
+import com.metrolist.shared.ui.screens.rememberAboutScreenText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -122,30 +122,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    val text =
-        AboutScreenText(
-            title = stringResource(R.string.about),
-            contributors = stringResource(R.string.credits_collaborators_section),
-            communityAndInfo = stringResource(R.string.community_and_info),
-            creatorRole = stringResource(R.string.credits_creator),
-            androidLeadRole = stringResource(R.string.credits_android_lead),
-            desktopLeadRole = stringResource(R.string.credits_desktop_lead),
-            discordRichPresenceRole = stringResource(R.string.discord_rpc_title),
-            androidDevelopmentRole = stringResource(R.string.credits_android_development),
-            desktopDevelopmentRole = stringResource(R.string.credits_desktop_development),
-            macosDevelopmentRole = stringResource(R.string.credits_macos_development),
-            windowsDevelopmentRole = stringResource(R.string.credits_windows_development),
-            lyricsUiServicesRole = stringResource(R.string.credits_lyrics_ui_services),
-            androidDesignerRole = stringResource(R.string.credits_android_designer),
-            wearOsDesignerRole = stringResource(R.string.credits_wearos_designer),
-            openGithubProfile = stringResource(R.string.open_github_profile),
-            sponsorDeveloper = stringResource(R.string.sponsor_developer),
-            discord = stringResource(R.string.brand_discord),
-            telegram = stringResource(R.string.brand_telegram),
-            viewRepository = stringResource(R.string.credits_view_repo),
-            license = stringResource(R.string.credits_license_name),
-            licenseDescription = stringResource(R.string.credits_license_desc),
-        )
+    val text = rememberAboutScreenText()
 
     fun onContributorAvatarClick(contributor: AboutContributor) {
         handleEasterEggClick(

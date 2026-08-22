@@ -45,9 +45,58 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.about
+import com.metrolist.shared.generated.resources.brand_discord
+import com.metrolist.shared.generated.resources.brand_telegram
+import com.metrolist.shared.generated.resources.community_and_info
+import com.metrolist.shared.generated.resources.credits_android_designer
+import com.metrolist.shared.generated.resources.credits_android_development
+import com.metrolist.shared.generated.resources.credits_android_lead
+import com.metrolist.shared.generated.resources.credits_collaborators_section
+import com.metrolist.shared.generated.resources.credits_creator
+import com.metrolist.shared.generated.resources.credits_desktop_development
+import com.metrolist.shared.generated.resources.credits_desktop_lead
+import com.metrolist.shared.generated.resources.credits_license_desc
+import com.metrolist.shared.generated.resources.credits_license_name
+import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
+import com.metrolist.shared.generated.resources.credits_macos_development
+import com.metrolist.shared.generated.resources.credits_view_repo
+import com.metrolist.shared.generated.resources.credits_wearos_designer
+import com.metrolist.shared.generated.resources.credits_windows_development
+import com.metrolist.shared.generated.resources.discord_rpc_title
+import com.metrolist.shared.generated.resources.open_github_profile
+import com.metrolist.shared.generated.resources.sponsor_developer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
+
+@Composable
+fun rememberAboutScreenText(): AboutScreenText =
+    AboutScreenText(
+        title = sharedStringResource(Res.string.about),
+        contributors = sharedStringResource(Res.string.credits_collaborators_section),
+        communityAndInfo = sharedStringResource(Res.string.community_and_info),
+        creatorRole = sharedStringResource(Res.string.credits_creator),
+        androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
+        desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
+        discordRichPresenceRole = sharedStringResource(Res.string.discord_rpc_title),
+        androidDevelopmentRole = sharedStringResource(Res.string.credits_android_development),
+        desktopDevelopmentRole = sharedStringResource(Res.string.credits_desktop_development),
+        macosDevelopmentRole = sharedStringResource(Res.string.credits_macos_development),
+        windowsDevelopmentRole = sharedStringResource(Res.string.credits_windows_development),
+        lyricsUiServicesRole = sharedStringResource(Res.string.credits_lyrics_ui_services),
+        androidDesignerRole = sharedStringResource(Res.string.credits_android_designer),
+        wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
+        openGithubProfile = sharedStringResource(Res.string.open_github_profile),
+        sponsorDeveloper = sharedStringResource(Res.string.sponsor_developer),
+        discord = sharedStringResource(Res.string.brand_discord),
+        telegram = sharedStringResource(Res.string.brand_telegram),
+        viewRepository = sharedStringResource(Res.string.credits_view_repo),
+        license = sharedStringResource(Res.string.credits_license_name),
+        licenseDescription = sharedStringResource(Res.string.credits_license_desc),
+    )
 
 enum class AboutContributorRole {
     CREATOR,

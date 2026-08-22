@@ -145,15 +145,9 @@ import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
 import com.metrolist.android.ui.screens.settings.AboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
-import com.metrolist.android.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
-import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
-import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
-import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
-import com.metrolist.android.ui.screens.settings.FontsSettingsScreen
-import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenBrainzSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
@@ -161,16 +155,7 @@ import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherServerScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherSettingsScreen
-import com.metrolist.android.ui.screens.settings.LyricsAiTranslationSettingsScreen
-import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScreen
-import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
-import com.metrolist.android.ui.screens.settings.LyricsSourcePreferencesScreen
-import com.metrolist.android.ui.screens.settings.MiniPlayerStyleSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
-import com.metrolist.android.ui.screens.settings.PlayerArtworkSettingsScreen
-import com.metrolist.android.ui.screens.settings.PlayerSettingsScreen
-import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
-import com.metrolist.android.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
 import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
@@ -1748,28 +1733,8 @@ fun getEntryProvider(
             ListenTogetherLogsScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        entry<Screen.ContentFilters>(metadata = navTabMetadata) {
-            ContentFiltersScreen(onNavigateBack = { navigator.goBack() })
-        }
-
         entry<Screen.BackupRestore>(metadata = navTabMetadata) {
             BackupRestoreScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.Fonts>(metadata = navTabMetadata) {
-            FontsSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.PlayerStyle>(metadata = navTabMetadata) {
-            PlayerStyleScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.PlayerArtwork>(metadata = navTabMetadata) {
-            PlayerArtworkSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.MiniPlayerStyle>(metadata = navTabMetadata) {
-            MiniPlayerStyleSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
@@ -1784,30 +1749,11 @@ fun getEntryProvider(
                     navigator.goBack()
                     if (!navigator.state.topLevelRoute.isVisibleNavigationScreen()) navigator.navigate(target)
                 },
-                onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
                 onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
-                onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
-                onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
-                onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
-                onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
                 onNavigateToStorage = { navigator.navigate(Screen.Storage) },
                 onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
                 onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
                 onNavigateToAbout = { navigator.navigate(Screen.About) },
-                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
-                onNavigateToLastFm = { navigator.navigate(Screen.LastFm) },
-                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
-                onNavigateToFonts = { navigator.navigate(Screen.Fonts) },
-                onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
-                onNavigateToPlayerArtwork = { navigator.navigate(Screen.PlayerArtwork) },
-                onNavigateToMiniPlayerStyle = { navigator.navigate(Screen.MiniPlayerStyle) },
-                onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
-                onNavigateToBlockedSongs = { navigator.navigate(Screen.BlockedSongs) },
-                onNavigateToBlockedArtists = { navigator.navigate(Screen.BlockedArtists) },
-                onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
-                onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
-                onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
                 onNavigateToDevtools = { navigator.navigate(Screen.Devtools) },
             )
         }
@@ -1858,20 +1804,6 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Appearance>(metadata = navTabMetadata) {
-            AppearanceSettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToFonts = { navigator.navigate(Screen.Fonts) },
-                onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
-                onNavigateToPlayerArtwork = { navigator.navigate(Screen.PlayerArtwork) },
-                onNavigateToMiniPlayerStyle = { navigator.navigate(Screen.MiniPlayerStyle) },
-            )
-        }
-
-        entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
-            PlayerSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
         entry<Screen.Devtools>(metadata = navTabMetadata) {
             DevtoolsSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
@@ -1882,50 +1814,8 @@ fun getEntryProvider(
             PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        entry<Screen.Privacy>(metadata = navTabMetadata) {
-            PrivacySettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
-                onNavigateToBlockedSongs = { navigator.navigate(Screen.BlockedSongs) },
-                onNavigateToBlockedArtists = { navigator.navigate(Screen.BlockedArtists) },
-            )
-        }
-
-        entry<Screen.HiddenPlaylists>(metadata = navTabMetadata) {
-            HiddenPlaylistsSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.BlockedSongs>(metadata = navTabMetadata) {
-            BlockedSongsSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.BlockedArtists>(metadata = navTabMetadata) {
-            BlockedArtistsSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.Lyrics>(metadata = navTabMetadata) {
-            LyricsSettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
-                onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
-                onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
-            )
-        }
-
-        entry<Screen.LyricsSource>(metadata = navTabMetadata) {
-            LyricsSourcePreferencesScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.LyricsAiTranslation>(metadata = navTabMetadata) {
-            LyricsAiTranslationSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.LyricsRomanization>(metadata = navTabMetadata) {
-            LyricsRomanizationSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
     }
 
