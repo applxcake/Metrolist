@@ -11,7 +11,6 @@ import kotlin.math.abs
  * timeline of a music video using YouTube subtitle/transcript cues.
  */
 object MusicVideoLyricsRetimer {
-
     data class OffsetBlock(
         val audioStartMs: Long,
         val audioEndMs: Long,
@@ -33,21 +32,24 @@ object MusicVideoLyricsRetimer {
             println("[LyricsRetimer] CounterpartPositionMap has 0 segments, returning original lyrics")
             return lyrics
         }
-        val retimedLines = lyrics.lines.map { entry ->
-            val newTime = positionMap.mapPosition(entry.time)
-            val newEndTime = entry.endTime?.let { positionMap.mapPosition(it) }
-            val offsetSec = (newTime - entry.time) / 1000.0
-            val newWords = entry.words?.map { it.retime(offsetSec) }
-            val newRomanWords = entry.romanizedWords?.map { it.retime(offsetSec) }
-            entry.copy(
-                time = newTime.coerceAtLeast(0L),
-                endTime = newEndTime?.coerceAtLeast(newTime.coerceAtLeast(0L) + 1L),
-                words = newWords,
-                romanizedWords = newRomanWords,
-            )
-        }
+        val retimedLines =
+            lyrics.lines.map { entry ->
+                val newTime = positionMap.mapPosition(entry.time)
+                val newEndTime = entry.endTime?.let { positionMap.mapPosition(it) }
+                val offsetSec = (newTime - entry.time) / 1000.0
+                val newWords = entry.words?.map { it.retime(offsetSec) }
+                val newRomanWords = entry.romanizedWords?.map { it.retime(offsetSec) }
+                entry.copy(
+                    time = newTime.coerceAtLeast(0L),
+                    endTime = newEndTime?.coerceAtLeast(newTime.coerceAtLeast(0L) + 1L),
+                    words = newWords,
+                    romanizedWords = newRomanWords,
+                )
+            }
         val shift = (retimedLines.firstOrNull()?.time ?: 0L) - (lyrics.lines.firstOrNull()?.time ?: 0L)
-        println("[LyricsRetimer] Retimed ${retimedLines.size} lines via CounterpartPositionMap (${positionMap.segments.size} segments, first line shift: ${shift}ms)")
+        println(
+            "[LyricsRetimer] Retimed ${retimedLines.size} lines via CounterpartPositionMap (${positionMap.segments.size} segments, first line shift: ${shift}ms)",
+        )
         return lyrics.copy(lines = retimedLines)
     }
 
@@ -70,7 +72,9 @@ object MusicVideoLyricsRetimer {
 
         val matches = align(lyricTokens, subtitleTokens)
         if (matches.isEmpty()) {
-            println("[LyricsRetimer] retimeLyrics: align returned 0 matches for lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}")
+            println(
+                "[LyricsRetimer] retimeLyrics: align returned 0 matches for lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}",
+            )
             return null
         }
 
@@ -83,9 +87,13 @@ object MusicVideoLyricsRetimer {
         val score = matches.size.toFloat() / lyricTokens.size.coerceAtLeast(1).toFloat()
         val retimed = applyOffsets(lyrics, blocks)
 
-        println("[LyricsRetimer] retimeLyrics: matched ${matches.size}/${lyricTokens.size} words (${(score * 100).toInt()}%), detected ${blocks.size} offset block(s)")
+        println(
+            "[LyricsRetimer] retimeLyrics: matched ${matches.size}/${lyricTokens.size} words (${(score * 100).toInt()}%), detected ${blocks.size} offset block(s)",
+        )
         for ((idx, block) in blocks.withIndex()) {
-            println("[LyricsRetimer]   Block #$idx: audio ${block.audioStartMs}ms..${block.audioEndMs}ms -> offset ${block.offsetMs}ms (${block.matchCount} matches)")
+            println(
+                "[LyricsRetimer]   Block #$idx: audio ${block.audioStartMs}ms..${block.audioEndMs}ms -> offset ${block.offsetMs}ms (${block.matchCount} matches)",
+            )
         }
 
         return RetimedLyricsResult(
@@ -193,7 +201,8 @@ object MusicVideoLyricsRetimer {
                 if (!isParenthetical) {
                     val lineEnd = entry.endTime ?: (entry.time + 5000L)
                     val lineWords =
-                        trimmed.split(WHITESPACE_REGEX)
+                        trimmed
+                            .split(WHITESPACE_REGEX)
                             .map { normalizeWord(it) }
                             .filter { it.isNotBlank() }
                     val lineDuration = (lineEnd - entry.time).coerceAtLeast(1L)
@@ -245,7 +254,8 @@ object MusicVideoLyricsRetimer {
                 val cueDurationMs = cue.durationMs.coerceAtLeast(1L)
                 val cueEnd = cue.startMs + cueDurationMs
                 val words =
-                    text.split(WHITESPACE_REGEX)
+                    text
+                        .split(WHITESPACE_REGEX)
                         .map { normalizeWord(it) }
                         .filter { it.isNotBlank() && !isNoiseWord(it) }
                 if (words.isNotEmpty()) {
@@ -340,10 +350,17 @@ object MusicVideoLyricsRetimer {
                             ),
                         )
                     }
-                    i--; j--
+                    i--
+                    j--
                 }
-                1 -> i--
-                else -> j--
+
+                1 -> {
+                    i--
+                }
+
+                else -> {
+                    j--
+                }
             }
         }
 
@@ -373,11 +390,12 @@ object MusicVideoLyricsRetimer {
 
         if (cleanPairs.isEmpty()) return emptyList()
 
-        val smoothedDeltas = cleanDeltas.indices.map { i ->
-            val start = (i - 3).coerceAtLeast(0)
-            val end = (i + 3).coerceAtMost(cleanDeltas.size - 1)
-            median(cleanDeltas.subList(start, end + 1))
-        }
+        val smoothedDeltas =
+            cleanDeltas.indices.map { i ->
+                val start = (i - 3).coerceAtLeast(0)
+                val end = (i + 3).coerceAtMost(cleanDeltas.size - 1)
+                median(cleanDeltas.subList(start, end + 1))
+            }
 
         data class RawBlock(
             val pairs: MutableList<MatchedPair> = mutableListOf(),
@@ -419,11 +437,12 @@ object MusicVideoLyricsRetimer {
 
         return consolidated.map { block ->
             val anchorDeltas = block.pairs.filter { it.isAnchor }.map { it.videoStartMs - it.audioStartMs }
-            val blockOffset = if (anchorDeltas.size >= 2) {
-                median(anchorDeltas)
-            } else {
-                median(block.deltas)
-            }
+            val blockOffset =
+                if (anchorDeltas.size >= 2) {
+                    median(anchorDeltas)
+                } else {
+                    median(block.deltas)
+                }
             OffsetBlock(
                 audioStartMs = block.pairs.first().audioStartMs,
                 audioEndMs = block.pairs.last().audioStartMs,
@@ -433,16 +452,23 @@ object MusicVideoLyricsRetimer {
         }
     }
 
-    private fun applyOffsets(lyrics: MlxDocument, blocks: List<OffsetBlock>): MlxDocument {
+    private fun applyOffsets(
+        lyrics: MlxDocument,
+        blocks: List<OffsetBlock>,
+    ): MlxDocument {
         if (blocks.isEmpty()) return lyrics
-        val retimedLines = lyrics.lines.map { entry ->
-            val block = findBlock(entry.time, blocks)
-            entry.retime(block.offsetMs)
-        }
+        val retimedLines =
+            lyrics.lines.map { entry ->
+                val block = findBlock(entry.time, blocks)
+                entry.retime(block.offsetMs)
+            }
         return lyrics.copy(lines = retimedLines)
     }
 
-    private fun findBlock(audioTimeMs: Long, blocks: List<OffsetBlock>): OffsetBlock {
+    private fun findBlock(
+        audioTimeMs: Long,
+        blocks: List<OffsetBlock>,
+    ): OffsetBlock {
         if (blocks.size <= 1) return blocks.first()
         for (i in 0 until blocks.size - 1) {
             val nextBlock = blocks[i + 1]
@@ -474,20 +500,36 @@ object MusicVideoLyricsRetimer {
             endTime = (endTime + offsetSec).coerceAtLeast(0.0),
         )
 
-    private val NOISE_TAG_REGEX = Regex(
-        """\[[^\]]*\]|\([^)]*(?:music|applause|laughter|audio|singing|cheering|sound|instrumental|beatbox|solo|guitar|piano|drum)[^)]*\)""",
-        RegexOption.IGNORE_CASE,
-    )
+    private val NOISE_TAG_REGEX =
+        Regex(
+            """\[[^\]]*\]|\([^)]*(?:music|applause|laughter|audio|singing|cheering|sound|instrumental|beatbox|solo|guitar|piano|drum)[^)]*\)""",
+            RegexOption.IGNORE_CASE,
+        )
     private val PUNCT_REGEX = Regex("""[.,!?♪♫"'()\[\]{}:;…\-–—]""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
     private val CONTRACTION_REGEX = Regex("""['’‘´`](t|s|m|re|ve|ll|d)\b""", RegexOption.IGNORE_CASE)
     private val CURLY_QUOTES_REGEX = Regex("""['’‘´`"]""")
 
-    private val NOISE_WORDS = setOf(
-        "music", "applause", "laughter", "cheering", "sound", "singing",
-        "instrumental", "beatboxing", "whistling", "groaning", "screaming",
-        "cheers", "chuckle", "snicker", "gasp", "sigh", "snort",
-    )
+    private val NOISE_WORDS =
+        setOf(
+            "music",
+            "applause",
+            "laughter",
+            "cheering",
+            "sound",
+            "singing",
+            "instrumental",
+            "beatboxing",
+            "whistling",
+            "groaning",
+            "screaming",
+            "cheers",
+            "chuckle",
+            "snicker",
+            "gasp",
+            "sigh",
+            "snort",
+        )
 
     private fun isNoiseWord(word: String): Boolean = word in NOISE_WORDS
 
@@ -503,39 +545,43 @@ object MusicVideoLyricsRetimer {
         return canonicalWord(s)
     }
 
-    private val SLANG_CANONICAL = mapOf(
-        "gonna" to "going",
-        "gunna" to "going",
-        "wanna" to "want",
-        "gotta" to "got",
-        "kinda" to "kind",
-        "sorta" to "sort",
-        "outta" to "out",
-        "tryna" to "trying",
-        "cause" to "because",
-        "cuz" to "because",
-        "coz" to "because",
-        "yea" to "yeah",
-        "yah" to "yeah",
-        "ya" to "you",
-        "u" to "you",
-        "r" to "are",
-        "ur" to "your",
-        "imma" to "going",
-        "bout" to "about",
-        "em" to "them",
-        "til" to "until",
-        "aint" to "isnt",
-        "ooh" to "oh",
-        "oooh" to "oh",
-        "ohh" to "oh",
-        "whoa" to "woah",
-        "ahh" to "ah",
-    )
+    private val SLANG_CANONICAL =
+        mapOf(
+            "gonna" to "going",
+            "gunna" to "going",
+            "wanna" to "want",
+            "gotta" to "got",
+            "kinda" to "kind",
+            "sorta" to "sort",
+            "outta" to "out",
+            "tryna" to "trying",
+            "cause" to "because",
+            "cuz" to "because",
+            "coz" to "because",
+            "yea" to "yeah",
+            "yah" to "yeah",
+            "ya" to "you",
+            "u" to "you",
+            "r" to "are",
+            "ur" to "your",
+            "imma" to "going",
+            "bout" to "about",
+            "em" to "them",
+            "til" to "until",
+            "aint" to "isnt",
+            "ooh" to "oh",
+            "oooh" to "oh",
+            "ohh" to "oh",
+            "whoa" to "woah",
+            "ahh" to "ah",
+        )
 
     private fun canonicalWord(word: String): String = SLANG_CANONICAL[word] ?: word
 
-    private fun wordsMatch(a: String, b: String): Boolean {
+    private fun wordsMatch(
+        a: String,
+        b: String,
+    ): Boolean {
         if (a == b) return true
         if (a.isBlank() || b.isBlank()) return false
         if (containsCjk(a) && containsCjk(b)) {
@@ -548,13 +594,16 @@ object MusicVideoLyricsRetimer {
     private fun containsCjk(s: String): Boolean =
         s.any { c ->
             c in '\u4e00'..'\u9fff' ||
-            c in '\u3040'..'\u309f' ||
-            c in '\u30a0'..'\u30ff' ||
-            c in '\uac00'..'\ud7af' ||
-            c in '\u1100'..'\u11ff'
+                c in '\u3040'..'\u309f' ||
+                c in '\u30a0'..'\u30ff' ||
+                c in '\uac00'..'\ud7af' ||
+                c in '\u1100'..'\u11ff'
         }
 
-    internal fun levenshteinDistance(s1: String, s2: String): Int {
+    internal fun levenshteinDistance(
+        s1: String,
+        s2: String,
+    ): Int {
         if (s1 == s2) return 0
         if (s1.isEmpty()) return s2.length
         if (s2.isEmpty()) return s1.length
@@ -572,7 +621,10 @@ object MusicVideoLyricsRetimer {
         return dp[s2.length]
     }
 
-    internal fun levenshteinSimilarity(s1: String, s2: String): Double {
+    internal fun levenshteinSimilarity(
+        s1: String,
+        s2: String,
+    ): Double {
         if (s1 == s2) return 1.0
         val maxLen = maxOf(s1.length, s2.length)
         if (maxLen == 0) return 1.0

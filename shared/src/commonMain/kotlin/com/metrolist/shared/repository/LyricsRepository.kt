@@ -233,23 +233,31 @@ class LyricsRepository(
             return it
         }
 
-        val unisonResult = runCatching {
-            lyricsClient.getLyrics(
-                title = title ?: richLyrics.song.title.orEmpty(),
-                artist = artist ?: richLyrics.song.artist.orEmpty(),
-                duration = duration,
-                album = album,
-                videoId = videoId,
-                provider = LyricsProvider.UNISON,
-            )
-        }.getOrNull()
+        val unisonResult =
+            runCatching {
+                lyricsClient.getLyrics(
+                    title = title ?: richLyrics.song.title.orEmpty(),
+                    artist = artist ?: richLyrics.song.artist.orEmpty(),
+                    duration = duration,
+                    album = album,
+                    videoId = videoId,
+                    provider = LyricsProvider.UNISON,
+                )
+            }.getOrNull()
 
         if (unisonResult != null) {
             val unisonDoc = LyricsUtils.parseMlxDocument(unisonResult.lyrics)
             if (unisonDoc != null && unisonDoc.lines.isNotEmpty() && unisonDoc.lines.any { it.time > 0L }) {
-                println("[LyricsRetimer] getRetimedMvLyrics: Found direct MV-synced lyrics on Unison for videoId=$videoId (${unisonDoc.lines.size} lines)")
+                println(
+                    "[LyricsRetimer] getRetimedMvLyrics: Found direct MV-synced lyrics on Unison for videoId=$videoId (${unisonDoc.lines.size} lines)",
+                )
                 if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
-                    mvRetimedCache.iterator().let { iter -> if (iter.hasNext()) { iter.next(); iter.remove() } }
+                    mvRetimedCache.iterator().let { iter ->
+                        if (iter.hasNext()) {
+                            iter.next()
+                            iter.remove()
+                        }
+                    }
                 }
                 mvRetimedCache[cacheKey] = unisonDoc
                 return unisonDoc
@@ -263,7 +271,9 @@ class LyricsRepository(
         }
         val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
 
-        println("[LyricsRetimer] getRetimedMvLyrics: Fetching subtitle cues for videoId=$videoId (richLyrics=${richLyrics.lines.size} lines)...")
+        println(
+            "[LyricsRetimer] getRetimedMvLyrics: Fetching subtitle cues for videoId=$videoId (richLyrics=${richLyrics.lines.size} lines)...",
+        )
         val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
         if (allCueTracks.isEmpty()) {
             println("[LyricsRetimer] getRetimedMvLyrics: No subtitle cue tracks found for videoId=$videoId")
@@ -280,7 +290,9 @@ class LyricsRepository(
                 continue
             }
             val percent = (result.score * 100).toInt()
-            println("[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) alignment score: $percent% (${result.blocks.size} offset blocks)")
+            println(
+                "[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) alignment score: $percent% (${result.blocks.size} offset blocks)",
+            )
             if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
                 if (bestResult == null || result.score > bestResult.score) {
                     bestResult = result
@@ -294,14 +306,23 @@ class LyricsRepository(
 
         val finalResult = bestResult
         if (finalResult == null) {
-            println("[LyricsRetimer] getRetimedMvLyrics: No subtitle track met minimum confidence threshold (${(MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE * 100).toInt()}%) for videoId=$videoId")
+            println(
+                "[LyricsRetimer] getRetimedMvLyrics: No subtitle track met minimum confidence threshold (${(MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE * 100).toInt()}%) for videoId=$videoId",
+            )
             return null
         }
 
-        println("[LyricsRetimer] getRetimedMvLyrics: Successfully selected best alignment (score: ${(finalResult.score * 100).toInt()}%, ${finalResult.blocks.size} offset blocks)")
+        println(
+            "[LyricsRetimer] getRetimedMvLyrics: Successfully selected best alignment (score: ${(finalResult.score * 100).toInt()}%, ${finalResult.blocks.size} offset blocks)",
+        )
 
         if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
-            mvRetimedCache.iterator().let { iter -> if (iter.hasNext()) { iter.next(); iter.remove() } }
+            mvRetimedCache.iterator().let { iter ->
+                if (iter.hasNext()) {
+                    iter.next()
+                    iter.remove()
+                }
+            }
         }
         mvRetimedCache[cacheKey] = finalResult.document
         return finalResult.document

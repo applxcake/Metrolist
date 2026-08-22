@@ -45,17 +45,19 @@ class YouTubeSubtitleLyricsProvider(
                     .orEmpty()
             }.onFailure {
                 println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: player captions endpoint failed for $videoId: ${it.message}")
-            }.getOrNull().orEmpty()
+            }.getOrNull()
+                .orEmpty()
 
         println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: player response has ${captionTracks.size} caption track(s) for $videoId")
 
-        val sortedTracks = captionTracks.sortedBy { trackElement ->
-            val trackObj = trackElement.jsonObject
-            val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
-            if (isAsr) 1 else 0
-        }
+        val sortedTracks =
+            captionTracks.sortedBy { trackElement ->
+                val trackObj = trackElement.jsonObject
+                val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
+                if (isAsr) 1 else 0
+            }
 
         for (trackElement in sortedTracks) {
             val trackObj = trackElement.jsonObject
@@ -74,11 +76,12 @@ class YouTubeSubtitleLyricsProvider(
             }
         }
 
-        val defaultCues = runCatching {
-            youtubeLyricsApi.transcript(videoId)
-        }.onFailure {
-            println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: transcript endpoint failed for $videoId: ${it.message}")
-        }.getOrNull()
+        val defaultCues =
+            runCatching {
+                youtubeLyricsApi.transcript(videoId)
+            }.onFailure {
+                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: transcript endpoint failed for $videoId: ${it.message}")
+            }.getOrNull()
 
         if (!defaultCues.isNullOrEmpty()) {
             println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: default transcript returned ${defaultCues.size} cues")
@@ -109,9 +112,16 @@ class YouTubeSubtitleLyricsProvider(
                 val segs = obj["segs"]?.jsonArray
                 if (segs.isNullOrEmpty()) return@mapNotNull null
 
-                val hasWordOffsets = segs.size > 1 && segs.any {
-                    (it.jsonObject["tOffsetMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L) > 0L
-                }
+                val hasWordOffsets =
+                    segs.size > 1 &&
+                        segs.any {
+                            (
+                                it.jsonObject["tOffsetMs"]
+                                    ?.jsonPrimitive
+                                    ?.contentOrNull
+                                    ?.toLongOrNull() ?: 0L
+                            ) > 0L
+                        }
 
                 val words = if (hasWordOffsets) mutableListOf<YouTubeTranscriptWord>() else null
                 val textBuilder = StringBuilder()
@@ -126,7 +136,7 @@ class YouTubeSubtitleLyricsProvider(
                         val wordStartMs = startMs + tOffsetMs
                         val cleanSeg = segUtf8.replace('\n', ' ').trim()
                         if (cleanSeg.isNotBlank() && cleanSeg != "♪" && cleanSeg != "♫") {
-                            val splitWords = cleanSeg.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+                            val splitWords = cleanSeg.split(whitespaceRegex).filter { it.isNotBlank() }
                             if (splitWords.isNotEmpty()) {
                                 splitWords.forEach { w ->
                                     words.add(
@@ -160,7 +170,7 @@ class YouTubeSubtitleLyricsProvider(
             }
         }.getOrNull()
 
-    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val whitespaceRegex = Regex("""\s+""")
 
     private suspend fun getInnertubeTranscriptLyrics(videoId: String): String? =
         runCatching {
@@ -208,7 +218,10 @@ class YouTubeSubtitleLyricsProvider(
             buildMlxFromCues(videoId, cues)
         }.getOrNull()
 
-    private fun buildMlxFromCues(videoId: String, cues: List<YouTubeTranscriptCue>): String? {
+    private fun buildMlxFromCues(
+        videoId: String,
+        cues: List<YouTubeTranscriptCue>,
+    ): String? {
         val builder =
             MlxBuilder()
                 .meta(source = name)
