@@ -63,6 +63,7 @@ fun PlaylistContent(
     orderControls: @Composable (() -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
     reorderMode: Boolean = false,
+    trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
@@ -130,28 +131,30 @@ fun PlaylistContent(
                             contentPadding = PaddingValues(bottom = 32.dp),
                         ) {
                             itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
-                                SongListItem(
-                                    song = song,
-                                    index = index,
-                                    isCurrent = song.id == currentSongId,
-                                    isPlaying = isPlaying,
-                                    onClick = { onTrackClick(song, index) },
-                                    onShowMenu = { onTrackMenuClick(song) },
-                                    onArtistClick = onArtistClick,
-                                    leadingContent =
-                                        if (reorderMode) {
-                                            {
-                                                Icon(
-                                                    imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                )
+                                trackContainer(song, false) {
+                                    SongListItem(
+                                        song = song,
+                                        index = index,
+                                        isCurrent = song.id == currentSongId,
+                                        isPlaying = isPlaying,
+                                        onClick = { onTrackClick(song, index) },
+                                        onShowMenu = { onTrackMenuClick(song) },
+                                        onArtistClick = onArtistClick,
+                                        leadingContent =
+                                            if (reorderMode) {
+                                                {
+                                                    Icon(
+                                                        imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                }
                             }
 
                             if (suggestions.isNotEmpty()) {
@@ -165,15 +168,17 @@ fun PlaylistContent(
                                 }
 
                                 itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
-                                    SongListItem(
-                                        song = song,
-                                        index = null,
-                                        isCurrent = song.id == currentSongId,
-                                        isPlaying = isPlaying,
-                                        onClick = { onTrackClick(song, songs.size + index) },
-                                        onShowMenu = { onTrackMenuClick(song) },
-                                        onArtistClick = onArtistClick,
-                                    )
+                                    trackContainer(song, true) {
+                                        SongListItem(
+                                            song = song,
+                                            index = null,
+                                            isCurrent = song.id == currentSongId,
+                                            isPlaying = isPlaying,
+                                            onClick = { onTrackClick(song, songs.size + index) },
+                                            onShowMenu = { onTrackMenuClick(song) },
+                                            onArtistClick = onArtistClick,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -240,28 +245,30 @@ fun PlaylistContent(
 
                 itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
                     Box(itemModifier) {
-                        SongListItem(
-                            song = song,
-                            index = index,
-                            isCurrent = song.id == currentSongId,
-                            isPlaying = isPlaying,
-                            onClick = { onTrackClick(song, index) },
-                            onShowMenu = { onTrackMenuClick(song) },
-                            onArtistClick = onArtistClick,
-                            leadingContent =
-                                if (reorderMode) {
-                                    {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                        )
+                        trackContainer(song, false) {
+                            SongListItem(
+                                song = song,
+                                index = index,
+                                isCurrent = song.id == currentSongId,
+                                isPlaying = isPlaying,
+                                onClick = { onTrackClick(song, index) },
+                                onShowMenu = { onTrackMenuClick(song) },
+                                onArtistClick = onArtistClick,
+                                leadingContent =
+                                    if (reorderMode) {
+                                        {
+                                            Icon(
+                                                imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
                     }
                 }
 
@@ -279,15 +286,17 @@ fun PlaylistContent(
 
                     itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
                         Box(itemModifier) {
-                            SongListItem(
-                                song = song,
-                                index = null,
-                                isCurrent = song.id == currentSongId,
-                                isPlaying = isPlaying,
-                                onClick = { onTrackClick(song, songs.size + index) },
-                                onShowMenu = { onTrackMenuClick(song) },
-                                onArtistClick = onArtistClick,
-                            )
+                            trackContainer(song, true) {
+                                SongListItem(
+                                    song = song,
+                                    index = null,
+                                    isCurrent = song.id == currentSongId,
+                                    isPlaying = isPlaying,
+                                    onClick = { onTrackClick(song, songs.size + index) },
+                                    onShowMenu = { onTrackMenuClick(song) },
+                                    onArtistClick = onArtistClick,
+                                )
+                            }
                         }
                     }
                 }

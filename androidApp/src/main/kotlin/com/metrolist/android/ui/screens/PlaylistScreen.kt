@@ -77,6 +77,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
@@ -87,6 +88,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.DetailArtGallery
@@ -116,6 +118,7 @@ fun PlaylistScreen(
         ),
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
+    onAlbumClick: (String) -> Unit = {},
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
@@ -168,6 +171,7 @@ fun PlaylistScreen(
 
     fun lazyItemKey(song: SongItem): String = playlistSongItemKey(song, songs.indexOfFirst { it === song }.coerceAtLeast(0))
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
+    val suggestionsTitle = stringResource(R.string.suggestions)
 
     androidx.compose.runtime.LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
@@ -329,7 +333,10 @@ fun PlaylistScreen(
                     }
                 },
                 onTrackClick = { _, index ->
-                    if (selectionMode) {
+                    if (index >= displayedSongs.size) {
+                        val suggestionIndex = index - displayedSongs.size
+                        playerConnection?.playQueue(suggestions, suggestionIndex, suggestionsTitle)
+                    } else if (selectionMode) {
                         val song = displayedSongs[index]
                         val key = occurrenceKey(song)
                         selectedSongKeys = if (key in selectedSongKeys) selectedSongKeys - key else selectedSongKeys + key
@@ -338,9 +345,13 @@ fun PlaylistScreen(
                     }
                 },
                 onTrackMenuClick = { selectedSongForMenu = it },
-                onBackClick = onBackClick,
+                onBackClick = onBackClick.takeIf { isWideLayout },
                 listState = listState,
-                contentPadding = paddingValues,
+                contentPadding =
+                    PaddingValues(
+                        top = paddingValues.calculateTopPadding(),
+                        bottom = paddingValues.calculateBottomPadding() + if (isEditablePlaylist) 96.dp else 16.dp,
+                    ),
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
                 suggestions = suggestions,
@@ -448,6 +459,22 @@ fun PlaylistScreen(
                             }
                         }
                     }
+                },
+                trackContainer = { song, isSuggestion, content ->
+                    val canRemove =
+                        !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
+                    SwipeGestureHandler(
+                        onSwipeLeft = {
+                            if (canRemove) {
+                                viewModel.removeSong(song)
+                            } else {
+                                playerConnection?.addToQueue(song)
+                            }
+                        },
+                        onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                        enabled = canRemove || Settings.shared.swipeToSong,
+                        content = content,
+                    )
                 },
             )
 
@@ -604,15 +631,31 @@ fun PlaylistScreen(
             )
         }
 
-        if (selectedSongForMenu != null) {
+        selectedSongForMenu?.let { song ->
             SongMenu(
-                song = selectedSongForMenu!!,
-                isLiked = SongLikeState.isLiked(selectedSongForMenu!!.id),
+                song = song,
+                isLiked = SongLikeState.isLiked(song.id),
                 onDismiss = { selectedSongForMenu = null },
-                onLike = {
-                    SongLikeState.toggleLike(selectedSongForMenu!!)
+                onStartRadio = { playerConnection?.startRadio(song) },
+                onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                onAddToQueue = { playerConnection?.addToQueue(song) },
+                onLike = { SongLikeState.toggleLike(song) },
+                onShare = {
+                    val intent =
+                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                        }
+                    context.startActivity(android.content.Intent.createChooser(intent, resources.getString(R.string.share_song)))
                 },
-                onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
+                onDownload = { downloadSongs(listOf(song)) },
+                onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
+                onGoToArtist =
+                    song.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let { artistId -> { onArtistClick(artistId) } },
+                onRemove = if (isEditablePlaylist) ({ viewModel.removeSong(song) }) else null,
             )
         }
     }

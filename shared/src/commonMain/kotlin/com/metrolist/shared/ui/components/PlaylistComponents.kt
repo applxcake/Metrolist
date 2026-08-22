@@ -173,8 +173,9 @@ private fun PlaylistActions(
     ) {
         Button(
             onClick = onPlayAll,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             shape = RoundedCornerShape(100.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             colors =
                 ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -183,13 +184,20 @@ private fun PlaylistActions(
         ) {
             Icon(MetrolistIcons.Rounded.PlayArrow, null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
-            Text(playLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                playLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         FilledTonalButton(
             onClick = onShuffle,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             shape = RoundedCornerShape(100.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             colors =
                 ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -197,7 +205,13 @@ private fun PlaylistActions(
         ) {
             Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                shuffleLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

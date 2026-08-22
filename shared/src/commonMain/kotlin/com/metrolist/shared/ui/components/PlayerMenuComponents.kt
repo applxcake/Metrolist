@@ -1,7 +1,6 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,11 +57,13 @@ fun PlayerMenuActionGroup(
                     else -> RoundedCornerShape(6.dp)
                 }
             Card(
-                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                onClick = action.onClick,
+                enabled = action.enabled,
+                modifier = Modifier.fillMaxWidth().animateContentSize().alpha(if (action.enabled) 1f else 0.6f),
                 shape = shape,
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
@@ -70,8 +71,6 @@ fun PlayerMenuActionGroup(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .alpha(if (action.enabled) 1f else 0.6f)
-                            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

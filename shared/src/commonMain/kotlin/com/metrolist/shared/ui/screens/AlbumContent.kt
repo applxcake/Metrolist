@@ -69,6 +69,7 @@ fun AlbumContent(
     otherVersions: List<AlbumItem> = emptyList(),
     onAlbumClick: (String) -> Unit = {},
     header: @Composable (() -> Unit)? = null,
+    trackContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
@@ -139,15 +140,17 @@ fun AlbumContent(
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
                         itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
-                            SongListItem(
-                                song = song,
-                                index = index,
-                                isCurrent = song.id == currentSongId,
-                                isPlaying = isPlaying,
-                                onClick = { onTrackClick(song, index) },
-                                onShowMenu = { onTrackMenuClick(song) },
-                                onArtistClick = onArtistClick,
-                            )
+                            trackContainer(song) {
+                                SongListItem(
+                                    song = song,
+                                    index = index,
+                                    isCurrent = song.id == currentSongId,
+                                    isPlaying = isPlaying,
+                                    onClick = { onTrackClick(song, index) },
+                                    onShowMenu = { onTrackMenuClick(song) },
+                                    onArtistClick = onArtistClick,
+                                )
+                            }
                         }
 
                         if (otherVersions.isNotEmpty()) {
@@ -238,15 +241,17 @@ fun AlbumContent(
 
                 itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                     Box(itemModifier) {
-                        SongListItem(
-                            song = song,
-                            index = index,
-                            isCurrent = song.id == currentSongId,
-                            isPlaying = isPlaying,
-                            onClick = { onTrackClick(song, index) },
-                            onShowMenu = { onTrackMenuClick(song) },
-                            onArtistClick = onArtistClick,
-                        )
+                        trackContainer(song) {
+                            SongListItem(
+                                song = song,
+                                index = index,
+                                isCurrent = song.id == currentSongId,
+                                isPlaying = isPlaying,
+                                onClick = { onTrackClick(song, index) },
+                                onShowMenu = { onTrackMenuClick(song) },
+                                onArtistClick = onArtistClick,
+                            )
+                        }
                     }
                 }
 

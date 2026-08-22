@@ -84,10 +84,14 @@ fun AccountPanel(
     Box(
         modifier =
             Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+                .fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+        )
         Surface(
             modifier =
                 Modifier
@@ -123,6 +127,7 @@ fun AccountPanel(
 
                 Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
+                    horizontalPadding = 0.dp,
                     items =
                         listOf(
                             Material3SettingsItem(
@@ -189,6 +194,7 @@ fun AccountPanel(
 
                 Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
+                    horizontalPadding = 0.dp,
                     items =
                         buildList {
                             add(
@@ -273,6 +279,7 @@ fun AccountPanel(
 
                 Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
+                    horizontalPadding = 0.dp,
                     items =
                         buildList {
                             add(

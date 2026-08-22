@@ -287,7 +287,7 @@ fun AlbumScreen(
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },
-                            onBackClick = onBackClick,
+                            onBackClick = onBackClick.takeIf { isWideLayout },
                             currentSongId = currentSong?.id,
                             isPlaying = isPlaying,
                             description = albumPage?.description,
@@ -299,6 +299,14 @@ fun AlbumScreen(
                                         top = paddingValues.calculateTopPadding() + 16.dp,
                                         bottom = 16.dp,
                                     ),
+                            trackContainer = { song, content ->
+                                SwipeGestureHandler(
+                                    onSwipeLeft = { playerConnection?.addToQueue(song) },
+                                    onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                                    enabled = Settings.shared.swipeToSong,
+                                    content = content,
+                                )
+                            },
                         )
                     }
                 }
