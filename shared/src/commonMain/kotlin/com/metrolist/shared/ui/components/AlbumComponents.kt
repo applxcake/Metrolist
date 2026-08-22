@@ -114,7 +114,8 @@ private fun AlbumHeaderCompact(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -122,6 +123,9 @@ private fun AlbumHeaderCompact(
             text = album.artists.joinToString(", ") { it.name },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier.clickable {
@@ -146,6 +150,9 @@ private fun AlbumHeaderCompact(
             text = metadata,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -189,7 +196,8 @@ private fun AlbumHeaderWide(
             text = album.title,
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
-            maxLines = 3,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -197,6 +205,9 @@ private fun AlbumHeaderWide(
             text = album.artists.joinToString(", ") { it.name },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier.clickable {
                     album.artists
@@ -220,6 +231,9 @@ private fun AlbumHeaderWide(
             text = metadata,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -305,7 +319,8 @@ fun OtherVersionItem(
             text = album.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
@@ -314,6 +329,9 @@ fun OtherVersionItem(
             text = album.year ?: "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
     }

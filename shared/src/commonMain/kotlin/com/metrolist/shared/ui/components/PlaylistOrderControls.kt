@@ -80,6 +80,7 @@ fun PlaylistOrderControls(
                         checked = sortMenuExpanded,
                         onCheckedChange = { sortMenuExpanded = it },
                         enabled = !reorderMode,
+                        shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                     ) {
                         val rotation by animateFloatAsState(
                             targetValue = if (sortMenuExpanded) 180f else 0f,
@@ -102,7 +103,12 @@ fun PlaylistOrderControls(
             ) {
                 PlaylistSongSort.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(text.sortLabels.getValue(option)) },
+                        text = {                         Text(
+                            text = text.sortLabels.getValue(option),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        ) },
                         onClick = {
                             onSortChange(option)
                             sortMenuExpanded = false
@@ -115,6 +121,7 @@ fun PlaylistOrderControls(
                             if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     enabled = !reorderMode,
