@@ -386,7 +386,7 @@ private fun AutoPlaylistItem(
 
     AnimatedContent(
         targetState = isGridView,
-        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library auto playlist layout",
     ) { grid ->
         val artworkModifier =
@@ -485,7 +485,7 @@ private fun LibraryItem(
 
     AnimatedContent(
         targetState = isGridView,
-        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library item layout",
     ) { grid ->
         val artworkModifier =
