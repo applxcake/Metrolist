@@ -80,6 +80,8 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SearchFilter
@@ -138,6 +140,7 @@ fun PlaylistScreen(
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
+    val hapticManager = rememberHapticManager()
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
@@ -345,6 +348,11 @@ fun PlaylistScreen(
                 isPlaying = isPlaying,
                 suggestions = suggestions,
                 onArtistClick = onArtistClick,
+                onReorder = viewModel::moveSong,
+                onReorderDragStarted = {
+                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                },
+                onReorderFinished = viewModel::commitPendingReorder,
                 header = {
                     DetailArtGallery(
                         items =

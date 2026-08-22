@@ -48,6 +48,7 @@ kotlin {
                 api(libs.material3)
                 api(libs.material3.adaptive)
                 api(libs.components.resources)
+                implementation(libs.compose.reorderable)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.websockets)

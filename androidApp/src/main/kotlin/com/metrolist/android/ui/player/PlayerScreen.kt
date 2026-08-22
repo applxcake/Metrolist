@@ -145,6 +145,7 @@ import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.SleepTimerDialog
+import com.metrolist.android.ui.components.ThumbnailCornerRadius
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet
@@ -1558,7 +1559,7 @@ private fun TabletPlayerContent(
                                     MusicVideoSurface(
                                         player = videoPlayer,
                                         modifier = Modifier.size(artworkSize),
-                                        cornerRadius = 28.dp,
+                                        cornerRadius = ThumbnailCornerRadius,
                                         onFullscreenClick = viewModel::toggleFullscreen,
                                         onPiPClick = {
                                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -1581,7 +1582,7 @@ private fun TabletPlayerContent(
                                         modifier =
                                             Modifier
                                                 .size(artworkSize)
-                                                .clip(RoundedCornerShape(28.dp))
+                                                .clip(RoundedCornerShape(ThumbnailCornerRadius))
                                                 .artworkSwipe(
                                                     enabled = artworkSwipeEnabled,
                                                     sensitivity = artworkSwipeSensitivity,
@@ -1884,7 +1885,7 @@ private fun LandscapePlayerContent(
                             MusicVideoSurface(
                                 player = videoPlayer,
                                 modifier = Modifier.requiredSize(artworkSize),
-                                cornerRadius = 28.dp,
+                                cornerRadius = ThumbnailCornerRadius,
                                 onFullscreenClick = viewModel::toggleFullscreen,
                                 onPiPClick = {
                                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -1907,7 +1908,7 @@ private fun LandscapePlayerContent(
                                 modifier =
                                     Modifier
                                         .requiredSize(artworkSize)
-                                        .clip(RoundedCornerShape(28.dp))
+                                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
                                         .artworkSwipe(
                                             enabled = artworkSwipeEnabled,
                                             sensitivity = artworkSwipeSensitivity,

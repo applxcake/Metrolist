@@ -216,6 +216,7 @@ fun QueueScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val lazyListState = rememberLazyListState()
+    val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedIndices.isNotEmpty()
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = state.tracks + state.suggestedTracks
@@ -329,7 +330,12 @@ fun QueueScreen(
                                     state = reorderableState,
                                     key = track.uniqueKey,
                                 ) {
-                                    val dragModifier = Modifier.draggableHandle()
+                                    val dragModifier =
+                                        Modifier.longPressDraggableHandle(
+                                            onDragStarted = {
+                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                            },
+                                        )
                                     TrackItem(
                                         track = track,
                                         trackIndex = queueIndex,

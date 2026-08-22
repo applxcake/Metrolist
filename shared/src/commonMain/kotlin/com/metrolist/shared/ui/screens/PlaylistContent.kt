@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,15 +25,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 data class PlaylistContentText(
     val play: String,
@@ -63,9 +73,33 @@ fun PlaylistContent(
     orderControls: @Composable (() -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
     reorderMode: Boolean = false,
+    onReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderDragStarted: () -> Unit = {},
+    onReorderFinished: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
+        val songIndexByKey =
+            songs.withIndex().associate { (index, song) ->
+                playlistSongKey(song, index) to index
+            }
+        val reorderableState =
+            rememberReorderableLazyListState(listState) { from, to ->
+                val fromIndex = songIndexByKey[from.key]
+                val toIndex = songIndexByKey[to.key]
+                if (fromIndex != null && toIndex != null) {
+                    onReorder(fromIndex, toIndex)
+                }
+            }
+        var dragWasActive by remember { mutableStateOf(false) }
+        LaunchedEffect(reorderableState.isAnyItemDragging) {
+            if (reorderableState.isAnyItemDragging) {
+                dragWasActive = true
+            } else if (dragWasActive) {
+                dragWasActive = false
+                onReorderFinished()
+            }
+        }
 
         if (isWide) {
             // Desktop Wide Layout: Centered 1400dp content
@@ -129,28 +163,19 @@ fun PlaylistContent(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(bottom = 32.dp),
                         ) {
-                            itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
-                                SongListItem(
+                            itemsIndexed(songs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                                PlaylistSongItem(
                                     song = song,
                                     index = index,
-                                    isCurrent = song.id == currentSongId,
+                                    key = playlistSongKey(song, index),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    currentSongId = currentSongId,
                                     isPlaying = isPlaying,
                                     onClick = { onTrackClick(song, index) },
                                     onShowMenu = { onTrackMenuClick(song) },
                                     onArtistClick = onArtistClick,
-                                    leadingContent =
-                                        if (reorderMode) {
-                                            {
-                                                Icon(
-                                                    imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
+                                    reorderableState = reorderableState.takeIf { reorderMode },
+                                    onReorderDragStarted = onReorderDragStarted,
                                 )
                             }
 
@@ -238,31 +263,20 @@ fun PlaylistContent(
                     }
                 }
 
-                itemsIndexed(songs, key = { index, song -> "playlist_song_${song.id}_$index" }) { index, song ->
-                    Box(itemModifier) {
-                        SongListItem(
-                            song = song,
-                            index = index,
-                            isCurrent = song.id == currentSongId,
-                            isPlaying = isPlaying,
-                            onClick = { onTrackClick(song, index) },
-                            onShowMenu = { onTrackMenuClick(song) },
-                            onArtistClick = onArtistClick,
-                            leadingContent =
-                                if (reorderMode) {
-                                    {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                        )
-                    }
+                itemsIndexed(songs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                    PlaylistSongItem(
+                        song = song,
+                        index = index,
+                        key = playlistSongKey(song, index),
+                        modifier = itemModifier,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        onClick = { onTrackClick(song, index) },
+                        onShowMenu = { onTrackMenuClick(song) },
+                        onArtistClick = onArtistClick,
+                        reorderableState = reorderableState.takeIf { reorderMode },
+                        onReorderDragStarted = onReorderDragStarted,
+                    )
                 }
 
                 if (suggestions.isNotEmpty()) {
@@ -299,3 +313,63 @@ fun PlaylistContent(
         }
     }
 }
+
+@Composable
+private fun LazyItemScope.PlaylistSongItem(
+    song: SongItem,
+    index: Int,
+    key: String,
+    modifier: Modifier,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onShowMenu: () -> Unit,
+    onArtistClick: (String) -> Unit,
+    reorderableState: ReorderableLazyListState?,
+    onReorderDragStarted: () -> Unit,
+) {
+    if (reorderableState == null) {
+        SongListItem(
+            song = song,
+            index = index,
+            isCurrent = song.id == currentSongId,
+            isPlaying = isPlaying,
+            onClick = onClick,
+            onShowMenu = onShowMenu,
+            onArtistClick = onArtistClick,
+        )
+    } else {
+        ReorderableItem(
+            state = reorderableState,
+            key = key,
+        ) {
+            val dragHandleModifier =
+                Modifier.longPressDraggableHandle(
+                    onDragStarted = { _ -> onReorderDragStarted() },
+                )
+            SongListItem(
+                song = song,
+                index = index,
+                isCurrent = song.id == currentSongId,
+                isPlaying = isPlaying,
+                onClick = onClick,
+                onShowMenu = onShowMenu,
+                onArtistClick = onArtistClick,
+                modifier = modifier,
+                leadingContent = {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.DragIndicator,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                    )
+                },
+            )
+        }
+    }
+}
+
+private fun playlistSongKey(
+    song: SongItem,
+    index: Int,
+): String = "playlist_song:${song.playlistOccurrenceKey(index)}"
