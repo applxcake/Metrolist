@@ -1,7 +1,5 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -67,38 +65,26 @@ actual class AudioRenderer actual constructor(
     }
 
     private var volumeBuffer = ByteArray(0)
-    private var volumeShortsIn = ShortArray(0)
-    private var volumeShortsOut = ShortArray(0)
 
     private fun applyVolume(
         data: ByteArray,
         volume: Float,
     ): ByteArray {
-        val sampleCount = data.size / 2
         if (volumeBuffer.size != data.size) {
             volumeBuffer = ByteArray(data.size)
-            volumeShortsIn = ShortArray(sampleCount)
-            volumeShortsOut = ShortArray(sampleCount)
-        }
-        val shortsIn = volumeShortsIn
-        val shortsOut = volumeShortsOut
-
-        ByteBuffer
-            .wrap(data)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .asShortBuffer()
-            .get(shortsIn, 0, sampleCount)
-        for (i in 0 until sampleCount) {
-            val sample = shortsIn[i]
-            val scaled = (sample * volume).toInt()
-            shortsOut[i] = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         val result = volumeBuffer
-        ByteBuffer
-            .wrap(result)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .asShortBuffer()
-            .put(shortsOut, 0, sampleCount)
+        var byteIdx = 0
+        val len = data.size - 1
+        while (byteIdx < len) {
+            val low = data[byteIdx].toInt() and 0xFF
+            val high = data[byteIdx + 1].toInt()
+            val sample = (high shl 8) or low
+            val scaled = (sample * volume).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            result[byteIdx] = (scaled and 0xFF).toByte()
+            result[byteIdx + 1] = ((scaled shr 8) and 0xFF).toByte()
+            byteIdx += 2
+        }
         return result
     }
 

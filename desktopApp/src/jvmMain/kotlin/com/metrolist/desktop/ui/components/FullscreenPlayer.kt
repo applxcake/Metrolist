@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -444,27 +445,36 @@ private fun AnimatedGradientBackground(
     val colors = remember(seedColor) { getGradientColors(seedColor) }
     if (colors.isNotEmpty()) {
         val transition = rememberInfiniteTransition(label = "animatedGradient")
-        val phase by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
-                    AnimationRepeatMode.Reverse,
-                ),
-            label = "phase",
-        )
+        val phase =
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
+                        AnimationRepeatMode.Reverse,
+                    ),
+                label = "phase",
+            )
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colorStops =
-                        arrayOf(
-                            0.0f to colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + phase * 0.5f),
-                            0.5f to colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + phase * 0.3f),
-                            1.0f to colors.getOrElse(2) { Color.Black },
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val p = phase.value
+                    val c0 = colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + p * 0.5f)
+                    val c1 = colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + p * 0.3f)
+                    val c2 = colors.getOrElse(2) { Color.Black }
+                    drawRect(
+                        Brush.verticalGradient(
+                            colorStops =
+                                arrayOf(
+                                    0.0f to c0,
+                                    0.5f to c1,
+                                    1.0f to c2,
+                                ),
                         ),
-                ),
-            ),
+                    )
+                },
         ) {
             content()
         }
