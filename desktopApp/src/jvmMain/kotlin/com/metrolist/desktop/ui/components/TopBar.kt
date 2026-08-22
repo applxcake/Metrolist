@@ -31,16 +31,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +76,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,6 +131,8 @@ import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
+
+val LocalCaptionBarInsets = staticCompositionLocalOf { WindowInsets(0) }
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -204,6 +211,7 @@ fun WindowScope.CustomTitleBar(
                     .fillMaxWidth()
                     .height(48.dp)
                     .background(colorScheme.surfaceContainer)
+                    .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Right))
                     .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -386,6 +394,7 @@ fun WindowScope.TopBarWithPlayer(
                     .fillMaxWidth()
                     .height(48.dp)
                     .background(bgColor)
+                    .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Right))
                     .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

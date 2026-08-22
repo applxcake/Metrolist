@@ -13,6 +13,13 @@ import androidx.compose.ui.window.WindowState
 import com.kdroid.composetray.tray.api.Tray
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.EventQueue
+import java.awt.Window
 
 /**
  * Modern system tray manager using ComposeNativeTray
@@ -20,8 +27,11 @@ import com.metrolist.desktop.state.UiState
  */
 object ComposeTrayManager {
     private var windowState: WindowState? = null
+    private var mainWindow: Window? = null
     private var onQuit: (() -> Unit)? = null
     private var isWindowVisible = mutableStateOf(true)
+    private val trayEnabled = mutableStateOf(true)
+    private var trayDisposed = CompletableDeferred(Unit)
 
     // Theme colors from Compose
     private var isDarkTheme: Boolean = false
@@ -34,10 +44,14 @@ object ComposeTrayManager {
 
     fun initialize(
         mainWindowState: WindowState,
+        mainWindow: Window,
         onQuit: () -> Unit,
     ) {
         windowState = mainWindowState
+        this.mainWindow = mainWindow
         this.onQuit = onQuit
+        trayDisposed = CompletableDeferred()
+        trayEnabled.value = true
     }
 
     fun setThemeColors(
@@ -70,11 +84,22 @@ object ComposeTrayManager {
     }
 
     fun showWindow() {
-        windowState?.let { state ->
-            state.isMinimized = false
-            state.placement = WindowPlacement.Floating
-            isWindowVisible.value = true
+        EventQueue.invokeLater {
+            windowState?.let { state ->
+                state.isMinimized = false
+                if (state.placement == WindowPlacement.Fullscreen) state.placement = WindowPlacement.Floating
+                isWindowVisible.value = true
+            }
+            mainWindow?.let { window ->
+                window.isVisible = true
+                window.toFront()
+                window.requestFocus()
+            }
         }
+    }
+
+    fun setWindowVisible(visible: Boolean) {
+        isWindowVisible.value = visible
     }
 
     @Composable
@@ -108,6 +133,7 @@ object ComposeTrayManager {
 
     @Composable
     fun ApplicationScope.TrayIcon() {
+        if (!trayEnabled.value) return
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
 
@@ -194,10 +220,17 @@ object ComposeTrayManager {
                 }
             },
         )
+        DisposableEffect(Unit) {
+            onDispose { trayDisposed.complete(Unit) }
+        }
     }
 
-    fun cleanup() {
+    suspend fun cleanup() {
+        withContext(Dispatchers.Main) { trayEnabled.value = false }
+        withTimeoutOrNull(1000) { trayDisposed.await() }
+        delay(50)
         windowState = null
+        mainWindow = null
         onQuit = null
     }
 }

@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +89,7 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
+import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
 import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
@@ -105,6 +107,7 @@ import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
+import com.metrolist.desktop.utils.DesktopSingleInstance
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MemoryMonitor
@@ -503,6 +506,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
         } finally {
+            DesktopSingleInstance.release()
             EventQueue.invokeLater(onComplete)
         }
     }
@@ -512,20 +516,16 @@ private fun installGracefulShutdownSignals() {
     val handler =
         SignalHandler { signal ->
             AppLogger.info("Main", "Received ${signal.name} signal, shutting down")
-            if (isShuttingDown.compareAndSet(false, true)) {
-                Thread({
-                    runCatching {
-                        shutdownApp { exitProcess(0) }
-                    }
-                    // Guarantee termination even if the shutdown path stalls.
-                    Thread.sleep(2000)
-                    exitProcess(0)
-                }, "GracefulShutdown").apply {
-                    priority = Thread.MAX_PRIORITY
-                    start()
+            Thread({
+                runCatching {
+                    shutdownApp { exitProcess(0) }
                 }
-            } else {
+                // Guarantee termination even if the shutdown path stalls.
+                Thread.sleep(2000)
                 exitProcess(0)
+            }, "GracefulShutdown").apply {
+                priority = Thread.MAX_PRIORITY
+                start()
             }
         }
     runCatching { Signal.handle(Signal("TERM"), handler) }
@@ -533,7 +533,11 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
-    if (!startupRuntimeAvailable()) return
+    if (!DesktopSingleInstance.acquire()) return
+    if (!startupRuntimeAvailable()) {
+        DesktopSingleInstance.release()
+        return
+    }
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
@@ -704,6 +708,7 @@ fun main() {
             """.trimMargin(),
         )
         System.err.println("Exiting.")
+        DesktopSingleInstance.release()
         return
     }
 
@@ -875,9 +880,11 @@ fun main() {
 
                         override fun windowIconified(e: WindowEvent?) {
                             preMinimizePlacement = windowState.placement
+                            ComposeTrayManager.setWindowVisible(false)
                         }
 
                         override fun windowDeiconified(e: WindowEvent?) {
+                            ComposeTrayManager.setWindowVisible(true)
                             preMinimizePlacement?.let { targetPlacement ->
                                 SwingUtilities.invokeLater {
                                     windowState.placement = targetPlacement
@@ -966,9 +973,10 @@ fun main() {
             }
 
             LaunchedEffect(window) {
-                ComposeTrayManager.initialize(windowState) {
+                ComposeTrayManager.initialize(windowState, window) {
                     shutdownApp { exitProcess(0) }
                 }
+                DesktopSingleInstance.setRestoreHandler(ComposeTrayManager::showWindow)
             }
 
             LaunchedEffect(UiState.restartRequested) {
@@ -1001,14 +1009,16 @@ fun main() {
                 lastNormalPlacement = lastNormalPlacement.value,
                 darkTheme = areWeInDarkMode.value,
                 state = windowState,
-            ) { windowInset, contentInset, onMaximized, toggleFullscreen ->
-                WaylandDensityProvider {
-                    App(
-                        onMaximized = { onMaximized() },
-                        toggleWindowFullscreen = toggleFullscreen,
-                        checkDarkMode = { areWeInDarkMode.value = it },
-                        isLinux = isLinux,
-                    )
+            ) { _, contentInset, onMaximized, toggleFullscreen ->
+                CompositionLocalProvider(LocalCaptionBarInsets provides contentInset) {
+                    WaylandDensityProvider {
+                        App(
+                            onMaximized = { onMaximized() },
+                            toggleWindowFullscreen = toggleFullscreen,
+                            checkDarkMode = { areWeInDarkMode.value = it },
+                            isLinux = isLinux,
+                        )
+                    }
                 }
             }
 
