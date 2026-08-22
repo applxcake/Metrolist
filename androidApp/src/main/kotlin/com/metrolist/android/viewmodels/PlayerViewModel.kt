@@ -881,20 +881,16 @@ class PlayerViewModel(
         if (currentSong.id != songId) return
         val rawLyrics = _uiState.value.rawLyrics ?: return
         val lyricsDoc = com.metrolist.shared.api.lyrics.LyricsUtils.parseMlxDocument(rawLyrics) ?: return
-        val isVideoContext =
-            currentSong.isVideoSong ||
-                _uiState.value.isVideoModeActive ||
-                _uiState.value.mvPositionMap != null ||
-                _uiState.value.mvVideoId != null
+        val isVideoContext = _uiState.value.isVideoModeActive
 
         Timber.d(
             "[LyricsRetimer] Android retimeLyricsIfVideoModeActive: songId=$songId, isVideoContext=$isVideoContext, " +
-                "isVideoModeActive=${_uiState.value.isVideoModeActive}, isVideoSong=${currentSong.isVideoSong}, " +
-                "hasPositionMap=${_uiState.value.mvPositionMap != null}, mvVideoId=${_uiState.value.mvVideoId}, alreadyRetimed=${_uiState.value.mvLyricsRetimed}",
+                "isVideoModeActive=${_uiState.value.isVideoModeActive}, " +
+                "alreadyRetimed=${_uiState.value.mvLyricsRetimed}",
         )
 
         if (!isVideoContext) {
-            if (_uiState.value.mvLyricsRetimed) {
+            if (_uiState.value.mvLyricsRetimed && !currentSong.isVideoSong) {
                 Timber.d("[LyricsRetimer] Android: restoring original studio lyrics timing for $songId")
                 retimeLyricsJob?.cancel()
                 retimeLyricsJob = viewModelScope.launch {

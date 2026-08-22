@@ -347,8 +347,8 @@ object MusicVideoLyricsRetimer {
 
         for (i in matches.indices) {
             val d = rawDeltas[i]
-            val start = (i - 2).coerceAtLeast(0)
-            val end = (i + 2).coerceAtMost(matches.size - 1)
+            val start = (i - 3).coerceAtLeast(0)
+            val end = (i + 3).coerceAtMost(matches.size - 1)
             val localMed = median(rawDeltas.subList(start, end + 1))
 
             if (abs(d - localMed) <= OUTLIER_TOLERANCE_MS || abs(d - globalMedian) <= OUTLIER_TOLERANCE_MS) {
@@ -358,6 +358,12 @@ object MusicVideoLyricsRetimer {
         }
 
         if (cleanPairs.isEmpty()) return emptyList()
+
+        val smoothedDeltas = cleanDeltas.indices.map { i ->
+            val start = (i - 3).coerceAtLeast(0)
+            val end = (i + 3).coerceAtMost(cleanDeltas.size - 1)
+            median(cleanDeltas.subList(start, end + 1))
+        }
 
         data class RawBlock(
             val pairs: MutableList<MatchedPair> = mutableListOf(),
@@ -369,13 +375,15 @@ object MusicVideoLyricsRetimer {
         rawBlocks.last().deltas.add(cleanDeltas[0])
 
         for (k in 1 until cleanPairs.size) {
-            val currentDelta = cleanDeltas[k]
+            val currentSmoothed = smoothedDeltas[k]
             val lastBlockMedian = median(rawBlocks.last().deltas)
-            if (abs(currentDelta - lastBlockMedian) > BLOCK_SPLIT_THRESHOLD_MS) {
+            if (abs(currentSmoothed - lastBlockMedian) > BLOCK_SPLIT_THRESHOLD_MS &&
+                abs(cleanDeltas[k] - lastBlockMedian) > BLOCK_SPLIT_THRESHOLD_MS
+            ) {
                 rawBlocks.add(RawBlock())
             }
             rawBlocks.last().pairs.add(cleanPairs[k])
-            rawBlocks.last().deltas.add(currentDelta)
+            rawBlocks.last().deltas.add(cleanDeltas[k])
         }
 
         val consolidated = mutableListOf<RawBlock>()
@@ -558,9 +566,9 @@ object MusicVideoLyricsRetimer {
         return if (sorted.size % 2 == 0) (sorted[mid - 1] + sorted[mid]) / 2L else sorted[mid]
     }
 
-    private const val BLOCK_SPLIT_THRESHOLD_MS = 1500L
-    private const val OUTLIER_TOLERANCE_MS = 2500L
-    private const val MIN_BLOCK_MATCHES = 3
+    private const val BLOCK_SPLIT_THRESHOLD_MS = 3000L
+    private const val OUTLIER_TOLERANCE_MS = 4000L
+    private const val MIN_BLOCK_MATCHES = 6
     private const val MATCH_SIMILARITY_THRESHOLD = 0.75
     private const val DUP_TOKEN_WINDOW_MS = 300L
 

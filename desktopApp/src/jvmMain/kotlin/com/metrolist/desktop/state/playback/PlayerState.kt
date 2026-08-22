@@ -236,7 +236,11 @@ object PlayerState {
         UiState.showVideoViewer = false
         UiState.showVideoFullscreen = false
         stopVideo()
-        LyricsState.restoreOriginalLyricsIfRetimed()
+        val currentPlayingVideoId = player.currentPlaybackResource.value?.videoId
+        val song = currentTrack
+        if (currentPlayingVideoId != null && song != null && currentPlayingVideoId == song.id && !song.isVideoSong) {
+            LyricsState.restoreOriginalLyricsIfRetimed()
+        }
     }
 
     private fun stopVideo() {
@@ -1759,7 +1763,9 @@ object PlayerState {
                     withContext(Dispatchers.Main) {
                         mvVideoId = resolved.videoId
                         mvPositionMap = resolved.positionMap
-                        LyricsState.retimeCurrentLyricsIfPossible()
+                        if (UiState.showVideoViewer || isVideoActive) {
+                            LyricsState.retimeCurrentLyricsIfPossible()
+                        }
                     }
                     resource =
                         runCatching {
@@ -1788,8 +1794,8 @@ object PlayerState {
                     }
                     withContext(Dispatchers.Main) {
                         isVideoAvailable = true
-                        LyricsState.retimeCurrentLyricsIfPossible()
-                        if (UiState.showVideoViewer) {
+                        if (UiState.showVideoViewer || isVideoActive) {
+                            LyricsState.retimeCurrentLyricsIfPossible()
                             startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
                         }
                     }

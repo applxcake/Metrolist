@@ -135,20 +135,15 @@ object LyricsState {
                     currentLyricsOffsetMs = offsetMs
                     mvLyricsRetimed = false
 
-                    // MV lyrics retiming: align rich lyrics to the video timeline when playing a video song or in video mode.
+                    // MV lyrics retiming: only retime when video player is actively enabled/open
                     val isVideoContext =
-                        song.isVideoSong ||
-                            PlayerState.isVideoAvailable ||
-                            PlayerState.isVideoActive ||
-                            UiState.showVideoViewer ||
-                            PlayerState.mvPositionMap != null ||
-                            PlayerState.mvVideoId != null
+                        PlayerState.isVideoActive ||
+                            UiState.showVideoViewer
 
                     println(
                         "[LyricsRetimer] fetchLyrics loaded lyrics for '${song.title}' (${song.id}): " +
-                            "isVideoContext=$isVideoContext (isVideoSong=${song.isVideoSong}, isVideoAvailable=${PlayerState.isVideoAvailable}, " +
-                            "isVideoActive=${PlayerState.isVideoActive}, showVideoViewer=${UiState.showVideoViewer}, " +
-                            "hasPositionMap=${PlayerState.mvPositionMap != null}, mvVideoId=${PlayerState.mvVideoId}), hasMlxDoc=${document != null}",
+                            "isVideoContext=$isVideoContext (isVideoActive=${PlayerState.isVideoActive}, " +
+                            "showVideoViewer=${UiState.showVideoViewer}), hasMlxDoc=${document != null}",
                     )
 
                     if (isVideoContext && document != null) {
@@ -315,6 +310,10 @@ object LyricsState {
         }
         val rawLyricsText = currentLyrics ?: run {
             println("[LyricsRetimer] retimeCurrentLyricsIfPossible: currentLyrics is null for '${song.title}' (${song.id})")
+            return
+        }
+        if (!PlayerState.isVideoActive && !UiState.showVideoViewer) {
+            println("[LyricsRetimer] retimeCurrentLyricsIfPossible: video viewer is not active, skipping retiming for '${song.title}' (${song.id})")
             return
         }
         if (mvLyricsRetimed) {
