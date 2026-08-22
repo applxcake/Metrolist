@@ -77,20 +77,24 @@ class PlaybackEventLogTest {
         val redacted =
             PlaybackUrlRedaction.redact(
                 "https://rr1---sn-abc.googlevideo.com/videoplayback" +
-                    "?id=video&itag=251&pot=SECRETTOKEN&n=sigvalue&ns=namespace&spc=playbackcontext&ip=192.0.2.1",
+                    "?id=video&itag=251&pot=SECRETTOKEN&n=sigvalue&ns=namespace&spc=playbackcontext" +
+                    "&ip=192.0.2.1&bui=visitorbinding&futureCredential=secret",
             )
         assertContains(redacted, "itag=251")
-        assertContains(redacted, "id=video")
+        assertContains(redacted, "id=<redacted:5chars>")
         assertContains(redacted, "pot=<redacted:11chars>")
         assertContains(redacted, "n=<redacted:8chars>")
         assertContains(redacted, "ns=<redacted:9chars>")
         assertContains(redacted, "spc=<redacted:15chars>")
         assertContains(redacted, "ip=<redacted:9chars>")
+        assertContains(redacted, "bui=<redacted:14chars>")
+        assertContains(redacted, "futureCredential=<redacted:6chars>")
         assertFalse(redacted.contains("SECRETTOKEN"))
         assertFalse(redacted.contains("sigvalue"))
         assertFalse(redacted.contains("namespace"))
         assertFalse(redacted.contains("playbackcontext"))
         assertFalse(redacted.contains("192.0.2.1"))
+        assertFalse(redacted.contains("visitorbinding"))
     }
 
     @Test
@@ -119,6 +123,22 @@ class PlaybackEventLogTest {
         assertContains(exported, "exceptionChain=")
         assertContains(exported, "exceptionTypes=")
         assertFalse(exported.contains("  transport=SABR sampleRate=48000"))
+        assertFalse(exported.contains("cdn refused"))
+    }
+
+    @Test
+    fun exportExcludesRawThrowableMessagesAndSuppressedMessages() {
+        val secret = "private-title-and-token"
+        val error = IllegalStateException("https://example.test/media?pot=$secret")
+        error.addSuppressed(IllegalArgumentException(secret))
+
+        PlaybackEventLog.error(PlaybackEventKind.PLAYER, "Playback failed.", error = error)
+
+        val exported = PlaybackEventLog.exportText()
+        assertContains(exported, "IllegalStateException")
+        assertContains(exported, "IllegalArgumentException")
+        assertFalse(exported.contains(secret))
+        assertFalse(exported.contains("https://example.test"))
     }
 
     @Test
@@ -172,6 +192,29 @@ class PlaybackEventLogTest {
         assertContains(details.getValue("streamAttempts"), "WEB")
         assertEquals("true", details["authenticatedWatchPage"])
         assertEquals("rr1---sn-abc.googlevideo.com", details["urlHost"])
+    }
+
+    @Test
+    fun resourceDetailsExcludeOriginAndRefererTargets() {
+        val secret = "private-account-path"
+        val details =
+            PlaybackResource(
+                videoId = "abc123",
+                url = "https://media.example.test/videoplayback?itag=251",
+                headers =
+                    mapOf(
+                        "Origin" to "https://music.example.test/$secret?token=value",
+                        "Referer" to "https://music.example.test/$secret",
+                    ),
+                loudnessDb = null,
+                expiresAt = null,
+            ).toPlaybackLogDetails()
+
+        assertEquals("true", details["originPresent"])
+        assertEquals("music.example.test", details["originHost"])
+        assertEquals("true", details["refererPresent"])
+        assertEquals("music.example.test", details["refererHost"])
+        assertFalse(details.values.any { it.contains(secret) })
     }
 
     @Test

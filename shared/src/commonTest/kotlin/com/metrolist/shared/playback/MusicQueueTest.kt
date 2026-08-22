@@ -8,6 +8,20 @@ import kotlin.test.assertTrue
 
 class MusicQueueTest {
     @Test
+    fun replaceCurrentUpdatesDisplayedAndCanonicalQueues() {
+        val queue = MusicQueue()
+        val first = song("first")
+        val second = song("second")
+        val replacement = song("replacement")
+        queue.setQueue(listOf(first, second), startIndex = 1)
+
+        assertEquals(second, queue.replaceCurrent(replacement))
+
+        assertEquals(replacement, queue.currentSong())
+        assertEquals(listOf(first, replacement), queue.snapshot().originalItems)
+    }
+
+    @Test
     fun duplicatesArePreservedUnlessPreventionIsRequested() {
         val queue = MusicQueue()
         val song = song("same")

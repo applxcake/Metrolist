@@ -252,9 +252,7 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
         put(
             "exceptionChain",
             chain.joinToString(" -> ") { current ->
-                val name = current::class.simpleName ?: current::class.qualifiedName ?: "Throwable"
-                val message = current.message?.takeIf { it.isNotBlank() }
-                if (message == null) name else "$name: $message"
+                current::class.simpleName ?: current::class.qualifiedName ?: "Throwable"
             },
         )
         put(
@@ -265,16 +263,17 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
         )
         val stack =
             error
-                .stackTraceToString()
-                .lineSequence()
+                .stackTrace
+                .asSequence()
                 .take(MAX_STACK_LINES)
+                .map { "at $it" }
                 .joinToString("\n")
         if (stack.isNotBlank()) put("exceptionStack", stack)
         if (error.suppressedExceptions.isNotEmpty()) {
             put(
                 "suppressed",
                 error.suppressedExceptions.joinToString(" | ") { current ->
-                    "${current::class.simpleName ?: "Throwable"}: ${current.message ?: "no message"}"
+                    current::class.simpleName ?: current::class.qualifiedName ?: "Throwable"
                 },
             )
         }
@@ -338,8 +337,14 @@ fun PlaybackResource.toPlaybackLogDetails(): Map<String, String> =
         if (headerNames.isNotEmpty()) put("headerKeys", headerNames.joinToString(","))
         headers["User-Agent"]?.let { put("userAgent", it) }
         headers["Range"]?.let { put("range", it) }
-        headers["Origin"]?.let { put("origin", it) }
-        headers["Referer"]?.let { put("referer", it) }
+        headers["Origin"]?.let { origin ->
+            put("originPresent", "true")
+            PlaybackUrlRedaction.host(origin)?.let { put("originHost", it) }
+        }
+        headers["Referer"]?.let { referer ->
+            put("refererPresent", "true")
+            PlaybackUrlRedaction.host(referer)?.let { put("refererHost", it) }
+        }
         sabrBootstrap?.let { putAll(it.toPlaybackLogDetails()) }
         videoItag?.let { put("videoItag", it.toString()) }
         videoWidth?.let { put("videoWidth", it.toString()) }

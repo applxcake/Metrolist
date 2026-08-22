@@ -1,10 +1,16 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import java.io.InputStream
+import java.io.InterruptedIOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -39,6 +45,45 @@ class AudioPlayerTest {
         assertFalse(player.isPrepared)
         assertFalse(player.workersActive)
         assertNotNull(player.prepareFailure)
+    }
+
+    @Test
+    fun closeCancelsInputThatIsStillPreparing() {
+        val input = BlockingInputStream()
+        val player = AudioPlayer()
+        var prepared = true
+        val preparation =
+            thread(isDaemon = true) {
+                prepared = player.prepareStream(input, maximumSize = 1_024, startPaused = false)
+            }
+
+        assertTrue(input.readStarted.await(30, TimeUnit.SECONDS), "FFmpeg did not begin reading the test input")
+        player.close()
+        preparation.join(5_000)
+
+        assertFalse(preparation.isAlive, "Audio preparation remained blocked after close")
+        assertFalse(prepared)
+        assertFalse(player.isPrepared)
+    }
+
+    @Test
+    fun pendingSeekPositionBecomesMasterClockImmediately() {
+        val bytes = silentWav(sampleRate = 8_000, samples = 8_000)
+        val input = BlockingSeekInputStream(bytes)
+        val player = AudioPlayer()
+        try {
+            assumeAudioOutputAvailable()
+            assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
+
+            input.blockSeeks = true
+            player.seekTo(500L)
+            assertTrue(input.seekStarted.await(5, TimeUnit.SECONDS), "FFmpeg did not begin the seek")
+
+            assertEquals(500L, player.getCurrentPosition())
+        } finally {
+            input.allowSeek.countDown()
+            player.close()
+        }
     }
 
     private fun silentWav(
@@ -82,5 +127,90 @@ class AudioPlayerTest {
         putAscii(36, "data")
         putInt(40, dataSize)
         return bytes
+    }
+
+    private class BlockingInputStream : InputStream() {
+        val readStarted = CountDownLatch(1)
+        private val closed = CountDownLatch(1)
+
+        override fun read(): Int {
+            val byte = ByteArray(1)
+            return read(byte, 0, 1)
+        }
+
+        override fun read(
+            buffer: ByteArray,
+            offset: Int,
+            length: Int,
+        ): Int {
+            readStarted.countDown()
+            closed.await()
+            throw InterruptedIOException("closed")
+        }
+
+        override fun close() {
+            closed.countDown()
+        }
+    }
+
+    private class BlockingSeekInputStream(
+        private val bytes: ByteArray,
+    ) : InputStream(),
+        SeekableMediaInput {
+        @Volatile
+        private var position = 0L
+
+        @Volatile
+        var blockSeeks = false
+
+        val seekStarted = CountDownLatch(1)
+        val allowSeek = CountDownLatch(1)
+
+        override val mediaSize: Long = bytes.size.toLong()
+
+        override val mediaPosition: Long
+            get() = position
+
+        override fun read(): Int {
+            val byte = ByteArray(1)
+            return if (read(byte, 0, 1) < 0) -1 else byte[0].toInt() and 0xff
+        }
+
+        @Synchronized
+        override fun read(
+            buffer: ByteArray,
+            offset: Int,
+            length: Int,
+        ): Int {
+            val count = readAtMediaPosition(position, buffer, offset, length)
+            if (count > 0) position += count
+            return count
+        }
+
+        override fun readAtMediaPosition(
+            position: Long,
+            buffer: ByteArray,
+            offset: Int,
+            length: Int,
+        ): Int {
+            if (position >= bytes.size) return -1
+            val count = minOf(length, bytes.size - position.toInt())
+            bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+            return count
+        }
+
+        override fun seekToMediaPosition(position: Long): Long {
+            if (blockSeeks) {
+                seekStarted.countDown()
+                allowSeek.await()
+            }
+            return position.coerceIn(0L, mediaSize).also { this.position = it }
+        }
+
+        override fun updatePlaybackPosition(positionMs: Long) = Unit
+
+        override fun close() {
+            allowSeek.countDown()
+        }
     }
 }

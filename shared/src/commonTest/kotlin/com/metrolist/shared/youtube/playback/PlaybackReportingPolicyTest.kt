@@ -14,6 +14,7 @@ class PlaybackReportingPolicyTest {
     fun expectedAvailabilityFailuresAreNotReported() {
         assertFalse(streamFailure(StreamResolveException.Reason.UNAVAILABLE).shouldReportPlaybackFailure())
         assertFalse(streamFailure(StreamResolveException.Reason.AGE_RESTRICTED).shouldReportPlaybackFailure())
+        assertFalse(streamFailure(StreamResolveException.Reason.NO_MUSIC_VIDEO).shouldReportPlaybackFailure())
         assertFalse(
             IllegalStateException("wrapper", streamFailure(StreamResolveException.Reason.UNAVAILABLE)).shouldReportPlaybackFailure(),
         )

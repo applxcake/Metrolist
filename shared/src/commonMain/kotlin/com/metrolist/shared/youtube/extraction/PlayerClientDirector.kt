@@ -196,7 +196,7 @@ class PlayerClientDirector(
                         clientHealthTracker.recordFailure(manifestId, ClientFailureKind.PLAYER_REQUEST, healthScope)
                     }
 
-                    attempt == null -> {
+                    attempt == null && !attemptResult.tokenUnavailable -> {
                         clientHealthTracker.recordFailure(manifestId, ClientFailureKind.PLAYABILITY, healthScope)
                     }
                 }
@@ -210,6 +210,10 @@ class PlayerClientDirector(
                         when {
                             attempt != null -> {
                                 "playable_response"
+                            }
+
+                            attemptResult.tokenUnavailable -> {
+                                "po_token_unavailable"
                             }
 
                             attemptResult.failure?.status != null -> {
@@ -240,7 +244,7 @@ class PlayerClientDirector(
                     )
                 if (result.profileId in excludedClients) {
                     YtLogger.d(TAG, "client=${client.clientName} profile=${result.profileId} skipped; recently failed")
-                    PlaybackEventLog.warn(
+                    PlaybackEventLog.debug(
                         PlaybackEventKind.CLIENT,
                         "Skipping ${client.clientName} profile ${result.profileId} because it recently failed for this video.",
                         videoId = videoId,
@@ -323,16 +327,19 @@ class PlayerClientDirector(
                 attemptResult.failure?.let(failures::add)
                 attemptResult.requestFailure?.let(requestFailures::add)
                 YtLogger.d(TAG, "client=${client.clientName} returned no playable response")
-                PlaybackEventLog.warn(
+                PlaybackEventLog.debug(
                     PlaybackEventKind.CLIENT,
                     buildString {
                         append("${client.clientName} did not yield a playable stream. ")
                         append(
                             when {
+                                attemptResult.tokenUnavailable -> {
+                                    "A required playback token was temporarily unavailable."
+                                }
+
                                 attemptResult.failure != null -> {
                                     PlaybackErrorMessages.playabilityStatus(
                                         attemptResult.failure.status,
-                                        attemptResult.failure.reason,
                                     )
                                 }
 
@@ -354,8 +361,9 @@ class PlayerClientDirector(
                             put("transport", if (client.useSabr) "SABR" else "Direct")
                             put("clientVersion", client.clientVersion)
                             put("userAgent", client.userAgent)
+                            if (attemptResult.tokenUnavailable) put("poToken", "unavailable")
                             attemptResult.failure?.status?.let { put("playabilityStatus", it) }
-                            attemptResult.failure?.reason?.let { put("playabilityReason", it) }
+                            attemptResult.failure?.reason?.let { put("playabilityReasonPresent", "true") }
                         },
                     error = attemptResult.requestFailure,
                 )
@@ -456,7 +464,13 @@ class PlayerClientDirector(
                 )
             }
 
-            if (!tokenPlan.canMint) return ClientAttemptResult(null, initialFailure)
+            if (!tokenPlan.canMint) {
+                return ClientAttemptResult(
+                    attempt = null,
+                    failure = initialFailure.takeUnless { initialPlayable },
+                    tokenUnavailable = initialPlayable,
+                )
+            }
             // Zemer-style recovery: restricted and uploaded media can return a non-OK
             // response until the same client is retried with a fresh PO token. Keep the
             // historical fast path for ordinary media, but do not stop this client early
@@ -491,8 +505,8 @@ class PlayerClientDirector(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "client=${selectedClient.client.clientName} request failed: ${e.message}")
-            PlaybackEventLog.warn(
+            YtLogger.d(TAG, "client=${selectedClient.client.clientName} request failed: ${e.message}")
+            PlaybackEventLog.debug(
                 PlaybackEventKind.CLIENT,
                 "${selectedClient.client.clientName} InnerTube player request failed. ${PlaybackErrorMessages.describe(e)}",
                 videoId = videoId,
@@ -530,10 +544,10 @@ class PlayerClientDirector(
                     }
                 if (visitorData.isNullOrBlank()) {
                     YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true visitorDataAvailable=false")
-                    return ClientAttemptResult(null, fallbackFailure)
+                    return ClientAttemptResult(null, fallbackFailure, tokenUnavailable = true)
                 }
                 innerTube.sessionSnapshotWithVisitorData(requestSession, visitorData)
-                    ?: return ClientAttemptResult(null, fallbackFailure)
+                    ?: return ClientAttemptResult(null, fallbackFailure, tokenUnavailable = true)
             } else {
                 requestSession
             }
@@ -561,7 +575,7 @@ class PlayerClientDirector(
             if (token != null) {
                 YtLogger.w(TAG, "client=${client.clientName} rejected missing or mismatched PO token binding")
             }
-            return ClientAttemptResult(null, fallbackFailure)
+            return ClientAttemptResult(null, fallbackFailure, tokenUnavailable = true)
         }
 
         if (existingPlayableResponse != null && playerRequestPoToken.isNullOrBlank()) {
@@ -880,6 +894,7 @@ class PlayerClientDirector(
         val attempt: ClientAttempt?,
         val failure: PlayabilityFailure?,
         val requestFailure: Throwable? = null,
+        val tokenUnavailable: Boolean = false,
     )
 
     private class PlayerRequestTimeoutException(

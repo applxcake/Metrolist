@@ -370,13 +370,22 @@ class DefaultStreamResolver(
         } catch (e: CancellationException) {
             flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {
-            PlaybackEventLog.error(
-                PlaybackEventKind.RESOLVE,
-                PlaybackErrorMessages.describe(e),
-                videoId = videoId,
-                details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
-                error = e,
-            )
+            if (e.reason == StreamResolveException.Reason.NO_MUSIC_VIDEO) {
+                PlaybackEventLog.debug(
+                    PlaybackEventKind.RESOLVE,
+                    PlaybackErrorMessages.describe(e),
+                    videoId = videoId,
+                    details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
+                )
+            } else {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.RESOLVE,
+                    PlaybackErrorMessages.describe(e),
+                    videoId = videoId,
+                    details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
+                    error = e,
+                )
+            }
             flight.deferred.completeExceptionally(e)
         } catch (e: Exception) {
             val wrapped =
@@ -476,7 +485,7 @@ class DefaultStreamResolver(
                 sourceSong.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
                 musicVideoResolver != null
         if (shouldLookupMv) {
-            YtLogger.d(TAG, "resolving music video for videoId=$videoId title='${sourceSong.title}' type=${sourceSong.musicVideoType}")
+            YtLogger.d(TAG, "resolving music video for videoId=$videoId type=${sourceSong.musicVideoType}")
             val mvResult =
                 try {
                     musicVideoResolver.resolveMusicVideo(sourceSong)
@@ -494,9 +503,11 @@ class DefaultStreamResolver(
                 }
 
                 is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
-                    YtLogger.w(TAG, "no music video found for videoId=$videoId, falling back to original track")
-                    extractVideoId = videoId
-                    counterpartSource = null
+                    YtLogger.d(TAG, "no music video found for videoId=$videoId in video mode")
+                    throw StreamResolveException(
+                        reason = StreamResolveException.Reason.NO_MUSIC_VIDEO,
+                        message = "No music video found for this track.",
+                    )
                 }
             }
         } else {

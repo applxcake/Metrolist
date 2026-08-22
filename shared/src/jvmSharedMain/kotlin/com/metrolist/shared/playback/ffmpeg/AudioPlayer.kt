@@ -15,8 +15,15 @@ class AudioPlayer(
     private val onPlaybackCompleted: (AudioPlayer) -> Unit = {},
     private val onPlaybackFailed: (AudioPlayer, Throwable) -> Unit = { _, _ -> },
 ) {
+    @Volatile
     private var decoder: AudioDecoder? = null
+
+    @Volatile
     private var renderer: AudioRenderer? = null
+
+    private val preparationLock = Any()
+    private var preparationGeneration = 0L
+    private var preparingInputStream: InputStream? = null
 
     private var decodeThread: Thread? = null
     private var renderThread: Thread? = null
@@ -40,6 +47,12 @@ class AudioPlayer(
 
     @Volatile
     private var isSeeking = false
+
+    @Volatile
+    private var activeSeekPosition: Long? = null
+
+    @Volatile
+    private var acceptingSeeks = false
 
     @Volatile
     private var frameQueue = LinkedBlockingQueue<ByteArray>(15) // ~300ms frame buffer
@@ -77,7 +90,7 @@ class AudioPlayer(
         path: String,
         headers: Map<String, String> = emptyMap(),
         startPaused: Boolean = true,
-    ): Boolean = prepareDecoder(startPaused) { AudioDecoder(path, headers) }
+    ): Boolean = prepareDecoder(startPaused, null) { AudioDecoder(path, headers) }
 
     internal fun loadStream(
         inputStream: InputStream,
@@ -89,7 +102,7 @@ class AudioPlayer(
         maximumSize: Int,
         startPaused: Boolean = true,
     ): Boolean {
-        val prepared = prepareDecoder(startPaused) { AudioDecoder(inputStream, maximumSize) }
+        val prepared = prepareDecoder(startPaused, inputStream) { AudioDecoder(inputStream, maximumSize) }
         if (!prepared) {
             (inputStream as? PlaybackPositionInput)?.streamFailure?.let { lastPrepareFailure = it }
             runCatching { inputStream.close() }
@@ -99,6 +112,7 @@ class AudioPlayer(
 
     private inline fun prepareDecoder(
         startPaused: Boolean,
+        inputStream: InputStream?,
         createDecoder: () -> AudioDecoder,
     ): Boolean {
         close()
@@ -106,31 +120,61 @@ class AudioPlayer(
         playbackFailed.set(false)
         lastPrepareFailure = null
         failureSource = null
+        val generation =
+            synchronized(preparationLock) {
+                preparingInputStream = inputStream
+                ++preparationGeneration
+            }
+        var preparedDecoder: AudioDecoder? = null
+        var preparedRenderer: AudioRenderer? = null
         return try {
             val d = createDecoder()
-            decoder = d
-            isPaused = startPaused
-            isRunning = false
-            if (startPaused && ensureRenderer(d) == null) {
-                throw lastPrepareFailure ?: IllegalStateException("Audio renderer could not be prepared")
+            preparedDecoder = d
+            if (startPaused) {
+                preparedRenderer = createRenderer(d)
             }
-            true
+            val committed =
+                synchronized(preparationLock) {
+                    if (preparationGeneration != generation) {
+                        false
+                    } else {
+                        preparingInputStream = null
+                        decoder = d
+                        renderer = preparedRenderer
+                        isPaused = startPaused
+                        isRunning = false
+                        acceptingSeeks = true
+                        true
+                    }
+                }
+            if (!committed) {
+                runCatching { preparedRenderer?.close() }
+                runCatching { d.close() }
+            }
+            committed
         } catch (error: Exception) {
-            runCatching { decoder?.close() }
-            decoder = null
-            isRunning = false
-            lastPrepareFailure = error
+            runCatching { preparedRenderer?.close() }
+            runCatching { preparedDecoder?.close() }
+            synchronized(preparationLock) {
+                if (preparationGeneration == generation) {
+                    preparingInputStream = null
+                    isRunning = false
+                    lastPrepareFailure = error
+                }
+            }
             false
         }
     }
 
+    private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
+        AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
+            it.setVolume(currentVolume)
+        }
+
     private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? {
         renderer?.let { return it }
         return try {
-            AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
-                it.setVolume(currentVolume)
-                renderer = it
-            }
+            createRenderer(decoder).also { renderer = it }
         } catch (error: Exception) {
             lastPrepareFailure = error
             reportPlaybackFailure(error, AudioPlayerFailureSource.RENDERER)
@@ -286,16 +330,19 @@ class AudioPlayer(
 
     private fun requestSeek(position: Long): Long {
         val d = decoder ?: return -1L
+        val boundedPosition = position.coerceAtLeast(0L)
         val r = renderer
         val playbackQueue = frameQueue
         val dur = getDuration()
         var requestVersion = -1L
-        if (dur == 0L || position <= dur) {
+        if (dur == 0L || boundedPosition <= dur) {
             synchronized(seekLock) {
+                if (!acceptingSeeks || decoder !== d) return -1L
                 requestVersion = ++seekRequestVersion
                 seekFailure = null
-                d.updatePlaybackSeekTarget(position)
-                pendingSeek = position to requestVersion
+                d.updatePlaybackSeekTarget(boundedPosition)
+                activeSeekPosition = boundedPosition
+                pendingSeek = boundedPosition to requestVersion
                 if (seekThread?.isAlive != true) {
                     isSeeking = true
                     seekThread =
@@ -326,6 +373,7 @@ class AudioPlayer(
                                         if (seekRequestVersion == requestVersion && decoder === d) {
                                             d.finishPlaybackSeek()
                                             completedSeekVersion = requestVersion
+                                            activeSeekPosition = null
                                             seekLock.notifyAll()
                                         }
                                     }
@@ -341,7 +389,10 @@ class AudioPlayer(
                                     )
                                 }
                                 synchronized(seekLock) {
-                                    if (decoder === d) seekFailure = error
+                                    if (decoder === d) {
+                                        seekFailure = error
+                                        activeSeekPosition = null
+                                    }
                                     seekLock.notifyAll()
                                 }
                             } finally {
@@ -379,6 +430,7 @@ class AudioPlayer(
     fun getDuration(): Long = decoder?.duration ?: 0L
 
     fun getCurrentPosition(): Long {
+        activeSeekPosition?.let { return it }
         val currentDecoder = decoder ?: return 0L
         val rawPos = currentDecoder.getCurrentPosition()
         val bytesPerSecond = currentDecoder.sampleRate.toLong() * currentDecoder.audioChannels * PCM_BYTES_PER_SAMPLE
@@ -426,13 +478,21 @@ class AudioPlayer(
         get() = decodeThread?.isAlive == true || renderThread?.isAlive == true
 
     fun close() {
+        acceptingSeeks = false
         isRunning = false
         isPaused = false
         playbackWasRequested = false
+        val pendingInput =
+            synchronized(preparationLock) {
+                preparationGeneration++
+                preparingInputStream.also { preparingInputStream = null }
+            }
+        runCatching { pendingInput?.close() }
         val activeSeek =
             synchronized(seekLock) {
                 pendingSeek = null
                 seekRequestVersion++
+                activeSeekPosition = null
                 seekThread?.also { it.interrupt() }
             }
         val activeDecoder = decodeThread?.also { it.interrupt() }
@@ -478,6 +538,7 @@ class AudioPlayer(
         synchronized(seekLock) {
             if (seekThread === activeSeek) seekThread = null
             isSeeking = false
+            activeSeekPosition = null
             seekFailure = null
             seekLock.notifyAll()
         }

@@ -65,6 +65,8 @@ actual class MusicPlayer actual constructor() {
     private var recoveryReportingFloor: RecoveryReportingFloor? = null
     private val playbackInstanceCounter = AtomicLong(0L)
     private val queuePlaybackRequestCounter = AtomicLong(0L)
+    private val pendingTransitionCounter = AtomicLong(0L)
+    private var currentPendingTransitionId = 0L
 
     @Volatile
     var currentPlaybackInstanceId = 0L
@@ -227,8 +229,23 @@ actual class MusicPlayer actual constructor() {
         song: SongItem,
         url: String,
     ) {
+        play(song, url, expectedPendingTransitionId = null)
+    }
+
+    fun playPending(
+        song: SongItem,
+        url: String,
+        pendingTransitionId: Long,
+    ): Boolean = play(song, url, expectedPendingTransitionId = pendingTransitionId)
+
+    private fun play(
+        song: SongItem,
+        url: String,
+        expectedPendingTransitionId: Long?,
+    ): Boolean {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(song.id, resource = null)
+        val (playbackPlayer, playbackInstanceId) =
+            replacePrimaryPlayer(song.id, resource = null, expectedPendingTransitionId) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentSong.value = song
@@ -238,14 +255,30 @@ actual class MusicPlayer actual constructor() {
         } else if (!prepared) {
             reportPrepareFailure(song.id, playbackInstanceId, playbackPlayer.prepareFailure)
         }
+        return prepared && isCurrentPlayback(playbackPlayer, playbackInstanceId)
     }
 
     actual fun play(
         song: SongItem,
         resource: PlaybackResource,
     ) {
+        play(song, resource, expectedPendingTransitionId = null)
+    }
+
+    fun playPending(
+        song: SongItem,
+        resource: PlaybackResource,
+        pendingTransitionId: Long,
+    ): Boolean = play(song, resource, expectedPendingTransitionId = pendingTransitionId)
+
+    private fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+        expectedPendingTransitionId: Long?,
+    ): Boolean {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource)
+        val (playbackPlayer, playbackInstanceId) =
+            replacePrimaryPlayer(resource.videoId, resource, expectedPendingTransitionId) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
@@ -265,6 +298,7 @@ actual class MusicPlayer actual constructor() {
         } else if (!prepared) {
             reportPrepareFailure(resource.videoId, playbackInstanceId, playbackPlayer.prepareFailure)
         }
+        return prepared && isCurrentPlayback(playbackPlayer, playbackInstanceId)
     }
 
     /** Loads a track without starting decoder or renderer worker threads. */
@@ -273,7 +307,7 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ): Boolean {
         cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource)
+        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
@@ -300,6 +334,7 @@ actual class MusicPlayer actual constructor() {
         shouldCommit: () -> Boolean = { true },
         onPrepareFailure: (Throwable?) -> Unit = {},
         recoveryPlaybackInstanceId: Long? = null,
+        replaceCurrentQueueItem: Boolean = false,
     ): Boolean {
         val preparedResource =
             synchronized(playerLock) {
@@ -325,8 +360,25 @@ actual class MusicPlayer actual constructor() {
                 it.videoEnabled = videoEnabled
                 it.videoFrameListener = audioPlayer.videoFrameListener
             }
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Preparing ${if (preparedResource.isSabr) "SABR" else "direct"} playback candidate via " +
+                "${preparedResource.clientName}/${preparedResource.profileId}.",
+            videoId = preparedResource.videoId,
+            clientName = preparedResource.clientName,
+            profileId = preparedResource.profileId,
+            details = song.toPlaybackLogDetails() + preparedResource.toPlaybackLogDetails(),
+        )
         if (!candidate.prepareResource(preparedResource, startPaused = true)) {
             onPrepareFailure(candidate.prepareFailure)
+            PlaybackEventLog.debug(
+                PlaybackEventKind.PLAYER,
+                "Playback candidate preparation did not complete.",
+                videoId = preparedResource.videoId,
+                clientName = preparedResource.clientName,
+                profileId = preparedResource.profileId,
+                error = candidate.prepareFailure,
+            )
             candidate.close()
             return false
         }
@@ -368,6 +420,8 @@ actual class MusicPlayer actual constructor() {
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 currentPlaybackInstanceId = nextPlaybackInstanceId
                 primaryVideoId = preparedResource.videoId
+                currentPendingTransitionId = 0L
+                if (replaceCurrentQueueItem) queue.replaceCurrent(song)
                 if (recoveryPlaybackInstanceId != null) {
                     recoveryReportingFloor =
                         RecoveryReportingFloor(
@@ -411,6 +465,7 @@ actual class MusicPlayer actual constructor() {
         shouldCommit: () -> Boolean = { true },
         onPrepareFailure: (Throwable?) -> Unit = {},
         recoveryPlaybackInstanceId: Long? = null,
+        replaceCurrentQueueItem: Boolean = false,
     ): Boolean =
         withContext(Dispatchers.IO) {
             playRecovered(
@@ -421,6 +476,7 @@ actual class MusicPlayer actual constructor() {
                 shouldCommit = shouldCommit,
                 onPrepareFailure = onPrepareFailure,
                 recoveryPlaybackInstanceId = recoveryPlaybackInstanceId,
+                replaceCurrentQueueItem = replaceCurrentQueueItem,
             )
         }
 
@@ -446,13 +502,20 @@ actual class MusicPlayer actual constructor() {
         audioPlayer.resume()
     }
 
-    actual fun stop() = stopPlayback(replacementSong = null)
+    actual fun stop() {
+        stopPlayback(replacementSong = null)
+    }
 
-    private fun stopPlayback(replacementSong: SongItem?) {
+    fun beginPendingPlayback(song: SongItem): Long = stopPlayback(replacementSong = song)
+
+    private fun stopPlayback(replacementSong: SongItem?): Long {
         cancelNext()
         var stoppedPlayback: Pair<Long, Long>? = null
         val stoppedPlayer: AudioPlayer
+        var pendingTransitionId = 0L
         synchronized(playerLock) {
+            pendingTransitionId = pendingTransitionCounter.incrementAndGet()
+            currentPendingTransitionId = pendingTransitionId
             stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
             primaryVideoId = null
             currentPlaybackInstanceId = 0L
@@ -462,12 +525,15 @@ actual class MusicPlayer actual constructor() {
         }
         stoppedPlayer.close()
         _currentSong.value = replacementSong
+        _loadError.value = null
+        _loadFailure.value = null
         _currentPosition.value = 0L
         _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
+        return pendingTransitionId
     }
 
     actual fun seekTo(position: Long) {
@@ -570,13 +636,26 @@ actual class MusicPlayer actual constructor() {
     actual val isShuffleEnabled: Boolean
         get() = queue.isShuffled
 
+    fun retryPendingQueuePlayback(): Boolean {
+        if (
+            _loadFailure.value == null &&
+            (currentPlaybackInstanceId != 0L || currentPlaybackResource.value != null)
+        ) {
+            return false
+        }
+        val pending = _currentSong.value ?: return false
+        val current = queue.currentSong()?.takeIf { it === pending } ?: return false
+        requestQueuePlayback(current)
+        return true
+    }
+
     private fun requestQueuePlayback(song: SongItem) {
         val request =
             QueuePlaybackRequest(
                 requestId = queuePlaybackRequestCounter.incrementAndGet(),
                 song = song,
             )
-        stopPlayback(replacementSong = song)
+        beginPendingPlayback(song)
         _queuePlaybackRequests.tryEmit(
             request,
         )
@@ -861,25 +940,33 @@ actual class MusicPlayer actual constructor() {
         playbackInstanceId: Long,
         cause: Throwable?,
     ) {
-        scope.launch {
-            _streamFailure.emit(
-                PlaybackFailure(
-                    stage = "audio_prepare",
-                    message = "Unable to prepare audio",
-                    cause = cause,
-                    videoId = videoId,
-                    playbackInstanceId = playbackInstanceId,
-                    shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
-                    category = PlaybackFailureClassifier.fromThrowable(cause),
-                ),
+        val failure =
+            PlaybackFailure(
+                stage = "audio_prepare",
+                message = "Unable to prepare audio",
+                cause = cause,
+                videoId = videoId,
+                playbackInstanceId = playbackInstanceId,
+                shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
+                category = PlaybackFailureClassifier.fromThrowable(cause),
             )
+        val (resource, logDetails) =
+            synchronized(playerLock) {
+                if (currentPlaybackInstanceId != playbackInstanceId) return
+                _loadError.value = failure.message
+                _loadFailure.value = failure
+                currentPlaybackResource.value to playerLogDetails()
+            }
+        scope.launch {
+            if (synchronized(playerLock) { currentPlaybackInstanceId != playbackInstanceId }) return@launch
+            _streamFailure.emit(failure)
             PlaybackEventLog.error(
                 PlaybackEventKind.PLAYER,
                 "Unable to prepare audio for $videoId. ${PlaybackErrorMessages.describe(cause)}",
                 videoId = videoId,
-                clientName = currentPlaybackResource.value?.clientName,
-                profileId = currentPlaybackResource.value?.profileId,
-                details = playerLogDetails(),
+                clientName = resource?.clientName,
+                profileId = resource?.profileId,
+                details = logDetails,
                 error = cause,
             )
         }
@@ -1015,11 +1102,18 @@ actual class MusicPlayer actual constructor() {
     private fun replacePrimaryPlayer(
         videoId: String,
         resource: PlaybackResource?,
-    ): Pair<AudioPlayer, Long> {
+        expectedPendingTransitionId: Long? = null,
+    ): Pair<AudioPlayer, Long>? {
         var stoppedPlayback: Pair<Long, Long>? = null
         var previousPlayer: AudioPlayer? = null
         val replacement =
             synchronized(playerLock) {
+                if (
+                    expectedPendingTransitionId != null &&
+                    currentPendingTransitionId != expectedPendingTransitionId
+                ) {
+                    return@synchronized null
+                }
                 stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
                 previousPlayer = audioPlayer
                 audioPlayer =
@@ -1032,8 +1126,10 @@ actual class MusicPlayer actual constructor() {
                 currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 recoveryReportingFloor = null
                 primaryVideoId = videoId
+                currentPendingTransitionId = 0L
                 audioPlayer to currentPlaybackInstanceId
             }
+        if (replacement == null) return null
         previousPlayer?.close()
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
@@ -1081,17 +1177,21 @@ actual class MusicPlayer actual constructor() {
         } ?: prepareFile(resource.url, resource.headers, startPaused)
 
     private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
-        if (!requireBoundedRange && !useRangeChunks) return null
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return null
         val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
+        // Native FFmpeg URL opening has no reliable cancellation boundary. Keep remote
+        // direct media on the bounded stream even when the extractor did not require ranges.
         return HttpRangeInputStream(
             httpClient = GlobalYouTube.client,
             url = url,
             requestHeaders = headers,
             mediaSize = mediaSize,
             chunkSize =
-                rangeChunkSizeBytes
-                    .coerceIn(1L, Int.MAX_VALUE.toLong())
-                    .toInt(),
+                (
+                    rangeChunkSizeBytes
+                        .takeIf { it > 0L }
+                        ?: DEFAULT_HTTP_RANGE_CHUNK_BYTES
+                ).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
         )
     }
 
@@ -1152,6 +1252,7 @@ actual class MusicPlayer actual constructor() {
     )
 
     companion object {
+        private const val DEFAULT_HTTP_RANGE_CHUNK_BYTES = 1_048_576L
         private const val RELEASE_STATS_TIMEOUT_MS = 1_000L
         private const val RECOVERY_SEEK_TIMEOUT_MS = 15_000L
     }

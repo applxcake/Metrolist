@@ -669,8 +669,16 @@ class FFmpegFrameGrabber : FrameGrabber {
             ) {
                 av_dict_set(options, "video_size", "${super.imageWidth}x${super.imageHeight}", 0)
             }
-            if (super.sampleRate > 0 && !super.format.isNullOrEmpty() && super.format!!.startsWith("s16")) av_dict_set(options, "sample_rate", "${super.sampleRate}", 0)
-            if (super.audioChannels > 0 && !super.format.isNullOrEmpty() && super.format!!.startsWith("s16")) av_dict_set(options, "channels", "${super.audioChannels}", 0)
+            if (super.sampleRate > 0 && !super.format.isNullOrEmpty() &&
+                super.format!!.startsWith("s16")
+            ) {
+                av_dict_set(options, "sample_rate", "${super.sampleRate}", 0)
+            }
+            if (super.audioChannels > 0 && !super.format.isNullOrEmpty() &&
+                super.format!!.startsWith("s16")
+            ) {
+                av_dict_set(options, "channels", "${super.audioChannels}", 0)
+            }
             for ((key, value) in this.options) {
                 if (key != "hwaccel") {
                     av_dict_set(options, key, value, 0)
@@ -812,7 +820,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                                 }
                             }
 
-                            else -> listOf(hwaccelOpt)
+                            else -> {
+                                listOf(hwaccelOpt)
+                            }
                         }
 
                     for (hwName in targetHwNames) {
@@ -1004,8 +1014,8 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
     }
 
-    private fun getHwPixelFormat(hwDeviceType: Int): Int {
-        return when (hwDeviceType) {
+    private fun getHwPixelFormat(hwDeviceType: Int): Int =
+        when (hwDeviceType) {
             AV_HWDEVICE_TYPE_VIDEOTOOLBOX -> AV_PIX_FMT_VIDEOTOOLBOX
             AV_HWDEVICE_TYPE_D3D11VA -> AV_PIX_FMT_D3D11
             AV_HWDEVICE_TYPE_DXVA2 -> AV_PIX_FMT_DXVA2_VLD
@@ -1017,7 +1027,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             AV_HWDEVICE_TYPE_MEDIACODEC -> AV_PIX_FMT_MEDIACODEC
             else -> AV_PIX_FMT_NONE
         }
-    }
 
     private fun isHardwareFormat(fmt: Int): Boolean {
         if (fmt < 0) return false
@@ -1030,7 +1039,9 @@ class FFmpegFrameGrabber : FrameGrabber {
             fmt == AV_PIX_FMT_VULKAN ||
             fmt == AV_PIX_FMT_VDPAU ||
             fmt == AV_PIX_FMT_MEDIACODEC
-        ) return true
+        ) {
+            return true
+        }
         val desc = av_pix_fmt_desc_get(fmt)
         if (desc == null || desc.isNull) return false
         return (desc.flags().toInt() and 8) != 0

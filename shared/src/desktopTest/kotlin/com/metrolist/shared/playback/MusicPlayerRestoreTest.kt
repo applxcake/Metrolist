@@ -39,6 +39,25 @@ class MusicPlayerRestoreTest {
         }
 
     @Test
+    fun retryingPendingQueuePlaybackReplacesTheInFlightRequest() =
+        runBlocking {
+            val player = MusicPlayer()
+            val song = SongItem("pending", "Pending", null, emptyList(), null)
+            try {
+                player.setQueue(listOf(song), startIndex = 0, startPlaying = true)
+
+                assertTrue(player.retryPendingQueuePlayback())
+
+                assertEquals(QueuePlaybackRequest(2L, song), player.queuePlaybackRequests.first())
+                assertSame(song, player.currentSong.value)
+                assertNull(player.currentPlaybackResource.value)
+                assertEquals(0L, player.currentPlaybackInstanceId)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
     fun stalePreparedPlaybackIsNotCommitted() =
         runBlocking {
             val file = Files.createTempFile("metrolist-stale-playback", ".wav")
@@ -131,6 +150,44 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun pendingPlaybackStopsTheOldPlayerAndPublishesTheSelectedSong() {
+        val file = Files.createTempFile("metrolist-pending-playback", ".wav")
+        val player = MusicPlayer()
+        val current = SongItem("current", "Current", null, emptyList(), null)
+        val pending = SongItem("pending", "Pending", null, emptyList(), null)
+        try {
+            Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
+            assertTrue(player.playPaused(current, resource(current.id, file.toString())))
+
+            player.beginPendingPlayback(pending)
+
+            assertSame(pending, player.currentSong.value)
+            assertNull(player.currentPlaybackResource.value)
+            assertEquals(0L, player.currentPlaybackInstanceId)
+            assertFalse(player.isPlaying.value)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun stalePendingTransitionCannotReplaceNewSelection() {
+        val player = MusicPlayer()
+        val first = SongItem("first", "First", null, emptyList(), null)
+        val second = SongItem("second", "Second", null, emptyList(), null)
+
+        val staleTransitionId = player.beginPendingPlayback(first)
+        player.beginPendingPlayback(second)
+
+        assertFalse(player.playPending(first, "missing-file", staleTransitionId))
+        assertSame(second, player.currentSong.value)
+        assertEquals(0L, player.currentPlaybackInstanceId)
+        player.release()
+    }
+
+    @Test
     fun failedPausedLoadRetainsCurrentSongForRetry() {
         val player = MusicPlayer()
         val song = SongItem("id", "Title", null, emptyList(), null)
@@ -148,7 +205,7 @@ class MusicPlayerRestoreTest {
             ),
         )
         assertNotNull(player.currentSong.value)
-        assertNull(player.loadFailure.value)
+        assertNotNull(player.loadFailure.value)
 
         player.release()
     }

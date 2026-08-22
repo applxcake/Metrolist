@@ -10,6 +10,7 @@ private fun playbackFailureCategory(reason: StreamResolveException.Reason): Play
         StreamResolveException.Reason.UNAVAILABLE,
         StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
         StreamResolveException.Reason.AGE_RESTRICTED,
+        StreamResolveException.Reason.NO_MUSIC_VIDEO,
         -> PlaybackFailureCategory.UNAVAILABLE
 
         StreamResolveException.Reason.NO_PLAYABLE_STREAM -> PlaybackFailureCategory.PLAYABILITY
@@ -29,6 +30,7 @@ class StreamResolveException(
         EXPLICIT_UNSUPPORTED,
         UNAVAILABLE,
         AGE_RESTRICTED,
+        NO_MUSIC_VIDEO,
         NETWORK,
         UNKNOWN,
     }
@@ -45,6 +47,7 @@ fun Throwable.shouldReportPlaybackFailure(): Boolean {
             setOf(
                 StreamResolveException.Reason.UNAVAILABLE,
                 StreamResolveException.Reason.AGE_RESTRICTED,
+                StreamResolveException.Reason.NO_MUSIC_VIDEO,
             )
         ) {
             return false

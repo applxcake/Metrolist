@@ -1559,6 +1559,10 @@ object PlayerState {
                             "This track is age-restricted."
                         }
 
+                        StreamResolveException.Reason.NO_MUSIC_VIDEO -> {
+                            "No music video counterpart was found."
+                        }
+
                         StreamResolveException.Reason.NETWORK -> {
                             "Could not reach YouTube to fetch stream data."
                         }
@@ -1617,25 +1621,35 @@ object PlayerState {
                         null
                     }
                 if (!isCurrentPlaybackTransition(generation)) return@launch
+                val pendingTransitionId = player.beginPendingPlayback(playableTrack)
                 currentTrack = playableTrack
                 markVideoUnavailable()
                 isVideoResolving = true
                 if (localPath != null) {
-                    withContext(Dispatchers.IO) { player.play(playableTrack, localPath) }
-                    println("[PlayerState] Started local playback")
+                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localPath, pendingTransitionId) }
+                    if (played) println("[PlayerState] Started local playback")
+                    if (!played && isCurrentPlaybackTransition(generation)) isVideoResolving = false
                 } else if (cachedPath != null) {
-                    withContext(Dispatchers.IO) { player.play(playableTrack, cachedPath) }
-                    attachBackgroundVideoResource(playableTrack, generation)
-                    println("[PlayerState] Started cached playback")
+                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedPath, pendingTransitionId) }
+                    if (played) {
+                        attachBackgroundVideoResource(playableTrack, generation)
+                        println("[PlayerState] Started cached playback")
+                    } else if (isCurrentPlaybackTransition(generation)) {
+                        isVideoResolving = false
+                    }
                 } else {
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(playableTrack, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        withContext(Dispatchers.IO) { player.play(playableTrack, resource) }
-                        if (!resource.hasVideo) {
+                        val played =
+                            withContext(Dispatchers.IO) {
+                                player.playPending(playableTrack, resource, pendingTransitionId)
+                            }
+                        if (played && !resource.hasVideo) {
                             if (resource.isSabr) markVideoUnavailable() else attachBackgroundVideoResource(playableTrack, generation)
                         }
-                        println("[PlayerState] Started playback")
-                    } else {
+                        if (played) println("[PlayerState] Started playback")
+                        if (!played && isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                    } else if (isCurrentPlaybackTransition(generation)) {
                         isVideoResolving = false
                     }
                 }
@@ -1695,24 +1709,42 @@ object PlayerState {
                     null
                 }
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
-            withContext(Dispatchers.Main) {
-                currentTrack = playableTrack
-                markVideoUnavailable()
-                isVideoResolving = true
-            }
+            val pendingTransitionId =
+                withContext(Dispatchers.Main) {
+                    val pendingTransitionId = player.beginPendingPlayback(playableTrack)
+                    currentTrack = playableTrack
+                    markVideoUnavailable()
+                    isVideoResolving = true
+                    pendingTransitionId
+                }
             if (localPath != null) {
                 if (!isCurrentPlaybackTransition(generation)) return@withContext false
-                player.play(playableTrack, localPath)
+                if (!player.playPending(playableTrack, localPath, pendingTransitionId)) {
+                    withContext(Dispatchers.Main) {
+                        if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                    }
+                    return@withContext false
+                }
                 println("[PlayerState] Started local playback (suspend)")
             } else if (cachedPath != null) {
                 if (!isCurrentPlaybackTransition(generation)) return@withContext false
-                player.play(playableTrack, cachedPath)
+                if (!player.playPending(playableTrack, cachedPath, pendingTransitionId)) {
+                    withContext(Dispatchers.Main) {
+                        if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                    }
+                    return@withContext false
+                }
                 attachBackgroundVideoResource(playableTrack, generation)
                 println("[PlayerState] Started cached playback (suspend)")
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null && isCurrentPlaybackTransition(generation)) {
-                    player.play(playableTrack, resource)
+                    if (!player.playPending(playableTrack, resource, pendingTransitionId)) {
+                        withContext(Dispatchers.Main) {
+                            if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                        }
+                        return@withContext false
+                    }
                     if (!resource.hasVideo) {
                         if (resource.isSabr) {
                             withContext(Dispatchers.Main) { markVideoUnavailable() }
@@ -1722,7 +1754,9 @@ object PlayerState {
                     }
                     println("[PlayerState] Started playback (suspend)")
                 } else {
-                    withContext(Dispatchers.Main) { isVideoResolving = false }
+                    withContext(Dispatchers.Main) {
+                        if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                    }
                     return@withContext false
                 }
             }
@@ -2250,6 +2284,8 @@ object PlayerState {
         if (isPlaying) {
             player.pause()
             if (isVideoActive) videoPlayer.pause()
+        } else if (retryPendingTrack()) {
+            return
         } else {
             player.resume()
             if (isVideoActive) {
@@ -2266,6 +2302,8 @@ object PlayerState {
         if (isPlaying) {
             player.pause()
             if (isVideoActive) videoPlayer.pause()
+        } else if (retryPendingTrack()) {
+            return
         } else {
             player.resume()
             if (isVideoActive) {
@@ -2275,6 +2313,18 @@ object PlayerState {
             }
         }
         persistPlaybackState()
+    }
+
+    private fun retryPendingTrack(): Boolean {
+        val track = currentTrack ?: return false
+        if (
+            player.loadFailure.value == null &&
+            (player.currentPlaybackInstanceId != 0L || player.currentPlaybackResource.value != null)
+        ) {
+            return false
+        }
+        playTrackInternal(track, emptyList())
+        return true
     }
 
     private fun cancelCrossfadeForManualAction() {

@@ -102,11 +102,7 @@ class FFmpegPlayer(
             combine(videoMode, musicPlayer.currentPlaybackResource) { mode, resource ->
                 mode to resource
             }.collectLatest { (mode, resource) ->
-                if (mode && resource?.hasVideo != true) {
-                    musicPlayer.refreshPlaybackResource(wantVideo = true)
-                } else {
-                    manageVideoSource(resource.takeIf { mode })
-                }
+                manageVideoSource(resource.takeIf { mode })
             }
         }
     }
@@ -174,7 +170,7 @@ class FFmpegPlayer(
     override fun prepare() { }
 
     override fun play() {
-        musicPlayer.resume()
+        if (!musicPlayer.retryPendingQueuePlayback()) musicPlayer.resume()
     }
 
     override fun pause() {

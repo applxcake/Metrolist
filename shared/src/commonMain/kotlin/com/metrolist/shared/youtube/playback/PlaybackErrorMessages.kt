@@ -13,7 +13,7 @@ object PlaybackErrorMessages {
                 describeOne(current)?.let(parts::add)
             }
         return parts.distinct().joinToString(" ").ifBlank {
-            error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "Unknown playback error."
+            error::class.simpleName?.let { "$it occurred during playback." } ?: "Unknown playback error."
         }
     }
 
@@ -50,10 +50,7 @@ object PlaybackErrorMessages {
             }
         }
 
-    fun playabilityStatus(
-        status: String?,
-        reason: String? = null,
-    ): String {
+    fun playabilityStatus(status: String?): String {
         val normalized = status.orEmpty().uppercase()
         val meaning =
             when (normalized) {
@@ -93,8 +90,7 @@ object PlaybackErrorMessages {
                     }
                 }
             }
-        val detail = reason?.takeIf { it.isNotBlank() }
-        return if (detail == null) meaning else "$meaning YouTube reason: $detail"
+        return meaning
     }
 
     fun sabrProtectionStatus(status: Int?): String =
@@ -188,6 +184,10 @@ object PlaybackErrorMessages {
                 "YouTube reports this track as age-restricted."
             }
 
+            StreamResolveException.Reason.NO_MUSIC_VIDEO -> {
+                "No music video counterpart was found for this track."
+            }
+
             StreamResolveException.Reason.NETWORK -> {
                 "Could not reach YouTube to fetch stream data."
             }
@@ -201,10 +201,7 @@ object PlaybackErrorMessages {
         if (error is CancellationException) return null
         return when (error) {
             is SabrProtocolException -> {
-                listOfNotNull(
-                    sabrFailureKind(error.kind),
-                    error.message?.takeIf { it.isNotBlank() },
-                ).joinToString(" ")
+                sabrFailureKind(error.kind)
             }
 
             is StreamResolveException -> {
@@ -223,7 +220,6 @@ object PlaybackErrorMessages {
 
             else -> {
                 val name = error::class.simpleName.orEmpty()
-                val message = error.message?.takeIf { it.isNotBlank() }
                 when (name) {
                     "UnknownHostException", "UnresolvedAddressException" -> {
                         "DNS lookup failed: the device could not resolve YouTube's host name."
@@ -242,19 +238,7 @@ object PlaybackErrorMessages {
                     }
 
                     else -> {
-                        when {
-                            message == null -> {
-                                name.takeIf { it.isNotBlank() }
-                            }
-
-                            name.isBlank() || message.contains(name) -> {
-                                message
-                            }
-
-                            else -> {
-                                "$name: $message"
-                            }
-                        }
+                        name.takeIf { it.isNotBlank() }?.let { "$it occurred during playback." }
                     }
                 }
             }
@@ -263,22 +247,12 @@ object PlaybackErrorMessages {
 }
 
 object PlaybackUrlRedaction {
-    private val sensitiveKeys =
+    private val visibleValueKeys =
         setOf(
-            "pot",
-            "potc",
-            "sig",
-            "signature",
-            "lsig",
-            "n",
-            "ns",
-            "spc",
-            "ip",
-            "cpn",
-            "idpj",
-            "svpuc",
-            "ustreamer",
-            "playbackcookie",
+            "clen",
+            "dur",
+            "itag",
+            "mime",
         )
 
     fun host(url: String): String? {
@@ -303,10 +277,10 @@ object PlaybackUrlRedaction {
                 if (eq <= 0) return@joinToString part
                 val key = part.substring(0, eq)
                 val value = part.substring(eq + 1)
-                if (key.lowercase() in sensitiveKeys) {
-                    "$key=<redacted:${value.length}chars>"
-                } else {
+                if (key.lowercase() in visibleValueKeys) {
                     "$key=$value"
+                } else {
+                    "$key=<redacted:${value.length}chars>"
                 }
             }
         return "$base?$redacted"

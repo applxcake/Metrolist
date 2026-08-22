@@ -21,7 +21,16 @@ object PlaybackEventLog {
         clientName: String? = null,
         profileId: String? = null,
         details: Map<String, String> = emptyMap(),
-    ) = record(PlaybackEventLevel.DEBUG, kind, message, videoId, clientName, profileId, details)
+        error: Throwable? = null,
+    ) = record(
+        PlaybackEventLevel.DEBUG,
+        kind,
+        mergeMessage(message, error),
+        videoId,
+        clientName,
+        profileId,
+        details + throwableDiagnostics(error),
+    )
 
     fun info(
         kind: PlaybackEventKind,

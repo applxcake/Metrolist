@@ -154,11 +154,7 @@ private class NetworkDiagnosticsListener : EventListener() {
                 ioe.javaClass.simpleName,
                 ioe.message,
             )
-        if (call.isCanceled()) {
-            YtLogger.d(TAG, message)
-        } else {
-            YtLogger.w(TAG, message)
-        }
+        YtLogger.d(TAG, message)
     }
 
     override fun responseHeadersEnd(
@@ -178,13 +174,12 @@ private class NetworkDiagnosticsListener : EventListener() {
 }
 
 /**
- * Redact query parameters from URLs to avoid logging sensitive tokens/keys.
- * Only keeps the scheme, host, and path.
+ * Redact request targets to avoid exposing account names and other path/query data.
  */
 private fun redactUrl(url: String): String =
     try {
         val uri = java.net.URI(url)
-        uri.scheme + "://" + uri.host + uri.path
+        uri.scheme + "://" + uri.host
     } catch (_: Exception) {
         url.substringBefore("?")
     }

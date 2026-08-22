@@ -12,6 +12,7 @@ import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -44,6 +45,9 @@ internal class HttpRangeInputStream(
     private var activeChunkBytes = byteArrayOf()
     private var nextPrefetchDeferred: Deferred<ByteArray>? = null
     private var nextPrefetchStart = -1L
+    private val activeRequestJobs = mutableSetOf<Job>()
+
+    @Volatile
     private var closed = false
 
     @Volatile
@@ -136,15 +140,18 @@ internal class HttpRangeInputStream(
         return bounded
     }
 
-    @Synchronized
     override fun close() {
         closed = true
         prefetchScope.cancel()
-        chunkCache.clear()
-        activeChunkBytes = byteArrayOf()
-        activeChunkStart = -1L
-        nextPrefetchDeferred = null
-        nextPrefetchStart = -1L
+        val requests = synchronized(activeRequestJobs) { activeRequestJobs.toList() }
+        requests.forEach { it.cancel() }
+        synchronized(this) {
+            chunkCache.clear()
+            activeChunkBytes = byteArrayOf()
+            activeChunkStart = -1L
+            nextPrefetchDeferred = null
+            nextPrefetchStart = -1L
+        }
     }
 
     private fun fetchChunk(requestedPosition: Long) {
@@ -218,28 +225,39 @@ internal class HttpRangeInputStream(
         val bytes =
             try {
                 runBlocking {
-                    val response =
-                        httpClient.get(chunkUrl) {
-                            requestHeaders.forEach { (name, value) -> header(name, value) }
-                            header(HttpHeaders.AcceptEncoding, "identity")
-                            header(HttpHeaders.Range, "bytes=$start-$end")
-                            timeout {
-                                requestTimeoutMillis = timeoutMs
-                                connectTimeoutMillis = timeoutMs
-                                socketTimeoutMillis = timeoutMs
+                    val requestJob = coroutineContext[Job] ?: error("Direct media request has no coroutine job")
+                    synchronized(activeRequestJobs) {
+                        check(!closed) { "Direct media stream is closed" }
+                        activeRequestJobs += requestJob
+                    }
+                    try {
+                        val response =
+                            httpClient.get(chunkUrl) {
+                                requestHeaders.forEach { (name, value) -> header(name, value) }
+                                header(HttpHeaders.AcceptEncoding, "identity")
+                                header(HttpHeaders.Range, "bytes=$start-$end")
+                                timeout {
+                                    requestTimeoutMillis = timeoutMs
+                                    connectTimeoutMillis = timeoutMs
+                                    socketTimeoutMillis = timeoutMs
+                                }
                             }
+                        onResponseStatus(response.status.value)
+                        if (response.status.value != 200 && response.status.value != 206) {
+                            response.bodyAsChannel().cancel(null)
+                            throw HttpMediaStatusException(response.status.value)
                         }
-                    onResponseStatus(response.status.value)
-                    if (response.status.value != 200 && response.status.value != 206) {
-                        response.bodyAsChannel().cancel(null)
-                        throw HttpMediaStatusException(response.status.value)
+                        val contentRange = response.headers[HttpHeaders.ContentRange]
+                        val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                        if (total != null && total > 0L && total != mediaSize) {
+                            mediaSize = total
+                        }
+                        response.body<ByteArray>()
+                    } finally {
+                        synchronized(activeRequestJobs) {
+                            activeRequestJobs -= requestJob
+                        }
                     }
-                    val contentRange = response.headers[HttpHeaders.ContentRange]
-                    val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
-                    if (total != null && total > 0L && total != mediaSize) {
-                        mediaSize = total
-                    }
-                    response.body<ByteArray>()
                 }
             } catch (error: IOException) {
                 failure = error

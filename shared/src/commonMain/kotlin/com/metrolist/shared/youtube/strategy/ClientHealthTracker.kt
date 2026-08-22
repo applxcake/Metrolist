@@ -11,6 +11,8 @@ import kotlinx.serialization.json.Json
 import kotlin.math.min
 import kotlin.time.Clock
 
+private const val CLIENT_HEALTH_SCHEMA = 2
+
 @Serializable
 enum class ClientFailureKind {
     PLAYER_REQUEST,
@@ -224,7 +226,7 @@ class ClientHealthTracker(
         runCatching {
             json
                 .decodeFromString<HealthSnapshot>(settings.playbackClientHealthJson)
-                .takeIf { it.schema == HEALTH_SCHEMA }
+                .takeIf { it.schema == CLIENT_HEALTH_SCHEMA }
                 ?.entries
                 .orEmpty()
                 .takeLast(MAX_PERSISTED_ENTRIES)
@@ -256,7 +258,6 @@ class ClientHealthTracker(
         const val DEFAULT_COOLDOWN_MS = 2 * 60 * 1000L
         const val FORBIDDEN_COOLDOWN_MS = 10 * 60 * 1000L
         const val MAX_PERSISTED_ENTRIES = 128
-        const val HEALTH_SCHEMA = 1
     }
 }
 
@@ -264,7 +265,7 @@ private fun PlaybackNetworkState.healthScope(): String = "$scope:${if (connected
 
 @Serializable
 private data class HealthSnapshot(
-    val schema: Int = 1,
+    val schema: Int = CLIENT_HEALTH_SCHEMA,
     val entries: List<PersistedHealth> = emptyList(),
 )
 

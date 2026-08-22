@@ -9,6 +9,8 @@ import com.metrolist.shared.youtube.playback.PoTokenResult
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.playback.TokenProviderCapabilities
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import com.metrolist.shared.youtube.strategy.ClientHealthScope
+import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.metrolist.shared.youtube.strategy.ClientSelectionRequest
 import com.metrolist.shared.youtube.strategy.ClientSelectionResult
 import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
@@ -64,6 +66,11 @@ class PlayerClientDirectorTest {
                 ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
+            val healthTracker =
+                ClientHealthTracker(
+                    settings = Settings.shared,
+                    persistenceEnabled = false,
+                )
             val director =
                 PlayerClientDirector(
                     innerTube = InnerTube(client, retryDelay = {}),
@@ -77,6 +84,7 @@ class PlayerClientDirectorTest {
                                 ClientSelectionResult(listOf(SelectedClient(manifest.client, manifest)))
                         },
                     tokenProvider = NoTokenProvider,
+                    clientHealthTracker = healthTracker,
                 )
 
             val batch =
@@ -88,6 +96,14 @@ class PlayerClientDirectorTest {
 
             assertEquals(1, requests)
             assertEquals(0, batch.playableResponses.size)
+            assertEquals(
+                0,
+                healthTracker
+                    .health(
+                        "TVHTML5_SIMPLY",
+                        ClientHealthScope.from(ContentHints(), authenticated = false),
+                    ).failures,
+            )
             client.close()
         }
 

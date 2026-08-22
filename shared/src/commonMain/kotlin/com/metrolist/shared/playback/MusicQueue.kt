@@ -103,6 +103,19 @@ class MusicQueue {
         return updated
     }
 
+    fun replaceCurrent(song: SongItem): SongItem? {
+        val index = _currentIndex.value
+        val current = _items.value.getOrNull(index) ?: return null
+        _items.value = _items.value.toMutableList().apply { this[index] = song }
+        val originalIndex =
+            originalItems.indexOfFirst { it === current }.takeIf { it >= 0 }
+                ?: originalItems.indexOf(current)
+        if (originalIndex >= 0) {
+            originalItems = originalItems.toMutableList().apply { this[originalIndex] = song }
+        }
+        return current
+    }
+
     fun skipTo(index: Int): SongItem? {
         if (index in _items.value.indices) {
             _currentIndex.value = index
