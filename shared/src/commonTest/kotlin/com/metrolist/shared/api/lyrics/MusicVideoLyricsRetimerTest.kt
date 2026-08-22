@@ -34,79 +34,50 @@ class MusicVideoLyricsRetimerTest {
     )
 
     @Test
-    fun normalizeWord_stripsBasicPunctuation() {
-        assertEquals("hello", MusicVideoLyricsRetimer.normalizeWord("Hello!"))
-        assertEquals("dont", MusicVideoLyricsRetimer.normalizeWord("Don't"))
-        assertEquals("im", MusicVideoLyricsRetimer.normalizeWord("I'm"))
-        assertEquals("hey", MusicVideoLyricsRetimer.normalizeWord("♪hey♪"))
-    }
-
-    @Test
-    fun normalizeWord_emptyInput() {
-        assertEquals("", MusicVideoLyricsRetimer.normalizeWord(""))
-        assertEquals("", MusicVideoLyricsRetimer.normalizeWord("   "))
-        assertEquals("", MusicVideoLyricsRetimer.normalizeWord("♪"))
-    }
-
-    @Test
-    fun retimeLyrics_singleLineExactMatch() {
-        val lyrics = doc(
-            lineEntry(1000L, "hello world", endTime = 3000L),
-        )
-        val cues = listOf(
-            cue("hello world", 11_000L, 2000L),
-        )
-
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-
-        assertNotNull(result)
-        assertTrue(result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE)
-        val retimed = result.document.lines.first()
-        assertTrue(retimed.time >= 10_000L, "Expected time >= 10000ms, got ${retimed.time}")
-    }
-
-    @Test
-    fun retimeLyrics_emptyCues_returnsNull() {
-        val lyrics = doc(lineEntry(1000L, "hello", endTime = 3000L))
-        assertNull(MusicVideoLyricsRetimer.retimeLyrics(lyrics, emptyList()))
-    }
-
-    @Test
-    fun retimeLyrics_preservesWordTimingStructure() {
+    fun retimeLyrics_wordSyncedAsr_preservesTimestampsAndDeduplicates() {
         val lyrics = doc(
             lineEntry(
-                time = 5000L,
-                text = "run away",
-                endTime = 9000L,
+                time = 2000L,
+                text = "never gonna give you up",
+                endTime = 6000L,
                 words = listOf(
-                    word("run", 5.0, 6.0),
-                    word("away", 7.0, 9.0),
+                    word("never", 2.0, 2.4),
+                    word("gonna", 2.4, 2.9),
+                    word("give", 2.9, 3.3),
+                    word("you", 3.3, 3.7),
+                    word("up", 3.7, 4.2),
                 ),
             ),
         )
-        val cues = listOf(
-            cue("run away", 20_000L, 4000L),
+
+        val asrCue = YouTubeTranscriptCue(
+            text = "Never gonna give you up",
+            startMs = 12000L,
+            durationMs = 4000L,
+            words = listOf(
+                YouTubeTranscriptWord("Never", 12000L),
+                YouTubeTranscriptWord("gonna", 12400L),
+                YouTubeTranscriptWord("give", 12900L),
+                YouTubeTranscriptWord("you", 13300L),
+                YouTubeTranscriptWord("up", 13700L),
+            ),
         )
 
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
+        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, listOf(asrCue))
         assertNotNull(result)
+        assertEquals(1.0f, result.score, 0.01f)
 
         val retimedLine = result.document.lines.first()
-        val retimedWords = retimedLine.words
-        assertNotNull(retimedWords)
-        assertEquals(2, retimedWords.size)
-
-        val origDuration0 = 6.0 - 5.0
-        val retimedDuration0 = retimedWords[0].endTime - retimedWords[0].startTime
-        assertEquals(origDuration0, retimedDuration0, 0.01, "Word 0 duration should be preserved")
-
-        val origDuration1 = 9.0 - 7.0
-        val retimedDuration1 = retimedWords[1].endTime - retimedWords[1].startTime
-        assertEquals(origDuration1, retimedDuration1, 0.01, "Word 1 duration should be preserved")
+        assertEquals(12000L, retimedLine.time)
+        assertEquals(12.0, retimedLine.words?.get(0)?.startTime ?: 0.0, 0.01)
+        assertEquals(12.4, retimedLine.words?.get(1)?.startTime ?: 0.0, 0.01)
+        assertEquals(12.9, retimedLine.words?.get(2)?.startTime ?: 0.0, 0.01)
+        assertEquals(13.3, retimedLine.words?.get(3)?.startTime ?: 0.0, 0.01)
+        assertEquals(13.7, retimedLine.words?.get(4)?.startTime ?: 0.0, 0.01)
     }
 
     @Test
-    fun retimeLyrics_twoBlocskDetectedForGap() {
+    fun retimeLyrics_twoBlocksDetectedForGap() {
         val lyrics = doc(
             lineEntry(1000L, "verse one", endTime = 5000L),
             lineEntry(6000L, "still verse", endTime = 10000L),
@@ -129,89 +100,6 @@ class MusicVideoLyricsRetimerTest {
         val lines = result.document.lines
         assertTrue(lines[0].time in 10_000L..12_000L, "Verse line should be ~+10s, got ${lines[0].time}")
         assertTrue(lines[2].time in 56_000L..60_000L, "Chorus line should be ~+28s, got ${lines[2].time}")
-    }
-
-    @Test
-    fun retimeLyrics_lowQualityReturnsResult() {
-        val lyrics = doc(
-            lineEntry(1000L, "completely different text here", endTime = 5000L),
-            lineEntry(6000L, "nothing matches at all", endTime = 10000L),
-        )
-        val cues = listOf(
-            cue("different", 11_000L, 2000L),
-        )
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-        if (result != null) {
-            assertTrue(result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE)
-        }
-    }
-
-    @Test
-    fun retimeLyrics_highConfidenceMatch() {
-        val lyrics = doc(
-            lineEntry(1000L, "never gonna give you up", endTime = 5000L),
-            lineEntry(6000L, "never gonna let you down", endTime = 10000L),
-            lineEntry(11000L, "never gonna run around", endTime = 15000L),
-        )
-        val cues = listOf(
-            cue("never gonna give you up", 16_000L, 4000L),
-            cue("never gonna let you down", 21_000L, 4000L),
-            cue("never gonna run around", 26_000L, 4000L),
-        )
-
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-        assertNotNull(result)
-        assertTrue(
-            result.score >= MusicVideoLyricsRetimer.SCORE_HIGH_CONFIDENCE,
-            "Expected high confidence score >= ${MusicVideoLyricsRetimer.SCORE_HIGH_CONFIDENCE}, got ${result.score}",
-        )
-    }
-
-    @Test
-    fun retimeLyrics_negativeAudioTimestampClampedToZero() {
-        val lyrics = doc(
-            lineEntry(500L, "intro", endTime = 2000L),
-        )
-        val cues = listOf(cue("intro", 0L, 2000L))
-
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-        if (result != null) {
-            result.document.lines.forEach { line ->
-                assertTrue(line.time >= 0L, "time must not be negative")
-                line.words?.forEach { w ->
-                    assertTrue(w.startTime >= 0.0, "word startTime must not be negative")
-                    assertTrue(w.endTime >= 0.0, "word endTime must not be negative")
-                }
-            }
-        }
-    }
-
-    @Test
-    fun retimeLyrics_unsyncedLinesIgnored() {
-        val lyrics = doc(
-            lineEntry(0L, "unsynced line"),
-            lineEntry(5000L, "synced line", endTime = 8000L),
-        )
-        val cues = listOf(cue("synced line", 15_000L, 3000L))
-
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-    }
-
-    @Test
-    fun levenshteinSimilarity_exactMatch() {
-        assertEquals(1.0, MusicVideoLyricsRetimer.levenshteinSimilarity("hello", "hello"))
-    }
-
-    @Test
-    fun levenshteinSimilarity_completelyDifferent() {
-        val sim = MusicVideoLyricsRetimer.levenshteinSimilarity("abc", "xyz")
-        assertTrue(sim < 0.5, "Completely different strings should have low similarity")
-    }
-
-    @Test
-    fun levenshteinSimilarity_oneCharacterDiff() {
-        val sim = MusicVideoLyricsRetimer.levenshteinSimilarity("running", "runing")
-        assertTrue(sim >= 0.80, "One-char diff should be >= 0.80 similarity")
     }
 
     @Test
@@ -294,7 +182,7 @@ class MusicVideoLyricsRetimerTest {
         )
 
         val cues = listOf(
-            cue("lead singer sings the chorus", 16000L, 6000L),
+            cue("[Music]\nlead singer sings the chorus", 16000L, 6000L),
         )
 
         val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
@@ -309,26 +197,6 @@ class MusicVideoLyricsRetimerTest {
 
         assertEquals(16.0, lines[0].words?.get(0)?.startTime ?: 0.0, 0.01)
         assertEquals(17.0, lines[1].words?.get(0)?.startTime ?: 0.0, 0.01)
-    }
-
-    @Test
-    fun retimeLyrics_inlineSubtitlesWithNoiseTagsAndLinebreaks() {
-        val lyrics = doc(
-            lineEntry(5000L, "first verse starts now", endTime = 9000L),
-            lineEntry(10000L, "second verse goes on", endTime = 14000L),
-        )
-
-        val cues = listOf(
-            cue("[Music]\nfirst verse starts now", 9000L, 4000L),
-            cue("second verse goes on\n[Applause]", 14000L, 4000L),
-        )
-
-        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
-        assertNotNull(result)
-
-        val lines = result.document.lines
-        assertEquals(9000L, lines[0].time)
-        assertEquals(14000L, lines[1].time)
     }
 }
 

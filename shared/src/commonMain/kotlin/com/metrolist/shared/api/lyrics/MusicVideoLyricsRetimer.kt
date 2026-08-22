@@ -166,31 +166,62 @@ object MusicVideoLyricsRetimer {
     private fun tokenizeSubtitles(cues: List<YouTubeTranscriptCue>): List<SubtitleToken> {
         val tokens = mutableListOf<SubtitleToken>()
         cues.forEach { cue ->
-            var text = cue.text
-            text = NOISE_TAG_REGEX.replace(text, "")
-            text = text.replace('\n', ' ')
-            val cueDurationMs = cue.durationMs.coerceAtLeast(1L)
-            val cueEnd = cue.startMs + cueDurationMs
-            val words =
-                text.split(WHITESPACE_REGEX)
-                    .map { normalizeWord(it) }
-                    .filter { it.isNotBlank() }
-            if (words.isNotEmpty()) {
-                val wordStep = cueDurationMs / words.size.coerceAtLeast(1)
-                words.forEachIndexed { wi, norm ->
-                    val wordStart = cue.startMs + wi * wordStep
-                    tokens.add(
-                        SubtitleToken(
-                            normalized = norm,
-                            videoStartMs = wordStart,
-                            videoEndMs = (wordStart + wordStep).coerceAtMost(cueEnd),
-                        ),
-                    )
+            val cueWords = cue.words
+            if (!cueWords.isNullOrEmpty()) {
+                cueWords.forEach { w ->
+                    val cleanText = NOISE_TAG_REGEX.replace(w.text, "")
+                    val norm = normalizeWord(cleanText)
+                    if (norm.isNotBlank() && !isNoiseWord(norm)) {
+                        val dur = if (w.durationMs > 0L) w.durationMs else 300L
+                        tokens.add(
+                            SubtitleToken(
+                                normalized = norm,
+                                videoStartMs = w.startMs,
+                                videoEndMs = w.startMs + dur,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                var text = cue.text
+                text = NOISE_TAG_REGEX.replace(text, "")
+                text = text.replace('\n', ' ')
+                val cueDurationMs = cue.durationMs.coerceAtLeast(1L)
+                val cueEnd = cue.startMs + cueDurationMs
+                val words =
+                    text.split(WHITESPACE_REGEX)
+                        .map { normalizeWord(it) }
+                        .filter { it.isNotBlank() && !isNoiseWord(it) }
+                if (words.isNotEmpty()) {
+                    val wordStep = cueDurationMs / words.size.coerceAtLeast(1)
+                    words.forEachIndexed { wi, norm ->
+                        val wordStart = cue.startMs + wi * wordStep
+                        tokens.add(
+                            SubtitleToken(
+                                normalized = norm,
+                                videoStartMs = wordStart,
+                                videoEndMs = (wordStart + wordStep).coerceAtMost(cueEnd),
+                            ),
+                        )
+                    }
                 }
             }
         }
         tokens.sortBy { it.videoStartMs }
-        return tokens
+        return deduplicateSubtitleTokens(tokens)
+    }
+
+    private fun deduplicateSubtitleTokens(tokens: List<SubtitleToken>): List<SubtitleToken> {
+        if (tokens.isEmpty()) return emptyList()
+        val result = mutableListOf<SubtitleToken>()
+        for (token in tokens) {
+            val prev = result.lastOrNull()
+            if (prev != null && prev.normalized == token.normalized && abs(token.videoStartMs - prev.videoStartMs) <= DUP_TOKEN_WINDOW_MS) {
+                continue
+            }
+            result.add(token)
+        }
+        return result
     }
 
     private fun align(
@@ -341,7 +372,8 @@ object MusicVideoLyricsRetimer {
         if (blocks.size <= 1) return blocks.first()
         for (i in 0 until blocks.size - 1) {
             val nextBlock = blocks[i + 1]
-            if (audioTimeMs < nextBlock.audioStartMs) {
+            val splitTime = (blocks[i].audioEndMs + nextBlock.audioStartMs) / 2
+            if (audioTimeMs < splitTime) {
                 return blocks[i]
             }
         }
@@ -368,23 +400,85 @@ object MusicVideoLyricsRetimer {
             endTime = (endTime + offsetSec).coerceAtLeast(0.0),
         )
 
-    private val NOISE_TAG_REGEX = Regex("""\[(music|applause|laughter|audio|singing|cheering|sound)\]|\((music|applause|laughter|audio|singing|cheering|sound)\)""", RegexOption.IGNORE_CASE)
+    private val NOISE_TAG_REGEX = Regex(
+        """\[[^\]]*\]|\([^)]*(?:music|applause|laughter|audio|singing|cheering|sound|instrumental|beatbox|solo|guitar|piano|drum)[^)]*\)""",
+        RegexOption.IGNORE_CASE,
+    )
     private val PUNCT_REGEX = Regex("""[.,!?♪♫"'()\[\]{}:;…\-–—]""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
-    private val CONTRACTION_REGEX = Regex("""'(t|s|m|re|ve|ll|d)\b""", RegexOption.IGNORE_CASE)
+    private val CONTRACTION_REGEX = Regex("""['’‘´`](t|s|m|re|ve|ll|d)\b""", RegexOption.IGNORE_CASE)
+    private val CURLY_QUOTES_REGEX = Regex("""['’‘´`"]""")
+
+    private val NOISE_WORDS = setOf(
+        "music", "applause", "laughter", "cheering", "sound", "singing",
+        "instrumental", "beatboxing", "whistling", "groaning", "screaming",
+        "cheers", "chuckle", "snicker", "gasp", "sigh", "snort",
+    )
+
+    private fun isNoiseWord(word: String): Boolean = word in NOISE_WORDS
 
     internal fun normalizeWord(raw: String): String {
         var s = raw.trim().lowercase()
         s = CONTRACTION_REGEX.replace(s, "")
+        s = CURLY_QUOTES_REGEX.replace(s, "")
         s = PUNCT_REGEX.replace(s, "")
-        return s.trim()
+        s = s.trim()
+        if (s.length >= 5 && s.endsWith("in") && !s.endsWith("ain") && !s.endsWith("oin") && !s.endsWith("win")) {
+            s += "g"
+        }
+        return canonicalWord(s)
     }
+
+    private val SLANG_CANONICAL = mapOf(
+        "gonna" to "going",
+        "gunna" to "going",
+        "wanna" to "want",
+        "gotta" to "got",
+        "kinda" to "kind",
+        "sorta" to "sort",
+        "outta" to "out",
+        "tryna" to "trying",
+        "cause" to "because",
+        "cuz" to "because",
+        "coz" to "because",
+        "yea" to "yeah",
+        "yah" to "yeah",
+        "ya" to "you",
+        "u" to "you",
+        "r" to "are",
+        "ur" to "your",
+        "imma" to "going",
+        "bout" to "about",
+        "em" to "them",
+        "til" to "until",
+        "aint" to "isnt",
+        "ooh" to "oh",
+        "oooh" to "oh",
+        "ohh" to "oh",
+        "whoa" to "woah",
+        "ahh" to "ah",
+    )
+
+    private fun canonicalWord(word: String): String = SLANG_CANONICAL[word] ?: word
 
     private fun wordsMatch(a: String, b: String): Boolean {
         if (a == b) return true
         if (a.isBlank() || b.isBlank()) return false
+        if (containsCjk(a) && containsCjk(b)) {
+            if (a.contains(b) || b.contains(a)) return true
+            return levenshteinSimilarity(a, b) >= 0.50
+        }
         return levenshteinSimilarity(a, b) >= MATCH_SIMILARITY_THRESHOLD
     }
+
+    private fun containsCjk(s: String): Boolean =
+        s.any { c ->
+            c in '\u4e00'..'\u9fff' ||
+            c in '\u3040'..'\u309f' ||
+            c in '\u30a0'..'\u30ff' ||
+            c in '\uac00'..'\ud7af' ||
+            c in '\u1100'..'\u11ff'
+        }
 
     internal fun levenshteinDistance(s1: String, s2: String): Int {
         if (s1 == s2) return 0
@@ -422,6 +516,7 @@ object MusicVideoLyricsRetimer {
     private const val OUTLIER_TOLERANCE_MS = 2500L
     private const val MIN_BLOCK_MATCHES = 3
     private const val MATCH_SIMILARITY_THRESHOLD = 0.75
+    private const val DUP_TOKEN_WINDOW_MS = 300L
 
     const val SCORE_HIGH_CONFIDENCE = 0.50f
     const val SCORE_MEDIUM_CONFIDENCE = 0.25f

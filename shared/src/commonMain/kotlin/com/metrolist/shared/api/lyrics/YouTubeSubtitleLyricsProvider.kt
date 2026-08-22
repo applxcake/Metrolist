@@ -94,27 +94,56 @@ class YouTubeSubtitleLyricsProvider(
                 val obj = event.jsonObject
                 val startMs = obj["tStartMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@mapNotNull null
                 val durationMs = obj["dDurationMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                val segs = obj["segs"]?.jsonArray
+                if (segs.isNullOrEmpty()) return@mapNotNull null
+
+                val words = mutableListOf<YouTubeTranscriptWord>()
+                val textBuilder = StringBuilder()
+
+                for (segElement in segs) {
+                    val segObj = segElement.jsonObject
+                    val segUtf8 = segObj["utf8"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val tOffsetMs = segObj["tOffsetMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                    val wordStartMs = startMs + tOffsetMs
+
+                    textBuilder.append(segUtf8)
+
+                    val cleanSeg = segUtf8.replace('\n', ' ').trim()
+                    if (cleanSeg.isNotBlank() && cleanSeg != "♪" && cleanSeg != "♫") {
+                        val splitWords = cleanSeg.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+                        if (splitWords.isNotEmpty()) {
+                            splitWords.forEachIndexed { idx, w ->
+                                words.add(
+                                    YouTubeTranscriptWord(
+                                        text = w,
+                                        startMs = wordStartMs + (idx * 150L),
+                                        durationMs = 150L,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val text =
-                    obj["segs"]
-                        ?.jsonArray
-                        ?.joinToString("") { segment ->
-                            segment.jsonObject["utf8"]
-                                ?.jsonPrimitive
-                                ?.contentOrNull
-                                .orEmpty()
-                        }?.replace('\n', ' ')
-                        ?.trim('♪')
-                        ?.trim()
-                        ?.takeIf { it.isNotBlank() }
+                    textBuilder
+                        .toString()
+                        .replace('\n', ' ')
+                        .trim('♪')
+                        .trim()
+                        .takeIf { it.isNotBlank() }
                         ?: return@mapNotNull null
 
                 YouTubeTranscriptCue(
                     text = text,
                     startMs = startMs,
                     durationMs = durationMs,
+                    words = words.takeIf { it.isNotEmpty() },
                 )
             }
         }.getOrNull()
+
+    private val WHITESPACE_REGEX = Regex("""\s+""")
 
     private suspend fun getInnertubeTranscriptLyrics(videoId: String): String? =
         runCatching {

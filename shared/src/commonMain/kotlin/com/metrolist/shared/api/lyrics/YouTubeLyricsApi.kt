@@ -2,10 +2,17 @@ package com.metrolist.shared.api.lyrics
 
 import kotlinx.serialization.json.JsonObject
 
+data class YouTubeTranscriptWord(
+    val text: String,
+    val startMs: Long,
+    val durationMs: Long = 0L,
+)
+
 data class YouTubeTranscriptCue(
     val text: String,
     val startMs: Long,
     val durationMs: Long,
+    val words: List<YouTubeTranscriptWord>? = null,
 )
 
 interface YouTubeLyricsApi {
