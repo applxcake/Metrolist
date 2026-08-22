@@ -136,7 +136,10 @@ actual class VideoPlayer actual constructor(
 
         val nativeW = g?.imageWidth ?: 0
         val nativeH = g?.imageHeight ?: 0
-        val vCodec = g?.videoCodecName ?: ""
+        val isHw = g?.isHardwareAccelerated ?: false
+        val hwName = g?.hardwareDeviceName
+        val hwStr = if (isHw && !hwName.isNullOrBlank()) " (HW: $hwName)" else if (isHw) " (HW)" else ""
+        val vCodec = (g?.videoCodecName ?: "") + hwStr
         val aCodec = g?.audioCodecName ?: ""
         val container = g?.formatName ?: ""
         val rawPixFmt = g?.rawPixelFormatName ?: ""
@@ -213,6 +216,7 @@ actual class VideoPlayer actual constructor(
                 }
             if (grabberInput != null) {
                 FFmpegFrameGrabber(grabberInput).apply {
+                    options["hwaccel"] = "auto"
                     videoOptions["threads"] = "auto"
                     videoOptions["flags"] = "low_delay"
                     imageScalingFlags = 1
@@ -260,6 +264,7 @@ actual class VideoPlayer actual constructor(
         val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
         return prepare(positionProvider, source) {
             FFmpegFrameGrabber(input, maximumSize).apply {
+                options["hwaccel"] = "auto"
                 videoOptions["threads"] = "auto"
                 videoOptions["flags"] = "low_delay"
                 imageScalingFlags = 1

@@ -116,4 +116,17 @@ class VideoPointerRenderingTest {
         av_frame_free(srcFrame)
         av_frame_free(dstFrame)
     }
+
+    @Test
+    fun testHardwareAccelerationSetupAndRelease() {
+        FFmpegFrameGrabber.tryLoad()
+
+        val grabber =
+            FFmpegFrameGrabber("dummy.mp4").apply {
+                options["hwaccel"] = "auto"
+            }
+        assertEquals(false, grabber.isHardwareAccelerated)
+        grabber.release()
+        assertEquals(false, grabber.isHardwareAccelerated)
+    }
 }

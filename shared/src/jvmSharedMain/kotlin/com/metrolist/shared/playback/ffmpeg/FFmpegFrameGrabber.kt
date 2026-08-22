@@ -246,6 +246,13 @@ class FFmpegFrameGrabber : FrameGrabber {
         this.maximumSize = maximumSize
     }
 
+    var isHardwareAccelerated: Boolean = false
+        private set
+    var hardwareDeviceName: String? = null
+        private set
+    private var hw_device_ctx: AVBufferRef? = null
+    private var get_format_callback: AVCodecContext.Get_format_AVCodecContext_IntPointer? = null
+
     override fun release() {
         synchronized(org.bytedeco.ffmpeg.global.avcodec::class.java) {
             releaseUnsafe()
@@ -255,6 +262,17 @@ class FFmpegFrameGrabber : FrameGrabber {
     @Synchronized
     fun releaseUnsafe() {
         started = false
+
+        hw_device_ctx?.let {
+            av_buffer_unref(it)
+            it.releaseReference()
+        }
+        hw_device_ctx = null
+
+        get_format_callback?.releaseReference()
+        get_format_callback = null
+        isHardwareAccelerated = false
+        hardwareDeviceName = null
 
         plane_ptr?.releaseReference()
         plane_ptr2?.releaseReference()
@@ -773,34 +791,103 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                 val vOptions = AVDictionary(null)
                 for ((key, value) in videoOptions) av_dict_set(vOptions, key, value, 0)
-                video_c!!.thread_count(0)
-                video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+
                 val hwaccelOpt = this.options["hwaccel"]
-                if (!hwaccelOpt.isNullOrEmpty()) {
-                    val targetHwName =
+                var hwAccelConfigured = false
+                if (!hwaccelOpt.isNullOrEmpty() && hwaccelOpt != "none" && hwaccelOpt != "0") {
+                    val targetHwNames =
                         when (hwaccelOpt) {
                             "auto" -> {
                                 val osName = System.getProperty("os.name")?.lowercase() ?: ""
                                 when {
-                                    osName.contains("mac") -> "videotoolbox"
-                                    osName.contains("win") -> "d3d11va"
-                                    else -> "vaapi"
+                                    osName.contains("mac") -> listOf("videotoolbox")
+                                    osName.contains("win") -> listOf("d3d11va", "dxva2")
+                                    else -> listOf("vaapi", "cuda", "vdpau")
                                 }
                             }
 
-                            else -> {
-                                hwaccelOpt
-                            }
+                            else -> listOf(hwaccelOpt)
                         }
-                    val hwType = av_hwdevice_find_type_by_name(targetHwName)
-                    if (hwType != AV_HWDEVICE_TYPE_NONE) {
+
+                    for (hwName in targetHwNames) {
+                        val hwType = av_hwdevice_find_type_by_name(hwName)
+                        if (hwType == AV_HWDEVICE_TYPE_NONE) continue
                         val hwCtx = AVBufferRef()
                         if (av_hwdevice_ctx_create(hwCtx, hwType, null as String?, null as AVDictionary?, 0) >= 0) {
-                            video_c!!.hw_device_ctx(hwCtx)
+                            val refForCodec = av_buffer_ref(hwCtx)
+                            video_c!!.hw_device_ctx(refForCodec)
+                            hw_device_ctx = hwCtx.retainReference<AVBufferRef>()
+                            hardwareDeviceName = hwName
+
+                            val targetHwPixFmt = getHwPixelFormat(hwType)
+                            if (targetHwPixFmt != AV_PIX_FMT_NONE) {
+                                val cb =
+                                    object : AVCodecContext.Get_format_AVCodecContext_IntPointer() {
+                                        override fun call(
+                                            ctx: AVCodecContext?,
+                                            fmt: IntPointer?,
+                                        ): Int {
+                                            return try {
+                                                if (fmt != null) {
+                                                    val safeFmt = fmt.capacity(64)
+                                                    var i = 0
+                                                    while (i < 64) {
+                                                        val p = safeFmt.get(i.toLong())
+                                                        if (p == AV_PIX_FMT_NONE) break
+                                                        if (p == targetHwPixFmt) {
+                                                            isHardwareAccelerated = true
+                                                            return p
+                                                        }
+                                                        i++
+                                                    }
+                                                    isHardwareAccelerated = false
+                                                    safeFmt.get(0L)
+                                                } else {
+                                                    AV_PIX_FMT_NONE
+                                                }
+                                            } catch (_: Throwable) {
+                                                isHardwareAccelerated = false
+                                                fmt?.get(0L) ?: AV_PIX_FMT_NONE
+                                            }
+                                        }
+                                    }.retainReference<AVCodecContext.Get_format_AVCodecContext_IntPointer>()
+                                get_format_callback = cb
+                                video_c!!.get_format(cb)
+                            }
+                            hwAccelConfigured = true
+                            break
                         }
                     }
                 }
-                if (avcodec_open2(video_c, codec, vOptions) < 0) throw Exception("avcodec_open2() error: Could not open video codec.")
+
+                if (hwAccelConfigured) {
+                    // Hardware accelerated decoders (e.g. VideoToolbox) require single-threaded decoding
+                    video_c!!.thread_count(1)
+                    video_c!!.thread_type(0)
+                } else {
+                    video_c!!.thread_count(0)
+                    video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+                }
+
+                var openResult = avcodec_open2(video_c, codec, vOptions)
+                if (openResult < 0 && hwAccelConfigured) {
+                    // Graceful fallback to software multi-threaded decoding if hwaccel failed to open
+                    hw_device_ctx?.let {
+                        av_buffer_unref(it)
+                        it.releaseReference()
+                    }
+                    hw_device_ctx = null
+                    get_format_callback?.releaseReference()
+                    get_format_callback = null
+                    isHardwareAccelerated = false
+                    hardwareDeviceName = null
+                    video_c!!.hw_device_ctx(null)
+                    video_c!!.get_format(null)
+                    video_c!!.thread_count(0)
+                    video_c!!.thread_type(3)
+                    openResult = avcodec_open2(video_c, codec, vOptions)
+                }
+                if (openResult < 0) throw Exception("avcodec_open2() error $openResult: Could not open video codec.")
                 FFmpegLogCallback.logRejectedOptions(vOptions, "avcodec_open2")
                 av_dict_free(vOptions)
 
@@ -907,6 +994,33 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
     }
 
+    private fun getHwPixelFormat(hwDeviceType: Int): Int {
+        return when (hwDeviceType) {
+            AV_HWDEVICE_TYPE_VIDEOTOOLBOX -> AV_PIX_FMT_VIDEOTOOLBOX
+            AV_HWDEVICE_TYPE_D3D11VA -> AV_PIX_FMT_D3D11
+            AV_HWDEVICE_TYPE_DXVA2 -> AV_PIX_FMT_DXVA2_VLD
+            AV_HWDEVICE_TYPE_VAAPI -> AV_PIX_FMT_VAAPI
+            AV_HWDEVICE_TYPE_CUDA -> AV_PIX_FMT_CUDA
+            AV_HWDEVICE_TYPE_QSV -> AV_PIX_FMT_QSV
+            AV_HWDEVICE_TYPE_VULKAN -> AV_PIX_FMT_VULKAN
+            AV_HWDEVICE_TYPE_VDPAU -> AV_PIX_FMT_VDPAU
+            AV_HWDEVICE_TYPE_MEDIACODEC -> AV_PIX_FMT_MEDIACODEC
+            else -> AV_PIX_FMT_NONE
+        }
+    }
+
+    private fun isHardwareFormat(fmt: Int): Boolean {
+        return fmt == AV_PIX_FMT_VIDEOTOOLBOX ||
+            fmt == AV_PIX_FMT_D3D11 ||
+            fmt == AV_PIX_FMT_DXVA2_VLD ||
+            fmt == AV_PIX_FMT_VAAPI ||
+            fmt == AV_PIX_FMT_CUDA ||
+            fmt == AV_PIX_FMT_QSV ||
+            fmt == AV_PIX_FMT_VULKAN ||
+            fmt == AV_PIX_FMT_VDPAU ||
+            fmt == AV_PIX_FMT_MEDIACODEC
+    }
+
     fun processImage() {
         frame!!.imageWidth = if (super.imageWidth > 0) super.imageWidth else video_c!!.width()
         frame!!.imageHeight = if (super.imageHeight > 0) super.imageHeight else video_c!!.height()
@@ -916,15 +1030,17 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
                 val isHardwareFrame =
                     (picture!!.hw_frames_ctx() != null && !picture!!.hw_frames_ctx().isNull) ||
-                        picture!!.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
-                        picture!!.format() == AV_PIX_FMT_D3D11 ||
-                        picture!!.format() == AV_PIX_FMT_VAAPI ||
-                        picture!!.format() == AV_PIX_FMT_CUDA
+                        isHardwareFormat(picture!!.format())
 
                 val sourceFrame =
                     if (isHardwareFrame) {
-                        if (hardware_picture == null) hardware_picture = av_frame_alloc()
-                        av_hwframe_transfer_data(hardware_picture, picture, 0)
+                        if (hardware_picture == null) {
+                            hardware_picture = av_frame_alloc()
+                        } else {
+                            av_frame_unref(hardware_picture)
+                        }
+                        val ret = av_hwframe_transfer_data(hardware_picture, picture, 0)
+                        if (ret < 0) return
                         av_frame_copy_props(hardware_picture, picture)
                         hardware_picture!!
                     } else {
@@ -999,15 +1115,17 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         val isHardwareFrame =
             (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
-                pic.format() == AV_PIX_FMT_VIDEOTOOLBOX ||
-                pic.format() == AV_PIX_FMT_D3D11 ||
-                pic.format() == AV_PIX_FMT_VAAPI ||
-                pic.format() == AV_PIX_FMT_CUDA
+                isHardwareFormat(pic.format())
 
         val sourceFrame =
             if (isHardwareFrame) {
-                if (hardware_picture == null) hardware_picture = av_frame_alloc()
-                av_hwframe_transfer_data(hardware_picture, pic, 0)
+                if (hardware_picture == null) {
+                    hardware_picture = av_frame_alloc()
+                } else {
+                    av_frame_unref(hardware_picture)
+                }
+                val ret = av_hwframe_transfer_data(hardware_picture, pic, 0)
+                if (ret < 0) return false
                 av_frame_copy_props(hardware_picture, pic)
                 hardware_picture!!
             } else {
