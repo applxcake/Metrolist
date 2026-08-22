@@ -4,6 +4,10 @@ import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
+import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
+import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
+import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
@@ -11,6 +15,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -39,9 +44,13 @@ class LyricsRepository(
     private val lyricsClient: LyricsFetcher,
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
+    private val youtubeLyricsApi: YouTubeLyricsApi? = null,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
+
+    /** In-memory cache for MV-retimed lyrics. Keyed by videoId. */
+    private val mvRetimedCache = linkedMapOf<String, MlxDocument>()
 
     suspend fun getLyrics(
         videoId: String,
@@ -198,6 +207,111 @@ class LyricsRepository(
 
     private suspend fun savedLyricsOffset(videoId: String): Int =
         databaseDao?.lyricsOffset(videoId) ?: databaseDao?.legacyLyricsOffset(videoId) ?: 0
+
+    /**
+     * Fetches YouTube subtitle cues for [videoId] and aligns them against [richLyrics] to
+     * produce a version of [richLyrics] retimed to the music-video timeline.
+     *
+     * The algorithm detects piecewise offset blocks (intro shift, mid-song gaps, outros) and
+     * applies per-block median offsets while preserving exact syllable durations, romanization,
+     * agents, and background vocal data.
+     *
+     * @return The retimed [MlxDocument] if alignment confidence is >= [MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE],
+     *         or null if no YouTube API is configured, no subtitles were found, or alignment quality is too low.
+     */
+    suspend fun getRetimedMvLyrics(
+        videoId: String,
+        richLyrics: MlxDocument,
+        title: String? = null,
+        artist: String? = null,
+        duration: Long? = null,
+        album: String? = null,
+    ): MlxDocument? {
+        val cacheKey = "$videoId|${richLyrics.lines.size}|${richLyrics.lines.firstOrNull()?.time ?: 0L}"
+        mvRetimedCache[cacheKey]?.let {
+            println("[LyricsRetimer] getRetimedMvLyrics: Cache hit for $cacheKey")
+            return it
+        }
+
+        val unisonResult = runCatching {
+            lyricsClient.getLyrics(
+                title = title ?: richLyrics.song.title.orEmpty(),
+                artist = artist ?: richLyrics.song.artist.orEmpty(),
+                duration = duration,
+                album = album,
+                videoId = videoId,
+                provider = LyricsProvider.UNISON,
+            )
+        }.getOrNull()
+
+        if (unisonResult != null) {
+            val unisonDoc = LyricsUtils.parseMlxDocument(unisonResult.lyrics)
+            if (unisonDoc != null && unisonDoc.lines.isNotEmpty() && unisonDoc.lines.any { it.time > 0L }) {
+                println("[LyricsRetimer] getRetimedMvLyrics: Found direct MV-synced lyrics on Unison for videoId=$videoId (${unisonDoc.lines.size} lines)")
+                if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
+                    mvRetimedCache.iterator().let { iter -> if (iter.hasNext()) { iter.next(); iter.remove() } }
+                }
+                mvRetimedCache[cacheKey] = unisonDoc
+                return unisonDoc
+            }
+        }
+
+        val api = youtubeLyricsApi
+        if (api == null) {
+            println("[LyricsRetimer] getRetimedMvLyrics: youtubeLyricsApi is null, cannot fetch YouTube subtitles")
+            return null
+        }
+        val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
+
+        println("[LyricsRetimer] getRetimedMvLyrics: Fetching subtitle cues for videoId=$videoId (richLyrics=${richLyrics.lines.size} lines)...")
+        val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
+        if (allCueTracks.isEmpty()) {
+            println("[LyricsRetimer] getRetimedMvLyrics: No subtitle cue tracks found for videoId=$videoId")
+            return null
+        }
+        println("[LyricsRetimer] getRetimedMvLyrics: Found ${allCueTracks.size} subtitle track(s) for videoId=$videoId")
+
+        var bestResult: MusicVideoLyricsRetimer.RetimedLyricsResult? = null
+
+        for ((index, cues) in allCueTracks.withIndex()) {
+            val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues)
+            if (result == null) {
+                println("[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) failed to align (result was null)")
+                continue
+            }
+            val percent = (result.score * 100).toInt()
+            println("[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) alignment score: $percent% (${result.blocks.size} offset blocks)")
+            if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                if (bestResult == null || result.score > bestResult.score) {
+                    bestResult = result
+                }
+            }
+            if (result.score >= 0.85f) {
+                println("[LyricsRetimer] getRetimedMvLyrics: High confidence threshold reached ($percent%), breaking early")
+                break
+            }
+        }
+
+        val finalResult = bestResult
+        if (finalResult == null) {
+            println("[LyricsRetimer] getRetimedMvLyrics: No subtitle track met minimum confidence threshold (${(MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE * 100).toInt()}%) for videoId=$videoId")
+            return null
+        }
+
+        println("[LyricsRetimer] getRetimedMvLyrics: Successfully selected best alignment (score: ${(finalResult.score * 100).toInt()}%, ${finalResult.blocks.size} offset blocks)")
+
+        if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
+            mvRetimedCache.iterator().let { iter -> if (iter.hasNext()) { iter.next(); iter.remove() } }
+        }
+        mvRetimedCache[cacheKey] = finalResult.document
+        return finalResult.document
+    }
+
+    /** Clears the MV retimed lyrics cache (call when the user changes lyrics settings). */
+    fun clearMvRetimedCache() {
+        println("[LyricsRetimer] clearMvRetimedCache: cleared ${mvRetimedCache.size} cached entries")
+        mvRetimedCache.clear()
+    }
 
     suspend fun enrichLyricsEntries(
         videoId: String,
@@ -560,6 +674,7 @@ class LyricsRepository(
         const val LYRICS_QUALITY_UNSYNCED = 1
         const val LYRICS_QUALITY_LINE_SYNCED = 2
         const val LYRICS_QUALITY_WORD_SYNCED = 3
+        const val MV_CACHE_MAX_ENTRIES = 20
     }
 
     private fun lyricsQuality(lyrics: String): Int =

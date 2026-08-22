@@ -180,6 +180,8 @@ object PlayerState {
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
+    var mvPositionMap by mutableStateOf<com.metrolist.shared.api.musicvideo.CounterpartPositionMap?>(null)
+    var mvVideoId by mutableStateOf<String?>(null)
     private var audioPausedForVideo = false
     private var videoPlaybackJob: Job? = null
     private var videoSeekTimeoutJob: Job? = null
@@ -205,6 +207,7 @@ object PlayerState {
                     )
                 }
             }
+            LyricsState.retimeCurrentLyricsIfPossible()
             startVideo()
         }
     }
@@ -221,6 +224,7 @@ object PlayerState {
             if (refreshed && player.currentPlaybackResource.value?.hasVideo == true) {
                 isVideoAvailable = true
                 UiState.showVideoViewer = true
+                LyricsState.retimeCurrentLyricsIfPossible()
                 startVideo(force = true)
             } else {
                 markVideoUnavailable()
@@ -232,6 +236,7 @@ object PlayerState {
         UiState.showVideoViewer = false
         UiState.showVideoFullscreen = false
         stopVideo()
+        LyricsState.restoreOriginalLyricsIfRetimed()
     }
 
     private fun stopVideo() {
@@ -411,6 +416,8 @@ object PlayerState {
     /** Marks the current video unavailable. */
     private fun markVideoUnavailable() {
         isVideoAvailable = false
+        mvPositionMap = null
+        mvVideoId = null
         stopVideo()
         // The viewer remains open so if the next song has a video, it plays automatically.
     }
@@ -738,7 +745,7 @@ object PlayerState {
                     }
 
                 currentTrack = song
-                stopVideo()
+                markVideoUnavailable()
                 song?.let {
                     isVideoAvailable = player.currentPlaybackResource.value?.hasVideo == true
                     if (isVideoAvailable) startVideo()
@@ -1607,7 +1614,7 @@ object PlayerState {
                     }
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 currentTrack = playableTrack
-                stopVideo()
+                markVideoUnavailable()
                 isVideoResolving = true
                 if (localPath != null) {
                     withContext(Dispatchers.IO) { player.play(playableTrack, localPath) }
@@ -1686,7 +1693,7 @@ object PlayerState {
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
             withContext(Dispatchers.Main) {
                 currentTrack = playableTrack
-                stopVideo()
+                markVideoUnavailable()
                 isVideoResolving = true
             }
             if (localPath != null) {
@@ -1749,6 +1756,11 @@ object PlayerState {
             } else {
                 val resolved = musicVideoResolver.resolveMusicVideo(song)
                 if (resolved is MusicVideoResult.Found) {
+                    withContext(Dispatchers.Main) {
+                        mvVideoId = resolved.videoId
+                        mvPositionMap = resolved.positionMap
+                        LyricsState.retimeCurrentLyricsIfPossible()
+                    }
                     resource =
                         runCatching {
                             fetchPlaybackResource(resolved.videoId, hints, showError = false, song = song.copy(id = resolved.videoId))
@@ -1776,6 +1788,7 @@ object PlayerState {
                     }
                     withContext(Dispatchers.Main) {
                         isVideoAvailable = true
+                        LyricsState.retimeCurrentLyricsIfPossible()
                         if (UiState.showVideoViewer) {
                             startVideo(force = !wasVideoAvailable || resource.videoUrl != oldUrl)
                         }

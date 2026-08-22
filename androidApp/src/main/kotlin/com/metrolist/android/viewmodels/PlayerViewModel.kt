@@ -23,6 +23,7 @@ import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
@@ -41,6 +42,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.youtube.logging.YtLogger
+import timber.log.Timber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -78,6 +80,7 @@ class PlayerViewModel(
     private var lyricsProviderResultsJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
     private var counterpartFetchJob: Job? = null
+    private var retimeLyricsJob: Job? = null
     private var preloadJob: Job? = null
 
     init {
@@ -90,6 +93,8 @@ class PlayerViewModel(
                     originalThumbnailUrl = song?.thumbnail
                     lyricsFetchJob?.cancel()
                     lyricsProviderResultsJob?.cancel()
+                    counterpartFetchJob?.cancel()
+                    retimeLyricsJob?.cancel()
                 }
 
                 val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
@@ -141,6 +146,9 @@ class PlayerViewModel(
                         lyricsProviderResultsError = if (isNewSong) null else _uiState.value.lyricsProviderResultsError,
                         currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
                         manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
+                        mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
+                        mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
+                        mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
                     )
                 if (isNewSong) {
                     song?.let { extractColors(it.id, it.thumbnail) }
@@ -230,6 +238,7 @@ class PlayerViewModel(
         playerConnection.isVideoModeActive
             .onEach { isActive ->
                 _uiState.value = _uiState.value.copy(isVideoModeActive = isActive)
+                _uiState.value.currentSong?.id?.let { retimeLyricsIfVideoModeActive(it) }
             }.launchIn(viewModelScope)
 
         playerConnection.isVideoModeResolving
@@ -328,9 +337,19 @@ class PlayerViewModel(
                     // Pre-resolve music video counterpart so it's ready for toggleVideoMode
                     val result = musicVideoResolver.resolveMusicVideo(song)
                     if (result is MusicVideoResult.Found && _uiState.value.currentSong?.id == song.id) {
-                        _uiState.value = _uiState.value.copy(isVideoAvailable = true)
+                        _uiState.value = _uiState.value.copy(
+                            isVideoAvailable = true,
+                            // Store MV ID and position map for lyrics retiming
+                            mvVideoId = result.videoId,
+                            mvPositionMap = result.positionMap,
+                        )
+                        retimeLyricsIfVideoModeActive(song.id)
                     } else if (_uiState.value.currentSong?.id == song.id) {
-                        _uiState.value = _uiState.value.copy(isVideoAvailable = false)
+                        _uiState.value = _uiState.value.copy(
+                            isVideoAvailable = false,
+                            mvVideoId = null,
+                            mvPositionMap = null,
+                        )
                     }
                 }
             }
@@ -834,6 +853,7 @@ class PlayerViewModel(
                         lyricsProvider = result?.provider,
                         lyricsOffsetMs = lyricsOffsetMs,
                         manualAiTranslationEnabled = forceAiTranslation,
+                        mvLyricsRetimed = false,
                     )
 
                 if (parsedLyrics.isEmpty()) return@launch
@@ -847,7 +867,119 @@ class PlayerViewModel(
                             manualAiTranslationEnabled = forceAiTranslation,
                         )
                 }
+
+                // MV lyrics retiming: align rich lyrics to the video timeline when playing a video song or in video mode.
+                retimeLyricsIfVideoModeActive(songId, forceAiTranslation)
             }
+    }
+
+    private fun retimeLyricsIfVideoModeActive(
+        songId: String,
+        forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
+    ) {
+        val currentSong = _uiState.value.currentSong ?: return
+        if (currentSong.id != songId) return
+        val rawLyrics = _uiState.value.rawLyrics ?: return
+        val lyricsDoc = com.metrolist.shared.api.lyrics.LyricsUtils.parseMlxDocument(rawLyrics) ?: return
+        val isVideoContext =
+            currentSong.isVideoSong ||
+                _uiState.value.isVideoModeActive ||
+                _uiState.value.mvPositionMap != null ||
+                _uiState.value.mvVideoId != null
+
+        Timber.d(
+            "[LyricsRetimer] Android retimeLyricsIfVideoModeActive: songId=$songId, isVideoContext=$isVideoContext, " +
+                "isVideoModeActive=${_uiState.value.isVideoModeActive}, isVideoSong=${currentSong.isVideoSong}, " +
+                "hasPositionMap=${_uiState.value.mvPositionMap != null}, mvVideoId=${_uiState.value.mvVideoId}, alreadyRetimed=${_uiState.value.mvLyricsRetimed}",
+        )
+
+        if (!isVideoContext) {
+            if (_uiState.value.mvLyricsRetimed) {
+                Timber.d("[LyricsRetimer] Android: restoring original studio lyrics timing for $songId")
+                retimeLyricsJob?.cancel()
+                retimeLyricsJob = viewModelScope.launch {
+                    val parsedLyrics = lyricsDoc.lines
+                    val enrichedLyrics = lyricsRepository.enrichLyricsEntries(
+                        songId,
+                        parsedLyrics,
+                        forceAiTranslation,
+                    )
+                    if (_uiState.value.currentSong?.id == songId) {
+                        _uiState.value = _uiState.value.copy(
+                            lyrics = enrichedLyrics,
+                            lyricsAgents = lyricsDoc.agents,
+                            mvLyricsRetimed = false,
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        retimeLyricsJob?.cancel()
+        retimeLyricsJob = viewModelScope.launch {
+            var positionMap = _uiState.value.mvPositionMap
+            var mvId = _uiState.value.mvVideoId
+            if (positionMap == null && mvId == null && !currentSong.isVideoSong) {
+                val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong) }.getOrNull()
+                if (resolved is MusicVideoResult.Found) {
+                    positionMap = resolved.positionMap
+                    mvId = resolved.videoId
+                    if (_uiState.value.currentSong?.id == songId) {
+                        _uiState.value = _uiState.value.copy(
+                            mvVideoId = resolved.videoId,
+                            mvPositionMap = resolved.positionMap,
+                        )
+                    }
+                }
+            }
+            if (mvId == null && currentSong.isVideoSong) {
+                mvId = songId
+            }
+
+            Timber.d("[LyricsRetimer] Android: executing retiming job for $songId (mvId=$mvId, hasPositionMap=${positionMap != null})")
+
+            val retimedDoc = if (positionMap != null) {
+                Timber.d("[LyricsRetimer] Android: applying CounterpartPositionMap")
+                com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
+                    .retimeLyricsWithPositionMap(lyricsDoc, positionMap)
+            } else if (mvId != null) {
+                Timber.d("[LyricsRetimer] Android: querying Unison / subtitle cues for mvId=$mvId")
+                runCatching {
+                    lyricsRepository.getRetimedMvLyrics(
+                        videoId = mvId,
+                        richLyrics = lyricsDoc,
+                        title = currentSong.title,
+                        artist = currentSong.artists.joinToString { it.name },
+                        duration = (currentSong.duration ?: 0) * 1000L,
+                        album = currentSong.album?.name,
+                    )
+                }.onFailure {
+                    Timber.w(it, "[LyricsRetimer] Android: getRetimedMvLyrics failed")
+                }.getOrNull()
+            } else {
+                Timber.d("[LyricsRetimer] Android: no counterpart music video found for $songId")
+                null
+            }
+
+            if (retimedDoc != null && _uiState.value.currentSong?.id == songId) {
+                Timber.d("[LyricsRetimer] Android: successfully retimed ${retimedDoc.lines.size} lines for $songId")
+                val enrichedRetimed = lyricsRepository.enrichLyricsEntries(
+                    songId,
+                    retimedDoc.lines,
+                    forceAiTranslation,
+                )
+                if (_uiState.value.currentSong?.id == songId) {
+                    _uiState.value = _uiState.value.copy(
+                        lyrics = enrichedRetimed,
+                        lyricsAgents = retimedDoc.agents,
+                        mvLyricsRetimed = true,
+                    )
+                }
+            } else {
+                Timber.d("[LyricsRetimer] Android: retimedDoc is null or song changed (currentSong=${_uiState.value.currentSong?.id})")
+            }
+        }
     }
 
     fun loadLyricsProviderResults(
@@ -1035,6 +1167,12 @@ class PlayerViewModel(
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
         val isSubtitleActive: Boolean = false,
+        /** The YouTube video ID of the resolved MV counterpart (null for native video songs). */
+        val mvVideoId: String? = null,
+        /** The authoritative audio→video position map from the YouTube counterpart API. */
+        val mvPositionMap: CounterpartPositionMap? = null,
+        /** True when the currently displayed lyrics have been retimed to the music-video timeline. */
+        val mvLyricsRetimed: Boolean = false,
     )
 
     data class SongUiModel(

@@ -1,0 +1,428 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.MlxDocument
+import com.metrolist.shared.model.WordTimestamp
+import kotlin.math.abs
+
+/**
+ * Retimes a rich audio-synced [MlxDocument] (LRCLib, BetterLyrics, etc.) to the video
+ * timeline of a music video using YouTube subtitle/transcript cues.
+ */
+object MusicVideoLyricsRetimer {
+
+    data class OffsetBlock(
+        val audioStartMs: Long,
+        val audioEndMs: Long,
+        val offsetMs: Long,
+        val matchCount: Int,
+    )
+
+    data class RetimedLyricsResult(
+        val document: MlxDocument,
+        val score: Float,
+        val blocks: List<OffsetBlock>,
+    )
+
+    fun retimeLyricsWithPositionMap(
+        lyrics: MlxDocument,
+        positionMap: com.metrolist.shared.api.musicvideo.CounterpartPositionMap,
+    ): MlxDocument {
+        if (positionMap.segments.isEmpty()) {
+            println("[LyricsRetimer] CounterpartPositionMap has 0 segments, returning original lyrics")
+            return lyrics
+        }
+        val retimedLines = lyrics.lines.map { entry ->
+            val newTime = positionMap.mapPosition(entry.time)
+            val newEndTime = entry.endTime?.let { positionMap.mapPosition(it) }
+            val offsetSec = (newTime - entry.time) / 1000.0
+            val newWords = entry.words?.map { it.retime(offsetSec) }
+            val newRomanWords = entry.romanizedWords?.map { it.retime(offsetSec) }
+            entry.copy(
+                time = newTime.coerceAtLeast(0L),
+                endTime = newEndTime?.coerceAtLeast(newTime.coerceAtLeast(0L) + 1L),
+                words = newWords,
+                romanizedWords = newRomanWords,
+            )
+        }
+        val shift = (retimedLines.firstOrNull()?.time ?: 0L) - (lyrics.lines.firstOrNull()?.time ?: 0L)
+        println("[LyricsRetimer] Retimed ${retimedLines.size} lines via CounterpartPositionMap (${positionMap.segments.size} segments, first line shift: ${shift}ms)")
+        return lyrics.copy(lines = retimedLines)
+    }
+
+    fun retimeLyrics(
+        lyrics: MlxDocument,
+        cues: List<YouTubeTranscriptCue>,
+    ): RetimedLyricsResult? {
+        if (cues.isEmpty()) {
+            println("[LyricsRetimer] retimeLyrics: cues is empty")
+            return null
+        }
+
+        val lyricTokens = tokenizeLyrics(lyrics.lines)
+        val subtitleTokens = tokenizeSubtitles(cues)
+
+        if (lyricTokens.isEmpty() || subtitleTokens.isEmpty()) {
+            println("[LyricsRetimer] retimeLyrics: lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}")
+            return null
+        }
+
+        val matches = align(lyricTokens, subtitleTokens)
+        if (matches.isEmpty()) {
+            println("[LyricsRetimer] retimeLyrics: align returned 0 matches for lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}")
+            return null
+        }
+
+        val blocks = detectBlocks(matches)
+        if (blocks.isEmpty()) {
+            println("[LyricsRetimer] retimeLyrics: detectBlocks produced 0 valid blocks")
+            return null
+        }
+
+        val score = matches.size.toFloat() / lyricTokens.size.coerceAtLeast(1).toFloat()
+        val retimed = applyOffsets(lyrics, blocks)
+
+        println("[LyricsRetimer] retimeLyrics: matched ${matches.size}/${lyricTokens.size} words (${(score * 100).toInt()}%), detected ${blocks.size} offset block(s)")
+        for ((idx, block) in blocks.withIndex()) {
+            println("[LyricsRetimer]   Block #$idx: audio ${block.audioStartMs}ms..${block.audioEndMs}ms -> offset ${block.offsetMs}ms (${block.matchCount} matches)")
+        }
+
+        return RetimedLyricsResult(
+            document = retimed,
+            score = score,
+            blocks = blocks,
+        )
+    }
+
+    private data class LyricToken(
+        val normalized: String,
+        val lineIdx: Int,
+        val wordIdx: Int,
+        val audioStartMs: Long,
+        val audioEndMs: Long,
+    )
+
+    private data class SubtitleToken(
+        val normalized: String,
+        val videoStartMs: Long,
+        val videoEndMs: Long,
+    )
+
+    private data class MatchedPair(
+        val audioStartMs: Long,
+        val videoStartMs: Long,
+    )
+
+    private fun tokenizeLyrics(lines: List<LyricsEntry>): List<LyricToken> {
+        val tokens = mutableListOf<LyricToken>()
+        lines.forEachIndexed { lineIdx, entry ->
+            val words = entry.words
+            if (!words.isNullOrEmpty()) {
+                val mainWords = words.filter { !it.isBackground }
+                mainWords.forEachIndexed { wordIdx, w ->
+                    val norm = normalizeWord(w.text)
+                    if (norm.isNotBlank()) {
+                        tokens.add(
+                            LyricToken(
+                                normalized = norm,
+                                lineIdx = lineIdx,
+                                wordIdx = wordIdx,
+                                audioStartMs = (w.startTime * 1000).toLong(),
+                                audioEndMs = (w.endTime * 1000).toLong(),
+                            ),
+                        )
+                    }
+                }
+            } else if (entry.time > 0L && entry.text.isNotBlank()) {
+                val trimmed = entry.text.trim()
+                val isParenthetical = trimmed.startsWith("(") && trimmed.endsWith(")")
+                if (!isParenthetical) {
+                    val lineEnd = entry.endTime ?: (entry.time + 5000L)
+                    val lineWords =
+                        trimmed.split(WHITESPACE_REGEX)
+                            .map { normalizeWord(it) }
+                            .filter { it.isNotBlank() }
+                    val lineDuration = (lineEnd - entry.time).coerceAtLeast(1L)
+                    val wordStep = lineDuration / lineWords.size.coerceAtLeast(1)
+                    lineWords.forEachIndexed { wi, norm ->
+                        val wordStart = entry.time + wi * wordStep
+                        tokens.add(
+                            LyricToken(
+                                normalized = norm,
+                                lineIdx = lineIdx,
+                                wordIdx = -1,
+                                audioStartMs = wordStart,
+                                audioEndMs = wordStart + wordStep,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        tokens.sortBy { it.audioStartMs }
+        return tokens
+    }
+
+    private fun tokenizeSubtitles(cues: List<YouTubeTranscriptCue>): List<SubtitleToken> {
+        val tokens = mutableListOf<SubtitleToken>()
+        cues.forEach { cue ->
+            var text = cue.text
+            text = NOISE_TAG_REGEX.replace(text, "")
+            text = text.replace('\n', ' ')
+            val cueDurationMs = cue.durationMs.coerceAtLeast(1L)
+            val cueEnd = cue.startMs + cueDurationMs
+            val words =
+                text.split(WHITESPACE_REGEX)
+                    .map { normalizeWord(it) }
+                    .filter { it.isNotBlank() }
+            if (words.isNotEmpty()) {
+                val wordStep = cueDurationMs / words.size.coerceAtLeast(1)
+                words.forEachIndexed { wi, norm ->
+                    val wordStart = cue.startMs + wi * wordStep
+                    tokens.add(
+                        SubtitleToken(
+                            normalized = norm,
+                            videoStartMs = wordStart,
+                            videoEndMs = (wordStart + wordStep).coerceAtMost(cueEnd),
+                        ),
+                    )
+                }
+            }
+        }
+        tokens.sortBy { it.videoStartMs }
+        return tokens
+    }
+
+    private fun align(
+        lyricTokens: List<LyricToken>,
+        subtitleTokens: List<SubtitleToken>,
+    ): List<MatchedPair> {
+        val n = lyricTokens.size
+        val m = subtitleTokens.size
+
+        val match = 2
+        val mismatch = -1
+        val gapLyric = -1
+        val gapSubInterior = -1
+
+        val dp = Array(n + 1) { IntArray(m + 1) { 0 } }
+        val trace = Array(n + 1) { ByteArray(m + 1) { 0 } }
+
+        for (i in 1..n) {
+            dp[i][0] = dp[i - 1][0] + gapLyric
+            trace[i][0] = 1
+        }
+
+        for (i in 1..n) {
+            val lTok = lyricTokens[i - 1]
+            for (j in 1..m) {
+                val sTok = subtitleTokens[j - 1]
+
+                val matchScore = dp[i - 1][j - 1] + if (wordsMatch(lTok.normalized, sTok.normalized)) match else mismatch
+                val gapInSub = dp[i - 1][j] + gapLyric
+                val gapSubCost = if (j == 1 || j == m) 0 else gapSubInterior
+                val gapInLyric = dp[i][j - 1] + gapSubCost
+
+                val best = maxOf(matchScore, gapInSub, gapInLyric)
+                dp[i][j] = best
+                trace[i][j] =
+                    when (best) {
+                        matchScore -> 0
+                        gapInSub -> 1
+                        else -> 2
+                    }
+            }
+        }
+
+        var j = (0..m).maxByOrNull { dp[n][it] } ?: m
+        var i = n
+
+        val pairs = mutableListOf<MatchedPair>()
+        while (i > 0 && j > 0) {
+            when (trace[i][j].toInt()) {
+                0 -> {
+                    if (wordsMatch(lyricTokens[i - 1].normalized, subtitleTokens[j - 1].normalized)) {
+                        pairs.add(
+                            MatchedPair(
+                                audioStartMs = lyricTokens[i - 1].audioStartMs,
+                                videoStartMs = subtitleTokens[j - 1].videoStartMs,
+                            ),
+                        )
+                    }
+                    i--; j--
+                }
+                1 -> i--
+                else -> j--
+            }
+        }
+
+        return pairs.reversed()
+    }
+
+    private fun detectBlocks(matches: List<MatchedPair>): List<OffsetBlock> {
+        if (matches.isEmpty()) return emptyList()
+
+        val rawDeltas = matches.map { it.videoStartMs - it.audioStartMs }
+        val globalMedian = median(rawDeltas)
+
+        val cleanPairs = mutableListOf<MatchedPair>()
+        val cleanDeltas = mutableListOf<Long>()
+
+        for (i in matches.indices) {
+            val d = rawDeltas[i]
+            val start = (i - 2).coerceAtLeast(0)
+            val end = (i + 2).coerceAtMost(matches.size - 1)
+            val localMed = median(rawDeltas.subList(start, end + 1))
+
+            if (abs(d - localMed) <= OUTLIER_TOLERANCE_MS || abs(d - globalMedian) <= OUTLIER_TOLERANCE_MS) {
+                cleanPairs.add(matches[i])
+                cleanDeltas.add(d)
+            }
+        }
+
+        if (cleanPairs.isEmpty()) return emptyList()
+
+        data class RawBlock(
+            val pairs: MutableList<MatchedPair> = mutableListOf(),
+            val deltas: MutableList<Long> = mutableListOf(),
+        )
+
+        val rawBlocks = mutableListOf(RawBlock())
+        rawBlocks.last().pairs.add(cleanPairs[0])
+        rawBlocks.last().deltas.add(cleanDeltas[0])
+
+        for (k in 1 until cleanPairs.size) {
+            val currentDelta = cleanDeltas[k]
+            val lastBlockMedian = median(rawBlocks.last().deltas)
+            if (abs(currentDelta - lastBlockMedian) > BLOCK_SPLIT_THRESHOLD_MS) {
+                rawBlocks.add(RawBlock())
+            }
+            rawBlocks.last().pairs.add(cleanPairs[k])
+            rawBlocks.last().deltas.add(currentDelta)
+        }
+
+        val consolidated = mutableListOf<RawBlock>()
+        for (block in rawBlocks) {
+            if (consolidated.isEmpty()) {
+                consolidated.add(block)
+            } else {
+                val prev = consolidated.last()
+                val prevMed = median(prev.deltas)
+                val curMed = median(block.deltas)
+                if (block.pairs.size < MIN_BLOCK_MATCHES || abs(curMed - prevMed) <= BLOCK_SPLIT_THRESHOLD_MS) {
+                    prev.pairs.addAll(block.pairs)
+                    prev.deltas.addAll(block.deltas)
+                } else {
+                    consolidated.add(block)
+                }
+            }
+        }
+
+        return consolidated.map { block ->
+            OffsetBlock(
+                audioStartMs = block.pairs.first().audioStartMs,
+                audioEndMs = block.pairs.last().audioStartMs,
+                offsetMs = median(block.deltas),
+                matchCount = block.pairs.size,
+            )
+        }
+    }
+
+    private fun applyOffsets(lyrics: MlxDocument, blocks: List<OffsetBlock>): MlxDocument {
+        if (blocks.isEmpty()) return lyrics
+        val retimedLines = lyrics.lines.map { entry ->
+            val block = findBlock(entry.time, blocks)
+            entry.retime(block.offsetMs)
+        }
+        return lyrics.copy(lines = retimedLines)
+    }
+
+    private fun findBlock(audioTimeMs: Long, blocks: List<OffsetBlock>): OffsetBlock {
+        if (blocks.size <= 1) return blocks.first()
+        for (i in 0 until blocks.size - 1) {
+            val nextBlock = blocks[i + 1]
+            if (audioTimeMs < nextBlock.audioStartMs) {
+                return blocks[i]
+            }
+        }
+        return blocks.last()
+    }
+
+    private fun LyricsEntry.retime(offsetMs: Long): LyricsEntry {
+        val newTime = (time + offsetMs).coerceAtLeast(0L)
+        val newEndTime = endTime?.let { (it + offsetMs).coerceAtLeast(newTime + 1L) }
+        val offsetSec = offsetMs / 1000.0
+        val newWords = words?.map { it.retime(offsetSec) }
+        val newRomanWords = romanizedWords?.map { it.retime(offsetSec) }
+        return copy(
+            time = newTime,
+            endTime = newEndTime,
+            words = newWords,
+            romanizedWords = newRomanWords,
+        )
+    }
+
+    private fun WordTimestamp.retime(offsetSec: Double): WordTimestamp =
+        copy(
+            startTime = (startTime + offsetSec).coerceAtLeast(0.0),
+            endTime = (endTime + offsetSec).coerceAtLeast(0.0),
+        )
+
+    private val NOISE_TAG_REGEX = Regex("""\[(music|applause|laughter|audio|singing|cheering|sound)\]|\((music|applause|laughter|audio|singing|cheering|sound)\)""", RegexOption.IGNORE_CASE)
+    private val PUNCT_REGEX = Regex("""[.,!?♪♫"'()\[\]{}:;…\-–—]""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val CONTRACTION_REGEX = Regex("""'(t|s|m|re|ve|ll|d)\b""", RegexOption.IGNORE_CASE)
+
+    internal fun normalizeWord(raw: String): String {
+        var s = raw.trim().lowercase()
+        s = CONTRACTION_REGEX.replace(s, "")
+        s = PUNCT_REGEX.replace(s, "")
+        return s.trim()
+    }
+
+    private fun wordsMatch(a: String, b: String): Boolean {
+        if (a == b) return true
+        if (a.isBlank() || b.isBlank()) return false
+        return levenshteinSimilarity(a, b) >= MATCH_SIMILARITY_THRESHOLD
+    }
+
+    internal fun levenshteinDistance(s1: String, s2: String): Int {
+        if (s1 == s2) return 0
+        if (s1.isEmpty()) return s2.length
+        if (s2.isEmpty()) return s1.length
+        val dp = IntArray(s2.length + 1) { it }
+        for (i in 1..s1.length) {
+            var prev = dp[0]
+            dp[0] = i
+            for (j in 1..s2.length) {
+                val temp = dp[j]
+                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+                prev = temp
+            }
+        }
+        return dp[s2.length]
+    }
+
+    internal fun levenshteinSimilarity(s1: String, s2: String): Double {
+        if (s1 == s2) return 1.0
+        val maxLen = maxOf(s1.length, s2.length)
+        if (maxLen == 0) return 1.0
+        return 1.0 - levenshteinDistance(s1, s2).toDouble() / maxLen
+    }
+
+    private fun median(values: List<Long>): Long {
+        if (values.isEmpty()) return 0L
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 0) (sorted[mid - 1] + sorted[mid]) / 2L else sorted[mid]
+    }
+
+    private const val BLOCK_SPLIT_THRESHOLD_MS = 1500L
+    private const val OUTLIER_TOLERANCE_MS = 2500L
+    private const val MIN_BLOCK_MATCHES = 3
+    private const val MATCH_SIMILARITY_THRESHOLD = 0.75
+
+    const val SCORE_HIGH_CONFIDENCE = 0.50f
+    const val SCORE_MEDIUM_CONFIDENCE = 0.25f
+}

@@ -81,6 +81,6 @@ val sharedModule =
         single { LyricsTranslationClient(get()) }
         single {
             com.metrolist.shared.repository
-                .LyricsRepository(get(), get(), getOrNull())
+                .LyricsRepository(get(), get(), getOrNull(), get())
         }
     }
