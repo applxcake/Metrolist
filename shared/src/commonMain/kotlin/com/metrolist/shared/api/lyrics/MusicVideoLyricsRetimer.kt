@@ -426,7 +426,9 @@ object MusicVideoLyricsRetimer {
                 val prev = consolidated.last()
                 val prevMed = median(prev.deltas)
                 val curMed = median(block.deltas)
-                if (block.pairs.size < MIN_BLOCK_MATCHES || abs(curMed - prevMed) <= BLOCK_SPLIT_THRESHOLD_MS) {
+                val hasEnoughEvidence =
+                    block.pairs.size >= MIN_BLOCK_MATCHES || block.pairs.count { it.isAnchor } >= MIN_BLOCK_ANCHORS
+                if (!hasEnoughEvidence || abs(curMed - prevMed) <= BLOCK_SPLIT_THRESHOLD_MS) {
                     prev.pairs.addAll(block.pairs)
                     prev.deltas.addAll(block.deltas)
                 } else {
@@ -641,6 +643,7 @@ object MusicVideoLyricsRetimer {
     private const val BLOCK_SPLIT_THRESHOLD_MS = 3000L
     private const val OUTLIER_TOLERANCE_MS = 4000L
     private const val MIN_BLOCK_MATCHES = 6
+    private const val MIN_BLOCK_ANCHORS = 2
     private const val MATCH_SIMILARITY_THRESHOLD = 0.75
     private const val DUP_TOKEN_WINDOW_MS = 300L
 
