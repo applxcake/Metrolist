@@ -108,6 +108,7 @@ internal fun buildFormattedMainText(
             fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
             fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
             letterSpacing = 0.sp,
+            textAlign = TextAlign.Start,
         )
 
     val unconstrainedResult =
@@ -322,13 +323,16 @@ internal fun rememberRomanClusters(
     textLayoutResult: TextLayoutResult,
     textMeasurer: TextMeasurer,
     lyricStyle: TextStyle,
+    expressiveAccent: Color = Color.Unspecified,
 ): List<RomanizedWordCluster> {
     val romStyle =
-        remember(lyricStyle) {
+        remember(lyricStyle, expressiveAccent) {
             lyricStyle.copy(
                 fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
                 fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
                 letterSpacing = 0.sp,
+                textAlign = TextAlign.Start,
+                color = if (expressiveAccent != Color.Unspecified) expressiveAccent else lyricStyle.color,
             )
         }
     return remember(
@@ -669,10 +673,10 @@ internal fun DrawScope.drawRomanizedWordClusters(
         val curRomGX: Float =
             when {
                 isLineInPast -> {
-                    lineWidth + gradientWidth * 2f
+                    Float.MAX_VALUE
                 }
 
-                isLineInFuture -> {
+                isLineInFuture || activeSylIdx == -1 -> {
                     -gradientWidth * 2f
                 }
 

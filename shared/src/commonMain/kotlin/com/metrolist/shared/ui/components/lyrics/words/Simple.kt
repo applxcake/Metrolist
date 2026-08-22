@@ -174,6 +174,7 @@ internal fun SimpleWordAnimation(
                 textLayoutResult = textLayoutResult,
                 textMeasurer = textMeasurer,
                 lyricStyle = lyricStyle,
+                expressiveAccent = expressiveAccent,
             )
 
         val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)

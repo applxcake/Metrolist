@@ -426,7 +426,7 @@ internal fun InlineLyricsLine(
                                 WordLevelLyrics(
                                     mainText = entry.text,
                                     words = origWords,
-                                    isActiveLine = true,
+                                    isActiveLine = isActive,
                                     currentPosition = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = bgStyle,
@@ -458,7 +458,7 @@ internal fun InlineLyricsLine(
                                 WordLevelLyrics(
                                     mainText = romanMainText,
                                     words = romanMainWords,
-                                    isActiveLine = true,
+                                    isActiveLine = isActive,
                                     currentPosition = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = bgStyle,
@@ -527,7 +527,7 @@ internal fun InlineLyricsLine(
                                 WordLevelLyrics(
                                     mainText = romanBgText,
                                     words = romanBgWords,
-                                    isActiveLine = true,
+                                    isActiveLine = isActive,
                                     currentPosition = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = romanBgStyle,
