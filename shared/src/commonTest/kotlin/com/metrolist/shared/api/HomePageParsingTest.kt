@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class HomePageParsingTest {
@@ -47,6 +48,37 @@ class HomePageParsingTest {
             assertEquals("FEmusic_moods_and_genres", section.browseId)
             assertEquals(listOf("Chill", "Energise"), section.items.map { it.title })
             assertIs<BrowseItem>(section.items.first())
+            Unit
+        }
+
+    @Test
+    fun homeCanExplicitlyUseAuthenticationWhenGeneralBrowseLoginIsDisabled() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        content = "{}",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val innerTube =
+                InnerTube(
+                    HttpClient(engine) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    },
+                    retryDelay = {},
+                ).apply {
+                    cookie = "SAPISID=session"
+                    visitorData = "visitor-data"
+                    dataSyncId = "channel-sync-id"
+                    authUser = "0"
+                    useLoginForBrowse = false
+                }
+
+            YouTubeRepository(innerTube).getHomePageData(setLogin = true)
+
+            assertNotNull(engine.requestHistory.single().headers[HttpHeaders.Authorization])
             Unit
         }
 

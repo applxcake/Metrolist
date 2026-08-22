@@ -293,6 +293,8 @@ class HomeViewModel(
                 // Fetch home page data and playlists in parallel
                 val homePageDataDeferred =
                     async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
+                val authenticatedSpeedDialSectionsDeferred =
+                    async { authenticatedSpeedDialSections(params, browseId) }
                 val exploreSectionsDeferred =
                     async {
                         if (!isFiltered) {
@@ -369,16 +371,22 @@ class HomeViewModel(
                 val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered)
                 val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered)
 
-                val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
-                val allApiItems = sections.flatMap { it.items }
+                val speedDialSections =
+                    BlockedContent
+                        .filterSections(authenticatedSpeedDialSectionsDeferred.await())
+                        .withoutNonMusicalVideos()
+                        .ifEmpty { sections }
+                val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
+                val speedDialApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
+                val speedDialApiItems = speedDialSections.flatMap { it.items }
 
                 val speedDialRecommendations =
                     speedDialRecommendations(
-                        apiQuickPicks = apiQuickPicks,
-                        allApiSongs = allApiSongs,
+                        apiQuickPicks = speedDialApiQuickPicks,
+                        allApiSongs = speedDialApiSongs,
                         keepListening = if (isFiltered) emptyList() else localKeepListening,
                         quickPicks = if (isFiltered) emptyList() else localQuickPicks,
-                        allApiItems = allApiItems,
+                        allApiItems = speedDialApiItems,
                     )
                 val speedDialItems =
                     buildSpeedDialItems(
@@ -810,6 +818,15 @@ class HomeViewModel(
                             browseId = chip.browseId ?: "FEmusic_home",
                         )
                     val sections = BlockedContent.filterSections(homePageData.sections).withoutNonMusicalVideos()
+                    val speedDialSections =
+                        BlockedContent
+                            .filterSections(
+                                authenticatedSpeedDialSections(
+                                    params = chip.params,
+                                    browseId = chip.browseId ?: "FEmusic_home",
+                                ),
+                            ).withoutNonMusicalVideos()
+                            .ifEmpty { sections }
 
                     // Fetch local data for personalized sections
                     val localQuickPicks =
@@ -850,12 +867,12 @@ class HomeViewModel(
                     val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered = true)
                     val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered = true)
 
-                    val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
-                    val allApiItems = sections.flatMap { it.items }
+                    val allApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
+                    val allApiItems = speedDialSections.flatMap { it.items }
 
                     val speedDialRecommendations =
                         speedDialRecommendations(
-                            apiQuickPicks = apiQuickPicks,
+                            apiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks"),
                             allApiSongs = allApiSongs,
                             keepListening = emptyList(),
                             quickPicks = emptyList(),
@@ -1003,6 +1020,20 @@ class HomeViewModel(
                 )
         } catch (_: Exception) {
         }
+    }
+
+    private suspend fun authenticatedSpeedDialSections(
+        params: String?,
+        browseId: String,
+    ): List<HomeSection> {
+        val repository = GlobalYouTubeRepository.instance
+        if (GlobalYouTube.innerTube.useLoginForBrowse || !repository.isYouTubeHistoryAvailable()) return emptyList()
+        return repository
+            .getHomePageData(
+                params = params,
+                browseId = browseId,
+                setLogin = true,
+            ).sections
     }
 
     private fun buildSpeedDialItems(

@@ -866,6 +866,7 @@ class YouTubeRepository(
     suspend fun getHomePageData(
         params: String? = null,
         browseId: String = "FEmusic_home",
+        setLogin: Boolean = innerTube.useLoginForBrowse,
     ): HomePageData =
         try {
             val response =
@@ -874,7 +875,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         params = params,
-                        setLogin = innerTube.useLoginForBrowse,
+                        setLogin = setLogin,
                     ).body<BrowseResponse>()
 
             val chips = mutableListOf<Chip>()
