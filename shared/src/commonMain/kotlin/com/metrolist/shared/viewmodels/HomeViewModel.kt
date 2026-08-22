@@ -135,6 +135,7 @@ class HomeViewModel(
     private var speedDialRecommendationItems: List<YTItem> = emptyList()
     private var chipLoadJob: Job? = null
     private var paginationJob: Job? = null
+    private var loadJob: Job? = null
     private var contentLoadGeneration = 0L
     private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
@@ -226,257 +227,259 @@ class HomeViewModel(
     ) {
         val generation = ++contentLoadGeneration
         cancelPagination()
-        scope.launch {
-            _uiState.update { state ->
-                state.copy(
-                    isLoading = !isRefresh && state.hasNoHomeContent(),
-                    isRefreshing = isRefresh,
-                    error = null,
-                    isContentLoading = false,
-                    isLoadingMore = false,
-                )
-            }
-
-            // Last.fm config and deferred (declared before try so finally can access them)
-            val lastFmEnabled = Settings.shared.lastFmShowOnHome
-            val lastFmUser = Settings.shared.lastFmUsername
-            val lastFmConfigured = lastFmEnabled && lastFmUser.isNotBlank() && LastFM.apiKeyConfigured()
-            val lastFmDeferred: Deferred<Pair<List<LastFmArtistMatch>, LastFmObsession?>> =
-                async {
-                    if (!lastFmConfigured) {
-                        Pair(emptyList<LastFmArtistMatch>(), null)
-                    } else if (!isRefresh && cachedLastFmMatches != null) {
-                        Pair(cachedLastFmMatches!!, cachedLastFmObsession)
-                    } else {
-                        val topArtists =
-                            LastFM
-                                .getTopArtists(httpClient, lastFmUser, "7day", 10)
-                                .getOrDefault(emptyList())
-                        // Resolve YTM thumbnails in parallel for all artists
-                        val thumbnailResults =
-                            topArtists.map { artist ->
-                                async {
-                                    cachedLastFmAvatars[artist.name]
-                                        ?: runCatching {
-                                            GlobalYouTubeRepository.instance
-                                                .searchFiltered(artist.name, SearchFilter.ARTIST)
-                                                .items
-                                                .firstOrNull()
-                                                ?.let { (it as? ArtistItem)?.thumbnail }
-                                        }.getOrNull()
-                                }
-                            }
-                        val matched =
-                            topArtists.mapIndexed { index, artist ->
-                                val thumbnail = thumbnailResults[index].await()
-                                if (thumbnail != null) {
-                                    cachedLastFmAvatars[artist.name] = thumbnail
-                                    Settings.shared.lastFmArtistAvatarsJson =
-                                        json.encodeToString(cachedLastFmAvatars)
-                                }
-                                LastFmArtistMatch(
-                                    name = artist.name,
-                                    playcount = artist.playcount,
-                                    lastFmImageUrl = thumbnail,
-                                )
-                            }
-                        val obsession =
-                            LastFM.getObsession(httpClient, lastFmUser)
-                        cachedLastFmMatches = matched
-                        cachedLastFmObsession = obsession
-                        Pair(matched, obsession)
-                    }
-                }
-
-            try {
-                val isFiltered = isFilteredHome(params, browseId)
-                // Fetch home page data and playlists in parallel
-                val homePageDataDeferred =
-                    async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
-                val authenticatedSpeedDialSectionsDeferred =
-                    async { authenticatedSpeedDialSections(params, browseId) }
-                val exploreSectionsDeferred =
-                    async {
-                        if (!isFiltered) {
-                            GlobalYouTubeRepository.instance
-                                .getHomePageData(browseId = "FEmusic_explore")
-                                .sections
-                        } else {
-                            emptyList()
-                        }
-                    }
-                val userPlaylistsDeferred = async { fetchUserPlaylists() }
-
-                // Fetch local data for personalized sections
-                val quickPicksDeferred = async { database.dao().quickPicks().first() }
-                val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
-                val keepListeningDeferred =
-                    async {
-                        database
-                            .dao()
-                            .mostPlayedSongs(
-                                fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
-                                limit = 100,
-                            ).first()
-                    }
-                val homePageData = homePageDataDeferred.await()
-                val exploreSections = BlockedContent.filterSections(exploreSectionsDeferred.await())
-                val youtubeMusicEditorialPlaylists =
-                    (
-                        findSectionsByBrowseId(exploreSections, "FEmusic_community")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() }
-                            .ifEmpty {
-                                findSectionsByBrowseId(homePageData.sections, "FEmusic_community")
-                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() }
-                            }
-                    ).distinctBy { it.id }
-                val userPlaylists = userPlaylistsDeferred.await()
-                val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
-                val localForgottenFavorites = BlockedContent.filterSongs(forgottenFavoritesDeferred.await().map { it.toSongItem() })
-                val localKeepListening = BlockedContent.filterSongs(keepListeningDeferred.await().map { it.toSongItem() })
-                initialSpeedDialPins.await()
-                val localSpeedDial = latestSpeedDialPins
-
-                val localSongMetadata =
-                    (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
-                // API home cards omit some local status fields; preserve them when the song is cached.
-                val homeSections = BlockedContent.filterSections(homePageData.sections)
-                val sections =
-                    (homeSections + exploreSections)
-                        .let { combined ->
-                            val seenBrowseIds = mutableSetOf<String>()
-                            combined.filter { section ->
-                                if (section.isMoodAndGenresSection()) {
-                                    true
-                                } else {
-                                    val browseId = section.browseId
-                                    browseId == null || seenBrowseIds.add(browseId)
-                                }
-                            }
-                        }.map { section ->
-                            section.copy(
-                                items =
-                                    section.items.map { item ->
-                                        if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
-                                    },
-                            )
-                        }.withoutNonMusicalVideos()
-
-                // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
-                val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
-                val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
-                val apiForgottenFavorites = findSectionSongs(sections, "FEmusic_forgotten_favorites")
-
-                val quickPicks = personalizedSection(apiQuickPicks, localQuickPicks, isFiltered)
-                val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered)
-                val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered)
-
-                val speedDialSections =
-                    BlockedContent
-                        .filterSections(authenticatedSpeedDialSectionsDeferred.await())
-                        .withoutNonMusicalVideos()
-                        .ifEmpty { sections }
-                val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
-                val speedDialApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
-                val speedDialApiItems = speedDialSections.flatMap { it.items }
-
-                val speedDialRecommendations =
-                    speedDialRecommendations(
-                        apiQuickPicks = speedDialApiQuickPicks,
-                        allApiSongs = speedDialApiSongs,
-                        keepListening = if (isFiltered) emptyList() else localKeepListening,
-                        quickPicks = if (isFiltered) emptyList() else localQuickPicks,
-                        allApiItems = speedDialApiItems,
-                    )
-                val speedDialItems =
-                    buildSpeedDialItems(
-                        pinned = if (isFiltered) emptyList() else localSpeedDial,
-                        recommendations = speedDialRecommendations,
-                    )
-                if (generation != contentLoadGeneration) return@launch
-                speedDialRecommendationItems = speedDialRecommendations
-
-                val (lastFmArtistMatches, lastFmObsession) = lastFmDeferred.await()
-
+        loadJob?.cancel()
+        loadJob =
+            scope.launch {
                 _uiState.update { state ->
                     state.copy(
-                        data = sections,
-                        isLoading = false,
-                        isRefreshing = false,
+                        isLoading = !isRefresh && state.hasNoHomeContent(),
+                        isRefreshing = isRefresh,
+                        error = null,
                         isContentLoading = false,
                         isLoadingMore = false,
-                        chips = homePageData.chips,
-                        continuation = homePageData.continuation,
-                        trending =
-                            findSectionsByBrowseId(sections, "FEmusic_charts")
-                                .flatMap { it.items.filterIsInstance<SongItem>() },
-                        albumCharts =
-                            findSectionsByBrowseId(sections, "FEmusic_charts")
-                                .flatMap { it.items.filterIsInstance<AlbumItem>() }
-                                .distinctBy { it.id },
-                        quickPicks = quickPicks,
-                        newReleases = newReleasesFrom(sections).distinctBy { it.id },
-                        keepListening = keepListening,
-                        forgottenFavorites = forgottenFavorites,
-                        speedDialItems = speedDialItems,
-                        speedDialPinnedIds = if (isFiltered) emptyList() else localSpeedDial.map { it.id },
-                        communityPlaylist = youtubeMusicEditorialPlaylists,
-                        moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
-                        podcasts =
-                            findSectionsByBrowseId(sections, "FEmusic_immersive")
-                                .flatMap { it.items.filterIsInstance<PodcastItem>() },
-                        similarRecommendations = findSimilarRecommendations(sections),
-                        recapPlaylists =
-                            findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
-                        // User library
-                        userPlaylists = userPlaylists,
-                        // Generic sections for anything we couldn't categorize by browseId
-                        sections = uncategorizedHomeSections(sections),
-                        recentlyPlayed = emptyList(),
                     )
                 }
-                saveLastHomePage(_uiState.value)
 
-                // Cache the "All" state for instant fallback when unselecting chips
-                if (!isFiltered) {
-                    cacheAllContentState()
-                    preloadMoreSections()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (generation != contentLoadGeneration) return@launch
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isRefreshing = false,
-                        isContentLoading = false,
-                        isLoadingMore = false,
-                        error = e.message,
-                    )
-                }
-            } finally {
-                // Always apply last.fm state, even when main YTM fetch fails
-                if (lastFmConfigured) {
-                    val (lfmMatches, lfmObsession) =
-                        try {
-                            lastFmDeferred.await()
-                        } catch (_: Exception) {
-                            Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
+                // Last.fm config and deferred (declared before try so finally can access them)
+                val lastFmEnabled = Settings.shared.lastFmShowOnHome
+                val lastFmUser = Settings.shared.lastFmUsername
+                val lastFmConfigured = lastFmEnabled && lastFmUser.isNotBlank() && LastFM.apiKeyConfigured()
+                val lastFmDeferred: Deferred<Pair<List<LastFmArtistMatch>, LastFmObsession?>> =
+                    async {
+                        if (!lastFmConfigured) {
+                            Pair(emptyList<LastFmArtistMatch>(), null)
+                        } else if (!isRefresh && cachedLastFmMatches != null) {
+                            Pair(cachedLastFmMatches!!, cachedLastFmObsession)
+                        } else {
+                            val topArtists =
+                                LastFM
+                                    .getTopArtists(httpClient, lastFmUser, "7day", 10)
+                                    .getOrDefault(emptyList())
+                            // Resolve YTM thumbnails in parallel for all artists
+                            val thumbnailResults =
+                                topArtists.map { artist ->
+                                    async {
+                                        cachedLastFmAvatars[artist.name]
+                                            ?: runCatching {
+                                                GlobalYouTubeRepository.instance
+                                                    .searchFiltered(artist.name, SearchFilter.ARTIST)
+                                                    .items
+                                                    .firstOrNull()
+                                                    ?.let { (it as? ArtistItem)?.thumbnail }
+                                            }.getOrNull()
+                                    }
+                                }
+                            val matched =
+                                topArtists.mapIndexed { index, artist ->
+                                    val thumbnail = thumbnailResults[index].await()
+                                    if (thumbnail != null) {
+                                        cachedLastFmAvatars[artist.name] = thumbnail
+                                        Settings.shared.lastFmArtistAvatarsJson =
+                                            json.encodeToString(cachedLastFmAvatars)
+                                    }
+                                    LastFmArtistMatch(
+                                        name = artist.name,
+                                        playcount = artist.playcount,
+                                        lastFmImageUrl = thumbnail,
+                                    )
+                                }
+                            val obsession =
+                                LastFM.getObsession(httpClient, lastFmUser)
+                            cachedLastFmMatches = matched
+                            cachedLastFmObsession = obsession
+                            Pair(matched, obsession)
                         }
-                    _uiState.update {
-                        it.copy(
-                            lastFmArtistMatches = lfmMatches,
-                            lastFmObsession = lfmObsession,
-                            lastFmEnabled = true,
+                    }
+
+                try {
+                    val isFiltered = isFilteredHome(params, browseId)
+                    // Fetch home page data and playlists in parallel
+                    val homePageDataDeferred =
+                        async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
+                    val authenticatedSpeedDialSectionsDeferred =
+                        async { authenticatedSpeedDialSections(params, browseId) }
+                    val exploreSectionsDeferred =
+                        async {
+                            if (!isFiltered) {
+                                GlobalYouTubeRepository.instance
+                                    .getHomePageData(browseId = "FEmusic_explore")
+                                    .sections
+                            } else {
+                                emptyList()
+                            }
+                        }
+                    val userPlaylistsDeferred = async { fetchUserPlaylists() }
+
+                    // Fetch local data for personalized sections
+                    val quickPicksDeferred = async { database.dao().quickPicks().first() }
+                    val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
+                    val keepListeningDeferred =
+                        async {
+                            database
+                                .dao()
+                                .mostPlayedSongs(
+                                    fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
+                                    limit = 100,
+                                ).first()
+                        }
+                    val homePageData = homePageDataDeferred.await()
+                    val exploreSections = BlockedContent.filterSections(exploreSectionsDeferred.await())
+                    val youtubeMusicEditorialPlaylists =
+                        (
+                            findSectionsByBrowseId(exploreSections, "FEmusic_community")
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() }
+                                .ifEmpty {
+                                    findSectionsByBrowseId(homePageData.sections, "FEmusic_community")
+                                        .flatMap { it.items.filterIsInstance<PlaylistItem>() }
+                                }
+                        ).distinctBy { it.id }
+                    val userPlaylists = userPlaylistsDeferred.await()
+                    val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
+                    val localForgottenFavorites = BlockedContent.filterSongs(forgottenFavoritesDeferred.await().map { it.toSongItem() })
+                    val localKeepListening = BlockedContent.filterSongs(keepListeningDeferred.await().map { it.toSongItem() })
+                    initialSpeedDialPins.await()
+                    val localSpeedDial = latestSpeedDialPins
+
+                    val localSongMetadata =
+                        (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
+                    // API home cards omit some local status fields; preserve them when the song is cached.
+                    val homeSections = BlockedContent.filterSections(homePageData.sections)
+                    val sections =
+                        (homeSections + exploreSections)
+                            .let { combined ->
+                                val seenBrowseIds = mutableSetOf<String>()
+                                combined.filter { section ->
+                                    if (section.isMoodAndGenresSection()) {
+                                        true
+                                    } else {
+                                        val browseId = section.browseId
+                                        browseId == null || seenBrowseIds.add(browseId)
+                                    }
+                                }
+                            }.map { section ->
+                                section.copy(
+                                    items =
+                                        section.items.map { item ->
+                                            if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
+                                        },
+                                )
+                            }.withoutNonMusicalVideos()
+
+                    // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
+                    val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
+                    val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
+                    val apiForgottenFavorites = findSectionSongs(sections, "FEmusic_forgotten_favorites")
+
+                    val quickPicks = personalizedSection(apiQuickPicks, localQuickPicks, isFiltered)
+                    val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered)
+                    val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered)
+
+                    val speedDialSections =
+                        BlockedContent
+                            .filterSections(authenticatedSpeedDialSectionsDeferred.await())
+                            .withoutNonMusicalVideos()
+                            .ifEmpty { sections }
+                    val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
+                    val speedDialApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
+                    val speedDialApiItems = speedDialSections.flatMap { it.items }
+
+                    val speedDialRecommendations =
+                        speedDialRecommendations(
+                            apiQuickPicks = speedDialApiQuickPicks,
+                            allApiSongs = speedDialApiSongs,
+                            keepListening = if (isFiltered) emptyList() else localKeepListening,
+                            quickPicks = if (isFiltered) emptyList() else localQuickPicks,
+                            allApiItems = speedDialApiItems,
+                        )
+                    val speedDialItems =
+                        buildSpeedDialItems(
+                            pinned = if (isFiltered) emptyList() else localSpeedDial,
+                            recommendations = speedDialRecommendations,
+                        )
+                    if (generation != contentLoadGeneration) return@launch
+                    speedDialRecommendationItems = speedDialRecommendations
+
+                    val (lastFmArtistMatches, lastFmObsession) = lastFmDeferred.await()
+
+                    _uiState.update { state ->
+                        state.copy(
+                            data = sections,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isContentLoading = false,
+                            isLoadingMore = false,
+                            chips = homePageData.chips,
+                            continuation = homePageData.continuation,
+                            trending =
+                                findSectionsByBrowseId(sections, "FEmusic_charts")
+                                    .flatMap { it.items.filterIsInstance<SongItem>() },
+                            albumCharts =
+                                findSectionsByBrowseId(sections, "FEmusic_charts")
+                                    .flatMap { it.items.filterIsInstance<AlbumItem>() }
+                                    .distinctBy { it.id },
+                            quickPicks = quickPicks,
+                            newReleases = newReleasesFrom(sections).distinctBy { it.id },
+                            keepListening = keepListening,
+                            forgottenFavorites = forgottenFavorites,
+                            speedDialItems = speedDialItems,
+                            speedDialPinnedIds = if (isFiltered) emptyList() else localSpeedDial.map { it.id },
+                            communityPlaylist = youtubeMusicEditorialPlaylists,
+                            moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
+                            podcasts =
+                                findSectionsByBrowseId(sections, "FEmusic_immersive")
+                                    .flatMap { it.items.filterIsInstance<PodcastItem>() },
+                            similarRecommendations = findSimilarRecommendations(sections),
+                            recapPlaylists =
+                                findSectionsByBrowseId(sections, "FEmusic_listening_review")
+                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                            // User library
+                            userPlaylists = userPlaylists,
+                            // Generic sections for anything we couldn't categorize by browseId
+                            sections = uncategorizedHomeSections(sections),
+                            recentlyPlayed = emptyList(),
                         )
                     }
                     saveLastHomePage(_uiState.value)
+
+                    // Cache the "All" state for instant fallback when unselecting chips
+                    if (!isFiltered) {
+                        cacheAllContentState()
+                        preloadMoreSections()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (generation != contentLoadGeneration) return@launch
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            isContentLoading = false,
+                            isLoadingMore = false,
+                            error = e.message,
+                        )
+                    }
+                } finally {
+                    // Always apply last.fm state, even when main YTM fetch fails
+                    if (lastFmConfigured) {
+                        val (lfmMatches, lfmObsession) =
+                            try {
+                                lastFmDeferred.await()
+                            } catch (_: Exception) {
+                                Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
+                            }
+                        _uiState.update {
+                            it.copy(
+                                lastFmArtistMatches = lfmMatches,
+                                lastFmObsession = lfmObsession,
+                                lastFmEnabled = true,
+                            )
+                        }
+                        saveLastHomePage(_uiState.value)
+                    }
+                    onComplete()
                 }
-                onComplete()
             }
-        }
     }
 
     fun loadMoreSections() {

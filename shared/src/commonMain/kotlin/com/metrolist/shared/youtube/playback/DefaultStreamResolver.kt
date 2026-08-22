@@ -494,11 +494,9 @@ class DefaultStreamResolver(
                 }
 
                 is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
-                    YtLogger.d(TAG, "no music video found for videoId=$videoId in video mode")
-                    throw StreamResolveException(
-                        reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-                        message = "No music video found for this track.",
-                    )
+                    YtLogger.w(TAG, "no music video found for videoId=$videoId, falling back to original track")
+                    extractVideoId = videoId
+                    counterpartSource = null
                 }
             }
         } else {

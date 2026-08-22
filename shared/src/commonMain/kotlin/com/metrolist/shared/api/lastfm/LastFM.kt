@@ -4,6 +4,7 @@ import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.api.scrobbleStatusDisposition
+import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -150,6 +151,7 @@ const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
 fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
 
 object LastFM {
+    private const val TAG = "LastFM"
     private var apiKey: String = ""
     private var secret: String = ""
     var sessionKey: String? = null
@@ -748,6 +750,10 @@ object LastFM {
                 httpClient.get(url) {
                     headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
                 }
+            if (response.status.value !in 200..299) {
+                YtLogger.w(TAG, "obsession fetch for $user returned HTTP ${response.status.value}")
+                return null
+            }
             val html = response.bodyAsText()
 
             if (html.length < 10000 || html.contains("Rate Limited")) return null
