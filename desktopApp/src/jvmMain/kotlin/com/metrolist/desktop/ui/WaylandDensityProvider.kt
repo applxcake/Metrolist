@@ -30,27 +30,14 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
         return
     }
 
-    var scale by remember { mutableFloatStateOf(1.0f) }
     val window = window // access the AWT window from WindowScope
-
-    // Cache scale to avoid redundant recompositions
-    LaunchedEffect(window) {
-        // Initial detection
-        scale = WaylandScale.getWindowScale(window.x, window.y)
-    }
+    var scale by remember { mutableFloatStateOf(WaylandScale.getWindowScale(window.x, window.y)) }
 
     DisposableEffect(window) {
         val listener =
             object : ComponentAdapter() {
                 override fun componentMoved(e: ComponentEvent) {
                     // Instantly check scale when moved
-                    val newScale = WaylandScale.getWindowScale(window.x, window.y)
-                    if (newScale != scale) {
-                        scale = newScale
-                    }
-                }
-
-                override fun componentResized(e: ComponentEvent) {
                     val newScale = WaylandScale.getWindowScale(window.x, window.y)
                     if (newScale != scale) {
                         scale = newScale
@@ -64,8 +51,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
         }
     }
 
-    // Faster polling (200ms) for smoother transitions during dragging
-    // Compositors sometimes "swallow" move events during active drag
+    // Compositors sometimes swallow move events during active drag, so poll the in-memory monitor cache.
     LaunchedEffect(Unit) {
         while (true) {
             delay(200)

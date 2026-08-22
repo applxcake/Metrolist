@@ -16,6 +16,7 @@ object WaylandScale {
     private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
     private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
+    private val fallbackScale = AtomicReference(1.0f)
     private var watcherThread: Thread? = null
 
     interface LibC : Library {
@@ -66,15 +67,16 @@ object WaylandScale {
 
         applyCursorTheme()
 
-        // Start async monitor watcher for dynamic per-monitor scaling
-        startMonitorWatcher()
-
         val scale = forceScale ?: detectScale()
         if (scale in 0.1f..10.0f) {
+            fallbackScale.set(scale)
             System.setProperty("skiko.uiScale", scale.toString())
             applied = true
         }
         log("Applied Wayland scale: $scale")
+
+        // Keep monitor discovery off the AWT event thread.
+        startMonitorWatcher()
     }
 
     fun isWayland(): Boolean {
@@ -116,7 +118,7 @@ object WaylandScale {
         return false
     }
 
-    private data class Monitor(
+    internal data class Monitor(
         val x: Int,
         val y: Int,
         val w: Int,
@@ -144,8 +146,7 @@ object WaylandScale {
                 windowX >= m.x && windowX < m.x + m.w && windowY >= m.y && windowY < m.y + m.h
             }?.let { return it.scale }
 
-        // Fallback to primary detection if not in any known monitor bounds
-        return detectScale()
+        return fallbackScale.get()
     }
 
     private fun startMonitorWatcher() {
@@ -172,6 +173,10 @@ object WaylandScale {
 
     fun refreshMonitorCache() {
         val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
+        if (desktop.contains("kde") || desktop.contains("plasma")) {
+            updateMonitorCache(parseKScreenMonitors(runCommand("kscreen-doctor", "-o").orEmpty()))
+            return
+        }
         val json =
             if (desktop.contains("hyprland")) {
                 runCommand("hyprctl", "monitors", "-j")
@@ -220,11 +225,42 @@ object WaylandScale {
                     monitors.add(Monitor(x, y, w, h, scale))
                 }
                 if (monitors.isNotEmpty()) {
-                    monitorCache.set(monitors)
+                    updateMonitorCache(monitors)
                 }
             } catch (_: Exception) {
             }
         }
+    }
+
+    internal fun parseKScreenMonitors(output: String): List<Monitor> =
+        Regex("""Output:.*?(?=Output:|\z)""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(output)
+            .mapNotNull { match ->
+                val geometry =
+                    Regex("""Geometry:\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)""")
+                        .find(match.value)
+                        ?.groupValues
+                        ?: return@mapNotNull null
+                val scale =
+                    Regex("""Scale:\s*([\d.]+)""")
+                        .find(match.value)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toFloatOrNull()
+                        ?: return@mapNotNull null
+                Monitor(
+                    x = geometry[1].toInt(),
+                    y = geometry[2].toInt(),
+                    w = geometry[3].toInt(),
+                    h = geometry[4].toInt(),
+                    scale = scale,
+                )
+            }.toList()
+
+    private fun updateMonitorCache(monitors: List<Monitor>) {
+        if (monitors.isEmpty()) return
+        monitorCache.set(monitors)
+        fallbackScale.set(monitors.maxOf { it.scale })
     }
 
     private fun applyCursorTheme() {
