@@ -13,9 +13,12 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,8 +53,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -59,20 +63,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,6 +100,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.generated.resources.*
@@ -573,7 +577,8 @@ fun SharedSettingsScreen(
     host: SharedSettingsHost,
     modifier: Modifier = Modifier,
 ) {
-    val registry = rememberMetrolistSettingsRegistry(host)
+    var settingsRevision by remember { mutableIntStateOf(0) }
+    val registry = rememberMetrolistSettingsRegistry(host, settingsRevision)
     var pageStack by rememberSaveable {
         mutableStateOf(host.initialPage?.let { listOf(it.name) }.orEmpty())
     }
@@ -617,21 +622,74 @@ fun SharedSettingsScreen(
                             highlightedItemId = itemId
                         }
                     },
-                    onClose = host.onClose,
                     modifier = Modifier.width(360.dp).fillMaxHeight(),
                 )
-                Surface(
-                    modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp, bottom = 12.dp),
                 ) {
-                    detailPageId?.let { pageId ->
-                        SettingsDetailPane(
-                            page = registry[pageId] ?: return@let,
-                            host = host,
-                            highlightedItemId = highlightedItemId,
-                            onNavigate = ::openPage,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedContent(
+                            targetState = detailPageId,
+                            transitionSpec = {
+                                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                                    fadeOut(tween(120, easing = FastOutSlowInEasing))
+                            },
+                            contentAlignment = Alignment.CenterStart,
+                            label = "desktopSettingsTitle",
+                            modifier = Modifier.weight(1f),
+                        ) { pageId ->
+                            Text(
+                                text = pageId?.let(registry::get)?.title.orEmpty(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = host.onClose) {
+                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        AnimatedContent(
+                            targetState = detailPageId,
+                            transitionSpec = {
+                                val initialIndex = registry.pages.indexOfFirst { it.id == initialState }
+                                val targetIndex = registry.pages.indexOfFirst { it.id == targetState }
+                                val enterSign = if (initialIndex >= 0 && targetIndex < initialIndex) -1 else 1
+                                val exitSign = -enterSign
+                                (
+                                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) {
+                                            (it * 0.06f * enterSign).toInt()
+                                        }
+                                ) togetherWith (
+                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) {
+                                            (it * 0.06f * exitSign).toInt()
+                                        }
+                                )
+                            },
+                            label = "desktopSettingsPage",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { pageId ->
+                            pageId?.let(registry::get)?.let { page ->
+                                SettingsDetailPane(
+                                    page = page,
+                                    host = host,
+                                    highlightedItemId = highlightedItemId,
+                                    onNavigate = ::openPage,
+                                    onSettingValueChanged = { settingsRevision++ },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -663,6 +721,7 @@ fun SharedSettingsScreen(
                         highlightedItemId = highlightedItemId,
                         onBack = ::closePage,
                         onNavigate = { openPage(it, push = true) },
+                        onSettingValueChanged = { settingsRevision++ },
                     )
                 }
             }
@@ -671,7 +730,10 @@ fun SharedSettingsScreen(
 }
 
 @Composable
-fun rememberMetrolistSettingsRegistry(host: SharedSettingsHost): SettingsUiRegistry {
+fun rememberMetrolistSettingsRegistry(
+    host: SharedSettingsHost,
+    @Suppress("UNUSED_PARAMETER") settingsRevision: Int,
+): SettingsUiRegistry {
     val scope = rememberCoroutineScope()
     val settings = Settings.shared
     val builder = SettingsUiRegistryBuilder()
@@ -2381,13 +2443,22 @@ private fun CompactSettingsHome(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(Res.string.settings)) },
+                title = {
+                    if (host.platform == SettingsPlatform.ANDROID) {
+                        Text(stringResource(Res.string.settings))
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = host.onClose) {
-                        if (host.platform == SettingsPlatform.DESKTOP) {
-                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-                        } else {
+                    if (host.platform == SettingsPlatform.ANDROID) {
+                        IconButton(onClick = host.onClose) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        }
+                    }
+                },
+                actions = {
+                    if (host.platform == SettingsPlatform.DESKTOP) {
+                        IconButton(onClick = host.onClose) {
+                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
                 },
@@ -2422,6 +2493,7 @@ private fun CompactSettingsDetail(
     highlightedItemId: String?,
     onBack: () -> Unit,
     onNavigate: (SettingsPageId) -> Unit,
+    onSettingValueChanged: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -2457,6 +2529,7 @@ private fun CompactSettingsDetail(
                 page = page,
                 highlightedItemId = highlightedItemId,
                 onNavigate = onNavigate,
+                onSettingValueChanged = onSettingValueChanged,
                 contentPadding =
                     PaddingValues(
                         top = padding.calculateTopPadding() + 12.dp,
@@ -2473,24 +2546,9 @@ private fun SettingsNavigationPane(
     selectedPageId: SettingsPageId?,
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
-    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.settings),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onClose) {
-                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-            }
-        }
         var query by rememberSaveable { mutableStateOf("") }
         SettingsSearchField(query = query, onQueryChange = { query = it })
         Spacer(Modifier.height(16.dp))
@@ -2580,6 +2638,7 @@ private fun SettingsDetailPane(
     host: SharedSettingsHost,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
+    onSettingValueChanged: () -> Unit,
 ) {
     if (page.custom) {
         host.pageContent(page.id)
@@ -2588,8 +2647,8 @@ private fun SettingsDetailPane(
             page = page,
             highlightedItemId = highlightedItemId,
             onNavigate = onNavigate,
+            onSettingValueChanged = onSettingValueChanged,
             contentPadding = PaddingValues(top = 28.dp, bottom = 28.dp + host.bottomContentPadding),
-            showHeader = true,
         )
     }
 }
@@ -2599,15 +2658,15 @@ private fun SettingsPageList(
     page: SettingsPageRegistration,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
+    onSettingValueChanged: () -> Unit,
     contentPadding: PaddingValues,
-    showHeader: Boolean = false,
 ) {
     var dialogItem by remember { mutableStateOf<SettingsItemRegistration?>(null) }
     val groups = page.groups.filter { it.items.isNotEmpty() }
     val listState = rememberLazyListState()
     val highlightedGroupIndex = groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
-        if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex + if (showHeader) 1 else 0)
+        if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
     LazyColumn(
         state = listState,
@@ -2615,30 +2674,24 @@ private fun SettingsPageList(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (showHeader) {
-            item("header") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(page.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(page.subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
         groups.forEach { group ->
             item(group.id) {
                 SettingsItemGroup(
                     group = group,
                     highlightedItemId = highlightedItemId,
+                    onSettingValueChanged = onSettingValueChanged,
                     onItemClick = { item ->
                         when (item.control) {
                             SettingsControl.SWITCH -> {
                                 item.onCheckedChange?.invoke(item.checked != true)
+                                onSettingValueChanged()
                             }
 
-                            SettingsControl.CHOICE, SettingsControl.SLIDER, SettingsControl.TEXT -> {
+                            SettingsControl.SLIDER, SettingsControl.TEXT -> {
                                 dialogItem = item
+                            }
+
+                            SettingsControl.CHOICE -> {
                             }
 
                             SettingsControl.NAVIGATION -> {
@@ -2646,7 +2699,12 @@ private fun SettingsPageList(
                             }
 
                             SettingsControl.ACTION -> {
-                                if (item.confirmationMessage == null) item.onClick?.invoke() else dialogItem = item
+                                if (item.confirmationMessage == null) {
+                                    item.onClick?.invoke()
+                                    onSettingValueChanged()
+                                } else {
+                                    dialogItem = item
+                                }
                             }
 
                             SettingsControl.CUSTOM -> {
@@ -2659,11 +2717,32 @@ private fun SettingsPageList(
     }
     dialogItem?.let { item ->
         when (item.control) {
-            SettingsControl.CHOICE -> SettingsChoiceDialog(item, onDismiss = { dialogItem = null })
-            SettingsControl.SLIDER -> SettingsSliderDialog(item, onDismiss = { dialogItem = null })
-            SettingsControl.TEXT -> SettingsTextDialog(item, onDismiss = { dialogItem = null })
-            SettingsControl.ACTION -> SettingsConfirmationDialog(item, onDismiss = { dialogItem = null })
-            else -> Unit
+            SettingsControl.SLIDER -> {
+                SettingsSliderDialog(
+                    item,
+                    onDismiss = { dialogItem = null },
+                    onSettingValueChanged = onSettingValueChanged,
+                )
+            }
+
+            SettingsControl.TEXT -> {
+                SettingsTextDialog(
+                    item,
+                    onDismiss = { dialogItem = null },
+                    onSettingValueChanged = onSettingValueChanged,
+                )
+            }
+
+            SettingsControl.ACTION -> {
+                SettingsConfirmationDialog(
+                    item,
+                    onDismiss = { dialogItem = null },
+                    onSettingValueChanged = onSettingValueChanged,
+                )
+            }
+
+            else -> {
+            }
         }
     }
 }
@@ -2764,6 +2843,7 @@ private fun SettingsRootRow(
 private fun SettingsItemGroup(
     group: SettingsGroupRegistration,
     highlightedItemId: String?,
+    onSettingValueChanged: () -> Unit,
     onItemClick: (SettingsItemRegistration) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2792,6 +2872,7 @@ private fun SettingsItemGroup(
                     first = index == 0,
                     last = index == group.items.lastIndex,
                     highlighted = item.id == highlightedItemId,
+                    onSettingValueChanged = onSettingValueChanged,
                     onClick = { onItemClick(item) },
                 )
             }
@@ -2805,6 +2886,7 @@ private fun SettingsItemRow(
     first: Boolean,
     last: Boolean,
     highlighted: Boolean,
+    onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
     if (item.control == SettingsControl.CUSTOM) {
@@ -2837,91 +2919,165 @@ private fun SettingsItemRow(
         }
     }
     val interactive = item.enabled && item.control != SettingsControl.CUSTOM
-    Row(
-        modifier =
-            Modifier
-                .bringIntoViewRequester(bringIntoViewRequester)
-                .fillMaxWidth()
-                .heightIn(min = 72.dp)
-                .clip(shape)
-                .background(background)
-                .then(
-                    if (item.control == SettingsControl.SWITCH && item.checked != null) {
-                        Modifier.toggleable(
-                            value = item.checked,
-                            enabled = interactive,
-                            role = Role.Switch,
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onValueChange = { item.onCheckedChange?.invoke(it) },
-                        )
-                    } else {
-                        Modifier.clickable(
-                            enabled = interactive,
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                    },
-                ).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                item.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (item.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-            )
-            item.description?.let {
+    var choiceMenuExpanded by remember(item.id) { mutableStateOf(false) }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val choiceMenuWidth = minOf(maxWidth, 360.dp)
+        Row(
+            modifier =
+                Modifier
+                    .bringIntoViewRequester(bringIntoViewRequester)
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .clip(shape)
+                    .background(background)
+                    .then(
+                        if (item.control == SettingsControl.SWITCH && item.checked != null) {
+                            Modifier.toggleable(
+                                value = item.checked,
+                                enabled = interactive,
+                                role = Role.Switch,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onValueChange = {
+                                    item.onCheckedChange?.invoke(it)
+                                    onSettingValueChanged()
+                                },
+                            )
+                        } else {
+                            Modifier.clickable(
+                                enabled = interactive,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick =
+                                    if (item.control == SettingsControl.CHOICE) {
+                                        { choiceMenuExpanded = true }
+                                    } else {
+                                        onClick
+                                    },
+                            )
+                        },
+                    ).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.enabled) 1f else 0.38f),
+                    item.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color =
+                        if (item.enabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
                 )
+                item.description?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.enabled) 1f else 0.38f),
+                    )
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            when (item.control) {
+                SettingsControl.SWITCH -> {
+                    ExpressiveSwitch(checked = item.checked == true, onCheckedChange = null, enabled = item.enabled)
+                }
+
+                SettingsControl.CHOICE, SettingsControl.SLIDER, SettingsControl.TEXT -> {
+                    item.valueLabel?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.widthIn(max = 128.dp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Icon(
+                        imageVector =
+                            if (item.control == SettingsControl.CHOICE) {
+                                if (choiceMenuExpanded) {
+                                    MetrolistIcons.Outlined.KeyboardArrowUp
+                                } else {
+                                    MetrolistIcons.Outlined.KeyboardArrowDown
+                                }
+                            } else {
+                                MetrolistIcons.Outlined.ChevronRight
+                            },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                SettingsControl.NAVIGATION -> {
+                    item.valueLabel?.let {
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                SettingsControl.ACTION -> {
+                    item.valueLabel?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                SettingsControl.CUSTOM -> {}
             }
         }
-        Spacer(Modifier.width(16.dp))
-        when (item.control) {
-            SettingsControl.SWITCH -> {
-                ExpressiveSwitch(checked = item.checked == true, onCheckedChange = null, enabled = item.enabled)
-            }
-
-            SettingsControl.CHOICE, SettingsControl.SLIDER, SettingsControl.TEXT -> {
-                item.valueLabel?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.widthIn(max = 128.dp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(8.dp))
+        if (item.control == SettingsControl.CHOICE) {
+            DropdownMenu(
+                expanded = choiceMenuExpanded,
+                onDismissRequest = { choiceMenuExpanded = false },
+                offset = DpOffset(x = maxWidth - choiceMenuWidth, y = 8.dp),
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp,
+            ) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShape(0, 1),
+                    modifier = Modifier.width(choiceMenuWidth),
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                ) {
+                    item.choices.forEachIndexed { index, choice ->
+                        val selected = choice.id == item.selectedChoiceId
+                        DropdownMenuItem(
+                            selected = selected,
+                            onClick = {
+                                item.onChoiceSelected?.invoke(choice.id)
+                                onSettingValueChanged()
+                                choiceMenuExpanded = false
+                            },
+                            text = {
+                                Text(choice.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            },
+                            shapes = MenuDefaults.itemShape(index, item.choices.size),
+                            colors = MenuDefaults.selectableItemColors(containerColor = Color.Transparent),
+                            selectedLeadingIcon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            SettingsControl.NAVIGATION -> {
-                item.valueLabel?.let {
-                    Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            SettingsControl.ACTION -> {
-                item.valueLabel?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            SettingsControl.CUSTOM -> {}
         }
     }
 }
@@ -3309,81 +3465,10 @@ private fun NavigationPaneItem(
 }
 
 @Composable
-private fun SettingsChoiceDialog(
-    item: SettingsItemRegistration,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.title) },
-        text = {
-            if (item.choices.size in 2..3) {
-                ButtonGroup(
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    item.choices.forEachIndexed { index, choice ->
-                        customItem(
-                            buttonGroupContent = {
-                                val shapes =
-                                    when (index) {
-                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        item.choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                    }
-                                ToggleButton(
-                                    checked = choice.id == item.selectedChoiceId,
-                                    onCheckedChange = {
-                                        item.onChoiceSelected?.invoke(choice.id)
-                                        onDismiss()
-                                    },
-                                    shapes = shapes,
-                                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    Text(choice.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            },
-                            menuContent = {},
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                    items(item.choices, key = SettingsChoice::id) { choice ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .selectable(
-                                        selected = choice.id == item.selectedChoiceId,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            item.onChoiceSelected?.invoke(choice.id)
-                                            onDismiss()
-                                        },
-                                    ).padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = choice.id == item.selectedChoiceId, onClick = null)
-                            Spacer(Modifier.width(10.dp))
-                            Text(choice.label, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
-}
-
-@Composable
 private fun SettingsSliderDialog(
     item: SettingsItemRegistration,
     onDismiss: () -> Unit,
+    onSettingValueChanged: () -> Unit,
 ) {
     val initial = item.sliderValue ?: return
     val range = item.sliderRange ?: return
@@ -3405,6 +3490,7 @@ private fun SettingsSliderDialog(
             TextButton(
                 onClick = {
                     item.onSliderChanged?.invoke(value)
+                    onSettingValueChanged()
                     onDismiss()
                 },
             ) { Text(stringResource(Res.string.done)) }
@@ -3417,6 +3503,7 @@ private fun SettingsSliderDialog(
 private fun SettingsTextDialog(
     item: SettingsItemRegistration,
     onDismiss: () -> Unit,
+    onSettingValueChanged: () -> Unit,
 ) {
     var value by remember(item.id, item.textValue) { mutableStateOf(item.textValue.orEmpty()) }
     var secretVisible by remember(item.id) { mutableStateOf(false) }
@@ -3460,6 +3547,7 @@ private fun SettingsTextDialog(
             TextButton(
                 onClick = {
                     item.onTextChanged?.invoke(value)
+                    onSettingValueChanged()
                     onDismiss()
                 },
             ) { Text(stringResource(Res.string.done)) }
@@ -3472,6 +3560,7 @@ private fun SettingsTextDialog(
 private fun SettingsConfirmationDialog(
     item: SettingsItemRegistration,
     onDismiss: () -> Unit,
+    onSettingValueChanged: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3481,6 +3570,7 @@ private fun SettingsConfirmationDialog(
             TextButton(
                 onClick = {
                     item.onClick?.invoke()
+                    onSettingValueChanged()
                     onDismiss()
                 },
             ) { Text(stringResource(Res.string.clear)) }
