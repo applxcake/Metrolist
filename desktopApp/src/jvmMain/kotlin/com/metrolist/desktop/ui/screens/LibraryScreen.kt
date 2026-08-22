@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +99,7 @@ fun LibraryScreen(
     var renameName by remember { mutableStateOf("") }
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
     var showHiddenItems by remember { mutableStateOf(false) }
+    val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
     val autoPlaylists =
@@ -155,6 +157,7 @@ fun LibraryScreen(
                     PlaylistAlbumState.selectedLocalPlaylist = type
                     NavigationState.navigateTo(localPlaylist = type)
                 },
+                scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()

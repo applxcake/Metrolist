@@ -113,12 +113,14 @@ fun PlaylistOrderControls(
             ) {
                 PlaylistSongSort.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = {                         Text(
-                            text = text.sortLabels.getValue(option),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        ) },
+                        text = {
+                            Text(
+                                text = text.sortLabels.getValue(option),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                         onClick = {
                             onSortChange(option)
                             sortMenuExpanded = false
@@ -152,8 +154,18 @@ fun PlaylistOrderControls(
                 shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
+                        containerColor =
+                            if (reorderMode) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                        contentColor =
+                            if (reorderMode) {
+                                MaterialTheme.colorScheme.onSecondary
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
                     ),
             ) {
                 Text(text.reorder, maxLines = 1, softWrap = false)

@@ -359,17 +359,6 @@
         errorLine1="    modifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/android/ui/Navigation.kt"
-            line="301"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="ModifierParameter"
-        message="Modifier parameter should be the first optional parameter"
-        errorLine1="    modifier: Modifier = Modifier,"
-        errorLine2="    ~~~~~~~~">
-        <location
             file="src/main/kotlin/com/metrolist/android/ui/component/NewMenuComponents.kt"
             line="231"
             column="5"/>
@@ -393,7 +382,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/player/PlayerScreen.kt"
-            line="223"
+            line="224"
             column="5"/>
     </issue>
 
@@ -404,7 +393,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/player/QueueScreen.kt"
-            line="932"
+            line="938"
             column="5"/>
     </issue>
 
@@ -16420,7 +16409,7 @@
         errorLine2="                                        ~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt"
-            line="145"
+            line="153"
             column="41"/>
     </issue>
 
@@ -16442,7 +16431,7 @@
         errorLine2="                                                                         ~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/player/PlayerScreen.kt"
-            line="1312"
+            line="1313"
             column="74"/>
     </issue>
 
@@ -16453,7 +16442,7 @@
         errorLine2="                                                                                           ~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/player/PlayerScreen.kt"
-            line="1313"
+            line="1314"
             column="92"/>
     </issue>
 
@@ -16464,7 +16453,7 @@
         errorLine2="                                                                         ~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/metrolist/android/ui/player/PlayerScreen.kt"
-            line="1334"
+            line="1335"
             column="74"/>
     </issue>
 

@@ -223,23 +223,23 @@ fun CollectionFilterBar(
             if (selectedCount > 0) {
                 TextButton(onClick = onRemoveSelected) {
                     Text(
-                    text = text.removeSelected(selectedCount),
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                        text = text.removeSelected(selectedCount),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (onClear != null) {
                 TextButton(onClick = onClear) {
                     Text(
-                    text = text.clear ?: "",
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                        text = text.clear ?: "",
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

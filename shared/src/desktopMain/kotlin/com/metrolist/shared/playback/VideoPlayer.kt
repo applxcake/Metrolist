@@ -138,7 +138,14 @@ actual class VideoPlayer actual constructor(
         val nativeH = g?.imageHeight ?: 0
         val isHw = g?.isHardwareAccelerated ?: false
         val hwName = g?.hardwareDeviceName
-        val hwStr = if (isHw && !hwName.isNullOrBlank()) " (HW: $hwName)" else if (isHw) " (HW)" else ""
+        val hwStr =
+            if (isHw && !hwName.isNullOrBlank()) {
+                " (HW: $hwName)"
+            } else if (isHw) {
+                " (HW)"
+            } else {
+                ""
+            }
         val vCodec = (g?.videoCodecName ?: "") + hwStr
         val aCodec = g?.audioCodecName ?: ""
         val container = g?.formatName ?: ""
@@ -587,8 +594,22 @@ actual class VideoPlayer actual constructor(
         }
 
         val g = grabber ?: return false
-        val currentTargetW = if (targetWidth > 0) targetWidth else if (frame.imageWidth > 0) frame.imageWidth else g.imageWidth
-        val currentTargetH = if (targetHeight > 0) targetHeight else if (frame.imageHeight > 0) frame.imageHeight else g.imageHeight
+        val currentTargetW =
+            if (targetWidth > 0) {
+                targetWidth
+            } else if (frame.imageWidth > 0) {
+                frame.imageWidth
+            } else {
+                g.imageWidth
+            }
+        val currentTargetH =
+            if (targetHeight > 0) {
+                targetHeight
+            } else if (frame.imageHeight > 0) {
+                frame.imageHeight
+            } else {
+                g.imageHeight
+            }
         if (currentStride == 0 || currentTargetW != cachedW || currentTargetH != cachedH) {
             prepareBitmapPool(currentTargetW, currentTargetH)
         }

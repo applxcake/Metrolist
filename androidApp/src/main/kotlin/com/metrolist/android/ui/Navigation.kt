@@ -155,8 +155,8 @@ fun BottomBar(
     navigationBarHeight: Dp,
     navigationBarContentHeight: Dp,
     onSearchLongClick: () -> Unit,
-    onScrollToTop: (Screen) -> Unit = {},
     modifier: Modifier = Modifier,
+    onScrollToTop: (Screen) -> Unit = {},
 ) {
     val items = visibleNavigationItems()
 
@@ -301,11 +301,11 @@ fun BottomBar(
 fun SideNavigationRail(
     navigator: Navigator,
     navigationState: NavigationState,
+    onSearchLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
-    onSearchLongClick: () -> Unit,
     onScrollToTop: (Screen) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val items = visibleNavigationItems()
     val hapticManager = rememberHapticManager()

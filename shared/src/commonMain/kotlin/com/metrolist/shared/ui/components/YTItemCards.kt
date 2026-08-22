@@ -418,12 +418,12 @@ fun YTGridItem(
                                         else -> "Song"
                                     }
                                 Text(
-                                text = type,
-                                style = subtitleStyle,
-                                color = subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                                    text = type,
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
                             }
 
                             val album = item.album

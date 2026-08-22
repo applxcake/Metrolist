@@ -10,4 +10,7 @@ actual fun restartApp() {
     context.startActivity(launchIntent)
 }
 
-actual fun getUrlHost(url: String): String? = android.net.Uri.parse(url).host
+actual fun getUrlHost(url: String): String? =
+    android.net.Uri
+        .parse(url)
+        .host
