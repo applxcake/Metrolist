@@ -182,7 +182,10 @@ actual class VideoPlayer actual constructor(
     actual fun seekTo(positionMs: Long) {
         seekableSource?.updatePlaybackPosition(positionMs)
         syncSuppressedUntilNanos = System.nanoTime() + SYNC_AFTER_SEEK_DELAY_NANOS
-        exoPlayer?.seekTo(positionMs)
+        exoPlayer?.let {
+            it.setPlaybackSpeed(1.0f)
+            it.seekTo(positionMs)
+        }
     }
 
     actual fun setVolume(volume: Float) {
@@ -224,9 +227,10 @@ actual class VideoPlayer actual constructor(
                     val player = exoPlayer ?: break
                     val masterClock = positionProvider()
                     seekableSource?.updatePlaybackPosition(masterClock)
+                    val nowNanos = System.nanoTime()
                     if (
                         player.playbackState == Player.STATE_BUFFERING ||
-                        System.nanoTime() < syncSuppressedUntilNanos
+                        nowNanos < syncSuppressedUntilNanos
                     ) {
                         delay(100)
                         continue
@@ -248,12 +252,7 @@ actual class VideoPlayer actual constructor(
                             Math.abs(diff) > 2000 -> {
                                 player.seekTo(masterClock)
                                 player.setPlaybackSpeed(1.0f)
-                            }
-
-                            Math.abs(diff) > 500 -> {
-                                // Coarse sync via seek
-                                player.seekTo(masterClock)
-                                player.setPlaybackSpeed(1.0f)
+                                syncSuppressedUntilNanos = nowNanos + SYNC_AFTER_SEEK_DELAY_NANOS
                             }
 
                             Math.abs(diff) > 50 -> {

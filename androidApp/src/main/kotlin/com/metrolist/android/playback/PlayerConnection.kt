@@ -9,6 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
@@ -188,6 +189,15 @@ class PlayerConnection(
             player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
         }
         scope.launch {
+            service.isVideoModeActive.collect { _isVideoModeActive.value = it }
+        }
+        scope.launch {
+            service.isVideoModeResolving.collect { _isVideoModeResolving.value = it }
+        }
+        scope.launch {
+            service.isVideoViewerVisible.collect { _isVideoViewerVisible.value = it }
+        }
+        scope.launch {
             while (isActive) {
                 val service = musicService
                 if (service != null) {
@@ -359,21 +369,16 @@ class PlayerConnection(
     fun clearEffectiveArtworkUrl() {
     }
 
-    fun setVideoViewerActive(active: Boolean) {
-        Settings.shared.videoViewerVisible = active
-        _isVideoViewerVisible.value = active
-    }
-
     fun toggleVideoViewer() {
-        val next = !Settings.shared.videoViewerVisible
-        Settings.shared.videoViewerVisible = next
-        _isVideoViewerVisible.value = next
+        musicService?.toggleVideoViewer()
     }
 
-    fun changeMusicVideoResolution(quality: com.metrolist.shared.settings.MusicVideoQuality) {
+    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
+        musicService?.changeMusicVideoResolution(quality)
     }
 
     fun toggleVideoMode() {
+        musicService?.toggleVideoMode()
     }
 
     fun stop() {

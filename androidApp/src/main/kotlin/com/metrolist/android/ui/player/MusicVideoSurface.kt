@@ -46,7 +46,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
-import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
 
@@ -67,8 +66,8 @@ fun MusicVideoSurface(
 ) {
     var hasFrame by remember(player) { mutableStateOf(false) }
     var videoAspectRatio by remember(player) { mutableStateOf(player?.videoSize?.aspectRatioOrNull()) }
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val currentOnPlayerError by rememberUpdatedState(onPlayerError)
-    val playerConnection = LocalPlayerConnection.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val videoAlpha by animateFloatAsState(
         targetValue = if (hasFrame) 1f else 0f,
@@ -76,46 +75,10 @@ fun MusicVideoSurface(
         label = "musicVideoFade",
     )
 
-    DisposableEffect(player, playerConnection, lifecycleOwner) {
-        var viewerReportedActive = false
-
-        fun reportViewerActive(active: Boolean) {
-            if (viewerReportedActive == active) return
-            viewerReportedActive = active
-            playerConnection?.setVideoViewerActive(active)
-        }
-        val lifecycleObserver =
-            LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> if (player != null) reportViewerActive(true)
-                    Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> reportViewerActive(false)
-                    else -> Unit
-                }
-            }
-        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
-        if (player != null && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            reportViewerActive(true)
-        }
-
-        var activeSourceId =
-            player
-                ?.currentMediaItem
-                ?.localConfiguration
-                ?.uri
-                ?.toString()
-
-        fun updateSource() {
-            val sourceId =
-                player
-                    ?.currentMediaItem
-                    ?.localConfiguration
-                    ?.uri
-                    ?.toString()
-            if (musicVideoSourceChanged(activeSourceId, sourceId)) {
-                hasFrame = false
-                videoAspectRatio = null
-                activeSourceId = sourceId
-            }
+    DisposableEffect(player, lifecycleOwner) {
+        fun resetFrameState() {
+            hasFrame = false
+            videoAspectRatio = null
         }
         val listener =
             object : Player.Listener {
@@ -131,26 +94,42 @@ fun MusicVideoSurface(
                     mediaItem: androidx.media3.common.MediaItem?,
                     reason: Int,
                 ) {
-                    updateSource()
+                    resetFrameState()
                 }
 
                 override fun onTimelineChanged(
                     timeline: Timeline,
                     reason: Int,
                 ) {
-                    updateSource()
+                    resetFrameState()
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     currentOnPlayerError?.invoke(error)
                 }
             }
+        val lifecycleObserver =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> {
+                        playerView?.player = player
+                    }
+
+                    Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
+                        resetFrameState()
+                        playerView?.player = null
+                    }
+
+                    else -> {}
+                }
+            }
         player?.addListener(listener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
 
         onDispose {
             player?.removeListener(listener)
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
-            reportViewerActive(false)
+            playerView?.player = null
         }
     }
 
@@ -170,6 +149,7 @@ fun MusicVideoSurface(
                     .from(context)
                     .inflate(R.layout.music_video_player_view, null, false)
                     .let { it as PlayerView }
+                    .also { playerView = it }
             },
             update = { view ->
                 view.resizeMode =
@@ -179,13 +159,17 @@ fun MusicVideoSurface(
                         AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 view.outlineProvider = RoundedCornerOutlineProvider(cornerRadius.value * view.resources.displayMetrics.density)
-                if (view.player !== player) {
-                    view.player = player
+                val visiblePlayer = player.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+                if (view.player !== visiblePlayer) {
+                    view.player = visiblePlayer
                 }
                 view.clipToOutline = true
                 view.invalidateOutline()
             },
-            onRelease = { view -> view.player = null },
+            onRelease = { view ->
+                view.player = null
+                if (playerView === view) playerView = null
+            },
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -245,11 +229,6 @@ fun MusicVideoSurface(
 
 internal fun musicVideoContainerAspectRatio(videoAspectRatio: Float?): Float =
     videoAspectRatio?.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_VIDEO_ASPECT_RATIO
-
-internal fun musicVideoSourceChanged(
-    previousSourceId: String?,
-    currentSourceId: String?,
-): Boolean = previousSourceId != currentSourceId
 
 private const val DEFAULT_VIDEO_ASPECT_RATIO = 16f / 9f
 

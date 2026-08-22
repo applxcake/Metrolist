@@ -82,6 +82,23 @@ class MusicVideoMatcherTest {
     }
 
     @Test
+    fun rejectsRemixWhenNoOriginalVideoIsAvailable() {
+        val hootieFrutti = song("TRACK", "Hootie Frutti", "KATSEYE", "MUSIC_VIDEO_TYPE_ATV", 154)
+        val candidates =
+            listOf(
+                song(
+                    "REMIX",
+                    "KATSEYE Hootie Frutti X M.I.A (DJ Remix)",
+                    "KATSEYE",
+                    "MUSIC_VIDEO_TYPE_VIDEO",
+                    154,
+                ),
+            )
+
+        assertNull(MusicVideoMatcher.findBestMatch(hootieFrutti, candidates))
+    }
+
+    @Test
     fun penalizesExtendedAndAiVariants() {
         val candidates =
             listOf(

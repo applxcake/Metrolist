@@ -1300,6 +1300,9 @@
     <string name="play_music_video" tools:ignore="MissingTranslation">Play music video</string>
     <string name="play_original_track" tools:ignore="MissingTranslation">Play original track</string>
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Looking up music video&#8230;</string>
+    <string name="music_video_not_found" translatable="false">No music video is available for this track.</string>
+    <string name="music_video_unavailable" translatable="false">The music video could not be played.</string>
+    <string name="music_track_unavailable" translatable="false">The original track could not be played.</string>
     <string name="song_liked">You liked this song</string>
     <string name="song_missing_youtube_playlist_identifier">This song is missing its YouTube playlist identifier</string>
     <string name="song_radio_title">%1$s radio</string>

@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -140,6 +141,27 @@ class YouTubeItemParserTest {
         val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
 
         assertEquals("https://example.com/art=s0", song.thumbnail)
+    }
+
+    @Test
+    fun infersOfficialVideoTypeFromTitleWhenEndpointOmitsIt() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "KATSEYE 'Hootie Frutti' Official MV"}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "official-video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals(MUSIC_VIDEO_TYPE_OMV, song.musicVideoType)
     }
 
     private fun renderer(json: String) = Json.parseToJsonElement(json.trimIndent()).jsonObject

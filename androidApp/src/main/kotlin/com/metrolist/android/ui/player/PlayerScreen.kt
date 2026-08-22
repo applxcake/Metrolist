@@ -565,7 +565,6 @@ fun PlayerScreen(
 
         val showVideoSurface =
             isVideoViewerVisible &&
-                currentSong?.isVideoSong == true &&
                 !bottomSheetState.isCollapsed &&
                 playbackResource?.hasVideo == true &&
                 !uiState.isLyricsVisible

@@ -460,6 +460,9 @@ object MusicVideoMatcher {
     private val DISQUALIFYING_VARIANTS =
         listOf(
             "cover",
+            "remix",
+            "mashup",
+            "medley",
             "karaoke",
             "instrumental",
             "tribute",

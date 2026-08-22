@@ -107,7 +107,7 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
-        YtLogger.d(TAG, "resolveMusicVideo start for songId=${song.id} title='${song.title}' albumId='${song.album?.id}'")
+        YtLogger.d(TAG, "resolveMusicVideo start for songId=${song.id} albumId='${song.album?.id}'")
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (acceptsMusicVideoType(type)) {
@@ -387,6 +387,7 @@ class MusicVideoResolver(
             val snapshot = cacheMutex.withLock { cache.toMap() }
             val map =
                 buildJsonObject {
+                    put(CACHE_SCHEMA_KEY, CACHE_SCHEMA_VERSION)
                     for ((key, entry) in snapshot) {
                         put(key, encodeCacheEntry(entry))
                     }
@@ -413,7 +414,12 @@ class MusicVideoResolver(
             val raw = settings.musicVideoCacheJson
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
+            if (obj[CACHE_SCHEMA_KEY]?.jsonPrimitive?.contentOrNull != CACHE_SCHEMA_VERSION) {
+                settings.musicVideoCacheJson = "{}"
+                return
+            }
             for ((key, value) in obj) {
+                if (key == CACHE_SCHEMA_KEY) continue
                 cache[key] = decodeCacheEntry(value)
             }
             evictExpiredAndOversizedLocked()
@@ -478,5 +484,7 @@ class MusicVideoResolver(
         private const val CACHE_FOUND_TTL_MS = 30L * 24 * 60 * 60 * 1000
         private const val CACHE_NEGATIVE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val CACHE_MAX_ENTRIES = 200
+        private const val CACHE_SCHEMA_KEY = "_schema"
+        private const val CACHE_SCHEMA_VERSION = "2"
     }
 }
