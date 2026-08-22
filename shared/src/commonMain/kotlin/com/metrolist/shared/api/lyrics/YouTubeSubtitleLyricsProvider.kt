@@ -49,13 +49,25 @@ class YouTubeSubtitleLyricsProvider(
 
         println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: player response has ${captionTracks.size} caption track(s) for $videoId")
 
-        for (trackElement in captionTracks) {
+        val sortedTracks = captionTracks.sortedBy { trackElement ->
+            val trackObj = trackElement.jsonObject
+            val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
+            if (isAsr) 1 else 0
+        }
+
+        for (trackElement in sortedTracks) {
             val trackObj = trackElement.jsonObject
             val lang = trackObj["languageCode"]?.jsonPrimitive?.contentOrNull ?: "unknown"
+            val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
             val baseUrl = trackObj["baseUrl"]?.jsonPrimitive?.contentOrNull ?: continue
             val cues = parseCaptionTrackUrl(baseUrl)
             if (!cues.isNullOrEmpty()) {
-                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: parsed caption track '$lang' (${cues.size} cues)")
+                val label = if (isAsr) "$lang (ASR)" else "$lang (human)"
+                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: parsed caption track '$label' (${cues.size} cues)")
                 tracks.add(cues)
             } else {
                 println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: caption track '$lang' was empty or failed to parse")
@@ -97,29 +109,34 @@ class YouTubeSubtitleLyricsProvider(
                 val segs = obj["segs"]?.jsonArray
                 if (segs.isNullOrEmpty()) return@mapNotNull null
 
-                val words = mutableListOf<YouTubeTranscriptWord>()
+                val hasWordOffsets = segs.size > 1 && segs.any {
+                    (it.jsonObject["tOffsetMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L) > 0L
+                }
+
+                val words = if (hasWordOffsets) mutableListOf<YouTubeTranscriptWord>() else null
                 val textBuilder = StringBuilder()
 
                 for (segElement in segs) {
                     val segObj = segElement.jsonObject
                     val segUtf8 = segObj["utf8"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val tOffsetMs = segObj["tOffsetMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
-                    val wordStartMs = startMs + tOffsetMs
-
                     textBuilder.append(segUtf8)
 
-                    val cleanSeg = segUtf8.replace('\n', ' ').trim()
-                    if (cleanSeg.isNotBlank() && cleanSeg != "♪" && cleanSeg != "♫") {
-                        val splitWords = cleanSeg.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-                        if (splitWords.isNotEmpty()) {
-                            splitWords.forEachIndexed { idx, w ->
-                                words.add(
-                                    YouTubeTranscriptWord(
-                                        text = w,
-                                        startMs = wordStartMs + (idx * 150L),
-                                        durationMs = 150L,
-                                    ),
-                                )
+                    if (words != null) {
+                        val tOffsetMs = segObj["tOffsetMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                        val wordStartMs = startMs + tOffsetMs
+                        val cleanSeg = segUtf8.replace('\n', ' ').trim()
+                        if (cleanSeg.isNotBlank() && cleanSeg != "♪" && cleanSeg != "♫") {
+                            val splitWords = cleanSeg.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+                            if (splitWords.isNotEmpty()) {
+                                splitWords.forEach { w ->
+                                    words.add(
+                                        YouTubeTranscriptWord(
+                                            text = w,
+                                            startMs = wordStartMs,
+                                            durationMs = 0L,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -138,7 +155,7 @@ class YouTubeSubtitleLyricsProvider(
                     text = text,
                     startMs = startMs,
                     durationMs = durationMs,
-                    words = words.takeIf { it.isNotEmpty() },
+                    words = words?.takeIf { it.isNotEmpty() },
                 )
             }
         }.getOrNull()

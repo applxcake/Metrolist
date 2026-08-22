@@ -101,23 +101,27 @@ object MusicVideoLyricsRetimer {
         val wordIdx: Int,
         val audioStartMs: Long,
         val audioEndMs: Long,
+        val isLineStart: Boolean = false,
     )
 
     private data class SubtitleToken(
         val normalized: String,
         val videoStartMs: Long,
         val videoEndMs: Long,
+        val isCueStart: Boolean = false,
     )
 
     private data class MatchedPair(
         val audioStartMs: Long,
         val videoStartMs: Long,
+        val isAnchor: Boolean = false,
     )
 
     private fun tokenizeLyrics(lines: List<LyricsEntry>): List<LyricToken> {
         val tokens = mutableListOf<LyricToken>()
         lines.forEachIndexed { lineIdx, entry ->
             val words = entry.words
+            val lineStartTokenCount = tokens.size
             if (!words.isNullOrEmpty()) {
                 val mainWords = words.filter { !it.isBackground }
                 if (mainWords.isNotEmpty()) {
@@ -147,6 +151,7 @@ object MusicVideoLyricsRetimer {
                                         if (norm.isNotBlank()) {
                                             val sStart = if (subWords.size > 1) wordStartMs + subIdx * subWordStep else wordStartMs
                                             val sEnd = if (subWords.size > 1) sStart + subWordStep else wordEndMs
+                                            val isFirst = tokens.size == lineStartTokenCount
                                             tokens.add(
                                                 LyricToken(
                                                     normalized = norm,
@@ -154,6 +159,7 @@ object MusicVideoLyricsRetimer {
                                                     wordIdx = firstWordIdx,
                                                     audioStartMs = sStart,
                                                     audioEndMs = sEnd,
+                                                    isLineStart = isFirst,
                                                 ),
                                             )
                                         }
@@ -166,6 +172,7 @@ object MusicVideoLyricsRetimer {
                         mainWords.forEachIndexed { wordIdx, w ->
                             val norm = normalizeWord(w.text)
                             if (norm.isNotBlank()) {
+                                val isFirst = tokens.size == lineStartTokenCount
                                 tokens.add(
                                     LyricToken(
                                         normalized = norm,
@@ -173,6 +180,7 @@ object MusicVideoLyricsRetimer {
                                         wordIdx = wordIdx,
                                         audioStartMs = (w.startTime * 1000).toLong(),
                                         audioEndMs = (w.endTime * 1000).toLong(),
+                                        isLineStart = isFirst,
                                     ),
                                 )
                             }
@@ -199,6 +207,7 @@ object MusicVideoLyricsRetimer {
                                 wordIdx = -1,
                                 audioStartMs = wordStart,
                                 audioEndMs = wordStart + wordStep,
+                                isLineStart = wi == 0,
                             ),
                         )
                     }
@@ -214,7 +223,7 @@ object MusicVideoLyricsRetimer {
         cues.forEach { cue ->
             val cueWords = cue.words
             if (!cueWords.isNullOrEmpty()) {
-                cueWords.forEach { w ->
+                cueWords.forEachIndexed { wi, w ->
                     val cleanText = NOISE_TAG_REGEX.replace(w.text, "")
                     val norm = normalizeWord(cleanText)
                     if (norm.isNotBlank() && !isNoiseWord(norm)) {
@@ -224,6 +233,7 @@ object MusicVideoLyricsRetimer {
                                 normalized = norm,
                                 videoStartMs = w.startMs,
                                 videoEndMs = w.startMs + dur,
+                                isCueStart = wi == 0,
                             ),
                         )
                     }
@@ -247,6 +257,7 @@ object MusicVideoLyricsRetimer {
                                 normalized = norm,
                                 videoStartMs = wordStart,
                                 videoEndMs = (wordStart + wordStep).coerceAtMost(cueEnd),
+                                isCueStart = wi == 0,
                             ),
                         )
                     }
@@ -318,11 +329,14 @@ object MusicVideoLyricsRetimer {
         while (i > 0 && j > 0) {
             when (trace[i][j].toInt()) {
                 0 -> {
-                    if (wordsMatch(lyricTokens[i - 1].normalized, subtitleTokens[j - 1].normalized)) {
+                    val lTok = lyricTokens[i - 1]
+                    val sTok = subtitleTokens[j - 1]
+                    if (wordsMatch(lTok.normalized, sTok.normalized)) {
                         pairs.add(
                             MatchedPair(
-                                audioStartMs = lyricTokens[i - 1].audioStartMs,
-                                videoStartMs = subtitleTokens[j - 1].videoStartMs,
+                                audioStartMs = lTok.audioStartMs,
+                                videoStartMs = sTok.videoStartMs,
+                                isAnchor = lTok.isLineStart && sTok.isCueStart,
                             ),
                         )
                     }
@@ -404,10 +418,16 @@ object MusicVideoLyricsRetimer {
         }
 
         return consolidated.map { block ->
+            val anchorDeltas = block.pairs.filter { it.isAnchor }.map { it.videoStartMs - it.audioStartMs }
+            val blockOffset = if (anchorDeltas.size >= 2) {
+                median(anchorDeltas)
+            } else {
+                median(block.deltas)
+            }
             OffsetBlock(
                 audioStartMs = block.pairs.first().audioStartMs,
                 audioEndMs = block.pairs.last().audioStartMs,
-                offsetMs = median(block.deltas),
+                offsetMs = blockOffset,
                 matchCount = block.pairs.size,
             )
         }
