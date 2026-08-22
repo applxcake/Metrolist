@@ -97,10 +97,10 @@ class PlayHistoryRepository(
 
         val artistIds = BlockedContent.artistIds().toList()
         if (artistIds.isNotEmpty()) {
+            val artistPlaceholders = placeholders(artistIds.size)
             clauses +=
-                "NOT EXISTS (SELECT 1 FROM song_artist_map blocked_sam WHERE blocked_sam.songId = $songColumn AND blocked_sam.artistId IN (${placeholders(
-                    artistIds.size,
-                )}))"
+                "NOT EXISTS (SELECT 1 FROM song_artist_map blocked_sam " +
+                "WHERE blocked_sam.songId = $songColumn AND blocked_sam.artistId IN ($artistPlaceholders))"
             args.addAll(artistIds)
         }
 
