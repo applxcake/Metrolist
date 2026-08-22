@@ -5,7 +5,6 @@ on:
     branches: [ main ]
     paths:
       - gradle.properties
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,7 +33,6 @@ jobs:
         id: release
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
@@ -55,10 +53,6 @@ jobs:
 
           version="$(read_version < gradle.properties)"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-a[0-9]+$ ]]; then
-            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-              echo "Tester releases require appVersion=MAJOR.MINOR.PATCH-aN, found: $version" >&2
-              exit 1
-            fi
             {
               echo "should-release=false"
               echo "version=$version"
@@ -69,24 +63,16 @@ jobs:
           fi
 
           should_release=true
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-              echo "Unable to compare appVersion on the initial branch push" >&2
-              exit 1
-            fi
-            previous_version="$(git show "$BEFORE_SHA:gradle.properties" | read_version)"
-            if [[ "$previous_version" == "$version" ]]; then
-              should_release=false
-            fi
+          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo "Unable to compare appVersion on the initial branch push" >&2
+            exit 1
+          fi
+          previous_version="$(git show "$BEFORE_SHA:gradle.properties" | read_version)"
+          if [[ "$previous_version" == "$version" ]]; then
+            should_release=false
           fi
 
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            base_sha="$(git log -G '^appVersion=' --format='%H' -1 "$BEFORE_SHA" -- gradle.properties)"
-          else
-            current_version_commit="$(git log -G '^appVersion=' --format='%H' -1 "$GITHUB_SHA" -- gradle.properties)"
-            test -n "$current_version_commit" || { echo "No appVersion change exists in repository history" >&2; exit 1; }
-            base_sha="$(git log -G '^appVersion=' --format='%H' --skip=1 -1 "$current_version_commit" -- gradle.properties)"
-          fi
+          base_sha="$(git log -G '^appVersion=' --format='%H' -1 "$BEFORE_SHA" -- gradle.properties)"
           if [[ -z "$base_sha" ]]; then
             base_sha="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
           fi
