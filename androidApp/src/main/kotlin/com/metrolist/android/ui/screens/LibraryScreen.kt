@@ -97,7 +97,6 @@ import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
-import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -469,7 +468,7 @@ fun LibraryScreen(
                         onNavigateToAutoPlaylist?.invoke(it)
                     },
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
-                        val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else RoundedCornerShape(12.dp)
+                        val shape = RoundedCornerShape(12.dp)
                         Box(
                             Modifier
                                 .fillMaxWidth()
