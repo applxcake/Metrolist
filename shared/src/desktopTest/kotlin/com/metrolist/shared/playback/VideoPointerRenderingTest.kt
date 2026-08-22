@@ -1,7 +1,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
-import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGRA
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUV420P
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
 import org.bytedeco.ffmpeg.global.avutil.av_frame_free
@@ -43,7 +43,7 @@ class VideoPointerRenderingTest {
         val width = 64
         val height = 64
         val stride = width * 4
-        val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+        val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
 
         val bitmap = Bitmap()
         bitmap.allocPixels(info, stride)
@@ -71,7 +71,7 @@ class VideoPointerRenderingTest {
                 AV_PIX_FMT_YUV420P,
                 width,
                 height,
-                AV_PIX_FMT_RGBA,
+                AV_PIX_FMT_BGRA,
                 SWS_BILINEAR,
                 null,
                 null,
@@ -83,7 +83,7 @@ class VideoPointerRenderingTest {
         val dstFrame = av_frame_alloc()
         dstFrame.width(width)
         dstFrame.height(height)
-        dstFrame.format(AV_PIX_FMT_RGBA)
+        dstFrame.format(AV_PIX_FMT_BGRA)
         val dstBytePtr = BytePointer(DirectMemoryPointer(dstAddr, (stride * height).toLong()))
         dstFrame.data(0, dstBytePtr)
         dstFrame.linesize(0, stride)

@@ -199,7 +199,7 @@ class AudioPlayer(
                     }
                 }
             }.apply {
-                priority = Thread.MAX_PRIORITY
+                priority = Thread.NORM_PRIORITY + 2
                 name = "AudioDecoder-Thread"
                 start()
             }
@@ -240,7 +240,7 @@ class AudioPlayer(
                     }
                 }
             }.apply {
-                priority = Thread.MAX_PRIORITY
+                priority = Thread.NORM_PRIORITY + 2
                 name = "AudioRenderer-Thread"
                 start()
             }
