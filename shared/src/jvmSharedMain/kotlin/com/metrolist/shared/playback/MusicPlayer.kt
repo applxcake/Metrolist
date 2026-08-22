@@ -558,6 +558,18 @@ actual class MusicPlayer actual constructor() {
         queue.skipTo(index)?.let(::requestQueuePlayback)
     }
 
+    actual fun toggleShuffle(): Boolean {
+        queue.toggleShuffle()
+        return queue.isShuffled
+    }
+
+    actual fun restoreShuffleMode(enabled: Boolean) {
+        queue.restoreShuffleMode(enabled)
+    }
+
+    actual val isShuffleEnabled: Boolean
+        get() = queue.isShuffled
+
     private fun requestQueuePlayback(song: SongItem) {
         val request =
             QueuePlaybackRequest(

@@ -244,6 +244,10 @@ class MusicQueue {
             }
     }
 
+    fun restoreShuffleMode(enabled: Boolean) {
+        isShuffled = enabled && _items.value.isNotEmpty()
+    }
+
     fun toggleShuffle() {
         isShuffled = !isShuffled
         if (isShuffled) {

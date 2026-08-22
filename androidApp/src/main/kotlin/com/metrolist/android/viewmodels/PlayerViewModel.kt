@@ -28,6 +28,7 @@ import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.AgentInfo
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
@@ -917,7 +918,7 @@ class PlayerViewModel(
             var positionMap = _uiState.value.mvPositionMap
             var mvId = _uiState.value.mvVideoId
             if (positionMap == null && mvId == null && !currentSong.isVideoSong) {
-                val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong) }.getOrNull()
+                val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong.toSongItem()) }.getOrNull()
                 if (resolved is MusicVideoResult.Found) {
                     positionMap = resolved.positionMap
                     mvId = resolved.videoId
@@ -948,7 +949,7 @@ class PlayerViewModel(
                         title = currentSong.title,
                         artist = currentSong.artists.joinToString { it.name },
                         duration = (currentSong.duration ?: 0) * 1000L,
-                        album = currentSong.album?.name,
+                        album = currentSong.album,
                     )
                 }.onFailure {
                     Timber.w(it, "[LyricsRetimer] Android: getRetimedMvLyrics failed")
@@ -1193,6 +1194,19 @@ class PlayerViewModel(
         val isOfficialMusicVideo: Boolean
             get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
     }
+
+    private fun SongUiModel.toSongItem(): SongItem =
+        SongItem(
+            id = id,
+            title = title,
+            thumbnail = thumbnail,
+            artists = artists,
+            album = album?.let { AlbumTiny(id = albumId, name = it) },
+            duration = duration?.div(1000L),
+            isExplicit = isExplicit,
+            isUploaded = isUploaded,
+            musicVideoType = musicVideoType,
+        )
 
     data class LyricLineUiModel(
         val timeMs: Long,

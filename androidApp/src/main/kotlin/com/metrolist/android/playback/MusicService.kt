@@ -748,7 +748,7 @@ class MusicService :
                 queueSongs = queue,
                 playbackState = if (player.isPlaying.value) 3 else 1,
                 repeatMode = 0,
-                shuffleModeEnabled = false,
+                shuffleModeEnabled = player.isShuffleEnabled,
                 volume = 1.0f,
                 queueTitle = _queueTitle.value,
                 radioQueueSeedSongId = recommendationSeedSongId,
@@ -807,6 +807,7 @@ class MusicService :
                         startIndex = state.currentMediaItemIndex,
                         startPlaying = false,
                     )
+                    player.restoreShuffleMode(state.shuffleModeEnabled)
                     player.seekTo(state.currentPosition)
                 }
             } catch (e: Exception) {

@@ -141,6 +141,7 @@ class PlayerConnection(
 
     private fun observeService(service: MusicService) {
         val player = service.player
+        _shuffleModeEnabled.value = player.isShuffleEnabled
         scope.launch {
             player.currentSong.collect { _currentSong.value = it }
         }
@@ -281,7 +282,13 @@ class PlayerConnection(
     }
 
     fun toggleShuffle() {
-        _shuffleModeEnabled.value = !_shuffleModeEnabled.value
+        val service = musicService
+        _shuffleModeEnabled.value =
+            if (service != null) {
+                service.player.toggleShuffle()
+            } else {
+                !_shuffleModeEnabled.value
+            }
     }
 
     fun startSleepTimer(
