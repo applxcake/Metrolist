@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
@@ -26,7 +27,7 @@ object MusicVideoLyricsRetimer {
 
     fun retimeLyricsWithPositionMap(
         lyrics: MlxDocument,
-        positionMap: com.metrolist.shared.api.musicvideo.CounterpartPositionMap,
+        positionMap: CounterpartPositionMap,
     ): MlxDocument {
         if (positionMap.segments.isEmpty()) {
             println("[LyricsRetimer] CounterpartPositionMap has 0 segments, returning original lyrics")
@@ -119,18 +120,63 @@ object MusicVideoLyricsRetimer {
             val words = entry.words
             if (!words.isNullOrEmpty()) {
                 val mainWords = words.filter { !it.isBackground }
-                mainWords.forEachIndexed { wordIdx, w ->
-                    val norm = normalizeWord(w.text)
-                    if (norm.isNotBlank()) {
-                        tokens.add(
-                            LyricToken(
-                                normalized = norm,
-                                lineIdx = lineIdx,
-                                wordIdx = wordIdx,
-                                audioStartMs = (w.startTime * 1000).toLong(),
-                                audioEndMs = (w.endTime * 1000).toLong(),
-                            ),
-                        )
+                if (mainWords.isNotEmpty()) {
+                    val hasAnyTrailingSpace = mainWords.any { it.hasTrailingSpace || it.text.endsWith(' ') }
+                    if (hasAnyTrailingSpace) {
+                        var currentWord = StringBuilder()
+                        var wordStartMs = 0L
+                        var wordEndMs = 0L
+                        var firstWordIdx = 0
+
+                        mainWords.forEachIndexed { wordIdx, w ->
+                            if (currentWord.isEmpty()) {
+                                wordStartMs = (w.startTime * 1000).toLong()
+                                firstWordIdx = wordIdx
+                            }
+                            currentWord.append(w.text)
+                            wordEndMs = (w.endTime * 1000).toLong()
+
+                            val isEndOfWord = w.hasTrailingSpace || w.text.endsWith(' ') || wordIdx == mainWords.lastIndex
+                            if (isEndOfWord) {
+                                val cleanWord = currentWord.toString().trim()
+                                if (cleanWord.isNotEmpty()) {
+                                    val subWords = cleanWord.split(WHITESPACE_REGEX)
+                                    val subWordStep = if (subWords.size > 1) (wordEndMs - wordStartMs) / subWords.size else 0L
+                                    subWords.forEachIndexed { subIdx, subWord ->
+                                        val norm = normalizeWord(subWord)
+                                        if (norm.isNotBlank()) {
+                                            val sStart = if (subWords.size > 1) wordStartMs + subIdx * subWordStep else wordStartMs
+                                            val sEnd = if (subWords.size > 1) sStart + subWordStep else wordEndMs
+                                            tokens.add(
+                                                LyricToken(
+                                                    normalized = norm,
+                                                    lineIdx = lineIdx,
+                                                    wordIdx = firstWordIdx,
+                                                    audioStartMs = sStart,
+                                                    audioEndMs = sEnd,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                                currentWord.clear()
+                            }
+                        }
+                    } else {
+                        mainWords.forEachIndexed { wordIdx, w ->
+                            val norm = normalizeWord(w.text)
+                            if (norm.isNotBlank()) {
+                                tokens.add(
+                                    LyricToken(
+                                        normalized = norm,
+                                        lineIdx = lineIdx,
+                                        wordIdx = wordIdx,
+                                        audioStartMs = (w.startTime * 1000).toLong(),
+                                        audioEndMs = (w.endTime * 1000).toLong(),
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             } else if (entry.time > 0L && entry.text.isNotBlank()) {
