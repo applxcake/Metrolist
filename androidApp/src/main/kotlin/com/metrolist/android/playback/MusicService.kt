@@ -1461,6 +1461,13 @@ class MusicService :
         PlaybackSnackbarEvents.emit(getString(R.string.playback_error_message, reason))
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (Settings.shared.stopMusicOnTaskClear) {
+            pauseAllPlayersAndStopSelf()
+        }
+    }
+
     override fun onDestroy() {
         isRunning = false
         if (Settings.shared.enableDiscordIntegration) {
