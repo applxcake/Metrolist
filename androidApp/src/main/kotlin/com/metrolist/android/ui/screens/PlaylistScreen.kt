@@ -347,7 +347,7 @@ fun PlaylistScreen(
                         playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title)
                     }
                 },
-                onTrackMenuClick = { selectedSongForMenu = it },
+                onTrackMenuClick = { if (!reorderMode) selectedSongForMenu = it },
                 onBackClick = onBackClick.takeIf { isWideLayout },
                 listState = listState,
                 contentPadding =
@@ -358,6 +358,7 @@ fun PlaylistScreen(
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
                 suggestions = suggestions,
+                reorderMode = reorderMode,
                 onArtistClick = onArtistClick,
                 onReorder = viewModel::moveSong,
                 onReorderDragStarted = {

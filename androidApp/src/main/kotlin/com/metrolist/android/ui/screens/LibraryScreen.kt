@@ -176,9 +176,9 @@ fun LibraryScreen(
         with(LocalDensity.current) {
             (topAppBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
         }
-    // The shared TopAppBar is part of the parent Scaffold. Follow its collapse offset
-    // so the library content does not retain a fixed empty bar-sized gap.
-    val topPadding = (statusBarPadding + 56.dp + topBarOffset).coerceAtLeast(statusBarPadding)
+    // The shared TopAppBar is part of the parent Scaffold. Reserve its full 64.dp
+    // height before the filters, then follow its collapse offset while scrolling.
+    val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
     val likedTitle = stringResource(R.string.liked)
     val favoriteSongsSubtitle = stringResource(R.string.library_favorite_songs)
     val downloadedTitle = stringResource(R.string.filter_downloaded)
