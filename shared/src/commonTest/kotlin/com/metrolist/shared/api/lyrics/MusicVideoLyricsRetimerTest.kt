@@ -12,9 +12,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MusicVideoLyricsRetimerTest {
-
-    private fun cue(text: String, startMs: Long, durationMs: Long = 2000L) =
-        YouTubeTranscriptCue(text = text, startMs = startMs, durationMs = durationMs)
+    private fun cue(
+        text: String,
+        startMs: Long,
+        durationMs: Long = 2000L,
+    ) = YouTubeTranscriptCue(text = text, startMs = startMs, durationMs = durationMs)
 
     private fun lineEntry(
         time: Long,
@@ -23,45 +25,53 @@ class MusicVideoLyricsRetimerTest {
         words: List<WordTimestamp>? = null,
     ) = LyricsEntry(time = time, text = text, endTime = endTime, words = words)
 
-    private fun word(text: String, startSec: Double, endSec: Double) =
-        WordTimestamp(text = text, startTime = startSec, endTime = endSec, hasTrailingSpace = true)
+    private fun word(
+        text: String,
+        startSec: Double,
+        endSec: Double,
+    ) = WordTimestamp(text = text, startTime = startSec, endTime = endSec, hasTrailingSpace = true)
 
-    private fun doc(vararg lines: LyricsEntry) = MlxDocument(
-        meta = MlxMeta(),
-        song = MlxSong(),
-        agents = emptyMap(),
-        lines = lines.toList(),
-    )
+    private fun doc(vararg lines: LyricsEntry) =
+        MlxDocument(
+            meta = MlxMeta(),
+            song = MlxSong(),
+            agents = emptyMap(),
+            lines = lines.toList(),
+        )
 
     @Test
     fun retimeLyrics_wordSyncedAsr_preservesTimestampsAndDeduplicates() {
-        val lyrics = doc(
-            lineEntry(
-                time = 2000L,
-                text = "never gonna give you up",
-                endTime = 6000L,
-                words = listOf(
-                    word("never", 2.0, 2.4),
-                    word("gonna", 2.4, 2.9),
-                    word("give", 2.9, 3.3),
-                    word("you", 3.3, 3.7),
-                    word("up", 3.7, 4.2),
+        val lyrics =
+            doc(
+                lineEntry(
+                    time = 2000L,
+                    text = "never gonna give you up",
+                    endTime = 6000L,
+                    words =
+                        listOf(
+                            word("never", 2.0, 2.4),
+                            word("gonna", 2.4, 2.9),
+                            word("give", 2.9, 3.3),
+                            word("you", 3.3, 3.7),
+                            word("up", 3.7, 4.2),
+                        ),
                 ),
-            ),
-        )
+            )
 
-        val asrCue = YouTubeTranscriptCue(
-            text = "Never gonna give you up",
-            startMs = 12000L,
-            durationMs = 4000L,
-            words = listOf(
-                YouTubeTranscriptWord("Never", 12000L),
-                YouTubeTranscriptWord("gonna", 12400L),
-                YouTubeTranscriptWord("give", 12900L),
-                YouTubeTranscriptWord("you", 13300L),
-                YouTubeTranscriptWord("up", 13700L),
-            ),
-        )
+        val asrCue =
+            YouTubeTranscriptCue(
+                text = "Never gonna give you up",
+                startMs = 12000L,
+                durationMs = 4000L,
+                words =
+                    listOf(
+                        YouTubeTranscriptWord("Never", 12000L),
+                        YouTubeTranscriptWord("gonna", 12400L),
+                        YouTubeTranscriptWord("give", 12900L),
+                        YouTubeTranscriptWord("you", 13300L),
+                        YouTubeTranscriptWord("up", 13700L),
+                    ),
+            )
 
         val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, listOf(asrCue))
         assertNotNull(result)
@@ -78,19 +88,21 @@ class MusicVideoLyricsRetimerTest {
 
     @Test
     fun retimeLyrics_twoBlocksDetectedForGap() {
-        val lyrics = doc(
-            lineEntry(1000L, "verse one", endTime = 5000L),
-            lineEntry(6000L, "still verse", endTime = 10000L),
-            lineEntry(30000L, "chorus now", endTime = 34000L),
-            lineEntry(35000L, "outro line", endTime = 38000L),
-        )
+        val lyrics =
+            doc(
+                lineEntry(1000L, "verse one", endTime = 5000L),
+                lineEntry(6000L, "still verse", endTime = 10000L),
+                lineEntry(30000L, "chorus now", endTime = 34000L),
+                lineEntry(35000L, "outro line", endTime = 38000L),
+            )
 
-        val cues = listOf(
-            cue("verse one", 11_000L, 4000L),
-            cue("still verse", 16_000L, 4000L),
-            cue("chorus now", 58_000L, 4000L),
-            cue("outro line", 63_000L, 4000L),
-        )
+        val cues =
+            listOf(
+                cue("verse one", 11_000L, 4000L),
+                cue("still verse", 16_000L, 4000L),
+                cue("chorus now", 58_000L, 4000L),
+                cue("outro line", 63_000L, 4000L),
+            )
 
         val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
         assertNotNull(result)
@@ -104,41 +116,46 @@ class MusicVideoLyricsRetimerTest {
 
     @Test
     fun retimeLyricsWithPositionMap_appliesExactSegmentMapping() {
-        val lyrics = doc(
-            lineEntry(
-                time = 5000L,
-                text = "first line",
-                endTime = 8000L,
-                words = listOf(
-                    word("first", 5.0, 6.0),
-                    word("line", 6.5, 8.0),
+        val lyrics =
+            doc(
+                lineEntry(
+                    time = 5000L,
+                    text = "first line",
+                    endTime = 8000L,
+                    words =
+                        listOf(
+                            word("first", 5.0, 6.0),
+                            word("line", 6.5, 8.0),
+                        ),
                 ),
-            ),
-            lineEntry(
-                time = 20000L,
-                text = "second line",
-                endTime = 23000L,
-                words = listOf(
-                    word("second", 20.0, 21.0),
-                    word("line", 21.5, 23.0),
+                lineEntry(
+                    time = 20000L,
+                    text = "second line",
+                    endTime = 23000L,
+                    words =
+                        listOf(
+                            word("second", 20.0, 21.0),
+                            word("line", 21.5, 23.0),
+                        ),
                 ),
-            ),
-        )
+            )
 
-        val posMap = com.metrolist.shared.api.musicvideo.CounterpartPositionMap(
-            segments = listOf(
-                com.metrolist.shared.api.musicvideo.CounterpartSegment(
-                    sourceStartMs = 0L,
-                    targetStartMs = 15000L,
-                    durationMs = 10000L,
-                ),
-                com.metrolist.shared.api.musicvideo.CounterpartSegment(
-                    sourceStartMs = 10000L,
-                    targetStartMs = 30000L,
-                    durationMs = 20000L,
-                ),
-            ),
-        )
+        val posMap =
+            com.metrolist.shared.api.musicvideo.CounterpartPositionMap(
+                segments =
+                    listOf(
+                        com.metrolist.shared.api.musicvideo.CounterpartSegment(
+                            sourceStartMs = 0L,
+                            targetStartMs = 15000L,
+                            durationMs = 10000L,
+                        ),
+                        com.metrolist.shared.api.musicvideo.CounterpartSegment(
+                            sourceStartMs = 10000L,
+                            targetStartMs = 30000L,
+                            durationMs = 20000L,
+                        ),
+                    ),
+            )
 
         val retimed = MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(lyrics, posMap)
         val lines = retimed.lines
@@ -156,34 +173,38 @@ class MusicVideoLyricsRetimerTest {
 
     @Test
     fun retimeLyrics_multiActiveConcurrentLinesRemainInSync() {
-        val lyrics = doc(
-            lineEntry(
-                time = 10000L,
-                text = "lead singer sings the chorus",
-                endTime = 16000L,
-                words = listOf(
-                    word("lead", 10.0, 11.0),
-                    word("singer", 11.2, 12.5),
-                    word("sings", 12.8, 13.8),
-                    word("the", 14.0, 14.5),
-                    word("chorus", 14.8, 16.0),
+        val lyrics =
+            doc(
+                lineEntry(
+                    time = 10000L,
+                    text = "lead singer sings the chorus",
+                    endTime = 16000L,
+                    words =
+                        listOf(
+                            word("lead", 10.0, 11.0),
+                            word("singer", 11.2, 12.5),
+                            word("sings", 12.8, 13.8),
+                            word("the", 14.0, 14.5),
+                            word("chorus", 14.8, 16.0),
+                        ),
                 ),
-            ),
-            lineEntry(
-                time = 11000L,
-                text = "(backing harmony chorus)",
-                endTime = 15000L,
-                words = listOf(
-                    word("backing", 11.0, 12.0),
-                    word("harmony", 12.2, 13.5),
-                    word("chorus", 13.8, 15.0),
+                lineEntry(
+                    time = 11000L,
+                    text = "(backing harmony chorus)",
+                    endTime = 15000L,
+                    words =
+                        listOf(
+                            word("backing", 11.0, 12.0),
+                            word("harmony", 12.2, 13.5),
+                            word("chorus", 13.8, 15.0),
+                        ),
                 ),
-            ),
-        )
+            )
 
-        val cues = listOf(
-            cue("[Music]\nlead singer sings the chorus", 16000L, 6000L),
-        )
+        val cues =
+            listOf(
+                cue("[Music]\nlead singer sings the chorus", 16000L, 6000L),
+            )
 
         val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
         assertNotNull(result)
@@ -199,4 +220,3 @@ class MusicVideoLyricsRetimerTest {
         assertEquals(17.0, lines[1].words?.get(0)?.startTime ?: 0.0, 0.01)
     }
 }
-
