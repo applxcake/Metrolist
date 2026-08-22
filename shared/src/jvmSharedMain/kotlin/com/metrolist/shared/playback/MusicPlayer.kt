@@ -701,6 +701,7 @@ actual class MusicPlayer actual constructor() {
     fun swapToNext(
         token: PlaybackPreloadToken,
         resource: PlaybackResource? = null,
+        beforeResume: () -> Unit = {},
     ): Boolean {
         var stoppedPlayback: Pair<Long, Long>? = null
         var previousPlayer: AudioPlayer? = null
@@ -741,6 +742,7 @@ actual class MusicPlayer actual constructor() {
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
         promotedPlayer?.setVolume(currentVolume)
+        beforeResume()
         if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
     }
@@ -750,12 +752,12 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ): Boolean {
         val nextSong = queue.peekNext()?.takeIf { it.id == token.videoId } ?: return false
-        if (!swapToNext(token, resource)) return false
-        queue.next()
-        _currentSong.value = nextSong
-        _loadError.value = null
-        _loadFailure.value = null
-        return true
+        return swapToNext(token, resource) {
+            queue.next()
+            _currentSong.value = nextSong
+            _loadError.value = null
+            _loadFailure.value = null
+        }
     }
 
     fun cancelNext() {

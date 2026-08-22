@@ -306,7 +306,7 @@ class MusicService :
                 .build()
 
         serviceScope.launch {
-            combine(player.currentSong, snapshotFlow { SongLikeState.likedSongs }) { song, _ ->
+            combine(player.currentSong, SongLikeState.likedSongsFlow) { song, _ ->
                 song?.id
             }.distinctUntilChanged().collect {
                 mediaSession?.setMediaButtonPreferences(ImmutableList.of(createLikeButton()))

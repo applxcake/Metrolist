@@ -18,7 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -28,10 +31,12 @@ object SongLikeState {
     private const val TAG = "SongLikeState"
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
+    private val _likedSongsFlow = MutableStateFlow(loadLikedSongs())
     private val remoteSyncMutex = Mutex()
     val newLikes = _newLikes.asSharedFlow()
+    val likedSongsFlow: StateFlow<List<SongItem>> = _likedSongsFlow.asStateFlow()
 
-    var likedSongs by mutableStateOf(loadLikedSongs())
+    var likedSongs by mutableStateOf(_likedSongsFlow.value)
         private set
 
     var dislikedSongIds by mutableStateOf(loadDislikedSongIds())
@@ -48,13 +53,19 @@ object SongLikeState {
 
     private fun saveLikedSongs() {
         try {
-            val jsonString = Json.encodeToString(likedSongs)
+            val songs = _likedSongsFlow.value
+            val jsonString = Json.encodeToString(songs)
             Settings.shared.likedSongsJson = jsonString
 
             // Also sync likedSongIds for compatibility with other components
-            Settings.shared.likedSongIds = likedSongs.joinToString(",") { it.id }
+            Settings.shared.likedSongIds = songs.joinToString(",") { it.id }
         } catch (_: Exception) {
         }
+    }
+
+    private fun updateLikedSongs(songs: List<SongItem>) {
+        _likedSongsFlow.value = songs
+        likedSongs = songs
     }
 
     private fun loadDislikedSongIds(): Set<String> =
@@ -68,12 +79,12 @@ object SongLikeState {
         Settings.shared.dislikedSongIds = dislikedSongIds.joinToString(",")
     }
 
-    fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
+    fun isLiked(songId: String): Boolean = _likedSongsFlow.value.any { it.id == songId }
 
     fun isDisliked(songId: String): Boolean = songId.isNotBlank() && songId in dislikedSongIds
 
     fun replaceLikesFromRemote(songs: List<SongItem>) {
-        likedSongs = songs.distinctBy { it.id }
+        updateLikedSongs(songs.distinctBy { it.id })
         saveLikedSongs()
     }
 
@@ -106,7 +117,7 @@ object SongLikeState {
     }
 
     fun toggleLike(song: SongItem): Boolean {
-        val currentList = likedSongs.toMutableList()
+        val currentList = _likedSongsFlow.value.toMutableList()
         val index = currentList.indexOfFirst { it.id == song.id }
         val liked = index == -1
 
@@ -117,7 +128,7 @@ object SongLikeState {
             currentList.removeAt(index)
         }
 
-        likedSongs = currentList
+        updateLikedSongs(currentList)
         saveLikedSongs()
         syncLike(song.id, liked)
         if (liked) _newLikes.tryEmit(song)
@@ -126,9 +137,9 @@ object SongLikeState {
 
     fun addLike(song: SongItem): Boolean {
         if (!isLiked(song.id)) {
-            val currentList = likedSongs.toMutableList()
+            val currentList = _likedSongsFlow.value.toMutableList()
             currentList.add(0, song)
-            likedSongs = currentList
+            updateLikedSongs(currentList)
             removeDislike(song.id, sync = false)
             saveLikedSongs()
             syncLike(song.id, liked = true)
@@ -139,10 +150,10 @@ object SongLikeState {
     }
 
     fun removeLike(songId: String): Boolean {
-        val currentList = likedSongs.toMutableList()
+        val currentList = _likedSongsFlow.value.toMutableList()
         val removed = currentList.removeAll { it.id == songId }
         if (removed) {
-            likedSongs = currentList
+            updateLikedSongs(currentList)
             saveLikedSongs()
             syncLike(songId, liked = false)
         }
@@ -153,7 +164,7 @@ object SongLikeState {
         if (song.id.isBlank()) return false
         if (isDisliked(song.id)) return false
 
-        likedSongs = likedSongs.filterNot { it.id == song.id }
+        updateLikedSongs(_likedSongsFlow.value.filterNot { it.id == song.id })
         saveLikedSongs()
 
         dislikedSongIds = dislikedSongIds + song.id
