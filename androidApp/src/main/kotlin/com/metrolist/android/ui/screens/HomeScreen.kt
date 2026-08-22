@@ -138,6 +138,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
@@ -174,6 +176,7 @@ fun HomeScreen(
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
+    scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
@@ -187,6 +190,11 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
+
+    LaunchedEffect(scrollToTopEvents) {
+        scrollToTopEvents.collect { listState.scrollToItem(0) }
+    }
+
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
     var detailsSong by remember { mutableStateOf<SongItem?>(null) }
     var exportItem by remember { mutableStateOf<YTItem?>(null) }

@@ -155,6 +155,7 @@ fun BottomBar(
     navigationBarHeight: Dp,
     navigationBarContentHeight: Dp,
     onSearchLongClick: () -> Unit,
+    onScrollToTop: (Screen) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val items = visibleNavigationItems()
@@ -230,7 +231,11 @@ fun BottomBar(
         }
         Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen)
         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+        val shouldScrollToTop =
+            navigationState.topLevelRoute == screen &&
+                (screen == Screen.Home || screen == Screen.Library)
         navigator.navigate(screen)
+        if (shouldScrollToTop) onScrollToTop(screen)
     }
 
     fun searchLongPressModifier(screen: Screen): Modifier =
@@ -299,6 +304,7 @@ fun SideNavigationRail(
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     onSearchLongClick: () -> Unit,
+    onScrollToTop: (Screen) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val items = visibleNavigationItems()
@@ -390,7 +396,11 @@ fun SideNavigationRail(
                     }
                     Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen)
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    val shouldScrollToTop =
+                        navigationState.topLevelRoute == screen &&
+                            (screen == Screen.Home || screen == Screen.Library)
                     navigator.navigate(screen)
+                    if (shouldScrollToTop) onScrollToTop(screen)
                 },
                 icon = { ItemIcon(screen, isSelected) },
                 label = {

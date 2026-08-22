@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
@@ -136,6 +137,7 @@ fun LibraryContent(
     sharedTransitionScope: SharedTransitionScope? = null,
     bottomPadding: Dp = 0.dp,
     extraBottomPadding: Dp = 96.dp,
+    scrollState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
     val visibleItems =
@@ -159,6 +161,7 @@ fun LibraryContent(
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (compactGrid) 120.dp else 168.dp),
+            state = scrollState,
             modifier = Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(

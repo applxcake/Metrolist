@@ -215,8 +215,11 @@ import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -328,6 +331,30 @@ fun MetrolistApp(
             )
 
         val navigator = remember { Navigator(navigationState) }
+        val homeScrollToTopEvents =
+            remember {
+                MutableSharedFlow<Unit>(
+                    replay = 1,
+                    extraBufferCapacity = 1,
+                    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+                )
+            }
+        val libraryScrollToTopEvents =
+            remember {
+                MutableSharedFlow<Unit>(
+                    replay = 1,
+                    extraBufferCapacity = 1,
+                    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+                )
+            }
+
+        fun requestScrollToTop(screen: Screen) {
+            when (screen) {
+                Screen.Home -> homeScrollToTopEvents.tryEmit(Unit)
+                Screen.Library -> libraryScrollToTopEvents.tryEmit(Unit)
+                else -> Unit
+            }
+        }
         if (YouTubeSessionState.showExpiredSessionNotice) {
             AlertDialog(
                 onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
@@ -921,6 +948,8 @@ fun MetrolistApp(
                                                         pendingSearchQuery,
                                                         libraryViewModel,
                                                         topAppBarScrollBehavior,
+                                                        homeScrollToTopEvents,
+                                                        libraryScrollToTopEvents,
                                                     ),
                                                 ),
                                             onBack = {
@@ -1036,6 +1065,7 @@ fun MetrolistApp(
                                                     FocusRequester.Default
                                                 },
                                             onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                            onScrollToTop = ::requestScrollToTop,
                                             modifier = Modifier.align(Alignment.CenterStart),
                                         )
                                     }
@@ -1133,6 +1163,7 @@ fun MetrolistApp(
                             navigationBarHeight = navigationBarHeight,
                             navigationBarContentHeight = navigationBarContentHeight,
                             onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                            onScrollToTop = ::requestScrollToTop,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
@@ -1447,6 +1478,8 @@ fun getEntryProvider(
     pendingSearchQuery: String?,
     libraryViewModel: LibraryViewModel,
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
+    homeScrollToTopEvents: SharedFlow<Unit>,
+    libraryScrollToTopEvents: SharedFlow<Unit>,
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -1461,6 +1494,7 @@ fun getEntryProvider(
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
                 onNavigateToHomeSection = { key, title -> navigator.navigate(Screen.HomeSection(key, title)) },
+                scrollToTopEvents = homeScrollToTopEvents,
             )
         }
 
@@ -1505,6 +1539,7 @@ fun getEntryProvider(
             LibraryScreen(
                 viewModel = libraryViewModel,
                 topAppBarScrollBehavior = topAppBarScrollBehavior,
+                scrollToTopEvents = libraryScrollToTopEvents,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },

@@ -20,6 +20,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,6 +99,8 @@ import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.viewmodels.toSongItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -116,6 +119,7 @@ fun LibraryScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
     topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
+    scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -123,7 +127,12 @@ fun LibraryScreen(
     val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
+    val libraryGridState = rememberLazyGridState()
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(scrollToTopEvents) {
+        scrollToTopEvents.collect { libraryGridState.scrollToItem(0) }
+    }
     var selectedFilter by
         remember {
             mutableStateOf(
@@ -485,6 +494,7 @@ fun LibraryScreen(
                     sharedTransitionScope = this,
                     bottomPadding = bottomInset,
                     extraBottomPadding = 0.dp,
+                    scrollState = libraryGridState,
                 )
             }
         }
