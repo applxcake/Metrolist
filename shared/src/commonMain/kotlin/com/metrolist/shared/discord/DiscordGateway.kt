@@ -87,7 +87,6 @@ class DiscordGateway(
 
     suspend fun connect() {
         val url = gatewayUrl
-        Logger.i(TAG, "Connecting to gateway: $url")
 
         val connectedDeferred = CompletableDeferred<Unit>()
 
@@ -108,6 +107,8 @@ class DiscordGateway(
                                 handleFrame(frame.readText())
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Throwable) {
                         Logger.e(TAG, "WebSocket incoming loop error", e)
                     } finally {
@@ -116,6 +117,8 @@ class DiscordGateway(
                         handleClose(reason?.code?.toInt() ?: 1000, reason?.message ?: "unknown", remote = true)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Logger.e(TAG, "WebSocket connection failed", e)
                 if (!connectedDeferred.isCompleted) {
@@ -153,7 +156,6 @@ class DiscordGateway(
     fun send(frameJson: String) {
         val s = session
         if (s == null || !isOpen) {
-            Logger.w(TAG, "send ignored: WebSocket not open")
             return
         }
         externalScope.launch {
@@ -181,7 +183,6 @@ class DiscordGateway(
                 put("compress", false)
             }
         send(wrapOp(OP_IDENTIFY, d))
-        Logger.i(TAG, "IDENTIFY sent (token length=${token.length})")
     }
 
     fun presenceUpdate(presenceJson: String) {
@@ -200,7 +201,6 @@ class DiscordGateway(
                 put("seq", seq)
             }
         send(wrapOp(OP_RESUME, d))
-        Logger.i(TAG, "RESUME sent (seq=$seq)")
     }
 
     fun heartbeat(seq: Int) {
@@ -248,12 +248,10 @@ class DiscordGateway(
                         _sessionId = (data["session_id"] as? JsonPrimitive)?.content
                         val resumeUrl = (data["resume_gateway_url"] as? JsonPrimitive)?.contentOrNull
                         if (resumeUrl != null) gatewayUrl = resumeUrl
-                        Logger.i(TAG, "READY received session_id=$_sessionId")
                         _events.emit(GatewayEvent.Ready(_sessionId ?: "", resumeUrl))
                     }
 
                     "RESUMED" -> {
-                        Logger.i(TAG, "RESUMED received")
                         _events.emit(GatewayEvent.Resumed(_sessionId.orEmpty()))
                     }
 
@@ -297,7 +295,6 @@ class DiscordGateway(
         heartbeatJob = null
         session = null
 
-        Logger.w(TAG, "handleClose code=$code reason=$reason remote=$remote")
         _events.emit(GatewayEvent.Disconnected(code, reason, remote))
 
         if (code == 1000 && remote) {
@@ -324,7 +321,6 @@ class DiscordGateway(
                 }
                 reconnectAttempts++
                 val delay = if (code == 429) 60000L else reconnectDelayMs(reconnectAttempts)
-                Logger.i(TAG, "Reconnecting in ${delay}ms (attempt $reconnectAttempts)")
                 delay(delay.milliseconds)
                 performReconnect(action)
             }

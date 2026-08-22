@@ -307,17 +307,13 @@ private fun WebViewContent(
                     val googleCookies = webViewState.cookieManager.getCookies("https://accounts.google.com")
                     val rootGoogleCookies = webViewState.cookieManager.getCookies("https://google.com")
                     buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies + googleCookies + rootGoogleCookies)
-                } catch (e: Exception) {
-                    println("[Login] Cookie manager API failed (${e::class.simpleName}: ${e.message})")
+                } catch (_: Exception) {
                     emptyList()
                 }
 
             val nativeCookies =
                 if (!hasAuthCookie(buildCookieString(urlCookies))) {
-                    println("[Login] No auth cookies from URL sources (${urlCookies.size} cookies). Trying native...")
-                    val native = readNativeCookiePairs(webViewState.cookieManager)
-                    println("[Login] Native cookie extraction returned ${native.size} cookies: ${native.map { it.first }}")
-                    native
+                    readNativeCookiePairs(webViewState.cookieManager)
                 } else {
                     emptyList()
                 }
@@ -401,7 +397,6 @@ private fun WebViewContent(
     }
 
     LaunchedEffect(webViewState, navigator, completionAttempt) {
-        println("[Login] LaunchedEffect started. loginStage=$loginStage, completionAttempt=$completionAttempt")
         snapshotFlow { webViewState.loadingState }
             .filterIsInstance<LoadingState.Finished>()
             .collect {

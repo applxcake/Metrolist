@@ -1,7 +1,5 @@
 package com.metrolist.shared.discord
 
-import com.metrolist.shared.utils.Logger
-
 sealed interface ReconnectAction {
     data class Resume(
         val sessionId: String,
@@ -16,8 +14,6 @@ sealed interface ReconnectAction {
 }
 
 object DiscordReconnectStrategy {
-    private const val TAG = "DiscordSvc"
-
     fun decide(
         closeCode: Int,
         hadSession: Boolean,
@@ -50,7 +46,6 @@ object DiscordReconnectStrategy {
                     ReconnectAction.ReIdentify
                 }
             }
-        Logger.d(TAG, "decide: closeCode=$closeCode, hadSession=$hadSession, seq=$seq -> ${action::class.simpleName}")
         return action
     }
 }

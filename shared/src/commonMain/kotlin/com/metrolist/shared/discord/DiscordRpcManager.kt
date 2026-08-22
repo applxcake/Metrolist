@@ -376,10 +376,8 @@ object DiscordRpcManager {
     }
 
     private fun handleGatewayEvent(event: GatewayEvent) {
-        Logger.d(TAG, "handleGatewayEvent: ${event::class.simpleName}")
         when (event) {
             is GatewayEvent.Ready -> {
-                Logger.i(TAG, "Gateway READY")
                 _ready = true
                 _authorized = true
                 _connectionStatus.value = Status.Connected
@@ -391,7 +389,7 @@ object DiscordRpcManager {
             }
 
             is GatewayEvent.Disconnected -> {
-                Logger.w(TAG, "Gateway Disconnected: code=${event.code}, reason=${event.reason}")
+                Logger.w(TAG, "Gateway disconnected (code=${event.code})")
                 _ready = false
                 _connectionStatus.value = Status.Disconnected
                 if (event.code == 4004) {
@@ -400,7 +398,6 @@ object DiscordRpcManager {
             }
 
             is GatewayEvent.RefreshToken -> {
-                Logger.i(TAG, "Gateway requested RefreshToken")
                 scope.launch {
                     val token = accessToken
                     if (token != null && token != lastFailedToken) {

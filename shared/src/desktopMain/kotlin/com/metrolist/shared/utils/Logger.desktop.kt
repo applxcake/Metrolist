@@ -7,7 +7,7 @@ actual object Logger {
         tag: String,
         message: String,
     ) {
-        println("[$tag] [DEBUG] $message")
+        // Debug output is intentionally disabled on desktop.
     }
 
     actual fun i(
