@@ -284,6 +284,15 @@ private fun LibraryHeader(
                         SplitButtonDefaults.TonalTrailingButton(
                             checked = sortExpanded,
                             onCheckedChange = { sortExpanded = it },
+                            modifier =
+                                Modifier.clip(
+                                    RoundedCornerShape(
+                                        topStart = 4.dp,
+                                        bottomStart = 4.dp,
+                                        topEnd = 24.dp,
+                                        bottomEnd = 24.dp,
+                                    ),
+                                ),
                             shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                         ) {
                             val rotation by animateFloatAsState(if (sortExpanded) 180f else 0f)

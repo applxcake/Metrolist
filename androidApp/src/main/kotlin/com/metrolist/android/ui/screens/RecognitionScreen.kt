@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -564,12 +565,26 @@ private fun ResultRecognition(
                             contentDescription = null,
                         )
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (isLiked) R.string.liked else R.string.action_like))
+                        Text(
+                            text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.fillMaxWidth()) {
+                    FilledTonalButton(
+                        onClick = onAddToPlaylist,
+                        enabled = song != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.add_to_playlist))
+                        Text(
+                            text = stringResource(R.string.add_to_playlist),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             } else {
@@ -578,21 +593,37 @@ private fun ResultRecognition(
                         onClick = onLike,
                         enabled = song != null,
                         modifier =
-                            Modifier.weight(0.8f).semantics {
+                            Modifier.weight(1f).semantics {
                                 selected = isLiked
                             },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
                         Icon(
                             if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                             contentDescription = null,
                         )
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (isLiked) R.string.liked else R.string.action_like))
+                        Text(
+                            text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.weight(1.2f)) {
+                    FilledTonalButton(
+                        onClick = onAddToPlaylist,
+                        enabled = song != null,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.add_to_playlist))
+                        Text(
+                            text = stringResource(R.string.add_to_playlist),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
