@@ -5,11 +5,25 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,11 +31,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +62,7 @@ import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import java.io.File
+import javax.swing.JFileChooser
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -60,54 +79,48 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             "$bytes B"
         }
     }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Storage",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
+            var currentDir by remember { mutableStateOf(DownloadManager.getDownloadDir().absolutePath) }
+            val downloadedFiles = LibraryState.downloadedFiles
+            val count = downloadedFiles.size
+            val totalSizeBytes =
+                remember(downloadedFiles) {
+                    downloadedFiles.sumOf { file ->
+                        val audioSize = File(file.audioFilePath).length()
+                        val thumbSize = file.thumbnailFilePath?.let { p -> File(p).length() } ?: 0L
+                        audioSize + thumbSize
+                    }
+                }
+            val isCustom = Settings.shared.customDownloadPath.isNotBlank()
 
-        item {
             Material3SettingsGroup(
-                title = "Downloaded Songs",
+                title = "Downloads Storage",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("downloads", "cache", "storage", "folder", "location"),
+                searchKeywords = listOf("download", "storage", "directory", "folder", "path"),
                 items =
                     listOf(
                         Material3SettingsItem(
                             title = {
-                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    val downloadedFiles = LibraryState.downloadedFiles
-                                    val totalSizeBytes =
-                                        downloadedFiles.sumOf { f ->
-                                            val a = File(f.audioFilePath).length()
-                                            val t = f.thumbnailFilePath?.let { File(it).length() } ?: 0L
-                                            a + t
-                                        }
-                                    val count = downloadedFiles.size
-                                    var currentDir by remember { mutableStateOf(DownloadManager.getDownloadDir().absolutePath) }
-                                    val isCustom = Settings.shared.customDownloadPath.isNotBlank()
-
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
                                     // Summary Stats Row
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        androidx.compose.material3.Surface(
+                                        Surface(
                                             modifier = Modifier.weight(1f),
-                                            shape =
-                                                androidx.compose.foundation.shape
-                                                    .RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
@@ -126,11 +139,9 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                             }
                                         }
 
-                                        androidx.compose.material3.Surface(
+                                        Surface(
                                             modifier = Modifier.weight(1f),
-                                            shape =
-                                                androidx.compose.foundation.shape
-                                                    .RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
@@ -164,27 +175,14 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                     fontWeight = FontWeight.Medium,
                                                     color = colorScheme.onSurface,
                                                 )
-                                                androidx.compose.animation.AnimatedContent(
+                                                AnimatedContent(
                                                     targetState = if (isCustom) "Custom directory (Audio only)" else "Default app storage",
                                                     transitionSpec = {
-                                                        androidx.compose.animation.fadeIn(
-                                                            animationSpec =
-                                                                androidx.compose.animation.core
-                                                                    .tween(200),
-                                                        ) +
-                                                            androidx.compose.animation.slideInVertically(
-                                                                animationSpec =
-                                                                    androidx.compose.animation.core
-                                                                        .tween(200),
-                                                            ) { height ->
-                                                                -height /
-                                                                    2
-                                                            } togetherWith
-                                                            androidx.compose.animation.fadeOut(
-                                                                animationSpec =
-                                                                    androidx.compose.animation.core
-                                                                        .tween(150),
-                                                            )
+                                                        fadeIn(animationSpec = tween(200)) +
+                                                            slideInVertically(
+                                                                animationSpec = tween(200),
+                                                            ) { height -> -height / 2 } togetherWith
+                                                            fadeOut(animationSpec = tween(150))
                                                     },
                                                 ) { text ->
                                                     Text(
@@ -198,20 +196,18 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
 
                                         Spacer(Modifier.height(8.dp))
 
-                                        androidx.compose.material3.Surface(
+                                        Surface(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .animateContentSize(
                                                         animationSpec =
-                                                            androidx.compose.animation.core.spring(
-                                                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                                                                stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+                                                            spring(
+                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                stiffness = Spring.StiffnessLow,
                                                             ),
                                                     ),
-                                            shape =
-                                                androidx.compose.foundation.shape
-                                                    .RoundedCornerShape(16.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             color = colorScheme.surfaceVariant.copy(alpha = 0.35f),
                                         ) {
                                             Row(
@@ -222,19 +218,11 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                             ) {
-                                                androidx.compose.animation.AnimatedContent(
+                                                AnimatedContent(
                                                     targetState = currentDir,
                                                     transitionSpec = {
-                                                        androidx.compose.animation.fadeIn(
-                                                            animationSpec =
-                                                                androidx.compose.animation.core
-                                                                    .tween(220),
-                                                        ) togetherWith
-                                                            androidx.compose.animation.fadeOut(
-                                                                animationSpec =
-                                                                    androidx.compose.animation.core
-                                                                        .tween(180),
-                                                            )
+                                                        fadeIn(animationSpec = tween(220)) togetherWith
+                                                            fadeOut(animationSpec = tween(180))
                                                     },
                                                     modifier = Modifier.weight(1f),
                                                 ) { path ->
@@ -253,29 +241,28 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                 ) {
                                                     val changeInteractionSource =
                                                         remember {
-                                                            androidx.compose.foundation.interaction
-                                                                .MutableInteractionSource()
+                                                            MutableInteractionSource()
                                                         }
                                                     val isChangePressed by changeInteractionSource.collectIsPressedAsState()
-                                                    val changeScale by androidx.compose.animation.core.animateFloatAsState(
+                                                    val changeScale by animateFloatAsState(
                                                         targetValue = if (isChangePressed) 0.92f else 1f,
                                                         animationSpec =
-                                                            androidx.compose.animation.core.spring(
-                                                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                                                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                                                            spring(
+                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                stiffness = Spring.StiffnessMedium,
                                                             ),
                                                     )
 
                                                     Button(
                                                         onClick = {
                                                             val chooser =
-                                                                javax.swing.JFileChooser().apply {
-                                                                    fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                                                                JFileChooser().apply {
+                                                                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
                                                                     dialogTitle = "Select Download Directory"
                                                                     currentDirectory = File(currentDir)
                                                                 }
                                                             val result = chooser.showOpenDialog(null)
-                                                            if (result == javax.swing.JFileChooser.APPROVE_OPTION) {
+                                                            if (result == JFileChooser.APPROVE_OPTION) {
                                                                 chooser.selectedFile?.let { selected ->
                                                                     Settings.shared.customDownloadPath = selected.absolutePath
                                                                     currentDir = DownloadManager.getDownloadDir().absolutePath
@@ -288,9 +275,9 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                                 scaleY = changeScale
                                                             },
                                                         interactionSource = changeInteractionSource,
-                                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                                        shape = CircleShape,
                                                         contentPadding =
-                                                            androidx.compose.foundation.layout.PaddingValues(
+                                                            PaddingValues(
                                                                 horizontal = 20.dp,
                                                                 vertical = 10.dp,
                                                             ),
@@ -302,45 +289,36 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                         )
                                                     }
 
-                                                    androidx.compose.animation.AnimatedVisibility(
+                                                    AnimatedVisibility(
                                                         visible = isCustom,
                                                         enter =
-                                                            androidx.compose.animation.fadeIn(
-                                                                animationSpec =
-                                                                    androidx.compose.animation.core
-                                                                        .tween(200),
-                                                            ) +
-                                                                androidx.compose.animation.scaleIn(
+                                                            fadeIn(animationSpec = tween(200)) +
+                                                                scaleIn(
                                                                     initialScale = 0.8f,
                                                                     animationSpec =
-                                                                        androidx.compose.animation.core.spring(
-                                                                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                                                        spring(
+                                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
                                                                         ),
                                                                 ),
                                                         exit =
-                                                            androidx.compose.animation.fadeOut(
-                                                                animationSpec =
-                                                                    androidx.compose.animation.core
-                                                                        .tween(150),
-                                                            ) +
-                                                                androidx.compose.animation.scaleOut(targetScale = 0.8f),
+                                                            fadeOut(animationSpec = tween(150)) +
+                                                                scaleOut(targetScale = 0.8f),
                                                     ) {
                                                         val resetInteractionSource =
                                                             remember {
-                                                                androidx.compose.foundation.interaction
-                                                                    .MutableInteractionSource()
+                                                                MutableInteractionSource()
                                                             }
                                                         val isResetPressed by resetInteractionSource.collectIsPressedAsState()
-                                                        val resetScale by androidx.compose.animation.core.animateFloatAsState(
+                                                        val resetScale by animateFloatAsState(
                                                             targetValue = if (isResetPressed) 0.92f else 1f,
                                                             animationSpec =
-                                                                androidx.compose.animation.core.spring(
-                                                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                                                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                                                                spring(
+                                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                    stiffness = Spring.StiffnessMedium,
                                                                 ),
                                                         )
 
-                                                        androidx.compose.material3.OutlinedButton(
+                                                        OutlinedButton(
                                                             onClick = {
                                                                 Settings.shared.customDownloadPath = ""
                                                                 currentDir = DownloadManager.getDownloadDir().absolutePath
@@ -351,14 +329,14 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                                     scaleY = resetScale
                                                                 },
                                                             interactionSource = resetInteractionSource,
-                                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                                            shape = CircleShape,
                                                             contentPadding =
-                                                                androidx.compose.foundation.layout.PaddingValues(
+                                                                PaddingValues(
                                                                     horizontal = 18.dp,
                                                                     vertical = 10.dp,
                                                                 ),
                                                             border =
-                                                                androidx.compose.foundation.BorderStroke(
+                                                                BorderStroke(
                                                                     width = 1.dp,
                                                                     color = colorScheme.outline.copy(alpha = 0.6f),
                                                                 ),
@@ -376,15 +354,13 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     }
 
                                     // Action buttons
-                                    androidx.compose.material3.OutlinedButton(
+                                    OutlinedButton(
                                         onClick = {
                                             DownloadManager.clearAllDownloads()
                                             LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape =
-                                            androidx.compose.foundation.shape
-                                                .RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                     ) {
                                         Text("Clear All Downloads", color = colorScheme.error)
                                     }

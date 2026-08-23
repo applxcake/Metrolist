@@ -278,8 +278,13 @@ internal class HttpRangeInputStream(
             } catch (e: Exception) {
                 lastError = e
                 if (closed) break
-                // Terminal HTTP status codes (e.g. 403 Forbidden, 404 Not Found, 410 Gone) indicate expired/invalid URL; fail fast so upper layer can refresh URL
-                if (e is HttpMediaStatusException && e.playbackHttpStatusCode in 400..499 && e.playbackHttpStatusCode != 408 && e.playbackHttpStatusCode != 429) {
+                // Terminal HTTP status codes (e.g. 403, 404, 410) indicate expired/invalid URL; fail fast for URL refresh
+                val isFatalClientError =
+                    e is HttpMediaStatusException &&
+                        e.playbackHttpStatusCode in 400..499 &&
+                        e.playbackHttpStatusCode != 408 &&
+                        e.playbackHttpStatusCode != 429
+                if (isFatalClientError) {
                     failure = e
                     throw e
                 }

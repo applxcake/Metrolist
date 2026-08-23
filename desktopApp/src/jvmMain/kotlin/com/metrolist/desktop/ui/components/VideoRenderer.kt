@@ -188,30 +188,33 @@ fun VideoRenderer(
                             Image.makeFromBitmap(py).use { yImg ->
                                 Image.makeFromBitmap(pu).use { uImg ->
                                     Image.makeFromBitmap(pv).use { vImg ->
-                                        yImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { yShader ->
-                                            uImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { uShader ->
-                                                vImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { vShader ->
-                                                    val builder = RuntimeShaderBuilder(yuv420pEffect)
-                                                    builder.child("yTex", yShader)
-                                                    builder.child("uTex", uShader)
-                                                    builder.child("vTex", vShader)
-                                                    builder.uniform("colorSpace", csUniform)
-                                                    builder.uniform("colorRange", crUniform)
-                                                    builder.makeShader().use { shader ->
-                                                        Paint().use { paint ->
-                                                            paint.shader = shader
-                                                            val count = skia.save()
-                                                            try {
-                                                                skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                                skia.scale(scale, scale)
-                                                                skia.drawRect(Rect.makeWH(srcW, srcH), paint)
-                                                            } finally {
-                                                                skia.restoreToCount(count)
-                                                            }
-                                                        }
+                                        val yShader = yImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
+                                        val uShader = uImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
+                                        val vShader = vImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
+                                        try {
+                                            val builder = RuntimeShaderBuilder(yuv420pEffect)
+                                            builder.child("yTex", yShader)
+                                            builder.child("uTex", uShader)
+                                            builder.child("vTex", vShader)
+                                            builder.uniform("colorSpace", csUniform)
+                                            builder.uniform("colorRange", crUniform)
+                                            builder.makeShader().use { shader ->
+                                                Paint().use { paint ->
+                                                    paint.shader = shader
+                                                    val count = skia.save()
+                                                    try {
+                                                        skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                        skia.scale(scale, scale)
+                                                        skia.drawRect(Rect.makeWH(srcW, srcH), paint)
+                                                    } finally {
+                                                        skia.restoreToCount(count)
                                                     }
                                                 }
                                             }
+                                        } finally {
+                                            vShader.close()
+                                            uShader.close()
+                                            yShader.close()
                                         }
                                     }
                                 }
