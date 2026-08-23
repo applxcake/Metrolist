@@ -108,6 +108,7 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
@@ -223,9 +224,17 @@ fun WindowScope.CustomTitleBar(
             ) {
                 if (isMacOS) {
                     Spacer(Modifier.width(12.dp))
-                } else {
-                    navItems()
                 }
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
+                    onDismissAccountMenu = { showAccountPanel = false },
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
+                navItems()
+                DevtoolsButton(colorScheme)
             }
 
             // Search Area (Center) — Box always holds weight(2f); only alpha animates to prevent layout shift
@@ -256,18 +265,6 @@ fun WindowScope.CustomTitleBar(
                 horizontalArrangement = Arrangement.End,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
-                if (isMacOS) {
-                    navItems()
-                }
-                DevtoolsButton(colorScheme)
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
-                    onDismissAccountMenu = { showAccountPanel = false },
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
             }
         }
     }
@@ -403,9 +400,18 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!isMacOS) {
-                    navItems()
-                }
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = {
+                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
+                    },
+                    onDismissAccountMenu = onDismissAccountPanel,
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
+                navItems()
+                DevtoolsButton(colorScheme)
             }
 
             if (currentTrack != null) {
@@ -600,7 +606,7 @@ fun WindowScope.TopBarWithPlayer(
                             val isLyricsOpen = UiState.showLyricsDrawer
                             IconButton(
                                 onClick = {
-                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                                    LyricsState.toggleLyricsDrawer()
                                 },
                                 modifier = Modifier.size(40.dp),
                             ) {
@@ -667,20 +673,6 @@ fun WindowScope.TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
-                if (isMacOS) {
-                    navItems()
-                }
-                DevtoolsButton(colorScheme)
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = {
-                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
-                    },
-                    onDismissAccountMenu = onDismissAccountPanel,
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
             }
         }
     }

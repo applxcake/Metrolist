@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
@@ -214,7 +215,7 @@ fun PlayerCoreContent(
                             UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                         },
                         onLyricsClick = {
-                            UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                            LyricsState.toggleLyricsDrawer()
                         },
                         isLyricsActive = UiState.showLyricsDrawer,
                         isQueueActive = UiState.showPersistentPlayerDrawer,

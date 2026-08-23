@@ -4,6 +4,15 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 class ContentAwareFallbackStrategy : ClientFallbackStrategy {
+    private enum class ContentType {
+        NORMAL,
+        KIDS,
+        EXPLICIT,
+        UPLOADED,
+        LIVE,
+        AGE_RESTRICTED,
+    }
+
     override fun resolveClients(hints: ContentHints): List<YouTubeClient> =
         selectClients(
             ClientSelectionRequest(
@@ -17,7 +26,7 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
     override fun selectClients(request: ClientSelectionRequest): ClientSelectionResult {
         val rejected = mutableListOf<RejectedClient>()
         request.hints.playbackClientOverrideId?.let(PlaybackClientCatalog::find)?.let { option ->
-            val rejectionReasons = hardRejectionReasons(option.manifest, request, checkContentSupport = false)
+            val rejectionReasons = selectionRejectionReasons(option.manifest, request, checkContentSupport = false)
             if (!option.isExcluded(request.excludedClients, request.availablePoTokenProviders)) {
                 return ClientSelectionResult(
                     candidates =
@@ -37,7 +46,7 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
                 )
         }
 
-        val chain = chainFor(request.hints)
+        val chain = chainFor(request.hints.contentType())
         val orderedChain =
             if (request.transportPreference == PlaybackTransportPreference.SABR) {
                 chain.filter(::isSabr) + chain.filterNot(::isSabr)
@@ -50,7 +59,7 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
                 if (manifest.isExcluded(request.excludedClients, request.availablePoTokenProviders)) {
                     return@mapNotNull null
                 }
-                val rejectionReasons = hardRejectionReasons(manifest, request)
+                val rejectionReasons = selectionRejectionReasons(manifest, request)
                 if (rejectionReasons.isNotEmpty()) {
                     rejected += RejectedClient(manifest, rejectionReasons)
                     return@mapNotNull null
@@ -67,25 +76,46 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
         )
     }
 
-    private fun hardRejectionReasons(
+    private fun selectionRejectionReasons(
         manifest: PlaybackClientManifest,
         request: ClientSelectionRequest,
         checkContentSupport: Boolean = true,
     ): List<String> =
+        contentRejectionReasons(manifest, request.hints, checkContentSupport) +
+            authenticationRejectionReasons(manifest, request) +
+            capabilityRejectionReasons(manifest, request)
+
+    private fun contentRejectionReasons(
+        manifest: PlaybackClientManifest,
+        hints: ContentHints,
+        checkContentSupport: Boolean,
+    ): List<String> =
         buildList {
-            if (manifest.lifecycle == ClientLifecycle.BROKEN) {
-                add("client marked broken")
+            if (checkContentSupport && manifest.content.supportFor(hints) == CapabilitySupport.UNSUPPORTED) {
+                add("content type unsupported")
             }
+        }
+
+    private fun authenticationRejectionReasons(
+        manifest: PlaybackClientManifest,
+        request: ClientSelectionRequest,
+    ): List<String> =
+        buildList {
             if (manifest.authentication == AuthenticationPolicy.REQUIRED && !request.authenticated) {
                 add("login required")
             }
             if (request.hints.isUploaded == true && !request.authenticated) {
                 add("uploads require login")
             }
+        }
 
-            val contentSupport = manifest.content.supportFor(request.hints)
-            if (checkContentSupport && contentSupport == CapabilitySupport.UNSUPPORTED) {
-                add("content type unsupported")
+    private fun capabilityRejectionReasons(
+        manifest: PlaybackClientManifest,
+        request: ClientSelectionRequest,
+    ): List<String> =
+        buildList {
+            if (manifest.lifecycle == ClientLifecycle.BROKEN) {
+                add("client marked broken")
             }
             if (request.hints.wantVideo &&
                 manifest.transports.none { it == PlaybackTransport.DIRECT || it == PlaybackTransport.SABR }
@@ -155,14 +185,23 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
                     (requiresPoTokens && poExcluded)
             }
 
-    private fun chainFor(hints: ContentHints): List<String> =
+    private fun ContentHints.contentType(): ContentType =
         when {
-            hints.isUploaded == true -> RESTRICTED_CHAIN
-            hints.isLive == true -> LIVE_CHAIN
-            hints.isAgeRestricted == true -> RESTRICTED_CHAIN
-            hints.isKidsContent == true -> KIDS_CHAIN
-            hints.isExplicit == true -> EXPLICIT_CHAIN
-            else -> DEFAULT_CHAIN
+            isUploaded == true -> ContentType.UPLOADED
+            isLive == true -> ContentType.LIVE
+            isAgeRestricted == true -> ContentType.AGE_RESTRICTED
+            isKidsContent == true -> ContentType.KIDS
+            isExplicit == true -> ContentType.EXPLICIT
+            else -> ContentType.NORMAL
+        }
+
+    private fun chainFor(contentType: ContentType): List<String> =
+        when (contentType) {
+            ContentType.UPLOADED, ContentType.AGE_RESTRICTED -> RESTRICTED_CHAIN
+            ContentType.LIVE -> LIVE_CHAIN
+            ContentType.KIDS -> KIDS_CHAIN
+            ContentType.EXPLICIT -> EXPLICIT_CHAIN
+            ContentType.NORMAL -> DEFAULT_CHAIN
         }
 
     private fun isSabr(manifestId: String): Boolean = PlaybackClientCatalog.findManifest(manifestId)?.client?.useSabr == true
@@ -191,8 +230,8 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
                 "VISIONOS_0_1",
                 "TVHTML5_SIMPLY",
                 "WEB_KIDS",
-                "WEB_SABR",
                 "WEB_REMIX_SABR",
+                "WEB_SABR",
                 "MWEB_SABR",
                 "WEB_SAFARI_SABR",
                 "VISIONOS_SABR",

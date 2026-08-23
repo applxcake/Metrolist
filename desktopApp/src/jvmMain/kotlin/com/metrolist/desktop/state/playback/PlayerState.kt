@@ -90,7 +90,7 @@ object PlayerState {
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 4_000L
-    private const val GAPLESS_PRELOAD_WINDOW_MS = 5_000L
+    private const val NEXT_SONG_PRELOAD_PLAYBACK_MS = 2_000L
 
     private data class PlaybackFetchResult(
         val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
@@ -121,6 +121,11 @@ object PlayerState {
         gaplessPreloadJob?.cancel()
         gaplessPreloadJob = null
         gaplessPreloadToken = null
+        gaplessPreloadSong = null
+        gaplessPreloadResource = null
+        gaplessPreloadExpectedInstanceId = 0L
+        sustainedPlaybackStartedAtMs = 0L
+        sustainedPlaybackInstanceId = 0L
         player.cancelNext()
         cancelCrossfadeForManualAction()
         consumeStaleEof = false
@@ -154,6 +159,8 @@ object PlayerState {
     private var gaplessPreloadSong: SongItem? = null
     private var gaplessPreloadResource: PlaybackResource? = null
     private var gaplessPreloadExpectedInstanceId = 0L
+    private var sustainedPlaybackStartedAtMs = 0L
+    private var sustainedPlaybackInstanceId = 0L
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
@@ -764,10 +771,17 @@ object PlayerState {
             player.isPlaying.collectLatest {
                 isPlaying = it
                 if (it) {
+                    val playbackInstanceId = player.currentPlaybackInstanceId
+                    if (playbackInstanceId != sustainedPlaybackInstanceId) {
+                        sustainedPlaybackInstanceId = playbackInstanceId
+                        sustainedPlaybackStartedAtMs = System.nanoTime() / 1_000_000L
+                    }
                     isCurrentlyPlaying = true
                     playbackStartTimeMs = System.currentTimeMillis()
                     if (isVideoActive) videoPlayer.resume()
                 } else {
+                    sustainedPlaybackStartedAtMs = 0L
+                    sustainedPlaybackInstanceId = 0L
                     if (isCurrentlyPlaying) {
                         val elapsed = System.currentTimeMillis() - playbackStartTimeMs
                         accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
@@ -798,6 +812,13 @@ object PlayerState {
                     }
 
                 currentTrack = song
+                val currentPlaybackInstanceId = player.currentPlaybackInstanceId
+                if (player.isPlaying.value && currentPlaybackInstanceId != sustainedPlaybackInstanceId) {
+                    sustainedPlaybackInstanceId = currentPlaybackInstanceId
+                    sustainedPlaybackStartedAtMs = System.nanoTime() / 1_000_000L
+                }
+                LyricsState.clearLyrics()
+                if (UiState.showLyricsDrawer) song?.let(LyricsState::fetchLyrics)
                 markVideoUnavailable()
                 song?.let {
                     isVideoAvailable = it.isVideoSong || player.currentPlaybackResource.value?.hasVideo == true
@@ -836,7 +857,6 @@ object PlayerState {
                     return@collectLatest
                 }
                 if (song != null) {
-                    maybePrefetchRecommendationsForCurrentQueue(song)
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
@@ -896,7 +916,6 @@ object PlayerState {
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
-                    LyricsState.fetchLyrics(song)
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                         scope.launch {
                             val position = PodcastLibrary.episodePosition(database, song.id)
@@ -1023,27 +1042,33 @@ object PlayerState {
             combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }
                 .collectLatest { (pos, dur) ->
                     if (dur <= 0L || isCrossfading) return@collectLatest
+                    val currentSong = currentTrack ?: return@collectLatest
+                    val currentPlaybackInstanceId = player.currentPlaybackInstanceId
+                    val eligibleForPreload =
+                        isPlaying &&
+                            sustainedPlaybackInstanceId == currentPlaybackInstanceId &&
+                            sustainedPlaybackStartedAtMs > 0L &&
+                            System.nanoTime() / 1_000_000L - sustainedPlaybackStartedAtMs >= NEXT_SONG_PRELOAD_PLAYBACK_MS
+                    if (eligibleForPreload) {
+                        maybePrefetchRecommendationsForCurrentQueue(currentSong)
+                    }
                     val remaining = dur - pos
-                    val threshold =
-                        if (crossfadeEnabled) {
-                            (crossfadeDuration * 1000f).toLong()
+                    if (!eligibleForPreload || repeatMode == RepeatMode.ONE) return@collectLatest
+                    val next = queue.peekNext() ?: return@collectLatest
+                    val isGapless =
+                        Settings.shared.crossfadeGapless &&
+                            currentSong.album != null &&
+                            next.album != null &&
+                            currentSong.album == next.album
+                    if (!isGapless && crossfadeEnabled) {
+                        val crossfadeWindowMs = (crossfadeDuration * 1000f).toLong()
+                        if (remaining in 1L..crossfadeWindowMs) {
+                            startCrossfade(next)
                         } else {
-                            GAPLESS_PRELOAD_WINDOW_MS
+                            startGaplessPreload(next)
                         }
-                    if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
-                        val next = queue.peekNext()
-                        if (next != null) {
-                            val isGapless =
-                                Settings.shared.crossfadeGapless &&
-                                    currentTrack?.album != null &&
-                                    next.album != null &&
-                                    currentTrack?.album == next.album
-                            if (!isGapless && crossfadeEnabled) {
-                                startCrossfade(next)
-                            } else {
-                                startGaplessPreload(next)
-                            }
-                        }
+                    } else {
+                        startGaplessPreload(next)
                     }
                 }
         }
@@ -1296,6 +1321,17 @@ object PlayerState {
 
     private fun startCrossfade(next: SongItem) {
         crossfadeJob?.cancel()
+        val preloadedResource =
+            gaplessPreloadResource?.takeIf {
+                gaplessPreloadSong?.id == next.id &&
+                    gaplessPreloadExpectedInstanceId == player.currentPlaybackInstanceId
+            }
+        gaplessPreloadJob?.cancel()
+        gaplessPreloadJob = null
+        gaplessPreloadToken = null
+        gaplessPreloadSong = null
+        gaplessPreloadResource = null
+        player.cancelNext()
         crossfadeJob =
             scope.launch {
                 crossfadeOriginalSong = player.currentSong.value
@@ -1306,7 +1342,7 @@ object PlayerState {
                 stopVideo()
 
                 val resource =
-                    withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: run {
+                    preloadedResource ?: withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: run {
                         cancelCrossfadeState()
                         consumePendingEOF()
                         return@launch
@@ -1398,8 +1434,8 @@ object PlayerState {
     }
 
     private fun startGaplessPreload(next: SongItem) {
-        if (gaplessPreloadJob?.isActive == true) return
         val expectedInstanceId = player.currentPlaybackInstanceId
+        if (gaplessPreloadExpectedInstanceId == expectedInstanceId) return
         val expectedVideoId = player.currentPlaybackResource.value?.videoId ?: currentTrack?.id
         gaplessPreloadExpectedInstanceId = expectedInstanceId
         val preloadJob =
@@ -1628,6 +1664,14 @@ object PlayerState {
             }
         }
 
+    private fun beginPendingTrack(track: SongItem): Long {
+        val pendingTransitionId = player.beginPendingPlayback(track)
+        currentTrack = track
+        markVideoUnavailable()
+        isVideoResolving = true
+        return pendingTransitionId
+    }
+
     /**
      * Internal method to play a track without guest checks.
      * Used by ListenTogetherManager for sync operations.
@@ -1661,6 +1705,8 @@ object PlayerState {
                     playableTrack = track
                 }
 
+                if (!isCurrentPlaybackTransition(generation)) return@launch
+                val pendingTransitionId = beginPendingTrack(playableTrack)
                 val forcedClientId = forcedPlaybackClientId()
                 val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
                 val cachedPath =
@@ -1669,11 +1715,6 @@ object PlayerState {
                     } else {
                         null
                     }
-                if (!isCurrentPlaybackTransition(generation)) return@launch
-                val pendingTransitionId = player.beginPendingPlayback(playableTrack)
-                currentTrack = playableTrack
-                markVideoUnavailable()
-                isVideoResolving = true
                 if (localPath != null) {
                     val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localPath, pendingTransitionId) }
                     if (played) println("[PlayerState] Started local playback")
@@ -1973,20 +2014,27 @@ object PlayerState {
                 }
 
                 if (decision.action == PlaybackQueueAction.PLAY_NEXT && decision.song != null) {
-                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(decision.song) }
+                    val next = decision.song
+                    queue.getNext()
+                    val pendingTransitionId = beginPendingTrack(next)
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(next) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        queue.getNext()
-                        withContext(Dispatchers.IO) { player.play(decision.song, resource) }
-                        if (!resource.hasVideo) attachBackgroundVideoResource(decision.song, generation)
+                        withContext(Dispatchers.IO) { player.playPending(next, resource, pendingTransitionId) }
+                        if (!resource.hasVideo) attachBackgroundVideoResource(next, generation)
+                    } else if (isCurrentPlaybackTransition(generation)) {
+                        isVideoResolving = false
                     }
                 } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
                     val first = queue.currentItem()
                     if (first != null) {
+                        val pendingTransitionId = beginPendingTrack(first)
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(first) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(first, resource) }
+                            withContext(Dispatchers.IO) { player.playPending(first, resource, pendingTransitionId) }
                             if (!resource.hasVideo) attachBackgroundVideoResource(first, generation)
+                        } else if (isCurrentPlaybackTransition(generation)) {
+                            isVideoResolving = false
                         }
                     }
                 } else if (decision.action == PlaybackQueueAction.AUTOPLAY) {
@@ -2057,17 +2105,26 @@ object PlayerState {
                 var queueMutated = false
                 for (song in candidates) {
                     if (isSongQueued(song.id)) continue
-
-                    val resource = fetchPlaybackResource(song)
-                    if (resource != null) {
-                        queue.addToQueue(song)
-                        queuedSongIds.add(song.id)
-                        queueMutated = true
-                    }
+                    queue.addToQueue(song)
+                    queuedSongIds.add(song.id)
+                    queueMutated = true
                 }
 
                 if (!playImmediately) {
-                    if (queueMutated) queueChanged()
+                    if (queueMutated) {
+                        queueChanged()
+                        val next = queue.peekNext()
+                        if (next != null) {
+                            val isGapless =
+                                Settings.shared.crossfadeGapless &&
+                                    currentTrack?.album != null &&
+                                    next.album != null &&
+                                    currentTrack?.album == next.album
+                            if (!crossfadeEnabled || isGapless) {
+                                startGaplessPreload(next)
+                            }
+                        }
+                    }
                     return
                 }
 
@@ -2101,10 +2158,13 @@ object PlayerState {
                 } else {
                     val prev = queue.getPrevious()
                     if (prev != null) {
+                        val pendingTransitionId = beginPendingTrack(prev)
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource) }
+                            withContext(Dispatchers.IO) { player.playPending(prev, resource, pendingTransitionId) }
                             if (!resource.hasVideo) attachBackgroundVideoResource(prev, generation)
+                        } else if (isCurrentPlaybackTransition(generation)) {
+                            isVideoResolving = false
                         }
                     } else {
                         player.seekTo(0)

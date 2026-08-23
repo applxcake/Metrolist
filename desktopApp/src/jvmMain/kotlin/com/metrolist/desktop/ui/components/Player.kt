@@ -1391,7 +1391,7 @@ fun StandardBottomPlayer(
                                 UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                             },
                             onLyricsClick = {
-                                UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                                LyricsState.toggleLyricsDrawer()
                             },
                             isLyricsActive = UiState.showLyricsDrawer,
                             isQueueActive = UiState.showPersistentPlayerDrawer,

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.Settings
@@ -193,7 +194,7 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L) -> {
-            UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+            LyricsState.toggleLyricsDrawer()
             true
         }
 

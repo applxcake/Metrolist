@@ -59,8 +59,8 @@ class PlaybackClientStrategyTest {
                     "WEB_REMIX",
                     "WEB_EMBEDDED_PLAYER",
                     "WEB_CREATOR",
-                    "WEB_SABR",
                     "WEB_REMIX_SABR",
+                    "WEB_SABR",
                     "MWEB_SABR",
                     "WEB_SAFARI_SABR",
                 ),
@@ -116,6 +116,33 @@ class PlaybackClientStrategyTest {
                 .reasons
                 .any { "GVS PO-token provider unavailable" in it },
         )
+    }
+
+    @Test
+    fun loginRequiredClientsAreExcludedWhenSignedOut() {
+        val strategy = ContentAwareFallbackStrategy()
+        val loggedOut =
+            strategy.selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(isExplicit = true),
+                    authenticated = false,
+                    availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                    webViewAvailable = true,
+                ),
+            )
+        val loggedIn =
+            strategy.selectClients(
+                ClientSelectionRequest(
+                    hints = ContentHints(isExplicit = true),
+                    authenticated = true,
+                    availablePoTokenProviders = PoTokenProviderKind.entries.toSet(),
+                    webViewAvailable = true,
+                ),
+            )
+
+        assertTrue(loggedOut.candidates.none { it.manifest?.authentication == AuthenticationPolicy.REQUIRED })
+        assertTrue(loggedOut.rejected.any { it.manifest.id == "WEB_CREATOR" && "login required" in it.reasons })
+        assertTrue(loggedIn.candidates.any { it.manifest?.id == "WEB_CREATOR" })
     }
 
     @Test

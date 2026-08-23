@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
+import com.metrolist.desktop.ui.layouts.AccountMenu
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
@@ -84,29 +85,30 @@ fun TopBarWithPlayer(
                     Spacer(Modifier.weight(1f))
                 }
 
-                IconButton(
-                    onClick = onShowAccountPanel,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.MoreVert,
-                        contentDescription = "Account menu",
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
+                Box {
+                    IconButton(
+                        onClick = onShowAccountPanel,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.MoreVert,
+                            contentDescription = "Account menu",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    if (showAccountPanel) {
+                        AccountMenu(
+                            colorScheme = colorScheme,
+                            onDismiss = onDismissAccountPanel,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.weight(1f))
             }
             StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
         }
-    }
-
-    if (showAccountPanel) {
-        FloatingAccountPanel(
-            colorScheme = colorScheme,
-            onDismiss = onDismissAccountPanel,
-        )
     }
 }
 

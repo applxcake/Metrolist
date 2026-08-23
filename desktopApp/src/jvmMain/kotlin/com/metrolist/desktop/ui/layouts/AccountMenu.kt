@@ -15,33 +15,22 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,12 +40,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,27 +57,13 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_cleaning_up
 import com.metrolist.shared.generated.resources.account_downloading_update
-import com.metrolist.shared.generated.resources.account_logging_out
-import com.metrolist.shared.generated.resources.account_login_with_token
-import com.metrolist.shared.generated.resources.account_login_with_token_hint
-import com.metrolist.shared.generated.resources.account_logout_confirm
 import com.metrolist.shared.generated.resources.account_logout_webview_failed
-import com.metrolist.shared.generated.resources.account_not_signed_in
 import com.metrolist.shared.generated.resources.account_retry_cleanup
-import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_update_available
-import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.account_webview_remove_failed
-import com.metrolist.shared.generated.resources.action_logout
-import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.history
-import com.metrolist.shared.generated.resources.integrations
-import com.metrolist.shared.generated.resources.settings
-import com.metrolist.shared.generated.resources.stats_title
-import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.AccountMenuContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -102,7 +75,6 @@ fun AccountMenu(
     onNavigateToHistory: () -> Unit = {},
     onNavigateToStatistics: () -> Unit = {},
 ) {
-    var showLogoutDialog by remember { mutableStateOf(false) }
     var logoutError by remember { mutableStateOf<String?>(null) }
     var isLoggingOut by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
@@ -124,18 +96,14 @@ fun AccountMenu(
                 ): IntOffset {
                     val desiredX =
                         if (layoutDirection == LayoutDirection.Ltr) {
-                            anchorBounds.right - popupContentSize.width
-                        } else {
                             anchorBounds.left
+                        } else {
+                            anchorBounds.right - popupContentSize.width
                         }
                     val belowAnchor = anchorBounds.bottom + popupSpacing
                     val aboveAnchor = anchorBounds.top - popupSpacing - popupContentSize.height
                     val desiredY =
-                        if (belowAnchor + popupContentSize.height <= windowSize.height) {
-                            belowAnchor
-                        } else {
-                            aboveAnchor
-                        }
+                        if (belowAnchor + popupContentSize.height <= windowSize.height) belowAnchor else aboveAnchor
                     val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
                     val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
                     return IntOffset(desiredX.coerceIn(0, maxX), desiredY.coerceIn(0, maxY))
@@ -143,10 +111,7 @@ fun AccountMenu(
             }
         }
 
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
+    LaunchedEffect(Unit) { isVisible = true }
     LaunchedEffect(isVisible) {
         if (!isVisible) {
             kotlinx.coroutines.delay(160L)
@@ -154,9 +119,7 @@ fun AccountMenu(
         }
     }
 
-    val animateDismiss: () -> Unit = {
-        isVisible = false
-    }
+    val animateDismiss: () -> Unit = { isVisible = false }
     val performLogout: () -> Unit = {
         if (!isLoggingOut) {
             isLoggingOut = true
@@ -186,433 +149,133 @@ fun AccountMenu(
                     scaleIn(
                         animationSpec = spring(dampingRatio = 0.7f, stiffness = 350f),
                         initialScale = 0.88f,
-                        transformOrigin = TransformOrigin(1f, 0f),
+                        transformOrigin = TransformOrigin(0f, 0f),
                     ),
             exit =
                 fadeOut(animationSpec = tween(150)) +
                     scaleOut(
                         animationSpec = tween(150),
                         targetScale = 0.90f,
-                        transformOrigin = TransformOrigin(1f, 0f),
+                        transformOrigin = TransformOrigin(0f, 0f),
                     ),
         ) {
             Card(
-                modifier =
-                    Modifier
-                        .width(360.dp)
-                        .heightIn(max = maxMenuHeight),
+                modifier = Modifier.width(360.dp).heightIn(max = maxMenuHeight),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .padding(12.dp)
-                            .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            "Metrolist",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.primary,
-                        )
-                        IconButton(onClick = animateDismiss, modifier = Modifier.size(32.dp)) {
-                            Icon(
-                                MetrolistIcons.Default.Close,
-                                null,
-                                modifier = Modifier.size(16.dp),
-                                tint = colorScheme.onSurfaceVariant,
-                            )
+                AccountMenuContent(
+                    isSignedIn = AuthState.isSignedIn,
+                    accountName =
+                        GlobalYouTubeRepository.instance.lastAccountInfo?.name
+                            ?: Settings.shared.accountName.takeIf { it.isNotBlank() },
+                    accountSubtitle =
+                        GlobalYouTubeRepository.instance.lastAccountInfo?.channelHandle
+                            ?: Settings.shared.accountChannelHandle.takeIf { it.isNotBlank() }
+                            ?: GlobalYouTubeRepository.instance.lastAccountInfo?.email
+                            ?: Settings.shared.accountEmail.takeIf { it.isNotBlank() },
+                    accountImageUrl = AuthState.profilePicUrl,
+                    onDismiss = animateDismiss,
+                    onSignIn = {
+                        animateDismiss()
+                        UiState.showSignIn = true
+                        UiState.showSwitchChannel = false
+                        UiState.showSettings = false
+                        UiState.showIntegrations = false
+                        PlayerState.exitFullscreen()
+                    },
+                    onTokenLogin = {
+                        animateDismiss()
+                        UiState.showTokenLogin = true
+                    },
+                    onSwitchChannel = {
+                        animateDismiss()
+                        UiState.showSwitchChannel = true
+                    },
+                    onNavigateToHistory = {
+                        animateDismiss()
+                        onNavigateToHistory()
+                    },
+                    onNavigateToStatistics = {
+                        animateDismiss()
+                        onNavigateToStatistics()
+                    },
+                    onNavigateToIntegrations = {
+                        animateDismiss()
+                        UiState.showIntegrationsSettings = true
+                        UiState.showSettings = false
+                        UiState.showSignIn = false
+                        UiState.showSwitchChannel = false
+                        PlayerState.exitFullscreen()
+                    },
+                    onNavigateToSettings = {
+                        animateDismiss()
+                        UiState.showSettings = true
+                        UiState.showSignIn = false
+                        UiState.showSwitchChannel = false
+                        UiState.showIntegrations = false
+                        PlayerState.exitFullscreen()
+                    },
+                    onLogout = performLogout,
+                    isLoggingOut = isLoggingOut,
+                    modifier = Modifier.padding(12.dp),
+                    afterMenuContent = {
+                        logoutError?.let { error ->
+                            Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.errorContainer) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        stringResource(Res.string.account_logout_webview_failed),
+                                        color = colorScheme.onErrorContainer,
+                                    )
+                                    Text(error, style = MaterialTheme.typography.bodySmall, color = colorScheme.onErrorContainer)
+                                    FilledTonalButton(
+                                        onClick = {
+                                            logoutError = null
+                                            performLogout()
+                                        },
+                                        enabled = !isLoggingOut,
+                                    ) {
+                                        Text(stringResource(Res.string.account_retry_cleanup))
+                                    }
+                                }
+                            }
                         }
-                    }
-
-                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
-                                AsyncImage(
-                                    url = AuthState.profilePicUrl ?: "",
-                                    modifier = Modifier.size(46.dp).clip(CircleShape),
-                                    shape = CircleShape,
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier.size(46.dp).background(colorScheme.surfaceVariant, CircleShape),
-                                    contentAlignment = Alignment.Center,
+                        UiState.availableUpdate?.let { pendingUpdate ->
+                            Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                animateDismiss()
+                                                AppState.installUpdate()
+                                            }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.AccountCircle,
-                                        null,
-                                        tint = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(32.dp),
+                                        MetrolistIcons.Outlined.Upgrade,
+                                        contentDescription = null,
+                                        tint = colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
                                     )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                if (AuthState.isSignedIn) {
                                     Text(
-                                        text =
-                                            GlobalYouTubeRepository.instance.lastAccountInfo?.name
-                                                ?: Settings.shared.accountName.takeIf { it.isNotBlank() }
-                                                ?: stringResource(Res.string.account_user_icon),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val accountSubtitle =
-                                        GlobalYouTubeRepository.instance.lastAccountInfo?.channelHandle
-                                            ?: Settings.shared.accountChannelHandle.takeIf { it.isNotBlank() }
-                                            ?: GlobalYouTubeRepository.instance.lastAccountInfo?.email
-                                            ?: Settings.shared.accountEmail.takeIf { it.isNotBlank() }
-                                    if (accountSubtitle != null) {
-                                        Text(
-                                            text = accountSubtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        stringResource(Res.string.account_not_signed_in),
+                                        if (UiState.isDownloadingUpdate) {
+                                            stringResource(Res.string.account_downloading_update, pendingUpdate)
+                                        } else {
+                                            stringResource(Res.string.account_update_available, pendingUpdate)
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            if (AuthState.isSignedIn) {
-                                OutlinedButton(
-                                    onClick = { showLogoutDialog = true },
-                                    enabled = !isLoggingOut,
-                                    modifier = Modifier.height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                ) {
-                                    Text(
-                                        if (isLoggingOut) {
-                                            stringResource(Res.string.account_logging_out)
-                                        } else {
-                                            stringResource(Res.string.action_logout)
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                            } else {
-                                FilledTonalButton(
-                                    onClick = {
-                                        animateDismiss()
-                                        UiState.showSignIn = true
-                                        UiState.showSwitchChannel = false
-                                        UiState.showSettings = false
-                                        UiState.showIntegrations = false
-                                        PlayerState.exitFullscreen()
-                                    },
-                                    modifier = Modifier.height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                ) {
-                                    Text(stringResource(Res.string.account_sign_in), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
-
-                    logoutError?.let { error ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.errorContainer) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    stringResource(Res.string.account_logout_webview_failed),
-                                    color = colorScheme.onErrorContainer,
-                                )
-                                Text(error, style = MaterialTheme.typography.bodySmall, color = colorScheme.onErrorContainer)
-                                FilledTonalButton(
-                                    onClick = {
-                                        logoutError = null
-                                        performLogout()
-                                    },
-                                    enabled = !isLoggingOut,
-                                ) {
-                                    Text(
-                                        if (isLoggingOut) {
-                                            stringResource(Res.string.account_cleaning_up)
-                                        } else {
-                                            stringResource(Res.string.account_retry_cleanup)
-                                        },
+                                        color = colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
                         }
-                    }
-
-                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                        Column {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onDismiss()
-                                            UiState.showTokenLogin = true
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.VpnKey,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text =
-                                        if (!AuthState.isSignedIn) {
-                                            stringResource(Res.string.account_login_with_token)
-                                        } else {
-                                            stringResource(Res.string.account_login_with_token_hint)
-                                        },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = AuthState.isSignedIn) {
-                                            animateDismiss()
-                                            UiState.showSwitchChannel = true
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
-                                Icon(
-                                    MetrolistIcons.Outlined.AccountCircle,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    stringResource(Res.string.switch_youtube_channel),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                    color = colorScheme.onSurface.copy(alpha = enabledAlpha),
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                        Column {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            animateDismiss()
-                                            onNavigateToHistory()
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Filled.History,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    stringResource(Res.string.history),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            animateDismiss()
-                                            onNavigateToStatistics()
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Filled.BarChart4Bars,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    stringResource(Res.string.stats_title),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            animateDismiss()
-                                            UiState.showIntegrationsSettings = true
-                                            UiState.showSettings =
-                                                false
-                                            UiState.showSignIn = false
-                                            UiState.showSwitchChannel = false
-                                            PlayerState.exitFullscreen()
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Extension,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    stringResource(Res.string.integrations),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            animateDismiss()
-                                            UiState.showSettings = true
-                                            UiState.showSignIn =
-                                                false
-                                            UiState.showSwitchChannel = false
-                                            UiState.showIntegrations = false
-                                            PlayerState.exitFullscreen()
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Settings,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    stringResource(Res.string.settings),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    val pendingUpdate = UiState.availableUpdate
-                    if (pendingUpdate != null) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            animateDismiss()
-                                            AppState.installUpdate()
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Upgrade,
-                                    null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    if (UiState.isDownloadingUpdate) {
-                                        stringResource(Res.string.account_downloading_update, pendingUpdate)
-                                    } else {
-                                        stringResource(Res.string.account_update_available, pendingUpdate)
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+                    },
+                )
             }
         }
-    }
-
-    if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text(stringResource(Res.string.action_logout)) },
-            text = { Text(stringResource(Res.string.account_logout_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutDialog = false
-                        performLogout()
-                    },
-                ) {
-                    Text(stringResource(Res.string.action_logout), color = colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
     }
 }

@@ -37,9 +37,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -94,26 +92,5 @@ fun FloatingSidebarControls(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun FloatingAccountPanel(
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Popup(
-        alignment = Alignment.BottomStart,
-        offset = IntOffset(x = 280, y = -80),
-        onDismissRequest = onDismiss,
-        properties =
-            androidx.compose.ui.window
-                .PopupProperties(focusable = true),
-    ) {
-        com.metrolist.desktop.ui.layouts.AccountMenu(
-            colorScheme = colorScheme,
-            onDismiss = onDismiss,
-        )
     }
 }
