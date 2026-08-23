@@ -5,59 +5,76 @@ export LC_ALL=C
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-if ! STAGED="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(kt|kts)$')"; then
+FAIL=0
+
+if STAGED="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(kt|kts)$')"; then
+    [ -n "$STAGED" ] || STAGED=""
+else
     STAGED=""
 fi
-if [ -z "$STAGED" ]; then
-    exit 0
-fi
 
-printf '%s\n' "pre-commit: running ktlint format on staged Kotlin files..."
-
-# Format only the Gradle subprojects that contain staged files.
-PROJECTS=""
-while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    case "$f" in
-        androidApp/*) PROJECTS="$PROJECTS :androidApp" ;;
-        desktopApp/*) PROJECTS="$PROJECTS :desktopApp" ;;
-        shared/*) PROJECTS="$PROJECTS :shared" ;;
-        listenTogetherProto/*) PROJECTS="$PROJECTS :listenTogetherProto" ;;
-    esac
-done <<< "$STAGED"
-
-if ! PROJECTS="$(printf '%s\n' "$PROJECTS" | tr ' ' '\n' | sort -u | grep -v '^$')"; then
+if [ -n "$STAGED" ]; then
     PROJECTS=""
+    while IFS= read -r f; do
+        [ -z "$f" ] && continue
+        case "$f" in
+            androidApp/*) PROJECTS="$PROJECTS :androidApp" ;;
+            desktopApp/*) PROJECTS="$PROJECTS :desktopApp" ;;
+            shared/*) PROJECTS="$PROJECTS :shared" ;;
+            listenTogetherProto/*) PROJECTS="$PROJECTS :listenTogetherProto" ;;
+        esac
+    done <<< "$STAGED"
+
+    if ! PROJECTS="$(printf '%s\n' "$PROJECTS" | tr ' ' '\n' | sort -u | grep -v '^$')"; then
+        PROJECTS=""
+    fi
+
+    TASKS=""
+    while IFS= read -r p; do
+        [ -z "$p" ] && continue
+        TASKS="$TASKS $p:ktlintFormat"
+    done <<< "$PROJECTS"
+
+    if [ -n "$TASKS" ]; then
+        if ! ./gradlew $TASKS; then
+            printf '%s\n' "pre-commit: ktlint format reported issues it could not auto-fix; continuing."
+        fi
+    fi
+
+    while IFS= read -r f; do
+        [ -z "$f" ] && continue
+        if printf '%s\n' "$STAGED" | grep -qx -- "$f"; then
+            continue
+        fi
+        if ! git checkout -- "$f" >/dev/null 2>&1; then
+            :
+        fi
+    done <<< "$(git diff --name-only)"
+
+    while IFS= read -r f; do
+        [ -z "$f" ] && continue
+        git add -- "$f"
+    done <<< "$(git diff --name-only)"
 fi
 
-TASKS=""
-while IFS= read -r p; do
-    [ -z "$p" ] && continue
-    TASKS="$TASKS $p:ktlintFormat"
-done <<< "$PROJECTS"
-
-# ktlintFormat can report pre-existing (baseline-suppressed) violations and exit
-# non-zero; that must not abort the hook before the cleanup below runs.
-if [ -n "$TASKS" ]; then
-    if ! ./gradlew $TASKS; then
-        printf '%s\n' "pre-commit: ktlint format reported issues it could not auto-fix; continuing."
+run_check() {
+    local label="$1"
+    shift
+    printf '%s\n' "pre-commit: $label..."
+    if "$@"; then
+        printf '%s\n' "pre-commit: $label PASSED"
+    else
+        printf '%s\n' "pre-commit: $label FAILED"
+        FAIL=1
     fi
+}
+
+run_check "ktlintCheck" ./gradlew :androidApp:ktlintCheck :shared:ktlintCheck :desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck --no-daemon
+run_check "Android assembleDebug" ./gradlew :androidApp:assembleDebug --no-daemon
+run_check "Android lintDebug" ./gradlew :androidApp:lintDebug --no-daemon
+run_check "Unit tests" ./gradlew :androidApp:testDebugUnitTest :shared:testAndroidHostTest :shared:desktopTest --no-daemon
+run_check "Desktop build" ./gradlew :desktopApp:build --no-daemon
+
+if [ "$FAIL" -ne 0 ]; then
+    exit 1
 fi
-
-# ktlintFormat touched whole subprojects; restore everything except the staged Kotlin files.
-while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    if printf '%s\n' "$STAGED" | grep -qx -- "$f"; then
-        continue
-    fi
-    if ! git checkout -- "$f" >/dev/null 2>&1; then
-        :
-    fi
-done <<< "$(git diff --name-only)"
-
-while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    git add -- "$f"
-done <<< "$(git diff --name-only)"
-
-printf '%s\n' "pre-commit: formatting staged files."
