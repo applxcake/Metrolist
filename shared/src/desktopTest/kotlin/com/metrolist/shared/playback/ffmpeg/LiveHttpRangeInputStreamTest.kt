@@ -19,6 +19,38 @@ import kotlin.time.measureTime
 
 class LiveHttpRangeInputStreamTest {
     @Test
+    fun transientInitialFailureRetriesWithinStartupBudget() {
+        var requestCount = 0
+        val client =
+            HttpClient(
+                MockEngine {
+                    requestCount++
+                    if (requestCount == 1) throw IOException("transient startup failure")
+                    respond(
+                        content = ByteArray(8) { it.toByte() },
+                        status = HttpStatusCode.PartialContent,
+                    )
+                },
+            ) {
+                install(HttpTimeout)
+            }
+        try {
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://rr1.googlevideo.com/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = 8L,
+                startupRequestTimeoutMs = 250L,
+            ).use { input ->
+                assertEquals(0, input.read())
+                assertEquals(2, requestCount)
+            }
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun stalledInitialRangeRequestIsBounded() {
         val client =
             HttpClient(

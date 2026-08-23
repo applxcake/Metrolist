@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.utils.isAndroidTv
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -65,21 +67,24 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             } else {
-                MetrolistTheme {
-                    OnboardingScreen(
-                        migration = app.legacyInstallMigration,
-                        hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
-                        onComplete = { sendCrashReports, destination ->
-                            app.completeOnboarding(sendCrashReports)
-                            incomingIntentState.value =
-                                when (destination) {
-                                    OnboardingDestination.HOME -> incomingIntentState.value
-                                    OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
-                                    OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
-                                }
-                            onboardingComplete = true
-                        },
-                    )
+                val tvDevice = remember { isAndroidTv() }
+                CompositionLocalProvider(LocalIsTv provides tvDevice) {
+                    MetrolistTheme {
+                        OnboardingScreen(
+                            migration = app.legacyInstallMigration,
+                            hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
+                            onComplete = { sendCrashReports, destination ->
+                                app.completeOnboarding(sendCrashReports)
+                                incomingIntentState.value =
+                                    when (destination) {
+                                        OnboardingDestination.HOME -> incomingIntentState.value
+                                        OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
+                                        OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
+                                    }
+                                onboardingComplete = true
+                            },
+                        )
+                    }
                 }
             }
         }

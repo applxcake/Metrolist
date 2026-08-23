@@ -37,7 +37,7 @@ val sharedModule =
         single<YtConfigParser> { YtConfigParserImpl(get(), get(), get()) }
 
         single { ClientHealthTracker() }
-        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy(get()) }
+        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
 
         single {
             PlayerClientDirector(

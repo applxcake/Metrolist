@@ -220,7 +220,8 @@ internal class HttpRangeInputStream(
     private fun downloadChunk(start: Long): ByteArray {
         val end = if (mediaSize > 0L) minOf(start + chunkSize - 1L, mediaSize - 1L) else (start + chunkSize - 1L)
         val expected = (end - start + 1L).toInt()
-        val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
+        val isStartupRequest = activeChunkStart < 0L
+        val timeoutMs = if (isStartupRequest) startupRequestTimeoutMs else requestTimeoutMs
         val maxRetries = 3
         var lastError: Throwable? = null
 
@@ -288,7 +289,7 @@ internal class HttpRangeInputStream(
                     failure = e
                     throw e
                 }
-                if (attempt < maxRetries) {
+                if (attempt < maxRetries && !isStartupRequest) {
                     try {
                         Thread.sleep((attempt + 1) * 500L)
                     } catch (_: InterruptedException) {

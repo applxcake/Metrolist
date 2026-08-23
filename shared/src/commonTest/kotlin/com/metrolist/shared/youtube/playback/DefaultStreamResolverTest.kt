@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
@@ -128,6 +129,36 @@ class DefaultStreamResolverTest {
             resolver.resolve("video")
 
             assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+        }
+
+    @Test
+    fun sabrAttestationAdvancesFromUntokenizedToTokenizedThenToNextManifest() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+
+            resolver.reportPlaybackFailure(
+                videoId = "video",
+                clientName = "WEB_REMIX",
+                responseCode = null,
+                profileId = "WEB_REMIX_SABR__nopo",
+                category = PlaybackFailureCategory.SABR_ATTESTATION,
+            )
+            resolver.resolve("video")
+            assertEquals(setOf("WEB_REMIX_SABR__nopo"), extractor.lastExcludedClients)
+
+            resolver.reportPlaybackFailure(
+                videoId = "video",
+                clientName = "WEB_REMIX",
+                responseCode = null,
+                profileId = "WEB_REMIX_SABR__po",
+                category = PlaybackFailureCategory.SABR_ATTESTATION,
+            )
+            resolver.resolve("video")
+            assertEquals(
+                setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po", "WEB_REMIX_SABR"),
+                extractor.lastExcludedClients,
+            )
         }
 
     @Test

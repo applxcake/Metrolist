@@ -33,7 +33,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.Navigator
-import com.metrolist.android.ui.Screen
 import com.metrolist.android.ui.SideNavigationRail
 import com.metrolist.android.ui.component.BigSeekBar
 import com.metrolist.android.ui.component.BottomSheet
@@ -47,6 +46,7 @@ import com.metrolist.android.ui.rememberNavigationState
 import com.metrolist.android.ui.screens.ArtistTopBar
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.navigation.Screen
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -158,6 +158,7 @@ class TvFocusTest {
                             ),
                         effectiveArtworkUrl = null,
                         isPlaying = false,
+                        isPlaybackLoading = false,
                         progress = 0f,
                         arcAlpha = 1f,
                         offsetXAnimatable = offsetXAnimatable,
@@ -250,6 +251,7 @@ class TvFocusTest {
                                     ),
                                 effectiveArtworkUrl = null,
                                 isPlaying = true,
+                                isPlaybackLoading = false,
                                 progress = 0.5f,
                                 arcAlpha = 1f,
                                 offsetXAnimatable = offsetXAnimatable,

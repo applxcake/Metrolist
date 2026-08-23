@@ -145,7 +145,7 @@ class MusicVideoResolverTest {
         val resolver =
             MusicVideoResolver(
                 search = { _, _ -> SearchResultPage(emptyList(), null) },
-                counterpartLookup = { MusicVideoCounterpart(it.id, "TRACK", "MUSIC_VIDEO_TYPE_OMV", map) },
+                counterpartLookup = { MusicVideoCounterpart(it.id, "TRACK", "MUSIC_VIDEO_TYPE_ATV", map) },
                 songLookup = { track },
                 settings = settings,
             )
@@ -643,7 +643,7 @@ class MusicVideoResolverTest {
         val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = {
             counterpartCalls++
             if (counterpartCalls == 1) {
-                MusicVideoCounterpart("TRACK", "MVID", null, "MUSIC_VIDEO_TYPE_OMV")
+                MusicVideoCounterpart("TRACK", "MVID", "MUSIC_VIDEO_TYPE_OMV", null)
             } else {
                 null
             }

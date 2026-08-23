@@ -549,7 +549,7 @@ object PlaybackClientCatalog {
                 evidence = setOf(SOURCE_ANDROID_BENCHMARK, SOURCE_ANDROID_SABR_BENCHMARK, SOURCE_METROLIST, SOURCE_YTDLP),
                 notes =
                     "Passed 5 of 6 current cases with 90-second playback and bidirectional seeks. One explicit " +
-                        "sample had a media failure; runtime health fallback remains enabled.",
+                        "sample had a media failure; fixed-chain fallback remains enabled.",
             ),
             manifest(
                 id = "WEB_SAFARI_SABR",

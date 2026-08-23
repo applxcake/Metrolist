@@ -631,6 +631,7 @@ object PlayerState {
                         (
                             category == PlaybackFailureCategory.CDN_FORBIDDEN ||
                                 category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                category == PlaybackFailureCategory.SABR_ATTESTATION ||
                                 decision.action == PlaybackRecoveryAction.RETRY_CLIENT
                         )
                     ) {

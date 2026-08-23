@@ -88,6 +88,7 @@ fun OnboardingContent(
     welcomeContent: @Composable (Modifier) -> Unit,
     featureContent: @Composable (OnboardingPage) -> Unit,
     modifier: Modifier = Modifier,
+    preferredActionModifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     LaunchedEffect(content.page) { scrollState.scrollTo(0) }
@@ -156,6 +157,7 @@ fun OnboardingContent(
             }
             OnboardingBottomActions(
                 content = content,
+                preferredActionModifier = preferredActionModifier,
                 modifier =
                     Modifier.padding(
                         start = if (useWideLayout) stageWidth * 0.42f + 40.dp else 24.dp,
@@ -213,6 +215,7 @@ private fun AnimatedPageCopy(
 private fun OnboardingBottomActions(
     content: OnboardingPageContent,
     modifier: Modifier = Modifier,
+    preferredActionModifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val secondaryLabel = content.secondaryLabel
@@ -226,7 +229,7 @@ private fun OnboardingBottomActions(
                     Button(
                         onClick = content.onPrimary,
                         enabled = !content.isWorking,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        modifier = preferredActionModifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(content.primaryLabel) }
                 } else {
                     Row(
@@ -236,7 +239,7 @@ private fun OnboardingBottomActions(
                         OutlinedButton(
                             onClick = content.onSecondary ?: {},
                             enabled = !content.isWorking,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                            modifier = preferredActionModifier.weight(1f).heightIn(min = 56.dp),
                         ) { Text(secondaryLabel) }
                         Button(
                             onClick = content.onPrimary,
@@ -257,7 +260,7 @@ private fun OnboardingBottomActions(
                         onClick = content.onPrimary,
                         enabled = !content.isWorking,
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.heightIn(min = 60.dp).widthIn(min = 168.dp),
+                        modifier = preferredActionModifier.heightIn(min = 60.dp).widthIn(min = 168.dp),
                     ) { Text(content.primaryLabel) }
                 } else {
                     val buttonHeight = 60.dp
@@ -272,7 +275,7 @@ private fun OnboardingBottomActions(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 shapes = SplitButtonDefaults.leadingButtonShapesFor(buttonHeight),
                                 contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(buttonHeight),
-                                modifier = Modifier.widthIn(min = 104.dp).height(buttonHeight),
+                                modifier = preferredActionModifier.widthIn(min = 104.dp).height(buttonHeight),
                             ) { Text(secondaryLabel) }
                         },
                         trailingButton = {

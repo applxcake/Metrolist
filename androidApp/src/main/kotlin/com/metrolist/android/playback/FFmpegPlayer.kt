@@ -23,7 +23,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -36,13 +35,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * A Media3 Player implementation that wraps our custom FFmpeg-based MusicPlayer.
+ * A Media3 Player implementation that exposes the active Android audio backend.
  * Replicates the behavior expected by MediaLibrarySession for persistent notifications.
  */
 @UnstableApi
 @Suppress("OVERRIDE_DEPRECATION")
 class FFmpegPlayer(
-    private val musicPlayer: MusicPlayer,
+    private val musicPlayer: AndroidPlaybackPlayer,
 ) : Player {
     companion object {
         const val TAG = "FFmpegPlayer"
@@ -217,9 +216,13 @@ class FFmpegPlayer(
 
     override fun getRepeatMode(): Int = Player.REPEAT_MODE_OFF
 
-    override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) { }
+    override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
+        if (musicPlayer.isShuffleEnabled == shuffleModeEnabled) return
+        musicPlayer.toggleShuffle()
+        listeners.forEach { it.onShuffleModeEnabledChanged(shuffleModeEnabled) }
+    }
 
-    override fun getShuffleModeEnabled(): Boolean = false
+    override fun getShuffleModeEnabled(): Boolean = musicPlayer.isShuffleEnabled
 
     override fun isLoading(): Boolean = false
 

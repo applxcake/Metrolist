@@ -1,0 +1,581 @@
+package com.metrolist.android.playback
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrAudioStream
+import com.metrolist.innertubex.sabr.SabrVideoStream
+import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+
+/** Media3 audio backend used on Android ABIs without JavaCPP FFmpeg binaries. */
+@OptIn(ExperimentalSabrApi::class)
+class ExoPlaybackPlayer(
+    context: Context,
+) : AndroidPlaybackPlayer {
+    private val context = context.applicationContext
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val queue = MusicQueue()
+    private val exo = ExoPlayer.Builder(this.context).build()
+    private val instanceCounter = AtomicLong()
+    private var eofInstance = 0L
+    private var lastEofInstance = 0L
+    private var currentResource: PlaybackResource? = null
+    private var currentInstance = 0L
+    private var currentSongValue: SongItem? = null
+    private var activeAudioSource: SeekableMediaSource? = null
+    private var activeVideoSource: SeekableMediaSource? = null
+    private var requestCounter = 0L
+    private var progressJob: Job? = null
+    private val _currentSong = MutableStateFlow<SongItem?>(null)
+    private val _isPlaying = MutableStateFlow(false)
+    private val _volume = MutableStateFlow(1f)
+    private val _playbackSpeed = MutableStateFlow(1f)
+    private val _currentPosition = MutableStateFlow(0L)
+    private val _duration = MutableStateFlow(0L)
+    private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
+    private val _loadError = MutableStateFlow<String?>(null)
+    private val queuePlaybackRequestsState = MutableSharedFlow<QueuePlaybackRequest>(replay = 1, extraBufferCapacity = 1)
+    private val onEOFPlaybackInstanceState = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val streamFailureState = MutableSharedFlow<PlaybackFailure>(extraBufferCapacity = 1)
+    override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
+    override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+    override val volume: StateFlow<Float> = _volume.asStateFlow()
+    override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
+    override val duration: StateFlow<Long> = _duration.asStateFlow()
+    override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
+    override val songQueue: StateFlow<List<SongItem>> = queue.songs
+    override val currentMediaItemIndex: StateFlow<Int> = queue.currentIndex
+    override val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest> = queuePlaybackRequestsState
+    override val latestQueuePlaybackRequestId: Long get() = requestCounter
+    override val onEOFPlaybackInstance: SharedFlow<Long> = onEOFPlaybackInstanceState
+    override val streamFailure: SharedFlow<PlaybackFailure> = streamFailureState
+    override val isShuffleEnabled: Boolean get() = queue.isShuffled
+    override val currentPlaybackInstanceId: Long get() = currentInstance
+    override val loadError: StateFlow<String?> = _loadError.asStateFlow()
+    override var videoEnabled = false
+    override var videoFrameListener: ((Any) -> Unit)? = null
+
+    init {
+        exo.addListener(
+            object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    _isPlaying.value = isPlaying
+                }
+
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
+                        lastEofInstance = currentInstance
+                        onEOFPlaybackInstanceState.tryEmit(currentInstance)
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    reportPlaybackFailure(error)
+                }
+            },
+        )
+        progressJob =
+            scope.launch {
+                while (isActive) {
+                    _currentPosition.value = exo.currentPosition.coerceAtLeast(0L)
+                    _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
+                    updateSourcePosition()
+                    kotlinx.coroutines.delay(100L)
+                }
+            }
+    }
+
+    override fun play(
+        song: SongItem,
+        url: String,
+    ) = play(song, resourceFor(song, url))
+
+    override fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        scope.launch {
+            prepareAndPlay(
+                song = song,
+                resource = resource,
+                onPrepareFailure = { error -> reportPlaybackFailure(error ?: IOException("Media3 audio preparation failed")) },
+            )
+        }
+    }
+
+    override fun pause() {
+        exo.pause()
+    }
+
+    override fun resume() {
+        exo.play()
+    }
+
+    override fun stop() {
+        exo.stop()
+        activeAudioSource?.close()
+        activeAudioSource = null
+        activeVideoSource?.close()
+        activeVideoSource = null
+        currentResource = null
+        currentSongValue = null
+        currentInstance = 0L
+        eofInstance = 0L
+        _currentSong.value = null
+        _isPlaying.value = false
+        _currentPosition.value = 0L
+        _duration.value = 0L
+        _currentPlaybackResource.value = null
+        _loadError.value = null
+    }
+
+    override fun seekTo(position: Long) {
+        val target = position.coerceAtLeast(0L)
+        activeAudioSource?.updatePlaybackPosition(target)
+        exo.seekTo(target)
+    }
+
+    override fun setVolume(level: Int) {
+        _volume.value = (level / 100f).coerceIn(0f, 1f)
+        exo.volume = _volume.value
+    }
+
+    override fun playbackSpeed() = _playbackSpeed.value
+
+    override fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed.coerceAtLeast(0.1f)
+        exo.setPlaybackSpeed(_playbackSpeed.value)
+    }
+
+    override fun setQueue(
+        songs: List<SongItem>,
+        startIndex: Int,
+        startPlaying: Boolean,
+    ) {
+        queue.setQueue(songs, startIndex)
+        if (startPlaying) request(queue.currentSong())
+    }
+
+    override fun addToQueue(
+        song: SongItem,
+        playNext: Boolean,
+    ) {
+        if (playNext) queue.playNext(song) else queue.addToQueue(song)
+    }
+
+    override fun removeQueueItem(index: Int) {
+        val removal = queue.removeAt(setOf(index)) ?: return
+        val current = queue.currentSong()
+        if (current == null) {
+            if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
+            return
+        }
+        val pending = queuePlaybackRequestsState.replayCache.lastOrNull()
+        if (_currentSong.value !== current && pending?.song !== current) request(current)
+    }
+
+    override fun skipToNext() {
+        request(queue.next())
+    }
+
+    override fun skipToPrevious() {
+        request(queue.previous())
+    }
+
+    override fun skipToQueueItem(index: Int) {
+        request(queue.skipTo(index))
+    }
+
+    override fun toggleShuffle(): Boolean {
+        queue.toggleShuffle()
+        return queue.isShuffled
+    }
+
+    override fun restoreShuffleMode(enabled: Boolean) {
+        queue.restoreShuffleMode(enabled)
+    }
+
+    override fun setPreferredDevice(device: Any?) {
+        exo.setPreferredAudioDevice(device as? AudioDeviceInfo)
+    }
+
+    override fun getAudioSessionId() = exo.audioSessionId
+
+    override fun release() {
+        progressJob?.cancel()
+        activeAudioSource?.close()
+        activeAudioSource = null
+        activeVideoSource?.close()
+        activeVideoSource = null
+        exo.release()
+        scope.cancel()
+    }
+
+    override fun retryPendingQueuePlayback(): Boolean {
+        if (currentInstance != 0L || currentResource != null) return false
+        val song = currentSongValue ?: return false
+        request(song)
+        return true
+    }
+
+    override fun finishInterruptedPlayback(
+        playbackInstanceId: Long,
+        positionMs: Long,
+    ) { }
+
+    override fun prepareNextTrack(
+        resource: PlaybackResource,
+        expectedCurrentPlaybackInstanceId: Long,
+        expectedCurrentVideoId: String?,
+        startPaused: Boolean,
+    ) = null
+
+    override fun swapToPreloadedQueueNext(
+        token: AndroidPlaybackPlayer.PlaybackPreloadToken,
+        resource: PlaybackResource,
+    ) = false
+
+    override fun cancelNext() { }
+
+    override fun invalidateActiveStreamForNetworkChange() {
+        val song = currentSongValue ?: return
+        val resource = currentResource?.takeIf { it.videoId == song.id } ?: return
+        streamFailureState.tryEmit(
+            PlaybackFailure(
+                stage = "network_change",
+                message = "Playback network changed",
+                videoId = resource.videoId,
+                playbackInstanceId = currentInstance,
+                playbackPositionMs = _currentPosition.value,
+                resumePlayback = exo.playWhenReady,
+                category = PlaybackFailureCategory.NETWORK,
+            ),
+        )
+    }
+
+    override suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
+        val song = currentSongValue ?: return false
+        val resource = currentResource ?: return false
+        val instance = currentInstance
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return false
+        return runCatching {
+            resolver.refresh(resource.videoId, song.toContentHints().copy(wantVideo = wantVideo))
+        }.getOrNull()?.let { refreshed ->
+            if (currentInstance != instance || currentSongValue?.id != song.id || currentResource !== resource) {
+                false
+            } else {
+                closeActiveVideoSource()
+                currentResource = refreshed
+                _currentPlaybackResource.value = refreshed
+                true
+            }
+        } ?: false
+    }
+
+    override fun createSabrVideoSource(resource: PlaybackResource): SeekableMediaSource? {
+        closeActiveVideoSource()
+        return resource.sabrVideoBootstrap?.let { bootstrap ->
+            SabrInputStream(
+                mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
+                streamFactory = { initial, position ->
+                    SabrVideoStream(
+                        httpClient = GlobalYouTube.client,
+                        bootstrap = bootstrap,
+                        playbackPositionMs = position,
+                        initialPlayerTimeMs = initial,
+                        logger = MetrolistInnerTubeLogger,
+                    ).chunks()
+                },
+            ).also { activeVideoSource = it }
+        }
+    }
+
+    override suspend fun prepareAndPlay(
+        song: SongItem,
+        resource: PlaybackResource,
+        positionMs: Long,
+        resumePlayback: Boolean,
+        shouldCommit: () -> Boolean,
+        onPrepareFailure: (Throwable?) -> Unit,
+        recoveryPlaybackInstanceId: Long?,
+        replaceCurrentQueueItem: Boolean,
+    ): Boolean {
+        val candidate = buildSource(resource)
+        val preparation =
+            withTimeoutOrNull(15_000L) { awaitReady(candidate) }
+                ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
+        if (preparation is MediaPreparationResult.Failed) {
+            onPrepareFailure(preparation.error)
+            return false
+        }
+        if (!shouldCommit() || (recoveryPlaybackInstanceId != null && recoveryPlaybackInstanceId != currentInstance)) {
+            return false
+        }
+        closeActiveVideoSource()
+        val previousAudioSource = activeAudioSource
+        activeAudioSource = null
+        exo.setMediaSource(
+            buildSource(resource) { source -> activeAudioSource = source },
+        )
+        previousAudioSource?.close()
+        exo.prepare()
+        exo.seekTo(positionMs.coerceAtLeast(0L))
+        exo.playWhenReady = resumePlayback
+        currentSongValue = song
+        _currentSong.value = song
+        currentResource = resource
+        _currentPlaybackResource.value = resource
+        _loadError.value = null
+        currentInstance = instanceCounter.incrementAndGet()
+        eofInstance = currentInstance
+        lastEofInstance = 0L
+        if (replaceCurrentQueueItem) queue.replaceCurrent(song)
+        return true
+    }
+
+    private suspend fun awaitReady(source: MediaSource): MediaPreparationResult =
+        suspendCancellableCoroutine { continuation ->
+            val candidate = ExoPlayer.Builder(context).build()
+            candidate.addListener(
+                object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_READY &&
+                            continuation.isActive
+                        ) {
+                            candidate.release()
+                            continuation.resume(MediaPreparationResult.Ready)
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        if (continuation.isActive) {
+                            candidate.release()
+                            continuation.resume(MediaPreparationResult.Failed(error))
+                        }
+                    }
+                },
+            )
+            candidate.setMediaSource(source)
+            candidate.prepare()
+            continuation.invokeOnCancellation { candidate.release() }
+        }
+
+    private fun buildSource(
+        resource: PlaybackResource,
+        onSabrSourceOpened: (SeekableMediaSource) -> Unit = {},
+    ): MediaSource {
+        val factory: DataSource.Factory =
+            if (resource.isSabr) {
+                SabrDataSourceFactory(resource, onSabrSourceOpened)
+            } else {
+                DefaultDataSource.Factory(
+                    context,
+                    DefaultHttpDataSource.Factory().setDefaultRequestProperties(resource.headers),
+                )
+            }
+        return ProgressiveMediaSource
+            .Factory(
+                factory,
+            ).createMediaSource(
+                MediaItem
+                    .Builder()
+                    .setUri(
+                        if (resource.isSabr) "metrolist://sabr/${resource.videoId}" else resource.url,
+                    ).setMimeType(resource.mimeType)
+                    .build(),
+            )
+    }
+
+    private fun request(song: SongItem?) {
+        song ?: return
+        requestCounter++
+        exo.stop()
+        closeActiveVideoSource()
+        activeAudioSource?.close()
+        activeAudioSource = null
+        currentResource = null
+        currentInstance = 0L
+        currentSongValue = song
+        _currentSong.value = song
+        _currentPlaybackResource.value = null
+        _currentPosition.value = 0L
+        _duration.value = song.duration?.times(1000L) ?: 0L
+        _isPlaying.value = false
+        _loadError.value = null
+        queuePlaybackRequestsState.tryEmit(QueuePlaybackRequest(requestCounter, song))
+    }
+
+    private fun resourceFor(
+        song: SongItem,
+        url: String,
+    ) = PlaybackResource(song.id, url, emptyMap(), null, null)
+
+    private fun updateSourcePosition() {
+        activeAudioSource?.updatePlaybackPosition(_currentPosition.value)
+        activeVideoSource?.updatePlaybackPosition(_currentPosition.value)
+    }
+
+    private fun closeActiveVideoSource() {
+        activeVideoSource?.close()
+        activeVideoSource = null
+    }
+
+    private fun reportPlaybackFailure(error: Throwable) {
+        val category =
+            error.findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
+                ?: when ((error as? PlaybackException)?.errorCode) {
+                    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+                    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                    -> PlaybackFailureCategory.DECODER
+
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+                    -> PlaybackFailureCategory.RENDERER
+
+                    else -> PlaybackFailureClassifier.fromThrowable(error)
+                }
+        val mediaSourceFailure =
+            (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
+                ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
+        _loadError.value = "Media3 playback failed"
+        streamFailureState.tryEmit(
+            PlaybackFailure(
+                stage = "audio_stream",
+                message = "Media3 playback failed",
+                cause = error,
+                videoId = currentResource?.videoId,
+                playbackInstanceId = currentInstance,
+                playbackPositionMs = _currentPosition.value,
+                resumePlayback = exo.playWhenReady,
+                isMediaSourceFailure = mediaSourceFailure,
+                shouldExcludePlaybackProfile = mediaSourceFailure,
+                category = category,
+            ),
+        )
+    }
+}
+
+private sealed interface MediaPreparationResult {
+    data object Ready : MediaPreparationResult
+
+    data class Failed(
+        val error: Throwable,
+    ) : MediaPreparationResult
+}
+
+@OptIn(ExperimentalSabrApi::class)
+private class SabrDataSourceFactory(
+    private val resource: PlaybackResource,
+    private val onSourceOpened: (SeekableMediaSource) -> Unit,
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource =
+        object : BaseDataSource(true) {
+            private var input: SabrInputStream? = null
+            private var uri = android.net.Uri.EMPTY
+            private var opened = false
+            private var bytesRemaining = C.LENGTH_UNSET.toLong()
+
+            override fun open(dataSpec: DataSpec): Long {
+                uri = dataSpec.uri
+                transferInitializing(dataSpec)
+                input =
+                    SabrInputStream(mediaSize = resource.sabrBootstrap?.contentLengthBytes ?: resource.contentLengthBytes, streamFactory = {
+                        initial,
+                        position,
+                        ->
+                        SabrAudioStream(
+                            httpClient = GlobalYouTube.client,
+                            bootstrap = resource.sabrBootstrap!!,
+                            playbackPositionMs = position,
+                            initialPlayerTimeMs = initial,
+                            logger = MetrolistInnerTubeLogger,
+                        ).chunks()
+                    })
+                val source = checkNotNull(input)
+                source.seekToMediaPosition(dataSpec.position)
+                onSourceOpened(source)
+                val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
+                bytesRemaining =
+                    when {
+                        dataSpec.length != C.LENGTH_UNSET.toLong() -> available?.let { minOf(it, dataSpec.length) } ?: dataSpec.length
+                        available != null -> available
+                        else -> C.LENGTH_UNSET.toLong()
+                    }
+                opened = true
+                transferStarted(dataSpec)
+                return bytesRemaining
+            }
+
+            override fun read(
+                buffer: ByteArray,
+                offset: Int,
+                length: Int,
+            ): Int {
+                if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+                val requested =
+                    if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
+                val count = input?.read(buffer, offset, requested) ?: C.RESULT_END_OF_INPUT
+                if (count <= 0) return C.RESULT_END_OF_INPUT
+                if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= count
+                bytesTransferred(count)
+                return count
+            }
+
+            override fun close() {
+                input?.close()
+                input = null
+                if (opened) {
+                    opened = false
+                    transferEnded()
+                }
+            }
+
+            override fun getUri() = uri
+        }
+}

@@ -72,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -505,6 +506,13 @@ fun MetrolistApp(
 
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(isAndroidTv, useNavigationRail) {
+            if (isAndroidTv && useNavigationRail) {
+                withFrameNanos { }
+                selectedRailFocusRequester.requestFocus()
+            }
+        }
 
         // Uncollapse the header when switching tabs
         LaunchedEffect(navigationState.topLevelRoute) {

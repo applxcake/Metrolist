@@ -143,7 +143,7 @@ val appModule =
                             clientDirector =
                                 PlayerClientDirector(
                                     innerTube = benchmarkInnerTube,
-                                    fallbackStrategy = ContentAwareFallbackStrategy(benchmarkHealthTracker),
+                                    fallbackStrategy = ContentAwareFallbackStrategy(),
                                     tokenProvider = tokenProvider,
                                     clientHealthTracker = benchmarkHealthTracker,
                                 ),

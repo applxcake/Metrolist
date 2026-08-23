@@ -115,7 +115,7 @@ class PlayerClientDirector(
                     clients
                         .joinToString { selected ->
                             val transport = if (selected.client.useSabr) "SABR" else "Direct"
-                            "${selected.manifest?.id ?: selected.client.clientName} ($transport, score ${selected.score})"
+                            "${selected.manifest?.id ?: selected.client.clientName} ($transport)"
                         }.ifBlank { "none" },
                 )
                 append('.')
@@ -149,7 +149,7 @@ class PlayerClientDirector(
         YtLogger.d(
             TAG,
             "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString {
-                "${it.manifest?.id ?: it.client.clientName}:${it.score}"
+                it.manifest?.id ?: it.client.clientName
             }} excluded=${excludedClients.joinToString()} directAudioOnlyClients=$directAudioOnlyClients " +
                 "hints=${hints.diagnosticSummary()}",
         )

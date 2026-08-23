@@ -131,7 +131,7 @@ class SleepTimerController(
 }
 
 internal class MusicSleepTimerPlayer(
-    private val player: com.metrolist.shared.playback.MusicPlayer,
+    private val player: AndroidPlaybackPlayer,
 ) : SleepTimerPlayer {
     override val isAvailable: Boolean
         get() = true
@@ -146,7 +146,7 @@ internal class MusicSleepTimerPlayer(
     override fun pause() = player.pause()
 
     override fun cancelCrossfadeTransition() {
-        // MusicPlayer handles this internally
+        // The active backend owns any renderer-specific transition state.
     }
 
     override fun setSleepTimerGain(gain: Float) {

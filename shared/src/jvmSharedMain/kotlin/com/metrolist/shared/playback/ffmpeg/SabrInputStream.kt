@@ -37,7 +37,7 @@ internal interface PlaybackPositionInput {
 }
 
 @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-internal class SabrInputStream(
+class SabrInputStream(
     override val mediaSize: Long?,
     private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
     private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,

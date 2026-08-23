@@ -106,7 +106,9 @@ import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import com.metrolist.android.BuildConfig as AndroidBuildConfig
 
 @UnstableApi
 class MusicService :
@@ -144,13 +146,14 @@ class MusicService :
         }
     }
 
-    lateinit var player: MusicPlayer
+    lateinit var player: AndroidPlaybackPlayer
         private set
-    var media3Player: FFmpegPlayer? = null
+    var media3Player: Player? = null
         private set
     private var mediaSession: MediaLibrarySession? = null
     private var mediaController: MediaController? = null
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
+    private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private lateinit var scrobbleManager: ScrobbleManager
     lateinit var sleepTimerController: SleepTimerController
         private set
@@ -191,7 +194,7 @@ class MusicService :
     private var recommendationBootstrapJob: Job? = null
     private var endOfQueueRecoveryJob: Job? = null
     private var nextTrackPreloadJob: Job? = null
-    private var nextTrackPreloadToken: MusicPlayer.PlaybackPreloadToken? = null
+    private var nextTrackPreloadToken: AndroidPlaybackPlayer.PlaybackPreloadToken? = null
     private var nextTrackPreloadResource: PlaybackResource? = null
     private var nextTrackPreloadExpectedInstanceId = 0L
     private var nextTrackPreloadAttempt: NextTrackPreloadAttempt? = null
@@ -221,8 +224,7 @@ class MusicService :
     override fun onBind(intent: Intent?): IBinder? =
         if (intent?.getBooleanExtra("internal_bind", false) == true) binder else super.onBind(intent)
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
-        mediaSession?.takeIf { controllerInfo.isTrusted }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onCreate() {
         super.onCreate()
@@ -235,7 +237,12 @@ class MusicService :
         defaultNotifProvider.setSmallIcon(R.drawable.small_icon)
         setMediaNotificationProvider(defaultNotifProvider)
 
-        player = MusicPlayer()
+        player =
+            if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) {
+                NativeAndroidPlaybackPlayer(MusicPlayer())
+            } else {
+                ExoPlaybackPlayer(this)
+            }
         media3Player = FFmpegPlayer(player)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
@@ -256,7 +263,10 @@ class MusicService :
         observeSettingsChanges()
         startDiscordSync()
 
-        Timber.tag(TAG).d("MusicService created with shared engine")
+        Timber.tag(TAG).d(
+            "MusicService created backend=%s",
+            if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) "native" else "compat",
+        )
     }
 
     private fun observeSettingsChanges() {
@@ -511,7 +521,8 @@ class MusicService :
                 ?.takeIf {
                     decision.action == PlaybackRecoveryAction.RETRY_CLIENT ||
                         failureCategory == PlaybackFailureCategory.CDN_FORBIDDEN ||
-                        failureCategory == PlaybackFailureCategory.SABR_PROTOCOL
+                        failureCategory == PlaybackFailureCategory.SABR_PROTOCOL ||
+                        failureCategory == PlaybackFailureCategory.SABR_ATTESTATION
                 }?.let { resource ->
                     streamResolver.reportPlaybackFailure(
                         videoId = videoId,
@@ -657,7 +668,11 @@ class MusicService :
 
                     if (
                         currentFailure.isMediaTransportFailure() &&
-                        (category == PlaybackFailureCategory.CDN_FORBIDDEN || category == PlaybackFailureCategory.SABR_PROTOCOL)
+                        (
+                            category == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                                category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                category == PlaybackFailureCategory.SABR_ATTESTATION
+                        )
                     ) {
                         streamResolver.reportPlaybackFailure(
                             videoId = request.song.id,
@@ -1514,14 +1529,35 @@ class MusicService :
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult.accept(
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+        ): MediaSession.ConnectionResult {
+            Timber.tag(TAG).d(
+                "Media controller connected trusted=%s version=%d",
+                controller.isTrusted,
+                controller.controllerVersion,
+            )
+            if (!controller.isTrusted) {
+                return MediaSession.ConnectionResult.reject()
+            }
+            val sessionCommands =
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                     .buildUpon()
                     .add(MediaSessionConstants.CommandToggleLike)
-                    .build(),
+                    .add(MediaSessionConstants.CommandToggleShuffle)
+                    .build()
+            return MediaSession.ConnectionResult.accept(
+                sessionCommands,
                 MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
             )
+        }
+
+        override fun onDisconnected(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ) {
+            automotiveRootBrowsableOnly.remove(controller)
+            Timber.tag(TAG).d("Media controller disconnected")
+            super.onDisconnected(session, controller)
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -1529,18 +1565,33 @@ class MusicService :
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction == MediaSessionConstants.ACTION_TOGGLE_LIKE) {
-                toggleFavorite()
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            when (customCommand.customAction) {
+                MediaSessionConstants.ACTION_TOGGLE_LIKE -> {
+                    toggleFavorite()
+                }
+
+                MediaSessionConstants.ACTION_TOGGLE_SHUFFLE -> {
+                    media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
+                }
+
+                else -> {
+                    return super.onCustomCommand(session, controller, customCommand, args)
+                }
             }
-            return super.onCustomCommand(session, controller, customCommand, args)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val browsableOnly =
+                params?.extras?.getBoolean(MediaConstants.EXTRA_KEY_ROOT_CHILDREN_BROWSABLE_ONLY, false) == true
+            automotiveRootBrowsableOnly[browser] = browsableOnly
+            Timber.tag(TAG).d("Automotive library root requested browsableOnly=%s", browsableOnly)
+            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
+        }
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -1551,7 +1602,93 @@ class MusicService :
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             serviceScope.future {
-                LibraryResult.ofItemList(automotiveLibrary.children(parentId, page, pageSize), params)
+                if (page < 0 || pageSize <= 0) {
+                    return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
+                }
+                try {
+                    val items =
+                        automotiveLibrary.children(
+                            parentId = parentId,
+                            page = page,
+                            pageSize = pageSize,
+                            rootBrowsableOnly = automotiveRootBrowsableOnly[browser] == true,
+                        )
+                    Timber.tag(TAG).d(
+                        "Automotive library children loaded root=%s page=%d count=%d",
+                        parentId == AutomotiveMediaIds.ROOT,
+                        page,
+                        items.size,
+                    )
+                    LibraryResult.ofItemList(items, params)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Timber.tag(TAG).e(error, "Automotive library children failed")
+                    LibraryResult.ofError(SessionError.ERROR_IO, params)
+                }
+            }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            serviceScope.future {
+                try {
+                    automotiveLibrary.item(mediaId)?.let { LibraryResult.ofItem(it, null) }
+                        ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Timber.tag(TAG).e(error, "Automotive library item lookup failed")
+                    LibraryResult.ofError(SessionError.ERROR_IO)
+                }
+            }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> =
+            serviceScope.future {
+                if (query.isBlank()) {
+                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
+                } else {
+                    try {
+                        val count = automotiveLibrary.searchSongs(query).size
+                        session.notifySearchResultChanged(browser, query, count, params)
+                        LibraryResult.ofVoid(params)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Timber.tag(TAG).e(error, "Automotive library search failed")
+                        LibraryResult.ofError(SessionError.ERROR_IO, params)
+                    }
+                }
+            }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            serviceScope.future {
+                if (query.isBlank() || page < 0 || pageSize <= 0) {
+                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
+                } else {
+                    try {
+                        LibraryResult.ofItemList(automotiveLibrary.search(query, page, pageSize), params)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Timber.tag(TAG).e(error, "Automotive library search results failed")
+                        LibraryResult.ofError(SessionError.ERROR_IO, params)
+                    }
+                }
             }
 
         override fun onSetMediaItems(

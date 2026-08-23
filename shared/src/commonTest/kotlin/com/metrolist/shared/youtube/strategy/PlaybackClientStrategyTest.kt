@@ -259,30 +259,6 @@ class PlaybackClientStrategyTest {
     }
 
     @Test
-    fun repeatedMediaFailuresPutAClientOnCooldown() {
-        var nowMs = 1_000L
-        val healthTracker = ClientHealthTracker(nowMs = { nowMs })
-        val strategy = ContentAwareFallbackStrategy(healthTracker)
-        val request = ClientSelectionRequest(ContentHints(), authenticated = false)
-        val originalFirst =
-            checkNotNull(
-                strategy
-                    .selectClients(request)
-                    .candidates
-                    .first()
-                    .manifest
-                    ?.id,
-            )
-
-        healthTracker.recordFailure(originalFirst, ClientFailureKind.MEDIA_FAILURE)
-        healthTracker.recordFailure(originalFirst, ClientFailureKind.MEDIA_FAILURE)
-
-        assertTrue(healthTracker.scoreAdjustment(originalFirst) < -1_000)
-        nowMs += 2 * 60 * 1000L + 1L
-        assertTrue(healthTracker.scoreAdjustment(originalFirst) > -1_000)
-    }
-
-    @Test
     fun clientFailuresStayScopedToContentAndAuthenticationState() {
         val tracker = ClientHealthTracker(nowMs = { 1_000L })
         val normalSignedOut = ClientHealthScope.from(ContentHints(), authenticated = false)

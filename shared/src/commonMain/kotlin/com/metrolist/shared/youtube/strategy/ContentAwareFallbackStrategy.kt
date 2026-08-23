@@ -3,9 +3,7 @@ package com.metrolist.shared.youtube.strategy
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 
-class ContentAwareFallbackStrategy(
-    private val healthTracker: ClientHealthTracker = ClientHealthTracker(),
-) : ClientFallbackStrategy {
+class ContentAwareFallbackStrategy : ClientFallbackStrategy {
     override fun resolveClients(hints: ContentHints): List<YouTubeClient> =
         selectClients(
             ClientSelectionRequest(
@@ -27,7 +25,6 @@ class ContentAwareFallbackStrategy(
                             SelectedClient(
                                 client = option.client,
                                 manifest = option.manifest,
-                                score = Int.MAX_VALUE,
                                 reasons = listOf("manual override") + rejectionReasons.map { "ignored: $it" },
                             ),
                         ),
@@ -40,32 +37,32 @@ class ContentAwareFallbackStrategy(
                 )
         }
 
-        val candidates = mutableListOf<SelectedClient>()
-        PlaybackClientCatalog.automaticManifests.forEach { manifest ->
-            if (manifest.isExcluded(request.excludedClients, request.availablePoTokenProviders)) return@forEach
-            val rejectionReasons = hardRejectionReasons(manifest, request)
-            if (rejectionReasons.isNotEmpty()) {
-                rejected += RejectedClient(manifest, rejectionReasons)
-                return@forEach
+        val chain = chainFor(request.hints)
+        val orderedChain =
+            if (request.transportPreference == PlaybackTransportPreference.SABR) {
+                chain.filter(::isSabr) + chain.filterNot(::isSabr)
+            } else {
+                chain
             }
-
-            val (score, reasons) = score(manifest, request)
-            candidates += SelectedClient(manifest.client, manifest, score, reasons)
-        }
-
-        val orderedCandidates =
-            candidates.sortedWith(
-                compareBy<SelectedClient> {
-                    when (request.transportPreference) {
-                        PlaybackTransportPreference.AUTO -> if (it.client.useSabr) 1 else 0
-                        PlaybackTransportPreference.SABR -> if (it.client.useSabr) 0 else 1
-                        else -> 0
-                    }
-                }.thenByDescending { it.score }
-                    .thenBy { it.manifest?.id },
-            )
+        val candidates =
+            orderedChain.mapNotNull { manifestId ->
+                val manifest = PlaybackClientCatalog.findManifest(manifestId) ?: return@mapNotNull null
+                if (manifest.isExcluded(request.excludedClients, request.availablePoTokenProviders)) {
+                    return@mapNotNull null
+                }
+                val rejectionReasons = hardRejectionReasons(manifest, request)
+                if (rejectionReasons.isNotEmpty()) {
+                    rejected += RejectedClient(manifest, rejectionReasons)
+                    return@mapNotNull null
+                }
+                SelectedClient(
+                    client = manifest.client,
+                    manifest = manifest,
+                    reasons = listOf("fixed client chain"),
+                )
+            }
         return ClientSelectionResult(
-            candidates = orderedCandidates,
+            candidates = candidates,
             rejected = rejected.distinctBy { it.manifest.id }.sortedBy { it.manifest.id },
         )
     }
@@ -158,93 +155,93 @@ class ContentAwareFallbackStrategy(
                     (requiresPoTokens && poExcluded)
             }
 
-    private fun score(
-        manifest: PlaybackClientManifest,
-        request: ClientSelectionRequest,
-    ): Pair<Int, List<String>> {
-        var score = manifest.priority
-        val reasons = mutableListOf("base=${manifest.priority}")
-
-        fun adjust(
-            value: Int,
-            reason: String,
-        ) {
-            score += value
-            reasons += "$reason=${if (value >= 0) "+" else ""}$value"
+    private fun chainFor(hints: ContentHints): List<String> =
+        when {
+            hints.isUploaded == true -> RESTRICTED_CHAIN
+            hints.isLive == true -> LIVE_CHAIN
+            hints.isAgeRestricted == true -> RESTRICTED_CHAIN
+            hints.isKidsContent == true -> KIDS_CHAIN
+            hints.isExplicit == true -> EXPLICIT_CHAIN
+            else -> DEFAULT_CHAIN
         }
 
-        when (manifest.content.supportFor(request.hints)) {
-            CapabilitySupport.SUPPORTED -> adjust(25, "content")
-            CapabilitySupport.LIMITED -> adjust(-12, "content-limited")
-            CapabilitySupport.UNKNOWN -> adjust(-4, "content-unknown")
-            CapabilitySupport.UNSUPPORTED -> Unit
-        }
+    private fun isSabr(manifestId: String): Boolean = PlaybackClientCatalog.findManifest(manifestId)?.client?.useSabr == true
 
-        val restrictedContent =
-            request.hints.isExplicit == true ||
-                request.hints.isKidsContent == true ||
-                request.hints.isAgeRestricted == true ||
-                request.hints.isUploaded == true
-        if (restrictedContent && manifest.authentication == AuthenticationPolicy.OPTIONAL) {
-            adjust(if (request.authenticated) 18 else -18, if (request.authenticated) "authenticated" else "signed-out")
-        }
-        if (manifest.authentication == AuthenticationPolicy.REQUIRED) adjust(8, "auth-specialist")
-
-        when (request.transportPreference) {
-            PlaybackTransportPreference.AUTO -> {
-                if (PlaybackTransport.DIRECT in manifest.transports) adjust(10, "direct-fast-path")
-            }
-
-            PlaybackTransportPreference.DIRECT -> {
-                adjust(if (PlaybackTransport.DIRECT in manifest.transports) 30 else -30, "direct-preference")
-            }
-
-            PlaybackTransportPreference.SABR -> {
-                adjust(if (PlaybackTransport.SABR in manifest.transports) 30 else -30, "sabr-preference")
-            }
-
-            PlaybackTransportPreference.HLS -> {
-                adjust(if (PlaybackTransport.HLS in manifest.transports) 30 else -30, "hls-preference")
-            }
-        }
-
-        if (request.hints.wantVideo && manifest.client.clientName.startsWith("WEB")) {
-            adjust(25, "web-video-preferred")
-        }
-        if (request.hints.wantVideo && manifest.client.useWebPoTokens) {
-            adjust(30, "video-potoken-preferred")
-        }
-
-        when (manifest.lifecycle) {
-            ClientLifecycle.STABLE -> Unit
-            ClientLifecycle.CANARY -> adjust(-15, "canary")
-            ClientLifecycle.EXPERIMENTAL -> adjust(-10, "experimental")
-            ClientLifecycle.UNRELEASED -> adjust(-5, "unreleased")
-            ClientLifecycle.DEPRECATED -> adjust(-20, "deprecated")
-            ClientLifecycle.BROKEN -> adjust(-100, "broken")
-        }
-
-        val tokenRules = listOf(manifest.poTokens.player, manifest.poTokens.gvs)
-        val requiredTokenCount = tokenRules.count { it.requirement == PoTokenRequirement.REQUIRED }
-        val optionalTokenCount = tokenRules.count { it.requirement == PoTokenRequirement.OPTIONAL }
-        if (requiredTokenCount > 0) adjust(-12 * requiredTokenCount, "required-token")
-        if (optionalTokenCount > 0) adjust(-4 * optionalTokenCount, "optional-token")
-
-        if (manifest.request.nTransform == JavaScriptRequirement.RESPONSE_DEPENDENT) adjust(-4, "possible-n-transform")
-        if (manifest.request.signatureCipher == JavaScriptRequirement.RESPONSE_DEPENDENT) adjust(-3, "possible-cipher")
-        when (manifest.request.webView) {
-            WebViewRequirement.NONE -> Unit
-            WebViewRequirement.OPTIONAL_TOKEN_MINTING -> adjust(-2, "optional-web-runtime")
-            WebViewRequirement.REQUIRED_TOKEN_MINTING -> adjust(-8, "token-web-runtime")
-            WebViewRequirement.FULL_PLAYER -> adjust(-25, "full-webview")
-        }
-
-        val healthAdjustment =
-            healthTracker.scoreAdjustment(
-                manifest.id,
-                ClientHealthScope.from(request.hints, request.authenticated),
+    private companion object {
+        val DEFAULT_CHAIN =
+            listOf(
+                "VISIONOS_0_1",
+                "WEB_EMBEDDED_PLAYER",
+                "WEB_REMIX",
+                "WEB_CREATOR",
+                "TVHTML5_SIMPLY",
+                "WEB_KIDS",
+                "WEB_REMIX_SABR",
+                "WEB_SABR",
+                "MWEB_SABR",
+                "VISIONOS_SABR",
+                "WEB_SAFARI_SABR",
+                "TVHTML5_SIMPLY_SABR",
             )
-        if (healthAdjustment != 0) adjust(healthAdjustment, "runtime-health")
-        return score to reasons
+        val EXPLICIT_CHAIN =
+            listOf(
+                "WEB_REMIX",
+                "WEB_EMBEDDED_PLAYER",
+                "WEB_CREATOR",
+                "VISIONOS_0_1",
+                "TVHTML5_SIMPLY",
+                "WEB_KIDS",
+                "WEB_SABR",
+                "WEB_REMIX_SABR",
+                "MWEB_SABR",
+                "WEB_SAFARI_SABR",
+                "VISIONOS_SABR",
+                "TVHTML5_SIMPLY_SABR",
+            )
+        val KIDS_CHAIN =
+            listOf(
+                "WEB_EMBEDDED_PLAYER",
+                "WEB_REMIX",
+                "WEB_CREATOR",
+                "WEB_KIDS",
+                "TVHTML5_SIMPLY",
+                "VISIONOS_0_1",
+                "WEB_REMIX_SABR",
+                "WEB_SABR",
+                "MWEB_SABR",
+                "WEB_SAFARI_SABR",
+                "TVHTML5_SIMPLY_SABR",
+                "VISIONOS_SABR",
+            )
+        val RESTRICTED_CHAIN =
+            listOf(
+                "WEB_REMIX",
+                "WEB_CREATOR",
+                "WEB_EMBEDDED_PLAYER",
+                "TVHTML5_SIMPLY",
+                "VISIONOS_0_1",
+                "WEB_KIDS",
+                "WEB_REMIX_SABR",
+                "WEB_SABR",
+                "MWEB_SABR",
+                "WEB_SAFARI_SABR",
+                "TVHTML5_SIMPLY_SABR",
+                "VISIONOS_SABR",
+            )
+        val LIVE_CHAIN =
+            listOf(
+                "WEB_REMIX",
+                "WEB_CREATOR",
+                "TVHTML5_SIMPLY",
+                "WEB_EMBEDDED_PLAYER",
+                "VISIONOS_0_1",
+                "WEB_KIDS",
+                "WEB_REMIX_SABR",
+                "WEB_SABR",
+                "MWEB_SABR",
+                "WEB_SAFARI_SABR",
+                "TVHTML5_SIMPLY_SABR",
+                "VISIONOS_SABR",
+            )
     }
 }

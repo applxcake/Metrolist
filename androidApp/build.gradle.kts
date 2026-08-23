@@ -12,6 +12,7 @@ plugins {
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
+val androidCompat = providers.gradleProperty("androidCompat").map(String::toBoolean).getOrElse(false)
 val bundledLanguageTags =
     rootProject
         .file("shared/src/commonMain/composeResources")
@@ -73,6 +74,7 @@ android {
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
+        buildConfigField("Boolean", "USE_NATIVE_AUDIO_ENGINE", (!androidCompat).toString())
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
@@ -110,7 +112,7 @@ android {
 
             ndk {
                 abiFilters.clear()
-                abiFilters.add("arm64-v8a")
+                if (!androidCompat) abiFilters.add("arm64-v8a")
             }
         }
         debug {
@@ -119,7 +121,7 @@ android {
 
             ndk {
                 abiFilters.clear()
-                abiFilters.add("arm64-v8a")
+                if (!androidCompat) abiFilters.add("arm64-v8a")
             }
         }
     }
@@ -191,6 +193,7 @@ dependencies {
 
     // Media Playback
     implementation(libs.media3.common)
+    implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource)
     implementation(libs.media3.ui)
