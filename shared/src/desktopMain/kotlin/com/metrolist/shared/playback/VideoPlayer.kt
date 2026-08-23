@@ -735,6 +735,8 @@ actual class VideoPlayer actual constructor(
             }
         }
 
+        val processDuration = System.nanoTime() - renderStartNanos
+
         if (videoFrame == null) {
             droppedFramesCount++
             return false
@@ -750,9 +752,10 @@ actual class VideoPlayer actual constructor(
             }
         }
 
+        val emitStartNanos = System.nanoTime()
         onFrame(videoFrame)
+        val renderDuration = processDuration + (System.nanoTime() - emitStartNanos)
 
-        val renderDuration = System.nanoTime() - renderStartNanos
         lastRenderDurationNanos = renderDuration
         lastVideoPtsMs = frameMs
         renderedFramesCount++
