@@ -4,8 +4,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.utils.sha1
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
-import com.metrolist.shared.model.canSwitchToMusicVideo
-import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -480,9 +479,9 @@ class DefaultStreamResolver(
         val shouldLookupMv =
             hints.wantVideo &&
                 sourceSong != null &&
-                !sourceSong.isOfficialMusicVideo &&
+                !sourceSong.isVideoSong &&
                 !sourceSong.isLocal &&
-                sourceSong.musicVideoType != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+                !sourceSong.isPodcast &&
                 musicVideoResolver != null
         if (shouldLookupMv) {
             YtLogger.d(TAG, "resolving music video for videoId=$videoId type=${sourceSong.musicVideoType}")
@@ -512,7 +511,7 @@ class DefaultStreamResolver(
             }
         } else {
             extractVideoId = videoId
-            if (sourceSong?.isOfficialMusicVideo == true || sourceSong?.isVideoSong == true) {
+            if (sourceSong?.isVideoSong == true) {
                 counterpartSource = "Direct Video Track"
             }
         }

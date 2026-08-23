@@ -118,6 +118,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -1515,7 +1516,7 @@ internal fun shouldShowVideoButton(): Boolean {
     if (Settings.shared.hideVideoSongs) return false
     if (!PlayerState.isVideoAvailable) return false
     if (track == null) return false
-    if (track.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return false
+    if (track.isPodcast) return false
     if (track.id.startsWith("local_")) return false
     val alreadyVideo = isVideoType(track.musicVideoType)
     return alreadyVideo || Settings.shared.enableMusicVideos

@@ -151,6 +151,7 @@ class PlayerViewModel(
                         mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
                         mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
                         mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
+                        isVideoAvailable = if (isNewSong) song?.isVideoSong == true else _uiState.value.isVideoAvailable,
                     )
                 if (isNewSong) {
                     song?.let { extractColors(it.id, it.thumbnail) }

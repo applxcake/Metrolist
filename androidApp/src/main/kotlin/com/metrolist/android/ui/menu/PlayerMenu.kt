@@ -72,8 +72,7 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.canSwitchToMusicVideo
-import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.canToggleMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -413,16 +412,16 @@ fun PlayerMenu(
                     )
                 }
 
-                // Music video toggle: swap the current track for its official music video.
+                // Music video toggle: swap the current track for its official music video or vice versa.
                 // Hidden in Listen Together rooms, since swapping the host's queue item would
                 // desync the shared playback for every participant.
+                val currentSongItem = currentSong?.toSongItem()
+                val isCurrentlyVideo = uiState.isVideoModeActive || currentSongItem?.isVideoSong == true
+                val canToggle = currentSongItem?.canToggleMusicVideo == true
                 val videoModeAvailable =
                     !isInListenTogetherRoom &&
-                        (
-                            uiState.isVideoModeActive ||
-                                currentSong?.toSongItem()?.isOfficialMusicVideo == true ||
-                                currentSong?.toSongItem()?.canSwitchToMusicVideo == true
-                        )
+                        canToggle &&
+                        (isCurrentlyVideo || uiState.isVideoAvailable || Settings.shared.enableMusicVideos)
                 if (videoModeAvailable) {
                     item {
                         PlayerMenuActionGroup(
@@ -430,7 +429,7 @@ fun PlayerMenu(
                                 listOf(
                                     PlayerMenuAction(
                                         icon =
-                                            if (uiState.isVideoModeActive) {
+                                            if (isCurrentlyVideo) {
                                                 MetrolistIcons.Outlined.MusicNote
                                             } else {
                                                 MetrolistIcons.Outlined.PlayArrow
@@ -441,7 +440,7 @@ fun PlayerMenu(
                                                     stringResource(R.string.music_video_looking_up)
                                                 }
 
-                                                uiState.isVideoModeActive || currentSong?.toSongItem()?.isOfficialMusicVideo == true -> {
+                                                isCurrentlyVideo -> {
                                                     stringResource(R.string.play_original_track)
                                                 }
 
@@ -460,7 +459,7 @@ fun PlayerMenu(
                     }
                 }
 
-                if (currentSong?.toSongItem()?.isVideoSong == true && !isInListenTogetherRoom) {
+                if (isCurrentlyVideo && !isInListenTogetherRoom) {
                     item {
                         PlayerMenuActionGroup(
                             actions =

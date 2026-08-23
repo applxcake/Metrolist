@@ -79,15 +79,30 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun musicVideoSwitchAllowsArtistTracksButNotOfficialVideos() {
+    fun musicVideoSwitchAllowsArtistTracksAndSongsButNotVideosOrPodcasts() {
         val lowerCaseArtistTrack =
             SongItem("lower-atv", "Lower ATV", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_atv")
+        val localSong =
+            SongItem("local_123", "Local Track", null, artists = emptyList(), album = null, isLocal = true)
 
         assertTrue(artistVideo.canSwitchToMusicVideo)
         assertTrue(lowerCaseArtistTrack.canSwitchToMusicVideo)
+        assertTrue(cleanSong.canSwitchToMusicVideo)
         assertFalse(musicVideo.canSwitchToMusicVideo)
-        assertFalse(cleanSong.canSwitchToMusicVideo)
         assertFalse(podcastEpisode.canSwitchToMusicVideo)
+        assertFalse(localSong.canSwitchToMusicVideo)
+
+        assertTrue(musicVideo.canSwitchToAudioTrack)
+        assertFalse(artistVideo.canSwitchToAudioTrack)
+        assertFalse(cleanSong.canSwitchToAudioTrack)
+        assertFalse(podcastEpisode.canSwitchToAudioTrack)
+        assertFalse(localSong.canSwitchToAudioTrack)
+
+        assertTrue(cleanSong.canToggleMusicVideo)
+        assertTrue(artistVideo.canToggleMusicVideo)
+        assertTrue(musicVideo.canToggleMusicVideo)
+        assertFalse(podcastEpisode.canToggleMusicVideo)
+        assertFalse(localSong.canToggleMusicVideo)
     }
 
     @Test

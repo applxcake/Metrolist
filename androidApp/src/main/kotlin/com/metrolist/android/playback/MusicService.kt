@@ -58,7 +58,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
-import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.MusicPlayer
@@ -1245,7 +1245,7 @@ class MusicService :
         val sourceSong = player.currentSong.value ?: return
         if (
             sourceSong.id.startsWith("local_") ||
-            sourceSong.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+            sourceSong.isPodcast
         ) {
             return
         }

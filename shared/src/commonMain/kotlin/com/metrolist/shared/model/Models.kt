@@ -254,8 +254,20 @@ fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${arti
 
 val SongItem.canSwitchToMusicVideo: Boolean
     get() =
-        !isOfficialMusicVideo &&
-            (isVideoSong || parseMusicVideoType(musicVideoType) == MusicVideoType.ATV)
+        !isVideoSong &&
+            !isLocal &&
+            !id.startsWith("local_") &&
+            !isPodcast
+
+val SongItem.canSwitchToAudioTrack: Boolean
+    get() =
+        isVideoSong &&
+            !isLocal &&
+            !id.startsWith("local_") &&
+            !isPodcast
+
+val SongItem.canToggleMusicVideo: Boolean
+    get() = !isLocal && !id.startsWith("local_") && !isPodcast
 
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
