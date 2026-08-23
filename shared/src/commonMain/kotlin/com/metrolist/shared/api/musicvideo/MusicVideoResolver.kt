@@ -1,9 +1,9 @@
 package com.metrolist.shared.api.musicvideo
 
 import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
-import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialVideoType

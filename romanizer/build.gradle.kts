@@ -33,7 +33,7 @@ android {
 dependencies {
     implementation(project(":androidApp"))
     implementation(project(":shared"))
-    
+
     implementation(libs.kuromoji.ipadic)
     implementation(libs.pinyin)
 }

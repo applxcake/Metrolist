@@ -59,12 +59,20 @@ class ContentFiltersTest {
     @Test
     fun isVideoSongRecognizesOfficialUgcAndPlainVideoTypes() {
         val ugcVideo = SongItem("ugc", "UGC", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
-        val userGeneratedVideo = SongItem("ugc2", "UGC2", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_USER_GENERATED")
+        val userGeneratedVideo =
+            SongItem("ugc2", "UGC2", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_USER_GENERATED")
         val plainVideo = SongItem("plain", "Plain", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_VIDEO")
         val rawVideo = SongItem("raw-video", "Raw Video", null, artists = emptyList(), album = null, musicVideoType = "VIDEO")
         val rawVideos = SongItem("raw-videos", "Raw Videos", null, artists = emptyList(), album = null, musicVideoType = "VIDEOS")
         val officialSourceVideo =
-            SongItem("osmv", "Official Source", null, artists = emptyList(), album = null, musicVideoType = "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC_VIDEO")
+            SongItem(
+                "osmv",
+                "Official Source",
+                null,
+                artists = emptyList(),
+                album = null,
+                musicVideoType = "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC_VIDEO",
+            )
 
         assertFalse(artistVideo.isVideoSong)
         assertTrue(musicVideo.isVideoSong)

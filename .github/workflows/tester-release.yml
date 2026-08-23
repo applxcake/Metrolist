@@ -284,7 +284,7 @@ jobs:
             exit 1
           }
 
-      - name: Generate changelog with OpenCode Go
+      - name: Generate release notes and full changelog
         id: changelog
         shell: bash
         env:
@@ -360,7 +360,7 @@ jobs:
             echo "OpenCode summary was unavailable; using a safe fallback message (finish reason: $finish_reason, visible chars: $visible_chars, reasoning chars: $reasoning_chars)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          cp ai-changelog.md release-assets/CHANGELOG.md
+          git log > release-assets/CHANGELOG.md
 
       - name: Create release metadata
         shell: bash
@@ -489,7 +489,7 @@ jobs:
           [[ "$TESTER_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_TESTER_ROLE_ID is invalid" >&2; exit 1; }
           [[ "$DONOR_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_DONOR_ROLE_ID is invalid" >&2; exit 1; }
 
-          jq -Rs -r '.[0:3400]' "release-assets/metrolist-${APP_VERSION}-CHANGELOG.md" > discord-changelog.txt
+          jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
           downloads="$(printf '%s\n%s\n%s\n%s' \
             "[Android ARM64]($ANDROID_URL) | [Android TV / compatibility]($ANDROID_COMPAT_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \

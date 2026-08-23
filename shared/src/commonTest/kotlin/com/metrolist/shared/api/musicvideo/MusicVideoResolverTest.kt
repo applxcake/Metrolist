@@ -615,8 +615,11 @@ class MusicVideoResolverTest {
         val track1 = song("TRACK1", "Song 1", "Artist 1", "MUSIC_VIDEO_TYPE_ATV")
         val track2 = song("TRACK2", "Song 2", "Artist 2", "MUSIC_VIDEO_TYPE_ATV")
         val search: suspend (String, SearchFilter) -> SearchResultPage = { query, _ ->
-            if (query.contains("Song 1")) SearchResultPage(listOf(omv1), null)
-            else SearchResultPage(listOf(omv2), null)
+            if (query.contains("Song 1")) {
+                SearchResultPage(listOf(omv1), null)
+            } else {
+                SearchResultPage(listOf(omv2), null)
+            }
         }
 
         runBlocking {
@@ -654,7 +657,8 @@ class MusicVideoResolverTest {
         }
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, counterpartLookup = counterpartLookup, songLookup = { null }, settings = settings)
+            val resolver =
+                MusicVideoResolver(search = search, counterpartLookup = counterpartLookup, songLookup = { null }, settings = settings)
             val first = resolver.resolveMusicVideo(track)
             assertEquals(MusicVideoResult.Found("MVID", null, CounterpartResolutionSource.AUTHORITATIVE), first)
             assertEquals(1, resolver.getCacheEntryCount())
