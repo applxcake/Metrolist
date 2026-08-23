@@ -277,12 +277,13 @@ internal fun shouldShowVideoButton(
 ): Boolean {
     if (isListenTogetherGuest) return false
     if (hideVideoSongs) return false
-    if (!isVideoAvailable) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
     if (songId.startsWith("local_")) return false
     val alreadyVideo = isVideoType(musicVideoType)
-    return alreadyVideo || musicVideosEnabled
+    if (alreadyVideo) return true
+    if (!isVideoAvailable) return false
+    return musicVideosEnabled
 }
 
 @Composable

@@ -1514,12 +1514,13 @@ internal fun shouldShowVideoButton(): Boolean {
     val track = PlayerState.currentTrack
     if (PlayerState.isListenTogetherGuest()) return false
     if (Settings.shared.hideVideoSongs) return false
-    if (!PlayerState.isVideoAvailable) return false
     if (track == null) return false
     if (track.isPodcast) return false
     if (track.id.startsWith("local_")) return false
     val alreadyVideo = isVideoType(track.musicVideoType)
-    return alreadyVideo || Settings.shared.enableMusicVideos
+    if (alreadyVideo) return true
+    if (!PlayerState.isVideoAvailable) return false
+    return Settings.shared.enableMusicVideos
 }
 
 @Composable

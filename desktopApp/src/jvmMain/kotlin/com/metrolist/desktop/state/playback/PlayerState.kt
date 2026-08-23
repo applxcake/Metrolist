@@ -755,8 +755,8 @@ object PlayerState {
                 currentTrack = song
                 markVideoUnavailable()
                 song?.let {
-                    isVideoAvailable = player.currentPlaybackResource.value?.hasVideo == true
-                    if (isVideoAvailable) startVideo()
+                    isVideoAvailable = it.isVideoSong || player.currentPlaybackResource.value?.hasVideo == true
+                    if (isVideoAvailable && UiState.showVideoViewer) startVideo()
 
                     if (it.isVideoSong) {
                         scope.launch {
@@ -1425,7 +1425,7 @@ object PlayerState {
         song: SongItem,
         showError: Boolean = false,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen
+        val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen || song.isVideoSong
         val hints = song.toContentHints().copy(wantVideo = wantVideo)
         val resource = fetchPlaybackResource(song.id, hints, showError && !wantVideo, song)
         if (resource == null && wantVideo) {
