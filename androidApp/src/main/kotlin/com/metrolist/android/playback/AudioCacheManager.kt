@@ -83,18 +83,25 @@ class AudioCacheManager(
     ) {
         if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
         if (resource.url.startsWith("file:")) return
+        val mvId = resource.musicVideoId
+        val targetSong =
+            if (mvId != null && mvId != song.id) {
+                song.copy(id = mvId)
+            } else {
+                song
+            }
         synchronized(activeDownloads) {
-            if (!activeDownloads.add(song.id)) return
+            if (!activeDownloads.add(targetSong.id)) return
         }
 
         scope.launch(Dispatchers.IO) {
             try {
-                storeAudioFile(song, resource, KIND_CACHE)
+                storeAudioFile(targetSong, resource, KIND_CACHE)
             } catch (e: Exception) {
-                Timber.tag(TAG).w(e, "audio cache failed songId=%s", song.id)
+                Timber.tag(TAG).w(e, "audio cache failed songId=%s", targetSong.id)
             } finally {
                 synchronized(activeDownloads) {
-                    activeDownloads.remove(song.id)
+                    activeDownloads.remove(targetSong.id)
                 }
             }
         }

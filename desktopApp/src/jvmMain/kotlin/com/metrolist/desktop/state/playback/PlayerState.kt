@@ -2429,11 +2429,18 @@ object PlayerState {
         ) {
             return
         }
+        val mvId = resource.musicVideoId
+        val targetSong =
+            if (mvId != null && mvId != song.id) {
+                song.copy(id = mvId)
+            } else {
+                song
+            }
         automaticCacheJob =
             scope.launch {
                 delay(10_000.milliseconds)
                 if (currentTrack?.id == song.id && player.isPlaying.value) {
-                    SongCacheManager.cacheSong(song, resource)
+                    SongCacheManager.cacheSong(targetSong, resource)
                 }
             }
     }
