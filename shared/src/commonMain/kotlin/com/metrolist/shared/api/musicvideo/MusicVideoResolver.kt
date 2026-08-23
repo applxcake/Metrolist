@@ -3,10 +3,13 @@ package com.metrolist.shared.api.musicvideo
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -34,6 +37,9 @@ private fun isOfficialOrLiveVideoType(type: String?): Boolean =
     isOfficialVideoType(type) || type?.contains("LIVE", ignoreCase = true) == true
 
 private fun acceptsMusicVideoType(type: String?): Boolean = type == null || isOfficialOrLiveVideoType(type)
+
+private fun acceptsMusicTrackType(type: String?): Boolean =
+    type == null || parseMusicVideoType(type) == MusicVideoType.ATV || !isVideoType(type)
 
 sealed interface MusicVideoResult {
     data class Found(
@@ -256,7 +262,7 @@ class MusicVideoResolver(
     suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
         lookupAuthoritative(video)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
-            if (acceptsMusicVideoType(type)) {
+            if (acceptsMusicTrackType(type)) {
                 val song =
                     try {
                         songLookup(counterpart.targetVideoId)
