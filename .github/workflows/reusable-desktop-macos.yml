@@ -41,11 +41,8 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: blacksmith-6vcpu-macos-15
             native_arch: arm64
-          - arch: x64
-            runner: macos-15-intel
-            native_arch: x86_64
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -119,7 +116,7 @@ jobs:
 
       - name: Upload macOS artifact
         if: inputs.upload-artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ inputs.artifact-prefix }}desktop-macos-${{ matrix.arch }}
           path: ${{ steps.package.outputs.path }}

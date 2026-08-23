@@ -110,12 +110,14 @@ jobs:
         run: |
           set -euo pipefail
           tag="tester-package-staging"
-          gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" > /dev/null
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY"
+            gh release delete "$tag" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
+          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" > /dev/null 2>&1; then
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}"
           fi
           gh release create "$tag" \
             --draft \
+            --target "$GITHUB_SHA" \
             --title "Metrolist $APP_VERSION package staging" \
             --notes "Temporary package handoff for Actions run $GITHUB_RUN_ID." \
             --repo "$GITHUB_REPOSITORY"
@@ -273,7 +275,6 @@ jobs:
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
-            "release-assets/metrolist-desktop-macos-x64-${APP_VERSION}.dmg"
           )
           for file in "${expected[@]}"; do
             test -f "$file" || { echo "Missing release artifact: $file" >&2; exit 1; }
@@ -433,14 +434,6 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-macos-arm64-${{ needs.prepare.outputs.version }}.dmg
 
-      - name: Upload macOS x64 DMG to Pixeldrain
-        id: pixeldrain-macos-x64
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: release-assets/metrolist-desktop-macos-x64-${{ needs.prepare.outputs.version }}.dmg
-
       - name: Upload changelog to Pixeldrain
         id: pixeldrain-changelog
         uses: ./.github/actions/upload-pixeldrain
@@ -479,7 +472,6 @@ jobs:
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
           MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
-          MACOS_X64_URL: ${{ steps.pixeldrain-macos-x64.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
           BUILD_INFO_URL: ${{ steps.pixeldrain-build-info.outputs.pixeldrain_url }}
           CHECKSUMS_URL: ${{ steps.pixeldrain-checksums.outputs.pixeldrain_url }}
@@ -493,7 +485,7 @@ jobs:
           downloads="$(printf '%s\n%s\n%s\n%s' \
             "[Android ARM64]($ANDROID_URL) | [Android TV / compatibility]($ANDROID_COMPAT_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
-            "[macOS Apple Silicon]($MACOS_ARM64_URL) | [macOS Intel]($MACOS_X64_URL)" \
+            "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
@@ -559,7 +551,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$STAGING_RELEASE_TAG" ]] && gh release view "$STAGING_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release delete "$STAGING_RELEASE_TAG" --yes --repo "$GITHUB_REPOSITORY"
+            gh release delete "$STAGING_RELEASE_TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
           fi
 
       - name: Delete artifacts from this run
