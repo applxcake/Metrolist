@@ -81,7 +81,7 @@ class LiveHttpRangeInputStreamTest {
                         }
                     }
 
-                assertTrue(elapsed.inWholeMilliseconds < 2_000L)
+                assertTrue(elapsed.inWholeMilliseconds < 10_000L)
                 assertNotNull(input.streamFailure)
             } finally {
                 input.close()

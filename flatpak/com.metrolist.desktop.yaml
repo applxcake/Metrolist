@@ -1,0 +1,105 @@
+app-id: com.metrolist.desktop
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: com.metrolist.desktop
+
+# Network is required during the build so Gradle can fetch the wrapper and dependencies.
+build-options:
+  env:
+    JAVA_HOME: /app/jdk
+  build-args:
+    - --share=network
+
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --socket=x11
+  - --socket=pulseaudio
+  - --talk-name=org.freedesktop.DBus
+  - --talk-name=org.freedesktop.secrets
+  - --own-name=org.mpris.MediaPlayer2.*
+  - --filesystem=xdg-download:rw
+  - --filesystem=xdg-music:rw
+
+# GNOME runtime ships gstreamer core/base/good/bad; these add the remaining
+# proprietary codecs (branch must match the freedesktop-sdk 24.08).
+add-extensions:
+  org.freedesktop.Platform.GStreamer.mp3:
+    version: "24.08"
+  org.freedesktop.Platform.GStreamer.libav:
+    version: "24.08"
+  org.freedesktop.Platform.GStreamer.openh264:
+    version: "24.08"
+
+modules:
+  # Bundle a JDK 21 toolchain (Temurin) so the Gradle build has a usable Java
+  # home. It is removed from the final runtime because jpackage already embeds
+  # its own JRE into the packaged application image.
+  - name: openjdk
+    buildsystem: simple
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.7%2B6/OpenJDK21U-jdk_x64_linux_hotspot_21.0.7_6.tar.gz
+        sha256: 974d3acef0b7193f541acb61b76e81670890551366625d4f6ca01b91ac152ce0
+        dest: jdk
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.7%2B6/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.7_6.tar.gz
+        sha256: 31dba70ba928c78c20d62049ac000f79f7a7ab11f9d9c11e703f52d60aa64f93
+        dest: jdk
+    build-commands:
+      - mkdir -p /app/jdk
+      - cp -r jdk/* /app/jdk/
+
+  - name: metrolist
+    buildsystem: simple
+    build-options:
+      env:
+        PATH: /app/jdk/bin:/usr/bin:/bin
+        JAVA_HOME: /app/jdk
+    sources:
+      - type: dir
+        path: ..
+        skip-if-not-changed: false
+      - type: file
+        path: com.metrolist.desktop.desktop
+      - type: file
+        path: com.metrolist.desktop.metainfo.xml
+      - type: file
+        path: com.metrolist.desktop.png
+      - type: file
+        path: com.metrolist.desktop.svg
+    build-commands:
+      - ./gradlew :desktopApp:createReleaseDistributable --no-daemon --no-build-cache --no-configuration-cache
+      - mkdir -p /app
+      - cp -r desktopApp/build/compose/binaries/main-release/app/Metrolist/* /app/
+      - |
+        cat > /app/bin/com.metrolist.desktop <<'LAUNCHER'
+        #!/bin/sh
+        # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
+        export SKIKO_RENDER_API="${SKIKO_RENDER_API:-OPENGL}"
+        export SKIKO_WAYLAND="${SKIKO_WAYLAND:-1}"
+        export GDK_BACKEND="${GDK_BACKEND:-wayland}"
+        export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+        export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
+        # WebKitGTK (used by the login WebView) fails with GBM errors on some drivers.
+        export WEBKIT_DISABLE_DMABUF_RENDERER=1
+        export WEBKIT_DISABLE_COMPOSITING_MODE=1
+        export LC_NUMERIC=C
+        DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+        exec "$DIR/Metrolist" "$@"
+        LAUNCHER
+      - chmod +x /app/bin/com.metrolist.desktop
+      - mkdir -p /app/share/metainfo
+      - |
+        APP_VERSION="$(grep '^appVersion=' gradle.properties | cut -d= -f2)"
+        BUILD_DATE="$(date +%Y-%m-%d)"
+        sed -e "s/@VERSION@/$APP_VERSION/" -e "s/@DATE@/$BUILD_DATE/" \
+          com.metrolist.desktop.metainfo.xml > /app/share/metainfo/com.metrolist.desktop.metainfo.xml
+      - install -Dm644 com.metrolist.desktop.desktop /app/share/applications/com.metrolist.desktop.desktop
+      - install -Dm644 com.metrolist.desktop.png /app/share/icons/hicolor/512x512/apps/com.metrolist.desktop.png
+      - install -Dm644 com.metrolist.desktop.svg /app/share/icons/hicolor/scalable/apps/com.metrolist.desktop.svg
+    cleanup:
+      - /jdk

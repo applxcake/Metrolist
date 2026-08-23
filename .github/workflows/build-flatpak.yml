@@ -1,0 +1,82 @@
+name: Build Flatpak
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'flatpak/**'
+      - '.github/workflows/build-flatpak.yml'
+      - 'desktopApp/**'
+      - 'shared/**'
+      - 'innertube/**'
+      - 'listenTogetherProto/**'
+      - 'romanizer/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - '.gitmodules'
+      - 'metroproto'
+      - 'metroproto/**'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'flatpak/**'
+      - '.github/workflows/build-flatpak.yml'
+      - 'desktopApp/**'
+      - 'shared/**'
+  release:
+    types: [ published ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Flatpak
+    runs-on: ubuntu-24.04
+    # Preinstalled GNOME 48 SDK/runtime so the build does not have to fetch them.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
+      options: --privileged
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: com.metrolist.desktop.flatpak
+          manifest-path: flatpak/com.metrolist.desktop.yaml
+          cache-key: flatpak-builder-${{ github.sha }}
+          arch: x86_64
+          upload-artifact: false
+
+      - name: Upload bundle artifact
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: com.metrolist.desktop.flatpak
+          path: com.metrolist.desktop.flatpak
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload bundle to GitHub release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f com.metrolist.desktop.flatpak || {
+            echo "Flatpak bundle was not produced" >&2
+            exit 1
+          }
+          gh release upload "$GITHUB_REF_NAME" com.metrolist.desktop.flatpak --clobber

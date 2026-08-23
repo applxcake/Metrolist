@@ -15,7 +15,7 @@
     <string name="artists">Artists</string>
     <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>
-    <string name="singles">Singles</string>
+    <string name="singles" translatable="false">Singles</string>
     <string name="similar_artists">Similar artists</string>
     <string name="playlists">Playlists</string>
 
