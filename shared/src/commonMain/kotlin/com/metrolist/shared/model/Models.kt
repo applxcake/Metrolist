@@ -255,7 +255,7 @@ fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${arti
 val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isOfficialMusicVideo &&
-            (isVideoSong || musicVideoType?.contains("ATV", ignoreCase = true) == true)
+            (isVideoSong || parseMusicVideoType(musicVideoType) == MusicVideoType.ATV)
 
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
@@ -284,7 +284,7 @@ val YTItem.isPodcast: Boolean
 
             is SongItem -> {
                 !podcastId.isNullOrBlank() ||
-                    musicVideoType.equals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", ignoreCase = true)
+                    parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE
             }
 
             else -> {

@@ -1,10 +1,12 @@
 package com.metrolist.shared.api.musicvideo
 
 import com.metrolist.shared.model.ArtistTiny
-import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
+import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.parseMusicVideoType
 import kotlin.math.abs
 
 object MusicVideoMatcher {
@@ -36,7 +38,7 @@ object MusicVideoMatcher {
             .mapNotNull { candidate ->
                 val score =
                     scoreCandidate(video, candidate, artistNames) +
-                        if (candidate.musicVideoType?.contains("ATV", ignoreCase = true) == true) SCORE_AUDIO_TRACK else 0
+                        if (parseMusicVideoType(candidate.musicVideoType) == MusicVideoType.ATV) SCORE_AUDIO_TRACK else 0
                 if (score > 0) candidate to score else null
             }.maxByOrNull { it.second }
             ?.first
@@ -104,7 +106,7 @@ object MusicVideoMatcher {
                     trackArtistNames.any { artist ->
                         artist.length >= MIN_ARTIST_NAME_LENGTH && normalizeTitle(candidate.title).contains(artist)
                     }
-                val isOfficial = candidate.musicVideoType?.contains("OMV", ignoreCase = true) == true
+                val isOfficial = candidate.isOfficialMusicVideo
                 val coreTrack = cleanCoreTitle(track.title)
                 val coreCandidate = cleanCoreTitle(candidate.title)
                 val isCloseTitle =
@@ -350,21 +352,22 @@ object MusicVideoMatcher {
     ): Int {
         var score = 0
 
-        val type = candidate.musicVideoType?.uppercase().orEmpty()
         val isLookingForVideo = track.isVideoSong == false && candidate.isVideoSong
 
-        when {
-            type.contains("OMV") -> {
+        when (parseMusicVideoType(candidate.musicVideoType)) {
+            MusicVideoType.OMV -> {
                 score += SCORE_OFFICIAL_VIDEO
             }
 
-            type.contains("ATV") -> {
+            MusicVideoType.ATV -> {
                 score += if (isLookingForVideo) SCORE_STATIC_ART_TRACK_PENALTY else SCORE_GENERIC_VIDEO
             }
 
-            type == MUSIC_VIDEO_TYPE_VIDEO || type.contains("UGC") -> {
+            MusicVideoType.VIDEO, MusicVideoType.UGC -> {
                 score += SCORE_GENERIC_VIDEO
             }
+
+            else -> {}
         }
 
         val trackTitle = normalizeTitle(track.title)

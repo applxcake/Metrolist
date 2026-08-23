@@ -9,20 +9,21 @@ enum class MusicVideoType {
     UNKNOWN,
 }
 
-private val OMV_MARKERS = listOf("OMV")
-private val UGC_MARKERS = listOf("UGC")
-private val VIDEO_MARKERS = listOf("MUSIC_VIDEO_TYPE_VIDEO")
+private val OMV_MARKERS = listOf("OMV", "OFFICIAL_SOURCE_MUSIC_VIDEO", "OFFICIAL_SOURCE")
+private val UGC_MARKERS = listOf("UGC", "USER_GENERATED")
+private val VIDEO_MARKERS = listOf("VIDEO", "VIDEOS")
 private val ATV_MARKERS = listOf("ATV")
-private val PODCAST_MARKERS = listOf("PODCAST_EPISODE")
+private val PODCAST_MARKERS = listOf("PODCAST_EPISODE", "PODCAST")
 
 fun parseMusicVideoType(raw: String?): MusicVideoType {
-    val type = raw?.uppercase().orEmpty()
+    val type = raw?.uppercase()?.trim().orEmpty()
     if (type.isBlank()) return MusicVideoType.UNKNOWN
-    if (OMV_MARKERS.any { it in type }) return MusicVideoType.OMV
-    if (UGC_MARKERS.any { it in type }) return MusicVideoType.UGC
-    if (VIDEO_MARKERS.any { it in type }) return MusicVideoType.VIDEO
-    if (ATV_MARKERS.any { it in type }) return MusicVideoType.ATV
-    if (PODCAST_MARKERS.any { it in type }) return MusicVideoType.PODCAST_EPISODE
+    val normalized = type.removePrefix("MUSIC_VIDEO_TYPE_")
+    if (OMV_MARKERS.any { it in normalized }) return MusicVideoType.OMV
+    if (UGC_MARKERS.any { it in normalized }) return MusicVideoType.UGC
+    if (ATV_MARKERS.any { it in normalized }) return MusicVideoType.ATV
+    if (PODCAST_MARKERS.any { it in normalized }) return MusicVideoType.PODCAST_EPISODE
+    if (VIDEO_MARKERS.any { it == normalized || it in normalized }) return MusicVideoType.VIDEO
     return MusicVideoType.UNKNOWN
 }
 

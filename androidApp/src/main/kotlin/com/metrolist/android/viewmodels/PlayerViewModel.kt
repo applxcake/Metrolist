@@ -35,6 +35,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
@@ -1206,7 +1207,7 @@ class PlayerViewModel(
         val displayThumbnail: String? get() = appleMusicArtworkUrl ?: thumbnail
         val displayAnimatedCover: String? get() = animatedCoverUrl
         val isOfficialMusicVideo: Boolean
-            get() = musicVideoType?.contains("OMV", ignoreCase = true) == true
+            get() = isOfficialVideoType(musicVideoType)
     }
 
     private fun SongUiModel.toSongItem(): SongItem =
