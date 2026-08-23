@@ -163,7 +163,6 @@ fun VideoStatsForNerdsOverlay(
                     buildString {
                         if (stats.pixelFormat.isNotBlank()) append(stats.pixelFormat)
                         if (stats.colorSpace.isNotBlank()) append(" (${stats.colorSpace})")
-                        if (stats.colorConversion.isNotBlank()) append(" -> ${stats.colorConversion}")
                     }
                 } else {
                     "N/A"

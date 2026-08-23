@@ -27,6 +27,7 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
@@ -39,6 +40,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
@@ -75,7 +77,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.jetbrains.skia.Bitmap
 import org.koin.core.context.GlobalContext
 import kotlin.math.cos
 import kotlin.math.sin
@@ -176,11 +177,11 @@ object PlayerState {
                 }
             },
         )
-    var videoFrame by mutableStateOf<Bitmap?>(null, policy = neverEqualPolicy())
+    var videoFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
-    var mvPositionMap by mutableStateOf<com.metrolist.shared.api.musicvideo.CounterpartPositionMap?>(null)
+    var mvPositionMap by mutableStateOf<CounterpartPositionMap?>(null)
     var mvVideoId by mutableStateOf<String?>(null)
     private var audioPausedForVideo = false
     private var videoPlaybackJob: Job? = null
@@ -325,8 +326,11 @@ object PlayerState {
                 ""
             }
         val pixelFormatStr =
-            "${stats.pixelFormat.ifBlank { "N/A" }} (${stats.colorSpace.ifBlank { "N/A" }}) -> " +
-                stats.colorConversion.ifBlank { "N/A" }
+            if (stats.colorSpace.isNotBlank()) {
+                "${stats.pixelFormat.ifBlank { "N/A" }} (${stats.colorSpace})"
+            } else {
+                stats.pixelFormat.ifBlank { "N/A" }
+            }
         val framesStr = "${stats.decodedFrames} decoded, ${stats.renderedFrames} rendered, ${stats.droppedFrames} dropped"
         val syncStr = "${stats.avSyncOffsetMs} ms (PTS: ${stats.videoPtsMs} ms, Audio: ${stats.audioClockMs} ms)"
 

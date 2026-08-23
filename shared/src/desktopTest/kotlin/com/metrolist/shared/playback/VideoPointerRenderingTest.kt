@@ -129,4 +129,41 @@ class VideoPointerRenderingTest {
         grabber.release()
         assertEquals(false, grabber.isHardwareAccelerated)
     }
+
+    @Test
+    fun testPlanarVideoFrameCreationAndProperties() {
+        val width = 128
+        val height = 72
+        val yInfo = ImageInfo(width, height, ColorType.GRAY_8, ColorAlphaType.PREMUL)
+        val planeY = Bitmap().apply { allocPixels(yInfo, width) }
+
+        val chromaW = (width + 1) / 2
+        val chromaH = (height + 1) / 2
+        val uInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
+        val planeU = Bitmap().apply { allocPixels(uInfo, chromaW) }
+        val planeV = Bitmap().apply { allocPixels(uInfo, chromaW) }
+
+        val frame =
+            VideoFrame(
+                width = width,
+                height = height,
+                format = VideoPixelFormat.YUV420P,
+                colorSpace = VideoColorSpace.BT709,
+                colorRange = VideoColorRange.LIMITED,
+                planeY = planeY,
+                planeU = planeU,
+                planeV = planeV,
+                timestampMs = 1234L,
+            )
+
+        assertEquals(width, frame.width)
+        assertEquals(height, frame.height)
+        assertEquals(VideoPixelFormat.YUV420P, frame.format)
+        assertEquals(VideoColorSpace.BT709, frame.colorSpace)
+        assertEquals(VideoColorRange.LIMITED, frame.colorRange)
+        assertNotNull(frame.planeY)
+        assertNotNull(frame.planeU)
+        assertNotNull(frame.planeV)
+        assertEquals(1234L, frame.timestampMs)
+    }
 }

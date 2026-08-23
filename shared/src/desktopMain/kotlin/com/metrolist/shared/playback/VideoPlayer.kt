@@ -6,7 +6,18 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.state.GlobalYouTube
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_RANGE_JPEG
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_CL
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_NCL
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT470BG
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT709
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_SMPTE170M
+import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_SMPTE240M
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGRA
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_NV12
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_NV21
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUV420P
+import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUVJ420P
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -20,7 +31,36 @@ import java.nio.ShortBuffer
 import java.util.concurrent.locks.LockSupport
 import kotlin.math.roundToInt
 
-actual typealias VideoFrame = Bitmap
+enum class VideoPixelFormat {
+    NV12,
+    YUV420P,
+    BGRA,
+}
+
+enum class VideoColorSpace {
+    BT709,
+    BT601,
+    BT2020,
+}
+
+enum class VideoColorRange {
+    LIMITED,
+    FULL,
+}
+
+actual class VideoFrame(
+    val width: Int,
+    val height: Int,
+    val format: VideoPixelFormat,
+    val colorSpace: VideoColorSpace = VideoColorSpace.BT709,
+    val colorRange: VideoColorRange = VideoColorRange.LIMITED,
+    val planeY: Bitmap? = null,
+    val planeU: Bitmap? = null,
+    val planeV: Bitmap? = null,
+    val planeUV: Bitmap? = null,
+    val bgraBitmap: Bitmap? = null,
+    val timestampMs: Long = 0L,
+)
 
 /**
  * Decodes a YouTube video stream (video + audio) with FFmpegFrameGrabber on the desktop.
@@ -175,7 +215,7 @@ actual class VideoPlayer actual constructor(
             audioChannels = g?.audioChannels ?: 0,
             pixelFormat = rawPixFmt,
             colorSpace = colorSpace,
-            colorConversion = if (rawPixFmt.isNotBlank()) "swscale BGRA (SIMD Aligned)" else "",
+            colorConversion = "",
             decodedFrames = decodedFramesCount,
             renderedFrames = renderedFramesCount,
             droppedFrames = droppedFramesCount,
@@ -493,16 +533,14 @@ actual class VideoPlayer actual constructor(
         val activeSource = seekableSource
         seekableSource = null
         pendingSeekMs = null
-        for (i in bitmapPool.indices) {
-            bitmapPool[i].reset()
-            bitmapAddresses[i] = 0L
+        for (holder in frameHolders) {
+            holder.reset()
         }
         audioPcmBuffer = null
         audioByteBuffer = null
         audioShortBuffer = null
         cachedW = 0
         cachedH = 0
-        currentStride = 0
 
         try {
             activeDecodeThread?.join(300)
@@ -610,19 +648,94 @@ actual class VideoPlayer actual constructor(
             } else {
                 g.imageHeight
             }
-        if (currentStride == 0 || currentTargetW != cachedW || currentTargetH != cachedH) {
+        if (currentTargetW != cachedW || currentTargetH != cachedH) {
             prepareBitmapPool(currentTargetW, currentTargetH)
         }
-        val stride = currentStride
-        if (stride <= 0) return false
 
-        bufferIndex = (bufferIndex + 1) % bitmapPool.size
-        val dstAddr = bitmapAddresses[bufferIndex]
-        if (dstAddr == 0L) return false
+        val holder = frameHolders[bufferIndex]
+        bufferIndex = (bufferIndex + 1) % frameHolders.size
+        if (holder.yAddr == 0L && holder.bgraAddr == 0L) return false
 
         val renderStartNanos = System.nanoTime()
-        val success = g.processImageToAddress(dstAddr, stride)
-        if (!success) {
+        val planarInfo =
+            g.processPlanarImageToAddresses(
+                yAddress = holder.yAddr,
+                yStride = holder.yStride,
+                uAddress = holder.uvAddr,
+                uStride = holder.uvStride,
+                vAddress = holder.vAddr,
+                vStride = holder.vStride,
+            )
+
+        val videoFrame: VideoFrame?
+        if (planarInfo != null) {
+            val colorSpace =
+                when (planarInfo.colorSpace) {
+                    AVCOL_SPC_BT709 -> VideoColorSpace.BT709
+                    AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M, AVCOL_SPC_SMPTE240M -> VideoColorSpace.BT601
+                    AVCOL_SPC_BT2020_NCL, AVCOL_SPC_BT2020_CL -> VideoColorSpace.BT2020
+                    else -> if (planarInfo.height >= 720) VideoColorSpace.BT709 else VideoColorSpace.BT601
+                }
+            val colorRange = if (planarInfo.colorRange == AVCOL_RANGE_JPEG) VideoColorRange.FULL else VideoColorRange.LIMITED
+
+            when (planarInfo.pixelFormat) {
+                AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {
+                    holder.planeY.notifyPixelsChanged()
+                    holder.planeUV.notifyPixelsChanged()
+                    videoFrame =
+                        VideoFrame(
+                            width = currentTargetW,
+                            height = currentTargetH,
+                            format = VideoPixelFormat.NV12,
+                            colorSpace = colorSpace,
+                            colorRange = colorRange,
+                            planeY = holder.planeY,
+                            planeUV = holder.planeUV,
+                            timestampMs = frameMs,
+                        )
+                }
+
+                AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P -> {
+                    holder.planeY.notifyPixelsChanged()
+                    holder.planeU.notifyPixelsChanged()
+                    holder.planeV.notifyPixelsChanged()
+                    videoFrame =
+                        VideoFrame(
+                            width = currentTargetW,
+                            height = currentTargetH,
+                            format = VideoPixelFormat.YUV420P,
+                            colorSpace = colorSpace,
+                            colorRange = colorRange,
+                            planeY = holder.planeY,
+                            planeU = holder.planeU,
+                            planeV = holder.planeV,
+                            timestampMs = frameMs,
+                        )
+                }
+
+                else -> {
+                    videoFrame = null
+                }
+            }
+        } else {
+            // Fallback for non-planar or unsupported formats: rasterize directly to BGRA
+            val success = g.processImageToAddress(holder.bgraAddr, holder.bgraStride)
+            if (success) {
+                holder.bgraBitmap.notifyPixelsChanged()
+                videoFrame =
+                    VideoFrame(
+                        width = currentTargetW,
+                        height = currentTargetH,
+                        format = VideoPixelFormat.BGRA,
+                        bgraBitmap = holder.bgraBitmap,
+                        timestampMs = frameMs,
+                    )
+            } else {
+                videoFrame = null
+            }
+        }
+
+        if (videoFrame == null) {
             droppedFramesCount++
             return false
         }
@@ -637,9 +750,7 @@ actual class VideoPlayer actual constructor(
             }
         }
 
-        val bitmap = bitmapPool[bufferIndex]
-        bitmap.notifyPixelsChanged()
-        onFrame(bitmap)
+        onFrame(videoFrame)
 
         val renderDuration = System.nanoTime() - renderStartNanos
         lastRenderDurationNanos = renderDuration
@@ -720,12 +831,89 @@ actual class VideoPlayer actual constructor(
         return isRunning
     }
 
+    private class PlanarBitmapHolder {
+        val planeY = Bitmap()
+        val planeU = Bitmap()
+        val planeV = Bitmap()
+        val planeUV = Bitmap()
+        val bgraBitmap = Bitmap()
+
+        var yAddr: Long = 0L
+        var uAddr: Long = 0L
+        var vAddr: Long = 0L
+        var uvAddr: Long = 0L
+        var bgraAddr: Long = 0L
+
+        var yStride: Int = 0
+        var uStride: Int = 0
+        var vStride: Int = 0
+        var uvStride: Int = 0
+        var bgraStride: Int = 0
+
+        fun allocate(
+            width: Int,
+            height: Int,
+        ) {
+            reset()
+            if (width <= 0 || height <= 0) return
+
+            val yInfo = ImageInfo(width, height, ColorType.GRAY_8, ColorAlphaType.PREMUL)
+            val yStr = width
+            planeY.allocPixels(yInfo, yStr)
+            yAddr = planeY.peekPixels()?.addr ?: 0L
+            yStride = yStr
+
+            val chromaW = (width + 1) / 2
+            val chromaH = (height + 1) / 2
+
+            val uInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
+            val uStr = chromaW
+            planeU.allocPixels(uInfo, uStr)
+            uAddr = planeU.peekPixels()?.addr ?: 0L
+            uStride = uStr
+
+            val vInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
+            val vStr = chromaW
+            planeV.allocPixels(vInfo, vStr)
+            vAddr = planeV.peekPixels()?.addr ?: 0L
+            vStride = vStr
+
+            val uvInfo = ImageInfo(chromaW, chromaH, ColorType.R8G8_UNORM, ColorAlphaType.PREMUL)
+            val uvStr = chromaW * 2
+            planeUV.allocPixels(uvInfo, uvStr)
+            uvAddr = planeUV.peekPixels()?.addr ?: 0L
+            uvStride = uvStr
+
+            val bgraInfo = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+            val bgraStr = width * 4
+            bgraBitmap.allocPixels(bgraInfo, bgraStr)
+            bgraAddr = bgraBitmap.peekPixels()?.addr ?: 0L
+            bgraStride = bgraStr
+        }
+
+        fun reset() {
+            planeY.reset()
+            planeU.reset()
+            planeV.reset()
+            planeUV.reset()
+            bgraBitmap.reset()
+            yAddr = 0L
+            uAddr = 0L
+            vAddr = 0L
+            uvAddr = 0L
+            bgraAddr = 0L
+            yStride = 0
+            uStride = 0
+            vStride = 0
+            uvStride = 0
+            bgraStride = 0
+        }
+    }
+
     private var bufferIndex = 0
-    private val bitmapPool = Array(4) { Bitmap() }
-    private val bitmapAddresses = LongArray(4) { 0L }
+    private val frameHolders = Array(4) { PlanarBitmapHolder() }
     private var cachedW = 0
     private var cachedH = 0
-    private var currentStride = 0
 
     private fun prepareBitmapPool(
         width: Int,
@@ -734,14 +922,8 @@ actual class VideoPlayer actual constructor(
         if (width <= 0 || height <= 0) return
         cachedW = width
         cachedH = height
-        val stride = width * 4
-        currentStride = stride
-        val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
-        for (i in bitmapPool.indices) {
-            val bitmap = bitmapPool[i]
-            bitmap.reset()
-            bitmap.allocPixels(info, stride)
-            bitmapAddresses[i] = bitmap.peekPixels()?.addr ?: 0L
+        for (holder in frameHolders) {
+            holder.allocate(width, height)
         }
         bufferIndex = 0
     }
