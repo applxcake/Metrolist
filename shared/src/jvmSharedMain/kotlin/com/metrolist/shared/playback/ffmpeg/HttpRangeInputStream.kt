@@ -221,61 +221,87 @@ internal class HttpRangeInputStream(
         val end = if (mediaSize > 0L) minOf(start + chunkSize - 1L, mediaSize - 1L) else (start + chunkSize - 1L)
         val expected = (end - start + 1L).toInt()
         val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
-        val chunkUrl = buildChunkUrl()
-        val bytes =
+        val maxRetries = 3
+        var lastError: Throwable? = null
+
+        for (attempt in 0..maxRetries) {
+            if (closed) break
+            val chunkUrl = buildChunkUrl()
             try {
-                runBlocking {
-                    val requestJob = coroutineContext[Job] ?: error("Direct media request has no coroutine job")
-                    synchronized(activeRequestJobs) {
-                        check(!closed) { "Direct media stream is closed" }
-                        activeRequestJobs += requestJob
-                    }
-                    try {
-                        val response =
-                            httpClient.get(chunkUrl) {
-                                requestHeaders.forEach { (name, value) -> header(name, value) }
-                                header(HttpHeaders.AcceptEncoding, "identity")
-                                header(HttpHeaders.Range, "bytes=$start-$end")
-                                timeout {
-                                    requestTimeoutMillis = timeoutMs
-                                    connectTimeoutMillis = timeoutMs
-                                    socketTimeoutMillis = timeoutMs
-                                }
-                            }
-                        onResponseStatus(response.status.value)
-                        if (response.status.value != 200 && response.status.value != 206) {
-                            response.bodyAsChannel().cancel(null)
-                            throw HttpMediaStatusException(response.status.value)
-                        }
-                        val contentRange = response.headers[HttpHeaders.ContentRange]
-                        val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
-                        if (total != null && total > 0L && total != mediaSize) {
-                            mediaSize = total
-                        }
-                        response.body<ByteArray>()
-                    } finally {
+                val bytes =
+                    runBlocking {
+                        val requestJob = coroutineContext[Job] ?: error("Direct media request has no coroutine job")
                         synchronized(activeRequestJobs) {
-                            activeRequestJobs -= requestJob
+                            check(!closed) { "Direct media stream is closed" }
+                            activeRequestJobs += requestJob
                         }
+                        try {
+                            val response =
+                                httpClient.get(chunkUrl) {
+                                    requestHeaders.forEach { (name, value) -> header(name, value) }
+                                    header(HttpHeaders.AcceptEncoding, "identity")
+                                    header(HttpHeaders.Range, "bytes=$start-$end")
+                                    timeout {
+                                        requestTimeoutMillis = timeoutMs
+                                        connectTimeoutMillis = timeoutMs
+                                        socketTimeoutMillis = timeoutMs
+                                    }
+                                }
+                            onResponseStatus(response.status.value)
+                            if (response.status.value != 200 && response.status.value != 206) {
+                                response.bodyAsChannel().cancel(null)
+                                throw HttpMediaStatusException(response.status.value)
+                            }
+                            val contentRange = response.headers[HttpHeaders.ContentRange]
+                            val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                            if (total != null && total > 0L && total != mediaSize) {
+                                mediaSize = total
+                            }
+                            response.body<ByteArray>()
+                        } finally {
+                            synchronized(activeRequestJobs) {
+                                activeRequestJobs -= requestJob
+                            }
+                        }
+                    }
+
+                val isEof = (mediaSize > 0L && start + bytes.size >= mediaSize) || bytes.isEmpty()
+                if (isEof && (mediaSize <= 0L || mediaSize > start + bytes.size)) {
+                    mediaSize = start + bytes.size
+                } else if (!isEof && bytes.size != expected) {
+                    val error = IOException("Direct media range returned ${bytes.size}/$expected bytes")
+                    failure = error
+                    throw error
+                }
+                failure = null
+                return bytes
+            } catch (e: Exception) {
+                lastError = e
+                if (closed) break
+                // Terminal HTTP status codes (e.g. 403 Forbidden, 404 Not Found, 410 Gone) indicate expired/invalid URL; fail fast so upper layer can refresh URL
+                if (e is HttpMediaStatusException && e.playbackHttpStatusCode in 400..499 && e.playbackHttpStatusCode != 408 && e.playbackHttpStatusCode != 429) {
+                    failure = e
+                    throw e
+                }
+                if (attempt < maxRetries) {
+                    try {
+                        Thread.sleep((attempt + 1) * 500L)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
                     }
                 }
-            } catch (error: IOException) {
-                failure = error
-                throw error
-            } catch (error: Exception) {
-                val wrapped = IOException("Direct media range request failed", error)
-                failure = wrapped
-                throw wrapped
             }
-        val isEof = (mediaSize > 0L && start + bytes.size >= mediaSize) || bytes.isEmpty()
-        if (isEof && (mediaSize <= 0L || mediaSize > start + bytes.size)) {
-            mediaSize = start + bytes.size
-        } else if (!isEof && bytes.size != expected) {
-            val error = IOException("Direct media range returned ${bytes.size}/$expected bytes")
-            failure = error
-            throw error
         }
-        return bytes
+
+        val finalError =
+            when (lastError) {
+                is IOException -> lastError
+                null -> IOException("Direct media range request closed or failed")
+                else -> IOException("Direct media range request failed", lastError)
+            }
+        failure = finalError
+        throw finalError
     }
 
     private fun checkBounds(

@@ -141,6 +141,27 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var streamSourceDescription = ""
 
+    @Volatile
+    private var cachedVideoCodec = ""
+
+    @Volatile
+    private var cachedAudioCodec = ""
+
+    @Volatile
+    private var cachedContainerFormat = ""
+
+    @Volatile
+    private var cachedNativeResolution = ""
+
+    @Volatile
+    private var cachedTargetFps = 0.0
+
+    @Volatile
+    private var cachedPixelFormat = ""
+
+    @Volatile
+    private var cachedColorSpace = ""
+
     private val frameRenderTimestamps = ArrayDeque<Long>(120)
     private val renderDurations = ArrayDeque<Long>(60)
 
@@ -186,11 +207,11 @@ actual class VideoPlayer actual constructor(
             } else {
                 ""
             }
-        val vCodec = (g?.videoCodecName ?: "") + hwStr
-        val aCodec = g?.audioCodecName ?: ""
-        val container = g?.formatName ?: ""
-        val rawPixFmt = g?.rawPixelFormatName ?: ""
-        val colorSpace = g?.colorSpaceName ?: ""
+        val vCodec = g?.videoCodecName?.let { it + hwStr } ?: cachedVideoCodec
+        val aCodec = g?.audioCodecName ?: cachedAudioCodec
+        val container = g?.formatName ?: cachedContainerFormat
+        val rawPixFmt = g?.rawPixelFormatName ?: cachedPixelFormat
+        val colorSpace = g?.colorSpaceName ?: cachedColorSpace
         val vBitrate = (g?.videoBitrate ?: 0) / 1000L
         val aBitrate = (g?.audioBitrate ?: 0) / 1000L
         val masterClock = audioClock()
@@ -198,6 +219,8 @@ actual class VideoPlayer actual constructor(
         val syncOffset = masterClock - pts
         val mediaSize = seekableSource?.mediaSize ?: 0L
         val mediaPos = seekableSource?.mediaPosition ?: 0L
+        val resStr = if (nativeW > 0) "${nativeW}x$nativeH" else cachedNativeResolution
+        val tFps = if (g != null && g.frameRate > 0.0) g.frameRate else cachedTargetFps
 
         return VideoPlayerStats(
             videoId = currentVideoId,
@@ -205,10 +228,10 @@ actual class VideoPlayer actual constructor(
             videoCodec = vCodec,
             audioCodec = aCodec,
             containerFormat = container,
-            videoResolution = if (nativeW > 0) "${nativeW}x$nativeH" else "",
+            videoResolution = resStr,
             optimalResolution = if (targetWidth > 0) "${targetWidth}x$targetHeight" else "",
             fps = currentFps,
-            targetFps = g?.frameRate ?: 0.0,
+            targetFps = tFps,
             videoBitrateKbps = vBitrate,
             audioBitrateKbps = aBitrate,
             audioSampleRate = g?.sampleRate ?: 0,
@@ -369,6 +392,24 @@ actual class VideoPlayer actual constructor(
             g.imageWidth = targetWidth
             g.imageHeight = targetHeight
             grabber = g
+            val isHw = g.isHardwareAccelerated
+            val hwName = g.hardwareDeviceName
+            val hwStr =
+                if (isHw && !hwName.isNullOrBlank()) {
+                    " (HW: $hwName)"
+                } else if (isHw) {
+                    " (HW)"
+                } else {
+                    ""
+                }
+            cachedVideoCodec = (g.videoCodecName ?: "") + hwStr
+            cachedAudioCodec = g.audioCodecName ?: ""
+            cachedContainerFormat = g.formatName ?: ""
+            cachedNativeResolution = if (nativeWidth > 0) "${nativeWidth}x$nativeHeight" else ""
+            cachedTargetFps = g.frameRate
+            cachedPixelFormat = g.rawPixelFormatName ?: ""
+            cachedColorSpace = g.colorSpaceName ?: ""
+
             prepareBitmapPool(targetWidth, targetHeight)
             onVideoSizeChanged(targetWidth, targetHeight)
             true

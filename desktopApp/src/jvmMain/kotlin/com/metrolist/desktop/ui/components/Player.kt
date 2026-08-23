@@ -1519,7 +1519,6 @@ internal fun shouldShowVideoButton(): Boolean {
     if (track.id.startsWith("local_")) return false
     val alreadyVideo = isVideoType(track.musicVideoType)
     if (alreadyVideo) return true
-    if (!PlayerState.isVideoAvailable) return false
     return Settings.shared.enableMusicVideos
 }
 
