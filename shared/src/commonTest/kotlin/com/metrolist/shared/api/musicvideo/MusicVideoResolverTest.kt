@@ -17,6 +17,8 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -602,6 +604,91 @@ class MusicVideoResolverTest {
             val result = resolver.resolveMusicVideo(albumSongAudio)
             assertEquals("VIDEO_ID", (result as? MusicVideoResult.Found)?.videoId)
             assertEquals(CounterpartResolutionSource.ALBUM_RELEASE, (result as? MusicVideoResult.Found)?.source)
+        }
+    }
+
+    @Test
+    fun clearCacheClearsAllEntriesAndSettings() {
+        val settings = Settings(MapSettings())
+        val omv1 = song("MVID1", "Song 1", "Artist 1", "MUSIC_VIDEO_TYPE_OMV")
+        val omv2 = song("MVID2", "Song 2", "Artist 2", "MUSIC_VIDEO_TYPE_OMV")
+        val track1 = song("TRACK1", "Song 1", "Artist 1", "MUSIC_VIDEO_TYPE_ATV")
+        val track2 = song("TRACK2", "Song 2", "Artist 2", "MUSIC_VIDEO_TYPE_ATV")
+        val search: suspend (String, SearchFilter) -> SearchResultPage = { query, _ ->
+            if (query.contains("Song 1")) SearchResultPage(listOf(omv1), null)
+            else SearchResultPage(listOf(omv2), null)
+        }
+
+        runBlocking {
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
+            resolver.resolveMusicVideo(track1)
+            resolver.resolveMusicVideo(track2)
+            assertEquals(2, resolver.getCacheEntryCount())
+            assertTrue(resolver.getCacheSizeBytes() > 0)
+            assertNotEquals("{}", settings.musicVideoCacheJson)
+
+            resolver.clearCache()
+            assertEquals(0, resolver.getCacheEntryCount())
+            assertEquals("{}", settings.musicVideoCacheJson)
+        }
+    }
+
+    @Test
+    fun evictMappingRemovesCachedEntryAndAuthoritative() {
+        val settings = Settings(MapSettings())
+        val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+        val omv = song("MVID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
+        var counterpartCalls = 0
+        var searchCalls = 0
+        val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = {
+            counterpartCalls++
+            if (counterpartCalls == 1) {
+                MusicVideoCounterpart("TRACK", "MVID", null, "MUSIC_VIDEO_TYPE_OMV")
+            } else {
+                null
+            }
+        }
+        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
+            searchCalls++
+            SearchResultPage(listOf(omv), null)
+        }
+
+        runBlocking {
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = counterpartLookup, songLookup = { null }, settings = settings)
+            val first = resolver.resolveMusicVideo(track)
+            assertEquals(MusicVideoResult.Found("MVID", null, CounterpartResolutionSource.AUTHORITATIVE), first)
+            assertEquals(1, resolver.getCacheEntryCount())
+
+            resolver.evictMapping(track)
+            assertEquals(0, resolver.getCacheEntryCount())
+
+            val second = resolver.resolveMusicVideo(track)
+            assertEquals(MusicVideoResult.Found("MVID", null, CounterpartResolutionSource.HEURISTIC), second)
+            assertEquals(1, searchCalls)
+        }
+    }
+
+    @Test
+    fun evictMappingByIdRemovesMatchingVideoId() {
+        val settings = Settings(MapSettings())
+        val omv = song("MVID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
+        val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
+        var searchCalls = 0
+        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
+            searchCalls++
+            SearchResultPage(listOf(omv), null)
+        }
+
+        runBlocking {
+            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
+            resolver.resolveMusicVideo(track)
+            assertEquals(1, resolver.getCacheEntryCount())
+
+            resolver.evictMappingById("MVID")
+            assertEquals(0, resolver.getCacheEntryCount())
+
+            resolver.resolveMusicVideo(track)
+            assertEquals(2, searchCalls)
         }
     }
 

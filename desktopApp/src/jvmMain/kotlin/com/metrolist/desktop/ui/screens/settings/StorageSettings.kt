@@ -24,9 +24,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +38,11 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
+import kotlinx.coroutines.launch
+import org.koin.core.context.GlobalContext
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -506,6 +511,49 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Text("Clear Image Cache")
+                                    }
+                                }
+                            },
+                            enabled = true,
+                            onClick = null,
+                        ),
+                    ),
+            )
+        }
+
+        item {
+            Material3SettingsGroup(
+                title = "Music Video Cache",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("music video", "mv", "video", "cache", "resolver"),
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = {
+                                Column {
+                                    val coroutineScope = rememberCoroutineScope()
+                                    val musicVideoResolver = remember { GlobalContext.get().get<MusicVideoResolver>() }
+                                    var entryCount by remember { mutableStateOf(0) }
+                                    LaunchedEffect(Unit) {
+                                        entryCount = musicVideoResolver.getCacheEntryCount()
+                                    }
+
+                                    Text(
+                                        text = "Cached resolutions: $entryCount",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                musicVideoResolver.clearCache()
+                                                entryCount = musicVideoResolver.getCacheEntryCount()
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Clear Music Video Cache")
                                     }
                                 }
                             },

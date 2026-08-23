@@ -294,10 +294,32 @@ class MusicVideoResolver(
         cacheMutex.withLock {
             cache.remove(videoKey)
             cache.remove(songKey)
+            authoritativeCache.remove(song.id)
             inFlight.remove(videoKey)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
             inFlight.remove(songKey)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
         }
         saveCacheToDisk()
+    }
+
+    suspend fun evictMappingById(id: String) {
+        cacheMutex.withLock {
+            authoritativeCache.remove(id)
+            val iterator = cache.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.value.videoId == id) {
+                    iterator.remove()
+                }
+            }
+        }
+        saveCacheToDisk()
+    }
+
+    suspend fun getCacheEntryCount(): Int = cacheMutex.withLock { cache.size }
+
+    fun getCacheSizeBytes(): Long {
+        val raw = settings.musicVideoCacheJson
+        return if (raw.isBlank() || raw == "{}") 0L else raw.encodeToByteArray().size.toLong()
     }
 
     suspend fun clearCache() {

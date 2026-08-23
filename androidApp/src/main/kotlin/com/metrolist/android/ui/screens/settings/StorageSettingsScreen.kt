@@ -68,6 +68,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -91,6 +92,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
+    val musicVideoResolver: MusicVideoResolver = koinInject()
 
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
@@ -101,6 +103,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var clearImageCacheDialog by remember { mutableStateOf(false) }
     var clearDownloadsDialog by remember { mutableStateOf(false) }
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
+    var clearMusicVideoCacheDialog by remember { mutableStateOf(false) }
     var cacheLocationDialog by remember { mutableStateOf(false) }
     var downloadLocationDialog by remember { mutableStateOf(false) }
     var musicVideoQualityDialog by remember { mutableStateOf(false) }
@@ -124,6 +127,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var isCalculatingSizes by remember { mutableStateOf(true) }
     var downloadSize by remember { mutableLongStateOf(0L) }
     var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
+    var musicVideoCacheEntries by remember { mutableIntStateOf(0) }
     var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
     var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedCoverCacheSize) }
@@ -236,6 +240,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
+            musicVideoCacheEntries = musicVideoResolver.getCacheEntryCount()
         } finally {
             isCalculatingSizes = false
         }
@@ -387,6 +392,38 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { clearAnimatedCoverCacheDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+
+    if (clearMusicVideoCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { clearMusicVideoCacheDialog = false },
+            title = { Text(stringResource(R.string.clear_music_video_cache)) },
+            text = { Text(stringResource(R.string.clear_music_video_cache_dialog)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                musicVideoResolver.clearCache()
+                            }
+                            refreshStorageSizes()
+                        }
+                        clearMusicVideoCacheDialog = false
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.clear_music_video_cache),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearMusicVideoCacheDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -694,21 +731,35 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenGroup(
                 title = stringResource(R.string.music_video_quality),
             ) {
-                SettingsSubScreenItemRow(
-                    item =
-                        SettingsSubScreenItem(
-                            title = stringResource(R.string.music_video_quality),
-                            description =
-                                when (musicVideoQuality) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
-                                    MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
-                                    else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
-                                },
-                            onClick = { musicVideoQualityDialog = true },
-                        ),
-                    isFirst = true,
-                    isLast = true,
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    SettingsSubScreenItemRow(
+                        item =
+                            SettingsSubScreenItem(
+                                title = stringResource(R.string.music_video_quality),
+                                description =
+                                    when (musicVideoQuality) {
+                                        MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
+                                        MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                                        else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
+                                    },
+                                onClick = { musicVideoQualityDialog = true },
+                            ),
+                        isFirst = true,
+                        isLast = false,
+                    )
+                    SettingsSubScreenItemRow(
+                        item =
+                            SettingsSubScreenItem(
+                                title = stringResource(R.string.clear_music_video_cache),
+                                description = stringResource(R.string.clear_music_video_cache_desc),
+                                onClick = { clearMusicVideoCacheDialog = true },
+                            ),
+                        isFirst = false,
+                        isLast = true,
+                    )
+                }
             }
 
             // ===== SONG CACHE SECTION =====

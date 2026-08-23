@@ -277,6 +277,9 @@
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolution</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change the resolution for this music video</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Currently playing</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Music video cache</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Clear music video cache</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Remove cached song-to-video resolution matches</string>
 
     <string name="image_cache">Image Cache</string>
     <string name="song_cache">Song Cache</string>
@@ -1551,6 +1554,7 @@
     <string name="clear_song_cache_dialog">  Are you sure you want to clear all cached songs?</string>
     <string name="clear_image_cache_dialog">  Are you sure you want to clear all cached image?</string>
     <string name="clear_animated_cover_cache_dialog">Are you sure you want to clear all cached animated covers?</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Are you sure you want to clear all cached music video resolutions?</string>
     <!-- Translators: Generic imperative action that turns a feature off. -->
     <string name="disable">Disable</string>
     <string name="current_version">Current version</string>

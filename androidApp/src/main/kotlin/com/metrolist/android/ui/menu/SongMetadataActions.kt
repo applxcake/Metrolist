@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.menu
 
 import androidx.room.withTransaction
+import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
@@ -39,6 +40,7 @@ internal suspend fun refetchSongMetadata(
     song: SongItem,
 ): Boolean {
     val refreshed = GlobalYouTubeRepository.instance.getSongMetadata(song.id) ?: return false
+    CounterpartResolution.evictMapping(song)
     database.withTransaction {
         val dao = database.dao()
         val existing = dao.getSongById(song.id)

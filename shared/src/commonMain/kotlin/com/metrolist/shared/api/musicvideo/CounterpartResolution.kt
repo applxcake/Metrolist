@@ -12,6 +12,12 @@ object CounterpartResolution {
 
     suspend fun evictMapping(song: SongItem) = resolver.evictMapping(song)
 
+    suspend fun evictMappingById(id: String) = resolver.evictMappingById(id)
+
+    suspend fun getCacheEntryCount(): Int = resolver.getCacheEntryCount()
+
+    fun getCacheSizeBytes(): Long = resolver.getCacheSizeBytes()
+
     suspend fun clearCache() = resolver.clearCache()
 
     fun officialVideoThumbnailUrl(videoId: String): String = officialVideoThumbnailUrl(videoId)
