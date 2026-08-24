@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -99,24 +100,25 @@ internal class HttpRangeInputStream(
 
     override fun updatePlaybackPosition(positionMs: Long) = Unit
 
-    @Synchronized
     override fun read(): Int {
         val byte = ByteArray(1)
         return if (read(byte, 0, 1) < 0) -1 else byte[0].toInt() and 0xff
     }
 
-    @Synchronized
     override fun read(
         buffer: ByteArray,
         offset: Int,
         length: Int,
     ): Int {
         val count = readAtMediaPosition(position, buffer, offset, length)
-        if (count > 0) position += count
+        if (count > 0) {
+            synchronized(this) {
+                position += count
+            }
+        }
         return count
     }
 
-    @Synchronized
     override fun readAtMediaPosition(
         position: Long,
         buffer: ByteArray,
@@ -130,34 +132,59 @@ internal class HttpRangeInputStream(
         }
         if (length == 0) return 0
         if (mediaSize > 0L && position >= mediaSize) return -1
-        ensureActiveChunk(position)
 
-        val cacheOffset = (position - activeChunkStart).toInt()
-        val count =
-            minOf(
-                length.toLong(),
-                (activeChunkBytes.size - cacheOffset).toLong(),
-                if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
-            ).toInt()
-        if (count <= 0) return -1
-        activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
-        return count
+        synchronized(this) {
+            val cacheOffset = (position - activeChunkStart).toInt()
+            if (position in activeChunkStart until activeChunkStart + activeChunkBytes.size) {
+                val count =
+                    minOf(
+                        length.toLong(),
+                        (activeChunkBytes.size - cacheOffset).toLong(),
+                        if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
+                    ).toInt()
+                if (count > 0) {
+                    activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
+                    return count
+                }
+            }
+        }
+
+        val (start, bytes) = fetchChunk(position)
+
+        synchronized(this) {
+            if (closed) return -1
+            activeChunkStart = start
+            activeChunkBytes = bytes
+            if (prefetchAhead && !closed) {
+                triggerPrefetchLoop(start, bytes.size.toLong())
+            }
+            val cacheOffset = (position - activeChunkStart).toInt()
+            val count =
+                minOf(
+                    length.toLong(),
+                    (activeChunkBytes.size - cacheOffset).toLong(),
+                    if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
+                ).toInt()
+            if (count <= 0) return -1
+            activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
+            return count
+        }
     }
 
-    @Synchronized
     override fun seekToMediaPosition(position: Long): Long {
         require(position >= 0L) { "Direct media seek position cannot be negative" }
         check(!closed) { "Direct media stream is closed" }
         val bounded = if (mediaSize > 0L) position.coerceAtMost(mediaSize) else position
-        this.position = bounded
-        if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
-            activeChunkBytes = byteArrayOf()
-            activeChunkStart = -1L
+        synchronized(this) {
+            this.position = bounded
+            if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
+                activeChunkBytes = byteArrayOf()
+                activeChunkStart = -1L
+            }
         }
         return bounded
     }
 
-    @Synchronized
     override fun skip(n: Long): Long {
         if (n <= 0L) return 0L
         val oldPos = position
@@ -175,10 +202,11 @@ internal class HttpRangeInputStream(
         return bounded
     }
 
-    private fun ensureActiveChunk(position: Long) {
-        if (position !in activeChunkStart until activeChunkStart + activeChunkBytes.size) {
-            fetchChunk(position)
-        }
+    private fun fetchChunk(requestedPosition: Long): Pair<Long, ByteArray> {
+        val start = chunkStartForPosition(requestedPosition)
+        val effectiveSize = chunkSizeForPosition(requestedPosition)
+        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize) }
+        return start to bytes
     }
 
     override fun close() {
@@ -236,19 +264,6 @@ internal class HttpRangeInputStream(
         return deferred.await()
     }
 
-    private fun fetchChunk(requestedPosition: Long) {
-        val start = chunkStartForPosition(requestedPosition)
-        val effectiveSize = chunkSizeForPosition(requestedPosition)
-        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize) }
-
-        activeChunkStart = start
-        activeChunkBytes = bytes
-
-        if (prefetchAhead && !closed) {
-            triggerPrefetchLoop(start, bytes.size.toLong())
-        }
-    }
-
     private fun triggerPrefetchLoop(
         currentStart: Long,
         currentChunkLen: Long,
@@ -273,7 +288,6 @@ internal class HttpRangeInputStream(
                             }
                         }
                         nextStart += chunkSize.toLong()
-                        // Keep up to 4 chunks buffered ahead in RAM
                         if (nextStart > currentStart + (4 * chunkSize.toLong())) {
                             break
                         }
@@ -288,7 +302,6 @@ internal class HttpRangeInputStream(
     ) {
         synchronized(chunkCache) {
             if (chunkCache.size >= 12) {
-                // Evict chunks behind the active reading position first
                 val evictKey =
                     chunkCache.keys.filter { it < activeChunkStart }.minOrNull()
                         ?: chunkCache.keys.firstOrNull()
@@ -407,9 +420,8 @@ internal class HttpRangeInputStream(
                 }
                 if (attempt < 2 && !closed) {
                     try {
-                        Thread.sleep((attempt + 1) * 200L)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
+                        delay((attempt + 1) * 200L)
+                    } catch (_: CancellationException) {
                         break
                     }
                 }

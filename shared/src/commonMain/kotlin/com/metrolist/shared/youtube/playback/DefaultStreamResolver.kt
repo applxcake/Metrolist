@@ -26,6 +26,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -43,13 +44,16 @@ class DefaultStreamResolver(
     private val musicVideoResolver: MusicVideoResolver? = null,
     private val resolveTimeoutMs: Long = DEFAULT_RESOLVE_TIMEOUT_MS,
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
+    networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
         require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
-        resolverScope.launch {
-            PlaybackNetworkStateStore.state.drop(1).collect(::invalidateNetworkScope)
+        networkStateFlow?.let { flow ->
+            resolverScope.launch {
+                flow.drop(1).collect(::invalidateNetworkScope)
+            }
         }
     }
 
@@ -114,6 +118,8 @@ class DefaultStreamResolver(
         stateMutex.withLock {
             failedProfiles.keys.removeAll { it.videoId == videoId }
             resourceCache.keys.removeAll { it.videoId == videoId }
+            normalFlights.keys.removeAll { it.videoId == videoId }
+            refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
         }
         YtLogger.d(TAG, "playback failure state cleared videoId=$videoId")
@@ -185,6 +191,8 @@ class DefaultStreamResolver(
             }
         stateMutex.withLock {
             resourceCache.keys.removeAll { it.videoId == videoId }
+            normalFlights.keys.removeAll { it.videoId == videoId }
+            refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
             if (failureKeys.isNotEmpty()) {
                 val expiresAt = Clock.System.now().toEpochMilliseconds() + FAILED_PROFILE_TTL_MS
@@ -283,7 +291,15 @@ class DefaultStreamResolver(
                         resourceCache.remove(key)
                     }
                 }
-                flightMap[key]?.let { return@withLock it }
+                flightMap[key]?.let { flight ->
+                    if (
+                        flight.generation == (videoGenerations[videoId] ?: 0L) &&
+                        flight.networkGeneration == networkGeneration
+                    ) {
+                        return@withLock flight
+                    }
+                    flightMap.remove(key)
+                }
                 if (refresh) {
                     resourceCache.keys.removeAll { it.videoId == videoId }
                     videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
@@ -364,9 +380,15 @@ class DefaultStreamResolver(
                     }
                     resourceCache[cacheKey] = CachedPlaybackResource(resource, expiryMs)
                 }
+                if (flightMap[key] === flight) {
+                    flightMap.remove(key)
+                }
             }
             flight.deferred.complete(resource)
         } catch (e: CancellationException) {
+            stateMutex.withLock {
+                if (flightMap[key] === flight) flightMap.remove(key)
+            }
             flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {
             if (e.reason == StreamResolveException.Reason.NO_MUSIC_VIDEO) {
@@ -385,6 +407,9 @@ class DefaultStreamResolver(
                     error = e,
                 )
             }
+            stateMutex.withLock {
+                if (flightMap[key] === flight) flightMap.remove(key)
+            }
             flight.deferred.completeExceptionally(e)
         } catch (e: Exception) {
             val wrapped =
@@ -400,6 +425,9 @@ class DefaultStreamResolver(
                 details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
                 error = wrapped,
             )
+            stateMutex.withLock {
+                if (flightMap[key] === flight) flightMap.remove(key)
+            }
             flight.deferred.completeExceptionally(wrapped)
         } finally {
             stateMutex.withLock {

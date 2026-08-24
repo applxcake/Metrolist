@@ -254,8 +254,8 @@ object PlayerState {
         videoSeekTimeoutJob?.cancel()
         videoPlaybackJob?.cancel()
         videoPlaybackJob = null
-        videoPlayer.close()
         videoFrame = null
+        videoPlayer.close()
         isVideoActive = false
         isVideoResolving = false
         if (audioPausedForVideo) {
@@ -447,7 +447,7 @@ object PlayerState {
                             " clen=${resource.videoContentLengthBytes}",
                     )
 
-                    if (videoUrl.isNullOrBlank()) {
+                    if (!resource.hasVideo) {
                         markVideoUnavailable()
                         return@launch
                     }

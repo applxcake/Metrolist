@@ -17,6 +17,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
@@ -46,7 +47,7 @@ class DefaultStreamResolverTest {
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
             val extractor = FakeStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, innerTube)
+            val resolver = DefaultStreamResolver(extractor, innerTube, networkStateFlow = null)
 
             val low = resolver.resolve("video", audioQuality = AudioQuality.LOW)
             val cachedLow = resolver.resolve("video", audioQuality = AudioQuality.LOW)
@@ -69,6 +70,7 @@ class DefaultStreamResolverTest {
             resolver.reportPlaybackFailure("video", "client", 403, "profile")
             resolver.resolve("video", audioQuality = AudioQuality.LOW)
             assertEquals(4, extractor.calls)
+            resolver.close()
         }
 
     @Test
@@ -76,12 +78,13 @@ class DefaultStreamResolverTest {
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
             val extractor = FakeStreamExtractor(delayMs = 50L)
-            val resolver = DefaultStreamResolver(extractor, innerTube)
+            val resolver = DefaultStreamResolver(extractor, innerTube, networkStateFlow = null)
 
             val resources = List(8) { async { resolver.resolve("video") } }.awaitAll()
 
             assertEquals(1, extractor.calls)
             assertEquals(1, resources.map { it.url }.distinct().size)
+            resolver.close()
         }
 
     @Test
@@ -92,54 +95,59 @@ class DefaultStreamResolverTest {
                     extractor = FakeStreamExtractor(delayMs = 250L),
                     innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
                     resolveTimeoutMs = 25L,
+                    networkStateFlow = null,
                 )
 
             val error = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
 
             assertEquals(StreamResolveException.Reason.NETWORK, error.reason)
+            resolver.close()
         }
 
     @Test
     fun failedProfilesRemainExcludedForTheNextResolution() =
         runBlocking {
             val extractor = FakeStreamExtractor(returnNullWhenExcluded = true)
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
             resolver.reportPlaybackFailure("video", "client", 403, "profile")
 
             assertFailsWith<StreamResolveException> { resolver.resolve("video") }
 
             assertEquals(1, extractor.calls)
+            resolver.close()
         }
 
     @Test
     fun nopoProfile403ExcludesOnlyTheProfileNotTheClientFamily() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
 
             resolver.reportPlaybackFailure("video", "ANDROID_VR", 403, "ANDROID_VR_1_65_10__nopo")
             resolver.resolve("video")
 
             assertEquals(setOf("ANDROID_VR_1_65_10__nopo"), extractor.lastExcludedClients)
+            resolver.close()
         }
 
     @Test
     fun tokenizedProfile403ExcludesTheClientFamily() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
 
             resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
             resolver.resolve("video")
 
             assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+            resolver.close()
         }
 
     @Test
     fun sabrAttestationAdvancesFromUntokenizedToTokenizedThenToNextManifest() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
 
             resolver.reportPlaybackFailure(
                 videoId = "video",
@@ -163,6 +171,7 @@ class DefaultStreamResolverTest {
                 setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po"),
                 extractor.lastExcludedClients,
             )
+            resolver.close()
         }
 
     @Test
@@ -170,7 +179,7 @@ class DefaultStreamResolverTest {
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
             val extractor = FakeStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, innerTube)
+            val resolver = DefaultStreamResolver(extractor, innerTube, networkStateFlow = null)
 
             repeat(64) { resolver.resolve("video-$it") }
             resolver.resolve("video-0")
@@ -179,6 +188,7 @@ class DefaultStreamResolverTest {
             resolver.resolve("video-1")
 
             assertEquals(66, extractor.calls)
+            resolver.close()
         }
 
     @Test
@@ -186,12 +196,13 @@ class DefaultStreamResolverTest {
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
             val extractor = FakeStreamExtractor(onExtract = { innerTube.visitorData = "fresh-visitor" })
-            val resolver = DefaultStreamResolver(extractor, innerTube)
+            val resolver = DefaultStreamResolver(extractor, innerTube, networkStateFlow = null)
 
             resolver.resolve("video")
             resolver.resolve("video")
 
             assertEquals(1, extractor.calls)
+            resolver.close()
         }
 
     @Test
@@ -221,6 +232,7 @@ class DefaultStreamResolverTest {
                             ),
                     ),
                     InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
                 )
 
             val error = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
@@ -233,6 +245,7 @@ class DefaultStreamResolverTest {
                     ?.userAgent,
             )
             assertEquals(true, error.diagnostics?.usedAuthenticatedWatchPage)
+            resolver.close()
         }
 
     @Test
@@ -245,6 +258,7 @@ class DefaultStreamResolverTest {
                 DefaultStreamResolver(
                     extractor,
                     InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
                 )
 
             val firstCaller = async { resolver.resolve("video") }
@@ -267,6 +281,7 @@ class DefaultStreamResolverTest {
                 DefaultStreamResolver(
                     FakeStreamExtractor(started = started, release = release),
                     InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
                 )
             val caller = async { resolver.resolve("video") }
             started.await()
@@ -290,6 +305,7 @@ class DefaultStreamResolverTest {
                     extractor = extractor,
                     innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
                     networkState = { networkState },
+                    networkStateFlow = null,
                 )
 
             val oldCaller = async { resolver.resolve("video") }
@@ -305,6 +321,67 @@ class DefaultStreamResolverTest {
             resolver.resolve("video")
 
             assertEquals(2, extractor.calls)
+            resolver.close()
+        }
+
+    @Test
+    fun networkStateFlowInvalidatesResolverCache() =
+        runBlocking {
+            val networkFlow = MutableStateFlow(PlaybackNetworkState(scope = "network-a"))
+            val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+            val extractor = FakeStreamExtractor()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = extractor,
+                    innerTube = innerTube,
+                    networkState = { networkFlow.value },
+                    networkStateFlow = networkFlow,
+                )
+
+            resolver.resolve("video")
+            assertEquals(1, extractor.calls)
+
+            // Hit cache
+            resolver.resolve("video")
+            assertEquals(1, extractor.calls)
+
+            // Change network via flow
+            networkFlow.value = PlaybackNetworkState(scope = "network-b")
+            delay(50L)
+
+            // Cache was invalidated, next resolve calls extractor
+            resolver.resolve("video")
+            assertEquals(2, extractor.calls)
+            resolver.close()
+        }
+
+    @Test
+    fun reportPlaybackFailureInvalidatesInFlightAndForcesFreshResolution() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = extractor,
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                )
+
+            val first = resolver.resolve("video")
+            assertEquals(emptySet(), extractor.lastExcludedClients)
+
+            resolver.reportPlaybackFailure(
+                videoId = "video",
+                clientName = first.clientName,
+                responseCode = 403,
+                profileId = first.profileId,
+                category = PlaybackFailureCategory.CDN_FORBIDDEN,
+            )
+
+            resolver.resolve("video")
+            assertEquals(
+                setOfNotNull(first.profileId, first.clientName),
+                extractor.lastExcludedClients,
+            )
             resolver.close()
         }
 

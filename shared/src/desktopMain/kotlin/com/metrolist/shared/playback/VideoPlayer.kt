@@ -636,9 +636,6 @@ actual class VideoPlayer actual constructor(
         val activeSource = seekableSource
         seekableSource = null
         pendingSeekMs = null
-        for (holder in frameHolders) {
-            holder.reset()
-        }
         audioPcmBuffer = null
         audioByteBuffer = null
         audioShortBuffer = null
