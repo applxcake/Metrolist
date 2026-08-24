@@ -63,6 +63,22 @@ enum class LibrarySortMode {
     CREATOR,
 }
 
+enum class LibraryFilterType {
+    DEFAULT,
+    ALL,
+    PLAYLISTS,
+    OWNED,
+    ARTISTS,
+    ALBUMS,
+    PODCASTS,
+}
+
+enum class LibraryContentSort {
+    RECENTLY_ADDED,
+    NAME,
+    LAST_UPDATED,
+}
+
 enum class FontOption {
     SYSTEM,
     INTER,

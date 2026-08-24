@@ -44,6 +44,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -60,8 +61,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val playlistInfo = PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem
     val songs = PlaylistAlbumState.playlistData.playlistSongs()
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
-    var sortMode by remember(playlistInfo?.id) { mutableStateOf(PlaylistSongSort.DATE_ADDED) }
-    var sortDirection by remember(playlistInfo?.id) { mutableStateOf(SortDirection.ASCENDING) }
+    var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
+    var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
@@ -124,13 +125,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
                     canReorder = playlistInfo.isUserCreatedPlaylist(),
-                    onSortChange = { sortMode = it },
-                    onSortDirectionChange = { sortDirection = it },
+                    onSortChange = {
+                        sortMode = it
+                        Settings.shared.playlistSongSort = it
+                    },
+                    onSortDirectionChange = {
+                        sortDirection = it
+                        Settings.shared.playlistSongSortDirection = it
+                    },
                     onReorderModeChange = {
-                        if (it) {
-                            sortMode = PlaylistSongSort.DATE_ADDED
-                            sortDirection = SortDirection.ASCENDING
-                        }
                         selectionMode = false
                         selectedKeys = emptySet()
                         reorderMode = it

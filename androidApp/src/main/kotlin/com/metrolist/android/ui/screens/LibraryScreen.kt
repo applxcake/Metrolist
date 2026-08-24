@@ -87,6 +87,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.LibraryContentSort
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -136,20 +138,40 @@ fun LibraryScreen(
     var selectedFilter by
         remember {
             mutableStateOf(
-                when (Settings.shared.defaultOpenTab) {
-                    "ARTISTS" -> LibraryFilter.ARTISTS
-                    "ALBUMS" -> LibraryFilter.ALBUMS
-                    "PLAYLISTS" -> LibraryFilter.PLAYLISTS
-                    else -> null
+                when (Settings.shared.libraryFilter) {
+                    LibraryFilterType.DEFAULT ->
+                        when (Settings.shared.defaultOpenTab) {
+                            "ARTISTS" -> LibraryFilter.ARTISTS
+                            "ALBUMS" -> LibraryFilter.ALBUMS
+                            "PLAYLISTS" -> LibraryFilter.PLAYLISTS
+                            else -> null
+                        }
+
+                    LibraryFilterType.ALL -> null
+                    LibraryFilterType.PLAYLISTS -> LibraryFilter.PLAYLISTS
+                    LibraryFilterType.OWNED -> LibraryFilter.OWNED
+                    LibraryFilterType.ARTISTS -> LibraryFilter.ARTISTS
+                    LibraryFilterType.ALBUMS -> LibraryFilter.ALBUMS
+                    LibraryFilterType.PODCASTS -> LibraryFilter.PODCASTS
                 },
             )
         }
 
     BackHandler(enabled = selectedFilter != null) {
         selectedFilter = null
+        Settings.shared.libraryFilter = LibraryFilterType.ALL
     }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
-    var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
+    var sortType by
+        remember {
+            mutableStateOf(
+                when (Settings.shared.libraryContentSort) {
+                    LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
+                    LibraryContentSort.NAME -> LibrarySortType.NAME
+                    LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                },
+            )
+        }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -455,12 +477,31 @@ fun LibraryScreen(
                     sortType = sortType,
                     topPadding = topPadding,
                     compactGrid = !isLandscape,
-                    onFilterChange = { selectedFilter = it },
+                    onFilterChange = {
+                        selectedFilter = it
+                        Settings.shared.libraryFilter =
+                            when (it) {
+                                null -> LibraryFilterType.ALL
+                                LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
+                                LibraryFilter.OWNED -> LibraryFilterType.OWNED
+                                LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
+                                LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
+                                LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
+                            }
+                    },
                     onGridViewChange = {
                         isGridView = it
                         Settings.shared.libraryGridView = it
                     },
-                    onSortTypeChange = { sortType = it },
+                    onSortTypeChange = {
+                        sortType = it
+                        Settings.shared.libraryContentSort =
+                            when (it) {
+                                LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
+                                LibrarySortType.NAME -> LibraryContentSort.NAME
+                                LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                            }
+                    },
                     onItemClick = { item ->
                         handleItemClick(
                             item,

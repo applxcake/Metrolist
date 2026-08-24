@@ -57,6 +57,8 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
+import com.metrolist.shared.model.PlaylistSongSort
+import com.metrolist.shared.model.SortDirection
 import kotlinx.serialization.Serializable
 import com.russhwolf.settings.Settings as KmpSettings
 
@@ -390,6 +392,10 @@ class Settings(
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
     var librarySortMode by preference(LibrarySortMode.RECENTS)
+    var libraryFilter by preference(LibraryFilterType.DEFAULT)
+    var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
+    var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
+    var playlistSongSortDirection by preference(SortDirection.ASCENDING)
     var editPlaylistViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")

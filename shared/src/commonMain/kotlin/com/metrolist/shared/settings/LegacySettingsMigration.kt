@@ -1,5 +1,7 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.model.PlaylistSongSort
+import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
@@ -83,6 +85,10 @@ private val enumTypes =
         "themePaletteStyle" to ThemePaletteStyle.entries.map { it.name },
         "libraryViewType" to LibraryViewType.entries.map { it.name },
         "librarySortMode" to LibrarySortMode.entries.map { it.name },
+        "libraryFilter" to LibraryFilterType.entries.map { it.name },
+        "libraryContentSort" to LibraryContentSort.entries.map { it.name },
+        "playlistSongSort" to PlaylistSongSort.entries.map { it.name },
+        "playlistSongSortDirection" to SortDirection.entries.map { it.name },
         "editPlaylistViewType" to LibraryViewType.entries.map { it.name },
         "appFont" to FontOption.entries.map { it.name },
         "playerType" to PlayerType.entries.map { it.name },

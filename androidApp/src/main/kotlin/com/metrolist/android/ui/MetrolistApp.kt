@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -224,8 +223,6 @@ fun MetrolistApp(
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
-    val globalPlaybackStatus by GlobalPlaybackStatusCoordinator.state.collectAsState()
-
     DisposableEffect(context) {
         val monitor = GlobalPlaybackNetworkMonitor(context)
         monitor.start()
@@ -580,19 +577,11 @@ fun MetrolistApp(
         ) {
             Column(Modifier.fillMaxSize()) {
                 val rootColumnScope = this
-                GlobalPlaybackStatusStrip(globalPlaybackStatus)
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .then(
-                            if (globalPlaybackStatus != null) {
-                                Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 ) {
                     val maxHeight = this.maxHeight
 
@@ -891,12 +880,7 @@ fun MetrolistApp(
                                                 actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             ),
-                                        windowInsets =
-                                            if (globalPlaybackStatus != null) {
-                                                WindowInsets(0)
-                                            } else {
-                                                TopAppBarDefaults.windowInsets
-                                            },
+                                        windowInsets = TopAppBarDefaults.windowInsets,
                                     )
                                 }
                             },

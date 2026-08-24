@@ -171,11 +171,6 @@
     <string name="sleep_timer_start">Start</string>
     <string name="sleep_timer_cancel">Cancel timer</string>
     <string name="error_unknown">Unknown error</string>
-    <string name="playback_status_offline" translatable="false">Connection lost</string>
-    <string name="playback_status_refreshing" translatable="false">Refreshing stream</string>
-    <string name="playback_status_recovering" translatable="false">Recovering playback</string>
-    <string name="playback_status_recovered" translatable="false">Playback recovered</string>
-    <string name="playback_status_connected" translatable="false">Connection restored</string>
     <string name="devtools_playback_benchmark_title" translatable="false">Playback client benchmark</string>
     <string name="devtools_playback_benchmark_description" translatable="false">Run sustained playback, seek, media, and reporting assertions independently for each client profile.</string>
     <string name="devtools_playback_benchmark_open" translatable="false">Open client benchmark</string>

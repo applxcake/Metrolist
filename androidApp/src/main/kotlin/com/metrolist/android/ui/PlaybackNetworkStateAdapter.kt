@@ -23,6 +23,5 @@ object PlaybackNetworkStateAdapter {
     ) {
         latest = PlaybackNetworkState(scope = scope, connected = connected)
         PlaybackNetworkStateStore.publish(latest)
-        if (connected) GlobalPlaybackStatusCoordinator.online() else GlobalPlaybackStatusCoordinator.offline()
     }
 }

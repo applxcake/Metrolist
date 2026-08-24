@@ -38,7 +38,6 @@ import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
-import com.metrolist.android.ui.GlobalPlaybackStatusCoordinator
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.innertubex.sabr.findSabrProtocolException
@@ -484,7 +483,6 @@ class MusicService :
         }
         if (!failure.isMediaSourceFailure) {
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
-            GlobalPlaybackStatusCoordinator.failed()
             return
         }
 
@@ -500,8 +498,6 @@ class MusicService :
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                 ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
         var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
-        GlobalPlaybackStatusCoordinator.recovering()
-
         while (
             budget.canStart(android.os.SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
@@ -551,7 +547,6 @@ class MusicService :
             }
 
             var prepareFailure: Throwable? = null
-            GlobalPlaybackStatusCoordinator.recovering()
             val recovered =
                 player.prepareAndPlay(
                     song = song,
@@ -568,7 +563,6 @@ class MusicService :
                 )
             if (recovered) {
                 streamRecoveryBudget = null
-                GlobalPlaybackStatusCoordinator.recovered()
                 return
             }
 
@@ -585,7 +579,6 @@ class MusicService :
             Timber.tag(TAG).e(lastFailure, "Stream recovery exhausted")
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             streamRecoveryBudget = null
-            GlobalPlaybackStatusCoordinator.failed()
             advanceQueueAfterCurrent()
         }
     }
@@ -610,7 +603,6 @@ class MusicService :
         }
 
         val nextBudget = budget.consumeRequest()
-        GlobalPlaybackStatusCoordinator.refreshing()
         return try {
             val resource =
                 withContext(Dispatchers.IO) {
@@ -631,7 +623,6 @@ class MusicService :
         val wantVideo = request.song.isVideoSong
         val hints = request.song.toContentHints().copy(wantVideo = wantVideo)
         var errorReason: String? = null
-        var recoveryAttempted = false
         val started =
             withQueueLoading(isPlaybackLoading = true) {
                 val result = fetchPlaybackResource(request.song, wantVideo = wantVideo)
@@ -654,7 +645,6 @@ class MusicService :
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
 
                     val currentFailure = prepareFailure ?: IllegalStateException("Prepared stream could not start")
-                    recoveryAttempted = true
                     val category = PlaybackFailureClassifier.fromThrowable(currentFailure)
                     val decision =
                         PlaybackRecoveryPolicy.decide(
@@ -696,14 +686,12 @@ class MusicService :
                         errorReason = recovery.failure?.message
                         return@withQueueLoading false
                     }
-                    GlobalPlaybackStatusCoordinator.recovering()
                 }
                 false
             }
 
         if (!isCurrentQueueRequest(sessionId, request)) return
         if (!started) {
-            if (recoveryAttempted) GlobalPlaybackStatusCoordinator.failed()
             showPlaybackErrorToast(
                 errorReason ?: getString(R.string.playback_unable_to_play_queued_track),
             )
@@ -717,7 +705,6 @@ class MusicService :
             _isVideoModeActive.value = true
             setVideoViewerVisible(true)
         }
-        if (recoveryAttempted) GlobalPlaybackStatusCoordinator.recovered()
         if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
             bootstrapRecommendations(request.song.id)
         }

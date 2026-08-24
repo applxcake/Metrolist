@@ -157,6 +157,7 @@ fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
         albumCharts = stringResource(R.string.albums),
         editorialPlaylists = stringResource(R.string.filter_featured_playlists),
         recapPlaylists = stringResource(R.string.recap),
+        browse = stringResource(R.string.browse),
         seeAll = stringResource(R.string.details),
         shuffle = stringResource(R.string.shuffle),
         playAll = stringResource(R.string.play),

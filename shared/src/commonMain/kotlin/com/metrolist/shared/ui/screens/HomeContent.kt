@@ -76,6 +76,7 @@ data class HomeContentText(
     val albumCharts: String,
     val editorialPlaylists: String,
     val recapPlaylists: String,
+    val browse: String,
     val seeAll: String,
     val shuffle: String,
     val playAll: String,
@@ -110,7 +111,7 @@ fun HomeContent(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 32.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 24.dp else 16.dp),
         ) {
             header?.invoke(this)
 

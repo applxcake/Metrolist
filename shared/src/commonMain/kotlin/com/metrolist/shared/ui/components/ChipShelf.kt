@@ -22,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 
-/** Strip height matching the M3 XSmall toggle touch target (visible pill is 32.dp). */
-private val ChipShelfHeight = 48.dp
+/** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
+private val ChipShelfHeight = 56.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -35,7 +35,7 @@ fun <T> ChipShelf(
     modifier: Modifier = Modifier,
     allLabel: String? = null,
     selectionRequired: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
     Row(
         modifier =

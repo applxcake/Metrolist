@@ -153,8 +153,8 @@ fun PlaylistScreen(
     var editName by remember(playlistInfo?.title) { mutableStateOf(playlistInfo?.title.orEmpty()) }
     var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var sortType by remember(playlistInfo?.id) { mutableStateOf(PlaylistSongSort.DATE_ADDED) }
-    var sortDirection by remember(playlistInfo?.id) { mutableStateOf(SortDirection.ASCENDING) }
+    var sortType by remember { mutableStateOf(Settings.shared.playlistSongSort) }
+    var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     val listState = rememberLazyListState()
     var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectedSongKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
@@ -397,13 +397,15 @@ fun PlaylistScreen(
                         sortDirection = sortDirection,
                         reorderMode = reorderMode,
                         canReorder = isEditablePlaylist,
-                        onSortChange = { sortType = it },
-                        onSortDirectionChange = { sortDirection = it },
+                        onSortChange = {
+                            sortType = it
+                            Settings.shared.playlistSongSort = it
+                        },
+                        onSortDirectionChange = {
+                            sortDirection = it
+                            Settings.shared.playlistSongSortDirection = it
+                        },
                         onReorderModeChange = {
-                            if (it) {
-                                sortType = PlaylistSongSort.DATE_ADDED
-                                sortDirection = SortDirection.ASCENDING
-                            }
                             selectionMode = false
                             selectedSongKeys = emptySet()
                             reorderMode = it

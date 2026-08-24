@@ -70,6 +70,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.LibraryContentSort
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -89,9 +91,37 @@ fun LibraryScreen(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme,
 ) {
-    var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
+    var selectedFilter by
+        remember {
+            mutableStateOf(
+                when (Settings.shared.libraryFilter) {
+                    LibraryFilterType.DEFAULT,
+                    LibraryFilterType.ALL,
+                    -> null
+
+                    LibraryFilterType.PLAYLISTS -> LibraryFilter.PLAYLISTS
+
+                    LibraryFilterType.OWNED -> LibraryFilter.OWNED
+
+                    LibraryFilterType.ARTISTS -> LibraryFilter.ARTISTS
+
+                    LibraryFilterType.ALBUMS -> LibraryFilter.ALBUMS
+
+                    LibraryFilterType.PODCASTS -> LibraryFilter.PODCASTS
+                },
+            )
+        }
     var isGridView by remember { mutableStateOf(LibraryState.libraryViewType == LibraryViewType.GRID) }
-    var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
+    var sortType by
+        remember {
+            mutableStateOf(
+                when (Settings.shared.libraryContentSort) {
+                    LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
+                    LibraryContentSort.NAME -> LibrarySortType.NAME
+                    LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                },
+            )
+        }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
@@ -146,12 +176,31 @@ fun LibraryScreen(
                 sortType = sortType,
                 topPadding = 16.dp,
                 compactGrid = false,
-                onFilterChange = { selectedFilter = it },
+                onFilterChange = {
+                    selectedFilter = it
+                    Settings.shared.libraryFilter =
+                        when (it) {
+                            null -> LibraryFilterType.ALL
+                            LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
+                            LibraryFilter.OWNED -> LibraryFilterType.OWNED
+                            LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
+                            LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
+                            LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
+                        }
+                },
                 onGridViewChange = {
                     isGridView = it
                     LibraryState.updateLibraryViewType(if (it) LibraryViewType.GRID else LibraryViewType.LIST)
                 },
-                onSortTypeChange = { sortType = it },
+                onSortTypeChange = {
+                    sortType = it
+                    Settings.shared.libraryContentSort =
+                        when (it) {
+                            LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
+                            LibrarySortType.NAME -> LibraryContentSort.NAME
+                            LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                        }
+                },
                 onItemClick = ::openLibraryItem,
                 onAutoPlaylistClick = { type ->
                     PlaylistAlbumState.selectedLocalPlaylist = type

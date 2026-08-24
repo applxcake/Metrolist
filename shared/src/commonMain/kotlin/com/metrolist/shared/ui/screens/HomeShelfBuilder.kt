@@ -186,7 +186,7 @@ object HomeShelfBuilder {
                 add(
                     HomeShelf(
                         key = "section_${section.browseId ?: section.title}_$index",
-                        title = section.title,
+                        title = section.title.ifBlank { text.browse },
                         items = section.items,
                         style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
                         browseId = section.browseId,

@@ -40,6 +40,7 @@ import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_charts
+import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.charts
 import com.metrolist.shared.generated.resources.editorial_playlists
 import com.metrolist.shared.generated.resources.mood_and_genres
@@ -110,6 +111,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
             albumCharts = stringResource(Res.string.album_charts),
             editorialPlaylists = stringResource(Res.string.editorial_playlists),
             recapPlaylists = stringResource(Res.string.recap_playlists),
+            browse = stringResource(Res.string.browse),
             seeAll = stringResource(Res.string.next), // Desktop uses "Next" for see all carousel?
             shuffle = "Shuffle", // TODO: localize
             playAll = "Play all",
