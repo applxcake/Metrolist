@@ -330,17 +330,26 @@ fun YTGridItem(
                     Icon(
                         imageVector =
                             when (item) {
-                                is ArtistItem -> MetrolistIcons.Outlined.AccountCircle
-                                is PlaylistItem -> MetrolistIcons.Outlined.LibraryMusic
-                                is BrowseItem ->
+                                is ArtistItem -> {
+                                    MetrolistIcons.Outlined.AccountCircle
+                                }
+
+                                is PlaylistItem -> {
+                                    MetrolistIcons.Outlined.LibraryMusic
+                                }
+
+                                is BrowseItem -> {
                                     when {
                                         item.id.startsWith("FEmusic_new_releases") -> MetrolistIcons.Outlined.NewReleases
                                         item.id.startsWith("FEmusic_charts") -> MetrolistIcons.Outlined.BarChart4Bars
                                         item.id.startsWith("FEmusic_moods_and_genres") -> MetrolistIcons.Outlined.Palette
                                         else -> MetrolistIcons.Outlined.MusicNote
                                     }
+                                }
 
-                                else -> MetrolistIcons.Outlined.MusicNote
+                                else -> {
+                                    MetrolistIcons.Outlined.MusicNote
+                                }
                             },
                         contentDescription = null,
                         modifier = Modifier.size(imageSize / 2),

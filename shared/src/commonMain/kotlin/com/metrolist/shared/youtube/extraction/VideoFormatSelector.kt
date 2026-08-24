@@ -15,7 +15,7 @@ fun selectBestVideoFormat(
     val validFormats = if (requireUrl) formats.filter { !it.url.isNullOrBlank() } else formats
     if (validFormats.isEmpty()) return null
     val requestedHeight = quality?.let { if (it == MusicVideoQuality.SMART) 360 else it.targetHeight }
-    val effectiveMaxHeight = requestedHeight ?: maxHeight
+    val effectiveMaxHeight = (requestedHeight ?: maxHeight)
 
     val videoFormats =
         validFormats.filter { format ->

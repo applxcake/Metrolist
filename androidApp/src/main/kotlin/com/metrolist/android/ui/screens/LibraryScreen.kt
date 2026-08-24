@@ -139,20 +139,38 @@ fun LibraryScreen(
         remember {
             mutableStateOf(
                 when (Settings.shared.libraryFilter) {
-                    LibraryFilterType.DEFAULT ->
+                    LibraryFilterType.DEFAULT -> {
                         when (Settings.shared.defaultOpenTab) {
                             "ARTISTS" -> LibraryFilter.ARTISTS
                             "ALBUMS" -> LibraryFilter.ALBUMS
                             "PLAYLISTS" -> LibraryFilter.PLAYLISTS
                             else -> null
                         }
+                    }
 
-                    LibraryFilterType.ALL -> null
-                    LibraryFilterType.PLAYLISTS -> LibraryFilter.PLAYLISTS
-                    LibraryFilterType.OWNED -> LibraryFilter.OWNED
-                    LibraryFilterType.ARTISTS -> LibraryFilter.ARTISTS
-                    LibraryFilterType.ALBUMS -> LibraryFilter.ALBUMS
-                    LibraryFilterType.PODCASTS -> LibraryFilter.PODCASTS
+                    LibraryFilterType.ALL -> {
+                        null
+                    }
+
+                    LibraryFilterType.PLAYLISTS -> {
+                        LibraryFilter.PLAYLISTS
+                    }
+
+                    LibraryFilterType.OWNED -> {
+                        LibraryFilter.OWNED
+                    }
+
+                    LibraryFilterType.ARTISTS -> {
+                        LibraryFilter.ARTISTS
+                    }
+
+                    LibraryFilterType.ALBUMS -> {
+                        LibraryFilter.ALBUMS
+                    }
+
+                    LibraryFilterType.PODCASTS -> {
+                        LibraryFilter.PODCASTS
+                    }
                 },
             )
         }

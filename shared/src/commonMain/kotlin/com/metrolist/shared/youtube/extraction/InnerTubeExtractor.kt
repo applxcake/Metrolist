@@ -1015,7 +1015,7 @@ class InnerTubeExtractor(
         return match?.groupValues?.get(1)?.toLongOrNull()
     }
 
-    private fun String.hasNParameter(): Boolean = contains("&n=") || contains("?n=")
+    private fun String.hasNParameter(): Boolean = Regex("(?:[?&]|%26)n(?:=|%3[dD])", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
     private suspend fun resolveBoundedContentLength(
         contentLength: Long?,

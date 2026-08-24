@@ -16,7 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -319,7 +321,17 @@ private fun VideoPlayerArea(
     var isControlsVisible by remember { mutableStateOf(true) }
     var lastActivityTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isDraggingSeekbar by remember { mutableStateOf(false) }
-    val areControlsVisible = isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar
+    val bottomControlsInteractionSource = remember { MutableInteractionSource() }
+    val isBottomControlsHovered by bottomControlsInteractionSource.collectIsHoveredAsState()
+    val topControlsInteractionSource = remember { MutableInteractionSource() }
+    val isTopControlsHovered by topControlsInteractionSource.collectIsHoveredAsState()
+
+    val areControlsVisible =
+        isControlsVisible ||
+            !PlayerState.isPlaying ||
+            isDraggingSeekbar ||
+            isBottomControlsHovered ||
+            isTopControlsHovered
 
     val resetInactivity =
         remember {
@@ -333,8 +345,27 @@ private fun VideoPlayerArea(
         resetInactivity()
     }
 
-    LaunchedEffect(isControlsVisible, PlayerState.isPlaying, isDraggingSeekbar) {
-        if (!isControlsVisible || !PlayerState.isPlaying || isDraggingSeekbar) return@LaunchedEffect
+    LaunchedEffect(isBottomControlsHovered, isTopControlsHovered) {
+        if (isBottomControlsHovered || isTopControlsHovered) {
+            resetInactivity()
+        }
+    }
+
+    LaunchedEffect(
+        isControlsVisible,
+        PlayerState.isPlaying,
+        isDraggingSeekbar,
+        isBottomControlsHovered,
+        isTopControlsHovered,
+    ) {
+        if (!isControlsVisible ||
+            !PlayerState.isPlaying ||
+            isDraggingSeekbar ||
+            isBottomControlsHovered ||
+            isTopControlsHovered
+        ) {
+            return@LaunchedEffect
+        }
         while (true) {
             delay(250)
             if (System.currentTimeMillis() - lastActivityTime >= 2500L) {
@@ -439,6 +470,7 @@ private fun VideoPlayerArea(
                 onClick = { UiState.showVideoFullscreen = false },
                 modifier =
                     Modifier
+                        .hoverable(topControlsInteractionSource)
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                         .size(40.dp),
             ) {
@@ -471,6 +503,7 @@ private fun VideoPlayerArea(
                 },
                 onDraggingChange = { isDraggingSeekbar = it },
                 onUserInteract = resetInactivity,
+                modifier = Modifier.hoverable(bottomControlsInteractionSource),
             )
         }
     }

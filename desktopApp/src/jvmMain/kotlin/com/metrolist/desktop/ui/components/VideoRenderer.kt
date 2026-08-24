@@ -149,29 +149,33 @@ fun VideoRenderer(
                         }
                     val crUniform = if (frame.colorRange == VideoColorRange.FULL) 1 else 0
 
-                    when (frame.format) {
-                        VideoPixelFormat.NV12 -> {
-                            val py = frame.planeY ?: return@drawIntoCanvas
-                            val puv = frame.planeUV ?: return@drawIntoCanvas
-                            Image.makeFromBitmap(py).use { yImg ->
-                                Image.makeFromBitmap(puv).use { uvImg ->
-                                    yImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { yShader ->
-                                        uvImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { uvShader ->
-                                            val builder = RuntimeShaderBuilder(nv12Effect)
-                                            builder.child("yTex", yShader)
-                                            builder.child("uvTex", uvShader)
-                                            builder.uniform("colorSpace", csUniform)
-                                            builder.uniform("colorRange", crUniform)
-                                            builder.makeShader().use { shader ->
-                                                Paint().use { paint ->
-                                                    paint.shader = shader
-                                                    val count = skia.save()
-                                                    try {
-                                                        skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                        skia.scale(scale, scale)
-                                                        skia.drawRect(Rect.makeWH(srcW, srcH), paint)
-                                                    } finally {
-                                                        skia.restoreToCount(count)
+                    try {
+                        when (frame.format) {
+                            VideoPixelFormat.NV12 -> {
+                                val py = frame.planeY ?: return@drawIntoCanvas
+                                val puv = frame.planeUV ?: return@drawIntoCanvas
+                                Image.makeFromBitmap(py).use { yImg ->
+                                    Image.makeFromBitmap(puv).use { uvImg ->
+                                        val filterClamp = FilterTileMode.CLAMP
+                                        val linearSampling = SamplingMode.LINEAR
+                                        yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
+                                            uvImg.makeShader(filterClamp, filterClamp, linearSampling).use { uvShader ->
+                                                val builder = RuntimeShaderBuilder(nv12Effect)
+                                                builder.child("yTex", yShader)
+                                                builder.child("uvTex", uvShader)
+                                                builder.uniform("colorSpace", csUniform)
+                                                builder.uniform("colorRange", crUniform)
+                                                builder.makeShader().use { shader ->
+                                                    Paint().use { paint ->
+                                                        paint.shader = shader
+                                                        val count = skia.save()
+                                                        try {
+                                                            skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                            skia.scale(scale, scale)
+                                                            skia.drawRect(Rect.makeWH(srcW, srcH), paint)
+                                                        } finally {
+                                                            skia.restoreToCount(count)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -179,61 +183,62 @@ fun VideoRenderer(
                                     }
                                 }
                             }
-                        }
 
-                        VideoPixelFormat.YUV420P -> {
-                            val py = frame.planeY ?: return@drawIntoCanvas
-                            val pu = frame.planeU ?: return@drawIntoCanvas
-                            val pv = frame.planeV ?: return@drawIntoCanvas
-                            Image.makeFromBitmap(py).use { yImg ->
-                                Image.makeFromBitmap(pu).use { uImg ->
-                                    Image.makeFromBitmap(pv).use { vImg ->
-                                        val yShader = yImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
-                                        val uShader = uImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
-                                        val vShader = vImg.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
-                                        try {
-                                            val builder = RuntimeShaderBuilder(yuv420pEffect)
-                                            builder.child("yTex", yShader)
-                                            builder.child("uTex", uShader)
-                                            builder.child("vTex", vShader)
-                                            builder.uniform("colorSpace", csUniform)
-                                            builder.uniform("colorRange", crUniform)
-                                            builder.makeShader().use { shader ->
-                                                Paint().use { paint ->
-                                                    paint.shader = shader
-                                                    val count = skia.save()
-                                                    try {
-                                                        skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                        skia.scale(scale, scale)
-                                                        skia.drawRect(Rect.makeWH(srcW, srcH), paint)
-                                                    } finally {
-                                                        skia.restoreToCount(count)
+                            VideoPixelFormat.YUV420P -> {
+                                val py = frame.planeY ?: return@drawIntoCanvas
+                                val pu = frame.planeU ?: return@drawIntoCanvas
+                                val pv = frame.planeV ?: return@drawIntoCanvas
+                                Image.makeFromBitmap(py).use { yImg ->
+                                    Image.makeFromBitmap(pu).use { uImg ->
+                                        Image.makeFromBitmap(pv).use { vImg ->
+                                            val filterClamp = FilterTileMode.CLAMP
+                                            val linearSampling = SamplingMode.LINEAR
+                                            yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
+                                                uImg.makeShader(filterClamp, filterClamp, linearSampling).use { uShader ->
+                                                    vImg.makeShader(filterClamp, filterClamp, linearSampling).use { vShader ->
+                                                        val builder = RuntimeShaderBuilder(yuv420pEffect)
+                                                        builder.child("yTex", yShader)
+                                                        builder.child("uTex", uShader)
+                                                        builder.child("vTex", vShader)
+                                                        builder.uniform("colorSpace", csUniform)
+                                                        builder.uniform("colorRange", crUniform)
+                                                        builder.makeShader().use { shader ->
+                                                            Paint().use { paint ->
+                                                                paint.shader = shader
+                                                                val count = skia.save()
+                                                                try {
+                                                                    skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                                    skia.scale(scale, scale)
+                                                                    skia.drawRect(Rect.makeWH(srcW, srcH), paint)
+                                                                } finally {
+                                                                    skia.restoreToCount(count)
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
-                                        } finally {
-                                            vShader.close()
-                                            uShader.close()
-                                            yShader.close()
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        VideoPixelFormat.BGRA -> {
-                            val bgra = frame.bgraBitmap ?: return@drawIntoCanvas
-                            Image.makeFromBitmap(bgra).use { image ->
-                                skia.drawImageRect(
-                                    image,
-                                    Rect.makeWH(srcW, srcH),
-                                    Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
-                                    SamplingMode.LINEAR,
-                                    null,
-                                    true,
-                                )
+                            VideoPixelFormat.BGRA -> {
+                                val bgra = frame.bgraBitmap ?: return@drawIntoCanvas
+                                Image.makeFromBitmap(bgra).use { image ->
+                                    skia.drawImageRect(
+                                        image,
+                                        Rect.makeWH(srcW, srcH),
+                                        Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
+                                        SamplingMode.LINEAR,
+                                        null,
+                                        true,
+                                    )
+                                }
                             }
                         }
+                    } catch (_: Throwable) {
+                        // Ignore transient frame bitmap exceptions during stream recovery / reallocation
                     }
                 }
             },

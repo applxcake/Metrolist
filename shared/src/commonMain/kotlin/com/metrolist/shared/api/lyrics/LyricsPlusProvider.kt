@@ -10,21 +10,21 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-private data class LpAgentInfo(
+internal data class LpAgentInfo(
     val type: String? = null,
     val name: String? = null,
     val alias: String? = null,
 )
 
 @Serializable
-private data class LyricsMetadata(
+internal data class LyricsMetadata(
     val agents: Map<String, LpAgentInfo>? = null,
     val title: String? = null,
     val language: String? = null,
 )
 
 @Serializable
-private data class LyricWord(
+internal data class LyricWord(
     val time: Long = 0,
     val duration: Long = 0,
     val text: String = "",
@@ -32,20 +32,20 @@ private data class LyricWord(
 )
 
 @Serializable
-private data class LineElement(
+internal data class LineElement(
     val key: String? = null,
     val singer: String? = null,
 )
 
 @Serializable
-private data class TransliterationInfo(
+internal data class TransliterationInfo(
     val lang: String? = null,
     val text: String? = null,
     val syllabus: List<LyricWord>? = null,
 )
 
 @Serializable
-private data class LyricLine(
+internal data class LyricLine(
     val time: Long = 0,
     val duration: Long = 0,
     val text: String = "",
@@ -55,7 +55,7 @@ private data class LyricLine(
 )
 
 @Serializable
-private data class LyricsPlusResponse(
+internal data class LyricsPlusResponse(
     val type: String? = null,
     val metadata: LyricsMetadata? = null,
     val lyrics: List<LyricLine>? = null,

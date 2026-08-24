@@ -312,6 +312,13 @@ tasks.withType<JavaExec>().configureEach {
         }
     }
 
+    jvmArgs(
+        "-XX:MaxDirectMemorySize=256m",
+        "-Xmx768m",
+        "-XX:+UseG1GC",
+        "-Dorg.bytedeco.javacpp.maxPhysicalBytes=1g",
+        "-Dorg.bytedeco.javacpp.maxBytes=512m",
+    )
     if (System.getProperty("os.name").contains("Mac")) {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")

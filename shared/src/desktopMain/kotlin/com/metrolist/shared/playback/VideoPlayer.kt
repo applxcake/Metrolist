@@ -19,6 +19,7 @@ import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_NV21
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUV420P
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUVJ420P
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
+import org.bytedeco.javacpp.Pointer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
@@ -79,6 +80,9 @@ actual class VideoPlayer actual constructor(
     private var grabber: FFmpegFrameGrabber? = null
     private var audioRenderer: AudioRenderer? = null
     private var seekableSource: SeekableMediaSource? = null
+
+    var currentUrl: String? = null
+        private set
 
     @Volatile
     private var isRunning = false
@@ -261,32 +265,35 @@ actual class VideoPlayer actual constructor(
         headers: Map<String, String>,
         positionProvider: () -> Long,
     ): Boolean {
+        currentUrl = url
         currentVideoId = Regex("[?&]v=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1) ?: ""
         streamSourceDescription = if (url.startsWith("http", ignoreCase = true)) "HTTP Range (Direct Chunked)" else "Local File Stream"
-        return prepare(positionProvider, null) {
-            val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
-            val grabberInput =
-                if (isHttp) {
-                    val clen =
-                        Regex("[?&]clen=([0-9]+)")
-                            .find(url)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toLongOrNull()
-                    HttpRangeInputStream(
-                        httpClient = GlobalYouTube.client,
-                        url = url,
-                        requestHeaders = headers,
-                        mediaSize = clen ?: 0L,
-                        chunkSize = 2 * 1024 * 1024,
-                        prefetchAhead = true,
-                    )
-                } else {
-                    null
-                }
+        val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+        val grabberInput =
+            if (isHttp) {
+                val clen =
+                    Regex("[?&]clen=([0-9]+)")
+                        .find(url)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toLongOrNull()
+                HttpRangeInputStream(
+                    httpClient = GlobalYouTube.client,
+                    url = url,
+                    requestHeaders = headers,
+                    mediaSize = clen ?: 0L,
+                    chunkSize = 8 * 1024 * 1024,
+                    prefetchAhead = true,
+                )
+            } else {
+                null
+            }
+        return prepare(positionProvider, grabberInput) {
             if (grabberInput != null) {
                 FFmpegFrameGrabber(grabberInput).apply {
                     options["hwaccel"] = "auto"
+                    options["probesize"] = "500000"
+                    options["analyzeduration"] = "500000"
                     videoOptions["threads"] = OPTIMAL_VIDEO_THREADS
                     videoOptions["flags"] = "low_delay"
                     imageScalingFlags = 1
@@ -313,8 +320,8 @@ actual class VideoPlayer actual constructor(
                             ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
                             ?.let { options["headers"] = it }
 
-                        options["probesize"] = "1000000"
-                        options["analyzeduration"] = "1000000"
+                        options["probesize"] = "500000"
+                        options["analyzeduration"] = "500000"
                     }
                 }
             }
@@ -331,10 +338,11 @@ actual class VideoPlayer actual constructor(
             return false
         }
         streamSourceDescription = if (source is HttpRangeInputStream) "HTTP Range (Direct Chunked)" else "SABR Video Stream"
-        val maximumSize = source.mediaSize?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)?.toInt() ?: 1
         return prepare(positionProvider, source) {
-            FFmpegFrameGrabber(input, maximumSize).apply {
+            FFmpegFrameGrabber(input).apply {
                 options["hwaccel"] = "auto"
+                options["probesize"] = "500000"
+                options["analyzeduration"] = "500000"
                 videoOptions["threads"] = OPTIMAL_VIDEO_THREADS
                 videoOptions["flags"] = "low_delay"
                 imageScalingFlags = 1
@@ -373,6 +381,7 @@ actual class VideoPlayer actual constructor(
                 return false
             }
             if (!g.hasVideo()) {
+                println("[VideoPlayer] prepare failed: stream has no video")
                 g.release()
                 return false
             }
@@ -412,8 +421,14 @@ actual class VideoPlayer actual constructor(
 
             prepareBitmapPool(targetWidth, targetHeight)
             onVideoSizeChanged(targetWidth, targetHeight)
+            println(
+                "[VideoPlayer] prepare success: codec=$cachedVideoCodec res=$cachedNativeResolution" +
+                    " target=${targetWidth}x$targetHeight fps=$cachedTargetFps",
+            )
             true
         } catch (e: Exception) {
+            println("[VideoPlayer] prepare failed with exception: ${e.message}")
+            e.printStackTrace()
             runCatching { close() }
             false
         }
@@ -431,14 +446,19 @@ actual class VideoPlayer actual constructor(
         decodeThread =
             Thread {
                 var initialVideoFrameRendered = false
+                var lastResyncSeekTimeMs = 0L
                 try {
+                    val startMs = currentPositionProvider()
+                    println("[VideoPlayer] decodeThread started: isPaused=$isPaused startMs=${startMs}ms")
                     if (isRunning) {
-                        val startMs = currentPositionProvider()
                         playbackSource?.updatePlaybackPosition(startMs)
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
+                                println("[VideoPlayer] Performing initial seek to ${startMs - INITIAL_SEEK_LEAD_MS}ms")
                                 g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
-                                onSeekLanded?.invoke((g.timestamp / 1000).takeIf { it > 0 } ?: startMs)
+                                val landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: startMs
+                                println("[VideoPlayer] Initial seek landed at ${landedMs}ms")
+                                onSeekLanded?.invoke(landedMs)
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Initial seek failed: ${e.message}")
                             }
@@ -452,6 +472,7 @@ actual class VideoPlayer actual constructor(
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
+                            println("[VideoPlayer] Processing user seek to ${seekTarget}ms")
                             playbackSource?.updatePlaybackPosition(seekTarget)
                             audioRenderer?.flush()
                             audioRenderer?.pause()
@@ -459,6 +480,7 @@ actual class VideoPlayer actual constructor(
                             try {
                                 g.setTimestamp(seekTarget * 1000, false)
                                 landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: seekTarget
+                                println("[VideoPlayer] User seek landed at ${landedMs}ms")
                             } catch (e: Exception) {
                                 println("[VideoPlayer] Seek failed: ${e.message}")
                             }
@@ -466,6 +488,7 @@ actual class VideoPlayer actual constructor(
                             audioRenderer?.resetPosition(landedMs)
                             discardAudioUntilMs = landedMs
                             resetMasterClock(landedMs)
+                            lastResyncSeekTimeMs = System.currentTimeMillis()
                             initialVideoFrameRendered = false
                         }
                         if (isPaused && initialVideoFrameRendered) {
@@ -482,9 +505,44 @@ actual class VideoPlayer actual constructor(
                             Thread.sleep(50)
                             continue
                         }
-                        val frame = g.grabFrame(audioRenderer != null, true, false, false, false)
+                        var frame = g.grabFrame(audioRenderer != null, true, false, false, false)
                         if (frame == null) {
-                            break
+                            if (isRunning && !isPaused) {
+                                val startWaitMs = System.currentTimeMillis()
+                                println("[VideoPlayer] Frame is null from grabber, waiting for buffer...")
+                                while (frame == null &&
+                                    isRunning &&
+                                    !isPaused &&
+                                    (System.currentTimeMillis() - startWaitMs) < MAX_WAIT_MS
+                                ) {
+                                    val source = playbackSource
+                                    val streamFailure =
+                                        (source as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
+                                            ?.streamFailure
+                                    if (streamFailure != null) break
+                                    val mediaSize = source?.mediaSize ?: 0L
+                                    val pos = source?.mediaPosition ?: 0L
+                                    if (mediaSize > 0L && pos >= mediaSize) break
+                                    try {
+                                        Thread.sleep(25)
+                                    } catch (_: InterruptedException) {
+                                        Thread.currentThread().interrupt()
+                                        break
+                                    }
+                                    frame = g.grabFrame(audioRenderer != null, true, false, false, false)
+                                }
+                            }
+                            if (frame == null) {
+                                val streamErr =
+                                    (playbackSource as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
+                                        ?.streamFailure
+                                println(
+                                    "[VideoPlayer] Decode loop exit: null frame after buffer wait" +
+                                        " decoded=$decodedFramesCount rendered=$renderedFramesCount dropped=$droppedFramesCount" +
+                                        " lastPts=${lastVideoPtsMs}ms streamError=$streamErr",
+                                )
+                                break
+                            }
                         }
                         playbackSource?.updatePlaybackPosition(currentPositionProvider())
                         when {
@@ -495,15 +553,21 @@ actual class VideoPlayer actual constructor(
                             frame.image != null || frame.type == Frame.Type.VIDEO -> {
                                 decodedFramesCount++
                                 val force = isPaused || !initialVideoFrameRendered
+                                val framePtsMs = frame.timestamp / 1000
+                                val currentAudioClock = audioClock()
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
                                     if (!initialVideoFrameRendered) {
+                                        println("[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms")
                                         if (!isPaused) {
                                             audioRenderer?.resume()
                                         }
                                         onRenderedFirstFrame()
                                     }
                                     initialVideoFrameRendered = true
+                                }
+                                if (decodedFramesCount % 30 == 0L) {
+                                    Pointer.trimMemory()
                                 }
                             }
                         }
@@ -513,6 +577,7 @@ actual class VideoPlayer actual constructor(
                 } catch (e: Exception) {
                     println("[VideoPlayer] Exception in decode loop: ${e.stackTraceToString()}")
                 } finally {
+                    println("[VideoPlayer] decodeThread exiting (loadJobId matches=${loadJobId == playbackLoadJobId})")
                     if (loadJobId == playbackLoadJobId) {
                         isRunning = false
                         onEnded()
@@ -562,6 +627,7 @@ actual class VideoPlayer actual constructor(
     }
 
     actual fun close() {
+        currentUrl = null
         isRunning = false
         isPaused = false
         resetMasterClock(0L)
@@ -605,6 +671,7 @@ actual class VideoPlayer actual constructor(
             runCatching { activeGrabber?.release() }
             runCatching { activeSource?.close() }
         }
+        runCatching { Pointer.trimMemory() }
     }
 
     private var audioPcmBuffer: ByteArray? = null
@@ -668,6 +735,12 @@ actual class VideoPlayer actual constructor(
             val diff = clock - frameMs
             if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
                 droppedFramesCount++
+                if (droppedFramesCount <= 10L || droppedFramesCount % 30L == 0L) {
+                    println(
+                        "[VideoPlayer] [DROP] Frame #$decodedFramesCount PTS=${frameMs}ms" +
+                            " AudioClock=${clock}ms Diff=${diff}ms > ${DROP_THRESHOLD_MS}ms",
+                    )
+                }
                 return false
             }
         }
@@ -801,6 +874,13 @@ actual class VideoPlayer actual constructor(
         lastVideoPtsMs = frameMs
         renderedFramesCount++
 
+        if (renderedFramesCount <= 10L || renderedFramesCount % 60L == 0L) {
+            println(
+                "[VideoPlayer] [RENDER] Frame #$renderedFramesCount PTS=${frameMs}ms" +
+                    " AudioClock=${clock}ms Diff=${clock - frameMs}ms format=${videoFrame.format}",
+            )
+        }
+
         val now = System.nanoTime()
         synchronized(frameRenderTimestamps) {
             frameRenderTimestamps.addLast(now)
@@ -835,17 +915,17 @@ actual class VideoPlayer actual constructor(
         }
         val expected = anchorAudioMs + (now - anchorNanos) / 1_000_000L
         val drift = rawAudio - expected
-        if (kotlin.math.abs(drift) > 120L) {
-            // When syncing to an external audio provider (e.g. MusicPlayer),
-            // during/immediately after a seek, the reported raw audio position may temporarily
-            // be stale until the audio player's seek completes.
-            // Avoid snapping anchorAudioMs backward/forward during this brief post-seek transition window.
+        if (kotlin.math.abs(drift) > 350L) {
+            // Snaps on large jumps/seeks
             if (audioRenderer == null && (now - anchorNanos) < 1_500_000_000L && kotlin.math.abs(drift) > 1000L) {
                 return expected
             }
             anchorAudioMs = rawAudio
             anchorNanos = now
             return rawAudio
+        } else if (kotlin.math.abs(drift) > 15L) {
+            // Gentle continuous phase slewing prevents clock jumps and eliminates jitter
+            anchorAudioMs += (drift * 0.05).toLong()
         }
         return expected
     }
@@ -898,41 +978,37 @@ actual class VideoPlayer actual constructor(
             width: Int,
             height: Int,
         ) {
-            reset()
-            if (width <= 0 || height <= 0) return
+            val uvW = (width + 1) / 2
+            val uvH = (height + 1) / 2
 
-            val yInfo = ImageInfo(width, height, ColorType.GRAY_8, ColorAlphaType.PREMUL)
-            val yStr = width
-            planeY.allocPixels(yInfo, yStr)
-            yAddr = planeY.peekPixels()?.addr ?: 0L
-            yStride = yStr
-
-            val chromaW = (width + 1) / 2
-            val chromaH = (height + 1) / 2
-
-            val uInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
-            val uStr = chromaW
-            planeU.allocPixels(uInfo, uStr)
-            uAddr = planeU.peekPixels()?.addr ?: 0L
-            uStride = uStr
-
-            val vInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
-            val vStr = chromaW
-            planeV.allocPixels(vInfo, vStr)
-            vAddr = planeV.peekPixels()?.addr ?: 0L
-            vStride = vStr
-
-            val uvInfo = ImageInfo(chromaW, chromaH, ColorType.R8G8_UNORM, ColorAlphaType.PREMUL)
-            val uvStr = chromaW * 2
-            planeUV.allocPixels(uvInfo, uvStr)
-            uvAddr = planeUV.peekPixels()?.addr ?: 0L
-            uvStride = uvStr
-
-            val bgraInfo = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
-            val bgraStr = width * 4
-            bgraBitmap.allocPixels(bgraInfo, bgraStr)
-            bgraAddr = bgraBitmap.peekPixels()?.addr ?: 0L
-            bgraStride = bgraStr
+            // Skia Alpha8 bitmaps for planar Y, U, V
+            if (planeY.width != width || planeY.height != height) {
+                planeY.allocPixels(ImageInfo(width, height, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                yAddr = planeY.peekPixels()?.addr ?: 0L
+                yStride = planeY.rowBytes
+            }
+            if (planeU.width != uvW || planeU.height != uvH) {
+                planeU.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                uAddr = planeU.peekPixels()?.addr ?: 0L
+                uStride = planeU.rowBytes
+            }
+            if (planeV.width != uvW || planeV.height != uvH) {
+                planeV.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                vAddr = planeV.peekPixels()?.addr ?: 0L
+                vStride = planeV.rowBytes
+            }
+            // Skia R8G8 (RG_88) or fallback for interleaved UV
+            if (planeUV.width != uvW || planeUV.height != uvH) {
+                planeUV.allocPixels(ImageInfo(uvW, uvH, ColorType.R8G8_UNORM, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                uvAddr = planeUV.peekPixels()?.addr ?: 0L
+                uvStride = planeUV.rowBytes
+            }
+            // Direct rasterized BGRA bitmap fallback
+            if (bgraBitmap.width != width || bgraBitmap.height != height) {
+                bgraBitmap.allocPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                bgraAddr = bgraBitmap.peekPixels()?.addr ?: 0L
+                bgraStride = bgraBitmap.rowBytes
+            }
         }
 
         fun reset() {
@@ -955,7 +1031,7 @@ actual class VideoPlayer actual constructor(
     }
 
     private var bufferIndex = 0
-    private val frameHolders = Array(4) { PlanarBitmapHolder() }
+    private val frameHolders = Array(2) { PlanarBitmapHolder() }
     private var cachedW = 0
     private var cachedH = 0
 
@@ -973,11 +1049,13 @@ actual class VideoPlayer actual constructor(
     }
 
     private companion object {
-        val OPTIMAL_VIDEO_THREADS = minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors())).toString()
-        const val MAX_DECODE_HEIGHT = 2160
-        const val DROP_THRESHOLD_MS = 200L
-        const val MAX_WAIT_MS = 5_000L
-        const val INITIAL_SEEK_MIN_MS = 1_000L
-        const val INITIAL_SEEK_LEAD_MS = 0L
+        val OPTIMAL_VIDEO_THREADS = minOf(8, maxOf(4, Runtime.getRuntime().availableProcessors())).toString()
+        const val MAX_DECODE_HEIGHT = 1080
+        const val DROP_THRESHOLD_MS = 150L
+        const val RESYNC_DRIFT_THRESHOLD_MS = 4_000L
+        const val RESYNC_COOLDOWN_MS = 3_000L
+        const val MAX_WAIT_MS = 3_000L
+        const val INITIAL_SEEK_MIN_MS = 1_500L
+        const val INITIAL_SEEK_LEAD_MS = 300L
     }
 }
