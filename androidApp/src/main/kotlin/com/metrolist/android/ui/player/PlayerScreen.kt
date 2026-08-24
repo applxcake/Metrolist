@@ -949,7 +949,7 @@ fun PlayerScreen(
                                                 currentSong?.displayThumbnail != null &&
                                                 !(
                                                     currentSong.isVideoSong && playbackResource?.hasVideo == true &&
-                                                        !bottomSheetState.isExpanded
+                                                        bottomSheetState.isCollapsed
                                                 )
                                             ) {
                                                 with(sharedTransitionScope) {
