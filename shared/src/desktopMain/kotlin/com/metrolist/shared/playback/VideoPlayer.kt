@@ -19,7 +19,6 @@ import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_NV21
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUV420P
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_YUVJ420P
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
-import org.bytedeco.javacpp.Pointer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
@@ -566,9 +565,6 @@ actual class VideoPlayer actual constructor(
                                     }
                                     initialVideoFrameRendered = true
                                 }
-                                if (decodedFramesCount % 30 == 0L) {
-                                    Pointer.trimMemory()
-                                }
                             }
                         }
                     }
@@ -671,7 +667,6 @@ actual class VideoPlayer actual constructor(
             runCatching { activeGrabber?.release() }
             runCatching { activeSource?.close() }
         }
-        runCatching { Pointer.trimMemory() }
     }
 
     private var audioPcmBuffer: ByteArray? = null

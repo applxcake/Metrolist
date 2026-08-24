@@ -368,8 +368,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
         }
         oc = null
-
-        Pointer.trimMemory()
     }
 
     override fun hasVideo(): Boolean = video_st != null
