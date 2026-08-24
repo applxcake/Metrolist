@@ -225,14 +225,6 @@ fun WindowScope.CustomTitleBar(
                 if (isMacOS) {
                     Spacer(Modifier.width(12.dp))
                 }
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
-                    onDismissAccountMenu = { showAccountPanel = false },
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
                 navItems()
                 DevtoolsButton(colorScheme)
             }
@@ -265,6 +257,15 @@ fun WindowScope.CustomTitleBar(
                 horizontalArrangement = Arrangement.End,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
+                    onDismissAccountMenu = { showAccountPanel = false },
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
+                Spacer(Modifier.width(140.dp))
             }
         }
     }
@@ -400,16 +401,6 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = {
-                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
-                    },
-                    onDismissAccountMenu = onDismissAccountPanel,
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
                 navItems()
                 DevtoolsButton(colorScheme)
             }
@@ -673,6 +664,17 @@ fun WindowScope.TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = {
+                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
+                    },
+                    onDismissAccountMenu = onDismissAccountPanel,
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
+                Spacer(Modifier.width(140.dp))
             }
         }
     }
