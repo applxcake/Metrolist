@@ -324,8 +324,7 @@ internal class HttpRangeInputStream(
                 start + sizeToFetch.toLong() - 1L
             }
         val expected = (end - start + 1L).toInt()
-        val isStartupRequest = activeChunkStart < 0L
-        val timeoutMs = if (isStartupRequest) startupRequestTimeoutMs else requestTimeoutMs
+        val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
         val reqNum = ++chunkRequestCount
         val elapsedSec = (System.currentTimeMillis() - createdAtMs) / 1000.0
         var lastError: Throwable? = null
@@ -362,7 +361,7 @@ internal class HttpRangeInputStream(
                             }
                             val contentRange = response.headers[HttpHeaders.ContentRange]
                             val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
-                            if (total != null && total > 0L && total != mediaSize) {
+                            if (total != null && total > mediaSize) {
                                 mediaSize = total
                             }
                             response.body<ByteArray>()
@@ -374,9 +373,9 @@ internal class HttpRangeInputStream(
                     }
 
                 val isEof = (mediaSize > 0L && start + bytes.size >= mediaSize) || bytes.isEmpty()
-                if (isEof && (mediaSize <= 0L || mediaSize > start + bytes.size)) {
-                    mediaSize = start + bytes.size
-                } else if (!isEof && bytes.size != expected) {
+                if (bytes.isEmpty() && mediaSize <= 0L) {
+                    mediaSize = start
+                } else if (!isEof && bytes.size != expected && mediaSize <= 0L) {
                     val error = IOException("Direct media range returned ${bytes.size}/$expected bytes")
                     failure = error
                     throw error
@@ -405,7 +404,7 @@ internal class HttpRangeInputStream(
                     failure = e
                     throw e
                 }
-                if (attempt < 2 && !closed && !isStartupRequest) {
+                if (attempt < 2 && !closed) {
                     try {
                         Thread.sleep((attempt + 1) * 200L)
                     } catch (_: InterruptedException) {

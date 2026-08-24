@@ -176,14 +176,9 @@ class DefaultStreamResolver(
         // A 403 on an untokenized profile is selective po-token enforcement, not a whole-client block:
         // exclude only the failed profile so sibling manifests (e.g. other ANDROID_VR transports) stay eligible.
         val untokenizedProfile403 = responseCode == 403 && profileId?.endsWith("_nopo") == true
-        val tokenizedSabrAttestation =
-            effectiveCategory == PlaybackFailureCategory.SABR_ATTESTATION && profileId?.endsWith("_po") == true
         val failureKeys =
             buildSet {
                 profileId?.takeIf { it.isNotBlank() }?.let(::add)
-                if (tokenizedSabrAttestation) {
-                    PlaybackClientCatalog.manifestIdFromProfileId(profileId)?.let(::add)
-                }
                 if (!untokenizedProfile403 && (responseCode == 403 || isEmpty())) {
                     clientName?.takeIf { it.isNotBlank() }?.let(::add)
                 }
