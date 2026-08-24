@@ -19,9 +19,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,6 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
@@ -40,16 +48,26 @@ import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_charts
-import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.charts
 import com.metrolist.shared.generated.resources.editorial_playlists
+import com.metrolist.shared.generated.resources.forgotten_favorites
+import com.metrolist.shared.generated.resources.home_unavailable
+import com.metrolist.shared.generated.resources.jump_back_in
+import com.metrolist.shared.generated.resources.keep_listening
+import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.made_for_you
 import com.metrolist.shared.generated.resources.mood_and_genres
 import com.metrolist.shared.generated.resources.new_releases
-import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.play_all
 import com.metrolist.shared.generated.resources.podcasts_for_you
+import com.metrolist.shared.generated.resources.quick_picks
 import com.metrolist.shared.generated.resources.recap_playlists
+import com.metrolist.shared.generated.resources.see_all
+import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.similar_to
 import com.metrolist.shared.generated.resources.speed_dial
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -60,8 +78,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
+import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelf
@@ -111,10 +132,15 @@ fun HomeScreen(colorScheme: ColorScheme) {
             albumCharts = stringResource(Res.string.album_charts),
             editorialPlaylists = stringResource(Res.string.editorial_playlists),
             recapPlaylists = stringResource(Res.string.recap_playlists),
-            browse = stringResource(Res.string.browse),
-            seeAll = stringResource(Res.string.next), // Desktop uses "Next" for see all carousel?
-            shuffle = "Shuffle", // TODO: localize
-            playAll = "Play all",
+            seeAll = stringResource(Res.string.see_all),
+            shuffle = stringResource(Res.string.shuffle),
+            playAll = stringResource(Res.string.play_all),
+            keepListening = stringResource(Res.string.jump_back_in),
+            quickPicks = stringResource(Res.string.made_for_you),
+            forgottenFavorites = stringResource(Res.string.forgotten_favorites),
+            loading = stringResource(Res.string.loading),
+            tryAgain = stringResource(Res.string.try_again),
+            homeUnavailable = stringResource(Res.string.home_unavailable),
         )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -135,17 +161,29 @@ fun HomeScreen(colorScheme: ColorScheme) {
             contentPadding = PaddingValues(bottom = 32.dp),
             shelfContent = { shelf ->
                 when (shelf.style) {
+                    HomeShelfStyle.SPEED_DIAL -> {
+                        DesktopSpeedDialShelf(
+                            shelf = shelf,
+                            onItemClick = { item -> openHomeItem(item, emptyList()) },
+                            isWide = isWide,
+                        )
+                        true
+                    }
+
                     HomeShelfStyle.CAROUSEL,
                     HomeShelfStyle.ALBUM_CAROUSEL,
                     HomeShelfStyle.SIMILAR_TO,
+                    HomeShelfStyle.SONG_GRID,
+                    HomeShelfStyle.MOOD_AND_GENRES,
+                    HomeShelfStyle.SONG_LIST,
                     -> {
-                        DesktopCarouselShelf(
+                        DesktopSpotifyShelf(
                             shelf = shelf,
-                            colorScheme = colorScheme,
                             onItemClick = { item -> openHomeItem(item, emptyList()) },
                             onNavigateToBrowse = { id, params, title -> BrowseState.fetchBrowseData(id, params, title) },
                             onArtistClick = { artistId -> ArtistState.fetchArtistData(artistId) },
                             onAlbumClick = { albumId -> PlaylistAlbumState.fetchAlbumData(albumId) },
+                            isWide = isWide,
                         )
                         true
                     }
@@ -175,68 +213,167 @@ fun HomeScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun DesktopCarouselShelf(
+private fun SectionHeader(
+    title: String,
+    isWide: Boolean,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isWide) 24.dp else 16.dp)
+                .height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (onClick != null) {
+            TextButton(onClick = onClick) {
+                Text(stringResource(Res.string.see_all))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopSpotifyShelf(
     shelf: HomeShelf,
-    colorScheme: ColorScheme,
     onItemClick: (YTItem) -> Unit,
     onNavigateToBrowse: (String, String?, String) -> Unit,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isWide: Boolean,
 ) {
-    val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    val visibleItemCount = remember { 4 }
+    val horizontalPadding = if (isWide) 24.dp else 16.dp
+    val cardWidth = if (isWide) 180.dp else 150.dp
+    val imageSize = if (isWide) 180.dp else 150.dp
 
     Column(Modifier.fillMaxWidth()) {
-        NavigationTitleWithCarousel(
+        SectionHeader(
             title = shelf.title,
+            isWide = isWide,
             onClick =
-                shelf.browseId?.let { browseId ->
-                    { onNavigateToBrowse(browseId, shelf.params, shelf.title) }
+                shelf.browseId?.let { id ->
+                    { onNavigateToBrowse(id, shelf.params, shelf.title) }
                 },
-            onPrevious = {
-                scope.launch {
-                    listState.animateScrollToItem(
-                        (listState.firstVisibleItemIndex - visibleItemCount).coerceAtLeast(0),
-                    )
-                }
-            },
-            onNext = {
-                scope.launch {
-                    listState.animateScrollToItem(
-                        (listState.firstVisibleItemIndex + visibleItemCount).coerceAtMost(shelf.items.size - 1),
-                    )
-                }
-            },
         )
 
         Spacer(Modifier.height(8.dp))
 
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            itemsIndexed(shelf.items, key = { index, item -> "${shelf.key}_${item.id}_$index" }) { _, item: YTItem ->
-                val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
-                val itemWidth = if (aspectRatio != 1f) 410.dp else 240.dp
-                val imageSize = 230.dp
+        when (shelf.style) {
+            HomeShelfStyle.MOOD_AND_GENRES -> {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = horizontalPadding),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(shelf.items, key = { index, item -> item.homeKey(index) }) { _, item ->
+                        GenreCard(
+                            title = item.title,
+                            onClick = { onItemClick(item) },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.width(if (isWide) 300.dp else 180.dp),
+                        )
+                    }
+                }
+            }
 
-                Box(Modifier.width(itemWidth)) {
-                    YTGridItem(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        imageSize = imageSize,
-                        clickableMetadata = true,
-                    )
+            HomeShelfStyle.SONG_LIST -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    shelf.items.forEach { item ->
+                        YTListItem(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            clickableMetadata = isWide,
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = horizontalPadding),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    itemsIndexed(shelf.items, key = { index, item -> item.homeKey(index) }) { _, item ->
+                        Box(Modifier.width(cardWidth)) {
+                            YTGridItem(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onArtistClick = onArtistClick,
+                                onAlbumClick = onAlbumClick,
+                                imageSize = imageSize,
+                                clickableMetadata = isWide,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun DesktopSpeedDialShelf(
+    shelf: HomeShelf,
+    onItemClick: (YTItem) -> Unit,
+    isWide: Boolean,
+) {
+    val gridState = rememberLazyGridState()
+
+    Column(Modifier.fillMaxWidth()) {
+        NavigationTitleWithCarousel(
+            title = shelf.title,
+            onClick = null,
+            onPrevious = {
+                val first = gridState.firstVisibleItemIndex
+                val visible = gridState.layoutInfo.visibleItemsInfo.size
+                val step = if (visible > 0) (visible / 3) * 3 else 9
+                gridState.animateScrollToItem((first - step).coerceAtLeast(0))
+            },
+            onNext = {
+                val first = gridState.firstVisibleItemIndex
+                val visible = gridState.layoutInfo.visibleItemsInfo.size
+                val step = if (visible > 0) (visible / 3) * 3 else 9
+                gridState.animateScrollToItem(first + step)
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        SpeedDialGrid(
+            items = shelf.items,
+            pinnedIds = shelf.speedDialPinnedIds ?: emptyList(),
+            surprisePinned = shelf.speedDialSurprisePinned ?: false,
+            onItemClick = onItemClick,
+            isLandscape = true,
+            gridState = gridState,
+            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+            landscapeMaxItemSize = if (isWide) 170.dp else 136.dp,
+            showSurprise = false,
+        )
+    }
+}
+
+private fun YTItem.homeKey(index: Int): String =
+    when (this) {
+        is SongItem -> "song_${id}_$index"
+        is BrowseItem -> "browse_${id}_${params.orEmpty()}_$index"
+        else -> "item_${id}_$index"
+    }
 
 private fun openHomeItem(
     item: YTItem,

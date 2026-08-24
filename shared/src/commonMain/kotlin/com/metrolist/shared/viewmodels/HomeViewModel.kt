@@ -114,7 +114,10 @@ class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
     private val httpClient: HttpClient = GlobalYouTube.client,
+    likedSongsName: String,
 ) {
+    var likedSongsName: String = likedSongsName
+
     private val _uiState =
         MutableStateFlow(
             HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
@@ -517,20 +520,21 @@ class HomeViewModel(
         if (paginationInProgress) return
         val generation = contentLoadGeneration
         paginationInProgress = true
+        val continuation =
+            _uiState.value.continuation ?: run {
+                paginationInProgress = false
+                return
+            }
         paginationJob?.cancel()
         paginationJob =
             scope.launch {
                 try {
-                    while (generation == contentLoadGeneration) {
-                        val continuation = _uiState.value.continuation ?: return@launch
-                        val (newSections, nextContinuation) =
-                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
-                        if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
-                        val filteredNewSections = BlockedContent.filterSections(newSections)
-                        _uiState.update { state -> state.withMergedSections(filteredNewSections, nextContinuation) }
-                        cacheAllContentState()
-                        if (nextContinuation == null || nextContinuation == continuation) return@launch
-                    }
+                    val (newSections, nextContinuation) =
+                        GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
+                    if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
+                    val filteredNewSections = BlockedContent.filterSections(newSections)
+                    _uiState.update { state -> state.withMergedSections(filteredNewSections, nextContinuation) }
+                    cacheAllContentState()
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -633,7 +637,7 @@ class HomeViewModel(
             ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)?.withLikedThumbnailFallback()
                 ?: UserPlaylist(
                     id = "liked",
-                    name = "Liked Songs",
+                    name = likedSongsName,
                     thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
                     songCount = likedSongsCount,
                     isAutoPlaylist = true,

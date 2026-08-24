@@ -38,7 +38,7 @@ object HomeShelfBuilder {
                 add(
                     HomeShelf(
                         key = "keep_listening",
-                        title = "Keep listening", // TODO: localize
+                        title = text.keepListening,
                         items = state.keepListening,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
@@ -52,7 +52,7 @@ object HomeShelfBuilder {
                 add(
                     HomeShelf(
                         key = "quick_picks",
-                        title = "Quick picks",
+                        title = text.quickPicks,
                         items = state.quickPicks,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
@@ -66,7 +66,7 @@ object HomeShelfBuilder {
                 add(
                     HomeShelf(
                         key = "forgotten_favorites",
-                        title = "Forgotten favorites",
+                        title = text.forgottenFavorites,
                         items = state.forgottenFavorites,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 4,
@@ -181,12 +181,12 @@ object HomeShelfBuilder {
                 )
             }
 
-            // Generic Sections
-            state.sections.filter { Settings.shared.shouldShowHomeSection(it.title) }.forEachIndexed { index, section ->
+            // Generic Sections – skip untitled sections and user-hidden sections
+            state.sections.filter { it.hasTitle && Settings.shared.shouldShowHomeSection(it.title) }.forEachIndexed { index, section ->
                 add(
                     HomeShelf(
                         key = "section_${section.browseId ?: section.title}_$index",
-                        title = section.title.ifBlank { text.browse },
+                        title = section.title,
                         items = section.items,
                         style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
                         browseId = section.browseId,

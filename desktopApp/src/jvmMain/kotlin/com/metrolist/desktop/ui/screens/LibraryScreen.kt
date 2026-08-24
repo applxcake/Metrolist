@@ -423,6 +423,7 @@ private val desktopLibraryContentText =
         grid = "Grid",
         list = "List",
         artist = "Artist",
+        loading = "Loading",
     )
 
 private fun openLibraryItem(item: YTItem) {

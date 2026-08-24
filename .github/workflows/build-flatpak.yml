@@ -2,33 +2,33 @@ name: Build Flatpak
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
     paths:
-      - 'flatpak/**'
-      - '.github/workflows/build-flatpak.yml'
-      - 'desktopApp/**'
-      - 'shared/**'
-      - 'innertube/**'
-      - 'listenTogetherProto/**'
-      - 'romanizer/**'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'settings.gradle.kts'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - '.gitmodules'
-      - 'metroproto'
-      - 'metroproto/**'
+      - "flatpak/**"
+      - ".github/workflows/build-flatpak.yml"
+      - "desktopApp/**"
+      - "shared/**"
+      - "innertube/**"
+      - "listenTogetherProto/**"
+      - "romanizer/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - ".gitmodules"
+      - "metroproto"
+      - "metroproto/**"
   pull_request:
-    branches: [ main ]
+    branches: [main]
     paths:
-      - 'flatpak/**'
-      - '.github/workflows/build-flatpak.yml'
-      - 'desktopApp/**'
-      - 'shared/**'
+      - "flatpak/**"
+      - ".github/workflows/build-flatpak.yml"
+      - "desktopApp/**"
+      - "shared/**"
   release:
-    types: [ published ]
+    types: [published]
 
 permissions:
   contents: read
@@ -58,25 +58,3 @@ jobs:
           cache-key: flatpak-builder-${{ github.sha }}
           arch: x86_64
           upload-artifact: false
-
-      - name: Upload bundle artifact
-        if: github.event_name != 'release'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: com.metrolist.desktop.flatpak
-          path: com.metrolist.desktop.flatpak
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload bundle to GitHub release
-        if: github.event_name == 'release'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test -f com.metrolist.desktop.flatpak || {
-            echo "Flatpak bundle was not produced" >&2
-            exit 1
-          }
-          gh release upload "$GITHUB_REF_NAME" com.metrolist.desktop.flatpak --clobber

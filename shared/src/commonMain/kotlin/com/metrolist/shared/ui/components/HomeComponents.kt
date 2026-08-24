@@ -43,6 +43,7 @@ fun GenreCard(
         modifier = modifier.height(52.dp),
         shape = shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
+        tonalElevation = 1.dp,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -51,8 +52,8 @@ fun GenreCard(
             Text(
                 text = title,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -76,7 +77,7 @@ fun SectionTitle(
     isWide: Boolean = false,
 ) {
     val titleStyle = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
-    val rowHeight = if (isWide) 64.dp else 48.dp
+    val rowHeight = if (isWide) 56.dp else 48.dp
 
     Row(
         modifier =

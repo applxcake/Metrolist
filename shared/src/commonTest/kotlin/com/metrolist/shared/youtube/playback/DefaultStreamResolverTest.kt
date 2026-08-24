@@ -30,11 +30,15 @@ class DefaultStreamResolverTest {
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "", connected = true))
+        PlaybackEventLog.clear()
     }
 
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "", connected = true))
+        PlaybackEventLog.clear()
     }
 
     @Test
@@ -156,7 +160,7 @@ class DefaultStreamResolverTest {
             )
             resolver.resolve("video")
             assertEquals(
-                setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po", "WEB_REMIX_SABR"),
+                setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po"),
                 extractor.lastExcludedClients,
             )
         }

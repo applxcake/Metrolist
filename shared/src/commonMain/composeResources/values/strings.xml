@@ -32,11 +32,14 @@
     <string name="quick_picks">Quick picks</string>
     <string name="forgotten_favorites">Forgotten favorites</string>
     <string name="keep_listening">Keep listening</string>
+    <string name="jump_back_in">Jump back in</string>
+    <string name="made_for_you">Made for you</string>
     <string name="your_youtube_library">Your YouTube Music library</string>
     <string name="similar_to">Similar to</string>
     <string name="new_releases">New releases</string>
     <string name="podcasts_for_you">Podcasts for you</string>
     <string name="recap">Recap</string>
+    <string name="home_unavailable">Home unavailable</string>
 
     <!-- History -->
     <string name="today">Today</string>
@@ -65,6 +68,7 @@
 
     <!-- Button -->
     <string name="retry">Retry</string>
+    <string name="try_again">Try again</string>
     <!-- Translators: Imperative playback action shown on buttons and menus. -->
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>

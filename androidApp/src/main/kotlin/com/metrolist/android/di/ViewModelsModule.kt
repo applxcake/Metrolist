@@ -1,6 +1,7 @@
 package com.metrolist.android.di
 
 import android.app.Application
+import com.metrolist.android.R
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.AccountViewModel
@@ -67,13 +68,12 @@ val viewModelsModule =
         viewModelOf(::HistoryViewModel)
         viewModelOf(::LibraryViewModel)
         viewModelOf(::FriendsViewModel)
-
         viewModel {
             HomeViewModel(
-                get(),
+                database = get(),
+                likedSongsName = androidContext().getString(R.string.liked_songs),
             )
         }
-
         viewModelOf(::SearchViewModel)
         viewModelOf(::SettingsViewModel)
 

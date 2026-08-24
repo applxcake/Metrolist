@@ -76,13 +76,15 @@ data class HomeContentText(
     val albumCharts: String,
     val editorialPlaylists: String,
     val recapPlaylists: String,
-    val browse: String,
     val seeAll: String,
     val shuffle: String,
     val playAll: String,
-    val loading: String = "Loading",
-    val tryAgain: String = "Try again",
-    val homeUnavailable: String = "Home unavailable",
+    val keepListening: String,
+    val quickPicks: String,
+    val forgottenFavorites: String,
+    val loading: String,
+    val tryAgain: String,
+    val homeUnavailable: String,
 )
 
 @Composable
@@ -111,7 +113,7 @@ fun HomeContent(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 24.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 40.dp else 24.dp),
         ) {
             header?.invoke(this)
 
@@ -183,7 +185,7 @@ private fun DefaultHomeShelf(
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
             title = shelf.title,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
             seeAllLabel = text.seeAll,
             onClick =
                 shelf.browseId?.let { browseId ->
@@ -192,7 +194,7 @@ private fun DefaultHomeShelf(
             isWide = isWide,
         )
 
-        Spacer(Modifier.height(if (isWide) 12.dp else 8.dp))
+        Spacer(Modifier.height(if (isWide) 14.dp else 8.dp))
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL -> {
@@ -236,8 +238,8 @@ private fun HomeCarouselShelf(
 
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 12.dp),
+        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
         itemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item: YTItem ->
             val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -291,9 +293,9 @@ private fun HomeGridShelf(
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
         modifier = Modifier.fillMaxWidth().height(gridHeight),
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 12.dp),
+        contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 12.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             Box(Modifier.width(itemWidth)) {
@@ -327,7 +329,7 @@ private fun HomeSpeedDialShelf(
         onShowSpeedDialMenu = onShowSpeedDialMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
         isLandscape = isLandscape,
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
         landscapeMaxItemSize = if (isWide) 170.dp else 136.dp,
     )
 }
@@ -345,9 +347,9 @@ private fun HomeMoodsShelf(
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
         modifier = Modifier.fillMaxWidth().height(gridHeight),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 8.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             GenreCard(
@@ -380,10 +382,10 @@ private fun HomeListShelf(
     isWide: Boolean = false,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 0.dp else 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp),
     ) {
-        shelf.items.take(10).forEach { item ->
+        shelf.items.forEach { item ->
             YTListItem(
                 item = item,
                 onClick = { onItemClick(item) },

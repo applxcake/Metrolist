@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -78,8 +80,10 @@ fun SpeedDialGrid(
     modifier: Modifier = Modifier,
     isLandscape: Boolean = false,
     landscapeMaxItemSize: Dp = 136.dp,
+    gridState: LazyGridState? = null,
+    showSurprise: Boolean = true,
 ) {
-    val showSurprise = shouldShowSpeedDialSurprise(items.size, surprisePinned)
+    val showSurprise = showSurprise && shouldShowSpeedDialSurprise(items.size, surprisePinned)
     val surpriseIndex = if (showSurprise) minOf(8, items.size) else -1
     val contentCount = items.size + if (showSurprise) 1 else 0
     val itemGap = 6.dp
@@ -91,6 +95,7 @@ fun SpeedDialGrid(
 
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
+            state = gridState ?: rememberLazyGridState(),
             modifier =
                 modifier
                     .fillMaxWidth()

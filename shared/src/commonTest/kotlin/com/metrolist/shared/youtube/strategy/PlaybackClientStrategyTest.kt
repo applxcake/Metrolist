@@ -2,6 +2,8 @@ package com.metrolist.shared.youtube.strategy
 
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -13,11 +15,15 @@ class PlaybackClientStrategyTest {
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
+        PlaybackNetworkStateStore.publish(PlaybackNetworkStateStore.current.copy(scope = "", connected = true))
+        PlaybackEventLog.clear()
     }
 
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+        PlaybackNetworkStateStore.publish(PlaybackNetworkStateStore.current.copy(scope = "", connected = true))
+        PlaybackEventLog.clear()
     }
 
     @Test
@@ -59,8 +65,8 @@ class PlaybackClientStrategyTest {
                     "WEB_REMIX",
                     "WEB_EMBEDDED_PLAYER",
                     "WEB_CREATOR",
-                    "WEB_REMIX_SABR",
                     "WEB_SABR",
+                    "WEB_REMIX_SABR",
                     "MWEB_SABR",
                     "WEB_SAFARI_SABR",
                 ),

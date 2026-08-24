@@ -104,7 +104,7 @@ data class LibraryContentText(
     val grid: String,
     val list: String,
     val artist: String,
-    val loading: String = "Loading",
+    val loading: String,
 )
 
 data class LibraryAutoPlaylist(

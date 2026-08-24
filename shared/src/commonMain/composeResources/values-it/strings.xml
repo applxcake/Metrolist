@@ -19,6 +19,8 @@
     <string name="quick_picks">Scelte rapide</string>
     <string name="forgotten_favorites">Preferiti dimenticati</string>
     <string name="keep_listening">Continua ad ascoltare</string>
+    <string name="jump_back_in">Riprendi da dove eri</string>
+    <string name="made_for_you">Fatto per te</string>
     <string name="similar_to">Simile a</string>
     <string name="new_releases">Nuove uscite</string>
     <string name="podcasts_for_you">Podcast per te</string>
@@ -182,7 +184,7 @@
     <string name="scrobble_login_failed">Login fallito</string>
     <string name="equalizer">Equalizzatore</string>
     <string name="delete_playlist">Elimina playlist</string>
-    <string name="pinned_to_speed_dial">Fissato alla Speed dial</string>
+    <string name="pinned_to_speed_dial">Fissato alla Composizione rapida</string>
     <string name="recommended">Consigliati</string>
     <string name="rename_playlist">Rinomina playlist</string>
     <string name="library_filter_owned">Di tua proprietà</string>
@@ -194,7 +196,7 @@
     <string name="next">Successivo</string>
     <string name="widget_music_player">Riproduttore</string>
     <string name="ai_deepl_formality_default">Default</string>
-    <string name="speed_dial">Speed dial</string>
+    <string name="speed_dial">Composizione rapida</string>
     <string name="onboarding_privacy_policy">Leggi la nostra informativa sulla privacy</string>
     <string name="settings_content_artist_display">Visualizzazione pagina artista</string>
     <string name="show_subscriber_count">Mostra conteggio iscritti</string>
@@ -237,8 +239,8 @@
     <string name="collapse">Comprimi</string>
     <string name="expand">Espandi</string>
     <string name="more">Altro</string>
-    <string name="pin_to_speed_dial">Fissa nella Speed dial</string>
-    <string name="unpin_from_speed_dial">Rimuovi dalla Speed dial</string>
+    <string name="pin_to_speed_dial">Fissa nella Composizione rapida</string>
+    <string name="unpin_from_speed_dial">Rimuovi dalla Composizione rapida</string>
     <string name="playback_error">Errore di riproduzione</string>
     <string name="youtube_session_expired_title">Potresti aver effettuato il logout</string>
     <string name="youtube_session_expired_message">Accedi di nuovo per ripristinare le funzioni dell’account YouTube. Puoi continuare a usare offline i contenuti scaricati e memorizzati nella cache.</string>

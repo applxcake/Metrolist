@@ -1,12 +1,12 @@
 ## Modules
 
-| Module | Purpose |
-|--------|---------|
-| `androidApp` | Android app |
-| `desktopApp` | Desktop app (`desktopMain` source set) |
+| Module                | Purpose                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `androidApp`          | Android app                                                                         |
+| `desktopApp`          | Desktop app (`desktopMain` source set)                                              |
 | `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
-| `shared` | Shared KMP code (`commonMain`) |
-| `metroproto` | Protobuf definitions - **do not modify** |
+| `shared`              | Shared KMP code (`commonMain`)                                                      |
+| `metroproto`          | Protobuf definitions - **do not modify**                                            |
 
 InnerTubeX is maintained in a separate GitHub repository and consumed as an external dependency.
 
@@ -59,6 +59,10 @@ On Windows, the login uses an external C# helper to reliably extract cookies.
 Optional live InnerTube client tests/benchmarks live in `shared/src/desktopTest/kotlin/com/metrolist/shared/youtube/innertube/`; they require a local `INNERTUBE_TOKEN_BASE64` value and only run with `-DrunLiveInnerTubeClientTests=true` or `-DrunLiveInnerTubeClientBenchmarks=true`. The live client matrix uses normal/explicit/kids stream samples, prints progress, waits at least 10s between stream probes and 20s between client/type groups, and strict per-client failure is opt-in with `-DfailLiveInnerTubeClientFailures=true`.
 
 Fix compile errors before finishing. Ask a human for device/emulator testing help.
+
+When you modify a feature, you must also update its corresponding tests so they stay in sync with the new behavior. Do not leave tests passing against the old implementation.
+
+Tests must cover only core/backend logic. Do not add or maintain UI tests or trivial tests.
 
 ## Gotchas
 

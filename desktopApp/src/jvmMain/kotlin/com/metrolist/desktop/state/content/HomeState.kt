@@ -26,7 +26,7 @@ import org.koin.core.context.GlobalContext
 object HomeState {
     private const val MAX_SCROLL_STATES = 32
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
-    private val homeViewModel = HomeViewModel(database, AppState.scope)
+    private val homeViewModel = HomeViewModel(database, AppState.scope, likedSongsName = "Liked Songs")
     var uiState by mutableStateOf(HomeViewModel.HomeUiState())
         private set
     var isHomeLoading by mutableStateOf(false)
@@ -154,4 +154,8 @@ object HomeState {
     fun moveSpeedDialItemLater(id: String) = homeViewModel.moveSpeedDialItemLater(id)
 
     fun setSpeedDialSurprisePinned(pinned: Boolean) = homeViewModel.setSpeedDialSurprisePinned(pinned)
+
+    fun setLikedSongsName(name: String) {
+        homeViewModel.likedSongsName = name
+    }
 }

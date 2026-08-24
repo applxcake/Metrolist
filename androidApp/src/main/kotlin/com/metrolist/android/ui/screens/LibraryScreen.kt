@@ -485,6 +485,7 @@ fun LibraryScreen(
                             grid = stringResource(R.string.grid_view),
                             list = stringResource(R.string.list_view),
                             artist = stringResource(R.string.artist),
+                            loading = stringResource(R.string.loading),
                         ),
                     items = uiState.items,
                     autoPlaylists = autoPlaylists,

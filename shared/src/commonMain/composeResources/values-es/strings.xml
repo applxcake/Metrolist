@@ -19,6 +19,8 @@
     <string name="quick_picks">Selecciones rápidas</string>
     <string name="forgotten_favorites">Favoritos olvidados</string>
     <string name="keep_listening">Seguir escuchando</string>
+    <string name="jump_back_in">Continúa donde lo dejaste</string>
+    <string name="made_for_you">Hecho para ti</string>
     <string name="similar_to">Similares a</string>
     <string name="new_releases">Nuevos lanzamientos</string>
     <string name="podcasts_for_you">Podcasts para ti</string>
@@ -182,7 +184,7 @@
     <string name="scrobble_login_failed">Error al acceder a la cuenta</string>
     <string name="equalizer">Ecualizador</string>
     <string name="delete_playlist">Eliminar lista de reproducción</string>
-    <string name="pinned_to_speed_dial">Fijado en Speed dial</string>
+    <string name="pinned_to_speed_dial">Fijado en Marcación rápida</string>
     <string name="recommended">Recomendado</string>
     <string name="rename_playlist">Renombrar lista de reproducción</string>
     <string name="library_filter_owned">Propias</string>
@@ -194,7 +196,7 @@
     <string name="next">Siguiente</string>
     <string name="widget_music_player">Reproductor de música</string>
     <string name="ai_deepl_formality_default">Predeterminado</string>
-    <string name="speed_dial">Speed dial</string>
+    <string name="speed_dial">Marcación rápida</string>
     <string name="onboarding_privacy_policy">Lee nuestra política de privacidad</string>
     <string name="settings_content_artist_display">Visualización de la página del artista</string>
     <string name="show_subscriber_count">Mostrar número de suscriptores</string>
@@ -233,8 +235,8 @@
     <string name="collapse">Contraer</string>
     <string name="expand">Expandir</string>
     <string name="more">Más</string>
-    <string name="pin_to_speed_dial">Fijar en Speed dial</string>
-    <string name="unpin_from_speed_dial">Desfijar de Speed dial</string>
+    <string name="pin_to_speed_dial">Fijar en Marcación rápida</string>
+    <string name="unpin_from_speed_dial">Desfijar de Marcación rápida</string>
     <string name="playback_error">Error de reproducción</string>
     <string name="youtube_session_expired_title">Es posible que hayas cerrado sesión</string>
     <string name="youtube_session_expired_message">Inicia sesión de nuevo para restaurar las funciones de la cuenta de YouTube. Puedes seguir usando el contenido descargado y almacenado en caché sin conexión.</string>

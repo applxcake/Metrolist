@@ -18,6 +18,8 @@
     <string name="quick_picks">Schnellauswahl</string>
     <string name="forgotten_favorites">Vergessene Favoriten</string>
     <string name="keep_listening">Weiterhören</string>
+    <string name="jump_back_in">Spring zurück</string>
+    <string name="made_for_you">Für dich erstellt</string>
     <string name="similar_to">Ähnlich wie</string>
     <string name="new_releases">Neue Veröffentlichungen</string>
     <string name="podcasts_for_you">Podcasts für dich</string>
@@ -176,7 +178,7 @@
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
     <string name="equalizer">Equalizer</string>
     <string name="delete_playlist">Playlist löschen</string>
-    <string name="pinned_to_speed_dial">An Speed-Dial angeheftet</string>
+    <string name="pinned_to_speed_dial">An Schnellwahl angeheftet</string>
     <string name="recommended">Empfohlen</string>
     <string name="rename_playlist">Playlist umbenennen</string>
     <string name="library_filter_owned">Im Besitz</string>
@@ -188,7 +190,7 @@
     <string name="next">Weiter</string>
     <string name="widget_music_player">Musik-Player</string>
     <string name="ai_deepl_formality_default">Standard</string>
-    <string name="speed_dial">Speed-Dial</string>
+    <string name="speed_dial">Schnellwahl</string>
     <string name="onboarding_privacy_policy">Lies unsere Datenschutzerklärung</string>
     <string name="settings_content_artist_display">Anzeige der Künstlerseite</string>
     <string name="show_subscriber_count">Abonnentenzahl anzeigen</string>
@@ -227,8 +229,8 @@
     <string name="collapse">Einklappen</string>
     <string name="expand">Ausklappen</string>
     <string name="more">Mehr</string>
-    <string name="pin_to_speed_dial">An Speed-Dial anheften</string>
-    <string name="unpin_from_speed_dial">Von Speed-Dial loslösen</string>
+    <string name="pin_to_speed_dial">An Schnellwahl anheften</string>
+    <string name="unpin_from_speed_dial">Von Schnellwahl loslösen</string>
     <string name="playback_error">Wiedergabefehler</string>
     <string name="youtube_session_expired_title">Du wurdest möglicherweise abgemeldet</string>
     <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Kontofunktionen wiederherzustellen. Heruntergeladene und zwischengespeicherte Inhalte kannst du offline weiter nutzen.</string>

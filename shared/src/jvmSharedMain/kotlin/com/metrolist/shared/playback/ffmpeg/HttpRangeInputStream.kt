@@ -199,9 +199,10 @@ internal class HttpRangeInputStream(
     }
 
     private fun chunkStartForPosition(pos: Long): Long {
-        if (pos < STARTUP_PROBE_CHUNK_SIZE) return 0L
-        val relPos = pos - STARTUP_PROBE_CHUNK_SIZE
-        return STARTUP_PROBE_CHUNK_SIZE + (relPos / chunkSize) * chunkSize
+        val firstChunkSize = chunkSizeForPosition(0L)
+        if (pos < firstChunkSize) return 0L
+        val relPos = pos - firstChunkSize
+        return firstChunkSize + (relPos / chunkSize) * chunkSize
     }
 
     private fun chunkSizeForPosition(pos: Long): Int {

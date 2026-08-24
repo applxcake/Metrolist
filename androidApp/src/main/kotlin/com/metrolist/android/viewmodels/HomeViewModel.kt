@@ -6,11 +6,16 @@ import com.metrolist.shared.db.MusicDatabase
 
 class HomeViewModel(
     database: MusicDatabase,
+    likedSongsName: String,
 ) : ViewModel() {
     val sharedViewModel =
         com.metrolist.shared.viewmodels
-            .HomeViewModel(database, viewModelScope)
+            .HomeViewModel(database, viewModelScope, likedSongsName = likedSongsName)
     val uiState = sharedViewModel.uiState
+
+    fun setLikedSongsName(name: String) {
+        sharedViewModel.likedSongsName = name
+    }
 
     fun loadMoreSections() = sharedViewModel.loadMoreSections()
 

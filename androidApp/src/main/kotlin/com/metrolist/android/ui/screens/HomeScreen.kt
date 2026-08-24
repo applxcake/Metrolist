@@ -157,10 +157,15 @@ fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
         albumCharts = stringResource(R.string.albums),
         editorialPlaylists = stringResource(R.string.filter_featured_playlists),
         recapPlaylists = stringResource(R.string.recap),
-        browse = stringResource(R.string.browse),
         seeAll = stringResource(R.string.details),
         shuffle = stringResource(R.string.shuffle),
         playAll = stringResource(R.string.play),
+        keepListening = stringResource(R.string.keep_listening),
+        quickPicks = stringResource(R.string.quick_picks),
+        forgottenFavorites = stringResource(R.string.forgotten_favorites),
+        loading = stringResource(R.string.loading),
+        tryAgain = stringResource(R.string.retry),
+        homeUnavailable = stringResource(R.string.home_unavailable),
     )
 
 @OptIn(
