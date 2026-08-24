@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -589,12 +590,12 @@ fun YtGridItem(
                 )
             } else if (item.thumbnail != null) {
                 val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
-                val imageModifier = if (useInternalClip) base.clip(shape) else base
+                val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
 
                 AsyncImage(
                     url = item.thumbnail,
                     contentDescription = null,
-                    modifier = imageModifier.shadow(8.dp, shape),
+                    modifier = imageModifier.shadow(8.dp, shape, clip = false),
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -1157,7 +1158,7 @@ fun TrackItemCard(
             }
 
         Box(
-            modifier = Modifier.size(thumbnailSize),
+            modifier = Modifier.size(thumbnailSize).clipToBounds(),
             contentAlignment = Alignment.BottomEnd,
         ) {
             if (item.thumbnail != null) {
@@ -1168,7 +1169,7 @@ fun TrackItemCard(
                         Modifier
                             .fillMaxSize()
                             .clip(shape)
-                            .shadow(8.dp, shape),
+                            .shadow(8.dp, shape, clip = false),
                     contentScale = ContentScale.Crop,
                 )
             } else {

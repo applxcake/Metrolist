@@ -898,6 +898,7 @@ private fun ArtistGridItem(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
+                    .clipToBounds()
                     .clip(shape),
             contentScale = ContentScale.Crop,
         )
@@ -978,6 +979,7 @@ private fun SimilarArtistItem(
             modifier =
                 Modifier
                     .size(100.dp)
+                    .clipToBounds()
                     .clip(shape),
             contentScale = ContentScale.Crop,
         )

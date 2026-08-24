@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
@@ -794,7 +795,12 @@ private fun SearchRecommendationRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(52.dp).clip(artworkShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                modifier =
+                    Modifier
+                        .size(52.dp)
+                        .clipToBounds()
+                        .clip(artworkShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 if (item.thumbnail != null) {

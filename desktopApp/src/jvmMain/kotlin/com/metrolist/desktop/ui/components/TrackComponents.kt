@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -283,10 +284,10 @@ fun YTGridItem(
                     ).padding(6.dp),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
         ) {
-            Box {
+            Box(Modifier.fillMaxWidth().aspectRatio(previewAspect).clipToBounds()) {
                 AsyncImage(
                     url = previewThumbnail ?: "",
-                    modifier = Modifier.fillMaxWidth().aspectRatio(previewAspect).shadow(8.dp, shape),
+                    modifier = Modifier.fillMaxSize().shadow(8.dp, shape, clip = false),
                     shape = shape,
                 )
                 if (isCurrentTrack) {
