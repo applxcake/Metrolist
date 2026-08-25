@@ -469,7 +469,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 icon = CaptionButtonIcon.ArrowLeft,
                 darkTheme = darkTheme,
                 isActive = true,
-                isCloseButton = false
+                isCloseButton = false,
             )
         }
         val offsetCondition = remember { mutableStateOf(false) }
