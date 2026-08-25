@@ -36,10 +36,9 @@ permissions:
 jobs:
   build:
     name: Build Flatpak
-    runs-on: ubuntu-24.04
-    # Preinstalled GNOME 48 SDK/runtime so the build does not have to fetch them.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
       options: --privileged
     timeout-minutes: 90
 

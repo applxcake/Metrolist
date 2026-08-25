@@ -1,10 +1,9 @@
 app-id: com.metrolist.desktop
 runtime: org.gnome.Platform
-runtime-version: "48"
+runtime-version: "50"
 sdk: org.gnome.Sdk
 command: com.metrolist.desktop
 
-# Network is required during the build so Gradle can fetch the wrapper and dependencies.
 build-options:
   env:
     JAVA_HOME: /app/jdk
@@ -22,20 +21,7 @@ finish-args:
   - --filesystem=xdg-download:rw
   - --filesystem=xdg-music:rw
 
-# GNOME runtime ships gstreamer core/base/good/bad; these add the remaining
-# proprietary codecs (branch must match the freedesktop-sdk 24.08).
-add-extensions:
-  org.freedesktop.Platform.GStreamer.mp3:
-    version: "24.08"
-  org.freedesktop.Platform.GStreamer.libav:
-    version: "24.08"
-  org.freedesktop.Platform.GStreamer.openh264:
-    version: "24.08"
-
 modules:
-  # Bundle a JDK 21 toolchain (Temurin) so the Gradle build has a usable Java
-  # home. It is removed from the final runtime because jpackage already embeds
-  # its own JRE into the packaged application image.
   - name: openjdk
     buildsystem: simple
     sources:
@@ -78,13 +64,11 @@ modules:
       - |
         cat > /app/bin/com.metrolist.desktop <<'LAUNCHER'
         #!/bin/sh
-        # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
         export SKIKO_RENDER_API="${SKIKO_RENDER_API:-OPENGL}"
         export SKIKO_WAYLAND="${SKIKO_WAYLAND:-1}"
         export GDK_BACKEND="${GDK_BACKEND:-wayland}"
         export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
         export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
-        # WebKitGTK (used by the login WebView) fails with GBM errors on some drivers.
         export WEBKIT_DISABLE_DMABUF_RENDERER=1
         export WEBKIT_DISABLE_COMPOSITING_MODE=1
         export LC_NUMERIC=C
