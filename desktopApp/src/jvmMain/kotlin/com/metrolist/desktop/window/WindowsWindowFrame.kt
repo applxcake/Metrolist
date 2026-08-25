@@ -54,6 +54,7 @@ import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
 import kotlinx.coroutines.delay
 import java.awt.Window
+import kotlin.time.Duration.Companion.milliseconds
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -335,6 +336,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     onCloseRequest: () -> Unit,
     state: WindowState,
     captionBarHeight: Dp = 32.dp,
+    darkTheme: Boolean,
     content: @Composable (
         windowInset: WindowInsets,
         captionBarInset: WindowInsets,
@@ -465,15 +467,16 @@ fun FrameWindowScope.WindowsWindowFrame(
                         }
                     },
                 icon = CaptionButtonIcon.ArrowLeft,
+                darkTheme = darkTheme,
                 isActive = true,
-                isCloseButton = false,
+                isCloseButton = false
             )
         }
         val offsetCondition = remember { mutableStateOf(false) }
         val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
         LaunchedEffect(PlayerState.isExpanded && !hoveringFullscreen.value) {
             if (PlayerState.isExpanded && !hoveringFullscreen.value) {
-                delay(1000)
+                delay(1000.milliseconds)
                 offsetCondition.value = true
             } else {
                 offsetCondition.value = false
@@ -508,6 +511,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 accentColor = procedure.windowFrameColor,
                 frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
                 isActive = procedure.isWindowActive,
+                darkTheme = darkTheme,
                 modifier =
                     Modifier
                         .align(Alignment.Top)
@@ -564,6 +568,7 @@ fun Window.CaptionButtonRow(
     state: WindowState,
     isMaximize: Boolean,
     isActive: Boolean,
+    darkTheme: Boolean,
     accentColor: Color,
     frameColorEnabled: Boolean,
     onCloseRequest: () -> Unit,
@@ -586,6 +591,7 @@ fun Window.CaptionButtonRow(
             icon = CaptionButtonIcon.Minimize,
             isActive = isActive,
             isCloseButton = false,
+            darkTheme = darkTheme,
             modifier =
                 Modifier.onGloballyPositioned {
                     onMinimizeButtonRectUpdate(it.boundsInWindow())
@@ -624,6 +630,7 @@ fun Window.CaptionButtonRow(
                 },
             isActive = isActive,
             isCloseButton = false,
+            darkTheme = darkTheme,
             modifier =
                 Modifier.onGloballyPositioned {
                     onMaximizeButtonRectUpdate(it.boundsInWindow())
@@ -634,6 +641,7 @@ fun Window.CaptionButtonRow(
             onClick = onCloseRequest,
             isActive = isActive,
             isCloseButton = true,
+            darkTheme = darkTheme,
             modifier =
                 Modifier.onGloballyPositioned {
                     onCloseButtonRectUpdate(it.boundsInWindow())

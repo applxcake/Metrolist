@@ -63,6 +63,7 @@ fun FrameWindowScope.WindowFrame(
                 content = content,
                 state = state,
                 captionBarHeight = captionBarHeight,
+                darkTheme = darkTheme
             )
         }
 
