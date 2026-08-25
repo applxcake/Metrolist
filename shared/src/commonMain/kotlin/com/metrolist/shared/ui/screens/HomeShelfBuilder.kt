@@ -1,5 +1,7 @@
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.PlaylistItem
@@ -8,14 +10,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import kotlin.math.ceil
 
-/**
- * Shared logic to build the list of shelves for the Home screen from HomeUiState.
- */
 object HomeShelfBuilder {
     fun build(
         state: HomeUiState,
         text: HomeContentText,
+        pageWidth: Dp,
     ): List<HomeShelf> =
         buildList {
             // Speed Dial
@@ -83,6 +84,7 @@ object HomeShelfBuilder {
                         title = text.newReleases,
                         items = state.newReleases,
                         style = HomeShelfStyle.CAROUSEL,
+                        browseId = "FEmusic_new_releases",
                     ),
                 )
             }
@@ -108,6 +110,7 @@ object HomeShelfBuilder {
                         title = text.albumCharts,
                         items = state.albumCharts,
                         style = HomeShelfStyle.ALBUM_CAROUSEL,
+                        browseId = "FEmusic_charts",
                     ),
                 )
             }
@@ -120,6 +123,7 @@ object HomeShelfBuilder {
                         title = "${text.similarTo} ${recommendation.artist.title}",
                         items = recommendation.items,
                         style = HomeShelfStyle.SIMILAR_TO,
+                        browseId = recommendation.artist.id,
                     ),
                 )
             }
@@ -132,6 +136,7 @@ object HomeShelfBuilder {
                         title = text.editorialPlaylists,
                         items = state.communityPlaylist,
                         style = HomeShelfStyle.CAROUSEL,
+                        browseId = "FEmusic_community",
                     ),
                 )
             }
@@ -144,6 +149,7 @@ object HomeShelfBuilder {
                         title = text.recapPlaylists,
                         items = state.recapPlaylists,
                         style = HomeShelfStyle.CAROUSEL,
+                        browseId = "FEmusic_listening_review",
                     ),
                 )
             }
@@ -157,11 +163,27 @@ object HomeShelfBuilder {
                         items = state.podcasts,
                         style = HomeShelfStyle.SONG_GRID,
                         rows = 2,
+                        browseId = "FEmusic_immersive",
                     ),
                 )
             }
 
-            // Moods & Genres
+            state.sections
+                .filter { it.hasTitle && Settings.shared.shouldShowHomeSection(it.title) }
+                .forEachIndexed { index, section ->
+                    add(
+                        HomeShelf(
+                            key = "section_${section.browseId ?: section.title}_$index",
+                            title = section.title,
+                            items = section.items,
+                            style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
+                            browseId = section.browseId,
+                            params = section.params,
+                            rows = if (section.isMultiRow) 2 else 1,
+                        ),
+                    )
+                }
+
             if (state.moodsAndGenres.isNotEmpty()) {
                 add(
                     HomeShelf(
@@ -177,23 +199,30 @@ object HomeShelfBuilder {
                                 )
                             },
                         style = HomeShelfStyle.MOOD_AND_GENRES,
+                        browseId = "FEmusic_moods_and_genres",
                     ),
                 )
             }
-
-            // Generic Sections – skip untitled sections and user-hidden sections
-            state.sections.filter { it.hasTitle && Settings.shared.shouldShowHomeSection(it.title) }.forEachIndexed { index, section ->
-                add(
-                    HomeShelf(
-                        key = "section_${section.browseId ?: section.title}_$index",
-                        title = section.title,
-                        items = section.items,
-                        style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
-                        browseId = section.browseId,
-                        params = section.params,
-                        rows = if (section.isMultiRow) 2 else 1,
-                    ),
-                )
-            }
-        }
+        }.filterRenderable(pageWidth)
 }
+
+internal fun List<HomeShelf>.filterRenderable(pageWidth: Dp): List<HomeShelf> =
+    filter { shelf ->
+        val isWide = pageWidth > 840.dp
+        val cardWidth =
+            when (shelf.style) {
+                HomeShelfStyle.CAROUSEL,
+                HomeShelfStyle.ALBUM_CAROUSEL,
+                HomeShelfStyle.SIMILAR_TO,
+                -> if (isWide) 240.dp else 150.dp
+
+                HomeShelfStyle.SONG_GRID -> if (isWide) 460.dp else 300.dp
+
+                HomeShelfStyle.MOOD_AND_GENRES -> if (isWide) 300.dp else 180.dp
+
+                HomeShelfStyle.SPEED_DIAL -> if (isWide) 170.dp else 136.dp
+
+                HomeShelfStyle.SONG_LIST -> pageWidth
+            }
+        shelf.items.size >= maxOf(1, ceil(pageWidth.value / cardWidth.value).toInt())
+    }

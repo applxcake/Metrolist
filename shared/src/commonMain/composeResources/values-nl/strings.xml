@@ -169,4 +169,5 @@
     <string name="equalizer">Egalisator</string>
     <string name="widget_music_player">Muziekspeler</string>
     <string name="ai_deepl_formality_default">Standaard</string>
+    <string name="see_all">Alle weergeven</string>
 </resources>

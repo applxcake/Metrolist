@@ -169,4 +169,5 @@
     <string name="equalizer">Ekvalaiser</string>
     <string name="widget_music_player">Muusikamängija</string>
     <string name="ai_deepl_formality_default">Vaikimisi</string>
+    <string name="see_all">Vaata kõiki</string>
 </resources>

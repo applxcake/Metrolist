@@ -163,4 +163,5 @@
     <string name="equalizer">이퀄라이저</string>
     <string name="widget_music_player">음악 플레이어</string>
     <string name="ai_deepl_formality_default">기본값</string>
+    <string name="see_all">모두 보기</string>
 </resources>

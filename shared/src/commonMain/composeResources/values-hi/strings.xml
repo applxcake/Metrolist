@@ -126,4 +126,5 @@
     <string name="scrobble_login_failed">लॉगिन असफल रहा</string>
     <string name="widget_music_player">संगीत प्लेयर</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>
+    <string name="see_all">सभी देखें</string>
 </resources>

@@ -80,4 +80,5 @@
     <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
+    <string name="see_all">Poglej vse</string>
 </resources>

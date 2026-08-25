@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,9 +26,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -35,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
@@ -80,6 +77,8 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.ScrollableRowWithArrows
+import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
@@ -187,10 +186,6 @@ fun HomeScreen(colorScheme: ColorScheme) {
                         )
                         true
                     }
-
-                    else -> {
-                        false
-                    }
                 }
             },
             header = {
@@ -213,36 +208,6 @@ fun HomeScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun SectionHeader(
-    title: String,
-    isWide: Boolean,
-    onClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (isWide) 24.dp else 16.dp)
-                .height(40.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (onClick != null) {
-            TextButton(onClick = onClick) {
-                Text(stringResource(Res.string.see_all))
-            }
-        }
-    }
-}
-
-@Composable
 private fun DesktopSpotifyShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
@@ -254,27 +219,27 @@ private fun DesktopSpotifyShelf(
     val horizontalPadding = if (isWide) 24.dp else 16.dp
     val cardWidth = if (isWide) 180.dp else 150.dp
     val imageSize = if (isWide) 180.dp else 150.dp
+    val seeAllClick =
+        shelf.browseId?.let { id -> { onNavigateToBrowse(id, shelf.params, shelf.title) } }
 
-    Column(Modifier.fillMaxWidth()) {
-        SectionHeader(
-            title = shelf.title,
-            isWide = isWide,
-            onClick =
-                shelf.browseId?.let { id ->
-                    { onNavigateToBrowse(id, shelf.params, shelf.title) }
-                },
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        when (shelf.style) {
-            HomeShelfStyle.MOOD_AND_GENRES -> {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = horizontalPadding),
+    when (shelf.style) {
+        HomeShelfStyle.MOOD_AND_GENRES -> {
+            Column(Modifier.fillMaxWidth()) {
+                SectionTitle(
+                    title = shelf.title,
+                    isWide = isWide,
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                    seeAllLabel = stringResource(Res.string.see_all),
+                    onClick = seeAllClick,
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    maxItemsInEachRow = Int.MAX_VALUE,
                 ) {
-                    itemsIndexed(shelf.items, key = { index, item -> item.homeKey(index) }) { _, item ->
+                    shelf.items.forEach { item ->
                         GenreCard(
                             title = item.title,
                             onClick = { onItemClick(item) },
@@ -284,8 +249,18 @@ private fun DesktopSpotifyShelf(
                     }
                 }
             }
+        }
 
-            HomeShelfStyle.SONG_LIST -> {
+        HomeShelfStyle.SONG_LIST -> {
+            Column(Modifier.fillMaxWidth()) {
+                SectionTitle(
+                    title = shelf.title,
+                    isWide = isWide,
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                    seeAllLabel = stringResource(Res.string.see_all),
+                    onClick = seeAllClick,
+                )
+                Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -301,9 +276,17 @@ private fun DesktopSpotifyShelf(
                     }
                 }
             }
+        }
 
-            else -> {
+        else -> {
+            ScrollableRowWithArrows(
+                title = shelf.title,
+                isWide = isWide,
+                seeAllLabel = stringResource(Res.string.see_all),
+                onSeeAllClick = seeAllClick,
+            ) { state ->
                 LazyRow(
+                    state = state,
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

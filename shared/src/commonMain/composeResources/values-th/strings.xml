@@ -163,4 +163,5 @@
     <string name="equalizer">อีควอไลเซอร์</string>
     <string name="widget_music_player">เครื่องเล่นเพลง</string>
     <string name="ai_deepl_formality_default">ค่าเริ่มต้น</string>
+    <string name="see_all">ดูทั้งหมด</string>
 </resources>

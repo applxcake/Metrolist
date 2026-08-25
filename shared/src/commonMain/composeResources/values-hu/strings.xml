@@ -169,4 +169,5 @@
     <string name="equalizer">Hangszínszabályzó</string>
     <string name="widget_music_player">Zenelejátszó</string>
     <string name="ai_deepl_formality_default">Alapbeállítás</string>
+    <string name="see_all">Össze látható</string>
 </resources>

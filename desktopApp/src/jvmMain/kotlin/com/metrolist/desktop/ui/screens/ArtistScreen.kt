@@ -108,6 +108,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.new_releases
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.generated.resources.show_monthly_listeners
 import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.model.AlbumItem
@@ -573,7 +574,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     title = sectionTitle,
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                     onClick = onClick,
-                                    seeAllLabel = "See all",
+                                    seeAllLabel = stringResource(Res.string.see_all),
                                     isWide = isWide,
                                 )
 

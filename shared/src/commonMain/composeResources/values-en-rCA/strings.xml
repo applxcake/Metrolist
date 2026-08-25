@@ -5,4 +5,5 @@
 <resources>
     <string name="forgotten_favorites">Forgotten favourites</string>
     <string name="lyrics_text_position_center">Centre</string>
+    <string name="see_all">See all</string>
 </resources>

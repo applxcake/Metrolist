@@ -175,4 +175,5 @@
     <string name="equalizer">Ecualizador</string>
     <string name="widget_music_player">Reproductor de música</string>
     <string name="ai_deepl_formality_default">Predeterminado</string>
+    <string name="see_all">Ver todo</string>
 </resources>

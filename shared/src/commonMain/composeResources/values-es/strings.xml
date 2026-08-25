@@ -291,4 +291,5 @@
     <string name="spotify_import_alert_title">Importación de Spotify</string>
     <string name="hide_non_musical_videos">Ocultar vídeos no musicales</string>
     <string name="hide_non_musical_videos_desc">Mantiene los vídeos musicales oficiales, pero oculta otros contenidos de vídeo, como videoblogs y tráileres</string>
+    <string name="see_all">Ver todo</string>
 </resources>

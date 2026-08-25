@@ -169,4 +169,5 @@
     <string name="equalizer">Tonekontroll</string>
     <string name="widget_music_player">Musikkavspelar</string>
     <string name="ai_deepl_formality_default">Vanleg</string>
+    <string name="see_all">Sjå alle</string>
 </resources>

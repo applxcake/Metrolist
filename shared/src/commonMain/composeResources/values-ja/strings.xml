@@ -163,4 +163,5 @@
     <string name="equalizer">イコライザー</string>
     <string name="widget_music_player">音楽プレーヤー</string>
     <string name="ai_deepl_formality_default">標準</string>
+    <string name="see_all">すべて表示</string>
 </resources>

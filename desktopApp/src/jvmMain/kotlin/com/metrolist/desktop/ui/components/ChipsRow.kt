@@ -7,15 +7,13 @@
 
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.ui.util.bringIntoViewOnFocus
-import com.metrolist.desktop.ui.util.horizontalWheelScroll
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,16 +38,14 @@ fun <E> ChipsRow(
     containerColor: Color = Color.Transparent,
     horizontalPadding: Dp = 16.dp,
 ) {
-    val scrollState = rememberScrollState()
-    Row(
+    FlowRow(
         modifier =
             modifier
                 .fillMaxWidth()
                 .selectableGroup()
-                .horizontalScroll(scrollState)
-                .horizontalWheelScroll(scrollState)
                 .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Spacer(Modifier.width(horizontalPadding - 8.dp))
 
