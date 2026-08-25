@@ -272,6 +272,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Music video quality</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution used for music videos</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Recommended)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolution</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change the resolution for this music video</string>

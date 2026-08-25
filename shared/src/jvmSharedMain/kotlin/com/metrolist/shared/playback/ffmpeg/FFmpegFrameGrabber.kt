@@ -1405,7 +1405,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                 }
             }
 
-            else -> return null
+            else -> {
+                return null
+            }
         }
 
         return PlanarFrameInfo(

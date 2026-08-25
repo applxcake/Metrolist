@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -341,6 +342,7 @@ internal class HttpRangeInputStream(
 
         for (attempt in 0..2) {
             if (closed) break
+            val fetchStart = System.currentTimeMillis()
             try {
                 val bytes =
                     withContext(Dispatchers.IO) {
@@ -378,6 +380,11 @@ internal class HttpRangeInputStream(
                             }
                         }
                     }
+
+                val fetchDurationMs = System.currentTimeMillis() - fetchStart
+                if (fetchDurationMs > 0 && bytes.isNotEmpty()) {
+                    PlaybackBandwidthMeter.recordSample(bytes.size.toLong(), fetchDurationMs)
+                }
 
                 val isEof = (mediaSize > 0L && start + bytes.size >= mediaSize) || bytes.isEmpty()
                 if (bytes.isEmpty() && mediaSize <= 0L) {

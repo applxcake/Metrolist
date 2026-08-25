@@ -277,4 +277,82 @@ class VideoFormatSelectorTest {
 
         assertEquals(313, selectBestVideoFormat(formats, quality = MusicVideoQuality.P2160)?.itag)
     }
+
+    @Test
+    fun autoQualitySelects4KWhenBandwidthIsHigh() {
+        val formats =
+            listOf(
+                Format(itag = 136, mimeType = "video/mp4", width = 1280, height = 720, bitrate = 1_500_000, url = "https://720p"),
+                Format(itag = 248, mimeType = "video/webm", width = 1920, height = 1080, bitrate = 4_000_000, url = "https://1080p"),
+                Format(itag = 271, mimeType = "video/webm", width = 2560, height = 1440, bitrate = 8_000_000, url = "https://1440p"),
+                Format(itag = 313, mimeType = "video/webm", width = 3840, height = 2160, bitrate = 12_000_000, url = "https://2160p"),
+            )
+        com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore.publish(
+            com.metrolist.shared.youtube.playback
+                .PlaybackNetworkState(scope = "wifi", connected = true),
+        )
+        com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+            .reset(20_000_000L) // 20 Mbps
+
+        val result = selectBestVideoFormat(formats, quality = MusicVideoQuality.AUTO)
+        assertEquals(313, result?.itag)
+    }
+
+    @Test
+    fun autoQualitySelects1080pWhenBandwidthIsModerate() {
+        val formats =
+            listOf(
+                Format(itag = 136, mimeType = "video/mp4", width = 1280, height = 720, bitrate = 1_500_000, url = "https://720p"),
+                Format(itag = 248, mimeType = "video/webm", width = 1920, height = 1080, bitrate = 4_000_000, url = "https://1080p"),
+                Format(itag = 271, mimeType = "video/webm", width = 2560, height = 1440, bitrate = 8_000_000, url = "https://1440p"),
+                Format(itag = 313, mimeType = "video/webm", width = 3840, height = 2160, bitrate = 12_000_000, url = "https://2160p"),
+            )
+        com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore.publish(
+            com.metrolist.shared.youtube.playback
+                .PlaybackNetworkState(scope = "wifi", connected = true),
+        )
+        com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+            .reset(6_000_000L) // 6 Mbps
+
+        val result = selectBestVideoFormat(formats, quality = MusicVideoQuality.AUTO)
+        assertEquals(248, result?.itag)
+    }
+
+    @Test
+    fun autoQualitySelects480pWhenBandwidthIsVeryLow() {
+        val formats =
+            listOf(
+                Format(itag = 135, mimeType = "video/mp4", width = 854, height = 480, bitrate = 800_000, url = "https://480p"),
+                Format(itag = 136, mimeType = "video/mp4", width = 1280, height = 720, bitrate = 1_500_000, url = "https://720p"),
+                Format(itag = 248, mimeType = "video/webm", width = 1920, height = 1080, bitrate = 4_000_000, url = "https://1080p"),
+            )
+        com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore.publish(
+            com.metrolist.shared.youtube.playback
+                .PlaybackNetworkState(scope = "wifi", connected = true),
+        )
+        com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+            .reset(1_000_000L) // 1 Mbps
+
+        val result = selectBestVideoFormat(formats, quality = MusicVideoQuality.AUTO)
+        assertEquals(135, result?.itag)
+    }
+
+    @Test
+    fun autoQualityCapsAt720pOnCellularEvenIfBandwidthIsHigh() {
+        val formats =
+            listOf(
+                Format(itag = 136, mimeType = "video/mp4", width = 1280, height = 720, bitrate = 1_500_000, url = "https://720p"),
+                Format(itag = 248, mimeType = "video/webm", width = 1920, height = 1080, bitrate = 4_000_000, url = "https://1080p"),
+                Format(itag = 313, mimeType = "video/webm", width = 3840, height = 2160, bitrate = 12_000_000, url = "https://2160p"),
+            )
+        com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore.publish(
+            com.metrolist.shared.youtube.playback
+                .PlaybackNetworkState(scope = "cellular", connected = true),
+        )
+        com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+            .reset(50_000_000L) // 50 Mbps on cellular
+
+        val result = selectBestVideoFormat(formats, quality = MusicVideoQuality.AUTO)
+        assertEquals(136, result?.itag)
+    }
 }

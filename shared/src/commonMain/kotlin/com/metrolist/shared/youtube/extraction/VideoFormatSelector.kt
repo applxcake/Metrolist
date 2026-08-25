@@ -3,7 +3,7 @@ package com.metrolist.shared.youtube.extraction
 import com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.Format
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.targetHeight
-
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
 private const val MAX_VIDEO_HEIGHT = 2160
@@ -19,15 +19,34 @@ fun selectBestVideoFormat(
 
     val requestedHeight =
         when (quality) {
-            null, MusicVideoQuality.AUTO -> {
+            MusicVideoQuality.AUTO -> {
                 val networkState = PlaybackNetworkStateStore.current
-                if (networkState.scope.contains("cell", ignoreCase = true) || !networkState.connected) {
-                    720
+                val isCellular = networkState.scope.contains("cell", ignoreCase = true) || !networkState.connected
+                val bandwidthBps = PlaybackBandwidthMeter.estimatedBandwidthBps
+
+                val bandwidthCap =
+                    when {
+                        bandwidthBps >= 15_000_000L -> 2160
+                        bandwidthBps >= 8_000_000L -> 1440
+                        bandwidthBps >= 4_000_000L -> 1080
+                        bandwidthBps >= 2_000_000L -> 720
+                        else -> 480
+                    }
+
+                if (isCellular) {
+                    minOf(720, bandwidthCap, maxHeight)
                 } else {
-                    maxHeight
+                    minOf(bandwidthCap, maxHeight)
                 }
             }
-            else -> quality.targetHeight
+
+            null -> {
+                maxHeight
+            }
+
+            else -> {
+                quality.targetHeight
+            }
         }
     val effectiveMaxHeight = requestedHeight ?: maxHeight
 

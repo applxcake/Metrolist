@@ -1367,7 +1367,7 @@ fun rememberMetrolistSettingsRegistry(
         )
     val musicVideoQualityChoices =
         listOf(
-            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.audio_quality_auto)),
+            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.music_video_quality_auto)),
             SettingsChoice(MusicVideoQuality.P2160.name, "4K (2160p)"),
             SettingsChoice(MusicVideoQuality.P1080.name, "1080p"),
             SettingsChoice(MusicVideoQuality.P720.name, "720p"),

@@ -563,7 +563,9 @@ actual class VideoPlayer actual constructor(
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
                                     if (!initialVideoFrameRendered) {
-                                        println("[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms (AudioClock=${audioClock()}ms)")
+                                        println(
+                                            "[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms (AudioClock=${audioClock()}ms)",
+                                        )
                                         if (!isPaused) {
                                             audioRenderer?.resume()
                                         }
