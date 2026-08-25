@@ -916,7 +916,7 @@ actual class MusicPlayer actual constructor() {
 
         return try {
             val hints = song.toContentHints().copy(wantVideo = wantVideo)
-            val refreshed = resolver.refresh(resource.videoId, hints)
+            val refreshed = resolver.refresh(resource.videoId, hints, sourceSong = song)
             synchronized(playerLock) {
                 if (
                     currentPlaybackInstanceId != playbackInstanceId ||

@@ -1,19 +1,23 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 interface StreamResolver {
     suspend fun resolve(
         videoId: String,
         hints: ContentHints = ContentHints(),
         audioQuality: AudioQuality = AudioQuality.AUTO,
+        sourceSong: SongItem? = null,
     ): PlaybackResource
 
     suspend fun refresh(
         videoId: String,
         hints: ContentHints = ContentHints(),
         audioQuality: AudioQuality = AudioQuality.AUTO,
+        sourceSong: SongItem? = null,
     ): PlaybackResource
 
     suspend fun prewarm() {}

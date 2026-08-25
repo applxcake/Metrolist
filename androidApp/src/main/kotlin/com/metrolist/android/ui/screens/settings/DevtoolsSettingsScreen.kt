@@ -16,8 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
 
 @Composable
 fun DevtoolsSettingsScreen(

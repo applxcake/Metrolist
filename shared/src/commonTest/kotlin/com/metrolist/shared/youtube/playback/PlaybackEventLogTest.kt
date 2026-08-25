@@ -1,5 +1,8 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.model.AlbumTiny
@@ -68,7 +71,7 @@ class PlaybackEventLogTest {
         assertContains(exported, "HTTP 403 Forbidden")
         assertContains(exported, "poToken is missing/invalid")
         assertContains(exported, "SABR attestation required")
-        assertContains(exported, "videoId=abc123")
+        assertFalse(exported.contains("abc123"))
         assertContains(exported, "client=ANDROID_MUSIC")
     }
 

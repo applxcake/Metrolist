@@ -21,6 +21,10 @@ import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
@@ -29,13 +33,9 @@ import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
-import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
-import com.metrolist.shared.youtube.extraction.PlayerClientDirector
-import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
-import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
-import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -139,16 +139,14 @@ val appModule =
                                     innerTube.httpClient,
                                     benchmarkInnerTube,
                                     get<RemotePlayerConfigStore>(),
-                                ),
-                            clientDirector =
-                                PlayerClientDirector(
-                                    innerTube = benchmarkInnerTube,
-                                    fallbackStrategy = ContentAwareFallbackStrategy(),
-                                    tokenProvider = tokenProvider,
-                                    clientHealthTracker = benchmarkHealthTracker,
+                                    MetrolistInnerTubeLogger,
                                 ),
                             cipherService = cipherService,
                             innerTube = benchmarkInnerTube,
+                            fallbackStrategy = ContentAwareFallbackStrategy(benchmarkHealthTracker),
+                            tokenProvider = tokenProvider,
+                            clientHealthMonitor = benchmarkHealthTracker,
+                            logger = MetrolistInnerTubeLogger,
                         )
                     PlaybackBenchmarkEnvironment(
                         httpClient = benchmarkInnerTube.httpClient,

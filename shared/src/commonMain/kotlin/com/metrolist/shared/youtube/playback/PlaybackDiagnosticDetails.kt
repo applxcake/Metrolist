@@ -1,6 +1,10 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
@@ -8,7 +12,6 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 
 private const val MAX_STACK_LINES = 24
@@ -34,11 +37,11 @@ fun playbackEnvironmentSnapshot(): Map<String, String> =
             .onFailure { error -> put("appVersion", "unavailable: ${error::class.simpleName}") }
         runCatching { putAll(Settings.shared.toPlaybackLogDetails()) }
             .onFailure { error ->
-                put("settingsSnapshot", "unavailable: ${error::class.simpleName}: ${error.message ?: "no message"}")
+                put("settingsSnapshot", "unavailable: ${error::class.simpleName ?: "unknown"}")
             }
         runCatching { putAll(GlobalYouTube.innerTube.toPlaybackSessionLogDetails()) }
             .onFailure { error ->
-                put("sessionSnapshot", "unavailable: ${error::class.simpleName}: ${error.message ?: "no message"}")
+                put("sessionSnapshot", "unavailable: ${error::class.simpleName ?: "unknown"}")
             }
     }
 
@@ -63,7 +66,7 @@ fun Settings.toPlaybackLogDetails(): Map<String, String> =
         put("crossfadeEnabled", crossfadeEnabled.toString())
         put("crossfadeDuration", crossfadeDuration.toString())
         put("githubNTransformEnabled", githubNTransformEnabled.toString())
-        put("playerConfigRemoteSourceUrl", playerConfigRemoteSourceUrl.ifBlank { "unset" })
+        put("playerConfigRemoteSourceUrl", presenceLabel(playerConfigRemoteSourceUrl))
         put("playerConfigRemoteFetchedAt", playerConfigRemoteFetchedAt.toString())
         put("volume", volume.toString())
         put("accountName", presenceLabel(accountName.takeIf { it.isNotBlank() }))
@@ -77,7 +80,7 @@ fun InnerTube.toPlaybackSessionLogDetails(): Map<String, String> {
         put("gl", session.locale.gl)
         put("visitorData", presenceLabel(session.visitorData))
         put("dataSyncId", presenceLabel(session.dataSyncId))
-        put("authUser", session.authUser)
+        put("authUser", presenceLabel(session.authUser))
         put("useLoginForBrowse", session.useLoginForBrowse.toString())
         put("regionOverrideActive", session.regionOverrideActive.toString())
         put("cookie", presenceLabel(session.cookie))
@@ -95,7 +98,7 @@ fun ContentHints.toPlaybackLogDetails(): Map<String, String> =
         put("local", isLocal?.toString() ?: "unknown")
         put("wantVideo", wantVideo.toString())
         put("sabrFirst", sabrFirst.toString())
-        put("videoQuality", videoQuality.name)
+        put("maxVideoHeight", maxVideoHeight?.toString() ?: "auto")
         playbackClientOverrideId?.takeIf { it.isNotBlank() }?.let { put("clientOverride", it) }
         put("endpointParams", presenceLabel(endpointParams))
     }

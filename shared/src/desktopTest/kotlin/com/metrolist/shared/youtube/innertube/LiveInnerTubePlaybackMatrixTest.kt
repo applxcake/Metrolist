@@ -2,6 +2,12 @@ package com.metrolist.shared.youtube.innertube
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientOption
+import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
+import com.metrolist.innertubex.extraction.strategy.PoTokenRequirement
 import com.metrolist.innertubex.models.PoTokenBinding
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
@@ -14,16 +20,9 @@ import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
-import com.metrolist.shared.youtube.playback.PoTokenResult
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.strategy.PlaybackClientManifest
-import com.metrolist.shared.youtube.strategy.PlaybackClientOption
-import com.metrolist.shared.youtube.strategy.PlaybackTransport
-import com.metrolist.shared.youtube.strategy.PoTokenRequirement
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
@@ -288,7 +287,7 @@ class LiveInnerTubePlaybackMatrixTest {
                         requestVisitorData = poToken?.visitorData ?: visitorData,
                         encryptedHostFlags = playerConfig.encryptedHostFlags,
                     )
-                val responseBody = httpResponse.bodyAsText()
+                val responseBody = httpResponse.bodyAsTextLimitedForLive()
                 check(httpResponse.status.value in 200..299) { "Player request returned HTTP ${httpResponse.status.value}" }
                 val response =
                     try {

@@ -1,8 +1,9 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
-import com.metrolist.shared.youtube.playback.StreamResolveException
+import com.metrolist.shared.youtube.playback.playbackFailureCategory
 
 enum class PlaybackFailureCategory {
     CDN_FORBIDDEN,
@@ -63,7 +64,7 @@ object PlaybackFailureClassifier {
             val name = current::class.simpleName.orEmpty()
             when {
                 current is StreamResolveException -> {
-                    return current.category
+                    return current.playbackFailureCategory()
                 }
 
                 current is PlaybackHttpStatusCarrier && current.playbackHttpStatusCode != null -> {

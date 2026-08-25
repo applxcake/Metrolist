@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -20,6 +21,8 @@ class YouTubeLyricsProvider(
                 .meta(source = "YouTube")
                 .apply { text.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
                 .build()
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
             null
         }

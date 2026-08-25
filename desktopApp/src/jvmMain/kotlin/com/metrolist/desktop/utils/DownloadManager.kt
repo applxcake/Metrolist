@@ -6,6 +6,7 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -13,7 +14,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.extraction.models.toContentHints
-import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -500,7 +500,7 @@ object DownloadManager {
         val resolver = GlobalYouTubeRepository.streamResolver
         if (resolver != null) {
             val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-            return resolver.resolve(song.id, hints, resolveAudioQuality())
+            return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
         }
         return GlobalYouTubeRepository.instance.getStreamUrl(song.id)?.let { url ->
             PlaybackResource(

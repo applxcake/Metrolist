@@ -1,11 +1,18 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamExtractor
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.extraction.StreamExtractor
-import com.metrolist.shared.youtube.extraction.models.ContentHints
-import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -385,8 +392,53 @@ class DefaultStreamResolverTest {
             resolver.close()
         }
 
+    @Test
+    fun videoResolutionUsesExplicitSourceSongForCounterpartLookup() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = extractor,
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    musicVideoResolver =
+                        MusicVideoResolver(
+                            counterpartLookup = {
+                                MusicVideoCounterpart(
+                                    sourceVideoId = it.id,
+                                    targetVideoId = "official-video",
+                                    targetMusicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+                                    positionMap = null,
+                                )
+                            },
+                        ),
+                    networkStateFlow = null,
+                )
+            val song =
+                SongItem(
+                    id = "audio-track",
+                    title = "Track",
+                    thumbnail = null,
+                    artists = emptyList(),
+                    album = null,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                )
+
+            val resource =
+                resolver.resolve(
+                    videoId = song.id,
+                    hints = ContentHints(wantVideo = true),
+                    sourceSong = song,
+                )
+
+            assertEquals("official-video", extractor.lastVideoId)
+            assertEquals(song.id, resource.videoId)
+            assertEquals("official-video", resource.musicVideoId)
+            resolver.close()
+        }
+
     private class RecordingStreamExtractor : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
+        var lastVideoId: String? = null
 
         override suspend fun prewarm() = Unit
 
@@ -397,6 +449,7 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
         ): ExtractedStream? {
+            lastVideoId = videoId
             lastExcludedClients = excludedClients
             return ExtractedStream(
                 videoId = videoId,

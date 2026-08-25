@@ -3,15 +3,14 @@ package com.metrolist.shared.youtube.innertube
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.playback.ffmpeg.AudioDecoder
-import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
-import com.metrolist.shared.youtube.extraction.PlayerClientDirector
-import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
-import com.metrolist.shared.youtube.playback.PoTokenResult
-import com.metrolist.shared.youtube.playback.TokenProvider
-import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -34,14 +33,10 @@ class LivePlaybackResolutionBenchmarkTest {
                 val extractor =
                     InnerTubeExtractor(
                         configParser = YtConfigParserImpl(httpClient, innerTube, remoteConfigStore),
-                        clientDirector =
-                            PlayerClientDirector(
-                                innerTube = innerTube,
-                                fallbackStrategy = ContentAwareFallbackStrategy(),
-                                tokenProvider = NoOpTokenProvider,
-                            ),
                         cipherService = YouTubeCipherService(httpClient, remoteConfigStore),
                         innerTube = innerTube,
+                        fallbackStrategy = ContentAwareFallbackStrategy(),
+                        tokenProvider = NoOpTokenProvider,
                     )
                 val iterations = LiveInnerTubeSuite.benchmarkIterations()
                 val results = mutableListOf<ResolutionResult>()

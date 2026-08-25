@@ -113,7 +113,7 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
-        YtLogger.d(TAG, "resolveMusicVideo start for songId=${song.id} albumId='${song.album?.id}'")
+        YtLogger.d(TAG, "resolveMusicVideo start")
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (acceptsMusicVideoType(type)) {
@@ -167,7 +167,7 @@ class MusicVideoResolver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                YtLogger.w(TAG, "album video lookup failed for albumId=$albumId: ${e.message}")
+                YtLogger.w(TAG, "album video lookup failed type=${e::class.simpleName ?: "unknown"}")
                 null
             } ?: return null
 
@@ -199,7 +199,7 @@ class MusicVideoResolver(
             }
 
         if (match != null) {
-            YtLogger.d(TAG, "resolved official music video from album release albumId=$albumId mvId=${match.id}")
+            YtLogger.d(TAG, "resolved official music video from album release")
         }
         return match?.id
     }
@@ -208,7 +208,7 @@ class MusicVideoResolver(
         val cacheKey = buildCacheKey(item, isVideoLookup = true)
         val cached = cacheMutex.withLock { cache[cacheKey]?.takeIf { !isExpired(it) } }
         if (cached != null) {
-            YtLogger.d(TAG, "media link lookup cache hit key=$cacheKey")
+            YtLogger.d(TAG, "media link lookup cache hit")
             return if (cached.videoId != null) MusicVideoResult.Found(cached.videoId) else MusicVideoResult.NotFound
         }
 
@@ -223,7 +223,7 @@ class MusicVideoResolver(
         val deferred =
             when (action) {
                 is InFlightAction.Await -> {
-                    YtLogger.d(TAG, "media link lookup joining in-flight key=$cacheKey")
+                    YtLogger.d(TAG, "media link lookup joining in-flight request")
                     return action.deferred.await()
                 }
 
@@ -252,7 +252,7 @@ class MusicVideoResolver(
             deferred.completeExceptionally(e)
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "media link lookup failed unexpectedly (${e::class.simpleName}): ${e.message}")
+            YtLogger.w(TAG, "media link lookup failed type=${e::class.simpleName ?: "unknown"}")
             cacheMutex.withLock { inFlight.remove(cacheKey) }
             deferred.complete(MusicVideoResult.Error)
             return MusicVideoResult.Error
@@ -269,7 +269,7 @@ class MusicVideoResolver(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        YtLogger.w(TAG, "counterpart track metadata failed (${e::class.simpleName}): ${e.message}")
+                        YtLogger.w(TAG, "counterpart track metadata failed type=${e::class.simpleName ?: "unknown"}")
                         null
                     }
                 if (song != null) {
@@ -287,7 +287,7 @@ class MusicVideoResolver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                YtLogger.w(TAG, "music track search failed (${e::class.simpleName}): ${e.message}")
+                YtLogger.w(TAG, "music track search failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicTrackResult.Error
             }
         val match = MusicVideoMatcher.findBestTrackMatch(video, page.items)
@@ -346,7 +346,7 @@ class MusicVideoResolver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                YtLogger.w(TAG, "media link search failed (${e::class.simpleName}): ${e.message}")
+                YtLogger.w(TAG, "media link search failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicVideoResult.Error
             }
         val officialMatch = MusicVideoMatcher.findBestMatch(item, officialPage.items)
@@ -360,7 +360,7 @@ class MusicVideoResolver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                YtLogger.w(TAG, "media link search (wide) failed (${e::class.simpleName}): ${e.message}")
+                YtLogger.w(TAG, "media link search (wide) failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicVideoResult.Error
             }
         val wideMatch = MusicVideoMatcher.findBestMatch(item, widePage.items)
@@ -384,7 +384,7 @@ class MusicVideoResolver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                YtLogger.w(TAG, "authoritative counterpart lookup unavailable (${e::class.simpleName}): ${e.message}")
+                YtLogger.w(TAG, "authoritative counterpart lookup unavailable type=${e::class.simpleName ?: "unknown"}")
                 null
             }
         if (counterpart != null) cacheMutex.withLock { authoritativeCache[item.id] = counterpart }

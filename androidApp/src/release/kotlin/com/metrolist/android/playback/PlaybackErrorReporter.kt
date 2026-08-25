@@ -1,10 +1,10 @@
 package com.metrolist.android.playback
 
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.StreamDiagnostics
-import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
 import io.sentry.Breadcrumb
 import io.sentry.Sentry

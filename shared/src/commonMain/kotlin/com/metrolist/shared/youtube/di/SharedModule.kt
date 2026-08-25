@@ -3,25 +3,25 @@ package com.metrolist.shared.youtube.di
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.StreamExtractor
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.YtConfigParser
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.ClientFallbackStrategy
+import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
-import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
-import com.metrolist.shared.youtube.extraction.PlayerClientDirector
-import com.metrolist.shared.youtube.extraction.StreamExtractor
-import com.metrolist.shared.youtube.extraction.YtConfigParser
-import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import com.metrolist.shared.youtube.playback.PlatformTokenProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
-import com.metrolist.shared.youtube.playback.TokenProvider
-import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
-import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 
@@ -34,19 +34,11 @@ val sharedModule =
             }
         }
         single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
-        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get()) }
+        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get(), MetrolistInnerTubeLogger) }
 
         single { ClientHealthTracker() }
-        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
-
-        single {
-            PlayerClientDirector(
-                innerTube = get(),
-                fallbackStrategy = get(),
-                tokenProvider = get(),
-                clientHealthTracker = get(),
-            )
-        }
+        single<ClientHealthMonitor> { get<ClientHealthTracker>() }
+        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy(get()) }
 
         single { YouTubeCipherService(get(), get(), MetrolistInnerTubeLogger) }
 
@@ -55,9 +47,12 @@ val sharedModule =
         single<StreamExtractor> {
             InnerTubeExtractor(
                 configParser = get(),
-                clientDirector = get(),
                 cipherService = get(),
                 innerTube = get<InnerTube>(),
+                fallbackStrategy = get(),
+                tokenProvider = get<TokenProvider>(),
+                clientHealthMonitor = get(),
+                logger = MetrolistInnerTubeLogger,
             )
         }
 

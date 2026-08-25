@@ -1,6 +1,10 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.bodyAsTextLimited
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.PlaybackTrackingData
+import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeDataPage
@@ -44,16 +48,12 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
-import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import com.metrolist.shared.youtube.playback.StreamResolver
-import com.metrolist.shared.youtube.playback.generateClientPlaybackNonce
-import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
@@ -63,6 +63,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -77,6 +78,19 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
+private const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
+private const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
+
+private val repositoryJson =
+    Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
+
+private suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T =
+    repositoryJson.decodeFromString(bodyAsTextLimited(maxBytes))
+
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
     artistName: String,
@@ -87,7 +101,7 @@ suspend fun fetchArtistIconFromITunes(
         val response = httpClient.get(url)
         val json =
             Json
-                .parseToJsonElement(response.body<String>())
+                .parseToJsonElement(response.bodyAsTextLimited(SMALL_RESPONSE_LIMIT))
         val results = json.jsonObject["results"]?.jsonArray
         val iconUrl =
             results
@@ -820,7 +834,7 @@ class YouTubeRepository(
                 }
                 return null
             }
-            val info = parseAccountInfoResponse(httpResponse.bodyAsText())
+            val info = parseAccountInfoResponse(httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT))
             if (info != null) lastAccountInfo = info
             if (info == null) YtLogger.w(TAG, "getAccountInfo: active account details unavailable")
             info
@@ -840,7 +854,7 @@ class YouTubeRepository(
                 }
                 return emptyList()
             }
-            parseAccountsListResponse(httpResponse.bodyAsText())
+            parseAccountsListResponse(httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -876,7 +890,7 @@ class YouTubeRepository(
                         browseId = browseId,
                         params = params,
                         setLogin = setLogin,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val chips = mutableListOf<Chip>()
             response.contents
@@ -972,7 +986,7 @@ class YouTubeRepository(
                         browseId = browseId,
                         params = params,
                         setLogin = setLogin,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val sections = mutableListOf<HomeSection>()
             val contents = response.contents
@@ -1024,7 +1038,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "getBrowsePageData failed for $browseId: ${e.message}", e)
+            YtLogger.e(TAG, "getBrowsePageData failed type=${e::class.simpleName ?: "unknown"}")
             BrowsePageData(title = title)
         }
 
@@ -1084,7 +1098,9 @@ class YouTubeRepository(
             BrowseContinuationPager(
                 pageSource =
                     BrowseContinuationPageSource { token, setLogin ->
-                        innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin).body()
+                        innerTube
+                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
+                            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
                     },
                 itemParser = ::parseItem,
             ).collect(shelf.continuationToken(), maxPages = 50, setLogin = setLogin)
@@ -1118,7 +1134,7 @@ class YouTubeRepository(
             val response =
                 innerTube
                     .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
-                    .body<BrowseResponse>()
+                    .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val sections = mutableListOf<HomeSection>()
             val cont = response.continuationContents?.sectionListContinuation
             cont?.get("contents")?.jsonArray?.forEach {
@@ -1143,7 +1159,9 @@ class YouTubeRepository(
                             BrowseContinuationPager(
                                 pageSource =
                                     BrowseContinuationPageSource { token, setLogin ->
-                                        innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin).body()
+                                        innerTube
+                                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
+                                            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
                                     },
                                 itemParser = ::parseItem,
                             ).collect(section.continuation, maxPages = 4, setLogin = setLogin)
@@ -1268,7 +1286,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = "FEmusic_library_landing",
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val parsed = parseBrowseResponse(response)
             YouTubeDataPage(parsed.sections.values.flatten(), parsed.continuation)
         } catch (e: CancellationException) {
@@ -1310,7 +1328,7 @@ class YouTubeRepository(
             innerTube
                 .browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = params, setLogin = true)
         check(httpResponse.status.isSuccess()) { "Library browse failed with HTTP ${httpResponse.status.value}" }
-        val first = parseBrowseResponse(httpResponse.body<BrowseResponse>())
+        val first = parseBrowseResponse(httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
         return collectPages(
             initial = ParsedPage(first.sections.values.flatten(), first.continuation, first.continuationAmbiguous),
             maxRequests = Int.MAX_VALUE,
@@ -1319,7 +1337,7 @@ class YouTubeRepository(
                 innerTube
                     .browse(YouTubeClient.WEB_REMIX, continuation = continuation, setLogin = true)
             check(nextResponse.status.isSuccess()) { "Library continuation failed with HTTP ${nextResponse.status.value}" }
-            val next = parseBrowseResponse(nextResponse.body<BrowseResponse>())
+            val next = parseBrowseResponse(nextResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
             ParsedPage(next.sections.values.flatten(), next.continuation, next.continuationAmbiguous)
         }
     }
@@ -1334,7 +1352,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = UPLOAD_TRACKS_BROWSE_ID,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val shelves = response.uploadShelfObjects()
             shelves.forEach { shelf ->
                 songs += parseUploadedSongItems(shelf["contents"].asArray())
@@ -1361,7 +1379,7 @@ class YouTubeRepository(
                             YouTubeClient.WEB_REMIX,
                             continuation = continuation,
                             setLogin = true,
-                        ).body<BrowseResponse>()
+                        ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
                 val continuationShelves = continuationResponse.uploadShelfObjects()
                 continuationShelves.forEach { shelf ->
                     songs += parseUploadedSongItems(shelf["contents"].asArray())
@@ -1379,7 +1397,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "getLibraryUploadSongs failed: ${e.message}", e)
+            YtLogger.e(TAG, "getLibraryUploadSongs failed type=${e::class.simpleName ?: "unknown"}")
             emptyList()
         }
 
@@ -1393,7 +1411,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = channelId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val parsed = parseBrowseResponse(response, sectionBrowseIds)
 
             val header = response.header
@@ -1714,7 +1732,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
-            YtLogger.e(TAG, "getArtist failed: ${error.message}", error)
+            YtLogger.e(TAG, "getArtist failed type=${error::class.simpleName ?: "unknown"}")
             ArtistPageResult(emptyMap())
         }
 
@@ -1740,7 +1758,7 @@ class YouTubeRepository(
                         setLogin = true,
                     )
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
-            val response = httpResponse.body<BrowseResponse>()
+            val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val parsed = parseBrowseResponse(response)
 
             val header = response.header
@@ -2007,7 +2025,7 @@ class YouTubeRepository(
                     check(contResponse.status.isSuccess()) {
                         "Playlist continuation failed with HTTP ${contResponse.status.value}"
                     }
-                    val contParsed = parseBrowseResponse(contResponse.body<BrowseResponse>())
+                    val contParsed = parseBrowseResponse(contResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
                     val inheritedTitle = branch.sectionTitle
                     val normalizedSections =
                         if (inheritedTitle != null && "Continuation" in contParsed.sections) {
@@ -2028,7 +2046,7 @@ class YouTubeRepository(
             if (!continuationPages.complete) {
                 YtLogger.w(
                     TAG,
-                    "Playlist pagination ended before the final page for $playlistId; returning ${continuationPages.items.size} partial items",
+                    "Playlist pagination ended before the final page; returning ${continuationPages.items.size} partial items",
                 )
             }
             continuationPages.items.forEach { continuationPage ->
@@ -2044,7 +2062,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
-            YtLogger.e(TAG, "getPlaylist failed: ${error.message}", error)
+            YtLogger.e(TAG, "getPlaylist failed type=${error::class.simpleName ?: "unknown"}")
             emptyMap()
         }
     }
@@ -2071,7 +2089,7 @@ class YouTubeRepository(
                     )
             }
         check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
-        val response = httpResponse.body<BrowseResponse>()
+        val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
         val parsed = parseBrowseResponse(response)
         return YouTubeDataPage(
             items = BlockedContent.filterItems(parsed.sections.values.flatten()),
@@ -2103,7 +2121,7 @@ class YouTubeRepository(
             check(response.status.isSuccess()) {
                 "Playlist membership check failed with HTTP ${response.status.value}"
             }
-            val parsed = parseBrowseResponse(response.body<BrowseResponse>())
+            val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
             if (parsed.sections.values
                     .flatten()
                     .filterIsInstance<SongItem>()
@@ -2124,7 +2142,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = podcastId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val parsed = parseBrowseResponse(response)
             val header = response.header
             val responsiveHeader =
@@ -2274,7 +2292,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "getPodcast failed for $podcastId: ${e.message}", e)
+            YtLogger.e(TAG, "getPodcast failed type=${e::class.simpleName ?: "unknown"}")
             null
         }
 
@@ -2287,7 +2305,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val parsedItem = parsedEpisodeFromBrowse(response, episodeId)
             parsedItem ?: parseBrowseResponse(response)
                 .sections.values
@@ -2369,7 +2387,7 @@ class YouTubeRepository(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "setPodcastSaved failed: ${e.message}", e)
+            YtLogger.e(TAG, "setPodcastSaved failed type=${e::class.simpleName ?: "unknown"}")
             false
         }
 
@@ -2381,7 +2399,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "saveEpisode failed: ${e.message}", e)
+            YtLogger.e(TAG, "saveEpisode failed type=${e::class.simpleName ?: "unknown"}")
             false
         }
 
@@ -2513,7 +2531,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = albumId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val urlCanonical =
                 response.microformat
@@ -2822,7 +2840,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = albumId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val secondaryContents =
                 response.contents
@@ -2874,7 +2892,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = playlistId.toPlaylistBrowseId(),
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val contents =
                 response.contents
@@ -2930,7 +2948,7 @@ class YouTubeRepository(
                     check(response.status.isSuccess()) {
                         "Album continuation failed with HTTP ${response.status.value}"
                     }
-                    val parsed = parseBrowseResponse(response.body<BrowseResponse>())
+                    val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
                     val pageSongs =
                         parsed.sections.values
                             .flatten()
@@ -2967,7 +2985,7 @@ class YouTubeRepository(
             val response =
                 innerTube
                     .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
-                    .body<JsonObject>()
+                    .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
             BlockedContent.filterItems(parseSearchResponse(response))
         } catch (e: CancellationException) {
             throw e
@@ -2983,7 +3001,7 @@ class YouTubeRepository(
             val response =
                 innerTube
                     .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
-                    .body<JsonObject>()
+                    .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
             // Keyed by title so the API shelves and the inferred categories don't produce
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is
@@ -3264,7 +3282,7 @@ class YouTubeRepository(
             val response =
                 innerTube
                     .getSearchSuggestions(YouTubeClient.WEB_REMIX, query)
-                    .body<JsonObject>()
+                    .bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
             val contents = response["contents"]?.jsonArray
 
             // Extract query suggestions from first section
@@ -3312,7 +3330,7 @@ class YouTubeRepository(
             val response =
                 innerTube
                     .getSearchSuggestions(YouTubeClient.WEB_REMIX, input = "", setLogin = true)
-                    .body<JsonObject>()
+                    .bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
             val currentRenderers = response.findAllObjects("historySuggestionRenderer").map { it to true }
             val legacyRenderers = response.findAllObjects("searchSuggestionRenderer").map { it to false }
             (currentRenderers + legacyRenderers)
@@ -3377,7 +3395,7 @@ class YouTubeRepository(
                             YouTubeClient.WEB_REMIX,
                             continuation = continuation,
                             setLogin = recordSearchHistory,
-                        ).body<JsonObject>()
+                        ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 } else {
                     innerTube
                         .search(
@@ -3385,7 +3403,7 @@ class YouTubeRepository(
                             query = query,
                             params = filter.value,
                             setLogin = recordSearchHistory,
-                        ).body<JsonObject>()
+                        ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 }
 
             val items = mutableListOf<YTItem>()
@@ -3530,7 +3548,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = "VLRDPN",
                         setLogin = true,
-                    ).body<JsonObject>()
+                    ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
 
             val episodes = mutableListOf<SongItem>()
 
@@ -3785,7 +3803,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "getNewPodcastEpisodes failed: ${e.message}", e)
+            YtLogger.e(TAG, "getNewPodcastEpisodes failed type=${e::class.simpleName ?: "unknown"}")
             emptyList()
         }
 
@@ -3794,18 +3812,17 @@ class YouTubeRepository(
             kotlin.time.Clock.System
                 .now()
                 .toEpochMilliseconds()
-        YtLogger.d(TAG, "getStreamUrl start videoId=$videoId")
+        YtLogger.d(TAG, "getStreamUrl start")
         val resolver = streamResolverProvider() ?: return null
         return try {
             val resource =
                 resolver.resolve(
                     videoId,
-                    com.metrolist.shared.youtube.extraction.models
-                        .ContentHints(),
+                    ContentHints(),
                 )
             YtLogger.d(
                 TAG,
-                "getStreamUrl resolved videoId=$videoId elapsed=${kotlin.time.Clock.System
+                "getStreamUrl resolved elapsed=${kotlin.time.Clock.System
                     .now()
                     .toEpochMilliseconds() - startTime}ms",
             )
@@ -3813,14 +3830,14 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "getStreamUrl resolver failed videoId=$videoId (${e::class.simpleName})")
+            YtLogger.w(TAG, "getStreamUrl resolver failed type=${e::class.simpleName ?: "unknown"}")
             null
         }
     }
 
     suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
         try {
-            val response = innerTube.player(YouTubeClient.WEB, videoId).body<PlayerResponse>()
+            val response = innerTube.player(YouTubeClient.WEB, videoId).bodyLimited<PlayerResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
             val details = response.videoDetails ?: return null
             SongPlayerInformation(
                 title = details.title?.takeIf { it.isNotBlank() },
@@ -3842,7 +3859,7 @@ class YouTubeRepository(
 
     suspend fun getSongWatchInformation(videoId: String): SongWatchInformation? =
         try {
-            val response = innerTube.next(YouTubeClient.WEB, videoId = videoId).body<JsonObject>()
+            val response = innerTube.next(YouTubeClient.WEB, videoId = videoId).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             val secondaryInfo = response.findFirstObject("videoSecondaryInfoRenderer")
             val owner =
                 secondaryInfo
@@ -3899,7 +3916,7 @@ class YouTubeRepository(
                 innerTube.httpClient
                     .get("https://returnyoutubedislikeapi.com/votes") {
                         parameter("videoId", videoId)
-                    }.bodyAsText()
+                    }.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
             val json = Json.parseToJsonElement(response).jsonObject
             SongVoteInformation(
                 likeCount = json.longValue("likes"),
@@ -3984,7 +4001,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = "FEmusic_history",
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             parseHistoryResponse(response)
         } catch (e: CancellationException) {
             throw e
@@ -4051,7 +4068,7 @@ class YouTubeRepository(
                         requestVisitorData = null,
                         requestSession = playbackSession.snapshot,
                     )
-                }.body<PlayerResponse>()
+                }.bodyLimited<PlayerResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
             response.playbackTracking?.let { tracking ->
                 PlaybackTrackingData(
                     clientPlaybackNonce = clientPlaybackNonce,
@@ -4127,7 +4144,8 @@ class YouTubeRepository(
 
     private fun normalizePlaybackStatsUrl(value: String): String? {
         val parsed = runCatching { Url(value) }.getOrNull() ?: return null
-        if (parsed.protocol != URLProtocol.HTTPS) return null
+        if (parsed.protocol != URLProtocol.HTTPS || parsed.port != 443 || parsed.user != null || parsed.password != null) return null
+        if (parsed.encodedPath !in setOf("/api/stats/playback", "/api/stats/watchtime")) return null
         return when (parsed.host) {
             "music.youtube.com" -> value
             "s.youtube.com" -> value.replaceFirst("https://s.youtube.com", "https://music.youtube.com")
@@ -4156,7 +4174,7 @@ class YouTubeRepository(
             require(normalizedTitle.isNotEmpty()) { "Playlist name cannot be empty" }
             val response = innerTube.createPlaylist(YouTubeClient.WEB_REMIX, normalizedTitle)
             check(response.status.isSuccess()) { "Create playlist failed with HTTP ${response.status.value}" }
-            Result.success(response.body<CreatePlaylistResponse>().playlistId)
+            Result.success(response.bodyLimited<CreatePlaylistResponse>(SMALL_RESPONSE_LIMIT).playlistId)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -4304,7 +4322,7 @@ class YouTubeRepository(
                         videoId = videoId,
                         playlistId = playlistId,
                         params = params,
-                    ).body<JsonObject>()
+                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             parseRadioQueueResponse(response).let { page ->
                 page.copy(songs = BlockedContent.filterSongs(page.songs))
             }
@@ -4321,7 +4339,7 @@ class YouTubeRepository(
                     .next(
                         YouTubeClient.WEB_REMIX,
                         continuation = continuation,
-                    ).body<JsonObject>()
+                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             parseRadioQueueResponse(response).let { page ->
                 page.copy(songs = BlockedContent.filterSongs(page.songs))
             }
@@ -4341,10 +4359,10 @@ class YouTubeRepository(
                     YouTubeClient.WEB_REMIX,
                     videoId = videoId,
                     params = params,
-                ).body<JsonObject>()
+                ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
         return parseMusicVideoCounterpart(response, videoId).also { counterpart ->
             if (counterpart == null) {
-                YtLogger.d(TAG, "No authoritative music video counterpart in /next response for videoId=$videoId")
+                YtLogger.d(TAG, "No authoritative music video counterpart in /next response")
             }
         }
     }
@@ -4356,7 +4374,7 @@ class YouTubeRepository(
                     .next(
                         YouTubeClient.WEB_REMIX,
                         playlistId = "RDAMCH$channelId",
-                    ).body<JsonObject>()
+                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             BlockedContent.filterSongs(parseRadioResponse(response))
         } catch (e: CancellationException) {
             throw e
@@ -4371,7 +4389,7 @@ class YouTubeRepository(
                     YouTubeClient.WEB_REMIX,
                     videoIds = listOf(videoId),
                     playlistId = null,
-                ).body<GetQueueResponse>()
+                ).bodyLimited<GetQueueResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
                 .queueDatas
                 ?.asSequence()
                 ?.mapNotNull { it.content?.let(::parsePlaylistPanelItem) }
@@ -4392,7 +4410,7 @@ class YouTubeRepository(
                     .next(
                         YouTubeClient.WEB_REMIX,
                         videoId = videoId,
-                    ).body<JsonObject>()
+                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
 
             val contents =
                 response["contents"]
@@ -4684,7 +4702,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             val header = response.header
             val h =
                 header?.musicImmersiveHeaderRenderer

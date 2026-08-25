@@ -1,8 +1,11 @@
 package com.metrolist.shared.youtube.strategy
 
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.innertubex.utils.sha1
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,52 +15,6 @@ import kotlin.math.min
 import kotlin.time.Clock
 
 private const val CLIENT_HEALTH_SCHEMA = 2
-
-@Serializable
-enum class ClientFailureKind {
-    PLAYER_REQUEST,
-    PLAYABILITY,
-    TOKEN,
-    MEDIA_FORBIDDEN,
-    MEDIA_FAILURE,
-}
-
-@Serializable
-enum class ClientHealthContent {
-    NORMAL,
-    EXPLICIT,
-    KIDS,
-    AGE_RESTRICTED,
-    LIVE,
-    UPLOAD,
-}
-
-@Serializable
-data class ClientHealthScope(
-    val content: ClientHealthContent,
-    val authenticated: Boolean,
-    val wantVideo: Boolean,
-) {
-    companion object {
-        fun from(
-            hints: ContentHints,
-            authenticated: Boolean,
-        ): ClientHealthScope =
-            ClientHealthScope(
-                content =
-                    when {
-                        hints.isUploaded == true -> ClientHealthContent.UPLOAD
-                        hints.isLive == true -> ClientHealthContent.LIVE
-                        hints.isAgeRestricted == true -> ClientHealthContent.AGE_RESTRICTED
-                        hints.isKidsContent == true -> ClientHealthContent.KIDS
-                        hints.isExplicit == true -> ClientHealthContent.EXPLICIT
-                        else -> ClientHealthContent.NORMAL
-                    },
-                authenticated = authenticated,
-                wantVideo = hints.wantVideo,
-            )
-    }
-}
 
 @Serializable
 data class ClientHealth(
@@ -76,7 +33,7 @@ class ClientHealthTracker(
         { settings.dataSyncId + "|" + settings.accountName + "|" + settings.accountEmail },
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
     private val persistenceEnabled: Boolean = true,
-) {
+) : ClientHealthMonitor {
     private data class HealthKey(
         val clientId: String,
         val scope: ClientHealthScope?,
@@ -102,9 +59,9 @@ class ClientHealthTracker(
         scope: ClientHealthScope? = null,
     ): ClientHealth = state.value[key(clientId, scope)] ?: ClientHealth()
 
-    fun scoreAdjustment(
+    override fun scoreAdjustment(
         clientId: String,
-        scope: ClientHealthScope? = null,
+        scope: ClientHealthScope?,
     ): Int = healthAdjustment(health(clientId)) + (scope?.let { healthAdjustment(health(clientId, it)) } ?: 0)
 
     private fun healthAdjustment(health: ClientHealth): Int {
@@ -114,9 +71,9 @@ class ClientHealthTracker(
         return successBonus - failurePenalty - cooldownPenalty
     }
 
-    fun recordSuccess(
+    override fun recordSuccess(
         clientId: String,
-        scope: ClientHealthScope? = null,
+        scope: ClientHealthScope?,
     ) {
         synchronized(persistenceLock) {
             synchronized(lock) {
@@ -138,10 +95,10 @@ class ClientHealthTracker(
         }
     }
 
-    fun recordFailure(
+    override fun recordFailure(
         clientId: String,
         kind: ClientFailureKind,
-        scope: ClientHealthScope? = null,
+        scope: ClientHealthScope?,
     ) {
         val timestamp = nowMs()
         synchronized(persistenceLock) {

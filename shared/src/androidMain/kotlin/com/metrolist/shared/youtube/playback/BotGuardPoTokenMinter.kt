@@ -10,6 +10,15 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
+import com.metrolist.innertubex.extraction.potoken.PoTokenException
+import com.metrolist.innertubex.extraction.potoken.WebPageAttestationContext
+import com.metrolist.innertubex.extraction.potoken.parseAttestationChallengeData
+import com.metrolist.innertubex.extraction.potoken.parseAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.potoken.parseIntegrityTokenData
+import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContext
+import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.potoken.stringToU8
+import com.metrolist.innertubex.extraction.potoken.u8ToBase64
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellableContinuation
@@ -30,6 +39,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -139,14 +150,14 @@ internal class BotGuardPoTokenMinter private constructor(
     fun onRunBotguardResult(botguardResponse: String) {
         requestBotGuard(
             url = "https://www.youtube.com/api/jnn/v1/GenerateIT",
-            data = "[\"$REQUEST_KEY\",\"$botguardResponse\"]",
+            data = "[\"$REQUEST_KEY\",${Json.encodeToString(botguardResponse)}]",
         ) { responseBody ->
-            val (integrityToken, lifetimeSeconds) = parseIntegrityTokenData(responseBody)
-            expiresAtMs = System.currentTimeMillis() + (lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1000L
+            val integrity = parseIntegrityTokenData(responseBody)
+            expiresAtMs = System.currentTimeMillis() + (integrity.lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1000L
             webView.evaluateJavascript(
                 """
                 try {
-                    globalThis.integrityToken = $integrityToken;
+                    globalThis.integrityToken = ${integrity.tokenJavaScript};
                     createPoTokenMinter(webPoSignalOutput, integrityToken).then(function() {
                         $JS_INTERFACE.onMinterCreated();
                     }).catch(function(error) {
@@ -169,8 +180,10 @@ internal class BotGuardPoTokenMinter private constructor(
     }
 
     @JavascriptInterface
-    fun onJsInitializationError(error: String) {
-        failInitialization(PoTokenException(error))
+    fun onJsInitializationError(
+        @Suppress("UNUSED_PARAMETER") error: String,
+    ) {
+        failInitialization(PoTokenException("BotGuard JavaScript initialization failed"))
     }
 
     suspend fun generate(identifier: String): String {
@@ -255,7 +268,7 @@ internal class BotGuardPoTokenMinter private constructor(
                         if (!response.isSuccessful) {
                             throw PoTokenException("BotGuard request failed with HTTP ${response.code}")
                         }
-                        response.body.string().takeIf { it.isNotBlank() }
+                        response.body.readLimited(BOTGUARD_BODY_LIMIT_BYTES).takeIf { it.isNotBlank() }
                             ?: throw PoTokenException("BotGuard returned an empty response")
                     }
                 }
@@ -285,7 +298,7 @@ internal class BotGuardPoTokenMinter private constructor(
                         if (!response.isSuccessful) {
                             throw PoTokenException("BotGuard web page request failed with HTTP ${response.code}")
                         }
-                        response.body.string().takeIf { it.isNotBlank() }
+                        response.body.readLimited(WATCH_PAGE_BODY_LIMIT_BYTES).takeIf { it.isNotBlank() }
                             ?: throw PoTokenException("BotGuard web page request returned an empty response")
                     }
                 }
@@ -294,16 +307,13 @@ internal class BotGuardPoTokenMinter private constructor(
     }
 
     private fun requestInterpreter(
-        protocolRelativeUrl: String,
+        interpreterUrl: String,
         onSuccess: (String) -> Unit,
     ) {
         scope.launch(exceptionHandler) {
             val url =
-                "https:$protocolRelativeUrl".toHttpUrlOrNull()
+                requireTrustedAttestationInterpreterUrl(interpreterUrl).toHttpUrlOrNull()
                     ?: throw PoTokenException("BotGuard returned an invalid interpreter URL")
-            if (url.scheme != "https" || url.host !in ALLOWED_INTERPRETER_HOSTS) {
-                throw PoTokenException("BotGuard returned an untrusted interpreter URL")
-            }
             val request =
                 Request
                     .Builder()
@@ -317,7 +327,7 @@ internal class BotGuardPoTokenMinter private constructor(
                         if (!response.isSuccessful) {
                             throw PoTokenException("BotGuard interpreter request failed with HTTP ${response.code}")
                         }
-                        response.body.string().takeIf { it.isNotBlank() }
+                        response.body.readLimited(INTERPRETER_BODY_LIMIT_BYTES).takeIf { it.isNotBlank() }
                             ?: throw PoTokenException("BotGuard returned an empty interpreter")
                     }
                 }
@@ -375,12 +385,17 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val INITIALIZATION_TIMEOUT_MS = 17_000L
         private const val GENERATE_TIMEOUT_MS = 5_000L
         private const val EXPIRY_MARGIN_SECONDS = 600L
-        private val ALLOWED_INTERPRETER_HOSTS = setOf("www.google.com", "www.gstatic.com")
+        private const val BOTGUARD_BODY_LIMIT_BYTES = 1 * 1024 * 1024
+        private const val WATCH_PAGE_BODY_LIMIT_BYTES = 4 * 1024 * 1024
+        private const val INTERPRETER_BODY_LIMIT_BYTES = 8 * 1024 * 1024
         private val httpClient =
             OkHttpClient
                 .Builder()
-                .apply { AndroidNetworkInspector.configure(this) }
-                .build()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .apply {
+                    AndroidNetworkInspector.configure(this)
+                }.build()
 
         suspend fun create(
             context: Context,
@@ -411,10 +426,29 @@ internal class BotGuardPoTokenMinter private constructor(
                 withContext(NonCancellable + Dispatchers.Main) { created?.close() }
                 throw error
             } catch (error: Exception) {
-                YtLogger.w(TAG, "BotGuard minter initialization failed: ${error.message}")
+                YtLogger.w(TAG, "BotGuard minter initialization failed type=${error::class.simpleName}")
                 withContext(NonCancellable + Dispatchers.Main) { created?.close() }
                 throw error
             }
         }
     }
+}
+
+private fun okhttp3.ResponseBody.readLimited(maxBytes: Int): String {
+    check(contentLength() <= maxBytes.toLong() || contentLength() == -1L) {
+        "Response exceeded the $maxBytes byte limit"
+    }
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8 * 1024))
+    val buffer = Buffer()
+    var total = 0L
+    source().use { source ->
+        while (true) {
+            val count = source.read(buffer, 8 * 1024L)
+            if (count == -1L) break
+            total += count
+            check(total <= maxBytes) { "Response exceeded the $maxBytes byte limit" }
+            output.write(buffer.readByteArray())
+        }
+    }
+    return output.toString(Charsets.UTF_8.name())
 }

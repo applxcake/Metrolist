@@ -1,13 +1,13 @@
 package com.metrolist.shared.youtube.innertube
 
+import com.metrolist.innertubex.extraction.strategy.AuthenticationPolicy
+import com.metrolist.innertubex.extraction.strategy.ClientSelectionMode
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
+import com.metrolist.innertubex.extraction.strategy.PoTokenRequirement
+import com.metrolist.innertubex.extraction.strategy.PoTokenRule
 import com.metrolist.innertubex.models.PoTokenBinding
-import com.metrolist.shared.youtube.strategy.AuthenticationPolicy
-import com.metrolist.shared.youtube.strategy.ClientSelectionMode
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.strategy.PlaybackClientManifest
-import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
-import com.metrolist.shared.youtube.strategy.PoTokenRequirement
-import com.metrolist.shared.youtube.strategy.PoTokenRule
 
 internal enum class SignedOutTokenStrategy {
     TOKENLESS,

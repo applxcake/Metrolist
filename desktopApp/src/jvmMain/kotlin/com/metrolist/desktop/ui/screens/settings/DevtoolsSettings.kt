@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
@@ -27,7 +28,7 @@ import com.metrolist.shared.generated.resources.devtools_playback_client_legend_
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first_description
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

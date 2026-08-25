@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
+import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -67,6 +68,9 @@ class DesktopTokenProviderTest {
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("https://127.0.0.1:4416") }
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://localhost:4416") }
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://127.0.0.1:4416/provider") }
+        assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://user@127.0.0.1:4416") }
+        assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://127.0.0.1:4416?redirect=true") }
+        assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://127.0.0.1:4416#fragment") }
         assertFailsWith<IllegalArgumentException> { DesktopPoTokenEndpoint.parse("http://example.com:4416") }
     }
 
@@ -101,16 +105,47 @@ class DesktopTokenProviderTest {
     fun interpreterMustUseGoogleHttpsHost() {
         assertEquals(
             "https://www.gstatic.com/botguard.js",
-            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("//www.gstatic.com/botguard.js"),
+            requireTrustedAttestationInterpreterUrl("//www.gstatic.com/botguard.js"),
         )
         assertFailsWith<IllegalStateException> {
-            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("https://example.com/botguard.js")
+            requireTrustedAttestationInterpreterUrl("https://example.com/botguard.js")
         }
         assertFailsWith<IllegalStateException> {
-            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("http://www.gstatic.com/botguard.js")
+            requireTrustedAttestationInterpreterUrl("http://www.gstatic.com/botguard.js")
         }
         assertFailsWith<IllegalStateException> {
-            DesktopPageBoundPoTokenMinter.trustedInterpreterUrl("https://www.gstatic.com:8443/botguard.js")
+            requireTrustedAttestationInterpreterUrl("https://www.gstatic.com:8443/botguard.js")
+        }
+        assertFailsWith<IllegalStateException> {
+            requireTrustedAttestationInterpreterUrl("https://user@www.gstatic.com/botguard.js")
+        }
+        assertFailsWith<IllegalStateException> {
+            requireTrustedAttestationInterpreterUrl("https://www.gstatic.com/other.js")
+        }
+    }
+
+    @Test
+    fun pageBoundWatchPageBodyIsBound() {
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond("x".repeat(4 * 1024 * 1024 + 1), HttpStatusCode.OK)
+                    },
+                )
+            try {
+                assertFailsWith<IllegalStateException> {
+                    DesktopPageBoundPoTokenMinter.create(
+                        client,
+                        ScriptedDesktopPoTokenRuntime(),
+                        "visitor",
+                        null,
+                        "video",
+                    )
+                }
+            } finally {
+                client.close()
+            }
         }
     }
 

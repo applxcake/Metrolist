@@ -1,7 +1,9 @@
 package com.metrolist.shared.youtube.strategy
 
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test

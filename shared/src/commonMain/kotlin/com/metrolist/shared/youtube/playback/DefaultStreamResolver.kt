@@ -1,22 +1,26 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.InnerTube
-import com.metrolist.innertubex.utils.sha1
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.StreamExtractor
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.diagnosticSummary
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
-import com.metrolist.shared.youtube.extraction.StreamExtractor
-import com.metrolist.shared.youtube.extraction.models.ContentHints
-import com.metrolist.shared.youtube.extraction.models.ExtractedStream
-import com.metrolist.shared.youtube.extraction.models.diagnosticSummary
 import com.metrolist.shared.youtube.logging.YtLogger
-import com.metrolist.shared.youtube.strategy.ClientFailureKind
-import com.metrolist.shared.youtube.strategy.ClientHealthScope
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -110,7 +114,11 @@ class DefaultStreamResolver(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.d(TAG, "prewarm failed elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms: ${e.message}")
+            YtLogger.d(
+                TAG,
+                "prewarm failed elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms " +
+                    "type=${e::class.simpleName ?: "unknown"}",
+            )
         }
     }
 
@@ -122,7 +130,7 @@ class DefaultStreamResolver(
             refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
         }
-        YtLogger.d(TAG, "playback failure state cleared videoId=$videoId")
+        YtLogger.d(TAG, "playback failure state cleared")
     }
 
     override suspend fun invalidateNetworkScope(state: PlaybackNetworkState) {
@@ -147,23 +155,30 @@ class DefaultStreamResolver(
     }
 
     override suspend fun refreshPlayerConfigAfterStreamRejection(): Boolean =
-        runCatching { playerConfigRefresh() }
-            .onFailure { YtLogger.d(TAG, "player config rejection refresh failed: ${it.message}") }
-            .getOrDefault(false)
+        try {
+            playerConfigRefresh()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            YtLogger.d(TAG, "player config rejection refresh failed type=${error::class.simpleName ?: "unknown"}")
+            false
+        }
 
     override suspend fun resolve(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
-    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, refresh = false)
+        sourceSong: SongItem?,
+    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, sourceSong, refresh = false)
 
     override suspend fun refresh(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
+        sourceSong: SongItem?,
     ): PlaybackResource {
-        YtLogger.d(TAG, "refresh requested videoId=$videoId hints=${hints.diagnosticSummary()}")
-        return resolveInternal(videoId, hints, audioQuality, refresh = true)
+        YtLogger.d(TAG, "refresh requested hints=${hints.diagnosticSummary()}")
+        return resolveInternal(videoId, hints, audioQuality, sourceSong, refresh = true)
     }
 
     override suspend fun reportPlaybackFailure(
@@ -206,7 +221,8 @@ class DefaultStreamResolver(
         if (failureKeys.isNotEmpty()) {
             YtLogger.w(
                 TAG,
-                "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+                "playback failure recorded client=$clientName excluded=${failureKeys.joinToString()} " +
+                    "http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
             )
             PlaybackEventLog.warn(
                 PlaybackEventKind.RECOVERY,
@@ -258,6 +274,7 @@ class DefaultStreamResolver(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
+        sourceSong: SongItem?,
         refresh: Boolean,
     ): PlaybackResource {
         val sessionFingerprint = playbackSessionFingerprint()
@@ -277,7 +294,7 @@ class DefaultStreamResolver(
                         if (nowMs < cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS) {
                             resourceCache.remove(key)
                             resourceCache[key] = cached
-                            YtLogger.d(TAG, "resolve cacheHit videoId=$videoId client=${cached.resource.clientName}")
+                            YtLogger.d(TAG, "resolve cacheHit client=${cached.resource.clientName}")
                             PlaybackEventLog.info(
                                 PlaybackEventKind.RESOLVE,
                                 "Reused a cached ${if (cached.resource.isSabr) "SABR" else "direct"} stream from ${cached.resource.clientName}.",
@@ -320,6 +337,7 @@ class DefaultStreamResolver(
                     videoId,
                     hints,
                     audioQuality,
+                    sourceSong,
                     sessionFingerprint,
                     sessionIdentityFingerprint,
                     nowMs,
@@ -336,6 +354,7 @@ class DefaultStreamResolver(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
+        sourceSong: SongItem?,
         sessionFingerprint: String,
         sessionIdentityFingerprint: String,
         nowMs: Long,
@@ -344,7 +363,7 @@ class DefaultStreamResolver(
             val resource =
                 try {
                     withTimeout(resolveTimeoutMs) {
-                        resolveUncached(videoId, hints, audioQuality, sessionFingerprint)
+                        resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint)
                     }
                 } catch (error: TimeoutCancellationException) {
                     throw StreamResolveException(
@@ -467,6 +486,7 @@ class DefaultStreamResolver(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
+        sourceSong: SongItem?,
         sessionFingerprint: String,
     ): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
@@ -477,7 +497,7 @@ class DefaultStreamResolver(
                 if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
                 active.keys
             }
-        YtLogger.d(TAG, "resolve start videoId=$videoId hints=${hints.diagnosticSummary()} quality=$audioQuality")
+        YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,
             buildString {
@@ -503,7 +523,6 @@ class DefaultStreamResolver(
         // For ATV audio tracks in video mode, find the counterpart music video and extract from it.
         val extractVideoId: String
         var counterpartSource: String? = null
-        val sourceSong = hints.sourceSong
         val shouldLookupMv =
             hints.wantVideo &&
                 sourceSong != null &&
@@ -512,19 +531,19 @@ class DefaultStreamResolver(
                 !sourceSong.isPodcast &&
                 musicVideoResolver != null
         if (shouldLookupMv) {
-            YtLogger.d(TAG, "resolving music video for videoId=$videoId type=${sourceSong.musicVideoType}")
+            YtLogger.d(TAG, "resolving music video counterpart type=${sourceSong.musicVideoType}")
             val mvResult =
                 try {
                     musicVideoResolver.resolveMusicVideo(sourceSong)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    YtLogger.w(TAG, "music video lookup failed for videoId=$videoId: ${e.message}")
+                    YtLogger.w(TAG, "music video lookup failed type=${e::class.simpleName ?: "unknown"}")
                     MusicVideoResult.Error
                 }
             when (mvResult) {
                 is MusicVideoResult.Found -> {
-                    YtLogger.d(TAG, "resolved music video videoId=$videoId mvId=${mvResult.videoId} source=${mvResult.source}")
+                    YtLogger.d(TAG, "resolved music video counterpart source=${mvResult.source}")
                     extractVideoId = mvResult.videoId
                     counterpartSource = mvResult.source.displayName
                 }
@@ -532,7 +551,7 @@ class DefaultStreamResolver(
                 is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
                     YtLogger.d(
                         TAG,
-                        "no counterpart music video found for videoId=$videoId in video mode, falling back to direct video stream",
+                        "no counterpart music video found in video mode, falling back to direct video stream",
                     )
                     extractVideoId = videoId
                     counterpartSource = "Direct Video Track"
@@ -564,7 +583,7 @@ class DefaultStreamResolver(
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
             TAG,
-            "resolve success videoId=$videoId extractVideoId=$extractVideoId client=${stream.clientName} " +
+            "resolve success client=${stream.clientName} " +
                 "profile=${stream.profileId} itag=${stream.itag} videoItag=${stream.videoItag ?: "none"} elapsed=${elapsed}ms",
         )
 
@@ -608,7 +627,7 @@ class DefaultStreamResolver(
                 session.locale.hl,
                 session.locale.gl,
             )
-        return sha1(values.joinToString("|") { "${it.length}:$it" })
+        return values.joinToString("|") { "${it.length}:$it" }.fingerprint()
     }
 
     private fun playbackSessionIdentityFingerprint(): String {
@@ -621,7 +640,7 @@ class DefaultStreamResolver(
                 session.locale.hl,
                 session.locale.gl,
             )
-        return sha1(values.joinToString("|") { "${it.length}:$it" })
+        return values.joinToString("|") { "${it.length}:$it" }.fingerprint()
     }
 
     private fun ExtractedStream.toPlaybackResource(videoId: String) =
@@ -659,3 +678,5 @@ class DefaultStreamResolver(
 }
 
 private fun PlaybackNetworkState.cacheScope(): String = "$scope:${if (connected) "validated" else "offline"}"
+
+private fun String.fingerprint(): String = DeviceCrypto.sha256(encodeToByteArray()).joinToString("") { "%02x".format(it) }

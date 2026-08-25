@@ -2,6 +2,10 @@ package com.metrolist.shared.youtube.innertube
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.selectBestVideoFormat
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PoTokenRequirement
 import com.metrolist.innertubex.models.PoTokenBinding
 import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
@@ -9,12 +13,7 @@ import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.sabrRequestOrigin
 import com.metrolist.innertubex.sabr.toSabrBootstrap
-import com.metrolist.shared.youtube.extraction.selectBestVideoFormat
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
-import com.metrolist.shared.youtube.playback.PoTokenResult
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.strategy.PoTokenRequirement
-import io.ktor.client.call.body
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -56,7 +55,7 @@ class LiveSabrAudioStreamTest {
                             videoId = videoId,
                             signatureTimestamp = playerConfig.signatureTimestamp,
                             requestVisitorData = visitorData,
-                        ).body<PlayerResponse>()
+                        ).bodyLimitedForLive<PlayerResponse>()
                 assertEquals("OK", response.playabilityStatus.status, response.playabilityStatus.reason)
                 val formats = response.streamingData?.adaptiveFormats.orEmpty()
                 val audioFormat =
@@ -164,7 +163,7 @@ class LiveSabrAudioStreamTest {
                                         manifest.poTokens.player.binding
                                             ?.let { clientPoToken?.tokenFor(it) },
                                     requestVisitorData = clientPoToken?.visitorData ?: visitorData,
-                                ).body<PlayerResponse>()
+                                ).bodyLimitedForLive<PlayerResponse>()
                         assertEquals("OK", response.playabilityStatus.status, response.playabilityStatus.reason)
                         val audioFormat =
                             response.streamingData

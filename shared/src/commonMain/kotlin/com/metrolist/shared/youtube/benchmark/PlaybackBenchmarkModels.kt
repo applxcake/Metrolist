@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.benchmark
 
-import com.metrolist.shared.youtube.strategy.PlaybackClientOption
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientOption
 
 enum class PlaybackBenchmarkCase {
     NORMAL,

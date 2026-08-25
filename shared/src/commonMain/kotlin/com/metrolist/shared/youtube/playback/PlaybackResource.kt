@@ -1,5 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.PlaybackTrackingData
+import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import kotlin.time.Instant
 

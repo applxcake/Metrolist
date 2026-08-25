@@ -40,7 +40,6 @@ data class PlaybackEvent(
             append(level.name)
             append(' ')
             append(kind.name)
-            videoId?.takeIf { it.isNotBlank() }?.let { append(" videoId=").append(it) }
             clientName?.takeIf { it.isNotBlank() }?.let { append(" client=").append(it) }
             profileId?.takeIf { it.isNotBlank() }?.let { append(" profile=").append(it) }
             append('\n')

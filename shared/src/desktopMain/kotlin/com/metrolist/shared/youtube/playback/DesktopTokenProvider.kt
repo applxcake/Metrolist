@@ -1,11 +1,14 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.bodyAsTextLimited
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.logging.YtLogger
-import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -20,6 +23,7 @@ import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,11 +67,27 @@ class DesktopTokenProvider internal constructor(
         private const val POT_PROVIDER_REPOSITORY = "jim60105/bgutil-ytdlp-pot-provider-rs"
         private const val POT_PROVIDER_VERSION = "v0.8.1"
         private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
+        private const val MAX_SIDECAR_DOWNLOAD_BYTES = 64L * 1024L * 1024L
+        private const val MAX_SIDECAR_RESPONSE_BYTES = 1 * 1024 * 1024
         private const val PROCESS_STOP_TIMEOUT_SECONDS = 1L
+        private val POT_RESPONSE_JSON = Json { ignoreUnknownKeys = true }
     }
 
     private val mutex = Mutex()
     private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
+    private val sidecarClient =
+        HttpClient(client.engine) {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = 5 * 60 * 1_000L
+                connectTimeoutMillis = 30_000L
+                socketTimeoutMillis = 60_000L
+            }
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
+        }
     override val capabilities: TokenProviderCapabilities
         get() =
             TokenProviderCapabilities(
@@ -108,8 +128,10 @@ class DesktopTokenProvider internal constructor(
                                 streamingDataToken = minter.generate(videoId),
                                 visitorData = visitorData,
                             )
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar: ${e.message}")
+                            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar type=${e::class.simpleName}")
                         }
                     }
                     if (!ensureServerRunning()) return@withLock null
@@ -136,12 +158,18 @@ class DesktopTokenProvider internal constructor(
             }
         }
 
-    private suspend fun requestToken(contentBinding: String): PotResponse =
-        client
-            .post("${endpoint.baseUrl}/get_pot") {
+    private suspend fun requestToken(contentBinding: String): PotResponse {
+        val response =
+            sidecarClient.post("${endpoint.baseUrl}/get_pot") {
                 contentType(ContentType.Application.Json)
                 setBody(PotRequestBody(contentBinding))
-            }.body()
+            }
+        if (!response.status.isSuccess()) {
+            response.bodyAsChannel().cancel(null)
+            error("PO token sidecar request failed with HTTP ${response.status.value}")
+        }
+        return POT_RESPONSE_JSON.decodeFromString(response.bodyAsTextLimited(MAX_SIDECAR_RESPONSE_BYTES))
+    }
 
     override suspend fun prewarm(cookie: String?) {
         withContext(Dispatchers.IO) {
@@ -325,11 +353,15 @@ class DesktopTokenProvider internal constructor(
                 stopProcess(p)
                 process = null
             }
+        } catch (e: CancellationException) {
+            launchedProcess?.let(::stopProcess)
+            process = null
+            throw e
         } catch (e: Exception) {
             launchedProcess?.let(::stopProcess)
             process = null
             if (e is InterruptedException) Thread.currentThread().interrupt()
-            YtLogger.w(TAG, "Failed to start bundled PO token sidecar: ${e.message}")
+            YtLogger.w(TAG, "Failed to start bundled PO token sidecar type=${e::class.simpleName}")
             return false
         }
         YtLogger.w(TAG, "Bundled PO token sidecar exited before it could accept connections")
@@ -422,9 +454,9 @@ class DesktopTokenProvider internal constructor(
             }
         }
 
+        val download = File(cacheRoot, "${spec.assetName}.download")
         return try {
             cacheRoot.mkdirs()
-            val download = File(cacheRoot, "${spec.assetName}.download")
             download.delete()
             downloadAsset(spec.assetName, download)
             check(sha256(download) == spec.assetSha256) { "Downloaded PO token sidecar failed its SHA-256 check" }
@@ -448,8 +480,10 @@ class DesktopTokenProvider internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "Bootstrap of PO token sidecar failed: ${e.message}")
+            YtLogger.w(TAG, "Bootstrap of PO token sidecar failed type=${e::class.simpleName}")
             null
+        } finally {
+            download.delete()
         }
     }
 
@@ -463,6 +497,9 @@ class DesktopTokenProvider internal constructor(
         client.prepareGet(url).execute { response ->
             check(response.status.isSuccess()) { "PO token sidecar download returned HTTP ${response.status.value}" }
             val expectedLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            check(expectedLength == null || expectedLength in 1..MAX_SIDECAR_DOWNLOAD_BYTES) {
+                "PO token sidecar download exceeded its size limit"
+            }
             var downloadedLength = 0L
             val channel = response.bodyAsChannel()
             val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
@@ -471,6 +508,9 @@ class DesktopTokenProvider internal constructor(
                     val count = channel.readAvailable(buffer, 0, buffer.size)
                     if (count == -1) break
                     if (count == 0) continue
+                    check(downloadedLength <= MAX_SIDECAR_DOWNLOAD_BYTES - count) {
+                        "PO token sidecar download exceeded its size limit"
+                    }
                     output.write(buffer, 0, count)
                     downloadedLength += count
                 }
@@ -505,6 +545,7 @@ class DesktopTokenProvider internal constructor(
     fun shutdown() {
         process?.let(::stopProcess)
         process = null
+        runCatching { sidecarClient.close() }
         runCatching { client.close() }
     }
 
@@ -532,8 +573,14 @@ internal data class DesktopPoTokenEndpoint(
             val url = Url(if (managed) DEFAULT_URL else configuredUrl.trim())
             require(url.protocol == URLProtocol.HTTP) { "PO token provider must use loopback HTTP" }
             require(url.host == "127.0.0.1" || url.host == "::1") { "PO token provider must use a loopback address" }
-            require((url.encodedPath.isEmpty() || url.encodedPath == "/") && url.parameters.isEmpty()) {
-                "PO token provider URL must not contain a path or query"
+            require(
+                (url.encodedPath.isEmpty() || url.encodedPath == "/") &&
+                    url.parameters.isEmpty() &&
+                    url.fragment.isEmpty() &&
+                    url.user == null &&
+                    url.password == null,
+            ) {
+                "PO token provider URL must not contain user info, a path, query, or fragment"
             }
             return DesktopPoTokenEndpoint(
                 baseUrl = url.toString().trimEnd('/'),

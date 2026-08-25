@@ -32,6 +32,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -302,9 +303,13 @@ class ExoPlaybackPlayer(
         val resource = currentResource ?: return false
         val instance = currentInstance
         val resolver = GlobalYouTubeRepository.streamResolver ?: return false
-        return runCatching {
-            resolver.refresh(resource.videoId, song.toContentHints().copy(wantVideo = wantVideo))
-        }.getOrNull()?.let { refreshed ->
+        return try {
+            val refreshed =
+                resolver.refresh(
+                    resource.videoId,
+                    song.toContentHints().copy(wantVideo = wantVideo),
+                    sourceSong = song,
+                )
             if (currentInstance != instance || currentSongValue?.id != song.id || currentResource !== resource) {
                 false
             } else {
@@ -313,7 +318,11 @@ class ExoPlaybackPlayer(
                 _currentPlaybackResource.value = refreshed
                 true
             }
-        } ?: false
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun createSabrVideoSource(resource: PlaybackResource): SeekableMediaSource? {

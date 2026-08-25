@@ -16,6 +16,9 @@ import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -51,16 +54,13 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
-import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.JvmPlaybackNetworkMonitor
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -736,7 +736,7 @@ object PlayerState {
                                 )
                             try {
                                 withContext(Dispatchers.IO) {
-                                    resolver.refresh(videoId, retryHints, playbackAudioQuality())
+                                    resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)
                                 }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -1537,7 +1537,7 @@ object PlayerState {
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
-        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+        hints: com.metrolist.innertubex.extraction.ContentHints,
         showError: Boolean = false,
         song: SongItem? = null,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
@@ -1546,7 +1546,7 @@ object PlayerState {
                 playbackClientOverrideId = forcedPlaybackClientId(),
                 sabrFirst = Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
-        val result = resolvePlaybackResource(videoId, playbackHints)
+        val result = resolvePlaybackResource(videoId, playbackHints, song)
         val failure = result.failure
         if (showError && failure != null) {
             withContext(Dispatchers.Main) {
@@ -1568,7 +1568,8 @@ object PlayerState {
 
     private suspend fun resolvePlaybackResource(
         videoId: String,
-        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+        hints: com.metrolist.innertubex.extraction.ContentHints,
+        sourceSong: SongItem?,
     ): PlaybackFetchResult =
         try {
             val resource =
@@ -1590,7 +1591,7 @@ object PlayerState {
                 } else {
                     val resolver = GlobalYouTubeRepository.streamResolver
                     if (resolver != null) {
-                        resolver.resolve(videoId, hints, playbackAudioQuality())
+                        resolver.resolve(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
                     } else {
                         val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
                         url?.let {

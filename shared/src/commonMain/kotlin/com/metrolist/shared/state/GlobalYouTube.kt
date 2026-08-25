@@ -2,6 +2,7 @@ package com.metrolist.shared.state
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.network.createHttpClient
@@ -9,7 +10,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
-import com.metrolist.shared.youtube.playback.TokenProvider
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow

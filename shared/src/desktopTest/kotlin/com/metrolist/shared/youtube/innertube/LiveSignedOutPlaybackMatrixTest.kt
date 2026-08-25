@@ -2,6 +2,10 @@ package com.metrolist.shared.youtube.innertube
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.PlayerConfig
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.strategy.AuthenticationPolicy
+import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
 import com.metrolist.innertubex.models.PoTokenBinding
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
@@ -10,17 +14,12 @@ import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.requireAllowedSabrUrl
 import com.metrolist.innertubex.sabr.toSabrBootstrap
-import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
-import com.metrolist.shared.youtube.playback.PoTokenResult
-import com.metrolist.shared.youtube.strategy.AuthenticationPolicy
-import com.metrolist.shared.youtube.strategy.PlaybackTransport
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.utils.io.cancel
@@ -368,7 +367,7 @@ class LiveSignedOutPlaybackMatrixTest {
                         encryptedHostFlags = requestPlayerConfig?.encryptedHostFlags,
                     )
                 recorder.playerHttpStatus = response.status.value
-                val body = response.bodyAsText()
+                val body = response.bodyAsTextLimitedForLive()
                 if (response.status.value !in 200..299) {
                     throw ProbeFailure("PLAYER_HTTP", "HTTP ${response.status.value}: ${body.take(180)}")
                 }

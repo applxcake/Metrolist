@@ -1,8 +1,11 @@
 package com.metrolist.shared.youtube.playback
 
 import android.content.Context
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.shared.youtube.logging.YtLogger
-import com.metrolist.shared.youtube.strategy.PoTokenProviderKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,7 +73,7 @@ class AndroidTokenProvider(
             } catch (error: Exception) {
                 YtLogger.w(
                     TAG,
-                    "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - startMs}ms: ${error.message}",
+                    "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - startMs}ms type=${error::class.simpleName}",
                 )
                 resetMinter()
                 null

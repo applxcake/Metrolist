@@ -1,17 +1,26 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.bodyAsTextLimited
+import com.metrolist.innertubex.extraction.potoken.PoTokenException
+import com.metrolist.innertubex.extraction.potoken.parseAttestationChallengeData
+import com.metrolist.innertubex.extraction.potoken.parseAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.potoken.parseIntegrityTokenData
+import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContext
+import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.potoken.stringToU8
+import com.metrolist.innertubex.extraction.potoken.u8ToBase64
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
-import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
@@ -46,7 +55,6 @@ internal class DesktopPageBoundPoTokenMinter private constructor(
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
         private const val CONSENT_COOKIE = "SOCS=CAI"
         private const val EXPIRY_MARGIN_SECONDS = 600L
-        private val ALLOWED_INTERPRETER_HOSTS = setOf("www.google.com", "www.gstatic.com")
 
         suspend fun create(
             client: HttpClient,
@@ -56,85 +64,98 @@ internal class DesktopPageBoundPoTokenMinter private constructor(
             videoId: String,
         ): DesktopPageBoundPoTokenMinter {
             check(runtime.available) { "Desktop page-bound JavaScript runtime is unavailable" }
-            val page =
-                client
-                    .get("https://www.youtube.com/watch") {
-                        parameter("v", videoId)
-                        header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
-                        header(HttpHeaders.Accept, "text/html")
-                        header("X-Goog-Visitor-Id", visitorData)
-                        header(HttpHeaders.Cookie, listOfNotNull(cookie, CONSENT_COOKIE).joinToString("; "))
-                    }.body<String>()
-            val attestation = parseWebPageAttestationContext(page)
-            val interpreterUrl = trustedInterpreterUrl(parseAttestationInterpreterUrl(attestation.challenge))
-            val interpreterResponse =
-                client
-                    .get(interpreterUrl) {
-                        header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
-                    }
-            trustedInterpreterUrl(
-                interpreterResponse.call.request.url
-                    .toString(),
-            )
-            val interpreter = interpreterResponse.body<String>()
-            // interpreterHash is Google's opaque interpreter version ID, not a published content digest.
-            val challengeData = parseAttestationChallengeData(attestation.challenge, interpreter)
-            val eventId = Json.encodeToString(attestation.eventId)
-            runtime.evaluate(
-                """
-                globalThis.__metrolistPoSnapshot = { state: "running" };
-                globalThis.yt = { config_: { EVENT_ID: $eventId } };
-                globalThis.window.yt = globalThis.yt;
-                runBotGuard($challengeData).then(function(result) {
-                    globalThis.__metrolistWebPoSignalOutput = result.webPoSignalOutput;
-                    globalThis.__metrolistPoSnapshot = { state: "ready", value: result.botguardResponse };
-                }).catch(function(error) {
-                    globalThis.__metrolistPoSnapshot = { state: "error", value: String(error) };
-                });
-                "started";
-                """.trimIndent(),
-            )
-            val botguardResponse = awaitJavaScriptResult(runtime, "__metrolistPoSnapshot")
-            val integrityResponse =
-                client.post("https://www.youtube.com/api/jnn/v1/GenerateIT") {
-                    contentType(ContentType.parse("application/json+protobuf"))
-                    header(HttpHeaders.Accept, "application/json")
-                    header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
-                    header("x-goog-api-key", GOOGLE_API_KEY)
-                    header("x-user-agent", "grpc-web-javascript/0.1")
-                    setBody("[\"$REQUEST_KEY\",${Json.encodeToString(botguardResponse)}]")
+            val directClient =
+                HttpClient(client.engine) {
+                    expectSuccess = false
+                    followRedirects = false
                 }
-            check(integrityResponse.status.isSuccess()) {
-                "BotGuard integrity request failed with HTTP ${integrityResponse.status.value}"
+            try {
+                val page =
+                    directClient
+                        .get("https://www.youtube.com/watch") {
+                            parameter("v", videoId)
+                            header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
+                            header(HttpHeaders.Accept, "text/html")
+                            header("X-Goog-Visitor-Id", visitorData)
+                            header(HttpHeaders.Cookie, listOfNotNull(cookie, CONSENT_COOKIE).joinToString("; "))
+                        }.limitedBody(WATCH_PAGE_BODY_LIMIT_BYTES)
+                val attestation = parseWebPageAttestationContext(page)
+                val interpreterUrl = requireTrustedAttestationInterpreterUrl(parseAttestationInterpreterUrl(attestation.challenge))
+                val interpreterResponse =
+                    directClient
+                        .get(interpreterUrl) {
+                            header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
+                        }
+                if (!interpreterResponse.status.isSuccess()) {
+                    interpreterResponse.discardBody()
+                    error("BotGuard interpreter request failed with HTTP ${interpreterResponse.status.value}")
+                }
+                val interpreter = interpreterResponse.bodyAsTextLimited(INTERPRETER_BODY_LIMIT_BYTES)
+                // interpreterHash is Google's opaque interpreter version ID, not a published content digest.
+                val challengeData = parseAttestationChallengeData(attestation.challenge, interpreter)
+                val eventId = Json.encodeToString(attestation.eventId)
+                runtime.evaluate(
+                    """
+                    globalThis.__metrolistPoSnapshot = { state: "running" };
+                    globalThis.yt = { config_: { EVENT_ID: $eventId } };
+                    globalThis.window.yt = globalThis.yt;
+                    runBotGuard($challengeData).then(function(result) {
+                        globalThis.__metrolistWebPoSignalOutput = result.webPoSignalOutput;
+                        globalThis.__metrolistPoSnapshot = { state: "ready", value: result.botguardResponse };
+                    }).catch(function(error) {
+                        globalThis.__metrolistPoSnapshot = { state: "error", value: String(error) };
+                    });
+                    "started";
+                    """.trimIndent(),
+                )
+                val botguardResponse = awaitJavaScriptResult(runtime, "__metrolistPoSnapshot")
+                val integrityResponse =
+                    directClient.post("https://www.youtube.com/api/jnn/v1/GenerateIT") {
+                        contentType(ContentType.parse("application/json+protobuf"))
+                        header(HttpHeaders.Accept, "application/json")
+                        header(HttpHeaders.UserAgent, PAGE_BOUND_PO_TOKEN_USER_AGENT)
+                        header("x-goog-api-key", GOOGLE_API_KEY)
+                        header("x-user-agent", "grpc-web-javascript/0.1")
+                        setBody("[\"$REQUEST_KEY\",${Json.encodeToString(botguardResponse)}]")
+                    }
+                if (!integrityResponse.status.isSuccess()) {
+                    integrityResponse.discardBody()
+                    error("BotGuard integrity request failed with HTTP ${integrityResponse.status.value}")
+                }
+                val integrity = parseIntegrityTokenData(integrityResponse.bodyAsTextLimited(INTEGRITY_BODY_LIMIT_BYTES))
+                runtime.evaluate(
+                    """
+                    globalThis.__metrolistPoMinter = { state: "running" };
+                    createPoTokenMinter(globalThis.__metrolistWebPoSignalOutput, ${integrity.tokenJavaScript}).then(function() {
+                        globalThis.__metrolistPoMinter = { state: "ready", value: "ready" };
+                    }).catch(function(error) {
+                        globalThis.__metrolistPoMinter = { state: "error", value: String(error) };
+                    });
+                    "started";
+                    """.trimIndent(),
+                )
+                awaitJavaScriptResult(runtime, "__metrolistPoMinter")
+                val expiresAtMs =
+                    System.currentTimeMillis() +
+                        (integrity.lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1_000L
+                return DesktopPageBoundPoTokenMinter(runtime, expiresAtMs)
+            } finally {
+                directClient.close()
             }
-            val (integrityToken, lifetimeSeconds) = parseIntegrityTokenData(integrityResponse.body())
-            runtime.evaluate(
-                """
-                globalThis.__metrolistPoMinter = { state: "running" };
-                createPoTokenMinter(globalThis.__metrolistWebPoSignalOutput, $integrityToken).then(function() {
-                    globalThis.__metrolistPoMinter = { state: "ready", value: "ready" };
-                }).catch(function(error) {
-                    globalThis.__metrolistPoMinter = { state: "error", value: String(error) };
-                });
-                "started";
-                """.trimIndent(),
-            )
-            awaitJavaScriptResult(runtime, "__metrolistPoMinter")
-            val expiresAtMs =
-                System.currentTimeMillis() +
-                    (lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1_000L
-            return DesktopPageBoundPoTokenMinter(runtime, expiresAtMs)
-        }
-
-        internal fun trustedInterpreterUrl(protocolRelativeUrl: String): String {
-            val rawUrl = if (protocolRelativeUrl.startsWith("//")) "https:$protocolRelativeUrl" else protocolRelativeUrl
-            val url = Url(rawUrl)
-            check(url.protocol.name == "https" && url.port == 443 && url.host in ALLOWED_INTERPRETER_HOSTS) {
-                "BotGuard returned an untrusted interpreter URL"
-            }
-            return url.toString()
         }
     }
+}
+
+private suspend fun io.ktor.client.statement.HttpResponse.limitedBody(maxBytes: Int): String {
+    if (!status.isSuccess()) {
+        discardBody()
+        error("BotGuard request failed with HTTP $status")
+    }
+    return bodyAsTextLimited(maxBytes)
+}
+
+private suspend fun io.ktor.client.statement.HttpResponse.discardBody() {
+    bodyAsChannel().cancel(null)
 }
 
 @Serializable
@@ -164,3 +185,6 @@ private suspend fun awaitJavaScriptResult(
 
 private const val JAVASCRIPT_TIMEOUT_MS = 17_000L
 private const val JAVASCRIPT_POLL_INTERVAL_MS = 25L
+private const val INTEGRITY_BODY_LIMIT_BYTES = 1 * 1024 * 1024
+private const val WATCH_PAGE_BODY_LIMIT_BYTES = 4 * 1024 * 1024
+private const val INTERPRETER_BODY_LIMIT_BYTES = 8 * 1024 * 1024

@@ -1,56 +1,40 @@
 package com.metrolist.shared.youtube.lyrics
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.bodyAsJsonObjectLimited
+import com.metrolist.innertubex.fetchCaptionText
 import com.metrolist.innertubex.models.YouTubeClient
-import com.metrolist.innertubex.models.response.GetTranscriptResponse
+import com.metrolist.innertubex.transcriptCues
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.JsonObject
 
 class InnerTubeLyricsApi(
     private val innerTube: InnerTube,
 ) : YouTubeLyricsApi {
-    override suspend fun watchNext(videoId: String): JsonObject = innerTube.next(YouTubeClient.WEB_REMIX, videoId = videoId).body()
+    override suspend fun watchNext(videoId: String): JsonObject =
+        innerTube.next(YouTubeClient.WEB_REMIX, videoId = videoId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
 
-    override suspend fun browse(browseId: String): JsonObject = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).body()
+    override suspend fun browse(browseId: String): JsonObject =
+        innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
 
-    override suspend fun player(videoId: String): JsonObject = innerTube.player(YouTubeClient.WEB, videoId).body()
+    override suspend fun player(videoId: String): JsonObject =
+        innerTube.player(YouTubeClient.WEB, videoId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
 
-    override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> {
-        val response = innerTube.getTranscript(YouTubeClient.WEB, videoId).body<GetTranscriptResponse>()
-        return response.actions
-            ?.firstOrNull()
-            ?.updateEngagementPanelAction
-            ?.content
-            ?.transcriptRenderer
-            ?.body
-            ?.transcriptBodyRenderer
-            ?.cueGroups
-            .orEmpty()
-            .mapNotNull { group ->
-                val cue =
-                    group.transcriptCueGroupRenderer
-                        ?.cues
-                        ?.firstOrNull()
-                        ?.transcriptCueRenderer ?: return@mapNotNull null
-                val text =
-                    cue.cue
-                        ?.simpleText
-                        ?.trim('♪')
-                        ?.trim()
-                        ?.takeIf { it.isNotBlank() }
-                        ?: return@mapNotNull null
-                val startMs = cue.startOffsetMs ?: return@mapNotNull null
+    override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> =
+        innerTube
+            .transcriptCues(YouTubeClient.WEB, videoId)
+            .map { cue ->
                 YouTubeTranscriptCue(
-                    text = text,
-                    startMs = startMs,
-                    durationMs = cue.durationMs ?: 0L,
+                    text = cue.text,
+                    startMs = cue.startMs,
+                    durationMs = cue.durationMs,
                 )
             }
-    }
 
-    override suspend fun getText(url: String): String = innerTube.httpClient.get(url).bodyAsText()
+    override suspend fun getText(url: String): String = innerTube.fetchCaptionText(url)
+
+    private companion object {
+        const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
+    }
 }

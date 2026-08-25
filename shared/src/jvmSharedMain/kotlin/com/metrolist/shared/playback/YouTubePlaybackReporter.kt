@@ -1,8 +1,8 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.PlaybackTrackingData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -325,11 +325,12 @@ internal class YouTubePlaybackReporter(
                 continue
             }
             try {
+                val playbackUrl = tracking.playbackUrl
                 when (ping) {
                     is Ping.Start -> {
                         opened =
                             repository.registerPlayback(
-                                playbackTrackingUrl = tracking.playbackUrl,
+                                playbackTrackingUrl = playbackUrl ?: continue,
                                 clientPlaybackNonce = tracking.clientPlaybackNonce,
                                 currentMediaTime = WatchTimeSegments.formatSeconds(ping.currentMediaTimeMs),
                                 format = active.format,

@@ -40,6 +40,8 @@ import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
@@ -76,9 +78,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
-import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.toContentHints
-import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -536,6 +536,7 @@ class MusicService :
                     currentResource = failedResource,
                     videoId = videoId,
                     hints = hints,
+                    sourceSong = song,
                     budget = budget,
                 )
             budget = recoveryResource.budget
@@ -588,6 +589,7 @@ class MusicService :
         currentResource: PlaybackResource?,
         videoId: String,
         hints: ContentHints,
+        sourceSong: SongItem,
         budget: PlaybackRecoveryBudget,
     ): RecoveryResourceResult {
         if (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER) {
@@ -606,7 +608,7 @@ class MusicService :
         return try {
             val resource =
                 withContext(Dispatchers.IO) {
-                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO)
+                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
                 }
             RecoveryResourceResult(resource, nextBudget)
         } catch (e: CancellationException) {
@@ -679,6 +681,7 @@ class MusicService :
                             currentResource = resource,
                             videoId = request.song.id,
                             hints = hints,
+                            sourceSong = request.song,
                             budget = budget,
                         )
                     budget = recovery.budget
@@ -1435,6 +1438,7 @@ class MusicService :
                         song.id,
                         song.toContentHints().copy(wantVideo = wantVideo),
                         AudioQuality.AUTO,
+                        sourceSong = song,
                     )
                 PlaybackFetchResult(resource = resource)
             } catch (e: CancellationException) {
@@ -1447,6 +1451,7 @@ class MusicService :
                                 song.id,
                                 song.toContentHints().copy(wantVideo = false),
                                 AudioQuality.AUTO,
+                                sourceSong = song,
                             )
                         return@withContext PlaybackFetchResult(resource = audioResource)
                     } catch (e2: CancellationException) {

@@ -1,8 +1,11 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.PlaybackTrackingData
+import com.metrolist.innertubex.extraction.appendClientPlaybackNonce
+import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.replaceClientPlaybackNonce
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -12,15 +15,16 @@ class PlaybackTrackingDataTest {
         val mediaUrl = "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1"
         val otherUrl = "https://music.youtube.com/api/stats/playback?docid=id"
 
-        assertEquals("$mediaUrl&cpn=nonce", appendClientPlaybackNonce(mediaUrl, "nonce"))
-        assertEquals(otherUrl, appendClientPlaybackNonce(otherUrl, "nonce"))
+        val nonce = "0123456789abcdef"
+        assertEquals("$mediaUrl&cpn=$nonce", appendClientPlaybackNonce(mediaUrl, nonce))
+        assertEquals(otherUrl, appendClientPlaybackNonce(otherUrl, nonce))
     }
 
     @Test
     fun existingNonceIsPreserved() {
         val mediaUrl = "https://rr1---sn-test.googlevideo.com/videoplayback?cpn=original"
 
-        assertEquals(mediaUrl, appendClientPlaybackNonce(mediaUrl, "replacement"))
+        assertEquals(mediaUrl, appendClientPlaybackNonce(mediaUrl, "0123456789abcdef"))
     }
 
     @Test
@@ -28,8 +32,8 @@ class PlaybackTrackingDataTest {
         val mediaUrl = "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&cpn=old&sig=signed"
 
         assertEquals(
-            "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&cpn=new&sig=signed",
-            replaceClientPlaybackNonce(mediaUrl, "new"),
+            "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&cpn=0123456789abcdef&sig=signed",
+            replaceClientPlaybackNonce(mediaUrl, "0123456789abcdef"),
         )
     }
 
@@ -53,13 +57,13 @@ class PlaybackTrackingDataTest {
                     ),
             )
 
-        val recovered = resource.withClientPlaybackNonce("logical")
+        val recovered = resource.withClientPlaybackNonce("0123456789abcdef")
 
         assertEquals(
-            "https://rr1---sn-test.googlevideo.com/videoplayback?cpn=logical",
+            "https://rr1---sn-test.googlevideo.com/videoplayback?cpn=0123456789abcdef",
             recovered.url,
         )
-        assertEquals("logical", recovered.playbackTracking?.clientPlaybackNonce)
+        assertEquals("0123456789abcdef", recovered.playbackTracking?.clientPlaybackNonce)
     }
 
     @Test
@@ -74,11 +78,7 @@ class PlaybackTrackingDataTest {
 
     @Test
     fun rejectsNonceQueryInjection() {
-        assertFailsWith<IllegalArgumentException> {
-            appendClientPlaybackNonce(
-                "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1",
-                "nonce&pot=secret",
-            )
-        }
+        val mediaUrl = "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1"
+        assertEquals(mediaUrl, appendClientPlaybackNonce(mediaUrl, "nonce&pot=secret"))
     }
 }

@@ -3,22 +3,20 @@ package com.metrolist.shared.youtube.innertube
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.PlayerConfig
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
-import com.metrolist.innertubex.utils.parseCookieString
 import com.metrolist.shared.network.createHttpClient
-import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
-import com.metrolist.shared.youtube.extraction.models.ContentHints
-import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
@@ -558,7 +556,7 @@ internal object LiveInnerTubeSuite {
                     logProbeResult(result)
                     return@withTimeout result
                 }
-            val body = httpResponse.bodyAsText()
+            val body = httpResponse.bodyAsTextLimitedForLive()
             val elapsed = Clock.System.now().toEpochMilliseconds() - start
             if (httpResponse.status.value !in 200..299) {
                 val result =
@@ -997,6 +995,15 @@ internal object LiveInnerTubeSuite {
     private const val ANSI_DEFAULT = "\u001B[39m"
     private val FAILURE_LOG_PATTERN = Regex("\\b(?:fail|failure|error)\\b", RegexOption.IGNORE_CASE)
 }
+
+private fun parseCookieString(cookie: String): Map<String, String> =
+    cookie
+        .split(';')
+        .mapNotNull { entry ->
+            val separator = entry.indexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            entry.substring(0, separator).trim() to entry.substring(separator + 1).trim()
+        }.toMap()
 
 internal suspend fun withLiveInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {
     createHttpClient().use { httpClient ->

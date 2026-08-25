@@ -6,11 +6,11 @@
 package com.metrolist.desktop.di
 
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
+import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
-import com.metrolist.shared.youtube.playback.TokenProvider
 import org.koin.dsl.module
 
 val composeStateModule =

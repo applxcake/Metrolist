@@ -1,41 +1,15 @@
 package com.metrolist.shared.youtube.extraction.models
 
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.diagnosticSummary
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-
-data class ContentHints(
-    val isExplicit: Boolean? = null,
-    val isKidsContent: Boolean? = null,
-    val isAgeRestricted: Boolean? = null,
-    val isLive: Boolean? = null,
-    val isUploaded: Boolean? = null,
-    val isLocal: Boolean? = null,
-    val endpointParams: String? = null,
-    val wantVideo: Boolean = false,
-    val playbackClientOverrideId: String? = null,
-    val sabrFirst: Boolean = false,
-    val videoQuality: MusicVideoQuality = MusicVideoQuality.AUTO,
-    val sourceSong: SongItem? = null,
-)
-
-fun ContentHints.diagnosticSummary(): String =
-    listOf(
-        "explicit=$isExplicit",
-        "kids=$isKidsContent",
-        "ageRestricted=$isAgeRestricted",
-        "live=$isLive",
-        "uploaded=$isUploaded",
-        "local=$isLocal",
-        "endpointParamsPresent=${endpointParams != null}",
-        "wantVideo=$wantVideo",
-        "clientOverride=$playbackClientOverrideId",
-        "sabrFirst=$sabrFirst",
-        "videoQuality=$videoQuality",
-        "sourceSongPresent=${sourceSong != null}",
-    ).joinToString(prefix = "{", postfix = "}")
+import com.metrolist.shared.settings.targetHeight
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
 
@@ -56,6 +30,7 @@ fun SongItem.toContentHints(): ContentHints {
             else -> null
         }
 
+    val quality = Settings.shared.musicVideoQuality
     return ContentHints(
         isExplicit = isExplicit,
         isKidsContent = kidsHint,
@@ -69,7 +44,25 @@ fun SongItem.toContentHints(): ContentHints {
                 ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
         sabrFirst = devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID,
         wantVideo = isVideoSong || liveHint == true,
-        videoQuality = Settings.shared.musicVideoQuality,
-        sourceSong = this,
+        maxVideoHeight =
+            when (quality) {
+                MusicVideoQuality.AUTO -> automaticVideoMaxHeight()
+                else -> quality.targetHeight
+            },
     )
+}
+
+internal fun automaticVideoMaxHeight(): Int {
+    val networkState = PlaybackNetworkStateStore.current
+    val isCellular = networkState.scope.contains("cell", ignoreCase = true) || !networkState.connected
+    val bandwidthBps = PlaybackBandwidthMeter.estimatedBandwidthBps
+    val bandwidthCap =
+        when {
+            bandwidthBps >= 15_000_000L -> 2160
+            bandwidthBps >= 8_000_000L -> 1440
+            bandwidthBps >= 4_000_000L -> 1080
+            bandwidthBps >= 2_000_000L -> 720
+            else -> 480
+        }
+    return if (isCellular) minOf(720, bandwidthCap) else bandwidthCap
 }

@@ -19,13 +19,7 @@ private val supportedAuthCookieNames =
     )
 
 fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean =
-    cookie
-        .split(';')
-        .mapNotNull { entry ->
-            val separator = entry.indexOf('=')
-            if (separator <= 0) return@mapNotNull null
-            entry.substring(0, separator).trim() to entry.substring(separator + 1).trim()
-        }.any { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
+    parseCookieString(cookie).any { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
 
 class AuthManager {
     val cookieMap: Map<String, String>

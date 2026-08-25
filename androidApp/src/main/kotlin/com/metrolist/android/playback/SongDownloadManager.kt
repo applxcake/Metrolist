@@ -16,12 +16,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
-import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -292,7 +292,7 @@ class SongDownloadManager(
         val resolver = GlobalYouTubeRepository.streamResolver
         if (resolver != null) {
             val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-            return resolver.resolve(song.id, hints, resolveAudioQuality())
+            return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
         }
 
         return GlobalYouTubeRepository.instance.getStreamUrl(song.id)?.let { url ->

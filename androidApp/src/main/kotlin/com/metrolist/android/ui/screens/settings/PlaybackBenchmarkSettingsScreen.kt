@@ -17,6 +17,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.PlaybackBenchmarkViewModel
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientOption
+import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkAssertions
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkCase
@@ -24,9 +27,7 @@ import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkConfig
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkSample
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkStatus
-import com.metrolist.shared.youtube.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.strategy.PlaybackClientOption
-import com.metrolist.shared.youtube.strategy.PlaybackTransport
+import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
 import org.koin.compose.koinInject
 
 @Composable
