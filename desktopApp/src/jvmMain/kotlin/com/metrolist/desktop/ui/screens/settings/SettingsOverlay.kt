@@ -279,7 +279,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 }
                             }
                             if (choice == SettingsHostChoice.CONTENT_LANGUAGE || choice == SettingsHostChoice.CONTENT_COUNTRY) {
-                                val systemLocale = Locale.getDefault()
+                                val systemLocale = DesktopLocaleManager.systemLocale
                                 GlobalYouTube.applyContentRegion(
                                     contentCountry = Settings.shared.contentCountry,
                                     contentLanguage = Settings.shared.contentLanguage,

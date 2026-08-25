@@ -4,6 +4,7 @@ import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.Properties
 
 val platformClassifier =
@@ -213,6 +214,30 @@ tasks.withType<JavaExec>().configureEach {
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
+        // Gradle daemons can outlive the terminal session that created them. Track the active
+        // locale environment so :desktopApp:run does not inherit a stale countryless locale.
+        listOf("LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES").forEach { variable ->
+            providers.environmentVariable(variable).orNull?.let { value ->
+                environment(variable, value)
+            }
+        }
+
+        fun detectTerminalLocale(): Locale? {
+            val localeName =
+                sequenceOf("LC_ALL", "LC_MESSAGES", "LANG")
+                    .mapNotNull { providers.environmentVariable(it).orNull }
+                    .map(String::trim)
+                    .map { it.substringBefore('.').substringBefore('@') }
+                    .firstOrNull {
+                        it.isNotEmpty() &&
+                            !it.equals("C", ignoreCase = true) &&
+                            !it.equals("POSIX", ignoreCase = true)
+                    }
+                    ?: return null
+            val languageTag = localeName.replace('_', '-')
+            return Locale.forLanguageTag(languageTag).takeIf { it.language.isNotBlank() && it.language != "und" }
+        }
+
         environment("LC_NUMERIC", "C")
         environment("GDK_BACKEND", "wayland")
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
@@ -302,6 +327,12 @@ tasks.withType<JavaExec>().configureEach {
         }
 
         doFirst {
+            detectTerminalLocale()?.let { locale ->
+                systemProperty("user.language", locale.language)
+                locale.country.takeIf(String::isNotBlank)?.let { country ->
+                    systemProperty("user.country", country)
+                }
+            }
             detectCursorTheme()?.let { theme ->
                 environment("XCURSOR_THEME", theme)
                 environment("GDK_CURSOR_THEME", theme)

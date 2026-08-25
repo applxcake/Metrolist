@@ -14,7 +14,7 @@ data class DesktopLanguage(
 object DesktopLocaleManager {
     const val SYSTEM = "SYSTEM"
     private val bundledTags: List<String> by lazy { discoverBundledLanguages() }
-    private val systemLocale = Locale.getDefault()
+    val systemLocale: Locale = Locale.getDefault()
 
     fun normalize(value: String?): String {
         val raw = value.orEmpty().trim()

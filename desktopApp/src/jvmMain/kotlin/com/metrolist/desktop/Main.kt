@@ -631,7 +631,7 @@ fun main() {
     ScrobbleSessions
         .restorePersistedAccounts()
 
-    val systemJvmLocale = Locale.getDefault()
+    val systemJvmLocale = DesktopLocaleManager.systemLocale
     val systemCountry = systemJvmLocale.country
     val systemLanguage = systemJvmLocale.language
 

@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,5 +26,25 @@ class DesktopLocaleManagerTest {
 
         assertTrue(bundledLanguages.isNotEmpty())
         assertTrue(bundledLanguages.any { '-' in it.tag })
+    }
+
+    @Test
+    fun applyingAppLanguageDoesNotReplaceSystemLocaleUsedForContent() {
+        val previousDefault = Locale.getDefault()
+        val systemLocale = DesktopLocaleManager.systemLocale
+        val appLanguage =
+            DesktopLocaleManager
+                .languages()
+                .first { !it.isSystem && Locale.forLanguageTag(it.tag).language != systemLocale.language }
+                .tag
+
+        try {
+            DesktopLocaleManager.apply(appLanguage)
+
+            assertEquals(Locale.forLanguageTag(appLanguage), Locale.getDefault())
+            assertEquals(systemLocale, DesktopLocaleManager.systemLocale)
+        } finally {
+            Locale.setDefault(previousDefault)
+        }
     }
 }
