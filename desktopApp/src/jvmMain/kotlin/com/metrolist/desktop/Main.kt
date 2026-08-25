@@ -91,6 +91,7 @@ import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
 import com.metrolist.desktop.ui.components.MiniplayerWindow
+import com.metrolist.desktop.ui.components.ShortcutsOverlay
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
@@ -441,6 +442,19 @@ fun WindowScope.App(
             FloatingSearchOverlay(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showFloatingSearch = false },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = UiState.showShortcutsDialog,
+            enter =
+                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+        ) {
+            ShortcutsOverlay(
+                colorScheme = colorScheme,
+                onDismiss = { UiState.showShortcutsDialog = false },
             )
         }
     }

@@ -176,6 +176,7 @@ fun CursorDropdownMenu(
     onDismissRequest: () -> Unit,
     anchorOffset: DpOffset = DpOffset.Zero,
     animated: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (offset == DpOffset.Zero && animated) {
@@ -183,7 +184,7 @@ fun CursorDropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
             offset = anchorOffset,
-            modifier = Modifier.heightIn(max = 720.dp),
+            modifier = modifier.then(Modifier.heightIn(max = 720.dp)),
             shape = ComponentShapes.MenuExteriorShape,
             content = content,
         )
@@ -245,8 +246,8 @@ fun CursorDropdownMenu(
             ) {
                 Column(
                     modifier =
-                        Modifier
-                            .widthIn(min = 220.dp, max = 400.dp)
+                        modifier
+                            .widthIn(min = 200.dp, max = 400.dp)
                             .heightIn(max = 720.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 8.dp),

@@ -3,7 +3,9 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -236,11 +238,17 @@ fun PlayerCoreContent(
                         repeatMode = PlayerState.repeatMode,
                         onVideoClick =
                             if (shouldShowVideoButton()) {
-                                { PlayerState.requestVideoMode() }
+                                {
+                                    PlayerState.isExpanded = false
+                                    UiState.showVideoFullscreen = true
+                                    if (!PlayerState.isVideoActive) {
+                                        PlayerState.requestVideoMode()
+                                    }
+                                }
                             } else {
                                 null
                             },
-                        isVideoActive = UiState.showVideoViewer,
+                        isVideoActive = false,
                         onSubtitleClick = {
                             PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
                         },
@@ -256,7 +264,7 @@ fun PlayerCoreContent(
                             modifier = Modifier.size(40.dp),
                         ) {
                             IconButton(
-                                onClick = playerMenu::open,
+                                onClick = playerMenu::openAnchored,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(

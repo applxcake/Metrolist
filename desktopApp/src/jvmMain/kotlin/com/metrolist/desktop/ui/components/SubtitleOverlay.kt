@@ -149,11 +149,31 @@ fun SubtitleOverlay(
                                     textAlign = TextAlign.Center,
                                 )
 
+                            val showSyllables =
+                                Settings.shared.lyricsRomanizationEnabled &&
+                                    Settings.shared.lyricsSyllableRomanizationEnabled
+
+                            val textToMeasure =
+                                if (showSyllables && currentWords != null) {
+                                    com.metrolist.shared.ui.components.lyrics.words.buildFormattedMainText(
+                                        mainText = textToShow,
+                                        words = currentWords,
+                                        romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
+                                        romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
+                                        lyricStyle = style,
+                                        textMeasurer = textMeasurer,
+                                        widthPx = 8000,
+                                        fontSizePx = with(density) { style.fontSize.toPx() },
+                                    )
+                                } else {
+                                    textToShow
+                                }
+
                             val measuredWidth =
-                                remember(textToShow, style, density) {
+                                remember(textToMeasure, style, density) {
                                     val measured =
                                         textMeasurer.measure(
-                                            text = textToShow,
+                                            text = textToMeasure,
                                             style = style,
                                         )
                                     with(density) { measured.size.width.toDp() }
@@ -163,7 +183,7 @@ fun SubtitleOverlay(
 
                             if (isWordAnimEnabled) {
                                 Box(
-                                    modifier = Modifier.widthIn(min = 120.dp, max = 760.dp).width(minOf(760.dp, measuredWidth + 48.dp)),
+                                    modifier = Modifier.widthIn(min = 120.dp, max = 800.dp).width(minOf(800.dp, measuredWidth + 48.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     WordLevelLyrics(

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -26,7 +27,7 @@ import java.io.IOException
 import java.io.InputStream
 import kotlin.coroutines.coroutineContext
 
-private const val STARTUP_PROBE_CHUNK_SIZE = 1_048_576
+private const val STARTUP_PROBE_CHUNK_SIZE = 2_097_152
 private const val DEFAULT_CHUNK_SIZE = 4_194_304
 private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 15_000L
 private const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
@@ -202,13 +203,6 @@ internal class HttpRangeInputStream(
         return bounded
     }
 
-    private fun fetchChunk(requestedPosition: Long): Pair<Long, ByteArray> {
-        val start = chunkStartForPosition(requestedPosition)
-        val effectiveSize = chunkSizeForPosition(requestedPosition)
-        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize) }
-        return start to bytes
-    }
-
     override fun close() {
         closed = true
         prefetchScope.cancel()
@@ -227,14 +221,15 @@ internal class HttpRangeInputStream(
     }
 
     private fun chunkStartForPosition(pos: Long): Long {
-        val firstChunkSize = chunkSizeForPosition(0L)
+        val firstChunkSize = chunkSizeForPosition(0L).toLong()
         if (pos < firstChunkSize) return 0L
         val relPos = pos - firstChunkSize
         return firstChunkSize + (relPos / chunkSize) * chunkSize
     }
 
     private fun chunkSizeForPosition(pos: Long): Int {
-        if (pos < STARTUP_PROBE_CHUNK_SIZE) return minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+        val initialSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+        if (pos < initialSize) return initialSize
         return chunkSize
     }
 
@@ -264,32 +259,44 @@ internal class HttpRangeInputStream(
         return deferred.await()
     }
 
+    private fun fetchChunk(requestedPosition: Long): Pair<Long, ByteArray> {
+        val start = chunkStartForPosition(requestedPosition)
+        val effectiveSize = chunkSizeForPosition(requestedPosition)
+
+        // On discontinuous seek, cancel old prefetch immediately
+        if (activeChunkStart >= 0L && (start < activeChunkStart || start > activeChunkStart + chunkSize * 3)) {
+            prefetchJob?.cancel()
+        }
+
+        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize) }
+        return start to bytes
+    }
+
     private fun triggerPrefetchLoop(
         currentStart: Long,
         currentChunkLen: Long,
     ) {
-        synchronized(this) {
-            if (prefetchJob?.isActive == true && activeChunkStart == currentStart) {
-                return
+        prefetchJob?.cancel()
+        val prefetchStarts = mutableListOf<Long>()
+        var nextStart = currentStart + currentChunkLen
+        for (i in 0 until 6) {
+            if (mediaSize > 0L && nextStart >= mediaSize) break
+            val isCached = synchronized(chunkCache) { chunkCache.containsKey(nextStart) }
+            if (!isCached) {
+                prefetchStarts.add(nextStart)
             }
-            prefetchJob?.cancel()
+            nextStart += chunkSize.toLong()
+        }
+        if (prefetchStarts.isNotEmpty()) {
             prefetchJob =
                 prefetchScope.launch {
-                    var nextStart = currentStart + currentChunkLen
-                    while (isActive && !closed && (mediaSize <= 0L || nextStart < mediaSize)) {
-                        val isCached = synchronized(chunkCache) { chunkCache.containsKey(nextStart) }
-                        if (!isCached) {
-                            try {
-                                getOrDownloadChunk(nextStart, chunkSize)
-                            } catch (e: CancellationException) {
-                                break
-                            } catch (_: Exception) {
-                                break
-                            }
-                        }
-                        nextStart += chunkSize.toLong()
-                        if (nextStart > currentStart + (4 * chunkSize.toLong())) {
+                    for (start in prefetchStarts) {
+                        if (closed) break
+                        try {
+                            getOrDownloadChunk(start, chunkSize)
+                        } catch (_: CancellationException) {
                             break
+                        } catch (_: Exception) {
                         }
                     }
                 }
@@ -301,30 +308,17 @@ internal class HttpRangeInputStream(
         bytes: ByteArray,
     ) {
         synchronized(chunkCache) {
-            if (chunkCache.size >= 12) {
-                val evictKey =
-                    chunkCache.keys.filter { it < activeChunkStart }.minOrNull()
-                        ?: chunkCache.keys.firstOrNull()
-                if (evictKey != null) chunkCache.remove(evictKey)
+            val pastKeys = chunkCache.keys.filter { it < activeChunkStart }
+            if (pastKeys.isNotEmpty() && chunkCache.size >= 12) {
+                val oldestPast = pastKeys.minOrNull()
+                if (oldestPast != null) chunkCache.remove(oldestPast)
+            } else if (chunkCache.size >= 30) {
+                // If forward buffer is massive, evict the farthest chunk from the end, never upcoming chunks
+                val farthestFuture = chunkCache.keys.filter { it > activeChunkStart }.maxOrNull()
+                if (farthestFuture != null) chunkCache.remove(farthestFuture)
             }
             chunkCache[start] = bytes
         }
-    }
-
-    private var requestCount = 0L
-
-    private fun buildChunkUrl(
-        start: Long,
-        end: Long,
-    ): String {
-        if (!url.contains("googlevideo.com", ignoreCase = true)) return url
-        var base = url.replace(Regex("[?&]rn=[^&]*"), "")
-        if (base.contains("&range=") || base.contains("?range=")) {
-            base = base.replace(Regex("([?&])range=[^&]+"), "$1range=$start-$end")
-        }
-        val separator = if (base.contains('?')) '&' else '?'
-        val rn = ++requestCount
-        return "$base${separator}rn=$rn"
     }
 
     private suspend fun downloadChunkSuspend(
@@ -355,10 +349,9 @@ internal class HttpRangeInputStream(
                             check(!closed) { "Direct media stream is closed" }
                             activeRequestJobs += requestJob
                         }
-                        val chunkUrl = buildChunkUrl(start, end)
                         try {
                             val response =
-                                httpClient.get(chunkUrl) {
+                                httpClient.get(url) {
                                     requestHeaders.forEach { (name, value) -> header(name, value) }
                                     header(HttpHeaders.AcceptEncoding, "identity")
                                     header(HttpHeaders.Range, "bytes=$start-$end")

@@ -88,7 +88,7 @@ internal fun rememberFormattedMainText(
     }
 }
 
-internal fun buildFormattedMainText(
+fun buildFormattedMainText(
     mainText: String,
     words: List<WordTimestamp>,
     romanizedWords: List<WordTimestamp>?,

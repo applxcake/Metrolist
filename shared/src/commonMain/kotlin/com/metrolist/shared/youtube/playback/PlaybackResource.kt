@@ -37,7 +37,7 @@ data class PlaybackResource(
     val musicVideoId: String? = null,
 ) {
     val hasDirectVideo: Boolean
-        get() = !videoUrl.isNullOrBlank()
+        get() = !videoUrl.isNullOrBlank() && !videoUrl.startsWith("sabr-video://")
 
     val isSabr: Boolean
         get() = sabrBootstrap != null

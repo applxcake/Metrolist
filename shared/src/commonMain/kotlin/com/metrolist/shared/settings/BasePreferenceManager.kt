@@ -147,7 +147,7 @@ abstract class BasePreferenceManager(
 internal inline fun <reified E : Enum<E>> Settings.getEnum(
     key: String,
     defaultValue: E,
-): E = enumEntries<E>()[(getInt(key, defaultValue.ordinal))]
+): E = enumEntries<E>().getOrElse(getInt(key, defaultValue.ordinal)) { defaultValue }
 
 @PublishedApi
 internal inline fun <reified E : Enum<E>> Settings.putEnum(

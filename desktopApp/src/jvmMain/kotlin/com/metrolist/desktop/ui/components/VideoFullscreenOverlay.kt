@@ -16,6 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -36,7 +39,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -57,17 +59,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,8 +105,8 @@ import java.awt.image.BufferedImage
 @Composable
 fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
     val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
-    var showQueue by remember { mutableStateOf(false) }
-    var showLyrics by remember { mutableStateOf(false) }
+    val showQueue = UiState.showVideoFullscreenQueue
+    val showLyrics = UiState.showVideoFullscreenLyrics
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     AnimatedVisibility(
@@ -119,9 +124,15 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                 VideoPlayerArea(
                     colorScheme = colorScheme,
                     showQueue = showQueue,
-                    onQueueClick = { showQueue = !showQueue },
+                    onQueueClick = {
+                        UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
+                        if (UiState.showVideoFullscreenQueue) UiState.showVideoFullscreenLyrics = false
+                    },
                     showLyrics = showLyrics,
-                    onLyricsClick = { showLyrics = !showLyrics },
+                    onLyricsClick = {
+                        UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
+                        if (UiState.showVideoFullscreenLyrics) UiState.showVideoFullscreenQueue = false
+                    },
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -191,7 +202,7 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onSurface,
                                 )
-                                IconButton(onClick = { showQueue = false }) {
+                                IconButton(onClick = { UiState.showVideoFullscreenQueue = false }) {
                                     Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -252,7 +263,7 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onSurface,
                                 )
-                                IconButton(onClick = { showLyrics = false }) {
+                                IconButton(onClick = { UiState.showVideoFullscreenLyrics = false }) {
                                     Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -467,7 +478,10 @@ private fun VideoPlayerArea(
             exit = fadeOut(tween(200)),
         ) {
             IconButton(
-                onClick = { UiState.showVideoFullscreen = false },
+                onClick = {
+                    UiState.showVideoFullscreen = false
+                    PlayerState.isExpanded = false
+                },
                 modifier =
                     Modifier
                         .hoverable(topControlsInteractionSource)
@@ -632,6 +646,7 @@ private fun FullscreenVideoControls(
                                                 onUserInteract()
                                                 artist.id?.let {
                                                     UiState.showVideoFullscreen = false
+                                                    PlayerState.isExpanded = false
                                                     com.metrolist.desktop.state.ArtistState
                                                         .fetchArtistData(it)
                                                 }
@@ -725,6 +740,7 @@ private fun FullscreenVideoControls(
                         onFullscreenClick = {
                             onUserInteract()
                             UiState.showVideoFullscreen = false
+                            PlayerState.isExpanded = false
                         },
                         isFullscreen = true,
                         onShuffleClick = {
@@ -763,25 +779,56 @@ private fun VideoFullscreenDisplay(
     var showContextMenu by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     val density = LocalDensity.current
+    var windowOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
     Box(
         modifier =
-            modifier.pointerInput(density) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) {
-                            val change = event.changes.firstOrNull() ?: continue
-                            if (event.buttons.isSecondaryPressed) {
-                                menuOffset = with(density) { DpOffset(change.position.x.toDp(), change.position.y.toDp()) }
-                                showContextMenu = true
-                            } else if (event.buttons.isPrimaryPressed) {
-                                onTogglePlay()
+            modifier
+                .onGloballyPositioned { coordinates ->
+                    windowOrigin = coordinates.localToWindow(androidx.compose.ui.geometry.Offset.Zero)
+                }.pointerInput(density, windowOrigin) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            if (event.type == PointerEventType.Press) {
+                                val change = event.changes.firstOrNull() ?: continue
+                                if (event.buttons.isSecondaryPressed) {
+                                    menuOffset =
+                                        with(density) {
+                                            DpOffset(
+                                                (windowOrigin.x + change.position.x).toDp(),
+                                                (windowOrigin.y + change.position.y).toDp(),
+                                            )
+                                        }
+                                    showContextMenu = true
+                                    continue
+                                }
+
+                                val startTime = System.currentTimeMillis()
+                                val startPos = change.position
+                                val slop = viewConfiguration.touchSlop
+                                var isDrag = false
+
+                                while (true) {
+                                    val nextEvent = awaitPointerEvent(PointerEventPass.Main)
+                                    val nextChange = nextEvent.changes.firstOrNull() ?: break
+                                    if (nextEvent.type == PointerEventType.Release || !nextChange.pressed) {
+                                        val elapsed = System.currentTimeMillis() - startTime
+                                        if (!isDrag && elapsed <= 350L && nextEvent.type == PointerEventType.Release) {
+                                            onTogglePlay()
+                                        }
+                                        break
+                                    } else {
+                                        val dist = (nextChange.position - startPos).getDistance()
+                                        if (dist > slop || (System.currentTimeMillis() - startTime) > 350L) {
+                                            isDrag = true
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            },
+                },
     ) {
         VideoRenderer(
             modifier = Modifier.fillMaxSize(),
@@ -802,15 +849,11 @@ fun VideoContextMenu(
     offset: DpOffset,
     onDismiss: () -> Unit,
 ) {
-    DropdownMenu(
+    CursorDropdownMenu(
         expanded = expanded,
-        onDismissRequest = onDismiss,
         offset = offset,
-        modifier =
-            Modifier
-                .widthIn(min = 220.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+        onDismissRequest = onDismiss,
+        modifier = Modifier.width(220.dp),
     ) {
         DropdownMenuItem(
             text = { Text("Stats for nerds") },

@@ -37,7 +37,7 @@ class VideoFormatSelectorTest {
                     url = "https://1440p",
                 ),
             )
-        val result = selectBestVideoFormat(formats)
+        val result = selectBestVideoFormat(formats, maxHeight = 1080)
 
         assertNotNull(result)
         assertEquals(247, result.itag)
@@ -75,24 +75,24 @@ class VideoFormatSelectorTest {
         val formats =
             listOf(
                 Format(
-                    itag = 133,
-                    mimeType = "video/mp4; codecs=\"avc1.4d400d\"",
-                    width = 426,
-                    height = 240,
-                    bitrate = 300_000,
-                    url = "https://240p",
+                    itag = 136,
+                    mimeType = "video/mp4; codecs=\"avc1.4d401f\"",
+                    width = 1280,
+                    height = 720,
+                    bitrate = 2_000_000,
+                    url = "https://720p",
                 ),
                 Format(
-                    itag = 134,
-                    mimeType = "video/mp4; codecs=\"avc1.4d401e\"",
-                    width = 640,
-                    height = 360,
-                    bitrate = 600_000,
-                    url = "https://360p",
+                    itag = 137,
+                    mimeType = "video/mp4; codecs=\"avc1.4d4028\"",
+                    width = 1920,
+                    height = 1080,
+                    bitrate = 4_000_000,
+                    url = "https://1080p",
                 ),
             )
 
-        assertEquals(133, selectBestVideoFormat(formats, quality = MusicVideoQuality.P144)?.itag)
+        assertEquals(136, selectBestVideoFormat(formats, quality = MusicVideoQuality.P480)?.itag)
     }
 
     @Test

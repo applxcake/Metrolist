@@ -527,7 +527,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             Text(
                                 when (option) {
                                     MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
-                                    MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                                    MusicVideoQuality.P2160 -> "4K (2160p)"
                                     else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
                                 },
                                 modifier = Modifier.padding(start = 8.dp),
@@ -741,7 +741,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 description =
                                     when (musicVideoQuality) {
                                         MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
-                                        MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+                                        MusicVideoQuality.P2160 -> "4K (2160p)"
                                         else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
                                     },
                                 onClick = { musicVideoQualityDialog = true },

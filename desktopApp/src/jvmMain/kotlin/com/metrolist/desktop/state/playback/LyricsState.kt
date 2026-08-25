@@ -168,12 +168,13 @@ object LyricsState {
                     // MV lyrics retiming: only retime when video player is actively enabled/open
                     val isVideoContext =
                         PlayerState.isVideoActive ||
-                            UiState.showVideoViewer
+                            UiState.showVideoViewer ||
+                            UiState.showVideoFullscreen
 
                     println(
                         "[LyricsRetimer] fetchLyrics loaded lyrics for songId=${song.id}: " +
                             "isVideoContext=$isVideoContext (isVideoActive=${PlayerState.isVideoActive}, " +
-                            "showVideoViewer=${UiState.showVideoViewer}), hasMlxDoc=${document != null}",
+                            "showVideoViewer=${UiState.showVideoViewer}, showVideoFullscreen=${UiState.showVideoFullscreen}), hasMlxDoc=${document != null}",
                     )
 
                     if (isVideoContext && document != null) {
@@ -332,27 +333,20 @@ object LyricsState {
     fun retimeCurrentLyricsIfPossible() {
         val song =
             PlayerState.currentTrack ?: run {
-                println("[LyricsRetimer] retimeCurrentLyricsIfPossible: currentTrack is null")
                 return
             }
         val rawLyricsText =
             currentLyrics ?: run {
-                println("[LyricsRetimer] retimeCurrentLyricsIfPossible: currentLyrics is null for songId=${song.id}")
                 return
             }
-        if (!PlayerState.isVideoActive && !UiState.showVideoViewer) {
-            println(
-                "[LyricsRetimer] retimeCurrentLyricsIfPossible: video viewer is not active, skipping retiming for songId=${song.id}",
-            )
+        if (!PlayerState.isVideoActive && !UiState.showVideoViewer && !UiState.showVideoFullscreen) {
             return
         }
         if (mvLyricsRetimed) {
-            println("[LyricsRetimer] retimeCurrentLyricsIfPossible: lyrics are already retimed for songId=${song.id}")
             return
         }
         val document =
             LyricsUtils.parseMlxDocument(rawLyricsText) ?: run {
-                println("[LyricsRetimer] retimeCurrentLyricsIfPossible: parseMlxDocument returned null for songId=${song.id}")
                 return
             }
         val songId = song.id
@@ -362,17 +356,10 @@ object LyricsState {
         lyricsRetimingJob =
             AppState.scope.launch {
                 val (mvId, positionMap) = resolveMusicVideoIdAndPositionMap(song)
-                println(
-                    "[LyricsRetimer] retimeCurrentLyricsIfPossible: starting retiming job for songId=$songId, mvId=$mvId, hasPositionMap=${positionMap != null}, lines=${document.lines.size}",
-                )
                 val retimedDoc =
                     if (positionMap != null) {
-                        println("[LyricsRetimer] Retiming with positionMap (${positionMap.segments.size} segments)")
                         MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(document, positionMap)
                     } else if (mvId != null) {
-                        println(
-                            "[LyricsRetimer] Retiming via Unison/subtitle cues: querying lyricsRepository.getRetimedMvLyrics(mvId=$mvId)",
-                        )
                         runCatching {
                             lyricsRepository.getRetimedMvLyrics(
                                 videoId = mvId,
@@ -383,23 +370,14 @@ object LyricsState {
                                 album = song.album?.name,
                             )
                         }.onFailure {
-                            println("[LyricsRetimer] getRetimedMvLyrics threw exception: ${it.message}")
                         }.getOrNull()
                     } else {
-                        println("[LyricsRetimer] No counterpart music video found for songId=$songId")
                         null
                     }
                 if (retimedDoc != null && PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
-                    println(
-                        "[LyricsRetimer] Successfully retimed lyrics for '$songId' (${retimedDoc.lines.size} lines, first line time=${retimedDoc.lines.firstOrNull()?.time}ms). Updating UI.",
-                    )
                     currentLyricsEntries = lyricsRepository.enrichLyricsEntries(songId, retimedDoc.lines)
                     currentLyricsAgents = retimedDoc.agents
                     mvLyricsRetimed = true
-                } else {
-                    println(
-                        "[LyricsRetimer] Retiming job completed without applying: retimedDoc=${retimedDoc != null}, trackMatches=${PlayerState.currentTrack?.id == songId}, reqMatches=${requestId == lyricsRequestId}",
-                    )
                 }
             }
     }
@@ -419,7 +397,6 @@ object LyricsState {
                     currentLyricsEntries = enriched
                     currentLyricsAgents = document.agents
                     mvLyricsRetimed = false
-                    println("[LyricsRetimer] Restored original lyrics for $songId")
                 }
             }
     }

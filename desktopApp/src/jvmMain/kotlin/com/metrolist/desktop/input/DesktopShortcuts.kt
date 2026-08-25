@@ -128,6 +128,62 @@ private fun handleShortcut(
         return true
     }
 
+    if (primary &&
+        (keyCodeMatches(keyCode, Key.Grave, AwtKeyEvent.VK_BACK_QUOTE) || (keyCode is Int && keyCode == AwtKeyEvent.VK_DEAD_GRAVE))
+    ) {
+        UiState.showShortcutsDialog = !UiState.showShortcutsDialog
+        return true
+    }
+
+    if (keyCodeMatches(keyCode, Key.Escape, AwtKeyEvent.VK_ESCAPE)) {
+        return when {
+            UiState.showShortcutsDialog -> {
+                UiState.showShortcutsDialog = false
+                true
+            }
+
+            UiState.showFloatingSearch -> {
+                UiState.showFloatingSearch = false
+                true
+            }
+
+            UiState.showVideoStatsForNerds -> {
+                UiState.showVideoStatsForNerds = false
+                true
+            }
+
+            UiState.showVideoFullscreenQueue -> {
+                UiState.showVideoFullscreenQueue = false
+                true
+            }
+
+            UiState.showVideoFullscreenLyrics -> {
+                UiState.showVideoFullscreenLyrics = false
+                true
+            }
+
+            UiState.showVideoFullscreen -> {
+                UiState.showVideoFullscreen = false
+                PlayerState.isExpanded = false
+                true
+            }
+
+            PlayerState.isExpanded -> {
+                PlayerState.isExpanded = false
+                true
+            }
+
+            UiState.showVideoViewer -> {
+                PlayerState.closeVideoViewer()
+                true
+            }
+
+            else -> {
+                false
+            }
+        }
+    }
+
     if (!ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.F5, AwtKeyEvent.VK_F5)) {
         onRefresh()
         return true
@@ -184,9 +240,33 @@ private fun handleShortcut(
             true
         }
 
+        keyCodeMatches(keyCode, Key.C, AwtKeyEvent.VK_C) -> {
+            PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.V, AwtKeyEvent.VK_V) -> {
+            if (UiState.showVideoFullscreen) {
+                UiState.showVideoFullscreen = false
+                PlayerState.isExpanded = false
+            } else if (PlayerState.isExpanded) {
+                PlayerState.isExpanded = false
+                UiState.showVideoFullscreen = true
+                if (!PlayerState.isVideoActive) {
+                    PlayerState.requestVideoMode()
+                }
+            } else {
+                PlayerState.requestVideoMode()
+            }
+            true
+        }
+
         keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
-            if (UiState.isMaximized || UiState.isPlayerFullscreen || PlayerState.isExpanded) {
-                toggleWindowFullscreen()
+            if (UiState.showVideoFullscreen) {
+                UiState.showVideoFullscreen = false
+                PlayerState.isExpanded = false
+            } else if (UiState.showVideoViewer && (PlayerState.isVideoActive || PlayerState.isVideoAvailable)) {
+                UiState.showVideoFullscreen = true
             } else {
                 toggleWindowFullscreen()
             }
@@ -194,12 +274,26 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L) -> {
-            LyricsState.toggleLyricsDrawer()
+            if (UiState.showVideoFullscreen) {
+                UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
+                if (UiState.showVideoFullscreenLyrics) {
+                    UiState.showVideoFullscreenQueue = false
+                }
+            } else {
+                LyricsState.toggleLyricsDrawer()
+            }
             true
         }
 
         keyCodeMatches(keyCode, Key.Q, AwtKeyEvent.VK_Q) -> {
-            UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+            if (UiState.showVideoFullscreen) {
+                UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
+                if (UiState.showVideoFullscreenQueue) {
+                    UiState.showVideoFullscreenLyrics = false
+                }
+            } else {
+                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+            }
             true
         }
 
@@ -221,16 +315,6 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN) -> {
             PlayerState.setVolumeLevel((PlayerState.volume - 0.1f).coerceIn(0f, 1f))
-            true
-        }
-
-        keyCodeMatches(keyCode, Key.J, AwtKeyEvent.VK_J) -> {
-            PlayerState.seekRelative(-10_000)
-            true
-        }
-
-        keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K) -> {
-            PlayerState.seekRelative(10_000)
             true
         }
 
@@ -457,7 +541,8 @@ private fun handleShortcut(
 }
 
 private fun isComposeModalActive(): Boolean =
-    UiState.showSettings ||
+    UiState.showShortcutsDialog ||
+        UiState.showSettings ||
         UiState.showSignIn ||
         UiState.showSwitchChannel ||
         UiState.showIntegrations ||

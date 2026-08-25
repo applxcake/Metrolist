@@ -43,12 +43,8 @@ class YouTubeSubtitleLyricsProvider(
                     ?.get("captionTracks")
                     ?.jsonArray
                     .orEmpty()
-            }.onFailure {
-                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: player captions endpoint failed for $videoId: ${it.message}")
             }.getOrNull()
                 .orEmpty()
-
-        println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: player response has ${captionTracks.size} caption track(s) for $videoId")
 
         val sortedTracks =
             captionTracks.sortedBy { trackElement ->
@@ -61,30 +57,19 @@ class YouTubeSubtitleLyricsProvider(
 
         for (trackElement in sortedTracks) {
             val trackObj = trackElement.jsonObject
-            val lang = trackObj["languageCode"]?.jsonPrimitive?.contentOrNull ?: "unknown"
-            val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
             val baseUrl = trackObj["baseUrl"]?.jsonPrimitive?.contentOrNull ?: continue
             val cues = parseCaptionTrackUrl(baseUrl)
             if (!cues.isNullOrEmpty()) {
-                val label = if (isAsr) "$lang (ASR)" else "$lang (human)"
-                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: parsed caption track '$label' (${cues.size} cues)")
                 tracks.add(cues)
-            } else {
-                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: caption track '$lang' was empty or failed to parse")
             }
         }
 
         val defaultCues =
             runCatching {
                 youtubeLyricsApi.transcript(videoId)
-            }.onFailure {
-                println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: transcript endpoint failed for $videoId: ${it.message}")
             }.getOrNull()
 
         if (!defaultCues.isNullOrEmpty()) {
-            println("[LyricsRetimer] YouTubeSubtitleLyricsProvider: default transcript returned ${defaultCues.size} cues")
             tracks.add(defaultCues)
         }
 

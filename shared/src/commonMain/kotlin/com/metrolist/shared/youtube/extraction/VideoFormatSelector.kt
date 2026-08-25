@@ -4,7 +4,9 @@ import com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.For
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.targetHeight
 
-private const val MAX_VIDEO_HEIGHT = 1080
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+
+private const val MAX_VIDEO_HEIGHT = 2160
 
 fun selectBestVideoFormat(
     formats: List<Format>,
@@ -14,8 +16,20 @@ fun selectBestVideoFormat(
 ): Format? {
     val validFormats = if (requireUrl) formats.filter { !it.url.isNullOrBlank() } else formats
     if (validFormats.isEmpty()) return null
-    val requestedHeight = quality?.let { if (it == MusicVideoQuality.SMART) 360 else it.targetHeight }
-    val effectiveMaxHeight = (requestedHeight ?: maxHeight)
+
+    val requestedHeight =
+        when (quality) {
+            null, MusicVideoQuality.AUTO -> {
+                val networkState = PlaybackNetworkStateStore.current
+                if (networkState.scope.contains("cell", ignoreCase = true) || !networkState.connected) {
+                    720
+                } else {
+                    maxHeight
+                }
+            }
+            else -> quality.targetHeight
+        }
+    val effectiveMaxHeight = requestedHeight ?: maxHeight
 
     val videoFormats =
         validFormats.filter { format ->
@@ -35,7 +49,7 @@ fun selectFallbackVideoQuality(currentHeight: Int): MusicVideoQuality =
         .filter { (_, height) -> height < currentHeight }
         .maxByOrNull { (_, height) -> height }
         ?.first
-        ?: MusicVideoQuality.P144
+        ?: MusicVideoQuality.P480
 
 internal fun videoFormatScore(format: Format): Long {
     val height = format.height ?: 0

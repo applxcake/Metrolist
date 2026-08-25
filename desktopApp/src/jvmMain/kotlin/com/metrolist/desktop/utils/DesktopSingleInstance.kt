@@ -69,7 +69,17 @@ internal class SingleInstanceLock(
 
     private fun startRestoreWatcher(onRestoreRequest: () -> Unit) {
         val watcher = FileSystems.getDefault().newWatchService()
-        directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
+        val highSensitivity =
+            runCatching {
+                val clazz = Class.forName("com.sun.nio.file.SensitivityWatchEventModifier")
+                val field = clazz.getField("HIGH")
+                field.get(null) as? java.nio.file.WatchEvent.Modifier
+            }.getOrNull()
+        if (highSensitivity != null) {
+            directory.register(watcher, arrayOf(ENTRY_CREATE, ENTRY_MODIFY), highSensitivity)
+        } else {
+            directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
+        }
         watchService = watcher
         watcherThread =
             thread(name = "MetrolistSingleInstance", isDaemon = true) {

@@ -112,6 +112,7 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.MiniPlayerType
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
@@ -1364,6 +1365,14 @@ fun rememberMetrolistSettingsRegistry(
             SettingsChoice("AUTO", stringResource(Res.string.audio_quality_auto)),
             SettingsChoice("HIGH", stringResource(Res.string.audio_quality_high)),
         )
+    val musicVideoQualityChoices =
+        listOf(
+            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.audio_quality_auto)),
+            SettingsChoice(MusicVideoQuality.P2160.name, "4K (2160p)"),
+            SettingsChoice(MusicVideoQuality.P1080.name, "1080p"),
+            SettingsChoice(MusicVideoQuality.P720.name, "720p"),
+            SettingsChoice(MusicVideoQuality.P480.name, "480p"),
+        )
     builder.page(
         id = SettingsPageId.PLAYER,
         title = stringResource(Res.string.player_settings_title),
@@ -1379,6 +1388,18 @@ fun rememberMetrolistSettingsRegistry(
                 choices = audioQualityChoices,
                 selectedChoiceId = settings.audioQuality,
             ) { settings.audioQuality = it }
+            choice(
+                id = "musicVideoQuality",
+                title = stringResource(Res.string.music_video_quality),
+                description = stringResource(Res.string.music_video_quality_desc),
+                valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
+                choices = musicVideoQualityChoices,
+                selectedChoiceId = settings.musicVideoQuality.name,
+            ) { choiceId ->
+                runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
+                    settings.musicVideoQuality = it
+                }
+            }
             switch("audioNormalization", stringResource(Res.string.audio_normalization), checked = settings.audioNormalization) {
                 settings.audioNormalization = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)

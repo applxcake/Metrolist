@@ -167,6 +167,7 @@ actual class VideoPlayer actual constructor(
 
     private val frameRenderTimestamps = ArrayDeque<Long>(120)
     private val renderDurations = ArrayDeque<Long>(60)
+    private var lastResyncMs = 0L
 
     private fun generateCpn(): String {
         val allowedChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -264,6 +265,9 @@ actual class VideoPlayer actual constructor(
         headers: Map<String, String>,
         positionProvider: () -> Long,
     ): Boolean {
+        if (url.startsWith("sabr-video://", ignoreCase = true)) {
+            return false
+        }
         currentUrl = url
         currentVideoId = Regex("[?&]v=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1) ?: ""
         streamSourceDescription = if (url.startsWith("http", ignoreCase = true)) "HTTP Range (Direct Chunked)" else "Local File Stream"
@@ -281,7 +285,7 @@ actual class VideoPlayer actual constructor(
                     url = url,
                     requestHeaders = headers,
                     mediaSize = clen ?: 0L,
-                    chunkSize = 8 * 1024 * 1024,
+                    chunkSize = 4 * 1024 * 1024,
                     prefetchAhead = true,
                 )
             } else {
@@ -390,11 +394,11 @@ actual class VideoPlayer actual constructor(
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight
             val scale = if (nativeHeight > MAX_DECODE_HEIGHT) MAX_DECODE_HEIGHT.toFloat() / nativeHeight else 1f
-            var calcW = (nativeWidth * scale).roundToInt().coerceAtLeast(4)
-            var calcH = (nativeHeight * scale).roundToInt().coerceAtLeast(4)
-            // Ensure width and height are divisible by 4 for SIMD accelerated swscale (NEON / AVX2)
-            calcW = (calcW / 4) * 4
-            calcH = (calcH / 4) * 4
+            var calcW = (nativeWidth * scale).roundToInt().coerceAtLeast(2)
+            var calcH = (nativeHeight * scale).roundToInt().coerceAtLeast(2)
+            // Ensure even dimensions for YUV 4:2:0 subsampling
+            calcW = (calcW / 2) * 2
+            calcH = (calcH / 2) * 2
             targetWidth = calcW
             targetHeight = calcH
             g.imageWidth = targetWidth
@@ -445,7 +449,6 @@ actual class VideoPlayer actual constructor(
         decodeThread =
             Thread {
                 var initialVideoFrameRendered = false
-                var lastResyncSeekTimeMs = 0L
                 try {
                     val startMs = currentPositionProvider()
                     println("[VideoPlayer] decodeThread started: isPaused=$isPaused startMs=${startMs}ms")
@@ -453,9 +456,10 @@ actual class VideoPlayer actual constructor(
                         playbackSource?.updatePlaybackPosition(startMs)
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
-                                println("[VideoPlayer] Performing initial seek to ${startMs - INITIAL_SEEK_LEAD_MS}ms")
-                                g.setTimestamp((startMs - INITIAL_SEEK_LEAD_MS) * 1000, false)
-                                val landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: startMs
+                                val target = (startMs - INITIAL_SEEK_LEAD_MS).coerceAtLeast(0L)
+                                println("[VideoPlayer] Performing initial seek to ${target}ms")
+                                g.setTimestamp(target * 1000, false)
+                                val landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: target
                                 println("[VideoPlayer] Initial seek landed at ${landedMs}ms")
                                 onSeekLanded?.invoke(landedMs)
                             } catch (e: Exception) {
@@ -487,21 +491,20 @@ actual class VideoPlayer actual constructor(
                             audioRenderer?.resetPosition(landedMs)
                             discardAudioUntilMs = landedMs
                             resetMasterClock(landedMs)
-                            lastResyncSeekTimeMs = System.currentTimeMillis()
                             initialVideoFrameRendered = false
                         }
                         if (isPaused && initialVideoFrameRendered) {
                             if (audioRenderer == null) {
                                 val currentPos = currentPositionProvider()
                                 val now = System.nanoTime()
-                                if (anchorNanos > 0L && currentPos > anchorAudioMs + 100L) {
+                                if (anchorNanos > 0L && currentPos > anchorAudioMs + 30L) {
                                     isPaused = false
                                     anchorAudioMs = currentPos
                                     anchorNanos = now
                                     continue
                                 }
                             }
-                            Thread.sleep(50)
+                            Thread.sleep(20)
                             continue
                         }
                         var frame = g.grabFrame(audioRenderer != null, true, false, false, false)
@@ -519,9 +522,6 @@ actual class VideoPlayer actual constructor(
                                         (source as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
                                             ?.streamFailure
                                     if (streamFailure != null) break
-                                    val mediaSize = source?.mediaSize ?: 0L
-                                    val pos = source?.mediaPosition ?: 0L
-                                    if (mediaSize > 0L && pos >= mediaSize) break
                                     try {
                                         Thread.sleep(25)
                                     } catch (_: InterruptedException) {
@@ -550,17 +550,26 @@ actual class VideoPlayer actual constructor(
                             }
 
                             frame.image != null || frame.type == Frame.Type.VIDEO -> {
+                                val framePtsMs = frame.timestamp / 1000
+                                if (!initialVideoFrameRendered) {
+                                    val clock = audioClock()
+                                    if (clock > 300L && framePtsMs < (clock - 80L)) {
+                                        // Skip pre-roll catchup frames without recording as playback drops
+                                        continue
+                                    }
+                                }
                                 decodedFramesCount++
                                 val force = isPaused || !initialVideoFrameRendered
-                                val framePtsMs = frame.timestamp / 1000
-                                val currentAudioClock = audioClock()
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
                                     if (!initialVideoFrameRendered) {
-                                        println("[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms")
+                                        println("[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms (AudioClock=${audioClock()}ms)")
                                         if (!isPaused) {
                                             audioRenderer?.resume()
                                         }
+                                        droppedFramesCount = 0L
+                                        decodedFramesCount = 1L
+                                        renderedFramesCount = 1L
                                         onRenderedFirstFrame()
                                     }
                                     initialVideoFrameRendered = true
@@ -627,15 +636,23 @@ actual class VideoPlayer actual constructor(
         isRunning = false
         isPaused = false
         resetMasterClock(0L)
-        val activeDecodeThread = decodeThread?.also { it.interrupt() }
-        decodeThread = null
-        val activeRenderer = audioRenderer
-        audioRenderer = null
-        val activeGrabber = grabber
-        grabber = null
         val activeSource = seekableSource
         seekableSource = null
+        val activeGrabber = grabber
+        grabber = null
+        val activeRenderer = audioRenderer
+        audioRenderer = null
+        val activeDecodeThread = decodeThread?.also { it.interrupt() }
+        decodeThread = null
         pendingSeekMs = null
+        // Unblock any in-flight reads immediately
+        runCatching { activeSource?.close() }
+        runCatching { activeGrabber?.release() }
+        runCatching { activeRenderer?.close() }
+
+        for (holder in frameHolders) {
+            holder.reset()
+        }
         audioPcmBuffer = null
         audioByteBuffer = null
         audioShortBuffer = null
@@ -643,26 +660,9 @@ actual class VideoPlayer actual constructor(
         cachedH = 0
 
         try {
-            activeDecodeThread?.join(300)
+            activeDecodeThread?.join(200)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-        }
-
-        if (activeDecodeThread?.isAlive == true) {
-            Thread {
-                runCatching { activeDecodeThread.join() }
-                runCatching { activeRenderer?.close() }
-                runCatching { activeGrabber?.release() }
-                runCatching { activeSource?.close() }
-            }.apply {
-                name = "VideoCleanup-Thread"
-                isDaemon = true
-                start()
-            }
-        } else {
-            runCatching { activeRenderer?.close() }
-            runCatching { activeGrabber?.release() }
-            runCatching { activeSource?.close() }
         }
     }
 
@@ -725,12 +725,12 @@ actual class VideoPlayer actual constructor(
         val clock = audioClock()
         if (!forceRender) {
             val diff = clock - frameMs
-            if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
+            if (diff > 200L && !isInitialFrame) {
                 droppedFramesCount++
-                if (droppedFramesCount <= 10L || droppedFramesCount % 30L == 0L) {
+                if (droppedFramesCount <= 10L || droppedFramesCount % 60L == 0L) {
                     println(
                         "[VideoPlayer] [DROP] Frame #$decodedFramesCount PTS=${frameMs}ms" +
-                            " AudioClock=${clock}ms Diff=${diff}ms > ${DROP_THRESHOLD_MS}ms",
+                            " AudioClock=${clock}ms Diff=${diff}ms > 200ms",
                     )
                 }
                 return false
@@ -767,8 +767,8 @@ actual class VideoPlayer actual constructor(
             g.processPlanarImageToAddresses(
                 yAddress = holder.yAddr,
                 yStride = holder.yStride,
-                uAddress = holder.uvAddr,
-                uStride = holder.uvStride,
+                uAddress = holder.uAddr,
+                uStride = holder.uStride,
                 vAddress = holder.vAddr,
                 vStride = holder.vStride,
             )
@@ -785,23 +785,7 @@ actual class VideoPlayer actual constructor(
             val colorRange = if (planarInfo.colorRange == AVCOL_RANGE_JPEG) VideoColorRange.FULL else VideoColorRange.LIMITED
 
             when (planarInfo.pixelFormat) {
-                AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {
-                    holder.planeY.notifyPixelsChanged()
-                    holder.planeUV.notifyPixelsChanged()
-                    videoFrame =
-                        VideoFrame(
-                            width = currentTargetW,
-                            height = currentTargetH,
-                            format = VideoPixelFormat.NV12,
-                            colorSpace = colorSpace,
-                            colorRange = colorRange,
-                            planeY = holder.planeY,
-                            planeUV = holder.planeUV,
-                            timestampMs = frameMs,
-                        )
-                }
-
-                AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P -> {
+                AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {
                     holder.planeY.notifyPixelsChanged()
                     holder.planeU.notifyPixelsChanged()
                     holder.planeV.notifyPixelsChanged()
@@ -926,11 +910,12 @@ actual class VideoPlayer actual constructor(
         val startWaitNanos = System.nanoTime()
         while (isRunning && !isPaused) {
             if (pendingSeekMs != null) return false
+            val now = System.nanoTime()
             val clock = audioClock()
             val remainingMs = frameMs - clock
             if (remainingMs <= 0) return true
             if (remainingMs > 500L) {
-                val waitedMs = (System.nanoTime() - startWaitNanos) / 1_000_000L
+                val waitedMs = (now - startWaitNanos) / 1_000_000L
                 if (waitedMs > MAX_WAIT_MS) {
                     resetMasterClock(frameMs)
                     return true
@@ -938,10 +923,20 @@ actual class VideoPlayer actual constructor(
                 LockSupport.parkNanos(10_000_000L)
                 continue
             }
-            if (remainingMs > 1L) {
-                LockSupport.parkNanos((remainingMs - 1L) * 1_000_000L)
+
+            val targetNanos = anchorNanos + (frameMs - anchorAudioMs) * 1_000_000L
+            val nanosLeft = targetNanos - System.nanoTime()
+            if (nanosLeft <= 0L) return true
+
+            if (nanosLeft > 2_000_000L) {
+                // Coarse park leaving 1.5ms buffer for fine spin-wait
+                LockSupport.parkNanos(nanosLeft - 1_500_000L)
             } else {
-                LockSupport.parkNanos((remainingMs * 1_000_000L).coerceAtLeast(100_000L))
+                // High-precision spin wait eliminates macOS timer oversleeping jitter
+                while (isRunning && !isPaused && System.nanoTime() < targetNanos) {
+                    Thread.onSpinWait()
+                }
+                return true
             }
         }
         return isRunning
@@ -989,12 +984,6 @@ actual class VideoPlayer actual constructor(
                 vAddr = planeV.peekPixels()?.addr ?: 0L
                 vStride = planeV.rowBytes
             }
-            // Skia R8G8 (RG_88) or fallback for interleaved UV
-            if (planeUV.width != uvW || planeUV.height != uvH) {
-                planeUV.allocPixels(ImageInfo(uvW, uvH, ColorType.R8G8_UNORM, ColorAlphaType.PREMUL, ColorSpace.sRGB))
-                uvAddr = planeUV.peekPixels()?.addr ?: 0L
-                uvStride = planeUV.rowBytes
-            }
             // Direct rasterized BGRA bitmap fallback
             if (bgraBitmap.width != width || bgraBitmap.height != height) {
                 bgraBitmap.allocPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB))
@@ -1023,7 +1012,7 @@ actual class VideoPlayer actual constructor(
     }
 
     private var bufferIndex = 0
-    private val frameHolders = Array(2) { PlanarBitmapHolder() }
+    private val frameHolders = Array(4) { PlanarBitmapHolder() }
     private var cachedW = 0
     private var cachedH = 0
 
@@ -1042,12 +1031,12 @@ actual class VideoPlayer actual constructor(
 
     private companion object {
         val OPTIMAL_VIDEO_THREADS = minOf(8, maxOf(4, Runtime.getRuntime().availableProcessors())).toString()
-        const val MAX_DECODE_HEIGHT = 1080
-        const val DROP_THRESHOLD_MS = 150L
-        const val RESYNC_DRIFT_THRESHOLD_MS = 4_000L
-        const val RESYNC_COOLDOWN_MS = 3_000L
-        const val MAX_WAIT_MS = 3_000L
-        const val INITIAL_SEEK_MIN_MS = 1_500L
+        const val MAX_DECODE_HEIGHT = 2160
+        const val DROP_THRESHOLD_MS = 1500L
+        const val RESYNC_DRIFT_THRESHOLD_MS = 2500L
+        const val RESYNC_COOLDOWN_MS = 3000L
+        const val MAX_WAIT_MS = 15_000L
+        const val INITIAL_SEEK_MIN_MS = 3500L
         const val INITIAL_SEEK_LEAD_MS = 300L
     }
 }

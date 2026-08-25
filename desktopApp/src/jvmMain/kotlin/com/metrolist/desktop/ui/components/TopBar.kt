@@ -265,7 +265,6 @@ fun WindowScope.CustomTitleBar(
                     onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
                     onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
                 )
-                Spacer(Modifier.width(140.dp))
             }
         }
     }
@@ -674,7 +673,6 @@ fun WindowScope.TopBarWithPlayer(
                     onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
                     onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
                 )
-                Spacer(Modifier.width(140.dp))
             }
         }
     }

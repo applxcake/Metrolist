@@ -50,6 +50,8 @@ object UiState {
     var showLyricsDrawer by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
+    var showVideoFullscreenQueue by mutableStateOf(false)
+    var showVideoFullscreenLyrics by mutableStateOf(false)
     var showVideoStatsForNerds by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showLyricsSettings by mutableStateOf(false)
@@ -58,6 +60,7 @@ object UiState {
     var showAboutSettings by mutableStateOf(false)
     var showListenTogetherSettings by mutableStateOf(false)
     var showLogViewer by mutableStateOf(false)
+    var showShortcutsDialog by mutableStateOf(false)
 
     var showIntegrationsSettings by mutableStateOf(false)
     var showLastFmSettings by mutableStateOf(false)

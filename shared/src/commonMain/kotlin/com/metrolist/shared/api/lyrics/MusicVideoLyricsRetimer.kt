@@ -29,7 +29,6 @@ object MusicVideoLyricsRetimer {
         positionMap: CounterpartPositionMap,
     ): MlxDocument {
         if (positionMap.segments.isEmpty()) {
-            println("[LyricsRetimer] CounterpartPositionMap has 0 segments, returning original lyrics")
             return lyrics
         }
         val retimedLines =
@@ -46,10 +45,6 @@ object MusicVideoLyricsRetimer {
                     romanizedWords = newRomanWords,
                 )
             }
-        val shift = (retimedLines.firstOrNull()?.time ?: 0L) - (lyrics.lines.firstOrNull()?.time ?: 0L)
-        println(
-            "[LyricsRetimer] Retimed ${retimedLines.size} lines via CounterpartPositionMap (${positionMap.segments.size} segments, first line shift: ${shift}ms)",
-        )
         return lyrics.copy(lines = retimedLines)
     }
 
@@ -58,7 +53,6 @@ object MusicVideoLyricsRetimer {
         cues: List<YouTubeTranscriptCue>,
     ): RetimedLyricsResult? {
         if (cues.isEmpty()) {
-            println("[LyricsRetimer] retimeLyrics: cues is empty")
             return null
         }
 
@@ -66,35 +60,21 @@ object MusicVideoLyricsRetimer {
         val subtitleTokens = tokenizeSubtitles(cues)
 
         if (lyricTokens.isEmpty() || subtitleTokens.isEmpty()) {
-            println("[LyricsRetimer] retimeLyrics: lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}")
             return null
         }
 
         val matches = align(lyricTokens, subtitleTokens)
         if (matches.isEmpty()) {
-            println(
-                "[LyricsRetimer] retimeLyrics: align returned 0 matches for lyricTokens=${lyricTokens.size}, subtitleTokens=${subtitleTokens.size}",
-            )
             return null
         }
 
         val blocks = detectBlocks(matches)
         if (blocks.isEmpty()) {
-            println("[LyricsRetimer] retimeLyrics: detectBlocks produced 0 valid blocks")
             return null
         }
 
         val score = matches.size.toFloat() / lyricTokens.size.coerceAtLeast(1).toFloat()
         val retimed = applyOffsets(lyrics, blocks)
-
-        println(
-            "[LyricsRetimer] retimeLyrics: matched ${matches.size}/${lyricTokens.size} words (${(score * 100).toInt()}%), detected ${blocks.size} offset block(s)",
-        )
-        for ((idx, block) in blocks.withIndex()) {
-            println(
-                "[LyricsRetimer]   Block #$idx: audio ${block.audioStartMs}ms..${block.audioEndMs}ms -> offset ${block.offsetMs}ms (${block.matchCount} matches)",
-            )
-        }
 
         return RetimedLyricsResult(
             document = retimed,

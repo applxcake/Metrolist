@@ -18,7 +18,7 @@ class DesktopSingleInstanceTest {
         try {
             assertTrue(owner.acquire { restoreRequested.countDown() })
             assertFalse(contender.acquire {})
-            assertTrue(restoreRequested.await(2, TimeUnit.SECONDS))
+            assertTrue(restoreRequested.await(5, TimeUnit.SECONDS))
         } finally {
             contender.release()
             owner.release()

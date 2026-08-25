@@ -29,9 +29,9 @@ uniform int colorSpace;
 uniform int colorRange;
 
 half4 main(vec2 coord) {
-    float y = yTex.eval(coord).r;
-    float u = uTex.eval(coord * 0.5).r;
-    float v = vTex.eval(coord * 0.5).r;
+    float y = max(yTex.eval(coord).r, yTex.eval(coord).a);
+    float u = max(uTex.eval(coord * 0.5).r, uTex.eval(coord * 0.5).a);
+    float v = max(vTex.eval(coord * 0.5).r, vTex.eval(coord * 0.5).a);
 
     if (colorRange == 0) {
         y = (y - 0.062745098) * 1.164383562;
@@ -109,6 +109,9 @@ private val nv12Effect by lazy {
     RuntimeEffect.makeForShader(NV12_SKSL)
 }
 
+private val filterClamp = FilterTileMode.CLAMP
+private val linearSampling = SamplingMode.LINEAR
+
 /**
  * Renders video frames directly to native Skia Canvas in the GPU draw phase via [drawBehind],
  * using GPU SkSL fragment shaders for zero-copy planar YUV/NV12 color conversion and scaling.
@@ -119,6 +122,8 @@ fun VideoRenderer(
     contentScale: ContentScale = ContentScale.Fit,
     frameProvider: () -> VideoFrame? = { PlayerState.videoFrame },
 ) {
+    val renderPaint = androidx.compose.runtime.remember { Paint() }
+
     Spacer(
         modifier =
             modifier.drawBehind {
@@ -156,8 +161,6 @@ fun VideoRenderer(
                                 val puv = frame.planeUV ?: return@drawIntoCanvas
                                 Image.makeFromBitmap(py).use { yImg ->
                                     Image.makeFromBitmap(puv).use { uvImg ->
-                                        val filterClamp = FilterTileMode.CLAMP
-                                        val linearSampling = SamplingMode.LINEAR
                                         yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
                                             uvImg.makeShader(filterClamp, filterClamp, linearSampling).use { uvShader ->
                                                 val builder = RuntimeShaderBuilder(nv12Effect)
@@ -166,16 +169,14 @@ fun VideoRenderer(
                                                 builder.uniform("colorSpace", csUniform)
                                                 builder.uniform("colorRange", crUniform)
                                                 builder.makeShader().use { shader ->
-                                                    Paint().use { paint ->
-                                                        paint.shader = shader
-                                                        val count = skia.save()
-                                                        try {
-                                                            skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                            skia.scale(scale, scale)
-                                                            skia.drawRect(Rect.makeWH(srcW, srcH), paint)
-                                                        } finally {
-                                                            skia.restoreToCount(count)
-                                                        }
+                                                    renderPaint.shader = shader
+                                                    val count = skia.save()
+                                                    try {
+                                                        skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                        skia.scale(scale, scale)
+                                                        skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
+                                                    } finally {
+                                                        skia.restoreToCount(count)
                                                     }
                                                 }
                                             }
@@ -191,8 +192,6 @@ fun VideoRenderer(
                                 Image.makeFromBitmap(py).use { yImg ->
                                     Image.makeFromBitmap(pu).use { uImg ->
                                         Image.makeFromBitmap(pv).use { vImg ->
-                                            val filterClamp = FilterTileMode.CLAMP
-                                            val linearSampling = SamplingMode.LINEAR
                                             yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
                                                 uImg.makeShader(filterClamp, filterClamp, linearSampling).use { uShader ->
                                                     vImg.makeShader(filterClamp, filterClamp, linearSampling).use { vShader ->
@@ -203,16 +202,14 @@ fun VideoRenderer(
                                                         builder.uniform("colorSpace", csUniform)
                                                         builder.uniform("colorRange", crUniform)
                                                         builder.makeShader().use { shader ->
-                                                            Paint().use { paint ->
-                                                                paint.shader = shader
-                                                                val count = skia.save()
-                                                                try {
-                                                                    skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                                    skia.scale(scale, scale)
-                                                                    skia.drawRect(Rect.makeWH(srcW, srcH), paint)
-                                                                } finally {
-                                                                    skia.restoreToCount(count)
-                                                                }
+                                                            renderPaint.shader = shader
+                                                            val count = skia.save()
+                                                            try {
+                                                                skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                                skia.scale(scale, scale)
+                                                                skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
+                                                            } finally {
+                                                                skia.restoreToCount(count)
                                                             }
                                                         }
                                                     }

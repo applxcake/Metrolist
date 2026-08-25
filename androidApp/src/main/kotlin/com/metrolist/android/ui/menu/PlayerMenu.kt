@@ -698,7 +698,7 @@ private fun VideoResolutionPage(
 private fun MusicVideoQuality.displayName(): String =
     when (this) {
         MusicVideoQuality.AUTO -> stringResource(R.string.audio_quality_auto)
-        MusicVideoQuality.SMART -> stringResource(R.string.music_video_quality_smart)
+        MusicVideoQuality.P2160 -> "4K (2160p)"
         else -> stringResource(R.string.music_video_quality_resolution, name.drop(1))
     }
 

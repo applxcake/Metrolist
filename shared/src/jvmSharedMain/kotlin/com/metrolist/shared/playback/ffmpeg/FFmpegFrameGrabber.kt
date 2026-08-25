@@ -324,6 +324,17 @@ class FFmpegFrameGrabber : FrameGrabber {
         img_convert_ctx?.let { sws_freeContext(it) }
         img_convert_ctx = null
 
+        planar_nv12_ctx?.let { sws_freeContext(it) }
+        planar_nv12_ctx = null
+        planar_src_data?.releaseReference()
+        planar_src_data = null
+        planar_src_linesize?.releaseReference()
+        planar_src_linesize = null
+        planar_dst_data?.releaseReference()
+        planar_dst_data = null
+        planar_dst_linesize?.releaseReference()
+        planar_dst_linesize = null
+
         samples_ptr_out?.let {
             for (ptr in it) {
                 av_free(ptr?.position(0L))
@@ -1074,17 +1085,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                             av_frame_unref(hardware_picture)
                         }
                         val hwPic = hardware_picture ?: return
-                        val srcW = if (pic.width() > 0) pic.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
-                        val srcH = if (pic.height() > 0) pic.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
-                        hwPic.width(srcW)
-                        hwPic.height(srcH)
-                        hwPic.format(AV_PIX_FMT_NONE)
-
                         val ret = av_hwframe_transfer_data(hwPic, pic, 0)
                         if (ret < 0) return
                         av_frame_copy_props(hwPic, pic)
-                        if (hwPic.width() <= 0 && srcW > 0) hwPic.width(srcW)
-                        if (hwPic.height() <= 0 && srcH > 0) hwPic.height(srcH)
                         hwPic
                     } else {
                         pic
@@ -1185,17 +1188,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                     av_frame_unref(hardware_picture)
                 }
                 val hwPic = hardware_picture ?: return false
-                val srcW = if (pic.width() > 0) pic.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
-                val srcH = if (pic.height() > 0) pic.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
-                hwPic.width(srcW)
-                hwPic.height(srcH)
-                hwPic.format(AV_PIX_FMT_NONE)
-
                 val ret = av_hwframe_transfer_data(hwPic, pic, 0)
                 if (ret < 0) return false
                 av_frame_copy_props(hwPic, pic)
-                if (hwPic.width() <= 0 && srcW > 0) hwPic.width(srcW)
-                if (hwPic.height() <= 0 && srcH > 0) hwPic.height(srcH)
                 hwPic
             } else {
                 pic
@@ -1265,9 +1260,20 @@ class FFmpegFrameGrabber : FrameGrabber {
         val colorSpace: Int,
     )
 
+    private var planar_nv12_ctx: SwsContext? = null
+    private var planar_nv12_src_w = 0
+    private var planar_nv12_src_h = 0
+    private var planar_dst_ptr_y: CustomAddressPointer? = null
+    private var planar_dst_ptr_u: CustomAddressPointer? = null
+    private var planar_dst_ptr_v: CustomAddressPointer? = null
+    private var planar_src_data: PointerPointer<BytePointer>? = null
+    private var planar_src_linesize: IntPointer? = null
+    private var planar_dst_data: PointerPointer<BytePointer>? = null
+    private var planar_dst_linesize: IntPointer? = null
+
     /**
-     * Extracts the raw planar channels (Y, U, V or Y, UV for NV12) directly into pre-allocated native memory
-     * addresses with zero CPU color-conversion and zero `swscale` invocation.
+     * Extracts the raw planar channels (Y, U, V) directly into pre-allocated native memory
+     * addresses with zero CPU color-conversion and fast SIMD memory operations.
      */
     fun processPlanarImageToAddresses(
         yAddress: Long,
@@ -1293,17 +1299,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                     av_frame_unref(hardware_picture)
                 }
                 val hwPic = hardware_picture ?: return null
-                val srcW = if (pic.width() > 0) pic.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
-                val srcH = if (pic.height() > 0) pic.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
-                hwPic.width(srcW)
-                hwPic.height(srcH)
-                hwPic.format(AV_PIX_FMT_NONE)
-
                 val ret = av_hwframe_transfer_data(hwPic, pic, 0)
                 if (ret < 0) return null
                 av_frame_copy_props(hwPic, pic)
-                if (hwPic.width() <= 0 && srcW > 0) hwPic.width(srcW)
-                if (hwPic.height() <= 0 && srcH > 0) hwPic.height(srcH)
                 hwPic
             } else {
                 pic
@@ -1325,34 +1323,95 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         when (srcFmt) {
             AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {
-                if (srcData1 == null || srcData1.isNull || uAddress == 0L || uStride <= 0) return null
-                copyPlane(srcData0.address(), srcLinesize0, yAddress, yStride, srcW, srcH)
-                val uvHeight = (srcH + 1) / 2
-                val uvWidthBytes = srcW
-                copyPlane(srcData1.address(), srcLinesize1, uAddress, uStride, uvWidthBytes, uvHeight)
+                if (srcData1 == null || srcData1.isNull || uAddress == 0L || uStride <= 0 || vAddress == 0L || vStride <= 0) return null
+                val chromaH = (srcH + 1) / 2
+
+                if (planar_nv12_ctx == null || planar_nv12_src_w != srcW || planar_nv12_src_h != srcH) {
+                    planar_nv12_ctx?.let { sws_freeContext(it) }
+                    planar_nv12_src_w = srcW
+                    planar_nv12_src_h = srcH
+                    planar_nv12_ctx =
+                        sws_getContext(
+                            srcW,
+                            srcH,
+                            srcFmt,
+                            srcW,
+                            srcH,
+                            AV_PIX_FMT_YUV420P,
+                            SWS_POINT,
+                            null as SwsFilter?,
+                            null as SwsFilter?,
+                            null as DoublePointer?,
+                        )
+                }
+                val sws = planar_nv12_ctx ?: return null
+
+                if (planar_dst_ptr_y == null) planar_dst_ptr_y = CustomAddressPointer()
+                if (planar_dst_ptr_u == null) planar_dst_ptr_u = CustomAddressPointer()
+                if (planar_dst_ptr_v == null) planar_dst_ptr_v = CustomAddressPointer()
+                planar_dst_ptr_y!!.setDirectAddress(yAddress, (yStride * srcH).toLong())
+                planar_dst_ptr_u!!.setDirectAddress(uAddress, (uStride * chromaH).toLong())
+                planar_dst_ptr_v!!.setDirectAddress(vAddress, (vStride * chromaH).toLong())
+
+                if (planar_src_data == null) planar_src_data = PointerPointer<BytePointer>(4).retainReference()
+                if (planar_src_linesize == null) planar_src_linesize = IntPointer(4).retainReference()
+                if (planar_dst_data == null) planar_dst_data = PointerPointer<BytePointer>(4).retainReference()
+                if (planar_dst_linesize == null) planar_dst_linesize = IntPointer(4).retainReference()
+
+                planar_src_data!!.put(0L, srcData0)
+                planar_src_data!!.put(1L, srcData1)
+                planar_src_data!!.put(2L, null as BytePointer?)
+                planar_src_data!!.put(3L, null as BytePointer?)
+
+                planar_src_linesize!!.put(0L, srcLinesize0)
+                planar_src_linesize!!.put(1L, srcLinesize1)
+                planar_src_linesize!!.put(2L, 0)
+                planar_src_linesize!!.put(3L, 0)
+
+                planar_dst_data!!.put(0L, planar_dst_ptr_y)
+                planar_dst_data!!.put(1L, planar_dst_ptr_u)
+                planar_dst_data!!.put(2L, planar_dst_ptr_v)
+                planar_dst_data!!.put(3L, null as BytePointer?)
+
+                planar_dst_linesize!!.put(0L, yStride)
+                planar_dst_linesize!!.put(1L, uStride)
+                planar_dst_linesize!!.put(2L, vStride)
+                planar_dst_linesize!!.put(3L, 0)
+
+                val ret =
+                    sws_scale(
+                        sws,
+                        planar_src_data,
+                        planar_src_linesize,
+                        0,
+                        srcH,
+                        planar_dst_data,
+                        planar_dst_linesize,
+                    )
+                if (ret <= 0) return null
             }
 
             AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P -> {
                 if (srcData1 == null || srcData1.isNull || uAddress == 0L || uStride <= 0) return null
-                copyPlane(srcData0.address(), srcLinesize0, yAddress, yStride, srcW, srcH)
+                val copyW = minOf(srcW, yStride, srcLinesize0)
+                copyPlane(srcData0.address(), srcLinesize0, yAddress, yStride, copyW, srcH)
                 val chromaW = (srcW + 1) / 2
                 val chromaH = (srcH + 1) / 2
-                copyPlane(srcData1.address(), srcLinesize1, uAddress, uStride, chromaW, chromaH)
+                val chromaCopyW = minOf(chromaW, uStride, srcLinesize1)
+                copyPlane(srcData1.address(), srcLinesize1, uAddress, uStride, chromaCopyW, chromaH)
                 if (srcData2 != null && !srcData2.isNull && vAddress != 0L && vStride > 0) {
-                    copyPlane(srcData2.address(), srcLinesize2, vAddress, vStride, chromaW, chromaH)
+                    val chromaCopyW2 = minOf(chromaW, vStride, srcLinesize2)
+                    copyPlane(srcData2.address(), srcLinesize2, vAddress, vStride, chromaCopyW2, chromaH)
                 }
             }
 
-            else -> {
-                // If the format is not standard planar YUV or NV12, return null so caller falls back to BGRA rasterizer
-                return null
-            }
+            else -> return null
         }
 
         return PlanarFrameInfo(
             width = srcW,
             height = srcH,
-            pixelFormat = srcFmt,
+            pixelFormat = AV_PIX_FMT_YUV420P,
             colorRange = sourceFrame.color_range(),
             colorSpace = sourceFrame.colorspace(),
         )
@@ -1370,23 +1429,13 @@ class FFmpegFrameGrabber : FrameGrabber {
         heightLines: Int,
     ) {
         if (srcAddr == 0L || dstAddr == 0L || widthBytes <= 0 || heightLines <= 0) return
-        if (srcStride == dstStride && srcStride == widthBytes) {
-            val totalBytes = widthBytes.toLong() * heightLines
-            copySrcPtr.setDirectAddress(srcAddr, totalBytes)
-            copyDstPtr.setDirectAddress(dstAddr, totalBytes)
-            BytePointer.memcpy(copyDstPtr, copySrcPtr, totalBytes)
-        } else {
-            val minWidth = minOf(widthBytes, minOf(srcStride, dstStride)).toLong()
-            var curSrc = srcAddr
-            var curDst = dstAddr
-            for (y in 0 until heightLines) {
-                copySrcPtr.setDirectAddress(curSrc, minWidth)
-                copyDstPtr.setDirectAddress(curDst, minWidth)
-                BytePointer.memcpy(copyDstPtr, copySrcPtr, minWidth)
-                curSrc += srcStride
-                curDst += dstStride
-            }
-        }
+        val copyW = minOf(widthBytes, dstStride, srcStride)
+        val copyH = heightLines
+        val totalSrc = srcStride.toLong() * heightLines
+        val totalDst = dstStride.toLong() * heightLines
+        copySrcPtr.setDirectAddress(srcAddr, totalSrc)
+        copyDstPtr.setDirectAddress(dstAddr, totalDst)
+        av_image_copy_plane(copyDstPtr, dstStride, copySrcPtr, srcStride, copyW, copyH)
     }
 
     private fun processSamples() {

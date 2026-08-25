@@ -189,13 +189,13 @@ class InnerTubeExtractorTest {
 
             assertNotNull(stream)
             assertEquals("https://example.test/audio", stream.audioUrl)
-            assertEquals("https://example.test/video-1080p", stream.videoUrl)
-            assertEquals(1080, stream.videoHeight)
-            assertEquals(1920, stream.videoWidth)
+            assertEquals("https://example.test/video-2160p", stream.videoUrl)
+            assertEquals(2160, stream.videoHeight)
+            assertEquals(3840, stream.videoWidth)
             assertEquals("video/webm", stream.videoMimeType)
             assertEquals("vp9", stream.videoCodecs)
-            assertEquals(248, stream.videoItag)
-            assertEquals(2_000_000, stream.videoBitrate)
+            assertEquals(313, stream.videoItag)
+            assertEquals(10_000_000, stream.videoBitrate)
         }
 
     @Test

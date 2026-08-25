@@ -1,0 +1,429 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.desktop.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.OsUtil
+
+private data class ShortcutItem(
+    val description: String,
+    val keyCombos: List<List<String>>,
+)
+
+private data class ShortcutCategory(
+    val title: String,
+    val shortcuts: List<ShortcutItem>,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ShortcutsOverlay(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+) {
+    val modKey = if (OsUtil.isMac) "⌘" else "Ctrl"
+    val altKey = if (OsUtil.isMac) "⌥" else "Alt"
+    val shiftKey = if (OsUtil.isMac) "⇧" else "Shift"
+
+    val categories =
+        remember(modKey, altKey, shiftKey) {
+            listOf(
+                ShortcutCategory(
+                    title = "Playback",
+                    shortcuts =
+                        listOf(
+                            ShortcutItem("Play / Pause", listOf(listOf("Space"))),
+                            ShortcutItem("Seek backward / forward 5s", listOf(listOf("←"), listOf("→"))),
+                            ShortcutItem("Jump to 0% – 90%", listOf(listOf("0 – 9"))),
+                            ShortcutItem("Next track", listOf(listOf(modKey, "→"))),
+                            ShortcutItem("Previous track", listOf(listOf(modKey, "←"))),
+                            ShortcutItem("Toggle shuffle", listOf(listOf("S"))),
+                            ShortcutItem("Cycle repeat mode", listOf(listOf("R"))),
+                        ),
+                ),
+                ShortcutCategory(
+                    title = "Volume",
+                    shortcuts =
+                        listOf(
+                            ShortcutItem("Volume up / down 10%", listOf(listOf("↑"), listOf("↓"))),
+                            ShortcutItem("Volume step up / down", listOf(listOf("+"), listOf("-"))),
+                            ShortcutItem("Mute / Unmute", listOf(listOf("M"))),
+                        ),
+                ),
+                ShortcutCategory(
+                    title = "Music Video",
+                    shortcuts =
+                        listOf(
+                            ShortcutItem("Toggle video mode / viewer", listOf(listOf("V"))),
+                            ShortcutItem("Toggle fullscreen video", listOf(listOf("F"))),
+                            ShortcutItem("Toggle captions / subtitles", listOf(listOf("C"))),
+                        ),
+                ),
+                ShortcutCategory(
+                    title = "Navigation & Interface",
+                    shortcuts =
+                        listOf(
+                            ShortcutItem("Open search", listOf(listOf(modKey, "K"), listOf("/"), listOf(modKey, "F"))),
+                            ShortcutItem("Toggle lyrics panel / drawer", listOf(listOf("L"))),
+                            ShortcutItem("Toggle queue panel / drawer", listOf(listOf("Q"))),
+                            ShortcutItem("Open settings", listOf(listOf(modKey, ","))),
+                            ShortcutItem("Toggle shortcuts sheet", listOf(listOf(modKey, "`"))),
+                            ShortcutItem("Developer log viewer", listOf(listOf(modKey, shiftKey, "L"))),
+                            ShortcutItem("Dismiss / close dialogs or fullscreen", listOf(listOf("Esc"))),
+                            ShortcutItem("Reload application", listOf(listOf("F5"))),
+                        ),
+                ),
+            )
+        }
+
+    var searchQuery by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+
+    val filteredCategories =
+        remember(searchQuery, categories) {
+            if (searchQuery.isBlank()) {
+                categories
+            } else {
+                val q = searchQuery.trim().lowercase()
+                categories.mapNotNull { cat ->
+                    val matchingShortcuts =
+                        cat.shortcuts.filter { item ->
+                            item.description.lowercase().contains(q) ||
+                                item.keyCombos.any { combo ->
+                                    combo.any { key -> key.lowercase().contains(q) }
+                                }
+                        }
+                    if (matchingShortcuts.isNotEmpty()) {
+                        cat.copy(shortcuts = matchingShortcuts)
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60)
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Exception) {
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.65f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ).semantics { paneTitle = "Keyboard Shortcuts Sheet" }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        onDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth(0.92f)
+                    .heightIn(max = 700.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            shape = RoundedCornerShape(24.dp),
+            color = colorScheme.surfaceContainer,
+            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "Keyboard Shortcuts",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Press $modKey ` or Esc to dismiss",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = "Close",
+                            tint = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Search Box
+                Surface(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Search,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                            textStyle =
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    color = colorScheme.onSurface,
+                                ),
+                            cursorBrush = SolidColor(colorScheme.primary),
+                            singleLine = true,
+                            decorationBox = { innerTextField ->
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search shortcuts...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                }
+                                innerTextField()
+                            },
+                        )
+                        if (searchQuery.isNotEmpty()) {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Close,
+                                contentDescription = "Clear",
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp).clickable { searchQuery = "" },
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+
+                // Scrollable List
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    if (filteredCategories.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No shortcuts matching \"$searchQuery\"",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        filteredCategories.forEach { category ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = category.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.primary,
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                        category.shortcuts.forEachIndexed { index, shortcut ->
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = shortcut.description,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f).padding(end = 16.dp),
+                                                )
+
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    shortcut.keyCombos.forEachIndexed { cIdx, combo ->
+                                                        if (cIdx > 0) {
+                                                            Text(
+                                                                text = "or",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = colorScheme.onSurfaceVariant,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .align(
+                                                                            Alignment.CenterVertically,
+                                                                        ).padding(horizontal = 2.dp),
+                                                            )
+                                                        }
+                                                        Row(
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            combo.forEach { keyLabel ->
+                                                                KeyBadge(
+                                                                    label = keyLabel,
+                                                                    colorScheme = colorScheme,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            if (index < category.shortcuts.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = colorScheme.outlineVariant.copy(alpha = 0.15f),
+                                                    modifier = Modifier.padding(vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyBadge(
+    label: String,
+    colorScheme: ColorScheme,
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = colorScheme.surfaceContainerHighest,
+        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.25f)),
+    ) {
+        Text(
+            text = label,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+        )
+    }
+}

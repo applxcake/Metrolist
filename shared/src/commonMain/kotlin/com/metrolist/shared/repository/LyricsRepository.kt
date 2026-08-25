@@ -229,7 +229,6 @@ class LyricsRepository(
     ): MlxDocument? {
         val cacheKey = "$videoId|${richLyrics.lines.size}|${richLyrics.lines.firstOrNull()?.time ?: 0L}"
         mvRetimedCache[cacheKey]?.let {
-            println("[LyricsRetimer] getRetimedMvLyrics: Cache hit for $cacheKey")
             return it
         }
 
@@ -248,9 +247,6 @@ class LyricsRepository(
         if (unisonResult != null) {
             val unisonDoc = LyricsUtils.parseMlxDocument(unisonResult.lyrics)
             if (unisonDoc != null && unisonDoc.lines.isNotEmpty() && unisonDoc.lines.any { it.time > 0L }) {
-                println(
-                    "[LyricsRetimer] getRetimedMvLyrics: Found direct MV-synced lyrics on Unison for videoId=$videoId (${unisonDoc.lines.size} lines)",
-                )
                 if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
                     mvRetimedCache.iterator().let { iter ->
                         if (iter.hasNext()) {
@@ -264,57 +260,29 @@ class LyricsRepository(
             }
         }
 
-        val api = youtubeLyricsApi
-        if (api == null) {
-            println("[LyricsRetimer] getRetimedMvLyrics: youtubeLyricsApi is null, cannot fetch YouTube subtitles")
-            return null
-        }
+        val api = youtubeLyricsApi ?: return null
         val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
 
-        println(
-            "[LyricsRetimer] getRetimedMvLyrics: Fetching subtitle cues for videoId=$videoId (richLyrics=${richLyrics.lines.size} lines)...",
-        )
         val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
         if (allCueTracks.isEmpty()) {
-            println("[LyricsRetimer] getRetimedMvLyrics: No subtitle cue tracks found for videoId=$videoId")
             return null
         }
-        println("[LyricsRetimer] getRetimedMvLyrics: Found ${allCueTracks.size} subtitle track(s) for videoId=$videoId")
 
         var bestResult: MusicVideoLyricsRetimer.RetimedLyricsResult? = null
 
         for ((index, cues) in allCueTracks.withIndex()) {
-            val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues)
-            if (result == null) {
-                println("[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) failed to align (result was null)")
-                continue
-            }
-            val percent = (result.score * 100).toInt()
-            println(
-                "[LyricsRetimer] getRetimedMvLyrics: Track #$index (${cues.size} cues) alignment score: $percent% (${result.blocks.size} offset blocks)",
-            )
+            val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
             if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
                 if (bestResult == null || result.score > bestResult.score) {
                     bestResult = result
                 }
             }
             if (result.score >= 0.85f) {
-                println("[LyricsRetimer] getRetimedMvLyrics: High confidence threshold reached ($percent%), breaking early")
                 break
             }
         }
 
-        val finalResult = bestResult
-        if (finalResult == null) {
-            println(
-                "[LyricsRetimer] getRetimedMvLyrics: No subtitle track met minimum confidence threshold (${(MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE * 100).toInt()}%) for videoId=$videoId",
-            )
-            return null
-        }
-
-        println(
-            "[LyricsRetimer] getRetimedMvLyrics: Successfully selected best alignment (score: ${(finalResult.score * 100).toInt()}%, ${finalResult.blocks.size} offset blocks)",
-        )
+        val finalResult = bestResult ?: return null
 
         if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
             mvRetimedCache.iterator().let { iter ->
@@ -330,7 +298,6 @@ class LyricsRepository(
 
     /** Clears the MV retimed lyrics cache (call when the user changes lyrics settings). */
     fun clearMvRetimedCache() {
-        println("[LyricsRetimer] clearMvRetimedCache: cleared ${mvRetimedCache.size} cached entries")
         mvRetimedCache.clear()
     }
 

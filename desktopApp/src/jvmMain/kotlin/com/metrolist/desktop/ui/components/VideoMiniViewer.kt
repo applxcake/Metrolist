@@ -24,12 +24,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -94,25 +96,35 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
     var showContextMenu by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     val density = LocalDensity.current
+    var windowOrigin by remember { mutableStateOf(Offset.Zero) }
 
     Box(
         modifier =
-            modifier.pointerInput(density) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) {
-                            val change = event.changes.firstOrNull() ?: continue
-                            if (event.buttons.isSecondaryPressed) {
-                                menuOffset = with(density) { DpOffset(change.position.x.toDp(), change.position.y.toDp()) }
-                                showContextMenu = true
-                            } else if (event.buttons.isPrimaryPressed) {
-                                UiState.showVideoFullscreen = true
+            modifier
+                .onGloballyPositioned { coordinates ->
+                    windowOrigin = coordinates.localToWindow(Offset.Zero)
+                }.pointerInput(density, windowOrigin) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Press) {
+                                val change = event.changes.firstOrNull() ?: continue
+                                if (event.buttons.isSecondaryPressed) {
+                                    menuOffset =
+                                        with(density) {
+                                            DpOffset(
+                                                (windowOrigin.x + change.position.x).toDp(),
+                                                (windowOrigin.y + change.position.y).toDp(),
+                                            )
+                                        }
+                                    showContextMenu = true
+                                } else if (event.buttons.isPrimaryPressed) {
+                                    UiState.showVideoFullscreen = true
+                                }
                             }
                         }
                     }
-                }
-            },
+                },
         contentAlignment = Alignment.Center,
     ) {
         VideoRenderer(
