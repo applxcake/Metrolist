@@ -20,7 +20,7 @@ import java.awt.KeyboardFocusManager
 import javax.swing.text.JTextComponent
 import java.awt.event.KeyEvent as AwtKeyEvent
 
-private fun triggerSearchShortcut() {
+internal fun triggerSearchShortcut() {
     if (Settings.shared.floatingSearch) {
         UiState.showFloatingSearch = !UiState.showFloatingSearch
     } else {

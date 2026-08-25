@@ -87,6 +87,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.WaylandDensityProvider
+import com.metrolist.desktop.ui.components.DesktopMenuBar
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
@@ -839,6 +840,31 @@ fun main() {
             transparent = false,
             icon = dynamicIcon,
         ) {
+            if (OsUtil.isMac) {
+                DesktopMenuBar(
+                    windowState = windowState,
+                    toggleWindowFullscreen = {
+                        windowState.placement =
+                            if (windowState.placement == WindowPlacement.Fullscreen) {
+                                lastNormalPlacement.value
+                            } else {
+                                WindowPlacement.Fullscreen
+                            }
+                    },
+                    onRefresh = {
+                        UiState.isRefreshingApp = true
+                        LibraryContentState.fetchLibraryData(force = true)
+                        UiState.appRefreshKey++
+                        HomeState.fetchHomeData {
+                            UiState.isRefreshingApp = false
+                        }
+                    },
+                    onCloseWindow = {
+                        shutdownApp { exitProcess(0) }
+                    },
+                )
+            }
+
             LaunchedEffect(Unit) {
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
