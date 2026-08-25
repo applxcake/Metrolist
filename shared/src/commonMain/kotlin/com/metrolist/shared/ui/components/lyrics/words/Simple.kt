@@ -14,14 +14,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -518,33 +523,46 @@ internal fun SimpleWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                if (!isActiveLine) {
-                    drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = SolidColor(lineColor), shadow = clearShadow)
-                } else {
-                    drawWipeText(
-                        vc = vc,
-                        topLeft = topLeft,
-                        cdDrawX = cdDrawX,
-                        isRtlLine = isRtlLine,
-                        lineLeft = ll,
-                        lineRight = lr,
-                        lineStart = lgs,
-                        lineWidth = lw,
-                        activeSylIdx = activeSylIdx,
-                        activeLineIdx = activeLineIdx,
-                        curGX = curGX,
-                        charXMap = charXMap,
-                        isActiveSylLastOfLine = isActiveSylLastOfLine,
-                        activeSylProgress = activeSylProgress,
-                        gradientWidth = gradientWidth,
-                        pastBrush = pastBrush,
-                        unlitBrush = unlitBrush,
-                        litColor = litColor,
-                        unlitColor = unlitColor,
-                        shadow = clearShadow,
-                        gapShift = gapShift,
-                    )
+                val w = maxOf(1, vc.subLayout.size.width)
+                val h = maxOf(1, vc.subLayout.size.height)
+                val bmp = ImageBitmap(w, h)
+                val c = GraphicsCanvas(bmp)
+                val scope = CanvasDrawScope()
+                scope.draw(
+                    density = density,
+                    layoutDirection = LayoutDirection.Ltr,
+                    canvas = c,
+                    size = Size(w.toFloat(), h.toFloat()),
+                ) {
+                    if (!isActiveLine) {
+                        drawText(textLayoutResult = vc.subLayout, topLeft = Offset.Zero, brush = SolidColor(lineColor), shadow = clearShadow)
+                    } else {
+                        drawWipeText(
+                            vc = vc,
+                            topLeft = Offset.Zero,
+                            cdDrawX = cdDrawX,
+                            isRtlLine = isRtlLine,
+                            lineLeft = ll,
+                            lineRight = lr,
+                            lineStart = lgs,
+                            lineWidth = lw,
+                            activeSylIdx = activeSylIdx,
+                            activeLineIdx = activeLineIdx,
+                            curGX = curGX,
+                            charXMap = charXMap,
+                            isActiveSylLastOfLine = isActiveSylLastOfLine,
+                            activeSylProgress = activeSylProgress,
+                            gradientWidth = gradientWidth,
+                            pastBrush = pastBrush,
+                            unlitBrush = unlitBrush,
+                            litColor = litColor,
+                            unlitColor = unlitColor,
+                            shadow = clearShadow,
+                            gapShift = gapShift,
+                        )
+                    }
                 }
+                drawImage(image = bmp, topLeft = topLeft)
             }
 
             if (romanClusters.isNotEmpty()) {

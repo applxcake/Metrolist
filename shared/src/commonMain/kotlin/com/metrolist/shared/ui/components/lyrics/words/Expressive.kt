@@ -16,17 +16,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -1044,14 +1050,14 @@ internal fun ExpressiveWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                fun drawClusterBody() {
+                fun DrawScope.drawClusterContent(targetTopLeft: Offset = topLeft) {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = SolidColor(c), shadow = clearShadow)
+                        drawText(textLayoutResult = vc.subLayout, topLeft = targetTopLeft, brush = SolidColor(c), shadow = clearShadow)
                     } else {
                         drawWipeText(
                             vc = vc,
-                            topLeft = topLeft,
+                            topLeft = targetTopLeft,
                             cdDrawX = cdDrawX,
                             isRtlLine = isRtlLine,
                             lineLeft = ll,
@@ -1075,8 +1081,25 @@ internal fun ExpressiveWordAnimation(
                     }
                 }
 
+                val w = maxOf(1, vc.subLayout.size.width)
+                val h = maxOf(1, vc.subLayout.size.height)
+                val bmp = ImageBitmap(w, h)
+                val c = GraphicsCanvas(bmp)
+                val scope = CanvasDrawScope()
+                scope.draw(
+                    density = density,
+                    layoutDirection = LayoutDirection.Ltr,
+                    canvas = c,
+                    size = Size(w.toFloat(), h.toFloat()),
+                ) {
+                    drawClusterContent(Offset.Zero)
+                }
+
                 if (cdScaleX == 1.0f && cdScaleY == 1.0f) {
-                    drawClusterBody()
+                    drawImage(
+                        image = bmp,
+                        topLeft = topLeft,
+                    )
                 } else {
                     withTransform({
                         scale(
@@ -1089,7 +1112,10 @@ internal fun ExpressiveWordAnimation(
                                 ),
                         )
                     }) {
-                        drawClusterBody()
+                        drawImage(
+                            image = bmp,
+                            topLeft = topLeft,
+                        )
                     }
                 }
             }
