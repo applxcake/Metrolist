@@ -281,9 +281,8 @@ object PlayerState {
                 " recoveryAttempt=$videoRecoveryAttempts/$MAX_VIDEO_RECOVERY_ATTEMPTS",
         )
 
-        // If audio is still playing, and we are not near the end, the video crashed or stalled.
-        if (isAudioStillPlaying &&
-            !isNearEnd &&
+        // If not near the end, the video crashed, stalled, or encountered an expired stream (e.g. 403).
+        if (!isNearEnd &&
             isVideoAvailable &&
             (UiState.showVideoViewer || UiState.showVideoFullscreen) &&
             videoRecoveryAttempts < MAX_VIDEO_RECOVERY_ATTEMPTS
@@ -1733,8 +1732,12 @@ object PlayerState {
                 isVideoResolving = true
                 if (localPath != null) {
                     val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localPath, pendingTransitionId) }
-                    if (played) println("[PlayerState] Started local playback")
-                    if (!played && isCurrentPlaybackTransition(generation)) isVideoResolving = false
+                    if (played) {
+                        attachBackgroundVideoResource(playableTrack, generation)
+                        println("[PlayerState] Started local playback")
+                    } else if (isCurrentPlaybackTransition(generation)) {
+                        isVideoResolving = false
+                    }
                 } else if (cachedPath != null) {
                     val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedPath, pendingTransitionId) }
                     if (played) {
@@ -1831,6 +1834,7 @@ object PlayerState {
                     }
                     return@withContext false
                 }
+                attachBackgroundVideoResource(playableTrack, generation)
                 println("[PlayerState] Started local playback (suspend)")
             } else if (cachedPath != null) {
                 if (!isCurrentPlaybackTransition(generation)) return@withContext false

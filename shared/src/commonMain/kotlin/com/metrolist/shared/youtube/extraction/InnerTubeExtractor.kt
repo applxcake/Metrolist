@@ -496,7 +496,7 @@ class InnerTubeExtractor(
                 hints = hints,
                 excludedClients = excludedClients,
                 acceptCipherOnlyResponse = allowCipherProcessing,
-                directAudioOnlyClients = !allowCipherProcessing,
+                directAudioOnlyClients = !allowCipherProcessing && !hints.wantVideo,
                 wantVideo = hints.wantVideo,
                 requestBudget = diagnostics.requestBudget,
             )
@@ -1060,14 +1060,6 @@ class InnerTubeExtractor(
 
             "WEB",
             "WEB_EMBEDDED_PLAYER",
-            "TVHTML5",
-            "TVHTML5_SIMPLY",
-            "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-            "IOS",
-            "ANDROID",
-            "ANDROID_CREATOR",
-            "ANDROID_VR",
-            "VISIONOS",
             -> {
                 headers["Referer"] = "https://www.youtube.com/"
                 headers["Origin"] = "https://www.youtube.com"
