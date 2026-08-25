@@ -74,7 +74,7 @@ internal fun AppleWordAnimation(
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1f
     val elevationAmount = fontSizePx * 0.05f
-    val shadowBlurRadius = fontSizePx * 0.15f
+    val shadowBlurRadius = fontSizePx * 0.25f
     val extraPaddingPx = fontSizePx * 0.4f
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
