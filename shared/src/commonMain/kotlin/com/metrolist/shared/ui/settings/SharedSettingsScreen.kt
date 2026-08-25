@@ -1871,6 +1871,15 @@ fun rememberMetrolistSettingsRegistry(
                 steps = 14,
                 valueFormatter = { "${(it * 10).roundToInt() / 10f}x" },
             ) { settings.lyricsLineSpacing = ((it * 10).roundToInt() / 10f) }
+            slider(
+                id = "subtitleTextSize",
+                title = stringResource(Res.string.subtitle_text_size),
+                valueLabel = settings.subtitleTextSize.roundToInt().toString(),
+                value = settings.subtitleTextSize,
+                range = 10f..40f,
+                steps = 29,
+                valueFormatter = { it.roundToInt().toString() },
+            ) { settings.subtitleTextSize = it.roundToInt().toFloat() }
         }
         group("lyricsAdvanced", stringResource(Res.string.lyrics_settings_title)) {
             if (SettingsPageId.LYRICS_SOURCES in host.availablePages) {

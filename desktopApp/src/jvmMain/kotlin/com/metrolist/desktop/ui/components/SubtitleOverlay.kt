@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -142,8 +143,10 @@ fun SubtitleOverlay(
 
                             val textMeasurer = rememberTextMeasurer()
                             val density = LocalDensity.current
+                            val subtitleFontSize = Settings.shared.subtitleTextSize.sp
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = subtitleFontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     textAlign = TextAlign.Center,

@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -643,8 +644,10 @@ private fun SubtitleOverlay(
                             val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
 
                             val textMeasurer = rememberTextMeasurer()
+                            val subtitleFontSize = Settings.shared.subtitleTextSize.sp
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = subtitleFontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     textAlign = TextAlign.Center,

@@ -187,6 +187,7 @@ class Settings(
     var lyricsAnimationStyle by preference("Apple")
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
+    var subtitleTextSize by preference(16f)
     var lyricsClickToSeek by preference(true)
     var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey.name, false)
 

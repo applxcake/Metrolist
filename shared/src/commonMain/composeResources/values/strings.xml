@@ -1632,6 +1632,7 @@
     <string name="simple_style">Simple</string>
     <string name="lyrics_text_size">Lyrics text size</string>
     <string name="lyrics_line_spacing">Lyrics line spacing</string>
+    <string name="subtitle_text_size">Video subtitle text size</string>
 
     <!-- Translators: Generic error-dialog title used outside playback errors. -->
     <string name="error_title">Error</string>
