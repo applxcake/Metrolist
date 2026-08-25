@@ -61,6 +61,27 @@ class AuthManager {
         Settings.shared.useLoginForBrowse = true
     }
 
+    suspend fun <T> withTemporaryCredentials(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+        block: suspend () -> T,
+    ): T {
+        syncToInnerTube(
+            cookie = sanitizeCookieString(cookie),
+            visitorData = visitorData,
+            dataSyncId = dataSyncId,
+            authUser = sanitizeAuthUser(authUser),
+            useLoginForBrowse = true,
+        )
+        return try {
+            block()
+        } finally {
+            restorePersistedSession()
+        }
+    }
+
     fun setUseLoginForBrowse(enabled: Boolean) {
         Settings.shared.useLoginForBrowse = enabled
         GlobalInnerTube.instance.useLoginForBrowse = enabled

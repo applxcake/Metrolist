@@ -35,14 +35,18 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Log severity for [LogEntry]; DEBUG is wire-level frame/ping tracing. */
+internal const val DEVICE_CONNECT_MAX_FRAME_BYTES = 256L * 1024
+
 enum class LogLevel { DEBUG, INFO, WARN, ERROR }
 
 /** Timestamped, leveled log entry surfaced in the Device Connect debug sheet. */
@@ -105,7 +109,8 @@ class DeviceConnectManager {
     // Keyed by connectionId for live links. ConcurrentHashMap: mutated from the multi-threaded
     // scope (handleIncomingChannel, onClosed, heartbeat, disconnect) without a single lock.
     private val connections = ConcurrentHashMap<String, PeerSession>()
-    private var connectionCounter = 0
+    private val connectionCounter = AtomicInteger()
+    private val connectionSlots = Semaphore(MAX_CONNECTIONS)
     private val stateMutex = Mutex()
 
     private var secret: String? = null
@@ -323,10 +328,9 @@ class DeviceConnectManager {
     }
 
     private suspend fun handleIncomingChannel(channel: DeviceChannel) {
-        val connId = "in-${++connectionCounter}"
+        val connId = "in-${connectionCounter.incrementAndGet()}"
         val remote = channel.remoteHost
-        // Cap concurrent links to bound resource usage from a hostile LAN peer.
-        if (connections.size >= MAX_CONNECTIONS) {
+        if (!connectionSlots.tryAcquire()) {
             logWarn("[$connId] rejecting incoming WebSocket from ${remote ?: "unknown"}: limit ($MAX_CONNECTIONS) reached.")
             channel.close()
             return
@@ -340,7 +344,13 @@ class DeviceConnectManager {
                 port = 0,
                 state = PeerState.HANDSHAKING,
             )
-        val session = PeerSession(connId, placeholder, channel, isIncoming = true)
+        val session =
+            runCatching { PeerSession(connId, placeholder, channel, isIncoming = true) }
+                .getOrElse {
+                    connectionSlots.release()
+                    channel.close()
+                    return
+                }
         connections[connId] = session
         session.start()
         // Keep this coroutine (and the Ktor webSocket block that invoked us) alive until
@@ -355,8 +365,13 @@ class DeviceConnectManager {
         deviceName: String,
     ) {
         val client = httpClient ?: createDeviceConnectHttpClient().also { httpClient = it }
-        val connId = "out-${++connectionCounter}"
+        val connId = "out-${connectionCounter.incrementAndGet()}"
+        if (!connectionSlots.tryAcquire()) {
+            logWarn("[$connId] rejecting outgoing connection: limit ($MAX_CONNECTIONS) reached.")
+            return
+        }
         setStateFor(deviceId, PeerState.CONNECTING, host, port, deviceName)
+        var ownsSlot = true
         try {
             logInfo("Connecting to $deviceName ($host:$port)…")
             val sessionWs: ClientWebSocketSession = client.webSocketSession { url(deviceConnectWebSocketUrl(host, port)) }
@@ -378,8 +393,10 @@ class DeviceConnectManager {
                 )
             connections[connId] = link
             link.start()
+            ownsSlot = false
             logInfo("Outgoing connection to $deviceName ($host:$port) opened.")
         } catch (e: Exception) {
+            if (ownsSlot) connectionSlots.release()
             logError("Connect to $deviceName failed: ${e.message}", e)
             setStateFor(deviceId, PeerState.ERROR, host, port, deviceName)
         }
@@ -424,9 +441,8 @@ class DeviceConnectManager {
         private var outSeq = 0L
         private var lastInSeq = -1L
 
-        /** Session log prefix; carries the peer name once the handshake reveals it. */
         private val logTag: String
-            get() = "[$connectionId|${device.name.ifBlank { device.id }}]"
+            get() = "[$connectionId]"
 
         /** Suspends until this link is fully closed. Used by the server webSocket block
          *  to keep the session alive for the whole connection lifetime. */
@@ -670,6 +686,7 @@ class DeviceConnectManager {
             val host = device.host
             val port = device.port
             connections.remove(connectionId)
+            connectionSlots.release()
             stateMutex.withLock {
                 // Remove the peer entirely rather than leaving a stale DISCONNECTED row;
                 // discovery will re-advertise it if the device is still present.
@@ -694,10 +711,11 @@ class DeviceConnectManager {
             model: String = device.model,
         ) {
             handshakeTimeoutJob?.cancel()
+            val safeName = sanitizeDeviceName(name)
             val prev = peerById[id]
             val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
             val port = prev?.port?.takeIf { it != 0 } ?: device.port
-            device = device.copy(id = id, name = name, state = state, model = model, host = host, port = port)
+            device = device.copy(id = id, name = safeName, state = state, model = model, host = host, port = port)
             stateMutex.withLock {
                 // Merge any other entry that is the same physical device (same host:port) but
                 // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
@@ -707,7 +725,7 @@ class DeviceConnectManager {
                         it.key != id && it.value.host == host && it.value.port == port && port != 0
                     }
                 if (dup != null) peerById.remove(dup.key)
-                peerById[id] = PeerDevice(id, name, host, port, state, model)
+                peerById[id] = PeerDevice(id, safeName, host, port, state, model)
                 rebuildPeers()
             }
         }
@@ -726,9 +744,10 @@ class DeviceConnectManager {
     ) {
         stateMutex.withLock {
             val existing = peerById[deviceId]
+            val safeName = sanitizeDeviceName(name).ifBlank { existing?.name ?: deviceId }
             peerById[deviceId] =
-                (existing ?: PeerDevice(deviceId, name, host, port, state))
-                    .copy(state = state, host = host, port = port, name = name.ifBlank { existing?.name ?: deviceId })
+                (existing ?: PeerDevice(deviceId, safeName, host, port, state))
+                    .copy(state = state, host = host, port = port, name = safeName)
             rebuildPeers()
         }
     }
@@ -762,36 +781,38 @@ class DeviceConnectManager {
         msg: String,
         throwable: Throwable?,
     ) {
+        val safeMessage = msg.take(MAX_LOG_MESSAGE_CHARS)
         when (level) {
-            LogLevel.DEBUG -> Logger.d(loggerTag, msg)
-            LogLevel.INFO -> Logger.i(loggerTag, msg)
-            LogLevel.WARN -> Logger.w(loggerTag, msg, throwable)
-            LogLevel.ERROR -> Logger.e(loggerTag, msg, throwable)
+            LogLevel.DEBUG -> Logger.d(loggerTag, safeMessage)
+            LogLevel.INFO -> Logger.i(loggerTag, safeMessage)
+            LogLevel.WARN -> Logger.w(loggerTag, safeMessage, throwable)
+            LogLevel.ERROR -> Logger.e(loggerTag, safeMessage, throwable)
         }
-        val entry = LogEntry(level, SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()), msg)
+        val entry = LogEntry(level, SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()), safeMessage)
         scope.launch {
             stateMutex.withLock {
-                val next = listOf(entry) + _state.value.log
-                _state.value = _state.value.copy(log = next.take(MAX_LOG_ENTRIES))
+                var totalChars = 0
+                val next =
+                    buildList {
+                        for (item in listOf(entry) + _state.value.log) {
+                            if (size >= MAX_LOG_ENTRIES || totalChars + item.message.length > MAX_LOG_CHARS) break
+                            add(item)
+                            totalChars += item.message.length
+                        }
+                    }
+                _state.value = _state.value.copy(log = next)
             }
         }
     }
 
-    /** Logcat tag carries the local device name so debug/release installs are distinguishable. */
-    private val loggerTag: String
-        get() {
-            val name =
-                localInfo?.deviceName
-                    ?: Settings_shared.deviceConnectDeviceName.ifBlank { DEFAULT_DEVICE_NAME }
-            return "DeviceConnect[$name]"
-        }
+    private val loggerTag = "DeviceConnect"
 
     /**
      * Change the local device name: persists it, re-advertises mDNS so peers see the
      * new instance name while running, and re-announces DEVICE_INFO to connected peers.
      */
     fun updateDeviceName(name: String) {
-        Settings_shared.deviceConnectDeviceName = name
+        Settings_shared.deviceConnectDeviceName = sanitizeDeviceName(name)
         localInfo = buildLocalDeviceInfo(isActive = true)
         val info = localInfo ?: return
         scope.launch {
@@ -825,8 +846,17 @@ class DeviceConnectManager {
         private const val HANDSHAKE_TIMEOUT = 10_000L
         private const val MAX_CONNECTIONS = 8
         private const val MAX_LOG_ENTRIES = 200
+        private const val MAX_LOG_MESSAGE_CHARS = 4_096
+        private const val MAX_LOG_CHARS = 64 * 1_024
     }
 }
+
+internal fun sanitizeDeviceName(value: String): String =
+    value
+        .filterNot(Char::isISOControl)
+        .trim()
+        .replace(Regex("\\s+"), " ")
+        .take(64)
 
 internal fun deviceConnectWebSocketUrl(
     host: String,

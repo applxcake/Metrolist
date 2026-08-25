@@ -4,6 +4,8 @@ object ArabicRomanizer {
     fun romanize(text: String): String = romanizeArabic(text)
 }
 
+private const val MAX_PREFIX_DEPTH = 64
+
 private val sunLetters = setOf('ت', 'ث', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ل', 'ن')
 
 private val sunLetterRoman =
@@ -545,10 +547,12 @@ internal fun romanizeArabic(text: String): String {
 private fun romanizeArabicWord(
     word: String,
     hasNextWord: Boolean,
+    depth: Int = 0,
 ): String {
     if (word.isBlank()) return word
 
     val cleanWord = word.replace("ـ", "")
+    if (depth >= MAX_PREFIX_DEPTH) return romanizeArabicWordBase(cleanWord, hasNextWord)
     val unvoweled = cleanWord.filter { it !in '\u064b'..'\u0652' && it != '\u0670' }
 
     if (unvoweled == "الله") return "allah"
@@ -556,11 +560,11 @@ private fun romanizeArabicWord(
     commonWords[unvoweled]?.let { if (cleanWord == unvoweled) return it }
 
     checkArticleAndPrepositions(cleanWord)?.let { (prefixRom, remainder) ->
-        val remainderRom = if (remainder.isNotEmpty()) romanizeArabicWord(remainder, hasNextWord) else ""
+        val remainderRom = if (remainder.isNotEmpty()) romanizeArabicWord(remainder, hasNextWord, depth + 1) else ""
         return prefixRom + remainderRom
     }
 
-    checkSinglePrepositionPrefix(cleanWord, hasNextWord)?.let { return it }
+    checkSinglePrepositionPrefix(cleanWord, hasNextWord, depth)?.let { return it }
 
     checkPronounSuffix(unvoweled, cleanWord)?.let { return it }
 
@@ -616,6 +620,7 @@ private fun checkArticleAndPrepositions(cleanWord: String): Pair<String, String>
 private fun checkSinglePrepositionPrefix(
     cleanWord: String,
     hasNextWord: Boolean,
+    depth: Int,
 ): String? {
     val lettersOnly = cleanWord.filter { it !in diacriticSet }
     if (lettersOnly.length <= 3) return null
@@ -638,7 +643,7 @@ private fun checkSinglePrepositionPrefix(
         return prefRom.removeSuffix("-") + dictHit
     }
 
-    return prefRom + romanizeArabicWord(remainder, hasNextWord)
+    return prefRom + romanizeArabicWord(remainder, hasNextWord, depth + 1)
 }
 
 private fun checkPronounSuffix(

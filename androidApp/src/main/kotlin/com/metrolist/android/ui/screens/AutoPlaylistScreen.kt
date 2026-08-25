@@ -106,6 +106,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
+import com.metrolist.shared.utils.csvCell
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
@@ -225,7 +226,7 @@ fun AutoPlaylistScreen(
                                     song.artists.joinToString(", ") { it.name },
                                     song.album?.name.orEmpty(),
                                     "https://music.youtube.com/watch?v=${song.id}",
-                                ).joinToString(",") { value -> "\"${value.replace("\"", "\"\"")}\"" },
+                                ).joinToString(",", transform = ::csvCell),
                             )
                         }
                     }

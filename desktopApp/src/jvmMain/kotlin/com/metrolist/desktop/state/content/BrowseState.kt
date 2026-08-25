@@ -70,15 +70,22 @@ object BrowseState {
                     val pageData =
                         withContext(Dispatchers.IO) {
                             val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
-                            val allSections = result.sections.toMutableList()
+                            val allSections = result.sections.take(MAX_BROWSE_SECTIONS).toMutableList()
+                            val seenContinuations = mutableSetOf<String>()
                             var continuation = result.continuation
-                            while (continuation != null) {
+                            var pageCount = 1
+                            while (
+                                continuation != null &&
+                                seenContinuations.add(continuation) &&
+                                pageCount++ < MAX_BROWSE_PAGES &&
+                                allSections.size < MAX_BROWSE_SECTIONS
+                            ) {
                                 val (moreSections, nextToken) =
                                     GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
                                         continuation,
                                         isPersonal = true,
                                     )
-                                allSections.addAll(moreSections)
+                                allSections.addAll(moreSections.take(MAX_BROWSE_SECTIONS - allSections.size))
                                 continuation = nextToken
                             }
                             result.copy(sections = allSections, continuation = null)
@@ -106,6 +113,9 @@ object BrowseState {
         unfilteredBrowsePageData = BrowsePageData()
         isBrowseLoading = false
     }
+
+    private const val MAX_BROWSE_PAGES = 50
+    private const val MAX_BROWSE_SECTIONS = 1_000
 
     private fun BrowsePageData.withoutBlockedContent(): BrowsePageData = copy(sections = BlockedContent.filterSections(sections))
 }

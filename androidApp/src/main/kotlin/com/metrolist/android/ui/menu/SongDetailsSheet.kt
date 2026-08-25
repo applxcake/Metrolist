@@ -53,7 +53,6 @@ import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.android.utils.makeTimeString
 import com.metrolist.shared.api.SongPlayerInformation
-import com.metrolist.shared.api.SongVoteInformation
 import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.model.SongItem
@@ -97,10 +96,8 @@ fun SongDetailsSheet(
         var listeningStats by remember(song.id) { mutableStateOf(SongListeningStats(0, 0L)) }
         var playerInformation by remember(song.id) { mutableStateOf<SongPlayerInformation?>(null) }
         var watchInformation by remember(song.id) { mutableStateOf<SongWatchInformation?>(null) }
-        var voteInformation by remember(song.id) { mutableStateOf<SongVoteInformation?>(null) }
         var playerInformationLoading by remember(song.id) { mutableStateOf(true) }
         var watchInformationLoading by remember(song.id) { mutableStateOf(true) }
-        var voteInformationLoading by remember(song.id) { mutableStateOf(true) }
 
         LaunchedEffect(song.id) {
             listeningStats = historyRepository.getSongListeningStats(song.id)
@@ -116,12 +113,6 @@ fun SongDetailsSheet(
             watchInformationLoading = true
             watchInformation = GlobalYouTubeRepository.instance.getSongWatchInformation(song.id)
             watchInformationLoading = false
-        }
-
-        LaunchedEffect(song.id) {
-            voteInformationLoading = true
-            voteInformation = GlobalYouTubeRepository.instance.getSongVoteInformation(song.id)
-            voteInformationLoading = false
         }
 
         val storedSong = localSong?.song
@@ -184,16 +175,15 @@ fun SongDetailsSheet(
                     artistText.takeUnless { it == stringResource(R.string.unknown) }
                         ?: watchInformation?.artist
                         ?: playerInformation?.artist
-                val views = watchInformation?.viewCount ?: playerInformation?.viewCount ?: voteInformation?.viewCount
-                val likes = watchInformation?.likeCount ?: voteInformation?.likeCount
+                val views = watchInformation?.viewCount ?: playerInformation?.viewCount
+                val likes = watchInformation?.likeCount
                 buildList {
                     add(stringResource(R.string.subscribers) to detailValue(watchInformation?.subscriberCount, watchInformationLoading))
                     add(
                         stringResource(R.string.views) to
-                            detailCount(views, playerInformationLoading || watchInformationLoading || voteInformationLoading),
+                            detailCount(views, playerInformationLoading || watchInformationLoading),
                     )
-                    add(stringResource(R.string.likes) to detailCount(likes, watchInformationLoading || voteInformationLoading))
-                    add(stringResource(R.string.dislikes) to detailCount(voteInformation?.dislikeCount, voteInformationLoading))
+                    add(stringResource(R.string.likes) to detailCount(likes, watchInformationLoading))
                     add(
                         stringResource(R.string.artist) to
                             detailValue(displayArtist, playerInformationLoading || watchInformationLoading),

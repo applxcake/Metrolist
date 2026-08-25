@@ -91,6 +91,20 @@ data class DownloadedFile(
     }
 }
 
+internal data class HttpByteRange(
+    val start: Long,
+    val end: Long,
+    val total: Long,
+)
+
+internal fun parseHttpByteRange(value: String?): HttpByteRange? {
+    val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(value ?: return null) ?: return null
+    val start = match.groupValues[1].toLongOrNull() ?: return null
+    val end = match.groupValues[2].toLongOrNull() ?: return null
+    val total = match.groupValues[3].toLongOrNull() ?: return null
+    return HttpByteRange(start, end, total).takeIf { start <= end && end < total }
+}
+
 object DownloadManager {
     private const val PROGRESS_STEP_BYTES = 256L * 1024
     private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
@@ -311,17 +325,15 @@ object DownloadManager {
                     headers.forEach { (key, value) -> this.headers.append(key, value) }
                     this.headers.append("Range", "bytes=0-0")
                 }
-            if (!headResponse.status.isSuccess() && headResponse.status.value != 206) {
+            if (headResponse.status.value != 206) {
                 if (headResponse.status.value == 403 || headResponse.status.value == 410) {
                     throw IOException("HTTP ${headResponse.status.value}: Stream URL expired")
                 }
                 return@coroutineScope null
             }
-            val contentRange = headResponse.headers["Content-Range"]
-            val totalBytes =
-                contentRange?.substringAfterLast('/')?.toLongOrNull()
-                    ?: headResponse.headers["Content-Length"]?.toLongOrNull()
-                    ?: return@coroutineScope null
+            val initialRange = parseHttpByteRange(headResponse.headers["Content-Range"]) ?: return@coroutineScope null
+            if (initialRange.start != 0L || initialRange.end != 0L) return@coroutineScope null
+            val totalBytes = initialRange.total
             if (totalBytes <= 0L || totalBytes > MAX_AUDIO_BYTES) return@coroutineScope null
             if (downloadBaseDir.usableSpace <= totalBytes + 1024 * 1024L) return@coroutineScope null
 
@@ -346,10 +358,15 @@ object DownloadManager {
                                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                                         this.headers.append("Range", "bytes=$start-$end")
                                     }
-                                if (!response.status.isSuccess() && response.status.value != 206) {
-                                    throw IOException("Chunk HTTP ${response.status.value}")
+                                if (response.status.value != 206) throw IOException("Chunk HTTP ${response.status.value}")
+                                val range = parseHttpByteRange(response.headers["Content-Range"])
+                                if (range == null || range.start != start || range.end != end || range.total != totalBytes) {
+                                    throw IOException("Invalid chunk Content-Range")
                                 }
-                                val bytes = response.bodyAsChannel().toInputStream().use { it.readBytes() }
+                                val expectedBytes = (end - start + 1).toInt()
+                                val bytes =
+                                    response.bodyAsChannel().toInputStream().use { it.readNBytes(expectedBytes + 1) }
+                                if (bytes.size != expectedBytes) throw IOException("Invalid chunk size")
                                 RandomAccessFile(temp, "rw").use { raf ->
                                     raf.seek(start)
                                     raf.write(bytes)
@@ -426,7 +443,7 @@ object DownloadManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                println("[DownloadManager] Download attempt failed: ${e.message}")
+                println("[DownloadManager] Download attempt failed (${e::class.simpleName})")
                 throw e
             } finally {
                 temp?.delete()

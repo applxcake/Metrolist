@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object LyricsRomanizer {
+    private const val MAX_ALIGNMENT_CELLS = 250_000L
     private val kana =
         mapOf(
             "あ" to "a",
@@ -510,6 +511,7 @@ object LyricsRomanizer {
 
         if (m == 0) return emptyList()
         if (n == 0) return romanizedGuides.map { "" }
+        if ((m + 1L) * (n + 1L) > MAX_ALIGNMENT_CELLS) return romanizedGuides
 
         val dp = Array(m + 1) { DoubleArray(n + 1) { Double.MAX_VALUE } }
         val path = Array(m + 1) { IntArray(n + 1) { -1 } }

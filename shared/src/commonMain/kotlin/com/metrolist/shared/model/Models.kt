@@ -255,6 +255,7 @@ fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${arti
 val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isVideoSong &&
+            !isUploaded &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -262,6 +263,7 @@ val SongItem.canSwitchToMusicVideo: Boolean
 val SongItem.canSwitchToAudioTrack: Boolean
     get() =
         isVideoSong &&
+            !isUploaded &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -433,9 +435,10 @@ enum class LyricsProvider {
         }
 
         fun parseEnabledFromStoredCsv(csv: String): Set<LyricsProvider> {
+            if (csv.isBlank()) return emptySet()
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it in userConfigurable }
-            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder) return userConfigurable.toSet()
+            if (parsed == legacyDefaultUserOrder) return userConfigurable.toSet()
             return parsed.toSet()
         }
 

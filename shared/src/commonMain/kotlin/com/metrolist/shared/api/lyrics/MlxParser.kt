@@ -40,6 +40,11 @@ import com.metrolist.shared.model.WordTimestamp
  * ```
  */
 object MlxParser {
+    private const val MAX_DOCUMENT_CHARS = 512 * 1024
+    private const val MAX_LINES = 5_000
+    private const val MAX_LINE_CHARS = 16 * 1024
+    private const val MAX_WORD_MARKERS = 20_000
+
     //  Regexes
 
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
@@ -54,6 +59,7 @@ object MlxParser {
             (text.contains("[meta]") && text.contains("[lyrics]"))
 
     fun parse(text: String): MlxDocument {
+        if (!isWithinBudget(text)) return emptyDocument()
         val cleanedText = text.replace("&#x27;", "'")
         val sections = mutableMapOf<String, MutableList<String>>()
         var current = ""
@@ -193,22 +199,18 @@ object MlxParser {
 
         val sorted = result.sortedBy { it.time }
         val isDocSynced = sorted.any { it.time > 0L }
-
-        return sorted.mapIndexed { index, entry ->
+        val completed = sorted.toMutableList()
+        var nextGreaterTime: Long? = null
+        var lastTime: Long? = null
+        for (index in sorted.lastIndex downTo 0) {
+            val entry = sorted[index]
+            if (lastTime != null && entry.time < lastTime) nextGreaterTime = lastTime
             if (entry.endTime == null && (entry.time > 0L || (entry.time == 0L && isDocSynced))) {
-                var nextTime: Long? = null
-                for (i in (index + 1)..sorted.lastIndex) {
-                    if (sorted[i].time > entry.time) {
-                        nextTime = sorted[i].time
-                        break
-                    }
-                }
-                val calculatedEndTime = nextTime ?: (entry.time + 10_000L)
-                entry.copy(endTime = calculatedEndTime)
-            } else {
-                entry
+                completed[index] = entry.copy(endTime = nextGreaterTime ?: (entry.time + 10_000L))
             }
+            lastTime = entry.time
         }
+        return completed
     }
 
     /**
@@ -313,6 +315,42 @@ object MlxParser {
     }
 
     //  Utility
+
+    private fun isWithinBudget(text: String): Boolean {
+        if (text.length > MAX_DOCUMENT_CHARS) return false
+        var lines = 1
+        var lineChars = 0
+        var wordMarkers = 0
+        for (character in text) {
+            when (character) {
+                '\n' -> {
+                    lines++
+                    lineChars = 0
+                    if (lines > MAX_LINES) return false
+                }
+
+                '<' -> {
+                    wordMarkers++
+                    lineChars++
+                    if (wordMarkers > MAX_WORD_MARKERS || lineChars > MAX_LINE_CHARS) return false
+                }
+
+                else -> {
+                    lineChars++
+                    if (lineChars > MAX_LINE_CHARS) return false
+                }
+            }
+        }
+        return true
+    }
+
+    private fun emptyDocument() =
+        MlxDocument(
+            meta = MlxMeta(),
+            song = MlxSong(),
+            agents = emptyMap(),
+            lines = emptyList(),
+        )
 
     private fun parseKeyValue(lines: List<String>): Map<String, String> {
         val result = mutableMapOf<String, String>()

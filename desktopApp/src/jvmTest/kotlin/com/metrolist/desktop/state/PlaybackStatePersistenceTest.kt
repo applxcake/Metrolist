@@ -3,12 +3,29 @@ package com.metrolist.desktop.state
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PlaybackStatePersistenceTest {
+    @Test
+    fun restoredLocalMediaMustResolveToAnExistingLocalFile() {
+        val file = Files.createTempFile("metrolist-local-media", ".audio")
+        try {
+            assertEquals(file.toRealPath().toUri().toString(), validatedLocalMediaUrl(file.toString()))
+            assertEquals(file.toRealPath().toUri().toString(), validatedLocalMediaUrl(file.toUri().toString()))
+            assertNull(validatedLocalMediaUrl("https://attacker.invalid/audio"))
+            assertNull(validatedLocalMediaUrl("file://attacker.invalid/share/audio"))
+            assertNull(validatedLocalMediaUrl(file.resolveSibling("missing.audio").toString()))
+            assertTrue(Files.exists(file))
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
+
     @Test
     fun unchangedStateIsWrittenOnlyOnce() {
         val store = InMemoryPlaybackStateStore()

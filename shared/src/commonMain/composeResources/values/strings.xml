@@ -896,6 +896,7 @@
     <string name="device_connect_log_all">All</string>
 
     <!-- Crash report -->
+    <string name="crash_upload_disclosure" translatable="false">Crash logs can contain sensitive device and account details. Review the log before uploading it to the public paste service.</string>
     <string name="crash_uploading" translatable="false">Uploading crash log…</string>
     <string name="crash_uploaded" translatable="false">Crash log uploaded</string>
     <string name="crash_upload_failed" translatable="false">Could not upload the crash log. You can still share it manually.</string>

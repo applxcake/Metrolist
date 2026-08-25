@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -83,6 +85,7 @@ object SongCacheManager {
     private val scope by lazy { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
     private val jobs = ConcurrentHashMap<String, Job>()
     private val indexLock = Any()
+    private val downloadMutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _cachedSongIds = MutableStateFlow<Set<String>>(emptySet())
@@ -216,6 +219,7 @@ object SongCacheManager {
         baseName: String,
         image: Boolean,
         headers: Map<String, String> = emptyMap(),
+        maxBytes: Long = if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES,
     ): File? {
         var temp: File? = null
         try {
@@ -227,7 +231,8 @@ object SongCacheManager {
                     headers.forEach { (name, value) -> header(name, value) }
                 }
             if (!response.status.isSuccess()) return null
-            val limit = if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
+            val limit = minOf(if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES, maxBytes)
+            if (limit <= 0L) return null
             val expected = response.headers["Content-Length"]?.toLongOrNull()
             if (expected != null && expected > limit) return null
             if (cacheDir.usableSpace <= (expected ?: 1024L) + 1024 * 1024) return null
@@ -274,72 +279,82 @@ object SongCacheManager {
         if (!DownloadManager.isValidSongId(targetSong.id) || isSongCached(targetSong.id)) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
-                var audio: File? = null
-                var thumbnail: File? = null
-                try {
-                    _cacheStatus.value = CacheStatus.FETCHING_URL
-                    _cacheStatusMessage.value = "Fetching stream URL for ${targetSong.title}..."
-                    val cacheResource =
-                        resource?.takeIf { candidate ->
-                            candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
-                        }
-                            ?: runCatching {
-                                val quality =
-                                    try {
-                                        AudioQuality.valueOf(Settings.shared.audioQuality)
-                                    } catch (_: Exception) {
-                                        AudioQuality.AUTO
-                                    }
-                                val hints = targetSong.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-                                GlobalYouTubeRepository.streamResolver?.refresh(targetSong.id, hints, quality)
-                            }.getOrNull()
-                            ?: throw IOException("Failed to get stream URL")
-                    _cacheStatus.value = CacheStatus.DOWNLOADING
-                    _cacheStatusMessage.value = "Downloading ${targetSong.title}..."
-                    audio =
-                        fetch(cacheResource.url, targetSong.id, false, cacheResource.headers)
-                            ?: throw IOException("Audio download failed")
-                    thumbnail =
-                        targetSong.thumbnail?.takeIf { it.isNotBlank() }?.let {
-                            try {
-                                fetch(it, "${targetSong.id}-thumb", true)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                null
+                downloadMutex.withLock {
+                    var audio: File? = null
+                    var thumbnail: File? = null
+                    try {
+                        _cacheStatus.value = CacheStatus.FETCHING_URL
+                        _cacheStatusMessage.value = "Fetching stream URL for ${targetSong.title}..."
+                        val cacheResource =
+                            resource?.takeIf { candidate ->
+                                candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
                             }
+                                ?: runCatching {
+                                    val quality =
+                                        try {
+                                            AudioQuality.valueOf(Settings.shared.audioQuality)
+                                        } catch (_: Exception) {
+                                            AudioQuality.AUTO
+                                        }
+                                    val hints = targetSong.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+                                    GlobalYouTubeRepository.streamResolver?.refresh(targetSong.id, hints, quality)
+                                }.getOrNull()
+                                ?: throw IOException("Failed to get stream URL")
+                        _cacheStatus.value = CacheStatus.DOWNLOADING
+                        _cacheStatusMessage.value = "Downloading ${targetSong.title}..."
+                        val cacheBudget = reserveCacheBytes(MAX_AUDIO_BYTES)
+                        audio =
+                            fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
+                                ?: throw IOException("Audio download failed")
+                        val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
+                        val thumbnailBudget =
+                            if (maximumCacheBytes < 0L) {
+                                MAX_THUMBNAIL_BYTES
+                            } else {
+                                (maximumCacheBytes - getCacheSizeBytes() - audio.length()).coerceAtLeast(0L)
+                            }
+                        thumbnail =
+                            targetSong.thumbnail?.takeIf { it.isNotBlank() }?.let {
+                                try {
+                                    fetch(it, "${targetSong.id}-thumb", true, maxBytes = thumbnailBudget)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+                        synchronized(indexLock) {
+                            if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
+                            mutateIndex { entries ->
+                                entries.removeAll { it.songId == targetSong.id }
+                                entries.add(
+                                    CachedSongEntry(
+                                        targetSong.id,
+                                        targetSong.title,
+                                        targetSong.artists.firstOrNull()?.name ?: "Unknown",
+                                        audio.absolutePath,
+                                        thumbnail?.absolutePath,
+                                        audio.length(),
+                                        System.currentTimeMillis(),
+                                    ),
+                                )
+                            }
+                            evictIfNeeded()
+                            _cacheStatus.value = CacheStatus.DONE
+                            _cacheStatusMessage.value = "Cached: ${targetSong.title} (${formatFileSize(audio.length())})"
                         }
-                    synchronized(indexLock) {
-                        if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
-                        mutateIndex { entries ->
-                            entries.removeAll { it.songId == targetSong.id }
-                            entries.add(
-                                CachedSongEntry(
-                                    targetSong.id,
-                                    targetSong.title,
-                                    targetSong.artists.firstOrNull()?.name ?: "Unknown",
-                                    audio.absolutePath,
-                                    thumbnail?.absolutePath,
-                                    audio.length(),
-                                    System.currentTimeMillis(),
-                                ),
-                            )
-                        }
-                        evictIfNeeded()
-                        _cacheStatus.value = CacheStatus.DONE
-                        _cacheStatusMessage.value = "Cached: ${targetSong.title} (${formatFileSize(audio.length())})"
+                    } catch (e: CancellationException) {
+                        audio?.delete()
+                        thumbnail?.delete()
+                        throw e
+                    } catch (e: Exception) {
+                        audio?.delete()
+                        thumbnail?.delete()
+                        _cacheStatus.value = CacheStatus.ERROR
+                        _cacheStatusMessage.value = "Error: ${e.message}"
+                    } finally {
+                        jobs.remove(targetSong.id, coroutineContext[Job])
                     }
-                } catch (e: CancellationException) {
-                    audio?.delete()
-                    thumbnail?.delete()
-                    throw e
-                } catch (e: Exception) {
-                    audio?.delete()
-                    thumbnail?.delete()
-                    _cacheStatus.value = CacheStatus.ERROR
-                    _cacheStatusMessage.value = "Error: ${e.message}"
-                } finally {
-                    jobs.remove(targetSong.id, coroutineContext[Job])
                 }
             }
         if (jobs.putIfAbsent(targetSong.id, job) == null) job.start() else job.cancel()
@@ -373,9 +388,25 @@ object SongCacheManager {
         }
     }
 
+    private fun reserveCacheBytes(requestedBytes: Long): Long =
+        synchronized(indexLock) {
+            val maximum = getMaxCacheSizeMB() * 1024 * 1024
+            if (maximum < 0L) return@synchronized requestedBytes
+            if (maximum == 0L) return@synchronized 0L
+            val reservation = minOf(requestedBytes, maximum)
+            val entries = _cachedSongs.value.sortedBy { it.cachedAt }.toMutableList()
+            while (_cacheSizeBytes.value + reservation > maximum && entries.isNotEmpty()) {
+                val oldest = entries.removeFirst()
+                safeFile(oldest.filePath)?.delete()
+                oldest.thumbnailPath?.let(::safeFile)?.delete()
+                saveAndPublish(entries)
+            }
+            (maximum - _cacheSizeBytes.value).coerceAtLeast(0L)
+        }
+
     private fun evictIfNeeded() {
         val maximum = getMaxCacheSizeMB() * 1024 * 1024
-        if (maximum <= 0) return
+        if (maximum < 0) return
         val entries = _cachedSongs.value.sortedBy { it.cachedAt }.toMutableList()
         while (_cacheSizeBytes.value > maximum && entries.isNotEmpty()) {
             val oldest = entries.removeFirst()

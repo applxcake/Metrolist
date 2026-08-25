@@ -36,6 +36,9 @@ private const val MAC_SECRET_KEY_BYTES = 32
 private const val MAC_GCM_NONCE_BYTES = 12
 private val MAC_ENCRYPTED_FILE_MAGIC = byteArrayOf(0x4d, 0x4c, 0x53, 0x4b, 0x31)
 private const val LEGACY_PREFERENCES_MIGRATED = "desktopLegacyPreferencesMigrated"
+private const val LEGACY_SECRET_CLEANUP_V2 = "desktopLegacySecretCleanupV2"
+private const val AUTO_CACHE_DEFAULT_MIGRATION = "desktopAutoCacheDefaultDisabledV1"
+private const val ARTIST_PHOTOS_OPT_IN_MIGRATION = "desktopArtistPhotosOptInV1"
 
 private val secretKeys =
     setOf(
@@ -254,47 +257,77 @@ private fun migrateLegacyPreferences(
     secretStore: SecretStore,
     settingsFile: File,
 ) {
-    if (publicProperties.getProperty(LEGACY_PREFERENCES_MIGRATED).toBoolean()) return
-    val legacyPrefs = Preferences.userRoot()
-    val legacyKeys =
+    val root = Preferences.userRoot()
+    val legacyNodes =
         listOf(
-            "innerTubeCookie",
-            "visitorData",
-            "dataSyncId",
-            "innerTubeAuthUser",
-            "lastFmSession",
-            "accountName",
-            "accountEmail",
-            "accountChannelHandle",
-            "accountThumbnail",
-            "themeMode",
-            "appLayout",
-            "enableSystemWindowFrame",
-            "enableHapticFeedback",
+            root,
+            root.node("/com/metrolist/composeApp/state"),
+            root.node("/com/metrolist/desktop/state"),
+        )
+    val legacySecretAliases =
+        mapOf(
+            "innerTubeCookie" to listOf("innerTubeCookie", "COOKIES"),
+            "visitorData" to listOf("visitorData", "VISITOR_DATA"),
+            "dataSyncId" to listOf("dataSyncId", "DATASYNC_ID"),
+            "innerTubeAuthUser" to listOf("innerTubeAuthUser"),
+            "lastFmSession" to listOf("lastFmSession", "LASTFM_SESSION"),
+            "accountName" to listOf("accountName"),
+            "accountEmail" to listOf("accountEmail"),
+            "accountChannelHandle" to listOf("accountChannelHandle"),
+            "accountThumbnail" to listOf("accountThumbnail", "PFP_URL"),
         )
 
-    var migratedSecret = false
-    for (key in legacyKeys) {
-        val alreadyPresent = if (key in secretKeys) secretStore.hasKey(key) else publicProperties.containsKey(key)
-        if (alreadyPresent) continue
-
-        val legacyValue = runCatching { legacyPrefs.get(key, null) }.getOrNull()
-        if (!legacyValue.isNullOrEmpty()) {
-            if (key in secretKeys) {
-                secretStore.put(key, legacyValue)
-                migratedSecret = true
-            } else {
-                publicProperties.setProperty(key, legacyValue)
+    if (!publicProperties.getProperty(LEGACY_SECRET_CLEANUP_V2).toBoolean()) {
+        var migratedSecret = false
+        for ((targetKey, aliases) in legacySecretAliases) {
+            if (!secretStore.hasKey(targetKey)) {
+                val value =
+                    legacyNodes.firstNotNullOfOrNull { node ->
+                        aliases.firstNotNullOfOrNull { alias -> runCatching { node.get(alias, null) }.getOrNull() }
+                    }
+                if (!value.isNullOrEmpty()) {
+                    secretStore.put(targetKey, value)
+                    migratedSecret = true
+                }
             }
         }
+        if (migratedSecret) secretStore.flush()
+
+        for (node in legacyNodes) {
+            for (alias in legacySecretAliases.values.flatten()) {
+                runCatching { node.remove(alias) }
+            }
+            runCatching { node.flush() }.getOrThrow()
+        }
+        publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
     }
 
-    publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
+    if (!publicProperties.getProperty(LEGACY_PREFERENCES_MIGRATED).toBoolean()) {
+        val publicKeys = listOf("themeMode", "appLayout", "enableSystemWindowFrame", "enableHapticFeedback")
+        for (key in publicKeys) {
+            if (publicProperties.containsKey(key)) continue
+            val value = legacyNodes.firstNotNullOfOrNull { node -> runCatching { node.get(key, null) }.getOrNull() }
+            if (!value.isNullOrEmpty()) publicProperties.setProperty(key, value)
+        }
+        publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
+    }
+
+    if (!publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) {
+        publicProperties.setProperty("songCacheEnabled", false.toString())
+        publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
+    }
+    if (!publicProperties.getProperty(ARTIST_PHOTOS_OPT_IN_MIGRATION).toBoolean()) {
+        publicProperties.setProperty("showArtistPhotos", false.toString())
+        publicProperties.setProperty(ARTIST_PHOTOS_OPT_IN_MIGRATION, true.toString())
+    }
+
     atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
-    if (migratedSecret) secretStore.flush()
 }
 
 private interface SecretStore {
+    val isPersistent: Boolean
+        get() = true
+
     fun get(key: String): String?
 
     fun put(
@@ -316,9 +349,10 @@ private interface SecretStore {
 }
 
 private class UnavailableSecretStore(
-    private val legacyFile: File,
+    legacyFile: File,
     cause: Throwable,
 ) : SecretStore {
+    override val isPersistent = false
     private val encryptedFilePresent =
         legacyFile.exists() &&
             legacyFile.length() > 0L &&
@@ -329,7 +363,10 @@ private class UnavailableSecretStore(
     private val properties = if (encryptedFilePresent) Properties() else loadProperties(legacyFile)
 
     init {
-        System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
+        if (!encryptedFilePresent && legacyFile.exists()) {
+            check(legacyFile.delete()) { "Could not remove legacy plaintext credentials ${legacyFile.absolutePath}" }
+        }
+        System.err.println("Metrolist secure credential storage is unavailable; credentials will not be persisted: ${cause.message}")
     }
 
     override fun get(key: String): String? = properties.getProperty(key)
@@ -353,25 +390,7 @@ private class UnavailableSecretStore(
 
     override fun keys(): Set<String> = properties.stringPropertyNames()
 
-    override fun flush() {
-        if (encryptedFilePresent) {
-            val recoveredStore =
-                runCatching { MacOsKeychainSecretStore(legacyFile) }
-                    .getOrElse {
-                        throw IllegalStateException(
-                            "Metrolist could not persist credentials while macOS Keychain is unavailable",
-                            it,
-                        )
-                    }
-            properties.forEach { (key, value) -> recoveredStore.put(key.toString(), value.toString()) }
-            recoveredStore.flush()
-            return
-        }
-        ensureFileExists(legacyFile)
-        restrictToOwner(legacyFile, false)
-        atomicStore(legacyFile, properties, "Metrolist desktop secrets")
-        restrictToOwner(legacyFile, false)
-    }
+    override fun flush() = Unit
 
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 }

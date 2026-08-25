@@ -27,6 +27,11 @@ object AppLogger {
     private const val MAX_LOG_SIZE = 10 * 1024 * 1024 // 10MB
     private const val MAX_LOG_FILES = 5
     private const val LOG_BUFFER_SIZE = 1000
+    private val sensitiveQueryRegex =
+        Regex("""(?i)([?&](?:pot|sig|signature|n|ns|spc|lsig|token|key|auth|cookie)=)[^&\s]+""")
+    private val sensitiveHeaderRegex = Regex("""(?i)\b(cookie|authorization)\s*[:=]\s*[^\r\n]+""")
+    private val urlCredentialsRegex = Regex("""(?i)(https?://)[^/@\s]+@""")
+    private val ipAddressRegex = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
     private val baseDir = File(XdgUtils.getXdgStateHome(), "metrolist")
     private val logDir = File(baseDir, "logs")
@@ -163,7 +168,7 @@ object AppLogger {
                 timestamp = System.currentTimeMillis(),
                 level = level,
                 tag = tag,
-                message = message,
+                message = sanitize(message),
                 throwable = throwable,
             )
 
@@ -194,7 +199,6 @@ object AppLogger {
                 private val buffer = StringBuilder()
 
                 override fun write(b: Int) {
-                    target?.write(b)
                     if (b == '\n'.code) {
                         flushBuffer()
                     } else if (b != '\r'.code) {
@@ -207,7 +211,6 @@ object AppLogger {
                     off: Int,
                     len: Int,
                 ) {
-                    target?.write(b, off, len)
                     val text = String(b, off, len)
                     text.forEach { ch ->
                         when (ch) {
@@ -239,6 +242,7 @@ object AppLogger {
                     val line = buffer.toString()
                     buffer.setLength(0)
                     if (line.isNotBlank()) {
+                        target?.println(sanitize(line))
                         when (level) {
                             Level.VERBOSE -> verbose(tag, line)
                             Level.DEBUG -> debug(tag, line)
@@ -257,12 +261,19 @@ object AppLogger {
         val levelStr = entry.level.name.take(4)
         val throwableStr =
             if (entry.throwable != null) {
-                "\n${getStackTrace(entry.throwable)}"
+                "\n${sanitize(getStackTrace(entry.throwable))}"
             } else {
                 ""
             }
         return "[$timestamp] [$levelStr] [${entry.tag}] ${entry.message}$throwableStr"
     }
+
+    internal fun sanitize(value: String): String =
+        value
+            .replace(sensitiveQueryRegex, "$1<redacted>")
+            .replace(sensitiveHeaderRegex, "$1: <redacted>")
+            .replace(urlCredentialsRegex, "$1<redacted>@")
+            .replace(ipAddressRegex, "<redacted-ip>")
 
     private fun getStackTrace(throwable: Throwable): String {
         val sw = StringWriter()

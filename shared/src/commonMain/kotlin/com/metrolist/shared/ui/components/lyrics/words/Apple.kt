@@ -17,15 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,14 +39,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
-import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 @Composable
 internal fun AppleWordAnimation(
@@ -979,25 +974,8 @@ internal fun AppleWordAnimation(
                     }
                 }
 
-                val w = maxOf(1, vc.subLayout.size.width)
-                val h = maxOf(1, vc.subLayout.size.height)
-                val bmp = ImageBitmap(w, h)
-                val c = GraphicsCanvas(bmp)
-                val scope = CanvasDrawScope()
-                scope.draw(
-                    density = density,
-                    layoutDirection = LayoutDirection.Ltr,
-                    canvas = c,
-                    size = Size(w.toFloat(), h.toFloat()),
-                ) {
-                    drawClusterContent(Offset.Zero)
-                }
-
                 if (cdScale == 1.0f) {
-                    drawImage(
-                        image = bmp,
-                        topLeft = topLeft,
-                    )
+                    drawClusterContent()
                 } else {
                     withTransform({
                         scale(
@@ -1006,10 +984,7 @@ internal fun AppleWordAnimation(
                             pivot = Offset(cdDrawX + extraPaddingPx + vc.width / 2f, cdDrawY + extraPaddingPx),
                         )
                     }) {
-                        drawImage(
-                            image = bmp,
-                            topLeft = topLeft,
-                        )
+                        drawClusterContent()
                     }
                 }
             }

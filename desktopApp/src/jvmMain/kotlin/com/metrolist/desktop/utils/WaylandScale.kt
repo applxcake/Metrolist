@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 object WaylandScale {
+    private const val MAX_COMMAND_OUTPUT_CHARS = 64 * 1_024
+    private val TRUSTED_EXECUTABLE_DIRECTORIES = listOf("/usr/bin", "/bin", "/usr/local/bin")
     private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
     private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
@@ -393,35 +395,46 @@ object WaylandScale {
                 .maxOrNull()
         }
 
-    private fun runCommand(vararg cmd: String): String? =
-        try {
-            val process = ProcessBuilder(*cmd).redirectErrorStream(true).start()
-
+    private fun runCommand(
+        command: String,
+        vararg arguments: String,
+    ): String? {
+        val executable =
+            TRUSTED_EXECUTABLE_DIRECTORIES
+                .asSequence()
+                .map { File(it, command) }
+                .firstOrNull { it.isFile && it.canExecute() } ?: return null
+        return try {
+            val process = ProcessBuilder(executable.absolutePath, *arguments).redirectErrorStream(true).start()
             val output = StringBuilder()
             val readerThread =
                 Thread {
-                    try {
+                    runCatching {
                         process.inputStream.bufferedReader().use { reader ->
-                            var line: String?
-                            while (reader.readLine().also { line = it } != null) {
-                                output.append(line).append("\n")
+                            val buffer = CharArray(1_024)
+                            while (true) {
+                                val count = reader.read(buffer)
+                                if (count < 0) break
+                                val remaining = MAX_COMMAND_OUTPUT_CHARS - output.length
+                                if (remaining > 0) output.append(buffer, 0, minOf(count, remaining))
                             }
                         }
-                    } catch (_: Exception) {
                     }
-                }
-            readerThread.start()
+                }.apply { start() }
 
-            if (process.waitFor(2, TimeUnit.SECONDS)) {
-                readerThread.join(500)
-                output.toString()
-            } else {
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
+                process.inputStream.close()
+                readerThread.join(500)
                 null
+            } else {
+                readerThread.join()
+                output.toString()
             }
         } catch (_: Exception) {
             null
         }
+    }
 
     private fun log(message: String) {
         try {

@@ -1,24 +1,16 @@
 name: Generate installer icons
-description: Install Python deps (cached) and run scripts/gen_icons.py
+description: Generate installer icons in an isolated Python environment
 
 runs:
   using: composite
   steps:
-    - name: Cache Python packages
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ~/.cache/pip
-        key: pip-icons-${{ runner.os }}-${{ hashFiles('scripts/gen_icons.py') }}
-        restore-keys: |
-          pip-icons-${{ runner.os }}-
-
     - name: Generate installer icons
       shell: bash
       run: |
-        PIP_FLAGS=()
-        if [ "${{ runner.os }}" != "Windows" ]; then
-          PIP_FLAGS+=(--break-system-packages)
-        fi
-        python3 -m pip install --quiet Pillow "${PIP_FLAGS[@]}"
-        python3 -m pip install --quiet cairosvg "${PIP_FLAGS[@]}" 2>/dev/null || true
-        python3 scripts/gen_icons.py
+        rm -rf "${RUNNER_TEMP}/metrolist-icon-venv"
+        python3 -m venv "${RUNNER_TEMP}/metrolist-icon-venv"
+        PYTHON="${RUNNER_TEMP}/metrolist-icon-venv/bin/python"
+        [[ -x "$PYTHON" ]] || PYTHON="${RUNNER_TEMP}/metrolist-icon-venv/Scripts/python.exe"
+        "$PYTHON" -m pip install \
+          --disable-pip-version-check --no-deps --no-cache-dir --only-binary=:all: Pillow==12.3.0
+        "$PYTHON" scripts/gen_icons.py

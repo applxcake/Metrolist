@@ -37,6 +37,7 @@ import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
+import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -99,6 +100,8 @@ class App :
         applyTvContinuePlaybackDefault()
         if (hadLegacyInstallationAtStartup) Settings.shared.migrateLegacyV13AccountSettings()
         setPlaybackServicesEnabled(onboardingManager.isComplete)
+        migrateTelemetryConsent()
+        migrateCleartextIntegrations()
 
         // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
         CrashHandler.install(this)
@@ -162,6 +165,25 @@ class App :
         }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
+    }
+
+    private fun migrateCleartextIntegrations() {
+        if (!isAllowedListenTogetherServerUrl(Settings.shared.listenTogetherServerUrl)) {
+            Settings.shared.listenTogetherServerUrl = Settings.DEFAULT_LISTEN_TOGETHER_SERVER_URL
+        }
+        Settings.shared.listenTogetherCustomServers =
+            Settings.shared.listenTogetherCustomServers
+                .lineSequence()
+                .filter(::isAllowedListenTogetherServerUrl)
+                .joinToString("\n")
+    }
+
+    private fun migrateTelemetryConsent() {
+        val preferences = getSharedPreferences("metrolist_security_migrations", MODE_PRIVATE)
+        if (!preferences.getBoolean("telemetry_consent_v1", false)) {
+            Settings.shared.sentryEnabled = false
+            preferences.edit().putBoolean("telemetry_consent_v1", true).apply()
+        }
     }
 
     private fun applyTvContinuePlaybackDefault() {

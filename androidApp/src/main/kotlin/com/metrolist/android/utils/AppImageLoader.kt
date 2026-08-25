@@ -14,6 +14,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import com.metrolist.shared.network.AndroidNetworkInspector
+import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import okhttp3.OkHttpClient
@@ -38,6 +39,7 @@ fun createAppImageLoader(context: Context): ImageLoader {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            .dns(PublicArtworkDns)
             .apply { AndroidNetworkInspector.configure(this) }
             .addNetworkInterceptor(ResponseSizeLimitInterceptor)
             .build()
@@ -92,7 +94,12 @@ private object ArtworkSizingInterceptor : Interceptor {
 
 private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
     override fun intercept(chain: OkHttpInterceptor.Chain): okhttp3.Response {
-        val response = chain.proceed(chain.request())
+        val request = chain.request()
+        val url = request.url
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) {
+            throw IOException("Remote artwork URL is not trusted")
+        }
+        val response = chain.proceed(request)
         val body = response.body
         if (body.contentLength() > MAX_REMOTE_ARTWORK_BYTES) {
             response.close()

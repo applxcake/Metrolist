@@ -8,10 +8,8 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Protocol
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 actual fun createHttpClient(): HttpClient =
@@ -48,12 +46,6 @@ actual fun createHttpClient(): HttpClient =
                 writeTimeout(30, TimeUnit.SECONDS)
                 protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
                 retryOnConnectionFailure(true)
-                cache(
-                    Cache(
-                        File(System.getProperty("java.io.tmpdir"), "http_cache"),
-                        50L * 1024L * 1024L,
-                    ),
-                )
             }
         }
         expectSuccess = false

@@ -6,9 +6,9 @@
             android:value="false" />
         <meta-data
             android:name="io.sentry.tombstone.enable"
-            android:value="true" />
+            android:value="false" />
         <meta-data
             android:name="io.sentry.tombstone.attach-raw"
-            android:value="true" />
+            android:value="false" />
     </application>
 </manifest>

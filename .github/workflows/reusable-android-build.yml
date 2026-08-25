@@ -23,11 +23,6 @@ on:
         required: false
         default: android-build
         type: string
-      staging-release-tag:
-        description: Draft release tag used for cross-job package handoff
-        required: false
-        default: ''
-        type: string
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -54,10 +49,6 @@ on:
         required: false
       KEY_PASSWORD:
         required: false
-      LASTFM_API_KEY:
-        required: false
-      LASTFM_SECRET:
-        required: false
       SENTRY_AUTH_TOKEN:
         required: false
 
@@ -78,8 +69,6 @@ jobs:
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           UPLOAD_SENTRY: ${{ inputs.upload-sentry }}
         run: |
@@ -101,10 +90,6 @@ jobs:
             exit 1
           }
 
-          if [[ "$BUILD_VARIANT" == "release" ]]; then
-            test -n "$LASTFM_API_KEY" || { echo "LASTFM_API_KEY is required for release builds" >&2; exit 1; }
-            test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for release builds" >&2; exit 1; }
-          fi
           if [[ "$UPLOAD_SENTRY" == "true" ]]; then
             test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required when Sentry upload is enabled" >&2; exit 1; }
           fi
@@ -152,8 +137,6 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           set -euo pipefail
@@ -219,12 +202,3 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 4
-
-      - name: Upload Android staging asset
-        if: inputs.staging-release-tag != ''
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STAGING_RELEASE_TAG: ${{ inputs.staging-release-tag }}
-          PACKAGE_PATH: ${{ steps.apk.outputs.path }}
-        run: gh release upload "$STAGING_RELEASE_TAG" "$PACKAGE_PATH" --clobber --repo "$GITHUB_REPOSITORY"

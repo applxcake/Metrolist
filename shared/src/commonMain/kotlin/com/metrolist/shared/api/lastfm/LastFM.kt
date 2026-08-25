@@ -4,6 +4,7 @@ import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.api.scrobbleStatusDisposition
+import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -151,6 +152,8 @@ const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
 fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
 
 object LastFM {
+    private const val MAX_SCRAPED_HTML_BYTES = 2 * 1_024 * 1_024
+    private const val MAX_SCRAPED_MATCHES = 100
     private const val TAG = "LastFM"
     private var apiKey: String = ""
     private var secret: String = ""
@@ -605,7 +608,7 @@ object LastFM {
                 httpClient.get(url) {
                     headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
                 }
-            val html = response.bodyAsText()
+            val html = response.bodyAsTextLimited(MAX_SCRAPED_HTML_BYTES) ?: return ScrapedArtistPage()
 
             if (html.length < 10000 || html.contains("Rate Limited")) {
                 return ScrapedArtistPage()
@@ -635,7 +638,7 @@ object LastFM {
                 Regex(
                     """header-metadata-tnew-title[^>]*>\s*(\w+)\s*</h4.*?intabbr[^"]*"\s*title="([^"]+)""",
                     RegexOption.DOT_MATCHES_ALL,
-                ).findAll(html).associate { match ->
+                ).findAll(html).take(MAX_SCRAPED_MATCHES).associate { match ->
                     match.groupValues[1].lowercase() to match.groupValues[2]
                 }
             val listeners = metadataItems["listeners"]
@@ -647,6 +650,7 @@ object LastFM {
                     .findAll(html)
                     .map { it.groupValues[1].replace("+", " ") }
                     .distinct()
+                    .take(MAX_SCRAPED_MATCHES)
                     .toList()
 
             // Avatar image

@@ -46,6 +46,23 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
+private const val MAX_LASTFM_AVATAR_ENTRIES = 256
+private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
+private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
+
+internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
+    if (value.length > MAX_LASTFM_AVATAR_CACHE_CHARS) return null
+    val decoded = runCatching { Json.decodeFromString<Map<String, String>>(value) }.getOrNull() ?: return null
+    return decoded.takeIf { map ->
+        map.size <= MAX_LASTFM_AVATAR_ENTRIES &&
+            map.all { (key, url) ->
+                key.isNotBlank() && key.length <= MAX_LASTFM_AVATAR_KEY_CHARS &&
+                    url.isNotBlank() && url.length <= MAX_LASTFM_AVATAR_URL_CHARS
+            }
+    }
+}
+
 fun Song.toSongItem(): SongItem =
     SongItem(
         id = song.id,
@@ -131,10 +148,10 @@ class HomeViewModel(
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
     private val json = Json { ignoreUnknownKeys = true }
     private val cachedLastFmAvatars: MutableMap<String, String> =
-        Settings.shared.lastFmArtistAvatarsJson
-            .let { json.decodeFromString<Map<String, String>>(it) }
-            .filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
-            .toMutableMap()
+        decodeCachedLastFmAvatars(Settings.shared.lastFmArtistAvatarsJson)
+            ?.filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
+            ?.toMutableMap()
+            ?: mutableMapOf<String, String>().also { Settings.shared.lastFmArtistAvatarsJson = "{}" }
     private var speedDialRecommendationItems: List<YTItem> = emptyList()
     private var chipLoadJob: Job? = null
     private var paginationJob: Job? = null

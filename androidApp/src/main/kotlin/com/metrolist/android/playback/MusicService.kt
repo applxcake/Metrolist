@@ -38,8 +38,10 @@ import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
+import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.findSabrProtocolException
@@ -115,10 +117,6 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
-        const val ACTION_PLAY = "action_play"
-        const val ACTION_PAUSE = "action_pause"
-        const val ACTION_NEXT = "action_next"
-        const val ACTION_PREVIOUS = "action_previous"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
         private const val GAPLESS_PRELOAD_WINDOW_MS = 15_000L
@@ -749,13 +747,13 @@ class MusicService :
         startId: Int,
     ): Int {
         super.onStartCommand(intent, flags, startId)
-        when (intent?.action) {
-            ACTION_PLAY -> player.resume()
-            ACTION_PAUSE -> player.pause()
-            ACTION_NEXT -> player.skipToNext()
-            ACTION_PREVIOUS -> player.skipToPrevious()
-            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> if (player.isPlaying.value) player.pause() else player.resume()
-            MusicWidgetReceiver.ACTION_LIKE -> toggleFavorite()
+        if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
+            when (intent.action) {
+                MusicWidgetReceiver.ACTION_PLAY_PAUSE -> if (player.isPlaying.value) player.pause() else player.resume()
+                MusicWidgetReceiver.ACTION_LIKE -> toggleFavorite()
+                MusicWidgetReceiver.ACTION_NEXT -> player.skipToNext()
+                MusicWidgetReceiver.ACTION_PREVIOUS -> player.skipToPrevious()
+            }
         }
         return START_NOT_STICKY
     }

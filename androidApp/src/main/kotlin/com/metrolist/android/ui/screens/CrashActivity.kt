@@ -289,6 +289,18 @@ private fun CrashUploadStatus(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         when (state) {
+            CrashUploadState.Idle -> {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.crash_upload_disclosure),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.upload))
+                    }
+                }
+            }
+
             CrashUploadState.Uploading -> {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -359,6 +371,8 @@ internal fun crashLogWithPaste(
     }
 
 private sealed interface CrashUploadState {
+    data object Idle : CrashUploadState
+
     data object Uploading : CrashUploadState
 
     data object Failed : CrashUploadState
@@ -372,14 +386,10 @@ private class CrashViewModel(
     private val crashLog: String,
     private val uploader: CrashLogUploader = CrashLogUploader(),
 ) : ViewModel() {
-    var uploadState by mutableStateOf<CrashUploadState>(CrashUploadState.Uploading)
+    var uploadState by mutableStateOf<CrashUploadState>(CrashUploadState.Idle)
         private set
 
     private var uploadJob: Job? = null
-
-    init {
-        upload()
-    }
 
     fun upload() {
         if (uploadJob?.isActive == true) return

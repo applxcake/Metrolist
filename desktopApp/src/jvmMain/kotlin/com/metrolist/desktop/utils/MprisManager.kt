@@ -248,15 +248,9 @@ object MprisManager {
         fun updateMetadata(song: SongItem?) {
             val map = java.util.HashMap<String, Variant<*>>()
             if (song != null) {
-                // trackid MUST be a DBus Object Path. Path components MUST NOT start with a digit.
-                val trackIdStr = "/com/metrolist/track/v${song.id.replace("-", "_").replace(" ", "_")}"
-                map["mpris:trackid"] = Variant(DBusPath(trackIdStr), "o")
+                map["mpris:trackid"] = Variant(DBusPath("/com/metrolist/track/current"), "o")
                 map["mpris:length"] = Variant((song.duration ?: 0) * 1000000L, "x")
-                map["xesam:title"] = Variant(song.title, "s")
-                val artists = song.artists.map { it.name }.toTypedArray()
-                map["xesam:artist"] = Variant(artists, "as")
-                map["xesam:album"] = Variant(song.album?.name ?: "", "s")
-                map["mpris:artUrl"] = Variant(song.thumbnail ?: "", "s")
+                map["xesam:title"] = Variant("Metrolist", "s")
             } else {
                 map["mpris:trackid"] = Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o")
             }

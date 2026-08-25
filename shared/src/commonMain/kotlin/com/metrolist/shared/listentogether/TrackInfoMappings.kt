@@ -9,6 +9,8 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import io.ktor.http.URLBuilder
+import io.ktor.http.takeFrom
 
 fun TrackInfo.toSongItem(
     fallbackArtist: String? = null,
@@ -18,9 +20,27 @@ fun TrackInfo.toSongItem(
     return SongItem(
         id = id,
         title = title,
-        thumbnail = thumbnail,
+        thumbnail = thumbnail?.takeIf(::isAllowedRemoteArtworkUrl),
         artists = listOf(ArtistTiny(id = null, name = artist.ifBlank { fallbackArtist ?: artist })),
         album = album?.let { AlbumTiny(id = null, name = it) },
         duration = durationSeconds.takeUnless { omitNonPositiveDuration && it <= 0L },
     )
 }
+
+internal fun isAllowedRemoteArtworkUrl(value: String): Boolean {
+    val url = runCatching { URLBuilder().takeFrom(value) }.getOrNull() ?: return false
+    if (url.protocol.name != "https" || !url.user.isNullOrEmpty() || !url.password.isNullOrEmpty()) return false
+    if (url.port != 0 && url.port != 443) return false
+    val host = url.host.lowercase()
+    return REMOTE_ARTWORK_HOSTS.any { host == it || host.endsWith(".$it") }
+}
+
+private val REMOTE_ARTWORK_HOSTS =
+    setOf(
+        "ytimg.com",
+        "ggpht.com",
+        "googleusercontent.com",
+        "mzstatic.com",
+        "scdn.co",
+        "spotifycdn.com",
+    )

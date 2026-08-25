@@ -27,6 +27,7 @@ import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.utils.csvCell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,7 +152,7 @@ private enum class ExportFormat(
                                 song.artists.joinToString(", ") { it.name },
                                 song.album?.name.orEmpty(),
                                 "https://music.youtube.com/watch?v=${song.id}",
-                            ).joinToString(",") { value -> "\"${value.replace("\"", "\"\"")}\"" },
+                            ).joinToString(",", transform = ::csvCell),
                         )
                     }
                 }

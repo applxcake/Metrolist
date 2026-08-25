@@ -15,11 +15,10 @@ import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.websocket.WebSockets
@@ -38,6 +37,7 @@ import java.time.format.DateTimeFormatter
 
 object AndroidListenTogetherManager {
     private const val TAG = "AndroidListenTogether"
+    private const val MAX_FRAME_SIZE_BYTES = 256L * 1024
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val playback = AndroidListenTogetherPlayback(scope)
 
@@ -117,17 +117,14 @@ object AndroidListenTogetherManager {
     }
 
     private fun createHttpClient() =
-        HttpClient(OkHttp) {
-            install(WebSockets)
+        HttpClient(CIO) {
+            install(WebSockets) {
+                maxFrameSize = MAX_FRAME_SIZE_BYTES
+            }
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000L
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                 socketTimeoutMillis = 60_000L
-            }
-            engine {
-                config {
-                    AndroidNetworkInspector.configure(this)
-                }
             }
         }
 }

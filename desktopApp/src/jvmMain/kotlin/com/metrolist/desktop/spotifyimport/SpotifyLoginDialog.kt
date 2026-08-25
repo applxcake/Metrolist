@@ -63,6 +63,8 @@ import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
+private const val MAX_HELPER_OUTPUT_BYTES = 1024 * 1024
+
 @Composable
 internal fun SpotifyLoginDialog(
     onDismissRequest: () -> Unit,
@@ -210,7 +212,6 @@ private suspend fun runSpotifyWindowsHelper(): Result<String> =
         val helper = resolveWindowsLoginHelper()
         try {
             check(helper.exists()) { "The Windows login helper was not found. Rebuild metro-wv2-helper." }
-            val output = File.createTempFile("metro_spotify_auth_", ".json")
             val processReference = AtomicReference<Process?>()
             val cancellationHandle =
                 currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
@@ -218,16 +219,19 @@ private suspend fun runSpotifyWindowsHelper(): Result<String> =
                 }
             try {
                 val process =
-                    ProcessBuilder(helper.absolutePath, "--output", output.absolutePath, "--provider", "spotify")
+                    ProcessBuilder(helper.absolutePath, "--provider", "spotify")
                         .redirectErrorStream(true)
                         .start()
                 processReference.set(process)
-                process.inputStream.bufferedReader().use { it.readText() }
+                val bytes = process.inputStream.use { it.readNBytes(MAX_HELPER_OUTPUT_BYTES + 1) }
                 currentCoroutineContext().ensureActive()
-                check(process.waitFor() == 0 && output.isFile) { "The Spotify login window closed before sign-in completed." }
+                check(bytes.size <= MAX_HELPER_OUTPUT_BYTES) { "Login helper output exceeded the size limit." }
+                check(process.waitFor() == 0 && bytes.isNotEmpty()) {
+                    "The Spotify login window closed before sign-in completed."
+                }
                 val cookie =
                     Json
-                        .parseToJsonElement(output.readText())
+                        .parseToJsonElement(bytes.decodeToString())
                         .jsonObject["spotifyCookie"]
                         ?.jsonPrimitive
                         ?.content
@@ -236,7 +240,6 @@ private suspend fun runSpotifyWindowsHelper(): Result<String> =
             } finally {
                 cancellationHandle?.dispose()
                 if (currentCoroutineContext()[Job]?.isCancelled == true) processReference.get()?.destroyForcibly()
-                output.delete()
             }
         } catch (error: CancellationException) {
             throw error

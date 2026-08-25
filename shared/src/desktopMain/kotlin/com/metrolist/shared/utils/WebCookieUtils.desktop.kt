@@ -10,17 +10,22 @@ import java.nio.file.attribute.BasicFileAttributes
 actual fun clearWebCookies() {
     val osName = System.getProperty("os.name")
     val userHome = File(System.getProperty("user.home"))
-    val (profileDirectory, allowedRoot) =
+    val (profileDirectories, allowedRoot) =
         when {
             osName.contains("win", ignoreCase = true) -> {
                 val localAppData = System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)
                 val baseDirectory = localAppData?.let(::File) ?: File(userHome, "AppData/Local")
-                File(baseDirectory, "Metrolist/WebView2") to baseDirectory
+                val appDirectory = File(baseDirectory, "Metrolist")
+                listOf(
+                    File(appDirectory, "WebView2"),
+                    File(appDirectory, "login-helper"),
+                    File(appDirectory, "spotify-login-helper"),
+                ) to appDirectory
             }
 
             osName.contains("mac", ignoreCase = true) -> {
-                val baseDirectory = File(userHome, "Library/Application Support")
-                File(baseDirectory, "Metrolist/WebView") to baseDirectory
+                val appDirectory = File(userHome, "Library/Application Support/Metrolist")
+                listOf(File(appDirectory, "WebView")) to appDirectory
             }
 
             else -> {
@@ -31,10 +36,11 @@ actual fun clearWebCookies() {
                         ?.let(::File)
                         ?.takeIf(File::isAbsolute)
                 val baseDirectory = xdgDataHome ?: File(userHome, ".local/share")
-                File(baseDirectory, "Metrolist/WebView") to baseDirectory
+                val appDirectory = File(baseDirectory, "Metrolist")
+                listOf(File(appDirectory, "WebView")) to appDirectory
             }
         }
-    deleteWebViewProfileDirectory(profileDirectory, allowedRoot)
+    profileDirectories.forEach { deleteWebViewProfileDirectory(it, allowedRoot) }
 }
 
 internal fun deleteWebViewProfileDirectory(

@@ -647,11 +647,20 @@ actual class VideoPlayer actual constructor(
         val activeDecodeThread = decodeThread?.also { it.interrupt() }
         decodeThread = null
         pendingSeekMs = null
-        // Unblock any in-flight reads immediately
+        // Unblock native reads, then wait until no decode write can still target the bitmap pool.
         runCatching { activeSource?.close() }
+        var interrupted = false
+        while (activeDecodeThread?.isAlive == true) {
+            try {
+                activeDecodeThread.join()
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
+
         runCatching { activeGrabber?.release() }
         runCatching { activeRenderer?.close() }
-
         for (holder in frameHolders) {
             holder.reset()
         }
@@ -660,12 +669,6 @@ actual class VideoPlayer actual constructor(
         audioShortBuffer = null
         cachedW = 0
         cachedH = 0
-
-        try {
-            activeDecodeThread?.join(200)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
     }
 
     private var audioPcmBuffer: ByteArray? = null
@@ -773,6 +776,8 @@ actual class VideoPlayer actual constructor(
                 uStride = holder.uStride,
                 vAddress = holder.vAddr,
                 vStride = holder.vStride,
+                destinationWidth = cachedW,
+                destinationHeight = cachedH,
             )
 
         val videoFrame: VideoFrame?

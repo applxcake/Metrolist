@@ -78,9 +78,29 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.koin.core.context.GlobalContext
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
+
+internal fun validatedLocalMediaUrl(value: String?): String? {
+    val raw = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    if (raw.startsWith("//") || raw.startsWith("\\\\")) return null
+    return runCatching {
+        val uri = URI(raw)
+        val path =
+            if (uri.scheme == null) {
+                Path.of(raw)
+            } else {
+                if (!uri.scheme.equals("file", ignoreCase = true) || !uri.authority.isNullOrEmpty()) return null
+                Path.of(uri)
+            }
+        val canonical = path.toRealPath()
+        canonical.takeIf { Files.isRegularFile(it) }?.toUri()?.toString()
+    }.getOrNull()
+}
 
 object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
@@ -102,6 +122,7 @@ object PlayerState {
     private var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
     private var automaticCacheJob: Job? = null
+    private var automaticCacheAllowedForCurrentTrack = true
     private const val PERSISTENCE_INTERVAL_MS = 5000L
     private var restoringPersistedPlayback = false
     private val playbackStatePersistence = PlaybackStatePersistence()
@@ -115,8 +136,9 @@ object PlayerState {
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
-    private fun beginPlaybackTransition(): Long {
+    private fun beginPlaybackTransition(allowAutomaticCache: Boolean = true): Long {
         restoringPersistedPlayback = false
+        automaticCacheAllowedForCurrentTrack = allowAutomaticCache
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
         gaplessPreloadJob?.cancel()
@@ -952,7 +974,10 @@ object PlayerState {
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
-                    LyricsState.fetchLyrics(song)
+                    LyricsState.clearLyrics()
+                    if (UiState.showLyricsDrawer || Settings.shared.showLyricsOnPlayer) {
+                        LyricsState.fetchLyrics(song)
+                    }
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                         scope.launch {
                             val position = PodcastLibrary.episodePosition(database, song.id)
@@ -1574,7 +1599,7 @@ object PlayerState {
         try {
             val resource =
                 if (videoId.startsWith("local_")) {
-                    val uri = hints.endpointParams
+                    val uri = validatedLocalMediaUrl(hints.endpointParams)
                     if (uri != null) {
                         com.metrolist.shared.youtube.playback.PlaybackResource(
                             videoId = videoId,
@@ -1786,7 +1811,7 @@ object PlayerState {
         track: SongItem,
         list: List<SongItem>? = null,
     ): Boolean {
-        val generation = withContext(Dispatchers.Main) { beginPlaybackTransition() }
+        val generation = withContext(Dispatchers.Main) { beginPlaybackTransition(allowAutomaticCache = false) }
         return withContext(Dispatchers.IO) {
             val playableTrack =
                 withContext(Dispatchers.Main) {
@@ -2547,6 +2572,7 @@ object PlayerState {
     ) {
         automaticCacheJob?.cancel()
         if (
+            !automaticCacheAllowedForCurrentTrack ||
             !Settings.shared.songCacheEnabled ||
             resource.isSabr ||
             Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID

@@ -4,8 +4,7 @@ import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.shared.settings.Settings
 
 object MetrolistPlayerConfigRepository : PlayerConfigRepository {
-    override val enabled: Boolean
-        get() = Settings.shared.githubNTransformEnabled
+    override val enabled: Boolean = false
 
     override val sourceUrl: String
         get() = Settings.shared.githubNTransformConfigUrl

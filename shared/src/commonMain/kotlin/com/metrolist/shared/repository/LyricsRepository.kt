@@ -412,7 +412,7 @@ class LyricsRepository(
                     val pieces = part.split(':', limit = 2)
                     pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
                 }.toSet()
-        if (enabledLanguages.isNotEmpty()) {
+        if (Settings.shared.lyricsRomanizationEnabled && enabledLanguages.isNotEmpty()) {
             val fullText = nonEmpty.joinToString("\n") { it.second.text }
             val romanized = enriched.toMutableList()
             nonEmpty.forEach { (index, entry) ->

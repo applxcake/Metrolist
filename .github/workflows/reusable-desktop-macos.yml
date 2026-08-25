@@ -13,11 +13,6 @@ on:
         required: false
         default: ''
         type: string
-      staging-release-tag:
-        description: Draft release tag used for cross-job package handoff
-        required: false
-        default: ''
-        type: string
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -25,10 +20,6 @@ on:
         type: boolean
     secrets:
       GRADLE_ENCRYPTION_KEY:
-        required: false
-      LASTFM_API_KEY:
-        required: false
-      LASTFM_SECRET:
         required: false
 
 jobs:
@@ -50,16 +41,6 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
-      - name: Validate release credentials
-        shell: bash
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-        run: |
-          set -euo pipefail
-          test -n "$LASTFM_API_KEY" || { echo "LASTFM_API_KEY is required for release builds" >&2; exit 1; }
-          test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for release builds" >&2; exit 1; }
-
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
@@ -72,9 +53,6 @@ jobs:
 
       - name: Build macOS DMG
         shell: bash
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
           set -euo pipefail
           ./gradlew \
@@ -122,12 +100,3 @@ jobs:
           path: ${{ steps.package.outputs.path }}
           if-no-files-found: error
           retention-days: 4
-
-      - name: Upload macOS staging asset
-        if: inputs.staging-release-tag != ''
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STAGING_RELEASE_TAG: ${{ inputs.staging-release-tag }}
-          PACKAGE_PATH: ${{ steps.package.outputs.path }}
-        run: gh release upload "$STAGING_RELEASE_TAG" "$PACKAGE_PATH" --clobber --repo "$GITHUB_REPOSITORY"

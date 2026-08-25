@@ -11,10 +11,10 @@ class ListenTogetherServerUrlPolicyTest {
     }
 
     @Test
-    fun allowsCleartextOnlyForLocalNetworks() {
-        assertTrue(isAllowedListenTogetherServerUrl("ws://127.0.0.1:8080/ws"))
-        assertTrue(isAllowedListenTogetherServerUrl("ws://192.168.1.10/ws"))
-        assertTrue(isAllowedListenTogetherServerUrl("ws://[::1]:8080/ws"))
+    fun rejectsAllCleartextServers() {
+        assertFalse(isAllowedListenTogetherServerUrl("ws://127.0.0.1:8080/ws"))
+        assertFalse(isAllowedListenTogetherServerUrl("ws://192.168.1.10/ws"))
+        assertFalse(isAllowedListenTogetherServerUrl("ws://[::1]:8080/ws"))
         assertFalse(isAllowedListenTogetherServerUrl("ws://example.com/ws"))
         assertFalse(isAllowedListenTogetherServerUrl("ws://8.8.8.8/ws"))
     }

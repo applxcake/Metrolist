@@ -39,18 +39,6 @@ ICO_SIZES = [16, 32, 48, 64, 128, 256]
 _original_png_bytes: bytes = (RESOURCES / "logo.png").read_bytes()
 
 
-def ensure_pillow():
-    try:
-        from PIL import Image  # noqa: F401
-    except ImportError:
-        print("Installing Pillow...")
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "Pillow", "--quiet",
-             "--break-system-packages"],
-            check=True,
-        )
-
-
 def render_svg_to_rgba(size: int) -> "Image.Image":
     """Render logo.svg to a transparent RGBA image at the given size."""
     from PIL import Image
@@ -148,7 +136,10 @@ def write_macos_icns():
 # ── entry point ────────────────────────────────────────────────────────────
 
 def main():
-    ensure_pillow()
+    try:
+        from PIL import Image  # noqa: F401
+    except ImportError as error:
+        raise SystemExit("Pillow is required; install the pinned icon-generation dependency first") from error
 
     os_name = platform.system()
     print(f"Generating installer icons (platform={os_name})...")

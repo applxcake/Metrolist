@@ -68,24 +68,26 @@ private fun linkLabel(url: String): String =
     runCatching {
         val host = getUrlHost(url)?.lowercase() ?: return url
         when {
-            host.contains("wikipedia.org") -> "Wikipedia"
-            host.contains("creativecommons.org") -> creativeCommonsLicenseLabel(url) ?: "Creative Commons"
-            host.contains("last.fm") -> "Last.fm"
-            host.contains("musicbrainz.org") -> "MusicBrainz"
-            host.contains("discogs.com") -> "Discogs"
-            host.contains("facebook.com") -> "Facebook"
-            host.contains("instagram.com") -> "Instagram"
-            host.contains("twitter.com") || host.contains("x.com") -> "X"
-            host.contains("youtube.com") || host.contains("youtu.be") -> "YouTube"
-            host.contains("tiktok.com") -> "TikTok"
-            host.contains("spotify.com") -> "Spotify"
+            host.matchesDomain("wikipedia.org") -> "Wikipedia"
+            host.matchesDomain("creativecommons.org") -> creativeCommonsLicenseLabel(url) ?: "Creative Commons"
+            host.matchesDomain("last.fm") -> "Last.fm"
+            host.matchesDomain("musicbrainz.org") -> "MusicBrainz"
+            host.matchesDomain("discogs.com") -> "Discogs"
+            host.matchesDomain("facebook.com") -> "Facebook"
+            host.matchesDomain("instagram.com") -> "Instagram"
+            host.matchesDomain("twitter.com") || host.matchesDomain("x.com") -> "X"
+            host.matchesDomain("youtube.com") || host.matchesDomain("youtu.be") -> "YouTube"
+            host.matchesDomain("tiktok.com") -> "TikTok"
+            host.matchesDomain("spotify.com") -> "Spotify"
             else -> host.removePrefix("www.")
         }
     }.getOrDefault(url)
 
 private fun normalizeUrl(url: String): String = if (url.startsWith("//")) "https:$url" else url
 
-private fun isCreativeCommonsUrl(url: String): Boolean = url.contains("creativecommons.org", ignoreCase = true)
+private fun String.matchesDomain(domain: String): Boolean = this == domain || endsWith(".$domain")
+
+private fun isCreativeCommonsUrl(url: String): Boolean = getUrlHost(url)?.lowercase()?.matchesDomain("creativecommons.org") == true
 
 private fun findLicensePhraseStart(text: String): Int {
     val match = Regex("(?i)(creative commons|\\bcc\\b)").find(text) ?: return -1

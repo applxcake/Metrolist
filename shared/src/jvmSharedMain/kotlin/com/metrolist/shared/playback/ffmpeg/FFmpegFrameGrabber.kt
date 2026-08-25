@@ -22,6 +22,15 @@ import java.net.URL
 import java.nio.*
 import java.util.*
 
+internal fun canDirectCopyPlanar(
+    sourceWidth: Int,
+    sourceHeight: Int,
+    destinationWidth: Int,
+    destinationHeight: Int,
+): Boolean =
+    sourceWidth > 0 && sourceHeight > 0 &&
+        sourceWidth == destinationWidth && sourceHeight == destinationHeight
+
 class FFmpegFrameGrabber : FrameGrabber {
     companion object {
         class Exception : FrameGrabber.Exception {
@@ -1282,6 +1291,8 @@ class FFmpegFrameGrabber : FrameGrabber {
         uStride: Int,
         vAddress: Long,
         vStride: Int,
+        destinationWidth: Int,
+        destinationHeight: Int,
     ): PlanarFrameInfo? {
         if (yAddress == 0L || yStride <= 0) return null
         val pic = picture ?: return null
@@ -1309,7 +1320,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
         val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
-        if (srcW <= 0 || srcH <= 0) return null
+        if (!canDirectCopyPlanar(srcW, srcH, destinationWidth, destinationHeight)) return null
 
         val srcFmt = sourceFrame.format()
         val srcLinesize0 = sourceFrame.linesize(0)
@@ -1449,10 +1460,10 @@ class FFmpegFrameGrabber : FrameGrabber {
         val sample_format = sFrame.format()
         if (sample_format == AV_SAMPLE_FMT_NONE || sFrame.nb_samples() <= 0) return
         val nbChannels = audioCtx.ch_layout().nb_channels()
-        if (nbChannels <= 0) return
+        if (nbChannels !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
 
         val planes = if (av_sample_fmt_is_planar(sample_format) != 0) sFrame.ch_layout().nb_channels() else 1
-        if (planes <= 0) return
+        if (planes !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
         val data_size =
             av_samples_get_buffer_size(
                 null as IntPointer?,
@@ -1522,13 +1533,15 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             val sample_size_in = sFrame.nb_samples()
-            val planes_out = if (av_sample_fmt_is_planar(samples_format) != 0) sFrame.ch_layout().nb_channels() else 1
-            if (planes_out <= 0) return
+            val planes_out = if (av_sample_fmt_is_planar(samples_format) != 0) audioChannels else 1
+            if (planes_out !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
             val sample_size_out = swr_get_out_samples(samples_convert_ctx, sample_size_in)
             val sample_bytes_out = av_get_bytes_per_sample(samples_format)
             if (sample_bytes_out <= 0 || sample_size_out <= 0) return
-            val buffer_size_out = sample_size_out * sample_bytes_out * (if (planes_out > 1) 1 else samples_channels)
-            if (buffer_size_out <= 0) return
+            val bufferSizeOut =
+                sample_size_out.toLong() * sample_bytes_out * (if (planes_out > 1) 1 else samples_channels)
+            if (bufferSizeOut !in 1..Int.MAX_VALUE.toLong()) return
+            val buffer_size_out = bufferSizeOut.toInt()
             if (samples_buf_out == null || samples_buf_out!!.size != planes_out ||
                 samples_ptr_out!![0]!!.capacity() < buffer_size_out.toLong()
             ) {
@@ -1553,10 +1566,12 @@ class FFmpegFrameGrabber : FrameGrabber {
             frame!!.audioChannels = audioChannels
             frame!!.samples = samples_buf_out
 
-            val ptrOut = plane_ptr ?: PointerPointer<Pointer>(planes_out.toLong())
+            val ptrOut = plane_ptr ?: return
+            val ptrIn = plane_ptr2 ?: return
+            val inputPlanes = samples_ptr?.size ?: return
+            if (planes_out > ptrOut.capacity() || inputPlanes > ptrIn.capacity()) return
             for (i in 0 until planes_out) ptrOut.put(i.toLong(), samples_ptr_out!![i])
-            val ptrIn = plane_ptr2 ?: PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
-            for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
+            for (i in 0 until inputPlanes) ptrIn.put(i.toLong(), samples_ptr!![i])
 
             val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
             if (ret < 0) {

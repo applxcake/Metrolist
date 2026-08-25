@@ -1,8 +1,8 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
+import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -18,6 +18,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 private data class BetterLyricsResponse(
     val ttml: String,
 )
+
+private const val MAX_LYRICS_RESPONSE_BYTES = 1024 * 1024
 
 class BetterLyricsProvider(
     private val httpClient: HttpClient,
@@ -40,7 +42,8 @@ class BetterLyricsProvider(
                     header("Accept", "application/json")
                 }
             if (response.status == HttpStatusCode.OK) {
-                val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
+                val body = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+                val ttml = json.decodeFromString<BetterLyricsResponse>(body).ttml
                 parseTtmlToMlx(ttml, title, artist, "BetterLyrics").takeIf { it.isNotBlank() }
             } else {
                 null
@@ -82,6 +85,7 @@ internal fun parseTtmlToMlx(
     artist: String,
     source: String,
 ): String {
+    if (!isTtmlWithinLimits(ttml)) return ""
     val lines = mutableListOf<TtmlLine>()
     val agentTypes = mutableMapOf<String, String>()
 
@@ -114,8 +118,9 @@ internal fun parseTtmlToMlx(
 
         findChild(root, "body")?.let { walk(it, lines, globalOffset, null) }
 
-        val romanLinesList = parseTransliterations(root, globalOffset)
+        val romanLinesList = parseTransliterations(root, globalOffset).take(MAX_TTML_LINES)
         val romanKeyMap = romanLinesList.filter { !it.key.isNullOrBlank() }.associateBy { it.key!! }
+        val romanTimeMap = romanLinesList.groupBy { (it.startTime * 4).toLong() }
 
         val sortedLines = lines.sortedBy { it.startTime }
 
@@ -185,7 +190,11 @@ internal fun parseTtmlToMlx(
                 val currentIdx = mainLineCount++
                 val romanMatch =
                     (if (!line.key.isNullOrBlank()) romanKeyMap[line.key] else null)
-                        ?: romanLinesList.find { kotlin.math.abs(it.startTime - line.startTime) < 0.25 }
+                        ?: (-1L..1L)
+                            .asSequence()
+                            .flatMap { romanTimeMap[(line.startTime * 4).toLong() + it].orEmpty().asSequence() }
+                            .minByOrNull { kotlin.math.abs(it.startTime - line.startTime) }
+                            ?.takeIf { kotlin.math.abs(it.startTime - line.startTime) < 0.25 }
                         ?: romanLinesList.getOrNull(currentIdx)
 
                 if (romanMatch != null) {
@@ -214,6 +223,54 @@ internal fun parseTtmlToMlx(
     } catch (_: Exception) {
         return ""
     }
+}
+
+private const val MAX_TTML_CHARS = 512 * 1_024
+private const val MAX_TTML_DEPTH = 64
+private const val MAX_TTML_NODES = 10_000
+private const val MAX_TTML_LINES = 5_000
+
+internal fun isTtmlWithinLimits(text: String): Boolean {
+    if (text.length > MAX_TTML_CHARS) return false
+    var index = 0
+    var depth = 0
+    var nodes = 0
+    while (index < text.length) {
+        if (text[index] != '<') {
+            index++
+            continue
+        }
+        val marker = text.getOrNull(index + 1)
+        var cursor = index + 1
+        var quote: Char? = null
+        while (cursor < text.length) {
+            val char = text[cursor]
+            if (quote == null && (char == '\'' || char == '"')) {
+                quote = char
+            } else if (char == quote) {
+                quote = null
+            }
+            if (char == '>' && quote == null) break
+            cursor++
+        }
+        if (cursor >= text.length) return false
+        if (marker == '/') {
+            if (--depth < 0) return false
+        } else if (marker != '!' && marker != '?') {
+            nodes++
+            if (nodes > MAX_TTML_NODES) return false
+            if (text
+                    .substring(index, cursor)
+                    .trimEnd()
+                    .endsWith('/')
+                    .not() && ++depth > MAX_TTML_DEPTH
+            ) {
+                return false
+            }
+        }
+        index = cursor + 1
+    }
+    return depth == 0
 }
 
 private fun localName(el: Element) = el.localName ?: el.nodeName.substringAfterLast(':')
@@ -276,21 +333,28 @@ private fun walk(
     offset: Double,
     parentAgent: String?,
 ) {
-    var currentAgent = parentAgent
-    when (localName(element)) {
-        "div" -> {
-            getAttr(element, "agent").let { if (it.isNotEmpty()) currentAgent = it }
-        }
+    val pending = ArrayDeque<Pair<Element, String?>>()
+    pending.addLast(element to parentAgent)
+    while (pending.isNotEmpty() && lines.size < MAX_TTML_LINES) {
+        val (current, inheritedAgent) = pending.removeLast()
+        var currentAgent = inheritedAgent
+        when (localName(current)) {
+            "div" -> {
+                getAttr(current, "agent").let { if (it.isNotEmpty()) currentAgent = it }
+            }
 
-        "p" -> {
-            parseP(element, lines, offset, currentAgent)
-            return
+            "p" -> {
+                parseP(current, lines, offset, currentAgent)
+                continue
+            }
         }
-    }
-    var child = element.firstChild
-    while (child != null) {
-        if (child is Element) walk(child, lines, offset, currentAgent)
-        child = child.nextSibling
+        val children = mutableListOf<Element>()
+        var child = current.firstChild
+        while (child != null) {
+            if (child is Element) children.add(child)
+            child = child.nextSibling
+        }
+        for (index in children.lastIndex downTo 0) pending.addLast(children[index] to currentAgent)
     }
 }
 
@@ -552,7 +616,8 @@ class UnisonProvider(
                 }
             if (response.status != HttpStatusCode.OK) return null
 
-            val body = json.decodeFromString<UnisonResponse>(response.body<String>())
+            val responseBody = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+            val body = json.decodeFromString<UnisonResponse>(responseBody)
             if (!body.success) return null
             val data = body.data ?: return null
             val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null

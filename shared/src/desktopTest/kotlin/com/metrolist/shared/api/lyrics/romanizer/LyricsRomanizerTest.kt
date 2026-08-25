@@ -1,10 +1,19 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
+import com.metrolist.shared.model.WordTimestamp
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LyricsRomanizerTest {
+    @Test
+    fun oversizedRomanizationAlignmentFallsBackToIsolatedGuides() {
+        val guides = List(500) { "guide" }
+        val words = List(500) { WordTimestamp("word", 0.0, 1.0) }
+
+        assertEquals(guides, LyricsRomanizer.alignRomanizationAnchors("x".repeat(500), guides, words))
+    }
+
     @Test
     fun romanizesChineseAsToneMarkedPinyin() =
         runBlocking {
@@ -60,6 +69,13 @@ class LyricsRomanizerTest {
 
             assertEquals("konnichiwa", result)
         }
+
+    @Test
+    fun boundsRecursiveArabicPrefixes() {
+        val result = ArabicRomanizer.romanize("و".repeat(10_000))
+
+        assertEquals(true, result.isNotEmpty())
+    }
 
     @Test
     fun romanizesArabicCommonWordsAndMultiWord() =

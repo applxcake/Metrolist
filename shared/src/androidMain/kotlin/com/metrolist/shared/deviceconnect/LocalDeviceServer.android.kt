@@ -43,7 +43,9 @@ actual class LocalDeviceServer {
             try {
                 val server =
                     embeddedServer(CIO, port = candidate) {
-                        install(WebSockets)
+                        install(WebSockets) {
+                            maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES
+                        }
                         routing {
                             webSocket("/connect") {
                                 onChannel(ServerDeviceChannel(this))

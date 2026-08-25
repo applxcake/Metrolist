@@ -6,6 +6,8 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canSwitchToAudioTrack
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
@@ -113,6 +115,7 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
+        if (!song.canSwitchToMusicVideo) return MusicVideoResult.NotFound
         YtLogger.d(TAG, "resolveMusicVideo start")
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
@@ -260,6 +263,7 @@ class MusicVideoResolver(
     }
 
     suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
+        if (!video.canSwitchToAudioTrack) return MusicTrackResult.NotFound
         lookupAuthoritative(video)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (acceptsMusicTrackType(type)) {

@@ -34,7 +34,6 @@ import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
-import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -60,6 +59,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val MAX_HELPER_OUTPUT_BYTES = 1024 * 1024
 
 private enum class LoginStage {
     Authenticating,
@@ -131,7 +132,7 @@ fun LoginDialog(
                         loginCompleted = true
                         onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
                     },
-                    onDismissRequest = onDismissRequest,
+                    onDismissRequest = requestDismiss,
                 )
             } else if (!webKitAvailable) {
                 WebViewUnavailableContent(
@@ -166,7 +167,6 @@ private fun WindowsHelperContent(
             try {
                 isRunning = true
                 status = "Launching external login window..."
-                val tempFile = java.io.File.createTempFile("metro_auth_", ".json")
 
                 // Resolve helper path
                 val helperExeName = "metro-wv2-helper.exe"
@@ -189,15 +189,16 @@ private fun WindowsHelperContent(
                     return@launch
                 }
 
-                val pb = ProcessBuilder(helperExe.absolutePath, "--output", tempFile.absolutePath)
-                val process = pb.start()
+                val process = ProcessBuilder(helperExe.absolutePath).redirectErrorStream(true).start()
+                val content =
+                    withContext(Dispatchers.IO) {
+                        val bytes = process.inputStream.use { it.readNBytes(MAX_HELPER_OUTPUT_BYTES + 1) }
+                        check(bytes.size <= MAX_HELPER_OUTPUT_BYTES) { "Login helper output exceeded the size limit" }
+                        process.waitFor()
+                        bytes.decodeToString()
+                    }
 
-                withContext(Dispatchers.IO) {
-                    process.waitFor()
-                }
-
-                if (tempFile.exists() && tempFile.length() > 0) {
-                    val content = tempFile.readText()
+                if (content.isNotBlank()) {
                     val json = Json.parseToJsonElement(content).jsonObject
                     val authData =
                         AuthData(
@@ -212,7 +213,6 @@ private fun WindowsHelperContent(
                     } else {
                         status = "Login window closed without finishing."
                     }
-                    tempFile.delete()
                 } else {
                     status = "Login window closed or failed."
                 }
@@ -304,9 +304,7 @@ private fun WebViewContent(
                     val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
                     val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
                     val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                    val googleCookies = webViewState.cookieManager.getCookies("https://accounts.google.com")
-                    val rootGoogleCookies = webViewState.cookieManager.getCookies("https://google.com")
-                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies + googleCookies + rootGoogleCookies)
+                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
                 } catch (_: Exception) {
                     emptyList()
                 }
@@ -372,17 +370,16 @@ private fun WebViewContent(
 
     suspend fun checkAvailableAccounts(authData: AuthData) {
         loginStage = LoginStage.CheckingAccounts
-        authManager.saveCredentials(
-            cookie = authData.cookie,
-            visitorData = authData.visitorData,
-            dataSyncId = authData.dataSyncId,
-            accountInfo = AccountInfo("", null, null, null),
-            authUser = authData.authUser,
-        )
-
         val accounts =
             try {
-                GlobalYouTubeRepository.instance.getAccountsList()
+                authManager.withTemporaryCredentials(
+                    cookie = authData.cookie,
+                    visitorData = authData.visitorData,
+                    dataSyncId = authData.dataSyncId,
+                    authUser = authData.authUser,
+                ) {
+                    GlobalYouTubeRepository.instance.getAccountsList()
+                }
             } catch (e: Exception) {
                 emptyList()
             }

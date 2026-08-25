@@ -5,12 +5,12 @@
 
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +68,7 @@ class AppleMusicArtworkService(
     companion object {
         private const val TAG = "AppleMusicArtwork"
         private const val ARTWORK_SIZE = 4000
+        private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
         private val titleCleanupPatterns =
             listOf(
@@ -228,11 +229,11 @@ class AppleMusicArtworkService(
                     parameter("limit", 50)
                     parameter("country", Settings.shared.lastResolvedContentCountry)
                 }
-            val body = response.bodyAsText()
-            if (!response.status.isSuccess() || body.isBlank()) {
+            val body = response.bodyAsTextLimited(MAX_RESPONSE_BYTES)
+            if (!response.status.isSuccess() || body.isNullOrBlank()) {
                 YtLogger.w(
                     TAG,
-                    "iTunes artwork search skipped: status=${response.status}, emptyBody=${body.isBlank()}",
+                    "iTunes artwork search skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}",
                 )
                 hadFailedResponse = true
                 continue
@@ -294,11 +295,11 @@ class AppleMusicArtworkService(
                 parameter("limit", 200)
                 parameter("country", Settings.shared.lastResolvedContentCountry)
             }
-        val body = response.bodyAsText()
-        if (!response.status.isSuccess() || body.isBlank()) {
+        val body = response.bodyAsTextLimited(MAX_RESPONSE_BYTES)
+        if (!response.status.isSuccess() || body.isNullOrBlank()) {
             YtLogger.w(
                 TAG,
-                "Artist artwork lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}",
+                "Artist artwork lookup skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}",
             )
             throw IllegalStateException("iTunes artist lookup returned no usable response.")
         }
@@ -321,11 +322,11 @@ class AppleMusicArtworkService(
                 parameter("limit", 3)
                 parameter("country", Settings.shared.lastResolvedContentCountry)
             }
-        val body = response.bodyAsText()
-        if (!response.status.isSuccess() || body.isBlank()) {
+        val body = response.bodyAsTextLimited(MAX_RESPONSE_BYTES)
+        if (!response.status.isSuccess() || body.isNullOrBlank()) {
             YtLogger.w(
                 TAG,
-                "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}",
+                "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}",
             )
             throw IllegalStateException("iTunes artist search returned no usable response.")
         }

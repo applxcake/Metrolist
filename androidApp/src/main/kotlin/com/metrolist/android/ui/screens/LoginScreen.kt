@@ -190,17 +190,16 @@ fun LoginScreen(
 
     suspend fun checkAvailableAccounts(authData: AuthData) {
         loginStage = LoginStage.CheckingAccounts
-        authManager.saveCredentials(
-            cookie = authData.cookie,
-            visitorData = authData.visitorData,
-            dataSyncId = authData.dataSyncId,
-            accountInfo = AccountInfo("", null, null, null),
-            authUser = authData.authUser,
-        )
-
         val accounts =
             try {
-                GlobalYouTubeRepository.instance.getAccountsList()
+                authManager.withTemporaryCredentials(
+                    cookie = authData.cookie,
+                    visitorData = authData.visitorData,
+                    dataSyncId = authData.dataSyncId,
+                    authUser = authData.authUser,
+                ) {
+                    GlobalYouTubeRepository.instance.getAccountsList()
+                }
             } catch (e: Exception) {
                 emptyList()
             }

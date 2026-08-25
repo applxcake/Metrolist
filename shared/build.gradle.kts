@@ -17,7 +17,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
-val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("v0.2.0")
+val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("v0.2.1")
 
 kotlin {
     // Standard KMP configuration for Android
@@ -25,6 +25,7 @@ kotlin {
         namespace = "com.metrolist.shared"
         compileSdk = 37
         minSdk = 23
+        androidResources.enable = true
         withHostTest {}
     }
 
@@ -97,6 +98,7 @@ kotlin {
                     implementation(project(":listenTogetherProto"))
                     implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
+                    implementation(libs.okhttp)
                     api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
@@ -110,6 +112,7 @@ kotlin {
                 implementation(libs.activity)
                 implementation(libs.coil.network.okhttp)
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.server.cio)

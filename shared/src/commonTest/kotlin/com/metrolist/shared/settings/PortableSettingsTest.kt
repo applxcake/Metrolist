@@ -8,6 +8,11 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class PortableSettingsTest {
     @Test
+    fun automaticSongCacheIsOptIn() {
+        assertFalse(Settings(FakeSettings()).songCacheEnabled)
+    }
+
+    @Test
     fun hiddenLibraryItemsRemainPortableUnderLegacySettingKey() {
         val settings = Settings(FakeSettings())
         settings.hiddenLibraryPlaylistsJson = "[{\"type\":\"album\",\"id\":\"album-id\",\"title\":\"Album\"}]"
@@ -18,7 +23,7 @@ class PortableSettingsTest {
     }
 
     @Test
-    fun exportIncludesCredentialsAndPrivateIntegrationData() {
+    fun exportExcludesCredentialsAndPrivateIntegrationData() {
         val settings = Settings(FakeSettings())
         settings.dynamicTheme = false
         settings.materialYouEnabled = false
@@ -37,16 +42,16 @@ class PortableSettingsTest {
         assertTrue(backup.entries.any { it.key == "dynamicTheme" && it.value == "false" })
         assertTrue(backup.entries.any { it.key == "materialYouEnabled" && it.value == "false" })
         assertTrue(backup.entries.any { it.key == "androidActiveFontId" && it.value == "lato" })
-        assertTrue(backup.entries.any { it.key == "innerTubeCookie" && it.value == "youtube-secret" })
-        assertTrue(backup.entries.any { it.key == "lastFmSession" && it.value == "lastfm-secret" })
-        assertTrue(backup.entries.any { it.key == "listenBrainzToken" && it.value == "listenbrainz-secret" })
-        assertTrue(backup.entries.any { it.key == "lyricsAiApiKey" && it.value == "api-secret" })
+        assertFalse(backup.entries.any { it.key == "innerTubeCookie" })
+        assertFalse(backup.entries.any { it.key == "lastFmSession" })
+        assertFalse(backup.entries.any { it.key == "listenBrainzToken" })
+        assertFalse(backup.entries.any { it.key == "lyricsAiApiKey" })
         assertTrue(backup.entries.any { it.key == "discordUsername" && it.value == "private-discord-name" })
-        assertTrue(backup.entries.any { it.key == "listenTogetherDesktopSession" && it.value == "room-secret" })
+        assertFalse(backup.entries.any { it.key == "listenTogetherDesktopSession" })
     }
 
     @Test
-    fun importRestoresSensitiveEntries() {
+    fun importIgnoresSensitiveEntries() {
         val backing = FakeSettings()
         val settings = Settings(backing)
 
@@ -63,8 +68,8 @@ class PortableSettingsTest {
 
         val restored = Settings(backing)
         assertEquals("DE", restored.contentCountry)
-        assertEquals("stolen-cookie", restored.innerTubeCookie)
-        assertEquals("stolen-token", restored.listenBrainzToken)
+        assertEquals("", restored.innerTubeCookie)
+        assertEquals("", restored.listenBrainzToken)
     }
 
     @Test

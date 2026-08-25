@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -128,6 +129,7 @@ object AppUpdateManager {
             Settings.shared.lastUpdateCheckTimestamp = 0L
             Settings.shared.cachedAvailableUpdateJson = ""
             Settings.shared.cachedUpdateReleasesJson = ""
+            Settings.shared.pendingUpdateReleaseJson = ""
         }
         val now = System.currentTimeMillis()
         val lastAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
@@ -253,6 +255,11 @@ object AppUpdateManager {
                     return@runCatching
                 }
                 check(partial.renameTo(output)) { "Could not finalize update" }
+                if (!verifyApkIdentity(context, output)) {
+                    output.delete()
+                    mutableState.value = AppUpdateState.Error(UpdateFailure.DIGEST, release)
+                    return@runCatching
+                }
                 Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
                 mutableState.value = AppUpdateState.Downloaded(release, output)
             }.onFailure {
@@ -269,6 +276,10 @@ object AppUpdateManager {
         file: File,
     ): Boolean =
         runCatching {
+            if (!verifyApkIdentity(context, file)) {
+                file.delete()
+                error("Update package identity does not match the installed app")
+            }
             val intent =
                 Intent(Intent.ACTION_VIEW).apply {
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -354,6 +365,47 @@ object AppUpdateManager {
         return actual.equals(expected, ignoreCase = true)
     }
 
+    @Suppress("DEPRECATION")
+    internal fun verifyApkIdentity(
+        context: Context,
+        file: File,
+    ): Boolean =
+        runCatching {
+            val packageManager = context.packageManager
+            val flags =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    PackageManager.GET_SIGNATURES
+                }
+            val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
+            if (archive.packageName != context.packageName) return false
+            val installed = packageManager.getPackageInfo(context.packageName, flags)
+            signerDigestsMatch(installed.signerBytes(), archive.signerBytes())
+        }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun PackageInfo.signerBytes(): List<ByteArray> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = signingInfo ?: return emptyList()
+            info.apkContentsSigners.orEmpty().map { it.toByteArray() } +
+                info.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        } else {
+            signatures.orEmpty().map { it.toByteArray() }
+        }
+    }
+
+    internal fun signerDigestsMatch(
+        installedSigners: List<ByteArray>,
+        archiveSigners: List<ByteArray>,
+    ): Boolean {
+        if (installedSigners.isEmpty() || archiveSigners.isEmpty()) return false
+        val installedDigests = installedSigners.mapTo(mutableSetOf(), ::sha256)
+        return archiveSigners.any { sha256(it) in installedDigests }
+    }
+
+    private fun sha256(value: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+
     internal fun compareVersions(
         left: String,
         right: String,
@@ -365,7 +417,7 @@ object AppUpdateManager {
 }
 
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
-private const val CACHE_SOURCE = "github-releases-kmp-v1"
+private const val CACHE_SOURCE = "github-releases-kmp-v2"
 private val PREFERRED_APK_NAMES =
     listOf(
         "Metrolist-KMP.apk",

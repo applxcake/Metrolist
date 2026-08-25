@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -7,7 +8,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
@@ -77,6 +77,10 @@ class AnimatedArtworkService(
 
         private const val CACHE_KEY_VERSION = "v6"
         private const val CACHE_MAX_AGE_SECONDS = 30L * 24 * 60 * 60
+        private const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
+        private const val MAX_HTML_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_SCRIPT_RESPONSE_BYTES = 16 * 1024 * 1024
+        private const val MAX_PLAYLIST_RESPONSE_BYTES = 1024 * 1024
 
         private val titleCleanupPatterns =
             listOf(
@@ -467,9 +471,9 @@ class AnimatedArtworkService(
                         parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
-            val body = response.bodyAsText()
-            if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "iTunes search skipped: status=${response.status}, emptyBody=${body.isBlank()}")
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
+            if (!response.status.isSuccess() || body.isNullOrBlank()) {
+                YtLogger.w(TAG, "iTunes search skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}")
                 return emptyList()
             }
             val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
@@ -501,9 +505,9 @@ class AnimatedArtworkService(
                         parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
-            val body = response.bodyAsText()
-            if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "Artist lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}")
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
+            if (!response.status.isSuccess() || body.isNullOrBlank()) {
+                YtLogger.w(TAG, "Artist lookup skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}")
                 return emptyList()
             }
             val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
@@ -533,9 +537,9 @@ class AnimatedArtworkService(
                         parameter("country", Settings.shared.lastResolvedContentCountry)
                     }
                 }
-            val body = response.bodyAsText()
-            if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}")
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
+            if (!response.status.isSuccess() || body.isNullOrBlank()) {
+                YtLogger.w(TAG, "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isNullOrBlank()}")
                 return null
             }
             val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(body)
@@ -679,12 +683,13 @@ class AnimatedArtworkService(
             YtLogger.d(TAG, "Fetching Apple Music browse page for dev token...")
             val browseHtml =
                 withTimeout(15_000.milliseconds) {
-                    httpClient
-                        .get("https://music.apple.com/us/browse") {
+                    val response =
+                        httpClient.get("https://music.apple.com/us/browse") {
                             header("User-Agent", UA)
                             header("Accept", "text/html")
-                        }.bodyAsText()
-                }
+                        }
+                    response.takeIf { it.status.isSuccess() }?.bodyAsTextLimited(MAX_HTML_RESPONSE_BYTES)
+                } ?: return null
             YtLogger.d(TAG, "Browse page fetched: ${browseHtml.length} bytes")
 
             val bundleRegex = Regex("""/assets/index[^"'\s]*\.js""")
@@ -698,11 +703,12 @@ class AnimatedArtworkService(
             val jsUrl = "https://music.apple.com$bundlePath"
             val js =
                 withTimeout(15_000.milliseconds) {
-                    httpClient
-                        .get(jsUrl) {
+                    val response =
+                        httpClient.get(jsUrl) {
                             header("User-Agent", UA)
-                        }.bodyAsText()
-                }
+                        }
+                    response.takeIf { it.status.isSuccess() }?.bodyAsTextLimited(MAX_SCRIPT_RESPONSE_BYTES)
+                } ?: return null
             YtLogger.d(TAG, "Bundle JS fetched: ${js.length} bytes")
 
             val jwtRegex = Regex("""eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
@@ -787,7 +793,6 @@ class AnimatedArtworkService(
                         )
                     }
                 }
-            val body = response.bodyAsText()
             if (response.status.value == 401) {
                 tokenMutex.withLock { tokenCache = null }
                 YtLogger.w(TAG, "AMP API 401 - token rejected")
@@ -799,6 +804,7 @@ class AnimatedArtworkService(
                 YtLogger.w(TAG, "AMP API returned ${response.status.value} (body omitted)")
                 return null
             }
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: return null
 
             val parsed = json.parseToJsonElement(body)
 
@@ -874,8 +880,9 @@ class AnimatedArtworkService(
         try {
             val playlist =
                 withTimeout(10_000.milliseconds) {
-                    httpClient.get(masterUrl).bodyAsText()
-                }
+                    val response = httpClient.get(masterUrl)
+                    response.takeIf { it.status.isSuccess() }?.bodyAsTextLimited(MAX_PLAYLIST_RESPONSE_BYTES)
+                } ?: return null
             val lines = playlist.lines()
 
             var currentInfo: String? = null

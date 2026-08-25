@@ -1,17 +1,21 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
+
+private const val MAX_MATCH_INPUT_CHARS = 1_024
+private const val MAX_LYRICS_RESPONSE_BYTES = 1024 * 1024
+private const val MAX_APPLE_SCRIPT_BYTES = 8 * 1024 * 1024
 
 class PaxsenixLyricsProvider(
     private val httpClient: HttpClient,
@@ -88,7 +92,7 @@ class PaxsenixLyricsProvider(
         query: String,
     ): List<PaxsenixSearchResult> {
         val response =
-            httpClient.get(APPLE_MUSIC_API_BASE) {
+            httpClient.get("$APPLE_MUSIC_API_BASE/${GlobalYouTube.innerTube.locale.gl.lowercase()}/search") {
                 parameter("term", query)
                 parameter("types", "songs")
                 parameter("limit", 25)
@@ -104,7 +108,8 @@ class PaxsenixLyricsProvider(
                 header("Accept", "application/json")
                 header("x-apple-renewal", "true")
             }
-        val body = appleJson.decodeFromString<AppleMusicSearchResponse>(response.bodyAsText())
+        val responseBody = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return emptyList()
+        val body = appleJson.decodeFromString<AppleMusicSearchResponse>(responseBody)
         val songs = body.results.songs?.data ?: return emptyList()
         return songs.mapNotNull { songData ->
             val detail = body.resources?.songs?.get(songData.id) ?: return@mapNotNull null
@@ -129,7 +134,8 @@ class PaxsenixLyricsProvider(
                 .get("https://lyrics.paxsenix.org/apple-music/lyrics") {
                     parameter("id", id)
                     header("User-Agent", "Metrolist")
-                }.bodyAsText()
+                }.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES)
+                ?: return null
 
         return paxsenixLyricsJsonToMlx(responseJson, title, artist)
     }
@@ -223,7 +229,7 @@ class PaxsenixLyricsProvider(
     private fun stripVariantTags(raw: String): String = raw.replace(variantTagRegex, " ")
 
     private fun normalizeForMatch(input: String): String {
-        var text = input.lowercase()
+        var text = input.take(MAX_MATCH_INPUT_CHARS).lowercase()
         text = text.replace(Regex("""\(.*?\)|\[.*?]|【.*?】"""), " ")
         text = text.replace(Regex("""\bfeat\.?.*$|\bft\.?.*$"""), " ")
         text = text.replace(Regex("""[^a-z0-9]+"""), " ")
@@ -267,20 +273,24 @@ class PaxsenixLyricsProvider(
         a: String,
         b: String,
     ): Int {
-        val dp = Array(a.length + 1) { IntArray(b.length + 1) }
-        for (i in 0..a.length) dp[i][0] = i
-        for (j in 0..b.length) dp[0][j] = j
-        for (i in 1..a.length) {
-            for (j in 1..b.length) {
-                dp[i][j] =
-                    if (a[i - 1] == b[j - 1]) {
-                        dp[i - 1][j - 1]
+        val (longer, shorter) = if (a.length >= b.length) a to b else b to a
+        var previous = IntArray(shorter.length + 1) { it }
+        var current = IntArray(shorter.length + 1)
+        for (i in longer.indices) {
+            current[0] = i + 1
+            for (j in shorter.indices) {
+                current[j + 1] =
+                    if (longer[i] == shorter[j]) {
+                        previous[j]
                     } else {
-                        1 + minOf(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
+                        1 + minOf(previous[j], previous[j + 1], current[j])
                     }
             }
+            val swap = previous
+            previous = current
+            current = swap
         }
-        return dp[a.length][b.length]
+        return previous[shorter.length]
     }
 
     private fun getQuality(lyrics: String): Int {
@@ -319,11 +329,15 @@ class PaxsenixLyricsProvider(
         suspend fun getToken(): String =
             mutex.withLock {
                 cachedToken?.let { return it }
-                val mainPage = httpClient.get("https://beta.music.apple.com").bodyAsText()
+                val mainPage =
+                    httpClient.get("https://beta.music.apple.com").bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES)
+                        ?: error("Apple Music page is too large")
                 val indexJs =
                     Regex("""/assets/index~[^/]+\.js""").find(mainPage)?.value
                         ?: error("Could not find Apple Music index JS")
-                val js = httpClient.get("https://beta.music.apple.com$indexJs").bodyAsText()
+                val js =
+                    httpClient.get("https://beta.music.apple.com$indexJs").bodyAsTextLimited(MAX_APPLE_SCRIPT_BYTES)
+                        ?: error("Apple Music script is too large")
                 val token =
                     Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""").find(js)?.value
                         ?: error("Could not find Apple Music token")
@@ -337,7 +351,7 @@ class PaxsenixLyricsProvider(
     }
 
     private companion object {
-        const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog/us/search"
+        const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog"
         const val APPLE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:95.0) Gecko/20100101 Firefox/95.0"
 
         val titleCleanupPatterns =
@@ -362,6 +376,7 @@ class PaxsenixLyricsProvider(
 
         val artistSeparators = listOf(" & ", " and ", ", ", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ")
 
+        @Suppress("ktlint:standard:max-line-length")
         val variantTagRegex =
             Regex(
                 """\((?:[^()]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^()]*)\)""" +

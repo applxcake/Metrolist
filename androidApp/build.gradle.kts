@@ -1,6 +1,37 @@
 @file:Suppress("UnstableApiUsage")
 
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.TaskAction
 import java.util.Locale
+import java.util.zip.ZipFile
+
+abstract class VerifyComposeResourcesTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val apkDirectory: DirectoryProperty
+
+    @get:Input
+    abstract val resourcePath: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val apks =
+            apkDirectory
+                .get()
+                .asFile
+                .listFiles { file -> file.extension == "apk" }
+                .orEmpty()
+        require(apks.size == 1) { "Expected one APK, found ${apks.size}" }
+        ZipFile(apks.single()).use { apk ->
+            require(apk.getEntry(resourcePath.get()) != null) {
+                "Compose string resources are missing from ${apks.single().name}"
+            }
+        }
+    }
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -176,6 +207,20 @@ android {
         baseline = file("lint-baseline.xml")
         // Android lint cannot resolve the localized Compose Multiplatform resource variants from :shared.
         disable += "MissingTranslation"
+    }
+}
+
+val composeStringsResource =
+    "assets/composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr"
+
+listOf("debug", "release").forEach { variant ->
+    val verification =
+        tasks.register<VerifyComposeResourcesTask>("verify${variant.replaceFirstChar(Char::uppercaseChar)}ComposeResources") {
+            apkDirectory.set(layout.buildDirectory.dir("outputs/apk/$variant"))
+            resourcePath.set(composeStringsResource)
+        }
+    tasks.configureEach {
+        if (name == "assemble${variant.replaceFirstChar(Char::uppercaseChar)}") finalizedBy(verification)
     }
 }
 

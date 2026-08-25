@@ -28,15 +28,42 @@ class MusicVideoResolverTest {
         title: String,
         artist: String,
         type: String? = null,
+        isUploaded: Boolean = false,
     ): SongItem =
         SongItem(
             id = id,
             title = title,
+            isUploaded = isUploaded,
             thumbnail = null,
             artists = listOf(ArtistTiny(id = null, name = artist)),
             album = null,
             musicVideoType = type,
         )
+
+    @Test
+    fun uploadedTrackDoesNotTriggerCounterpartLookup() =
+        runBlocking {
+            var lookups = 0
+            val resolver =
+                MusicVideoResolver(
+                    search = { _, _ ->
+                        lookups++
+                        SearchResultPage(emptyList(), null)
+                    },
+                    counterpartLookup = {
+                        lookups++
+                        null
+                    },
+                    songLookup = { null },
+                    settings = Settings(MapSettings()),
+                )
+
+            assertEquals(
+                MusicVideoResult.NotFound,
+                resolver.resolveMusicVideo(song("UPLOAD", "Title", "Artist", isUploaded = true)),
+            )
+            assertEquals(0, lookups)
+        }
 
     private fun resolverWith(
         settings: Settings,
@@ -153,7 +180,7 @@ class MusicVideoResolverTest {
         runBlocking {
             assertEquals(
                 MusicTrackResult.Found(track, map, CounterpartResolutionSource.AUTHORITATIVE),
-                resolver.resolveMusicTrack(song("VIDEO", "Title", "Artist")),
+                resolver.resolveMusicTrack(song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")),
             )
         }
     }

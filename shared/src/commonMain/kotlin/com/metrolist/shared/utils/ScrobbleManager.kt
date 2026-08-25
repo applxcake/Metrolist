@@ -352,7 +352,10 @@ class ScrobbleManager internal constructor(
 
     private fun currentAccounts(nowPlaying: Boolean = false): List<ScrobbleAccount> =
         buildList {
-            if (Settings.shared.lastFmEnabled && (!nowPlaying || Settings.shared.lastFmUseNowPlaying)) {
+            if (Settings.shared.lastFmEnabled &&
+                Settings.shared.lastFmActivityEnabled &&
+                (!nowPlaying || Settings.shared.lastFmUseNowPlaying)
+            ) {
                 ScrobbleSessions.current(ScrobbleProvider.LAST_FM)?.let(::add)
             }
             if (Settings.shared.listenBrainzEnabled && (!nowPlaying || Settings.shared.listenBrainzUseNowPlaying)) {

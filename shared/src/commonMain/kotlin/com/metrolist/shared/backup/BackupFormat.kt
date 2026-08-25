@@ -20,6 +20,7 @@ const val BACKUP_MANIFEST_ENTRY = "backup.json"
 const val BACKUP_DATABASE_ENTRY = "song.db"
 const val BACKUP_SETTINGS_ENTRY = "settings.json"
 const val LEGACY_SETTINGS_ENTRY = "settings.preferences_pb"
+const val LEGACY_SPEED_DIAL_MAX_ROWS = 1_000
 
 object BackupArchiveLimits {
     const val DATABASE_BYTES = 512L * 1024L * 1024L

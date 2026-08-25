@@ -18,12 +18,33 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 
+internal fun isTrustedMacArtworkUrl(value: String): Boolean =
+    runCatching {
+        val uri = URI(value)
+        val host = uri.host?.lowercase()
+        uri.scheme.equals("https", ignoreCase = true) && host != null &&
+            TRUSTED_ARTWORK_DOMAINS.any { host == it || host.endsWith(".$it") }
+    }.getOrDefault(false)
+
+private val TRUSTED_ARTWORK_DOMAINS =
+    setOf("ytimg.com", "googleusercontent.com", "ggpht.com", "mzstatic.com", "lastfm.freetls.fastly.net")
+
 object MacMediaManager {
+    private const val MAX_ARTWORK_BYTES = 8 * 1_024 * 1_024
+    private const val MAX_ARTWORK_DIMENSION = 4_096
+    private const val MAX_ARTWORK_PIXELS = 16_000_000L
+    private const val ARTWORK_TIMEOUT_MS = 10_000
+
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     private var initialized = false
 
+    @Suppress("ktlint:standard:function-naming")
     interface LibObjC : Library {
         fun objc_getClass(className: String): Pointer?
 
@@ -364,18 +385,14 @@ object MacMediaManager {
         scope.launch {
             var lastTrackId: String? = null
             var lastIsPlaying: Boolean? = null
-            var lastPosSec: Long = -1
 
             while (true) {
                 try {
                     val track = PlayerState.currentTrack
                     val playing = PlayerState.isPlaying
-                    val currentPosSec = PlayerState.player.currentPosition.value / 1000L
-
-                    if (track?.id != lastTrackId || playing != lastIsPlaying || (playing && Math.abs(currentPosSec - lastPosSec) >= 1)) {
+                    if (track?.id != lastTrackId || playing != lastIsPlaying) {
                         lastTrackId = track?.id
                         lastIsPlaying = playing
-                        lastPosSec = currentPosSec
                         updateNowPlayingInfo(objc, track, playing)
                     }
                 } catch (_: Exception) {
@@ -390,14 +407,18 @@ object MacMediaManager {
         urlString: String,
     ): Pointer? =
         withContext(Dispatchers.IO) {
+            if (!isTrustedMacArtworkUrl(urlString)) return@withContext null
+            var connection: HttpURLConnection? = null
             try {
-                val bytes =
-                    java.net
-                        .URI(urlString)
-                        .toURL()
-                        .openStream()
-                        .use { it.readBytes() }
-                if (bytes.isEmpty()) return@withContext null
+                connection = URI(urlString).toURL().openConnection() as? HttpURLConnection ?: return@withContext null
+                connection.connectTimeout = ARTWORK_TIMEOUT_MS
+                connection.readTimeout = ARTWORK_TIMEOUT_MS
+                connection.instanceFollowRedirects = false
+                if (connection.contentLengthLong > MAX_ARTWORK_BYTES) return@withContext null
+                val bytes = connection.inputStream.use { it.readNBytes(MAX_ARTWORK_BYTES + 1) }
+                if (bytes.isEmpty() || bytes.size > MAX_ARTWORK_BYTES || !hasSafeArtworkDimensions(bytes)) {
+                    return@withContext null
+                }
 
                 val nsDataClass = getClass("NSData") ?: return@withContext null
                 val dataWithBytesSel = sel("dataWithBytes:length:") ?: return@withContext null
@@ -413,10 +434,28 @@ object MacMediaManager {
                 val initWithImageSel = sel("initWithImage:") ?: return@withContext nsImage
                 val artworkObj = objc.objc_msgSend(objc.objc_msgSend(artworkClass, allocSel), initWithImageSel, nsImage)
                 artworkObj ?: nsImage
-            } catch (e: Throwable) {
+            } catch (_: Exception) {
                 null
+            } finally {
+                connection?.disconnect()
             }
         }
+
+    private fun hasSafeArtworkDimensions(bytes: ByteArray): Boolean =
+        runCatching {
+            ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+                val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return@use false
+                try {
+                    reader.input = input
+                    val width = reader.getWidth(0)
+                    val height = reader.getHeight(0)
+                    width in 1..MAX_ARTWORK_DIMENSION && height in 1..MAX_ARTWORK_DIMENSION &&
+                        width.toLong() * height <= MAX_ARTWORK_PIXELS
+                } finally {
+                    reader.dispose()
+                }
+            }
+        }.getOrDefault(false)
 
     private suspend fun updateNowPlayingInfo(
         objc: LibObjC,
@@ -447,27 +486,13 @@ object MacMediaManager {
         fun getKeyPointer(symbolName: String): Pointer? = getMpSymbol(symbolName) ?: nsString(symbolName)
 
         if (track != null) {
-            val title = track.title
-            val artist = track.artists.joinToString(", ") { it.name }
-            val album = track.album?.name ?: ""
-            val thumbUrl = track.thumbnail
-
             val titleKey = getKeyPointer("MPMediaItemPropertyTitle")
-            val artistKey = getKeyPointer("MPMediaItemPropertyArtist")
-            val albumKey = getKeyPointer("MPMediaItemPropertyAlbumTitle")
             val durationKey = getKeyPointer("MPMediaItemPropertyPlaybackDuration")
             val elapsedKey = getKeyPointer("MPNowPlayingInfoPropertyElapsedPlaybackTime")
             val rateKey = getKeyPointer("MPNowPlayingInfoPropertyPlaybackRate")
-            val artworkKey = getKeyPointer("MPMediaItemPropertyArtwork")
 
             if (titleKey != null) {
-                nsString(title)?.let { objc.objc_msgSend(dict, selSetObject, it, titleKey) }
-            }
-            if (artistKey != null && artist.isNotBlank()) {
-                nsString(artist)?.let { objc.objc_msgSend(dict, selSetObject, it, artistKey) }
-            }
-            if (albumKey != null && album.isNotBlank()) {
-                nsString(album)?.let { objc.objc_msgSend(dict, selSetObject, it, albumKey) }
+                nsString("Metrolist")?.let { objc.objc_msgSend(dict, selSetObject, it, titleKey) }
             }
             if (rateKey != null) {
                 nsNumber(if (isPlaying) 1.0 else 0.0)?.let { objc.objc_msgSend(dict, selSetObject, it, rateKey) }
@@ -484,12 +509,6 @@ object MacMediaManager {
             }
             if (elapsedKey != null && positionSec >= 0) {
                 nsNumber(positionSec)?.let { objc.objc_msgSend(dict, selSetObject, it, elapsedKey) }
-            }
-
-            if (artworkKey != null && !thumbUrl.isNullOrBlank()) {
-                fetchArtworkImage(objc, thumbUrl)?.let { artworkObj ->
-                    objc.objc_msgSend(dict, selSetObject, artworkObj, artworkKey)
-                }
             }
         }
 

@@ -22,6 +22,7 @@ import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.LEGACY_SPEED_DIAL_MAX_ROWS
 import com.metrolist.shared.backup.legacySpeedDialIndexExpression
 import com.metrolist.shared.backup.legacyTableSourceExpression
 import com.metrolist.shared.backup.requireSupportedFormat
@@ -377,6 +378,14 @@ class BackupRestoreManager(
                         val legacyColumns = tableColumns(this, "legacy", sourceTable)
                         val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
                         val needsSpeedDialIndex = table == "speed_dial" && "index" !in legacyColumns
+                        if (needsSpeedDialIndex) {
+                            val rowCount =
+                                rawQuery("SELECT COUNT(*) FROM legacy.${sourceTable.sqlIdentifier()}", null).use {
+                                    check(it.moveToFirst())
+                                    it.getLong(0)
+                                }
+                            check(rowCount <= LEGACY_SPEED_DIAL_MAX_ROWS) { "Legacy speed dial contains too many rows" }
+                        }
                         val needsCachedAudioKind =
                             table == "cached_audio" && "kind" !in legacyColumns
                         if (needsSpeedDialIndex) sharedColumns.remove("index")

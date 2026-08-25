@@ -41,9 +41,9 @@ object SentryManager {
             options.isSendDefaultPii = false
             options.isEnableUncaughtExceptionHandler = true
             options.isAnrEnabled = true
-            options.isAttachAnrThreadDump = true
-            options.isTombstoneEnabled = true
-            options.isAttachRawTombstone = true
+            options.isAttachAnrThreadDump = false
+            options.isTombstoneEnabled = false
+            options.isAttachRawTombstone = false
             options.addInAppInclude("com.metrolist")
             options.beforeSend =
                 io.sentry.SentryOptions.BeforeSendCallback { event, _ ->

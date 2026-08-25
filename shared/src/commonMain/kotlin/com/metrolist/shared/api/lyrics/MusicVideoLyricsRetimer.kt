@@ -11,6 +11,9 @@ import kotlin.math.abs
  * timeline of a music video using YouTube subtitle/transcript cues.
  */
 object MusicVideoLyricsRetimer {
+    private const val MAX_ALIGNMENT_TOKENS = 10_000
+    private const val MAX_ALIGNMENT_CELLS = 4_000_000L
+
     data class OffsetBlock(
         val audioStartMs: Long,
         val audioEndMs: Long,
@@ -59,7 +62,11 @@ object MusicVideoLyricsRetimer {
         val lyricTokens = tokenizeLyrics(lyrics.lines)
         val subtitleTokens = tokenizeSubtitles(cues)
 
-        if (lyricTokens.isEmpty() || subtitleTokens.isEmpty()) {
+        if (
+            lyricTokens.isEmpty() || subtitleTokens.isEmpty() ||
+            lyricTokens.size > MAX_ALIGNMENT_TOKENS || subtitleTokens.size > MAX_ALIGNMENT_TOKENS ||
+            lyricTokens.size.toLong() * subtitleTokens.size > MAX_ALIGNMENT_CELLS
+        ) {
             return null
         }
 

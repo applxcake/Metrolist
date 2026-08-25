@@ -11,7 +11,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +22,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -500,38 +497,40 @@ fun LyricsView(
 
                 else -> {
                     if (!isLrcSynced) {
-                        val plainScrollState = rememberScrollState()
+                        val plainScrollState = rememberLazyListState()
                         var lastHandledUnsyncedKey by rememberSaveable { mutableStateOf<String?>(null) }
                         LaunchedEffect(currentSongKey, lyrics) {
-                            if (currentSongKey != null && (lastHandledUnsyncedKey == null || lastHandledUnsyncedKey != currentSongKey)) {
-                                plainScrollState.scrollTo(0)
+                            if (currentSongKey != null && lastHandledUnsyncedKey != currentSongKey) {
+                                plainScrollState.scrollToItem(0)
                                 lastHandledUnsyncedKey = currentSongKey
                             }
                         }
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(plainScrollState)
-                                    .padding(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
+                        LazyColumn(
+                            state = plainScrollState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
                         ) {
-                            Text(
-                                text = lyrics.joinToString("\n") { it.text },
-                                color = textColor,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = providerTextAlign,
-                            )
-                            if (!provider.isNullOrEmpty()) {
+                            itemsIndexed(lyrics, key = { index, _ -> index }) { _, entry ->
                                 Text(
-                                    text = lyricsProvidedBy(provider),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colorScheme.onSurfaceVariant,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 16.dp),
+                                    text = entry.text,
+                                    color = textColor,
+                                    modifier = Modifier.fillMaxWidth(),
                                     textAlign = providerTextAlign,
                                 )
+                            }
+                            if (!provider.isNullOrEmpty()) {
+                                item(key = "provider") {
+                                    Text(
+                                        text = lyricsProvidedBy(provider),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 16.dp),
+                                        textAlign = providerTextAlign,
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -559,7 +558,7 @@ fun LyricsView(
                                     key = { _, item ->
                                         when (item) {
                                             is LyricsListItem.Line -> "line_${item.index}"
-                                            is LyricsListItem.Indicator -> "ind_${item.gapStartMs}"
+                                            is LyricsListItem.Indicator -> "ind_${item.afterLineIndex}_${item.gapStartMs}"
                                             is LyricsListItem.Provider -> "prov_${item.name}"
                                         }
                                     },
@@ -567,7 +566,7 @@ fun LyricsView(
                                     val itemKey =
                                         when (listItem) {
                                             is LyricsListItem.Line -> "line_${listItem.index}"
-                                            is LyricsListItem.Indicator -> "ind_${listItem.gapStartMs}"
+                                            is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}_${listItem.gapStartMs}"
                                             is LyricsListItem.Provider -> "prov_${listItem.name}"
                                         }
                                     val itemStiffness =

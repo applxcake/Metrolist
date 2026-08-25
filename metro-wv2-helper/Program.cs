@@ -12,7 +12,7 @@ namespace MetroWv2Helper
 {
     static class Program
     {
-        private static string _outputPath = "auth.json";
+        private static string? _outputPath;
         private static string _provider = "youtube";
 
         [STAThread]
@@ -40,11 +40,12 @@ namespace MetroWv2Helper
     public class LoginForm : Form
     {
         private WebView2 _webView;
-        private string _outputPath;
+        private readonly string? _outputPath;
         private string _provider;
         private bool _completed = false;
+        private string? _userDataFolder;
 
-        public LoginForm(string outputPath, string provider)
+        public LoginForm(string? outputPath, string provider)
         {
             _outputPath = outputPath;
             _provider = provider;
@@ -60,18 +61,51 @@ namespace MetroWv2Helper
 
         private async void InitializeAsync()
         {
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string profileName = _provider == "spotify" ? "spotify-login-helper" : "login-helper";
-            string userDataFolder = Path.Combine(localAppData, "Metrolist", profileName);
+            try
+            {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                TryDeleteDirectory(Path.Combine(localAppData, "Metrolist", "spotify-login-helper"));
+                TryDeleteDirectory(Path.Combine(localAppData, "Metrolist", "login-helper"));
+                _userDataFolder = Path.Combine(Path.GetTempPath(), "Metrolist-login-" + Guid.NewGuid().ToString("N"));
 
-            var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
-            await _webView.EnsureCoreWebView2Async(env);
+                var env = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+                var controllerOptions = env.CreateCoreWebView2ControllerOptions();
+                controllerOptions.IsInPrivateModeEnabled = true;
+                await _webView.EnsureCoreWebView2Async(env, controllerOptions);
 
-            _webView.CoreWebView2.SourceChanged += OnSourceChanged;
-            string loginUrl = _provider == "spotify"
-                ? "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
-                : "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
-            _webView.CoreWebView2.Navigate(loginUrl);
+                _webView.CoreWebView2.SourceChanged += OnSourceChanged;
+                string loginUrl = _provider == "spotify"
+                    ? "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+                    : "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
+                _webView.CoreWebView2.Navigate(loginUrl);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Login initialization failed: " + ex.Message);
+                Close();
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _webView.Dispose();
+            if (_userDataFolder != null) TryDeleteDirectory(_userDataFolder);
+            base.OnFormClosed(e);
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            for (int attempt = 0; attempt < 5 && Directory.Exists(path); attempt++)
+            {
+                try
+                {
+                    Directory.Delete(path, true);
+                }
+                catch
+                {
+                    System.Threading.Thread.Sleep(200);
+                }
+            }
         }
 
         private async void OnSourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
@@ -99,7 +133,7 @@ namespace MetroWv2Helper
 
                 var result = new { spotifyCookie = sessionCookie };
                 _webView.CoreWebView2.CookieManager.DeleteAllCookies();
-                File.WriteAllText(_outputPath, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                WriteResult(result);
                 _completed = true;
                 Close();
             }
@@ -115,13 +149,10 @@ namespace MetroWv2Helper
             {
                 var cookieManager = _webView.CoreWebView2.CookieManager;
 
-                // Collect cookies from multiple domains to ensure we get SAPISID and others
                 var musicCookies = await cookieManager.GetCookiesAsync("https://music.youtube.com");
                 var youtubeCookies = await cookieManager.GetCookiesAsync("https://www.youtube.com");
-                var googleCookies = await cookieManager.GetCookiesAsync("https://accounts.google.com");
 
                 var allCookies = new Dictionary<string, string>();
-                foreach (var c in googleCookies) allCookies[c.Name] = c.Value;
                 foreach (var c in youtubeCookies) allCookies[c.Name] = c.Value;
                 foreach (var c in musicCookies) allCookies[c.Name] = c.Value;
 
@@ -149,7 +180,8 @@ namespace MetroWv2Helper
                     authUser = sessionIndex
                 };
 
-                File.WriteAllText(_outputPath, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                WriteResult(result);
+                cookieManager.DeleteAllCookies();
 
                 _completed = true;
                 this.Close();
@@ -157,6 +189,20 @@ namespace MetroWv2Helper
             catch (Exception ex)
             {
                 Console.WriteLine("Extraction failed: " + ex.Message);
+            }
+        }
+
+        private void WriteResult<T>(T result)
+        {
+            string json = JsonSerializer.Serialize(result);
+            if (_outputPath == null)
+            {
+                Console.Out.Write(json);
+                Console.Out.Flush();
+            }
+            else
+            {
+                File.WriteAllText(_outputPath, json);
             }
         }
     }

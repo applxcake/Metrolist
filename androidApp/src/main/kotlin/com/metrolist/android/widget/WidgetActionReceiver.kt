@@ -7,6 +7,10 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.playback.MusicService
 import timber.log.Timber
+import java.util.UUID
+
+internal const val EXTRA_WIDGET_COMMAND_TOKEN = "com.metrolist.android.widget.COMMAND_TOKEN"
+internal val WIDGET_COMMAND_TOKEN: String = UUID.randomUUID().toString()
 
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -38,6 +42,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
             val serviceIntent =
                 Intent(context, MusicService::class.java).apply {
                     action = serviceAction
+                    putExtra(EXTRA_WIDGET_COMMAND_TOKEN, WIDGET_COMMAND_TOKEN)
                     if (serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET) {
                         putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE))
                         putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID))

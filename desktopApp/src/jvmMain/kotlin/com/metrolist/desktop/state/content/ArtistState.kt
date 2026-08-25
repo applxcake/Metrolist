@@ -33,6 +33,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
 object ArtistState {
+    private const val MAX_ARTIST_PHOTO_CACHE_ENTRIES = 50
+    private const val MAX_PHOTOS_PER_ARTIST = 20
+
     private var artistLoadJob: Job? = null
     private var artistSectionLoadJob: Job? = null
     private var artistPhotosLoadJob: Job? = null
@@ -203,8 +206,8 @@ object ArtistState {
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                     artistIsSubscribed = header?.isSubscribed ?: false
 
-                    header?.title?.let { name ->
-                        fetchArtistPhotos(name, header.id)
+                    if (Settings.shared.showArtistPhotos) {
+                        header?.title?.let { name -> fetchArtistPhotos(name, header.id) }
                     }
                 } catch (_: Exception) {
                 } finally {
@@ -213,12 +216,17 @@ object ArtistState {
             }
     }
 
-    private val artistPhotosMemoryCache = mutableMapOf<String, List<ArtistPhoto>>()
+    private val artistPhotosMemoryCache =
+        object : LinkedHashMap<String, List<ArtistPhoto>>(MAX_ARTIST_PHOTO_CACHE_ENTRIES, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<ArtistPhoto>>?): Boolean =
+                size > MAX_ARTIST_PHOTO_CACHE_ENTRIES
+        }
 
     fun fetchArtistPhotos(
         name: String,
         artistId: String? = null,
     ) {
+        if (!Settings.shared.showArtistPhotos) return
         val cacheKey = artistId ?: name
         val cached = artistPhotosMemoryCache[cacheKey]
         if (cached != null && cached.isNotEmpty()) {
@@ -239,7 +247,7 @@ object ArtistState {
 
                     // Fetch from Last.fm — deduplicate by URL to prevent the same image appearing twice
                     val lastfmPhotos = LastFM.getArtistPhotos(GlobalInnerTube.client, name)
-                    lastfmPhotos.filter { it.isNotBlank() }.distinctBy { it }.forEach {
+                    lastfmPhotos.filter { it.isNotBlank() }.distinct().take(MAX_PHOTOS_PER_ARTIST).forEach {
                         photos.add(ArtistPhoto(it, "Last.fm"))
                     }
 

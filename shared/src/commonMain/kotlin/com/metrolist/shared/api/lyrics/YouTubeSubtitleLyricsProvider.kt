@@ -48,20 +48,26 @@ class YouTubeSubtitleLyricsProvider(
                 .orEmpty()
 
         val sortedTracks =
-            captionTracks.sortedBy { trackElement ->
-                val trackObj = trackElement.jsonObject
-                val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
-                if (isAsr) 1 else 0
-            }
+            captionTracks
+                .take(MAX_ADVERTISED_TRACKS)
+                .sortedBy { trackElement ->
+                    val trackObj = trackElement.jsonObject
+                    val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
+                    if (isAsr) 1 else 0
+                }.take(MAX_CAPTION_TRACKS)
 
+        var totalCues = 0
         for (trackElement in sortedTracks) {
             val trackObj = trackElement.jsonObject
             val baseUrl = trackObj["baseUrl"]?.jsonPrimitive?.contentOrNull ?: continue
             val cues = parseCaptionTrackUrl(baseUrl)
             if (!cues.isNullOrEmpty()) {
-                tracks.add(cues)
+                val remaining = MAX_TOTAL_CUES - totalCues
+                if (remaining <= 0) break
+                tracks.add(cues.take(remaining))
+                totalCues += minOf(cues.size, remaining)
             }
         }
 
@@ -70,8 +76,14 @@ class YouTubeSubtitleLyricsProvider(
                 youtubeLyricsApi.transcript(videoId)
             }.getOrNull()
 
-        if (!defaultCues.isNullOrEmpty()) {
-            tracks.add(defaultCues)
+        if (!defaultCues.isNullOrEmpty() && totalCues < MAX_TOTAL_CUES) {
+            tracks.add(
+                defaultCues
+                    .asSequence()
+                    .filter { it.text.length <= MAX_CUE_TEXT_LENGTH }
+                    .take(minOf(MAX_CUES_PER_TRACK, MAX_TOTAL_CUES - totalCues))
+                    .toList(),
+            )
         }
 
         return tracks
@@ -91,12 +103,14 @@ class YouTubeSubtitleLyricsProvider(
                     .parseToJsonElement(captions)
                     .jsonObject
             val events = response["events"]?.jsonArray.orEmpty()
-            events.mapNotNull { event ->
+            var totalTextLength = 0
+            var totalWords = 0
+            events.take(MAX_CUES_PER_TRACK).mapNotNull { event ->
                 val obj = event.jsonObject
                 val startMs = obj["tStartMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@mapNotNull null
                 val durationMs = obj["dDurationMs"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
                 val segs = obj["segs"]?.jsonArray
-                if (segs.isNullOrEmpty()) return@mapNotNull null
+                if (segs.isNullOrEmpty() || segs.size > MAX_SEGMENTS_PER_CUE) return@mapNotNull null
 
                 val hasWordOffsets =
                     segs.size > 1 &&
@@ -115,6 +129,11 @@ class YouTubeSubtitleLyricsProvider(
                 for (segElement in segs) {
                     val segObj = segElement.jsonObject
                     val segUtf8 = segObj["utf8"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    if (textBuilder.length + segUtf8.length > MAX_CUE_TEXT_LENGTH ||
+                        totalTextLength + textBuilder.length + segUtf8.length > MAX_TEXT_CHARS_PER_TRACK
+                    ) {
+                        return@mapNotNull null
+                    }
                     textBuilder.append(segUtf8)
 
                     if (words != null) {
@@ -124,7 +143,9 @@ class YouTubeSubtitleLyricsProvider(
                         if (cleanSeg.isNotBlank() && cleanSeg != "♪" && cleanSeg != "♫") {
                             val splitWords = cleanSeg.split(whitespaceRegex).filter { it.isNotBlank() }
                             if (splitWords.isNotEmpty()) {
-                                splitWords.forEach { w ->
+                                val remainingWords =
+                                    minOf(MAX_WORDS_PER_CUE - words.size, MAX_WORDS_PER_TRACK - totalWords)
+                                splitWords.take(remainingWords).forEach { w ->
                                     words.add(
                                         YouTubeTranscriptWord(
                                             text = w,
@@ -132,6 +153,7 @@ class YouTubeSubtitleLyricsProvider(
                                             durationMs = 0L,
                                         ),
                                     )
+                                    totalWords++
                                 }
                             }
                         }
@@ -147,6 +169,7 @@ class YouTubeSubtitleLyricsProvider(
                         .takeIf { it.isNotBlank() }
                         ?: return@mapNotNull null
 
+                totalTextLength += text.length
                 YouTubeTranscriptCue(
                     text = text,
                     startMs = startMs,
@@ -157,6 +180,18 @@ class YouTubeSubtitleLyricsProvider(
         }.getOrNull()
 
     private val whitespaceRegex = Regex("""\s+""")
+
+    private companion object {
+        const val MAX_ADVERTISED_TRACKS = 64
+        const val MAX_CAPTION_TRACKS = 8
+        const val MAX_CUES_PER_TRACK = 5_000
+        const val MAX_TOTAL_CUES = 20_000
+        const val MAX_SEGMENTS_PER_CUE = 256
+        const val MAX_WORDS_PER_CUE = 512
+        const val MAX_WORDS_PER_TRACK = 50_000
+        const val MAX_CUE_TEXT_LENGTH = 4_096
+        const val MAX_TEXT_CHARS_PER_TRACK = 1024 * 1024
+    }
 
     private suspend fun getInnertubeTranscriptLyrics(videoId: String): String? =
         runCatchingNonCancellation {
@@ -213,13 +248,16 @@ class YouTubeSubtitleLyricsProvider(
                 .meta(source = name)
                 .song(youtubeId = videoId)
         var hasLyrics = false
-        cues.forEach { cue ->
+        var totalTextLength = 0
+        for (cue in cues.take(MAX_CUES_PER_TRACK)) {
+            if (cue.text.length > MAX_CUE_TEXT_LENGTH || totalTextLength + cue.text.length > MAX_TEXT_CHARS_PER_TRACK) break
             if (cue.durationMs > 0L) {
                 builder.line(cue.startMs, cue.startMs + cue.durationMs, cue.text)
             } else {
                 builder.line(cue.startMs, cue.text)
             }
             hasLyrics = true
+            totalTextLength += cue.text.length
         }
         return builder.build().takeIf { hasLyrics }
     }

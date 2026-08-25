@@ -177,7 +177,7 @@ class Settings(
     var seekDurationSeconds by preference(SeekDurationSecondsKey.name, 10)
     var resumeOnBluetoothConnect by preference(false)
     var stopMusicOnTaskClear by preference(false)
-    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, true)
+    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey.name,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
@@ -195,7 +195,7 @@ class Settings(
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS")
-    var lyricsEnabledProviders by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS")
+    var lyricsEnabledProviders by preference("")
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
     var lyricsAiApiKey by preference("")
@@ -242,7 +242,7 @@ class Settings(
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey.name, false)
 
     // --- Visibility Toggles ---
-    var showArtistPhotos by preference(true)
+    var showArtistPhotos by preference(false)
     var showArtistSubscriberCount by preference(true)
     var showMonthlyListeners by preference(true)
     var showLikedPlaylist by preference(true)
@@ -252,7 +252,7 @@ class Settings(
     var showCachedPlaylist by preference(true)
 
     // --- Cache & Storage ---
-    var songCacheEnabled by preference(true)
+    var songCacheEnabled by preference(false)
     var maxSongCacheSize by preference(1024)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
@@ -274,7 +274,7 @@ class Settings(
     var lastNotifiedUpdateVersion by preference("")
     var pendingUpdateReleaseJson by preference("")
     var enableLogging by preference(false)
-    var sentryEnabled by preference(SentryEnabledKey.name, true)
+    var sentryEnabled by preference(SentryEnabledKey.name, false)
     var blockScreenshots by preference(false)
     var keepScreenOn by preference(false)
     var enableDiscordIntegration by preference(false)
@@ -340,7 +340,7 @@ class Settings(
     var enableGoogleCast by preference(false)
     var listenTogetherDesktopSession by preference("")
     var listenTogetherUsername by preference("")
-    var listenTogetherServerUrl by preference("wss://metroserverx.meowery.eu/ws")
+    var listenTogetherServerUrl by preference(DEFAULT_LISTEN_TOGETHER_SERVER_URL)
     var listenTogetherCustomServers by preference("")
     var listenTogetherAutoApproveJoinRequests by preference(false)
     var listenTogetherAutoApproveSongSuggestions by preference(false)
@@ -460,7 +460,7 @@ class Settings(
     fun importPortableSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
         val entries = backup.entries
-        entries.forEach { entry ->
+        entries.filterNot { it.key in nonPortableKeys }.forEach { entry ->
             when (entry.type) {
                 SettingType.STRING -> settings.putString(entry.key, entry.value)
                 SettingType.BOOLEAN -> settings.putBoolean(entry.key, entry.value.toBooleanStrict())
@@ -616,14 +616,34 @@ class Settings(
                 "desktopOnboardingComplete",
                 "desktopOnboardingInitialized",
                 "desktopPendingOnboardingSentryConsent",
+                "innerTubeCookie",
+                "visitorData",
+                "dataSyncId",
+                "innerTubeAuthUser",
+                "lastFmSession",
+                "listenBrainzToken",
+                "lyricsAiApiKey",
+                "lyricsDeepLApiKey",
+                "accountName",
+                "accountEmail",
+                "accountChannelHandle",
+                "accountThumbnail",
                 "discordAccessToken",
                 "discordRefreshToken",
+                "listenTogetherDesktopSession",
+                "listenTogetherPairedRoomCode",
+                "listenTogetherAutoJoinPairedRoom",
+                "cachedAvailableUpdateJson",
+                "cachedUpdateReleasesJson",
+                "pendingUpdateReleaseJson",
+                "lastUpdateCheckTime",
                 DevtoolsUnlockedKey.name,
                 DevtoolsPlaybackClientKey.name,
                 DevtoolsBenchmarkClientsKey.name,
                 "playbackClientHealthJson",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
+        const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
             "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 

@@ -8,6 +8,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
+import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import okhttp3.OkHttpClient
@@ -41,6 +42,7 @@ object DesktopImageLoader {
                             callFactory = {
                                 OkHttpClient
                                     .Builder()
+                                    .dns(PublicArtworkDns)
                                     .addNetworkInterceptor(ResponseSizeLimitInterceptor)
                                     .build()
                             },
@@ -87,7 +89,12 @@ private object ArtworkSizingInterceptor : Interceptor {
 
 private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
     override fun intercept(chain: OkHttpInterceptor.Chain): okhttp3.Response {
-        val response = chain.proceed(chain.request())
+        val request = chain.request()
+        val url = request.url
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) {
+            throw IOException("Remote artwork URL is not trusted")
+        }
+        val response = chain.proceed(request)
         val body = response.body
         if (body.contentLength() > MAX_REMOTE_ARTWORK_BYTES) {
             response.close()
