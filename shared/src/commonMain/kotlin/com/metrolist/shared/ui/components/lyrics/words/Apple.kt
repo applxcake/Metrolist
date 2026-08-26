@@ -793,10 +793,19 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        val maxClusterW = remember(clusters) { maxOf(1, clusters.maxOfOrNull { it.subLayout.size.width } ?: 1) }
-        val maxClusterH = remember(clusters) { maxOf(1, clusters.maxOfOrNull { it.subLayout.size.height } ?: 1) }
-        val scratchBmp = remember(maxClusterW, maxClusterH) { ImageBitmap(maxClusterW, maxClusterH) }
-        val scratchCanvas = remember(scratchBmp) { GraphicsCanvas(scratchBmp) }
+        val maxClusterW =
+            remember(clusters) {
+                (clusters.maxOfOrNull { it.subLayout.size.width } ?: 1).coerceIn(1, 2048)
+            }
+        val maxClusterH =
+            remember(clusters) {
+                (clusters.maxOfOrNull { it.subLayout.size.height } ?: 1).coerceIn(1, 2048)
+            }
+        val scratchBmp =
+            remember(maxClusterW, maxClusterH, isActiveLine) {
+                if (isActiveLine) ImageBitmap(maxClusterW, maxClusterH) else null
+            }
+        val scratchCanvas = remember(scratchBmp) { scratchBmp?.let { GraphicsCanvas(it) } }
         val scratchScope = remember { CanvasDrawScope() }
 
         Canvas(
@@ -989,11 +998,14 @@ internal fun AppleWordAnimation(
                     }
                 }
 
-                if (!isActiveLine) {
+                val isScaling = cdScale != 1.0f
+                val isTranslating = cdDrawX != vc.x || cdDrawY != (vc.y + vc.lineIdx * lineExtraHeight)
+                val isAnimating = isActiveLine && (isScaling || isTranslating)
+                if (!isAnimating || scratchCanvas == null || scratchBmp == null) {
                     drawClusterContent(topLeft)
                 } else {
-                    val w = maxOf(1, vc.subLayout.size.width)
-                    val h = maxOf(1, vc.subLayout.size.height)
+                    val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
+                    val h = minOf(scratchBmp.height, maxOf(1, vc.subLayout.size.height))
                     scratchScope.draw(
                         density = this,
                         layoutDirection = LayoutDirection.Ltr,
@@ -1005,7 +1017,7 @@ internal fun AppleWordAnimation(
                     }
                     withTransform({
                         translate(topLeft.x, topLeft.y)
-                        if (cdScale != 1.0f) {
+                        if (isScaling) {
                             scale(
                                 cdScale,
                                 cdScale,
