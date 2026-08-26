@@ -365,9 +365,12 @@ class HomeViewModel(
                     val localSongMetadata =
                         (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
                     // API home cards omit some local status fields; preserve them when the song is cached.
-                    val homeSections = BlockedContent.filterSections(homePageData.sections)
+                    val homeSections =
+                        BlockedContent
+                            .filterSections(homePageData.sections)
+                            .withLocalSongMetadata(localSongMetadata)
                     val sections =
-                        (homeSections + exploreSections)
+                        (homeSections + exploreSections.withLocalSongMetadata(localSongMetadata))
                             .let { combined ->
                                 val seenBrowseIds = mutableSetOf<String>()
                                 combined.filter { section ->
@@ -378,13 +381,6 @@ class HomeViewModel(
                                         browseId == null || seenBrowseIds.add(browseId)
                                     }
                                 }
-                            }.map { section ->
-                                section.copy(
-                                    items =
-                                        section.items.map { item ->
-                                            if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
-                                        },
-                                )
                             }.withoutNonMusicalVideos()
 
                     // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
@@ -399,8 +395,8 @@ class HomeViewModel(
                     val speedDialSections =
                         BlockedContent
                             .filterSections(authenticatedSpeedDialSectionsDeferred.await())
+                            .ifEmpty { homeSections }
                             .withoutNonMusicalVideos()
-                            .ifEmpty { sections }
                     val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
                     val speedDialApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
                     val speedDialApiItems = speedDialSections.flatMap { it.items }
@@ -622,6 +618,16 @@ class HomeViewModel(
         paginationJob = null
         paginationInProgress = false
     }
+
+    private fun List<HomeSection>.withLocalSongMetadata(localSongs: Map<String, SongItem>): List<HomeSection> =
+        map { section ->
+            section.copy(
+                items =
+                    section.items.map { item ->
+                        if (item is SongItem) item.withLocalLibraryMetadata(localSongs[item.id]) else item
+                    },
+            )
+        }
 
     private fun List<HomeSection>.withoutNonMusicalVideos(): List<HomeSection> =
         mapNotNull { section ->

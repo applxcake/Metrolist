@@ -35,6 +35,7 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
@@ -121,6 +122,7 @@ class App :
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie", "Client-Token", "X-CSRF-Token")
                 .build()
         AndroidNetworkInspector.install(NetworkInspectorBypassInterceptor(chuckerInterceptor))
+        AuthManager().restorePersistedSession()
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())

@@ -17,8 +17,9 @@ internal fun speedDialRecommendations(
     quickPicks: List<SongItem>,
     allApiItems: List<YTItem>,
 ): List<YTItem> =
-    (apiQuickPicks + allApiSongs + keepListening + quickPicks + allApiItems)
+    (apiQuickPicks + allApiSongs + allApiItems)
         .distinctBy { it.id }
+        .ifEmpty { (keepListening + quickPicks).distinctBy { it.id } }
 
 internal fun <T> personalizedSection(
     apiItems: List<T>,
