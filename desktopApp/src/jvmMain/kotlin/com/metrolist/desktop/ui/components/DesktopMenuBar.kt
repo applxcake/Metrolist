@@ -427,7 +427,6 @@ fun FrameWindowScope.DesktopMenuBar(
                     },
                 icon = menuIcon(lyricsPainter),
                 onClick = { LyricsState.toggleLyricsDrawer() },
-                shortcut = KeyShortcut(Key.L),
             )
             Item(
                 text =
@@ -438,13 +437,11 @@ fun FrameWindowScope.DesktopMenuBar(
                     },
                 icon = menuIcon(queuePainter),
                 onClick = { UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer },
-                shortcut = KeyShortcut(Key.Q),
             )
             Item(
                 text = stringResource(Res.string.menu_fullscreen_player),
                 icon = menuIcon(fullscreenPainter),
                 onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
-                shortcut = KeyShortcut(Key.F),
             )
             Separator()
             Item(
@@ -492,7 +489,6 @@ fun FrameWindowScope.DesktopMenuBar(
                     },
                 icon = menuIcon(if (PlayerState.isPlaying) pausePainter else playPainter),
                 onClick = { PlayerState.togglePlay() },
-                shortcut = KeyShortcut(Key.Spacebar),
                 enabled = isTrackActive,
             )
             Item(
@@ -571,7 +567,6 @@ fun FrameWindowScope.DesktopMenuBar(
                         PlayerState.setVolumeLevel(PlayerState.previousVolume)
                     }
                 },
-                shortcut = KeyShortcut(Key.M),
             )
             Separator()
             Menu(stringResource(Res.string.menu_shuffle)) {

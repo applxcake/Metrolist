@@ -548,6 +548,8 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
+    System.setProperty("org.bytedeco.javacpp.maxBytes", "0")
     if (!DesktopSingleInstance.acquire()) return
     if (!startupRuntimeAvailable()) {
         DesktopSingleInstance.release()

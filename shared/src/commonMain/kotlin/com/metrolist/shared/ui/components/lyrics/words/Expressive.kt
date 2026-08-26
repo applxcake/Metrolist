@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
@@ -53,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 @Composable
 internal fun ExpressiveWordAnimation(
@@ -1125,7 +1125,8 @@ internal fun ExpressiveWordAnimation(
                                 pivot =
                                     Offset(
                                         vc.width / 2f,
-                                        vc.subLayout.size.height.toFloat(),
+                                        vc.subLayout.size.height
+                                            .toFloat(),
                                     ),
                             )
                         }

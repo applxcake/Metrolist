@@ -373,8 +373,8 @@ tasks.withType<JavaExec>().configureEach {
         "-XX:MaxDirectMemorySize=256m",
         "-Xmx768m",
         "-XX:+UseG1GC",
-        "-Dorg.bytedeco.javacpp.maxPhysicalBytes=1g",
-        "-Dorg.bytedeco.javacpp.maxBytes=512m",
+        "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
+        "-Dorg.bytedeco.javacpp.maxBytes=0",
     )
     if (System.getProperty("os.name").contains("Mac")) {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
@@ -407,7 +407,8 @@ compose.desktop {
                 "-XX:NativeMemoryTracking=summary",
                 "-XX:MaxDirectMemorySize=256m",
                 "-Xmx512m",
-                "-Dorg.bytedeco.javacpp.maxPhysicalBytes=1g",
+                "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
+                "-Dorg.bytedeco.javacpp.maxBytes=0",
             )
 
         // Keep enough headroom for Compose while bounding total process growth on memory-constrained systems.
@@ -474,7 +475,8 @@ compose.desktop {
                     "-XX:NativeMemoryTracking=summary",
                     "-XX:MaxDirectMemorySize=256m",
                     "-Xmx512m",
-                    "-Dorg.bytedeco.javacpp.maxPhysicalBytes=1g",
+                    "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
+                    "-Dorg.bytedeco.javacpp.maxBytes=0",
                 )
 
             windows {
