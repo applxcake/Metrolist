@@ -17,12 +17,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,12 +44,16 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 
 @Composable
 internal fun AppleWordAnimation(
@@ -784,6 +793,12 @@ internal fun AppleWordAnimation(
                 }
             }
 
+        val maxClusterW = remember(clusters) { maxOf(1, clusters.maxOfOrNull { it.subLayout.size.width } ?: 1) }
+        val maxClusterH = remember(clusters) { maxOf(1, clusters.maxOfOrNull { it.subLayout.size.height } ?: 1) }
+        val scratchBmp = remember(maxClusterW, maxClusterH) { ImageBitmap(maxClusterW, maxClusterH) }
+        val scratchCanvas = remember(scratchBmp) { GraphicsCanvas(scratchBmp) }
+        val scratchScope = remember { CanvasDrawScope() }
+
         Canvas(
             modifier =
                 Modifier
@@ -943,7 +958,7 @@ internal fun AppleWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                fun DrawScope.drawClusterContent(targetTopLeft: Offset = topLeft) {
+                fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = targetTopLeft, brush = SolidColor(c), shadow = clearShadow)
@@ -974,17 +989,38 @@ internal fun AppleWordAnimation(
                     }
                 }
 
-                if (cdScale == 1.0f) {
-                    drawClusterContent()
+                if (!isActiveLine) {
+                    drawClusterContent(topLeft)
                 } else {
+                    val w = maxOf(1, vc.subLayout.size.width)
+                    val h = maxOf(1, vc.subLayout.size.height)
+                    scratchScope.draw(
+                        density = this,
+                        layoutDirection = LayoutDirection.Ltr,
+                        canvas = scratchCanvas,
+                        size = Size(w.toFloat(), h.toFloat()),
+                    ) {
+                        drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+                        drawClusterContent(Offset.Zero)
+                    }
                     withTransform({
-                        scale(
-                            cdScale,
-                            cdScale,
-                            pivot = Offset(cdDrawX + extraPaddingPx + vc.width / 2f, cdDrawY + extraPaddingPx),
-                        )
+                        translate(topLeft.x, topLeft.y)
+                        if (cdScale != 1.0f) {
+                            scale(
+                                cdScale,
+                                cdScale,
+                                pivot = Offset(vc.width / 2f, 0f),
+                            )
+                        }
                     }) {
-                        drawClusterContent()
+                        drawImage(
+                            image = scratchBmp,
+                            srcOffset = IntOffset.Zero,
+                            srcSize = IntSize(w, h),
+                            dstOffset = IntOffset.Zero,
+                            dstSize = IntSize(w, h),
+                            filterQuality = FilterQuality.Low,
+                        )
                     }
                 }
             }
