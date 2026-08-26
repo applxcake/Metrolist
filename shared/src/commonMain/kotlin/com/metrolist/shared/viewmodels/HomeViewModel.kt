@@ -14,6 +14,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -21,6 +22,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isNonMusicalVideo
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -1179,6 +1181,23 @@ class HomeViewModel(
         val lastFmObsession: LastFmObsession? = null,
         val lastFmEnabled: Boolean = true,
     ) {
+        fun loadedHomeSongs(): List<SongItem> =
+            buildList<YTItem> {
+                addAll(quickPicks)
+                addAll(trending)
+                addAll(keepListening)
+                addAll(forgottenFavorites)
+                addAll(speedDialItems)
+                addAll(sections.flatMap(HomeSection::items))
+                addAll(data.orEmpty().flatMap(HomeSection::items))
+            }.mapNotNull { item ->
+                when (item) {
+                    is SongItem -> item
+                    is EpisodeItem -> item.toSongItem()
+                    else -> null
+                }
+            }.distinctBy(SongItem::id)
+
         fun hasNoHomeContent(): Boolean =
             chips.isEmpty() &&
                 trending.isEmpty() &&

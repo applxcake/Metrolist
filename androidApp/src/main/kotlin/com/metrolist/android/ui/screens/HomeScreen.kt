@@ -136,8 +136,6 @@ import com.metrolist.shared.ui.screens.HomeShelfStyle
 import com.metrolist.shared.ui.screens.renderHomeShelves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -213,7 +211,6 @@ fun HomeScreen(
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
     val isTv = LocalIsTv.current
     var showFloatingActions by remember { mutableStateOf(true) }
-    var isShuffling by remember { mutableStateOf(false) }
     val fabNestedScrollConnection =
         remember {
             object : NestedScrollConnection {
@@ -277,82 +274,16 @@ fun HomeScreen(
             Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
             return
         }
-        if (isShuffling) return
-
-        val sourceItems =
-            buildList<YTItem> {
-                addAll(uiState.quickPicks)
-                addAll(uiState.trending)
-                addAll(uiState.keepListening)
-                addAll(uiState.forgottenFavorites)
-                addAll(uiState.albumCharts)
-                addAll(uiState.newReleases)
-                addAll(uiState.communityPlaylist)
-                addAll(uiState.recapPlaylists)
-                addAll(uiState.podcasts)
-                addAll(uiState.speedDialItems)
-                addAll(uiState.sections.flatMap { section -> section.items })
-                addAll(uiState.data.orEmpty().flatMap { section -> section.items })
-            }.distinctBy { it::class to it.id }
-
-        val directSongs =
-            sourceItems
-                .filterIsInstance<SongItem>()
-                .distinctBy(SongItem::id)
-                .shuffled()
-
-        val collectionItems = sourceItems.filterNot { it is SongItem }
-        if (directSongs.isEmpty() && collectionItems.isEmpty()) {
+        val songs = uiState.loadedHomeSongs().shuffled()
+        if (songs.isEmpty()) {
             Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
             return
         }
-
-        // Start with songs already present in Home immediately. This avoids making the
-        // button appear unresponsive while album/playlist/artist pages are fetched.
-        if (directSongs.isNotEmpty()) {
-            connection.playQueue(
-                directSongs,
-                0,
-                queueTitle = resources.getString(R.string.shuffle),
-            )
-        }
-
-        isShuffling = true
-        scope.launch {
-            try {
-                val loadedCollectionSongs =
-                    collectionItems
-                        .map { item ->
-                            async(Dispatchers.IO) {
-                                runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                            }
-                        }.awaitAll()
-                        .flatten()
-                        .distinctBy(SongItem::id)
-                        .filterNot { song -> directSongs.any { it.id == song.id } }
-                        .shuffled()
-
-                when {
-                    directSongs.isEmpty() && loadedCollectionSongs.isNotEmpty() -> {
-                        connection.playQueue(
-                            loadedCollectionSongs,
-                            0,
-                            queueTitle = resources.getString(R.string.shuffle),
-                        )
-                    }
-
-                    directSongs.isNotEmpty() -> {
-                        loadedCollectionSongs.forEach { song -> connection.addToQueue(song) }
-                    }
-
-                    else -> {
-                        Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } finally {
-                isShuffling = false
-            }
-        }
+        connection.playQueue(
+            songs,
+            0,
+            queueTitle = resources.getString(R.string.shuffle),
+        )
     }
 
     val homeContent: @Composable () -> Unit = {
@@ -500,7 +431,7 @@ fun HomeScreen(
                         )
                     }
                     FloatingActionButton(
-                        onClick = { if (!isShuffling) shuffleHomeContent() },
+                        onClick = ::shuffleHomeContent,
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(
