@@ -8,6 +8,14 @@ interface DesktopPoTokenJavaScriptRuntime {
     suspend fun reset()
 }
 
-const val PAGE_BOUND_PO_TOKEN_USER_AGENT =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+val PAGE_BOUND_PO_TOKEN_USER_AGENT: String
+    get() {
+        val os = System.getProperty("os.name").lowercase()
+        val platform =
+            when {
+                os.contains("win") -> "Windows NT 10.0; Win64; x64"
+                os.contains("mac") -> "Macintosh; Intel Mac OS X 14_5"
+                else -> "X11; Linux x86_64"
+            }
+        return "Mozilla/5.0 ($platform) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
+    }

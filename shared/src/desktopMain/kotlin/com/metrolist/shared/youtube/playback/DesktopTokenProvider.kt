@@ -152,7 +152,7 @@ class DesktopTokenProvider internal constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    YtLogger.w(TAG, "getPoToken failed target=visitor+video type=${e::class.simpleName}")
+                    YtLogger.w(TAG, "getPoToken failed target=visitor+video type=${e::class.simpleName}: ${e.message}")
                     null
                 }
             }

@@ -1,7 +1,6 @@
 package com.metrolist.desktop.youtube
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.isLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.shared.utils.OsUtil
@@ -130,11 +128,11 @@ fun DesktopPageBoundTokenHost(runtime: DesktopPageBoundTokenRuntime) {
     DisposableEffect(runtime, navigator) {
         onDispose { runtime.detach() }
     }
-    Box(Modifier.size(1.dp).alpha(0f)) {
+    Box(Modifier.alpha(0f)) {
         WebView(
             state = state,
             navigator = navigator,
-            modifier = Modifier.size(1.dp).alpha(0f),
+            modifier = Modifier.alpha(0f),
         )
     }
 }
