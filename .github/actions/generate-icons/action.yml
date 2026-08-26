@@ -4,11 +4,16 @@ description: Generate installer icons in an isolated Python environment
 runs:
   using: composite
   steps:
+    - name: Set up Python 3.13
+      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+      with:
+        python-version: '3.13'
+
     - name: Generate installer icons
       shell: bash
       run: |
         rm -rf "${RUNNER_TEMP}/metrolist-icon-venv"
-        python3 -m venv "${RUNNER_TEMP}/metrolist-icon-venv"
+        python -m venv "${RUNNER_TEMP}/metrolist-icon-venv"
         PYTHON="${RUNNER_TEMP}/metrolist-icon-venv/bin/python"
         [[ -x "$PYTHON" ]] || PYTHON="${RUNNER_TEMP}/metrolist-icon-venv/Scripts/python.exe"
         "$PYTHON" -m pip install \

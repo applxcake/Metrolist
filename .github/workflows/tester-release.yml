@@ -5,6 +5,12 @@ on:
     branches: [ main ]
     paths:
       - gradle.properties
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing alpha appVersion to retry
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -34,6 +40,8 @@ jobs:
         shell: bash
         env:
           BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
 
@@ -51,6 +59,39 @@ jobs:
             done
           }
 
+          is_forward_alpha() {
+            local previous="$1"
+            local current="$2"
+            local previous_major previous_minor previous_patch previous_alpha
+            local current_major current_minor current_patch current_alpha
+
+            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-a([0-9]+)$ ]] || return 1
+            current_major="${BASH_REMATCH[1]}"
+            current_minor="${BASH_REMATCH[2]}"
+            current_patch="${BASH_REMATCH[3]}"
+            current_alpha="${BASH_REMATCH[4]}"
+
+            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+))?$ ]] || return 1
+            previous_major="${BASH_REMATCH[1]}"
+            previous_minor="${BASH_REMATCH[2]}"
+            previous_patch="${BASH_REMATCH[3]}"
+            previous_alpha="${BASH_REMATCH[5]}"
+
+            if ((10#$current_major != 10#$previous_major)); then
+              ((10#$current_major > 10#$previous_major))
+              return
+            fi
+            if ((10#$current_minor != 10#$previous_minor)); then
+              ((10#$current_minor > 10#$previous_minor))
+              return
+            fi
+            if ((10#$current_patch != 10#$previous_patch)); then
+              ((10#$current_patch > 10#$previous_patch))
+              return
+            fi
+            [[ -n "$previous_alpha" ]] && ((10#$current_alpha > 10#$previous_alpha))
+          }
+
           version="$(read_version < gradle.properties)"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-a[0-9]+$ ]]; then
             {
@@ -62,17 +103,30 @@ jobs:
             exit 0
           fi
 
-          should_release=true
-          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-            echo "Unable to compare appVersion on the initial branch push" >&2
-            exit 1
-          fi
-          previous_version="$(git show "$BEFORE_SHA:gradle.properties" | read_version)"
-          if [[ "$previous_version" == "$version" ]]; then
-            should_release=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$REQUESTED_VERSION" == "$version" ]] || {
+              echo "Requested version $REQUESTED_VERSION does not match appVersion $version" >&2
+              exit 1
+            }
+            should_release=true
+            version_commit="$(git log -G '^appVersion=' --format='%H' -1 "$GITHUB_SHA" -- gradle.properties)"
+            range_head="${version_commit}^"
+          else
+            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+              echo "Unable to compare appVersion on the initial branch push" >&2
+              exit 1
+            fi
+            previous_version="$(git show "$BEFORE_SHA:gradle.properties" | read_version)"
+            if is_forward_alpha "$previous_version" "$version"; then
+              should_release=true
+            else
+              should_release=false
+              echo "Skipping tester release for non-forward appVersion change from $previous_version to $version." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            range_head="$BEFORE_SHA"
           fi
 
-          base_sha="$(git log -G '^appVersion=' --format='%H' -1 "$BEFORE_SHA" -- gradle.properties)"
+          base_sha="$(git log -G '^appVersion=' --format='%H' -1 "$range_head" -- gradle.properties)"
           if [[ -z "$base_sha" ]]; then
             base_sha="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
           fi
@@ -90,17 +144,51 @@ jobs:
             echo "- Publish: \`$should_release\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  stage:
+    name: Create package staging release
+    if: needs.prepare.outputs.should-release == 'true'
+    needs: prepare
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Create draft release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="tester-package-staging"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
+          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" > /dev/null 2>&1; then
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}"
+          fi
+          gh release create "$tag" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Metrolist $APP_VERSION package staging" \
+            --notes "Temporary package handoff for Actions run $GITHUB_RUN_ID." \
+            --repo "$GITHUB_REPOSITORY"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   android:
     name: Android
     if: needs.prepare.outputs.should-release == 'true'
-    needs: prepare
+    needs:
+      - prepare
+      - stage
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
-      contents: read
+      contents: write
     with:
       variant: release
-      upload-artifact: true
-      artifact-name: tester-android
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
       require-signing: true
       upload-sentry: true
     secrets:
@@ -114,15 +202,16 @@ jobs:
   android-compat:
     name: Android compatibility
     if: needs.prepare.outputs.should-release == 'true'
-    needs: prepare
+    needs:
+      - prepare
+      - stage
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
-      contents: read
+      contents: write
     with:
       variant: release
       compat: true
-      upload-artifact: true
-      artifact-name: tester-android-compat
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
       require-signing: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -134,13 +223,14 @@ jobs:
   windows:
     name: Windows
     if: needs.prepare.outputs.should-release == 'true'
-    needs: prepare
+    needs:
+      - prepare
+      - stage
     uses: ./.github/workflows/reusable-desktop-windows.yml
     permissions:
-      contents: read
+      contents: write
     with:
-      upload-artifact: true
-      artifact-prefix: tester-
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
       upload-sentry: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -149,26 +239,14 @@ jobs:
   linux:
     name: Linux
     if: needs.prepare.outputs.should-release == 'true'
-    needs: prepare
+    needs:
+      - prepare
+      - stage
     uses: ./.github/workflows/reusable-desktop-linux.yml
     permissions:
-      contents: read
+      contents: write
     with:
-      upload-artifact: true
-      artifact-prefix: tester-
-    secrets:
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-  macos:
-    name: macOS
-    if: needs.prepare.outputs.should-release == 'true'
-    needs: prepare
-    uses: ./.github/workflows/reusable-desktop-macos.yml
-    permissions:
-      contents: read
-    with:
-      upload-artifact: true
-      artifact-prefix: tester-
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -177,11 +255,11 @@ jobs:
     if: needs.prepare.outputs.should-release == 'true'
     needs:
       - prepare
+      - stage
       - android
       - android-compat
       - windows
       - linux
-      - macos
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -193,12 +271,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Download immutable build artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          pattern: tester-*
-          path: release-assets
-          merge-multiple: true
+      - name: Download staged packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RELEASE_TAG: ${{ needs.stage.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh release download "$STAGING_RELEASE_TAG" --dir release-assets --repo "$GITHUB_REPOSITORY"
 
       - name: Validate publication inputs
         shell: bash
@@ -222,7 +303,6 @@ jobs:
             "release-assets/metrolist-android-${APP_VERSION}-compat.apk"
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
-            "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
           )
           for file in "${expected[@]}"; do
             test -f "$file" || { echo "Missing release artifact: $file" >&2; exit 1; }
@@ -374,14 +454,6 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-linux-x64-${{ needs.prepare.outputs.version }}.AppImage
 
-      - name: Upload macOS arm64 DMG to Pixeldrain
-        id: pixeldrain-macos-arm64
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: release-assets/metrolist-desktop-macos-arm64-${{ needs.prepare.outputs.version }}.dmg
-
       - name: Upload changelog to Pixeldrain
         id: pixeldrain-changelog
         uses: ./.github/actions/upload-pixeldrain
@@ -419,7 +491,6 @@ jobs:
           ANDROID_COMPAT_URL: ${{ steps.pixeldrain-android-compat.outputs.pixeldrain_url }}
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
-          MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
           BUILD_INFO_URL: ${{ steps.pixeldrain-build-info.outputs.pixeldrain_url }}
           CHECKSUMS_URL: ${{ steps.pixeldrain-checksums.outputs.pixeldrain_url }}
@@ -430,10 +501,9 @@ jobs:
           [[ "$DONOR_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_DONOR_ROLE_ID is invalid" >&2; exit 1; }
 
           jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
-          downloads="$(printf '%s\n%s\n%s\n%s' \
+          downloads="$(printf '%s\n%s\n%s' \
             "[Android ARM64]($ANDROID_URL) | [Android TV / compatibility]($ANDROID_COMPAT_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
-            "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
@@ -472,34 +542,30 @@ jobs:
             --output /dev/null \
             "$DISCORD_WEBHOOK_URL"
 
-  cleanup-artifacts:
-    name: Clean up intermediate artifacts
+  cleanup-staging:
+    name: Clean up package staging release
     if: always() && needs.prepare.outputs.should-release == 'true'
     needs:
       - prepare
+      - stage
       - android
       - android-compat
       - windows
       - linux
-      - macos
       - publish
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
-      actions: write
-      contents: read
+      contents: write
     steps:
-      - name: Delete artifacts from this run
+      - name: Delete package staging release
         if: always()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          STAGING_RELEASE_TAG: tester-package-staging
         run: |
           set -euo pipefail
-          gh api --paginate \
-            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
-            --jq '.artifacts[].id' > artifact-ids.txt
-          while IFS= read -r artifact_id; do
-            [[ -z "$artifact_id" ]] || gh api --method DELETE \
-              "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
-          done < artifact-ids.txt
+          if gh release view "$STAGING_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$STAGING_RELEASE_TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
+          fi
