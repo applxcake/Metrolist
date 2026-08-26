@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.content.Context
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
@@ -129,8 +130,10 @@ interface AndroidPlaybackPlayer {
 }
 
 internal class NativeAndroidPlaybackPlayer(
+    context: Context,
     private val delegate: MusicPlayer,
 ) : AndroidPlaybackPlayer {
+    private val audioFocus = AndroidAudioFocus(context, delegate.isPlaying, delegate::pause, delegate::resume)
     override val currentSong = delegate.currentSong
     override val isPlaying = delegate.isPlaying
     override val volume = delegate.volume
@@ -161,18 +164,30 @@ internal class NativeAndroidPlaybackPlayer(
     override fun play(
         song: SongItem,
         url: String,
-    ) = delegate.play(song, url)
+    ) {
+        if (audioFocus.request()) delegate.play(song, url)
+    }
 
     override fun play(
         song: SongItem,
         resource: PlaybackResource,
-    ) = delegate.play(song, resource)
+    ) {
+        if (audioFocus.request()) delegate.play(song, resource)
+    }
 
-    override fun pause() = delegate.pause()
+    override fun pause() {
+        delegate.pause()
+        audioFocus.pause()
+    }
 
-    override fun resume() = delegate.resume()
+    override fun resume() {
+        if (audioFocus.request()) delegate.resume()
+    }
 
-    override fun stop() = delegate.stop()
+    override fun stop() {
+        delegate.stop()
+        audioFocus.pause()
+    }
 
     override fun seekTo(position: Long) = delegate.seekTo(position)
 
@@ -209,7 +224,10 @@ internal class NativeAndroidPlaybackPlayer(
 
     override fun getAudioSessionId() = delegate.getAudioSessionId()
 
-    override fun release() = delegate.release()
+    override fun release() {
+        audioFocus.release()
+        delegate.release()
+    }
 
     override fun retryPendingQueuePlayback() = delegate.retryPendingQueuePlayback()
 
@@ -227,16 +245,21 @@ internal class NativeAndroidPlaybackPlayer(
         onPrepareFailure: (Throwable?) -> Unit,
         recoveryPlaybackInstanceId: Long?,
         replaceCurrentQueueItem: Boolean,
-    ) = delegate.prepareAndPlay(
-        song,
-        resource,
-        positionMs,
-        resumePlayback,
-        shouldCommit,
-        onPrepareFailure,
-        recoveryPlaybackInstanceId,
-        replaceCurrentQueueItem,
-    )
+    ): Boolean {
+        val prepared =
+            delegate.prepareAndPlay(
+                song,
+                resource,
+                positionMs,
+                resumePlayback && audioFocus.request(),
+                shouldCommit,
+                onPrepareFailure,
+                recoveryPlaybackInstanceId,
+                replaceCurrentQueueItem,
+            )
+        if (!prepared && !delegate.isPlaying.value) audioFocus.pause()
+        return prepared
+    }
 
     override fun prepareNextTrack(
         resource: PlaybackResource,
@@ -250,10 +273,16 @@ internal class NativeAndroidPlaybackPlayer(
     override fun swapToPreloadedQueueNext(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
-    ) = delegate.swapToPreloadedQueueNext(
-        MusicPlayer.PlaybackPreloadToken(token.generation, token.playerInstanceId, token.videoId),
-        resource,
-    )
+    ): Boolean {
+        if (!audioFocus.request()) return false
+        val swapped =
+            delegate.swapToPreloadedQueueNext(
+                MusicPlayer.PlaybackPreloadToken(token.generation, token.playerInstanceId, token.videoId),
+                resource,
+            )
+        if (!swapped && !delegate.isPlaying.value) audioFocus.pause()
+        return swapped
+    }
 
     override fun cancelNext() = delegate.cancelNext()
 

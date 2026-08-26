@@ -3,8 +3,6 @@ package com.metrolist.android.playback
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -136,7 +134,6 @@ class MusicService :
     private val database: MusicDatabase by inject()
     private val historyRepository: PlayHistoryRepository by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
-    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val playbackNetworkMonitor by lazy {
         GlobalPlaybackNetworkMonitor(this) {
             if (::player.isInitialized) player.invalidateActiveStreamForNetworkChange()
@@ -236,7 +233,7 @@ class MusicService :
 
         player =
             if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) {
-                NativeAndroidPlaybackPlayer(MusicPlayer())
+                NativeAndroidPlaybackPlayer(this, MusicPlayer())
             } else {
                 ExoPlaybackPlayer(this)
             }
@@ -1094,7 +1091,6 @@ class MusicService :
         nextTrackPreloadJob =
             serviceScope.launch {
                 val resource = fetchPlaybackResource(nextSong).resource ?: return@launch
-                if (!resource.supportsDetachedPreload) return@launch
                 if (
                     sessionId != queueSessionId ||
                     player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||

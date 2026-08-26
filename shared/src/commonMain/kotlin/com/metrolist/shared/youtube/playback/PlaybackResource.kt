@@ -49,7 +49,4 @@ data class PlaybackResource(
 
     val hasVideo: Boolean
         get() = hasDirectVideo || hasSabrVideo
-
-    val supportsDetachedPreload: Boolean
-        get() = !isSabr
 }

@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -59,7 +60,18 @@ class ExoPlaybackPlayer(
     private val context = context.applicationContext
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val queue = MusicQueue()
-    private val exo = ExoPlayer.Builder(this.context).build()
+    private val exo =
+        ExoPlayer
+            .Builder(this.context)
+            .setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                true,
+            ).build()
+            .apply { setHandleAudioBecomingNoisy(true) }
     private val instanceCounter = AtomicLong()
     private var eofInstance = 0L
     private var lastEofInstance = 0L
