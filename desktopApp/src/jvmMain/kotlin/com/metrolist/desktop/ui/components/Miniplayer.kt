@@ -177,7 +177,7 @@ private fun StandardMiniplayer(
         ) {
             // Blurred Background - Uses album art for a rich blur effect
             AsyncImage(
-                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                url = PlayerState.currentArtworkUrl ?: "",
                 modifier = Modifier.fillMaxSize().blur(250.dp),
                 shape = RoundedCornerShape(0.dp),
                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -211,7 +211,7 @@ private fun StandardMiniplayer(
             ) {
                 // Album Art
                 AsyncImage(
-                    url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                    url = PlayerState.currentArtworkUrl ?: "",
                     modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -409,7 +409,7 @@ private fun FocusModeMiniplayer(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
-                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                url = PlayerState.currentArtworkUrl ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
                         if (showControls) Modifier.blur(150.dp) else Modifier,

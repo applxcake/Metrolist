@@ -75,6 +75,7 @@ actual class VideoPlayer actual constructor(
     private val onSeekLanded: ((Long) -> Unit)?,
     private val onVideoSizeChanged: (width: Int, height: Int) -> Unit,
     private val onRenderedFirstFrame: () -> Unit,
+    private val looping: Boolean,
 ) {
     private var grabber: FFmpegFrameGrabber? = null
     private var audioRenderer: AudioRenderer? = null
@@ -107,6 +108,11 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var anchorNanos = 0L
 
+    @Volatile
+    private var loopClockStartNanos = 0L
+
+    private val loopingTimeline = LoopingVideoTimeline()
+
     private fun resetMasterClock(initialMs: Long = 0L) {
         anchorAudioMs = initialMs
         anchorNanos = System.nanoTime()
@@ -119,6 +125,9 @@ actual class VideoPlayer actual constructor(
 
     @Volatile
     private var loadJobId = 0L
+
+    private val lifecycleLock = Any()
+    private val teardownLock = Any()
 
     @Volatile
     private var currentVideoId: String = ""
@@ -268,12 +277,11 @@ actual class VideoPlayer actual constructor(
         if (url.startsWith("sabr-video://", ignoreCase = true)) {
             return false
         }
-        currentUrl = url
         currentVideoId = Regex("[?&]v=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1) ?: ""
         streamSourceDescription = if (url.startsWith("http", ignoreCase = true)) "HTTP Range (Direct Chunked)" else "Local File Stream"
-        val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+        val useRangeStream = shouldUseRangeStreamForVideoUrl(url)
         val grabberInput =
-            if (isHttp) {
+            if (useRangeStream) {
                 val clen =
                     Regex("[?&]clen=([0-9]+)")
                         .find(url)
@@ -291,7 +299,7 @@ actual class VideoPlayer actual constructor(
             } else {
                 null
             }
-        return prepare(positionProvider, grabberInput) {
+        return prepare(positionProvider, grabberInput, url) {
             if (grabberInput != null) {
                 FFmpegFrameGrabber(grabberInput).apply {
                     options["hwaccel"] = "auto"
@@ -341,7 +349,7 @@ actual class VideoPlayer actual constructor(
             return false
         }
         streamSourceDescription = if (source is HttpRangeInputStream) "HTTP Range (Direct Chunked)" else "SABR Video Stream"
-        return prepare(positionProvider, source) {
+        return prepare(positionProvider, source, null) {
             FFmpegFrameGrabber(input).apply {
                 options["hwaccel"] = "auto"
                 options["probesize"] = "500000"
@@ -356,21 +364,29 @@ actual class VideoPlayer actual constructor(
     private fun prepare(
         positionProvider: () -> Long,
         source: SeekableMediaSource?,
+        mediaUrl: String?,
         createGrabber: () -> FFmpegFrameGrabber,
     ): Boolean {
         close()
-        seekableSource = source
-        this.positionProvider = positionProvider
-        resetMasterClock(0L)
-        currentCpn = generateCpn()
-        decodedFramesCount = 0L
-        renderedFramesCount = 0L
-        droppedFramesCount = 0L
-        lastVideoPtsMs = 0L
-        synchronized(frameRenderTimestamps) { frameRenderTimestamps.clear() }
-        synchronized(renderDurations) { renderDurations.clear() }
-        val currentLoadJobId = System.nanoTime()
-        loadJobId = currentLoadJobId
+        val currentLoadJobId =
+            synchronized(lifecycleLock) {
+                loadJobId = nextLoadJobId(loadJobId)
+                seekableSource = source
+                this.positionProvider = positionProvider
+                resetMasterClock(0L)
+                loopClockStartNanos = System.nanoTime()
+                loopingTimeline.reset()
+                currentCpn = generateCpn()
+                decodedFramesCount = 0L
+                renderedFramesCount = 0L
+                droppedFramesCount = 0L
+                lastVideoPtsMs = 0L
+                synchronized(frameRenderTimestamps) { frameRenderTimestamps.clear() }
+                synchronized(renderDurations) { renderDurations.clear() }
+                loadJobId
+            }
+        var preparedGrabber: FFmpegFrameGrabber? = null
+        var preparedAudioRenderer: AudioRenderer? = null
         return try {
             val g =
                 createGrabber().apply {
@@ -379,18 +395,16 @@ actual class VideoPlayer actual constructor(
                     imageMode = FrameGrabber.ImageMode.COLOR
                     start()
                 }
+            preparedGrabber = g
             if (loadJobId != currentLoadJobId) {
-                g.release()
                 return false
             }
             if (!g.hasVideo()) {
                 println("[VideoPlayer] prepare failed: stream has no video")
-                g.release()
                 return false
             }
-            if (g.hasAudio()) {
-                audioRenderer = AudioRenderer(g.sampleRate, g.audioChannels).also { it.setVolume(volume) }
-            }
+            val renderer = if (g.hasAudio()) AudioRenderer(g.sampleRate, g.audioChannels).also { it.setVolume(volume) } else null
+            preparedAudioRenderer = renderer
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight
             val scale = if (nativeHeight > MAX_DECODE_HEIGHT) MAX_DECODE_HEIGHT.toFloat() / nativeHeight else 1f
@@ -399,11 +413,6 @@ actual class VideoPlayer actual constructor(
             // Ensure even dimensions for YUV 4:2:0 subsampling
             calcW = (calcW / 2) * 2
             calcH = (calcH / 2) * 2
-            targetWidth = calcW
-            targetHeight = calcH
-            g.imageWidth = targetWidth
-            g.imageHeight = targetHeight
-            grabber = g
             val isHw = g.isHardwareAccelerated
             val hwName = g.hardwareDeviceName
             val hwStr =
@@ -414,19 +423,39 @@ actual class VideoPlayer actual constructor(
                 } else {
                     ""
                 }
-            cachedVideoCodec = (g.videoCodecName ?: "") + hwStr
-            cachedAudioCodec = g.audioCodecName ?: ""
-            cachedContainerFormat = g.formatName ?: ""
-            cachedNativeResolution = if (nativeWidth > 0) "${nativeWidth}x$nativeHeight" else ""
-            cachedTargetFps = g.frameRate
-            cachedPixelFormat = g.rawPixelFormatName ?: ""
-            cachedColorSpace = g.colorSpaceName ?: ""
-
-            prepareBitmapPool(targetWidth, targetHeight)
-            onVideoSizeChanged(targetWidth, targetHeight)
+            val accepted =
+                synchronized(lifecycleLock) {
+                    if (loadJobId != currentLoadJobId) {
+                        false
+                    } else {
+                        targetWidth = calcW
+                        targetHeight = calcH
+                        g.imageWidth = targetWidth
+                        g.imageHeight = targetHeight
+                        cachedVideoCodec = (g.videoCodecName ?: "") + hwStr
+                        cachedAudioCodec = g.audioCodecName ?: ""
+                        cachedContainerFormat = g.formatName ?: ""
+                        cachedNativeResolution = if (nativeWidth > 0) "${nativeWidth}x$nativeHeight" else ""
+                        cachedTargetFps = g.frameRate
+                        cachedPixelFormat = g.rawPixelFormatName ?: ""
+                        cachedColorSpace = g.colorSpaceName ?: ""
+                        prepareBitmapPool(targetWidth, targetHeight)
+                        audioRenderer = renderer
+                        grabber = g
+                        currentUrl = mediaUrl
+                        true
+                    }
+                }
+            if (!accepted) return false
+            preparedGrabber = null
+            preparedAudioRenderer = null
+            onVideoSizeChanged(calcW, calcH)
+            if (synchronized(lifecycleLock) { loadJobId != currentLoadJobId || grabber !== g }) {
+                return false
+            }
             println(
                 "[VideoPlayer] prepare success: codec=$cachedVideoCodec res=$cachedNativeResolution" +
-                    " target=${targetWidth}x$targetHeight fps=$cachedTargetFps",
+                    " target=${calcW}x$calcH fps=$cachedTargetFps",
             )
             true
         } catch (e: Exception) {
@@ -434,12 +463,20 @@ actual class VideoPlayer actual constructor(
             e.printStackTrace()
             runCatching { close() }
             false
+        } finally {
+            runCatching { preparedGrabber?.release() }
+            runCatching { preparedAudioRenderer?.close() }
         }
     }
 
     actual fun play(startPaused: Boolean) {
         if (decodeThread?.isAlive == true) return
         val g = grabber ?: return
+        if (looping) {
+            loopClockStartNanos = System.nanoTime()
+            loopingTimeline.reset()
+            resetMasterClock(0L)
+        }
         val playbackLoadJobId = loadJobId
         val playbackSource = seekableSource
         val currentPositionProvider = positionProvider
@@ -509,6 +546,32 @@ actual class VideoPlayer actual constructor(
                         }
                         var frame = g.grabFrame(audioRenderer != null, true, false, false, false)
                         if (frame == null) {
+                            if (looping && isRunning) {
+                                try {
+                                    val restartAction = loopRestartAction(playbackSource != null)
+                                    when (restartAction) {
+                                        LoopRestartAction.REOPEN_GRABBER -> {
+                                            g.restart()
+                                        }
+
+                                        LoopRestartAction.SEEK_TO_START -> {
+                                            playbackSource?.updatePlaybackPosition(0L)
+                                            g.setTimestamp(0L, false)
+                                        }
+                                    }
+                                    audioRenderer?.flush()
+                                    audioRenderer?.resetPosition(0L)
+                                    discardAudioUntilMs = 0L
+                                    loopClockStartNanos = System.nanoTime()
+                                    loopingTimeline.reset()
+                                    resetMasterClock(0L)
+                                    initialVideoFrameRendered = false
+                                    println("[VideoPlayer] Loop restarted using $restartAction")
+                                    continue
+                                } catch (e: Exception) {
+                                    println("[VideoPlayer] Loop restart failed: ${e.message}")
+                                }
+                            }
                             if (isRunning && !isPaused) {
                                 val startWaitMs = System.currentTimeMillis()
                                 println("[VideoPlayer] Frame is null from grabber, waiting for buffer...")
@@ -634,41 +697,56 @@ actual class VideoPlayer actual constructor(
     }
 
     actual fun close() {
-        currentUrl = null
-        isRunning = false
-        isPaused = false
-        resetMasterClock(0L)
-        val activeSource = seekableSource
-        seekableSource = null
-        val activeGrabber = grabber
-        grabber = null
-        val activeRenderer = audioRenderer
-        audioRenderer = null
-        val activeDecodeThread = decodeThread?.also { it.interrupt() }
-        decodeThread = null
-        pendingSeekMs = null
-        // Unblock native reads, then wait until no decode write can still target the bitmap pool.
-        runCatching { activeSource?.close() }
-        var interrupted = false
-        while (activeDecodeThread?.isAlive == true) {
-            try {
-                activeDecodeThread.join()
-            } catch (_: InterruptedException) {
-                interrupted = true
+        synchronized(teardownLock) {
+            val closeJobId: Long
+            val activeSource: SeekableMediaSource?
+            val activeGrabber: FFmpegFrameGrabber?
+            val activeRenderer: AudioRenderer?
+            val activeDecodeThread: Thread?
+            synchronized(lifecycleLock) {
+                loadJobId = nextLoadJobId(loadJobId)
+                closeJobId = loadJobId
+                currentUrl = null
+                isRunning = false
+                isPaused = false
+                resetMasterClock(0L)
+                activeSource = seekableSource
+                seekableSource = null
+                activeGrabber = grabber
+                grabber = null
+                activeRenderer = audioRenderer
+                audioRenderer = null
+                activeDecodeThread = decodeThread?.also { it.interrupt() }
+                decodeThread = null
+                pendingSeekMs = null
+            }
+            // Unblock native reads, then wait until no decode write can still target the bitmap pool.
+            runCatching { activeSource?.close() }
+            var interrupted = false
+            while (activeDecodeThread?.isAlive == true) {
+                try {
+                    activeDecodeThread.join()
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                }
+            }
+            if (interrupted) Thread.currentThread().interrupt()
+
+            runCatching { activeGrabber?.release() }
+            runCatching { activeRenderer?.close() }
+            synchronized(lifecycleLock) {
+                if (loadJobId == closeJobId) {
+                    for (holder in frameHolders) {
+                        holder.reset()
+                    }
+                    audioPcmBuffer = null
+                    audioByteBuffer = null
+                    audioShortBuffer = null
+                    cachedW = 0
+                    cachedH = 0
+                }
             }
         }
-        if (interrupted) Thread.currentThread().interrupt()
-
-        runCatching { activeGrabber?.release() }
-        runCatching { activeRenderer?.close() }
-        for (holder in frameHolders) {
-            holder.reset()
-        }
-        audioPcmBuffer = null
-        audioByteBuffer = null
-        audioShortBuffer = null
-        cachedW = 0
-        cachedH = 0
     }
 
     private var audioPcmBuffer: ByteArray? = null
@@ -726,7 +804,8 @@ actual class VideoPlayer actual constructor(
         forceRender: Boolean = false,
         isInitialFrame: Boolean = false,
     ): Boolean {
-        val frameMs = frame.timestamp / 1000
+        val rawFrameMs = frame.timestamp / 1000
+        val frameMs = if (looping) loopingTimeline.normalize(rawFrameMs) else rawFrameMs
         val clock = audioClock()
         if (!forceRender) {
             val diff = clock - frameMs
@@ -887,6 +966,8 @@ actual class VideoPlayer actual constructor(
         val rawAudio =
             if (audioRenderer != null) {
                 audioRenderer!!.getPlayedPositionMs()
+            } else if (looping) {
+                (System.nanoTime() - loopClockStartNanos) / 1_000_000L
             } else {
                 positionProvider()
             }
@@ -1045,5 +1126,34 @@ actual class VideoPlayer actual constructor(
         const val MAX_WAIT_MS = 15_000L
         const val INITIAL_SEEK_MIN_MS = 3500L
         const val INITIAL_SEEK_LEAD_MS = 300L
+    }
+}
+
+internal fun shouldUseRangeStreamForVideoUrl(url: String): Boolean {
+    val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+    val path = url.substringBefore('?').substringBefore('#')
+    return isHttp && !path.endsWith(".m3u8", ignoreCase = true)
+}
+
+internal enum class LoopRestartAction {
+    REOPEN_GRABBER,
+    SEEK_TO_START,
+}
+
+internal fun loopRestartAction(hasSeekableSource: Boolean): LoopRestartAction =
+    if (hasSeekableSource) LoopRestartAction.SEEK_TO_START else LoopRestartAction.REOPEN_GRABBER
+
+internal fun nextLoadJobId(current: Long): Long = if (current == Long.MAX_VALUE) 1L else current + 1L
+
+internal class LoopingVideoTimeline {
+    private var firstFrameTimestampMs: Long? = null
+
+    fun normalize(frameTimestampMs: Long): Long {
+        val firstTimestamp = firstFrameTimestampMs ?: frameTimestampMs.also { firstFrameTimestampMs = it }
+        return (frameTimestampMs - firstTimestamp).coerceAtLeast(0L)
+    }
+
+    fun reset() {
+        firstFrameTimestampMs = null
     }
 }

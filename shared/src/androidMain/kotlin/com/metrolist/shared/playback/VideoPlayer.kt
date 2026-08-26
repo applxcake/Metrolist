@@ -39,6 +39,7 @@ actual class VideoPlayer actual constructor(
     private val onSeekLanded: ((Long) -> Unit)?,
     private val onVideoSizeChanged: (width: Int, height: Int) -> Unit,
     private val onRenderedFirstFrame: () -> Unit,
+    private val looping: Boolean,
 ) {
     private val context = AndroidContextProvider.applicationContext
     private var exoPlayer: ExoPlayer? = null
@@ -119,7 +120,7 @@ actual class VideoPlayer actual constructor(
                     .apply {
                         setMediaItem(mediaItem)
                         volume = 0f // We use the shared FFmpeg engine for audio
-                        repeatMode = Player.REPEAT_MODE_OFF
+                        repeatMode = if (looping) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
 
                         addListener(
                             object : Player.Listener {

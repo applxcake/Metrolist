@@ -2,6 +2,7 @@ import groovy.json.JsonOutput
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Locale
@@ -214,9 +215,20 @@ tasks.withType<JavaExec>().configureEach {
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
-        // Gradle daemons can outlive the terminal session that created them. Track the active
-        // locale environment so :desktopApp:run does not inherit a stale countryless locale.
-        listOf("LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES").forEach { variable ->
+        // Gradle daemons can outlive the terminal or graphical session that created them.
+        // Track session-sensitive variables so :desktopApp:run does not inherit stale values.
+        listOf(
+            "LANG",
+            "LC_ALL",
+            "LC_CTYPE",
+            "LC_MESSAGES",
+            "DISPLAY",
+            "XAUTHORITY",
+            "WAYLAND_DISPLAY",
+            "XDG_RUNTIME_DIR",
+            "XDG_SESSION_TYPE",
+            "DBUS_SESSION_BUS_ADDRESS",
+        ).forEach { variable ->
             providers.environmentVariable(variable).orNull?.let { value ->
                 environment(variable, value)
             }
@@ -249,6 +261,17 @@ tasks.withType<JavaExec>().configureEach {
         // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
         environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
         environment("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+
+        fun detectXAuthority(): String? {
+            val runtimeDirectory = System.getenv("XDG_RUNTIME_DIR")?.let(::File)
+            val currentMutterAuthority =
+                runtimeDirectory
+                    ?.listFiles { file -> file.isFile && file.name.startsWith(".mutter-Xwaylandauth.") }
+                    ?.maxByOrNull(File::lastModified)
+                    ?.absolutePath
+            return currentMutterAuthority
+                ?: System.getenv("XAUTHORITY")?.takeIf { File(it).isFile }
+        }
 
         // Detect cursor theme/size so Skiko (native code) picks them up from the
         // process environment at JVM startup — injecting later via libc.setenv or
@@ -332,6 +355,9 @@ tasks.withType<JavaExec>().configureEach {
                 locale.country.takeIf(String::isNotBlank)?.let { country ->
                     systemProperty("user.country", country)
                 }
+            }
+            detectXAuthority()?.let { authority ->
+                environment("XAUTHORITY", authority)
             }
             detectCursorTheme()?.let { theme ->
                 environment("XCURSOR_THEME", theme)

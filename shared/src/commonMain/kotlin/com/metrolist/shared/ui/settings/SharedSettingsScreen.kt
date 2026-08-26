@@ -1043,6 +1043,14 @@ fun rememberMetrolistSettingsRegistry(
                     SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)),
                 )
             group("desktopPlayerAppearance", stringResource(Res.string.appearance_player)) {
+                if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+                    navigation(
+                        id = "playerArtwork",
+                        title = stringResource(Res.string.artwork),
+                        destination = SettingsPageId.PLAYER_ARTWORK,
+                        description = stringResource(Res.string.player_artwork_description),
+                    )
+                }
                 switch(
                     id = "cropAlbumArt",
                     title = stringResource(Res.string.settings_crop_album_art),
@@ -1312,7 +1320,6 @@ fun rememberMetrolistSettingsRegistry(
                     valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
                     choices = resolutionChoices,
                     selectedChoiceId = settings.animatedCoverResolution.name,
-                    enabled = settings.enableAnimatedCovers,
                 ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
             }
         }

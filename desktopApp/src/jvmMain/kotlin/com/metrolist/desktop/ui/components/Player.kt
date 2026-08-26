@@ -1087,7 +1087,7 @@ fun StandardBottomPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
-                            url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                            url = PlayerState.currentArtworkUrl ?: "",
                             modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
                             extractColor = true,
                             contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -1258,7 +1258,7 @@ fun StandardBottomPlayer(
                             horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
                         ) {
                             AsyncImage(
-                                url = PlayerState.currentTrack?.previewThumbnailUrl ?: "",
+                                url = PlayerState.currentArtworkUrl ?: "",
                                 modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
                                 extractColor = true,
                                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,

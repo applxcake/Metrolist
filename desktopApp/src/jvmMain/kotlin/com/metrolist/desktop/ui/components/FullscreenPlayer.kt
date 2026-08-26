@@ -188,7 +188,7 @@ fun FullscreenPlayerView(
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black))
                     Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
                         AsyncImage(
-                            url = currentTrack?.previewThumbnailUrl ?: "",
+                            url = PlayerState.currentArtworkUrl ?: "",
                             modifier = Modifier.fillMaxSize(),
                             extractColor = true,
                             contentScale = ContentScale.Crop,
@@ -202,7 +202,7 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.LIQUID -> {
-                    LiquidBackground(artworkUrl = currentTrack?.previewThumbnailUrl)
+                    LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
                     content()
                     if (!OsUtil.isWindows) {
                         closeButton()

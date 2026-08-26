@@ -543,7 +543,7 @@ fun WindowScope.TopBarWithPlayer(
                                 ) {
                                     Box(modifier = Modifier.songThumbSize(currentTrack, 32.dp).clip(RoundedCornerShape(8.dp))) {
                                         AsyncImage(
-                                            url = currentTrack.previewThumbnailUrl ?: "",
+                                            url = PlayerState.currentArtworkUrl ?: "",
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }

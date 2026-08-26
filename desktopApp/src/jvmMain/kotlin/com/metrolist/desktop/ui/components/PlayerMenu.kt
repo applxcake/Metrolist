@@ -576,7 +576,7 @@ fun PlayerMenuPanel(
         onDismiss = onDismiss,
         title = currentTrack?.title ?: "Nothing playing",
         subtitle = currentTrack?.artists?.joinToString(", ") { it.name },
-        thumbnail = currentTrack?.thumbnail,
+        thumbnail = PlayerState.currentArtworkUrl,
         isExplicit = currentTrack?.isExplicit == true,
         primaryActions =
             listOfNotNull(

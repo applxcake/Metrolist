@@ -122,7 +122,12 @@ fun PlayerCoreContent(
             Box(
                 modifier =
                     run {
-                        val ratio = currentTrack?.previewAspectRatio ?: 1f
+                        val ratio =
+                            if (PlayerState.appleMusicArtworkUrl != null || PlayerState.animatedCoverUrl != null) {
+                                1f
+                            } else {
+                                currentTrack?.previewAspectRatio ?: 1f
+                            }
                         if (ratio > 1f) {
                             Modifier.width(artworkSize).aspectRatio(ratio)
                         } else {
@@ -132,7 +137,7 @@ fun PlayerCoreContent(
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    url = currentTrack?.previewThumbnailUrl ?: "",
+                    url = PlayerState.currentArtworkUrl ?: "",
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -141,6 +146,13 @@ fun PlayerCoreContent(
                     extractColor = true,
                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
+                PlayerState.animatedCoverUrl?.let { coverUrl ->
+                    AnimatedCover(
+                        url = coverUrl,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
+                        contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))

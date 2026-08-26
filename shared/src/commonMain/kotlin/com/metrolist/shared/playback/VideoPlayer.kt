@@ -47,6 +47,8 @@ expect class VideoPlayer(
     onSeekLanded: ((Long) -> Unit)? = null,
     onVideoSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
     onRenderedFirstFrame: () -> Unit = {},
+    /** Restarts the loaded media from the beginning when it reaches the end. */
+    looping: Boolean = false,
 ) {
     /** True if the loaded resource contains its own audio track. */
     val hasOwnAudio: Boolean
