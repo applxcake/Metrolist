@@ -5,6 +5,26 @@ export LC_ALL=C
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
+android_available() {
+    if [ -n "${ANDROID_HOME:-}" ] && [ -d "${ANDROID_HOME}" ]; then
+        return 0
+    fi
+    if [ -f local.properties ]; then
+        sdk="$(grep -E '^sdk\.dir=' local.properties | head -n1 | cut -d= -f2-)"
+        if [ -n "$sdk" ] && [ -d "$sdk" ]; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+ANDROID=0
+if android_available; then
+    ANDROID=1
+else
+    printf '%s\n' "pre-push: no Android SDK found (ANDROID_HOME / sdk.dir); Android checks are skipped here and run in CI / a full Android environment."
+fi
+
 ZERO="0000000000000000000000000000000000000000"
 
 CHANGED=""
@@ -29,7 +49,13 @@ if ! changed_kotlin="$(printf '%s\n' "$CHANGED" | grep -E '\.(kt|kts)$')"; then
 fi
 if [ -n "$changed_kotlin" ]; then
     printf '%s\n' "pre-push: verifying ktlint (run commit again if pre-commit reformatted)..."
-    ./gradlew ktlintCheck --no-daemon
+    KTLINT_TASKS=":desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck"
+    if [ "$ANDROID" -eq 1 ]; then
+        KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintCheck :androidApp:ktlintCheck"
+    else
+        KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintDesktopMainSourceSetCheck :shared:ktlintJvmSharedMainSourceSetCheck :shared:ktlintCommonMainSourceSetCheck"
+    fi
+    ./gradlew $KTLINT_TASKS --no-daemon
 fi
 
 need_android=false
@@ -37,10 +63,10 @@ need_desktop=false
 while IFS= read -r f; do
     [ -z "$f" ] && continue
     case "$f" in
-        androidApp/*) need_android=true ;;
+        androidApp/*) [ "$ANDROID" -eq 1 ] && need_android=true ;;
         desktopApp/*) need_desktop=true ;;
         shared/*|listenTogetherProto/*|metroproto/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|.gitmodules|scripts/gen_icons.py)
-            need_android=true
+            [ "$ANDROID" -eq 1 ] && need_android=true
             need_desktop=true
             ;;
     esac

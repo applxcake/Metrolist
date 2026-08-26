@@ -51,7 +51,6 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 @Composable

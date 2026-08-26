@@ -20,6 +20,7 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -69,24 +70,29 @@ object LyricsState {
         if (currentMvId != null || currentPosMap != null) {
             return Pair(currentMvId ?: (if (song.isVideoSong) song.id else null), currentPosMap)
         }
+        if (PlayerState.mvResolutionFailedForSong == song.id) {
+            return Pair(null, null)
+        }
         if (song.isVideoSong) {
             return Pair(song.id, null)
         }
-        println("[LyricsRetimer] Resolving counterpart music video for songId=${song.id}")
+        Logger.i("LyricsRetimer", "Resolving counterpart music video for songId=${song.id}")
         val resolved =
             runCatching { musicVideoResolver.resolveMusicVideo(song) }
                 .onFailure {
-                    println("[LyricsRetimer] Music video resolution failed for songId=${song.id}: ${it::class.simpleName}")
+                    Logger.w("LyricsRetimer", "Music video resolution failed for songId=${song.id}: ${it::class.simpleName}")
                 }.getOrNull()
         if (resolved is MusicVideoResult.Found) {
-            println(
-                "[LyricsRetimer] Resolved counterpart music video: mvId=${resolved.videoId}, hasPositionMap=${resolved.positionMap != null}, source=${resolved.source}",
+            Logger.i(
+                "LyricsRetimer",
+                "Resolved counterpart music video: mvId=${resolved.videoId}, hasPositionMap=${resolved.positionMap != null}, source=${resolved.source}",
             )
             PlayerState.mvVideoId = resolved.videoId
             PlayerState.mvPositionMap = resolved.positionMap
             return Pair(resolved.videoId, resolved.positionMap)
         } else {
-            println("[LyricsRetimer] Counterpart music video not found for songId=${song.id}")
+            PlayerState.mvResolutionFailedForSong = song.id
+            Logger.i("LyricsRetimer", "Counterpart music video not found for songId=${song.id}")
             return Pair(null, null)
         }
     }
@@ -106,6 +112,9 @@ object LyricsState {
         isProviderResultsLoading = false
         providerResultsError = null
         mvLyricsRetimed = false
+        PlayerState.mvResolutionFailedForSong = null
+        PlayerState.mvVideoId = null
+        PlayerState.mvPositionMap = null
     }
 
     fun toggleLyricsDrawer() {
@@ -171,16 +180,18 @@ object LyricsState {
                             UiState.showVideoViewer ||
                             UiState.showVideoFullscreen
 
-                    println(
-                        "[LyricsRetimer] fetchLyrics loaded lyrics for songId=${song.id}: " +
+                    Logger.i(
+                        "LyricsRetimer",
+                        "fetchLyrics loaded lyrics for songId=${song.id}: " +
                             "isVideoContext=$isVideoContext (isVideoActive=${PlayerState.isVideoActive}, " +
                             "showVideoViewer=${UiState.showVideoViewer}, showVideoFullscreen=${UiState.showVideoFullscreen}), hasMlxDoc=${document != null}",
                     )
 
                     if (isVideoContext && document != null) {
                         val (mvId, positionMap) = resolveMusicVideoIdAndPositionMap(song)
-                        println(
-                            "[LyricsRetimer] fetchLyrics: Initiating retiming for songId=${song.id}, mvId=$mvId, hasPositionMap=${positionMap != null}",
+                        Logger.i(
+                            "LyricsRetimer",
+                            "fetchLyrics: Initiating retiming for songId=${song.id}, mvId=$mvId, hasPositionMap=${positionMap != null}",
                         )
                         val retimedDoc =
                             if (positionMap != null) {
@@ -196,21 +207,23 @@ object LyricsState {
                                         album = song.album?.name,
                                     )
                                 }.onFailure {
-                                    println("[LyricsRetimer] fetchLyrics: getRetimedMvLyrics threw exception: ${it.message}")
+                                    Logger.w("LyricsRetimer", "fetchLyrics: getRetimedMvLyrics threw exception: ${it.message}")
                                 }.getOrNull()
                             } else {
                                 null
                             }
                         if (retimedDoc != null && PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
-                            println(
-                                "[LyricsRetimer] fetchLyrics: Retiming succeeded (${retimedDoc.lines.size} lines retimed). Updating currentLyricsEntries.",
+                            Logger.i(
+                                "LyricsRetimer",
+                                "fetchLyrics: Retiming succeeded (${retimedDoc.lines.size} lines retimed). Updating currentLyricsEntries.",
                             )
                             currentLyricsEntries = lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines)
                             currentLyricsAgents = retimedDoc.agents
                             mvLyricsRetimed = true
                         } else {
-                            println(
-                                "[LyricsRetimer] fetchLyrics: Retiming result=${retimedDoc != null}, trackMatches=${PlayerState.currentTrack?.id == song.id}",
+                            Logger.i(
+                                "LyricsRetimer",
+                                "fetchLyrics: Retiming result=${retimedDoc != null}, trackMatches=${PlayerState.currentTrack?.id == song.id}",
                             )
                         }
                     }

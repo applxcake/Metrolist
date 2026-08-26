@@ -61,6 +61,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -147,6 +148,7 @@ object PlayerState {
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 6_000L
     private const val GAPLESS_PRELOAD_WINDOW_MS = 5_000L
     private const val MAX_VIDEO_RECOVERY_ATTEMPTS = 3
+    private const val VIDEO_STALL_TIMEOUT_MS = 8_000L
 
     private data class PlaybackFetchResult(
         val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
@@ -228,7 +230,10 @@ object PlayerState {
     // Video Viewer
     private val videoPlayer: VideoPlayer =
         VideoPlayer(
-            onFrame = { frame -> videoFrame = frame },
+            onFrame = { frame ->
+                videoFrame = frame
+                lastVideoFrameMs = System.currentTimeMillis()
+            },
             onEnded = { handleVideoEnded() },
             onSeekLanded = {
                 if (isVideoActive) {
@@ -237,7 +242,10 @@ object PlayerState {
             },
             onRenderedFirstFrame = {
                 videoCrashRecoveryAttempts = 0
+                videoRecoveryAttempts = 0
                 isVideoResolving = false
+                hasRenderedFirstFrame = true
+                lastVideoFrameMs = System.currentTimeMillis()
                 videoSeekTimeoutJob?.cancel()
                 if (audioPausedForVideo) {
                     audioPausedForVideo = false
@@ -245,16 +253,45 @@ object PlayerState {
                 }
             },
         )
+
+    init {
+        videoPlayer.onStreamExpired = { statusCode ->
+            scope.launch { recoverVideo(videoPlayer.getStats().videoPtsMs, reportProfile = true, statusCode = statusCode) }
+        }
+    }
+
     var videoFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
     var isVideoAvailable by mutableStateOf(false)
     var isVideoResolving by mutableStateOf(false)
     var isVideoActive by mutableStateOf(false)
     var mvPositionMap by mutableStateOf<CounterpartPositionMap?>(null)
     var mvVideoId by mutableStateOf<String?>(null)
+
+    /**
+     * Set to the song id once counterpart-music-video resolution has run and found nothing usable,
+     * so [LyricsState] does not re-resolve (and re-fetch the failing probe stream) on every
+     * retime attempt. Reset on track change.
+     */
+    var mvResolutionFailedForSong by mutableStateOf<String?>(null)
     private var videoCrashRecoveryAttempts = 0
     private var audioPausedForVideo = false
     private var videoPlaybackJob: Job? = null
     private var videoSeekTimeoutJob: Job? = null
+    private var pendingVideoUrl: String? = null
+    private var videoRecoveryStartMs: Long? = null
+    private var videoStallWatchdogJob: Job? = null
+    private var lastVideoFrameMs = 0L
+    private var hasRenderedFirstFrame = false
+    private var videoRecoveryActive = false
+
+    /**
+     * Serializes the video pipeline load/play sequence so that concurrent callers
+     * (track change, lyrics counterpart resolution, stall watchdog, stream-expired)
+     * cannot run [VideoPlayer.load]/[VideoPlayer.play] interleaved with each other or
+     * with [stopVideo], which previously tore down the stream mid-open and produced
+     * "Direct media stream is closed" / "load failed but recovery already in flight".
+     */
+    private val videoLoadMutex = Mutex()
 
     fun toggleVideoViewer() {
         if (UiState.showVideoViewer) {
@@ -317,8 +354,12 @@ object PlayerState {
 
     private fun stopVideo() {
         videoSeekTimeoutJob?.cancel()
+        videoStallWatchdogJob?.cancel()
+        videoStallWatchdogJob = null
         videoPlaybackJob?.cancel()
         videoPlaybackJob = null
+        pendingVideoUrl = null
+        videoRecoveryStartMs = null
         videoFrame = null
         videoPlayer.close()
         isVideoActive = false
@@ -340,40 +381,103 @@ object PlayerState {
         // If we know the duration and we're within 8 seconds of the end, it's a natural end.
         val isNearEnd = totalMs > 0 && currentMs >= totalMs - 8000L
 
-        println(
-            "[PlayerState] handleVideoEnded: pos=${currentMs}ms/${totalMs}ms" +
+        Logger.i(
+            "PlayerState",
+            "handleVideoEnded: pos=${currentMs}ms/${totalMs}ms" +
                 " audioPlaying=$isAudioStillPlaying nearEnd=$isNearEnd" +
                 " recoveryAttempt=$videoRecoveryAttempts/$MAX_VIDEO_RECOVERY_ATTEMPTS",
         )
 
-        // If not near the end, the video crashed, stalled, or encountered an expired stream (e.g. 403).
         if (!isNearEnd &&
             isVideoAvailable &&
-            (UiState.showVideoViewer || UiState.showVideoFullscreen) &&
-            videoRecoveryAttempts < MAX_VIDEO_RECOVERY_ATTEMPTS
+            (UiState.showVideoViewer || UiState.showVideoFullscreen)
         ) {
-            videoRecoveryAttempts++
-            scope.launch {
-                stopVideo()
-                delay(1000)
-                println("[PlayerState] Refreshing playback resource for video recovery attempt #$videoRecoveryAttempts")
-                val refreshed = player.refreshPlaybackResource(wantVideo = true)
-                val res = player.currentPlaybackResource.value
-                println(
-                    "[PlayerState] Refresh result: success=$refreshed hasVideo=${res?.hasVideo}" +
-                        " hasSabrVideo=${res?.hasSabrVideo} hasDirectVideo=${res?.hasDirectVideo}",
-                )
-                if (refreshed && res?.hasVideo == true) {
-                    startVideo(force = true)
-                } else {
-                    markVideoUnavailable()
-                }
-            }
+            recoverVideo(
+                player.currentPosition.value,
+                reportProfile = !isNearEnd,
+            )
         } else {
             videoRecoveryAttempts = 0
             isVideoActive = false
             updateVideoAudioRouting()
         }
+    }
+
+    private fun recoverVideo(
+        resumeMs: Long,
+        reportProfile: Boolean = false,
+        statusCode: Int? = null,
+    ) {
+        if (videoRecoveryActive) return
+        if (videoRecoveryAttempts >= MAX_VIDEO_RECOVERY_ATTEMPTS) {
+            Logger.w("PlayerState", "Video recovery aborted: max attempts reached")
+            markVideoUnavailable()
+            return
+        }
+        videoRecoveryActive = true
+        videoRecoveryAttempts++
+        val resume = resumeMs.takeIf { it > 0 } ?: player.currentPosition.value
+        scope.launch {
+            try {
+                if (reportProfile) reportVideoProfileFailure(statusCode)
+                stopVideo()
+                delay(1000)
+                Logger.i("PlayerState", "Refreshing playback resource for video recovery attempt #$videoRecoveryAttempts")
+                val refreshed = player.refreshPlaybackResource(wantVideo = true)
+                val res = player.currentPlaybackResource.value
+                Logger.i(
+                    "PlayerState",
+                    "Refresh result: success=$refreshed hasVideo=${res?.hasVideo}" +
+                        " hasSabrVideo=${res?.hasSabrVideo} hasDirectVideo=${res?.hasDirectVideo}",
+                )
+                if (refreshed && res?.hasVideo == true) {
+                    startVideo(force = true, startMs = resume, resetRecovery = false)
+                } else {
+                    markVideoUnavailable()
+                }
+            } finally {
+                videoRecoveryActive = false
+            }
+        }
+    }
+
+    private suspend fun reportVideoProfileFailure(statusCode: Int?) {
+        val resource = player.currentPlaybackResource.value ?: return
+        val track = currentTrack ?: return
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return
+        val category =
+            when (statusCode) {
+                401 -> PlaybackFailureCategory.TOKEN
+                403 -> PlaybackFailureCategory.CDN_FORBIDDEN
+                404, 410, 416 -> PlaybackFailureCategory.URL_EXPIRED
+                else -> PlaybackFailureCategory.UNKNOWN
+            }
+        runCatching {
+            resolver.reportPlaybackFailure(
+                videoId = resource.videoId,
+                clientName = resource.clientName,
+                responseCode = statusCode,
+                profileId = resource.profileId,
+                hints = track.toContentHints(),
+                category = category,
+            )
+        }
+    }
+
+    private fun startVideoStallWatchdog() {
+        videoStallWatchdogJob?.cancel()
+        videoStallWatchdogJob =
+            scope.launch {
+                while (videoStallWatchdogJob?.isActive == true) {
+                    delay(1000)
+                    if (!isVideoActive || !player.isPlaying.value || isVideoResolving || videoRecoveryActive) continue
+                    val timeout = if (hasRenderedFirstFrame) VIDEO_STALL_TIMEOUT_MS else VIDEO_STALL_TIMEOUT_MS * 2
+                    if (lastVideoFrameMs > 0 && (System.currentTimeMillis() - lastVideoFrameMs) > timeout) {
+                        Logger.w("PlayerState", "Video stall watchdog triggered (no frame for ${timeout}ms)")
+                        recoverVideo(player.currentPosition.value)
+                    }
+                }
+            }
     }
 
     fun getVideoStats(): VideoPlayerStats {
@@ -485,10 +589,18 @@ object PlayerState {
         }
     }
 
-    private fun startVideo(force: Boolean = false) {
+    private fun startVideo(
+        force: Boolean = false,
+        startMs: Long? = null,
+        resetRecovery: Boolean = true,
+    ) {
         if (!UiState.showVideoViewer && !UiState.showVideoFullscreen) return
         val targetUrl = player.currentPlaybackResource.value?.videoUrl
-        if (isVideoActive && videoPlayer.currentUrl == targetUrl && !force) return
+        if (!force && pendingVideoUrl == targetUrl && targetUrl != null) {
+            return
+        }
+        pendingVideoUrl = targetUrl
+        videoRecoveryStartMs = startMs
         videoPlaybackJob?.cancel()
         videoPlaybackJob =
             scope.launch {
@@ -497,6 +609,7 @@ object PlayerState {
                     var resource = player.currentPlaybackResource.value
                     if (resource == null) {
                         // Cached playback is resolving resource asynchronously, wait for it
+                        pendingVideoUrl = null
                         return@launch
                     }
                     val videoUrl = resource.videoUrl
@@ -504,8 +617,9 @@ object PlayerState {
 
                     val hasPot = videoUrl?.let { it.contains("&pot=") || it.contains("?pot=") } ?: false
                     val urlHost = videoUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: "null"
-                    println(
-                        "[PlayerState] startVideo: hasSabrVideo=${resource.hasSabrVideo}" +
+                    Logger.i(
+                        "PlayerState",
+                        "startVideo: hasSabrVideo=${resource.hasSabrVideo}" +
                             " hasDirectVideo=${resource.hasDirectVideo} host=$urlHost" +
                             " hasPot=$hasPot client=${resource.clientName}" +
                             " clen=${resource.videoContentLengthBytes}",
@@ -517,51 +631,64 @@ object PlayerState {
                     }
 
                     val wasPlaying = isPlaying
+                    val positionProvider: () -> Long = { videoRecoveryStartMs ?: player.currentPosition.value }
 
-                    var loaded =
-                        withContext(Dispatchers.IO) {
-                            if (resource.hasSabrVideo) {
-                                player.createSabrVideoSource(resource)?.let { source ->
-                                    videoPlayer.load(source) { player.currentPosition.value }
-                                } ?: false
-                            } else if (!videoUrl.isNullOrBlank() && !videoUrl.startsWith("sabr-video://")) {
-                                videoPlayer.load(videoUrl, videoHeaders) {
-                                    player.currentPosition.value
-                                }
-                            } else {
-                                false
-                            }
-                        }
-
-                    // If loading existing URL failed, refresh playback resource in case the video token/URL expired
-                    if (!loaded && isCurrentPlaybackTransitionSafeForVideo() && (UiState.showVideoViewer || UiState.showVideoFullscreen)) {
-                        val refreshed = player.refreshPlaybackResource(wantVideo = true)
-                        if (refreshed) {
-                            val freshResource = player.currentPlaybackResource.value
-                            val freshVideoUrl = freshResource?.videoUrl
-                            val freshHeaders = freshResource?.headers ?: emptyMap()
-                            if (freshResource != null && freshResource.hasVideo) {
-                                resource = freshResource
-                                loaded =
-                                    withContext(Dispatchers.IO) {
-                                        if (freshResource.hasSabrVideo) {
-                                            player.createSabrVideoSource(freshResource)?.let { source ->
-                                                videoPlayer.load(source) { player.currentPosition.value }
-                                            } ?: false
-                                        } else if (!freshVideoUrl.isNullOrBlank() && !freshVideoUrl.startsWith("sabr-video://")) {
-                                            videoPlayer.load(freshVideoUrl, freshHeaders) {
-                                                player.currentPosition.value
-                                            }
-                                        } else {
-                                            false
+                    val loaded =
+                        videoLoadMutex.withLock {
+                            var loadedInner =
+                                withContext(Dispatchers.IO) {
+                                    if (resource!!.hasSabrVideo) {
+                                        player.createSabrVideoSource(resource!!)?.let { source ->
+                                            videoPlayer.load(source) { positionProvider() }
+                                        } ?: false
+                                    } else if (!videoUrl.isNullOrBlank() && !videoUrl.startsWith("sabr-video://")) {
+                                        videoPlayer.load(videoUrl, videoHeaders) {
+                                            positionProvider()
                                         }
+                                    } else {
+                                        false
                                     }
+                                }
+
+                            if (!loadedInner &&
+                                !videoRecoveryActive &&
+                                isCurrentPlaybackTransitionSafeForVideo() &&
+                                (UiState.showVideoViewer || UiState.showVideoFullscreen)
+                            ) {
+                                val refreshed = player.refreshPlaybackResource(wantVideo = true)
+                                if (refreshed) {
+                                    val freshResource = player.currentPlaybackResource.value
+                                    val freshVideoUrl = freshResource?.videoUrl
+                                    val freshHeaders = freshResource?.headers ?: emptyMap()
+                                    if (freshResource != null && freshResource.hasVideo) {
+                                        resource = freshResource
+                                        loadedInner =
+                                            withContext(Dispatchers.IO) {
+                                                if (freshResource.hasSabrVideo) {
+                                                    player.createSabrVideoSource(freshResource)?.let { source ->
+                                                        videoPlayer.load(source) { positionProvider() }
+                                                    } ?: false
+                                                } else if (!freshVideoUrl.isNullOrBlank() && !freshVideoUrl.startsWith("sabr-video://")) {
+                                                    videoPlayer.load(freshVideoUrl, freshHeaders) {
+                                                        positionProvider()
+                                                    }
+                                                } else {
+                                                    false
+                                                }
+                                            }
+                                        if (loadedInner) pendingVideoUrl = freshVideoUrl
+                                    }
+                                }
                             }
+                            loadedInner
                         }
-                    }
 
                     if (!loaded) {
-                        println("[PlayerState] startVideo: load failed")
+                        if (videoRecoveryActive) {
+                            Logger.w("PlayerState", "startVideo: load failed but recovery already in flight, deferring")
+                            return@launch
+                        }
+                        Logger.w("PlayerState", "startVideo: load failed")
                         markVideoUnavailable()
                         return@launch
                     }
@@ -570,16 +697,20 @@ object PlayerState {
                     }
 
                     val shouldStartPaused = !isPlaying
-                    println("[PlayerState] startVideo: load succeeded, calling videoPlayer.play(startPaused=$shouldStartPaused)")
-                    videoPlayer.play(startPaused = shouldStartPaused)
+                    Logger.i("PlayerState", "startVideo: load succeeded, calling videoPlayer.play(startPaused=$shouldStartPaused)")
+                    hasRenderedFirstFrame = false
+                    lastVideoFrameMs = System.currentTimeMillis()
+                    videoLoadMutex.withLock { videoPlayer.play(startPaused = shouldStartPaused) }
                     isVideoActive = true
-                    videoRecoveryAttempts = 0
+                    if (resetRecovery) videoRecoveryAttempts = 0
+                    videoRecoveryStartMs = null
                     updateVideoAudioRouting()
+                    startVideoStallWatchdog()
                     waitForFirstVideoFrame()
                     if (isPlaying) {
                         videoPlayer.resume()
                     }
-                    println("[PlayerState] startVideo: finished waitForFirstVideoFrame, hasVideoFrame=${videoFrame != null}")
+                    Logger.i("PlayerState", "startVideo: finished waitForFirstVideoFrame, hasVideoFrame=${videoFrame != null}")
                 } finally {
                     isVideoResolving = false
                 }
@@ -592,6 +723,7 @@ object PlayerState {
         isVideoAvailable = false
         mvPositionMap = null
         mvVideoId = null
+        mvResolutionFailedForSong = null
         stopVideo()
         // The viewer remains open so if the next song has a video, it plays automatically.
     }
@@ -1902,13 +2034,13 @@ object PlayerState {
                         .currentItem()
                         ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
                         ?: return@launch
-                    println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex")
+                    Logger.i("PlayerState", "Set up queue with ${list.size} songs, starting at index $startIndex")
                 } else if (list == null) {
                     if (isSongBlocked(track)) return@launch
                     // Playing a single song - set up a queue with just that song
                     replaceQueue(listOf(track), 0)
                     playableTrack = queue.currentItem()?.takeIf { !isSongBlocked(it) } ?: return@launch
-                    println("[PlayerState] Set up single-song queue")
+                    Logger.i("PlayerState", "Set up single-song queue")
                 } else {
                     if (isSongBlocked(track)) return@launch
                     playableTrack = track
@@ -1931,7 +2063,7 @@ object PlayerState {
                     val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localPath, pendingTransitionId) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
-                        println("[PlayerState] Started local playback")
+                        Logger.i("PlayerState", "Started local playback")
                     } else if (isCurrentPlaybackTransition(generation)) {
                         isVideoResolving = false
                     }
@@ -1939,7 +2071,7 @@ object PlayerState {
                     val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedPath, pendingTransitionId) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
-                        println("[PlayerState] Started cached playback")
+                        Logger.i("PlayerState", "Started cached playback")
                     } else if (isCurrentPlaybackTransition(generation)) {
                         isVideoResolving = false
                     }
@@ -1952,7 +2084,7 @@ object PlayerState {
                             }
                         if (played) {
                             onTrackPlaybackStarted(playableTrack, resource, generation)
-                            println("[PlayerState] Started playback")
+                            Logger.i("PlayerState", "Started playback")
                         }
                         if (!played && isCurrentPlaybackTransition(generation)) isVideoResolving = false
                     } else if (isCurrentPlaybackTransition(generation)) {
@@ -1991,7 +2123,7 @@ object PlayerState {
                     if (!list.isNullOrEmpty()) {
                         val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                         replaceQueue(list, startIndex)
-                        println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
+                        Logger.i("PlayerState", "Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
                         queue
                             .currentItem()
                             ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
@@ -1999,7 +2131,7 @@ object PlayerState {
                         if (isSongBlocked(track)) return@withContext null
                         // Playing a single song - set up a queue with just that song
                         replaceQueue(listOf(track), 0)
-                        println("[PlayerState] Set up single-song queue (suspend)")
+                        Logger.i("PlayerState", "Set up single-song queue (suspend)")
                         queue.currentItem()?.takeIf { !isSongBlocked(it) }
                     } else {
                         track.takeIf { !isSongBlocked(it) }
@@ -2032,7 +2164,7 @@ object PlayerState {
                     return@withContext false
                 }
                 attachBackgroundVideoResource(playableTrack, generation)
-                println("[PlayerState] Started local playback (suspend)")
+                Logger.i("PlayerState", "Started local playback (suspend)")
             } else if (cachedPath != null) {
                 if (!isCurrentPlaybackTransition(generation)) return@withContext false
                 if (!player.playPending(playableTrack, cachedPath, pendingTransitionId)) {
@@ -2042,7 +2174,7 @@ object PlayerState {
                     return@withContext false
                 }
                 attachBackgroundVideoResource(playableTrack, generation)
-                println("[PlayerState] Started cached playback (suspend)")
+                Logger.i("PlayerState", "Started cached playback (suspend)")
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null && isCurrentPlaybackTransition(generation)) {
@@ -2067,7 +2199,7 @@ object PlayerState {
                             attachBackgroundVideoResource(playableTrack, generation)
                         }
                     }
-                    println("[PlayerState] Started playback (suspend)")
+                    Logger.i("PlayerState", "Started playback (suspend)")
                 } else {
                     withContext(Dispatchers.Main) {
                         if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
@@ -2332,7 +2464,7 @@ object PlayerState {
                 }
             } catch (e: Exception) {
                 val action = if (playImmediately) "load" else "prefetch"
-                println("[PlayerState] Failed to $action recommendations (${e::class.simpleName})")
+                Logger.w("PlayerState", "Failed to $action recommendations (${e::class.simpleName})")
             }
         }
     }

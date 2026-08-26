@@ -9,6 +9,7 @@ import com.metrolist.shared.playback.VideoPlayer
 import org.bytedeco.ffmpeg.global.avcodec.AV_CODEC_ID_MPEG4
 import org.bytedeco.javacv.FFmpegFrameRecorder
 import org.bytedeco.javacv.Frame
+import org.junit.AssumptionViolatedException
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -22,6 +23,15 @@ import kotlin.test.assertTrue
 class AnimatedCoverLoopTest {
     @Test
     fun `local animated cover renders a second cycle`() {
+        // Skip when native ffmpeg (jniavutil) cannot load (e.g. Linux ARM CI runners).
+        try {
+            Class.forName("org.bytedeco.ffmpeg.global.avutil")
+        } catch (e: Throwable) {
+            throw AssumptionViolatedException(
+                "Native ffmpeg (jniavutil) is not loadable in this environment; skipping animated cover loop test.",
+                e,
+            )
+        }
         val directory = Files.createTempDirectory("metrolist-animated-cover-").toFile()
         val video = directory.resolve("cover.mp4")
         try {

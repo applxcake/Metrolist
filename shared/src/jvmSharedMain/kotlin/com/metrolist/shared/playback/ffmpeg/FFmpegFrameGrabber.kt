@@ -6,6 +6,7 @@
 
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.utils.Logger
 import org.bytedeco.ffmpeg.avcodec.*
 import org.bytedeco.ffmpeg.avformat.*
 import org.bytedeco.ffmpeg.avutil.*
@@ -108,8 +109,10 @@ class FFmpegFrameGrabber : FrameGrabber {
                             size
                         }
                     } catch (t: Throwable) {
-                        if (t !is java.io.InterruptedIOException) {
-                            System.err.println("Error on InputStream.read(): $t")
+                        if (t !is java.io.InterruptedIOException &&
+                            t !is kotlin.coroutines.cancellation.CancellationException
+                        ) {
+                            Logger.w("FFmpegGrabber", "Error on InputStream.read(): $t")
                         }
                         -1
                     }
@@ -186,7 +189,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                         }
                         if (whence == AVSEEK_SIZE) size else 0L
                     } catch (t: Throwable) {
-                        System.err.println("Error on InputStream.reset() or skip(): $t")
+                        Logger.w("FFmpegGrabber", "Error on InputStream.reset() or skip(): $t")
                         -1L
                     }
                 }
@@ -367,7 +370,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             try {
                 if (closeInputStream) is_.close()
             } catch (ex: IOException) {
-                System.err.println("Error on InputStream.close(): $ex")
+                Logger.w("FFmpegGrabber", "Error on InputStream.close(): $ex")
             } finally {
                 inputStreams.remove(oc)
             }

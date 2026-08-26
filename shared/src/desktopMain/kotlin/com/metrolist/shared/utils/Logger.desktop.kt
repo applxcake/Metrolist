@@ -1,20 +1,24 @@
 package com.metrolist.shared.utils
 
-// Desktop doesn't have easy access to AppLogger from shared without circular dependency or careful setup.
-// For now, use simple println or bridge it.
+import com.metrolist.shared.BuildConfig
+
 actual object Logger {
+    private val enabled = BuildConfig.DEBUG
+
     actual fun d(
         tag: String,
         message: String,
     ) {
-        // Debug output is intentionally disabled on desktop.
+        if (!enabled) return
+        LogBridge.sink?.invoke("DEBUG", tag, message, null)
     }
 
     actual fun i(
         tag: String,
         message: String,
     ) {
-        println("[$tag] [INFO] $message")
+        if (!enabled) return
+        LogBridge.sink?.invoke("INFO", tag, message, null)
     }
 
     actual fun w(
@@ -22,8 +26,8 @@ actual object Logger {
         message: String,
         throwable: Throwable?,
     ) {
-        println("[$tag] [WARN] $message")
-        throwable?.printStackTrace()
+        if (!enabled) return
+        LogBridge.sink?.invoke("WARN", tag, message, throwable)
     }
 
     actual fun e(
@@ -31,7 +35,7 @@ actual object Logger {
         message: String,
         throwable: Throwable?,
     ) {
-        println("[$tag] [ERROR] $message")
-        throwable?.printStackTrace()
+        if (!enabled) return
+        LogBridge.sink?.invoke("ERROR", tag, message, throwable)
     }
 }

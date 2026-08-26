@@ -6,6 +6,7 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.Logger
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_RANGE_JPEG
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_CL
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_NCL
@@ -83,6 +84,9 @@ actual class VideoPlayer actual constructor(
 
     var currentUrl: String? = null
         private set
+
+    /** Notifies when the underlying HTTP stream reports an expired/token-403 status, with the HTTP status code. */
+    var onStreamExpired: ((Int?) -> Unit)? = null
 
     @Volatile
     private var isRunning = false
@@ -295,6 +299,7 @@ actual class VideoPlayer actual constructor(
                     mediaSize = clen ?: 0L,
                     chunkSize = 4 * 1024 * 1024,
                     prefetchAhead = true,
+                    onStreamExpired = this.onStreamExpired,
                 )
             } else {
                 null
@@ -400,7 +405,7 @@ actual class VideoPlayer actual constructor(
                 return false
             }
             if (!g.hasVideo()) {
-                println("[VideoPlayer] prepare failed: stream has no video")
+                Logger.w("VideoPlayer", "prepare failed: stream has no video")
                 return false
             }
             val renderer = if (g.hasAudio()) AudioRenderer(g.sampleRate, g.audioChannels).also { it.setVolume(volume) } else null
@@ -453,14 +458,16 @@ actual class VideoPlayer actual constructor(
             if (synchronized(lifecycleLock) { loadJobId != currentLoadJobId || grabber !== g }) {
                 return false
             }
-            println(
-                "[VideoPlayer] prepare success: codec=$cachedVideoCodec res=$cachedNativeResolution" +
+            Logger.i(
+                "VideoPlayer",
+                "prepare success: codec=$cachedVideoCodec res=$cachedNativeResolution" +
                     " target=${calcW}x$calcH fps=$cachedTargetFps",
             )
             true
         } catch (e: Exception) {
-            println("[VideoPlayer] prepare failed with exception: ${e.message}")
-            e.printStackTrace()
+            if (loadJobId == currentLoadJobId) {
+                Logger.w("VideoPlayer", "prepare failed with exception: ${e.message}", e)
+            }
             runCatching { close() }
             false
         } finally {
@@ -488,19 +495,19 @@ actual class VideoPlayer actual constructor(
                 var initialVideoFrameRendered = false
                 try {
                     val startMs = currentPositionProvider()
-                    println("[VideoPlayer] decodeThread started: isPaused=$isPaused startMs=${startMs}ms")
+                    Logger.i("VideoPlayer", "decodeThread started: isPaused=$isPaused startMs=${startMs}ms")
                     if (isRunning) {
                         playbackSource?.updatePlaybackPosition(startMs)
                         if (startMs > INITIAL_SEEK_MIN_MS) {
                             try {
                                 val target = (startMs - INITIAL_SEEK_LEAD_MS).coerceAtLeast(0L)
-                                println("[VideoPlayer] Performing initial seek to ${target}ms")
+                                Logger.d("VideoPlayer", "Performing initial seek to ${target}ms")
                                 g.setTimestamp(target * 1000, false)
                                 val landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: target
-                                println("[VideoPlayer] Initial seek landed at ${landedMs}ms")
+                                Logger.d("VideoPlayer", "Initial seek landed at ${landedMs}ms")
                                 onSeekLanded?.invoke(landedMs)
                             } catch (e: Exception) {
-                                println("[VideoPlayer] Initial seek failed: ${e.message}")
+                                Logger.w("VideoPlayer", "Initial seek failed: ${e.message}")
                             }
                         }
                         audioRenderer?.flush()
@@ -512,7 +519,7 @@ actual class VideoPlayer actual constructor(
                         val seekTarget = pendingSeekMs
                         if (seekTarget != null) {
                             pendingSeekMs = null
-                            println("[VideoPlayer] Processing user seek to ${seekTarget}ms")
+                            Logger.d("VideoPlayer", "Processing user seek to ${seekTarget}ms")
                             playbackSource?.updatePlaybackPosition(seekTarget)
                             audioRenderer?.flush()
                             audioRenderer?.pause()
@@ -520,9 +527,9 @@ actual class VideoPlayer actual constructor(
                             try {
                                 g.setTimestamp(seekTarget * 1000, false)
                                 landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: seekTarget
-                                println("[VideoPlayer] User seek landed at ${landedMs}ms")
+                                Logger.d("VideoPlayer", "User seek landed at ${landedMs}ms")
                             } catch (e: Exception) {
-                                println("[VideoPlayer] Seek failed: ${e.message}")
+                                Logger.w("VideoPlayer", "Seek failed: ${e.message}")
                             }
                             onSeekLanded?.invoke(landedMs)
                             audioRenderer?.resetPosition(landedMs)
@@ -574,7 +581,7 @@ actual class VideoPlayer actual constructor(
                             }
                             if (isRunning && !isPaused) {
                                 val startWaitMs = System.currentTimeMillis()
-                                println("[VideoPlayer] Frame is null from grabber, waiting for buffer...")
+                                Logger.d("VideoPlayer", "Frame is null from grabber, waiting for buffer...")
                                 while (frame == null &&
                                     isRunning &&
                                     !isPaused &&
@@ -598,8 +605,9 @@ actual class VideoPlayer actual constructor(
                                 val streamErr =
                                     (playbackSource as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
                                         ?.streamFailure
-                                println(
-                                    "[VideoPlayer] Decode loop exit: null frame after buffer wait" +
+                                Logger.i(
+                                    "VideoPlayer",
+                                    "Decode loop exit: null frame after buffer wait" +
                                         " decoded=$decodedFramesCount rendered=$renderedFramesCount dropped=$droppedFramesCount" +
                                         " lastPts=${lastVideoPtsMs}ms streamError=$streamErr",
                                 )
@@ -626,8 +634,9 @@ actual class VideoPlayer actual constructor(
                                 val rendered = renderVideo(frame, forceRender = force, isInitialFrame = !initialVideoFrameRendered)
                                 if (rendered) {
                                     if (!initialVideoFrameRendered) {
-                                        println(
-                                            "[VideoPlayer] Rendered FIRST video frame at PTS=${framePtsMs}ms (AudioClock=${audioClock()}ms)",
+                                        Logger.i(
+                                            "VideoPlayer",
+                                            "Rendered FIRST video frame at PTS=${framePtsMs}ms (AudioClock=${audioClock()}ms)",
                                         )
                                         if (!isPaused) {
                                             audioRenderer?.resume()
@@ -643,11 +652,11 @@ actual class VideoPlayer actual constructor(
                         }
                     }
                 } catch (e: InterruptedException) {
-                    println("[VideoPlayer] Interrupted: ${e.message}")
+                    Logger.d("VideoPlayer", "Interrupted: ${e.message}")
                 } catch (e: Exception) {
-                    println("[VideoPlayer] Exception in decode loop: ${e.stackTraceToString()}")
+                    Logger.e("VideoPlayer", "Exception in decode loop", e)
                 } finally {
-                    println("[VideoPlayer] decodeThread exiting (loadJobId matches=${loadJobId == playbackLoadJobId})")
+                    Logger.i("VideoPlayer", "decodeThread exiting (loadJobId matches=${loadJobId == playbackLoadJobId})")
                     if (loadJobId == playbackLoadJobId) {
                         isRunning = false
                         onEnded()
@@ -812,8 +821,9 @@ actual class VideoPlayer actual constructor(
             if (diff > 200L && !isInitialFrame) {
                 droppedFramesCount++
                 if (droppedFramesCount <= 10L || droppedFramesCount % 60L == 0L) {
-                    println(
-                        "[VideoPlayer] [DROP] Frame #$decodedFramesCount PTS=${frameMs}ms" +
+                    Logger.d(
+                        "VideoPlayer",
+                        "[DROP] Frame #$decodedFramesCount PTS=${frameMs}ms" +
                             " AudioClock=${clock}ms Diff=${diff}ms > 200ms",
                     )
                 }
@@ -937,8 +947,9 @@ actual class VideoPlayer actual constructor(
         renderedFramesCount++
 
         if (renderedFramesCount <= 10L || renderedFramesCount % 60L == 0L) {
-            println(
-                "[VideoPlayer] [RENDER] Frame #$renderedFramesCount PTS=${frameMs}ms" +
+            Logger.d(
+                "VideoPlayer",
+                "[RENDER] Frame #$renderedFramesCount PTS=${frameMs}ms" +
                     " AudioClock=${clock}ms Diff=${clock - frameMs}ms format=${videoFrame.format}",
             )
         }

@@ -226,6 +226,21 @@ val generateBuildConfig =
         inputs.property("lastFmKey", lastFmKey)
         inputs.property("lastFmSecret", lastFmSecret)
         inputs.property("appVersion", appVersion)
+
+        val isReleaseTask =
+            gradle.startParameter.taskNames.any { name ->
+                name.contains("Release", ignoreCase = true) ||
+                    (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
+                    name.contains("Distributable", ignoreCase = true)
+            }
+        val metrolistDebugProp =
+            providers
+                .gradleProperty("metrolist.debug")
+                .orNull
+                ?.toBooleanStrictOrNull()
+        val debugValue: Boolean = metrolistDebugProp ?: !isReleaseTask
+        inputs.property("debug", debugValue)
+
         outputs.dir(outputDir)
         outputs.cacheIf { false }
 
@@ -240,6 +255,7 @@ val generateBuildConfig =
                     const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                     const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
+                    const val DEBUG = ${inputs.properties["debug"]}
                 }
                 """.trimIndent(),
             )

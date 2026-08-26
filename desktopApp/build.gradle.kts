@@ -126,6 +126,8 @@ kotlin {
                 implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
                     isTransitive = false
                 }
+                // javacv uses isTransitive = false, so pull the ffmpeg natives explicitly for runtime loading without a system install.
+                implementation("org.bytedeco:ffmpeg-platform:${libs.versions.ffmpegPlatform.get()}")
             }
         }
 

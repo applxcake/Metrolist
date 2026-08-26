@@ -5,6 +5,8 @@
 
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.utils.LogBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +72,38 @@ object AppLogger {
 
         System.setOut(createTeePrintStream(originalOut, Level.INFO, "STDOUT"))
         System.setErr(createTeePrintStream(originalErr, Level.WARNING, "STDERR"))
+
+        LogBridge.sink = { level, tag, message, throwable ->
+            when (level) {
+                "VERBOSE" -> {
+                    verbose(tag, message)
+                }
+
+                "DEBUG" -> {
+                    debug(tag, message)
+                }
+
+                "INFO" -> {
+                    info(tag, message)
+                }
+
+                "WARN" -> {
+                    if (throwable != null) {
+                        warning(tag, message, throwable)
+                    } else {
+                        warning(tag, message)
+                    }
+                }
+
+                "ERROR" -> {
+                    if (throwable != null) {
+                        error(tag, message, throwable)
+                    } else {
+                        error(tag, message)
+                    }
+                }
+            }
+        }
 
         // Start periodic flush
         flushJob =
@@ -180,12 +214,13 @@ object AppLogger {
             logBuffer.poll()
         }
 
-        // Also print to console for debugging
-        val formatted = formatEntry(entry)
-        when (level) {
-            Level.VERBOSE, Level.DEBUG, Level.INFO -> originalOut?.println(formatted) ?: println(formatted)
-            Level.WARNING -> originalErr?.println("WARNING: $formatted") ?: System.err.println("WARNING: $formatted")
-            Level.ERROR -> originalErr?.println("ERROR: $formatted") ?: System.err.println("ERROR: $formatted")
+        if (BuildConfig.DEBUG) {
+            val formatted = formatEntry(entry)
+            when (level) {
+                Level.VERBOSE, Level.DEBUG, Level.INFO -> originalOut?.println(formatted) ?: println(formatted)
+                Level.WARNING -> originalErr?.println("WARNING: $formatted") ?: System.err.println("WARNING: $formatted")
+                Level.ERROR -> originalErr?.println("ERROR: $formatted") ?: System.err.println("ERROR: $formatted")
+            }
         }
     }
 
@@ -228,7 +263,6 @@ object AppLogger {
                 }
 
                 override fun flush() {
-                    target?.flush()
                     flushBuffer()
                 }
 

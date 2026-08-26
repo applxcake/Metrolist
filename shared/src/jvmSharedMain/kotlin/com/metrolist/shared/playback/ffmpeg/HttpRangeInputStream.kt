@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -23,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
@@ -30,9 +33,10 @@ import kotlin.coroutines.coroutineContext
 
 private const val STARTUP_PROBE_CHUNK_SIZE = 2_097_152
 private const val DEFAULT_CHUNK_SIZE = 4_194_304
-private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 15_000L
-private const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
+private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 6_000L
+private const val DEFAULT_REQUEST_TIMEOUT_MS = 8_000L
 private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
+private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 
 internal class HttpRangeInputStream(
     private val httpClient: HttpClient,
@@ -44,10 +48,12 @@ internal class HttpRangeInputStream(
     private val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
     private val prefetchAhead: Boolean = false,
     private val onResponseStatus: (Int) -> Unit = {},
+    private val onStreamExpired: ((Int?) -> Unit)? = null,
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
     private val prefetchScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val chunkSemaphore = Semaphore(MAX_CONCURRENT_CHUNK_REQUESTS)
     private var position = 0L
     private val chunkCache = LinkedHashMap<Long, ByteArray>(6, 0.75f, true)
     private val inFlightChunks = mutableMapOf<Long, Deferred<ByteArray>>()
@@ -58,6 +64,9 @@ internal class HttpRangeInputStream(
     private val createdAtMs = System.currentTimeMillis()
     private var chunkRequestCount = 0
     private val streamTag = Integer.toHexString(System.identityHashCode(this))
+
+    @Volatile
+    private var streamExpired = false
 
     @Volatile
     private var closed = false
@@ -88,8 +97,9 @@ internal class HttpRangeInputStream(
         val hasPot = url.contains("&pot=") || url.contains("?pot=")
         val host = runCatching { java.net.URI(url).host }.getOrNull() ?: "unknown"
         val headerNames = requestHeaders.keys.toList()
-        println(
-            "[HttpRange@$streamTag] Created: host=$host mediaSize=${this.mediaSize}" +
+        Logger.d(
+            "HttpRange",
+            "Created: host=$host mediaSize=${this.mediaSize}" +
                 " chunkSize=$chunkSize hasPot=$hasPot headers=$headerNames",
         )
     }
@@ -237,6 +247,7 @@ internal class HttpRangeInputStream(
     private suspend fun getOrDownloadChunk(
         start: Long,
         sizeToFetch: Int,
+        acquirePermit: Boolean = true,
     ): ByteArray {
         val cached = synchronized(chunkCache) { chunkCache[start] }
         if (cached != null) return cached
@@ -246,7 +257,7 @@ internal class HttpRangeInputStream(
                 inFlightChunks[start] ?: prefetchScope
                     .async(Dispatchers.IO) {
                         try {
-                            val downloaded = downloadChunkSuspend(start, sizeToFetch)
+                            val downloaded = downloadChunkSuspend(start, sizeToFetch, acquirePermit)
                             putChunk(start, downloaded)
                             downloaded
                         } finally {
@@ -269,7 +280,7 @@ internal class HttpRangeInputStream(
             prefetchJob?.cancel()
         }
 
-        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize) }
+        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize, acquirePermit = false) }
         return start to bytes
     }
 
@@ -280,7 +291,7 @@ internal class HttpRangeInputStream(
         prefetchJob?.cancel()
         val prefetchStarts = mutableListOf<Long>()
         var nextStart = currentStart + currentChunkLen
-        for (i in 0 until 6) {
+        for (i in 0 until 3) {
             if (mediaSize > 0L && nextStart >= mediaSize) break
             val isCached = synchronized(chunkCache) { chunkCache.containsKey(nextStart) }
             if (!isCached) {
@@ -299,6 +310,7 @@ internal class HttpRangeInputStream(
                             break
                         } catch (_: Exception) {
                         }
+                        if (prefetchStarts.size > 1) delay(50)
                     }
                 }
         }
@@ -325,6 +337,7 @@ internal class HttpRangeInputStream(
     private suspend fun downloadChunkSuspend(
         start: Long,
         sizeToFetch: Int = chunkSize,
+        acquirePermit: Boolean = true,
     ): ByteArray {
         val end =
             if (mediaSize > 0L) {
@@ -338,9 +351,12 @@ internal class HttpRangeInputStream(
         val elapsedSec = (System.currentTimeMillis() - createdAtMs) / 1000.0
         var lastError: Throwable? = null
 
-        println("[HttpRange@$streamTag] Chunk #$reqNum START: range=$start-$end expected=$expected timeout=${timeoutMs}ms")
+        Logger.d(
+            "HttpRange",
+            "Chunk #$reqNum START: range=$start-$end expected=$expected timeout=${timeoutMs}ms",
+        )
 
-        for (attempt in 0..2) {
+        for (attempt in 0..1) {
             if (closed) break
             val fetchStart = System.currentTimeMillis()
             try {
@@ -352,7 +368,7 @@ internal class HttpRangeInputStream(
                             activeRequestJobs += requestJob
                         }
                         try {
-                            val response =
+                            suspend fun performGet() =
                                 httpClient.get(url) {
                                     requestHeaders.forEach { (name, value) -> header(name, value) }
                                     header(HttpHeaders.AcceptEncoding, "identity")
@@ -362,6 +378,12 @@ internal class HttpRangeInputStream(
                                         connectTimeoutMillis = timeoutMs
                                         socketTimeoutMillis = timeoutMs
                                     }
+                                }
+                            val response =
+                                if (acquirePermit) {
+                                    chunkSemaphore.withPermit { performGet() }
+                                } else {
+                                    performGet()
                                 }
                             onResponseStatus(response.status.value)
                             if (response.status.value != 200 && response.status.value != 206) {
@@ -394,8 +416,9 @@ internal class HttpRangeInputStream(
                     failure = error
                     throw error
                 }
-                println(
-                    "[HttpRange@$streamTag] Chunk #$reqNum OK: range=$start-$end size=${bytes.size}" +
+                Logger.d(
+                    "HttpRange",
+                    "Chunk #$reqNum OK: range=$start-$end size=${bytes.size}" +
                         " elapsed=${"%.2f".format(elapsedSec)}s totalSize=$mediaSize",
                 )
                 failure = null
@@ -404,19 +427,28 @@ internal class HttpRangeInputStream(
                 throw e
             } catch (e: Exception) {
                 lastError = e
-                println(
-                    "[HttpRange@$streamTag] Chunk #$reqNum ERROR (attempt $attempt):" +
+                Logger.w(
+                    "HttpRange",
+                    "Chunk #$reqNum ERROR (attempt $attempt):" +
                         " range=$start-$end ${e::class.simpleName}: ${e.message}",
                 )
                 if (closed) break
                 val isFatalClientError =
                     e is HttpMediaStatusException &&
                         e.playbackHttpStatusCode in 400..499 &&
+                        e.playbackHttpStatusCode != 403 &&
                         e.playbackHttpStatusCode != 408 &&
                         e.playbackHttpStatusCode != 429
                 if (isFatalClientError) {
                     failure = e
                     throw e
+                }
+                val isExpirableStatus =
+                    e is HttpMediaStatusException &&
+                        e.playbackHttpStatusCode in setOf(401, 403, 404, 410, 416)
+                if (isExpirableStatus && !streamExpired) {
+                    streamExpired = true
+                    onStreamExpired?.invoke((e as? HttpMediaStatusException)?.playbackHttpStatusCode)
                 }
                 if (attempt < 2 && !closed) {
                     try {
