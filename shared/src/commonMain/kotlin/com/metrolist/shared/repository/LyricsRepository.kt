@@ -343,7 +343,7 @@ class LyricsRepository(
         val sourceHash = sourceLines.joinToString("\n").hashCode().toString()
         val configKey = buildTranslationConfigKey()
 
-        if (Settings.shared.lyricsAiTranslationEnabled) {
+        if (Settings.shared.lyricsAiTranslationEnabled && targetLanguage.isNotBlank()) {
             val activationMode = Settings.shared.lyricsAiActivationMode
             val aiResult =
                 loadCachedTranslation(videoId, targetLanguage, translationStyle, sourceHash, configKey)
@@ -469,13 +469,11 @@ class LyricsRepository(
 
     private fun resolveTargetLanguage(configuredLanguage: String): String {
         if (configuredLanguage == "device" || configuredLanguage.isBlank()) {
-            val sysLang =
-                runCatching {
-                    java.util.Locale
-                        .getDefault()
-                        .language
-                }.getOrNull().orEmpty()
-            return if (sysLang.isNotBlank()) sysLang else "en"
+            return runCatching {
+                java.util.Locale
+                    .getDefault()
+                    .language
+            }.getOrNull().orEmpty()
         }
         return configuredLanguage
     }

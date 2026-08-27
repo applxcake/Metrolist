@@ -473,6 +473,7 @@
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>
     <string name="settings_search_no_results_desc">No matches for "%s"</string>
+    <string name="search_no_results">No results found</string>
     <string name="back">Back</string>
 
     <!-- Appearance Settings -->
@@ -1213,6 +1214,7 @@
     <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
     <string name="playback_unable_to_play_queued_track" translatable="false">Unable to play this queued track.</string>
     <string name="play_latest">Play latest</string>
+    <string name="play_time">Play time</string>
     <!-- Translators: Generic singular playlist label used in media metadata and menus. -->
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Playlist link</string>

@@ -38,6 +38,22 @@ import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.duration
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.playlist_direction_ascending
+import com.metrolist.shared.generated.resources.playlist_direction_descending
+import com.metrolist.shared.generated.resources.playlist_reorder
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.songs
+import com.metrolist.shared.generated.resources.sort_by_create_date
+import com.metrolist.shared.generated.resources.sort_by_year
+import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.suggestions
+import com.metrolist.shared.generated.resources.title
+import com.metrolist.shared.generated.resources.unknown_track
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
@@ -50,6 +66,7 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
@@ -83,11 +100,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             songs = displayedSongs,
             text =
                 PlaylistContentText(
-                    play = "Play",
-                    shuffle = "Shuffle",
-                    songs = "Songs",
-                    suggestions = "Suggestions",
-                    unknownTrack = "Unknown Track",
+                    play = stringResource(Res.string.play),
+                    shuffle = stringResource(Res.string.shuffle),
+                    songs = stringResource(Res.string.songs),
+                    suggestions = stringResource(Res.string.suggestions),
+                    unknownTrack = stringResource(Res.string.unknown_track),
                 ),
             onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
             onShuffle = {
@@ -115,11 +132,19 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 PlaylistOrderControls(
                     text =
                         PlaylistOrderControlsText(
-                            sortLabels = PlaylistSongSort.entries.associateWith { it.label },
-                            sortOptions = "Sort options",
-                            ascending = "Direction: Ascending",
-                            descending = "Direction: Descending",
-                            reorder = "Reorder",
+                            sortLabels =
+                                mapOf(
+                                    PlaylistSongSort.DATE_ADDED to stringResource(Res.string.sort_by_create_date),
+                                    PlaylistSongSort.TITLE to stringResource(Res.string.title),
+                                    PlaylistSongSort.ARTIST to stringResource(Res.string.artist),
+                                    PlaylistSongSort.ALBUM to stringResource(Res.string.album),
+                                    PlaylistSongSort.DURATION to stringResource(Res.string.duration),
+                                    PlaylistSongSort.YEAR to stringResource(Res.string.sort_by_year),
+                                ),
+                            sortOptions = stringResource(Res.string.sort_options),
+                            ascending = stringResource(Res.string.playlist_direction_ascending),
+                            descending = stringResource(Res.string.playlist_direction_descending),
+                            reorder = stringResource(Res.string.playlist_reorder),
                         ),
                     sort = sortMode,
                     sortDirection = sortDirection,

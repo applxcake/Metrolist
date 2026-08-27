@@ -73,6 +73,12 @@ import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.constants.ListItemHeight
 import com.metrolist.shared.constants.ListThumbnailSize
 import com.metrolist.shared.constants.ThumbnailCornerRadius
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.browse
+import com.metrolist.shared.generated.resources.episode
+import com.metrolist.shared.generated.resources.playlist
+import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -90,6 +96,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import org.jetbrains.compose.resources.stringResource
 
 /** Square list/card thumbnail size, or 16:9 for video songs. */
 fun Modifier.songThumbSize(
@@ -494,23 +501,23 @@ fun YTGridItem(
                         }
 
                         is ArtistItem -> {
-                            append("Artist")
+                            append(stringResource(Res.string.artist))
                         }
 
                         is PlaylistItem -> {
-                            append(item.author ?: "Playlist")
+                            append(item.author ?: stringResource(Res.string.playlist))
                         }
 
                         is PodcastItem -> {
-                            append(item.author ?: "Podcast")
+                            append(item.author ?: stringResource(Res.string.podcast))
                         }
 
                         is EpisodeItem -> {
-                            append(item.author?.name ?: "Episode")
+                            append(item.author?.name ?: stringResource(Res.string.episode))
                         }
 
                         is BrowseItem -> {
-                            append(item.subtitle ?: "Browse")
+                            append(item.subtitle ?: stringResource(Res.string.browse))
                         }
                     }
                 }
@@ -771,23 +778,23 @@ fun YTListItem(
                             }
 
                             is ArtistItem -> {
-                                append("Artist")
+                                append(stringResource(Res.string.artist))
                             }
 
                             is PlaylistItem -> {
-                                append(item.author ?: "Playlist")
+                                append(item.author ?: stringResource(Res.string.playlist))
                             }
 
                             is PodcastItem -> {
-                                append(item.author ?: "Podcast")
+                                append(item.author ?: stringResource(Res.string.podcast))
                             }
 
                             is EpisodeItem -> {
-                                append(item.author?.name ?: "Episode")
+                                append(item.author?.name ?: stringResource(Res.string.episode))
                             }
 
                             is BrowseItem -> {
-                                append(item.subtitle ?: "Browse")
+                                append(item.subtitle ?: stringResource(Res.string.browse))
                             }
                         }
                     }

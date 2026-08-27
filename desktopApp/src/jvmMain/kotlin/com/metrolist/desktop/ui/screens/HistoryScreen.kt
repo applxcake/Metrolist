@@ -46,6 +46,19 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.history.HistoryScreenState
 import com.metrolist.desktop.utils.HistoryEntry
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.collection_sort_newest
+import com.metrolist.shared.generated.resources.collection_sort_oldest
+import com.metrolist.shared.generated.resources.delete_selected_count
+import com.metrolist.shared.generated.resources.deselect_all
+import com.metrolist.shared.generated.resources.play_time
+import com.metrolist.shared.generated.resources.search_history
+import com.metrolist.shared.generated.resources.select
+import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.title
+import com.metrolist.shared.generated.resources.unselect
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -56,6 +69,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -163,26 +177,27 @@ fun HistoryScreen() {
                             ),
                     ) {
                         item(key = "history_controls") {
+                            val deleteFmt = stringResource(Res.string.delete_selected_count)
                             HistoryFilterBar(
                                 text =
                                     HistoryFilterBarText(
-                                        searchLabel = "Search history",
+                                        searchLabel = stringResource(Res.string.search_history),
                                         sortLabels =
                                             HistorySortMode.entries.associateWith {
                                                 when (it) {
-                                                    HistorySortMode.NEWEST -> "Newest"
-                                                    HistorySortMode.OLDEST -> "Oldest"
-                                                    HistorySortMode.TITLE -> "Title"
-                                                    HistorySortMode.ARTIST -> "Artist"
-                                                    HistorySortMode.PLAY_TIME -> "Play time"
+                                                    HistorySortMode.NEWEST -> stringResource(Res.string.collection_sort_newest)
+                                                    HistorySortMode.OLDEST -> stringResource(Res.string.collection_sort_oldest)
+                                                    HistorySortMode.TITLE -> stringResource(Res.string.title)
+                                                    HistorySortMode.ARTIST -> stringResource(Res.string.artist)
+                                                    HistorySortMode.PLAY_TIME -> stringResource(Res.string.play_time)
                                                 }
                                             },
-                                        sortOptions = "Sort options",
-                                        select = "Select",
-                                        unselect = "Unselect",
-                                        selectAll = "Select all",
-                                        deselectAll = "Deselect all",
-                                        delete = { "Delete ($it)" },
+                                        sortOptions = stringResource(Res.string.sort_options),
+                                        select = stringResource(Res.string.select),
+                                        unselect = stringResource(Res.string.unselect),
+                                        selectAll = stringResource(Res.string.select_all),
+                                        deselectAll = stringResource(Res.string.deselect_all),
+                                        delete = { String.format(deleteFmt, it) },
                                     ),
                                 query = state.query,
                                 onQueryChange = { state.query = it },

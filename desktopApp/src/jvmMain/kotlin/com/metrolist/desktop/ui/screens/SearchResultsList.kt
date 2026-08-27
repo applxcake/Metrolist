@@ -33,19 +33,55 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.albums
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artist_monthly_audience
 import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.clear_recent_from_searches_question
+import com.metrolist.shared.generated.resources.clear_recent_searches_question
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_all_recent_from_searches_question
+import com.metrolist.shared.generated.resources.delete_all_recent_searches_question
+import com.metrolist.shared.generated.resources.episode
+import com.metrolist.shared.generated.resources.filter_all
+import com.metrolist.shared.generated.resources.filter_community_playlists
+import com.metrolist.shared.generated.resources.filter_featured_playlists
+import com.metrolist.shared.generated.resources.filter_videos
+import com.metrolist.shared.generated.resources.mix
 import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.profiles
+import com.metrolist.shared.generated.resources.recent_from_searches
 import com.metrolist.shared.generated.resources.recent_searches
 import com.metrolist.shared.generated.resources.recommended
+import com.metrolist.shared.generated.resources.remove_from_recent_question
+import com.metrolist.shared.generated.resources.remove_recent_search_action
+import com.metrolist.shared.generated.resources.remove_recent_search_description
+import com.metrolist.shared.generated.resources.remove_recent_search_item_action
+import com.metrolist.shared.generated.resources.remove_recent_search_item_description
+import com.metrolist.shared.generated.resources.remove_recent_search_question
+import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_clear_all
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_placeholder
+import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
+import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.suggestions
+import com.metrolist.shared.generated.resources.top_results
+import com.metrolist.shared.generated.resources.track
+import com.metrolist.shared.generated.resources.use_suggestion
+import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -62,65 +98,69 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun SearchUiState.toSharedText(): SearchContentText =
-    SearchContentText(
+private fun SearchUiState.toSharedText(): SearchContentText {
+    val clearText = stringResource(Res.string.clear)
+    val removeRecentSearchDescFmt = stringResource(Res.string.remove_recent_search_description)
+    val removeRecentItemDescFmt = stringResource(Res.string.remove_recent_search_item_description)
+    return SearchContentText(
         search = stringResource(Res.string.search),
         suggestions = stringResource(Res.string.suggestions),
         recommended = stringResource(Res.string.recommended),
         recentSearches = stringResource(Res.string.recent_searches),
-        recentFromSearches = "Recent from searches",
-        clear = stringResource(Res.string.clear),
+        recentFromSearches = stringResource(Res.string.recent_from_searches),
+        clear = clearText,
         clearHistory = stringResource(Res.string.search_clear_all),
         useSearchText = stringResource(Res.string.more),
         startTypingToSearch = stringResource(Res.string.search_placeholder),
-        noResultsFound = "No results found",
-        filterAll = "All",
+        noResultsFound = stringResource(Res.string.search_no_results),
+        filterAll = stringResource(Res.string.filter_all),
         filterSongs = stringResource(Res.string.songs),
         filterAlbums = stringResource(Res.string.albums),
         filterArtists = stringResource(Res.string.artists),
         filterPlaylists = stringResource(Res.string.playlists),
-        filterVideos = "Videos",
+        filterVideos = stringResource(Res.string.filter_videos),
         filterPodcasts = stringResource(Res.string.podcasts),
-        filterFeaturedPlaylists = "Featured playlists",
-        filterCommunityPlaylists = "Community playlists",
-        filterProfiles = "Profiles",
-        topResults = "Top results",
-        moreOptions = "More options",
-        clearSection = { title -> "Clear $title" },
-        removeRecentSearchQuestion = "Remove recent search?",
-        removeRecentSearchDescription = { item -> "Remove \"$item\" from recent searches?" },
-        removeFromRecentQuestion = "Remove from recent?",
-        removeRecentItemDescription = { title -> "Remove \"$title\" from recent from searches?" },
-        clearRecentSearchesQuestion = "Clear recent searches?",
-        deleteAllRecentSearchesQuestion = "Delete all recent searches?",
-        clearRecentFromSearchesQuestion = "Clear recent from searches?",
-        deleteAllRecentFromSearchesQuestion = "Delete all songs from recent from searches?",
-        removeRecentSearchAction = "Remove recent search",
-        removeRecentSearchItemAction = "Remove from recent searches",
-        delete = "Delete",
-        cancel = "Cancel",
-        useSuggestion = "Use suggestion",
-        shuffle = "Shuffle",
-        mix = "Mix",
-        track = "Track",
-        album = "Album",
-        artist = "Artist",
-        playlist = "Playlist",
-        podcast = "Podcast",
-        episode = "Episode",
-        monthlyAudience = "monthly audience",
-        play = "Play",
-        save = "Save",
+        filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
+        filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),
+        filterProfiles = stringResource(Res.string.profiles),
+        topResults = stringResource(Res.string.top_results),
+        moreOptions = stringResource(Res.string.more_options),
+        clearSection = { title -> "$clearText $title" },
+        removeRecentSearchQuestion = stringResource(Res.string.remove_recent_search_question),
+        removeRecentSearchDescription = { item -> String.format(removeRecentSearchDescFmt, item) },
+        removeFromRecentQuestion = stringResource(Res.string.remove_from_recent_question),
+        removeRecentItemDescription = { title -> String.format(removeRecentItemDescFmt, title) },
+        clearRecentSearchesQuestion = stringResource(Res.string.clear_recent_searches_question),
+        deleteAllRecentSearchesQuestion = stringResource(Res.string.delete_all_recent_searches_question),
+        clearRecentFromSearchesQuestion = stringResource(Res.string.clear_recent_from_searches_question),
+        deleteAllRecentFromSearchesQuestion = stringResource(Res.string.delete_all_recent_from_searches_question),
+        removeRecentSearchAction = stringResource(Res.string.remove_recent_search_action),
+        removeRecentSearchItemAction = stringResource(Res.string.remove_recent_search_item_action),
+        delete = stringResource(Res.string.delete),
+        cancel = stringResource(Res.string.cancel),
+        useSuggestion = stringResource(Res.string.use_suggestion),
+        shuffle = stringResource(Res.string.shuffle),
+        mix = stringResource(Res.string.mix),
+        track = stringResource(Res.string.track),
+        album = stringResource(Res.string.album),
+        artist = stringResource(Res.string.artist),
+        playlist = stringResource(Res.string.playlist),
+        podcast = stringResource(Res.string.podcast),
+        episode = stringResource(Res.string.episode),
+        monthlyAudience = stringResource(Res.string.artist_monthly_audience),
+        play = stringResource(Res.string.play),
+        save = stringResource(Res.string.save),
     )
+}
 
 @Composable
 private fun SearchUiState.toSharedScreenText(): SearchScreenText =
     SearchScreenText(
         contentText = toSharedText(),
-        searchPlaceholder = stringResource(Res.string.search_placeholder),
-        back = "Back",
+        searchPlaceholder = stringResource(Res.string.search_songs_artists_podcasts),
+        back = stringResource(Res.string.back),
         clear = stringResource(Res.string.clear),
-        microphoneContentDescription = "Voice search",
+        microphoneContentDescription = stringResource(Res.string.voice_search),
     )
 
 @Composable

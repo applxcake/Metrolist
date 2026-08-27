@@ -42,6 +42,19 @@ import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.collection_sort_newest
+import com.metrolist.shared.generated.resources.collection_sort_oldest
+import com.metrolist.shared.generated.resources.deselect_all
+import com.metrolist.shared.generated.resources.file_size
+import com.metrolist.shared.generated.resources.remove_selected_count
+import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.stored_search_songs
+import com.metrolist.shared.generated.resources.stored_sort_last_used
+import com.metrolist.shared.generated.resources.title
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
@@ -59,6 +72,7 @@ import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -655,26 +669,27 @@ private fun LocalPlaylistDesktopLayout(
 
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (selectionEnabled) {
+                            val removeSelectedFmt = stringResource(Res.string.remove_selected_count)
                             CollectionFilterBar(
                                 text =
                                     CollectionFilterBarText(
-                                        searchLabel = "Search stored songs",
+                                        searchLabel = stringResource(Res.string.stored_search_songs),
                                         sortLabels =
                                             CollectionSort.entries.associateWith {
                                                 when (it) {
-                                                    CollectionSort.NEWEST -> "Newest"
-                                                    CollectionSort.OLDEST -> "Oldest"
-                                                    CollectionSort.TITLE -> "Title"
-                                                    CollectionSort.ARTIST -> "Artist"
-                                                    CollectionSort.SIZE -> "File size"
-                                                    CollectionSort.LAST_USED -> "Last used"
+                                                    CollectionSort.NEWEST -> stringResource(Res.string.collection_sort_newest)
+                                                    CollectionSort.OLDEST -> stringResource(Res.string.collection_sort_oldest)
+                                                    CollectionSort.TITLE -> stringResource(Res.string.title)
+                                                    CollectionSort.ARTIST -> stringResource(Res.string.artist)
+                                                    CollectionSort.SIZE -> stringResource(Res.string.file_size)
+                                                    CollectionSort.LAST_USED -> stringResource(Res.string.stored_sort_last_used)
                                                 }
                                             },
-                                        sortOptions = "Sort options",
-                                        selectAll = "Select all",
-                                        deselectAll = "Deselect all",
-                                        removeSelected = { count -> "Remove ($count)" },
-                                        clear = "Clear",
+                                        sortOptions = stringResource(Res.string.sort_options),
+                                        selectAll = stringResource(Res.string.select_all),
+                                        deselectAll = stringResource(Res.string.deselect_all),
+                                        removeSelected = { count -> String.format(removeSelectedFmt, count) },
+                                        clear = stringResource(Res.string.clear),
                                     ),
                                 query = query,
                                 onQueryChange = onQueryChange,
@@ -866,26 +881,27 @@ private fun LocalPlaylistCompactLayout(
             }
             if (selectionEnabled) {
                 item(key = "collection_controls") {
+                    val removeSelectedFmt = stringResource(Res.string.remove_selected_count)
                     CollectionFilterBar(
                         text =
                             CollectionFilterBarText(
-                                searchLabel = "Search stored songs",
+                                searchLabel = stringResource(Res.string.stored_search_songs),
                                 sortLabels =
                                     CollectionSort.entries.associateWith {
                                         when (it) {
-                                            CollectionSort.NEWEST -> "Newest"
-                                            CollectionSort.OLDEST -> "Oldest"
-                                            CollectionSort.TITLE -> "Title"
-                                            CollectionSort.ARTIST -> "Artist"
-                                            CollectionSort.SIZE -> "File size"
-                                            CollectionSort.LAST_USED -> "Last used"
+                                            CollectionSort.NEWEST -> stringResource(Res.string.collection_sort_newest)
+                                            CollectionSort.OLDEST -> stringResource(Res.string.collection_sort_oldest)
+                                            CollectionSort.TITLE -> stringResource(Res.string.title)
+                                            CollectionSort.ARTIST -> stringResource(Res.string.artist)
+                                            CollectionSort.SIZE -> stringResource(Res.string.file_size)
+                                            CollectionSort.LAST_USED -> stringResource(Res.string.stored_sort_last_used)
                                         }
                                     },
-                                sortOptions = "Sort options",
-                                selectAll = "Select all",
-                                deselectAll = "Deselect all",
-                                removeSelected = { count -> "Remove ($count)" },
-                                clear = "Clear",
+                                sortOptions = stringResource(Res.string.sort_options),
+                                selectAll = stringResource(Res.string.select_all),
+                                deselectAll = stringResource(Res.string.deselect_all),
+                                removeSelected = { count -> String.format(removeSelectedFmt, count) },
+                                clear = stringResource(Res.string.clear),
                             ),
                         query = query,
                         onQueryChange = onQueryChange,
