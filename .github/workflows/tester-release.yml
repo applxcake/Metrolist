@@ -59,23 +59,23 @@ jobs:
             done
           }
 
-          is_forward_alpha() {
+          is_forward_version() {
             local previous="$1"
             local current="$2"
             local previous_major previous_minor previous_patch previous_alpha
             local current_major current_minor current_patch current_alpha
 
-            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-a([0-9]+)$ ]] || return 1
-            current_major="${BASH_REMATCH[1]}"
-            current_minor="${BASH_REMATCH[2]}"
-            current_patch="${BASH_REMATCH[3]}"
-            current_alpha="${BASH_REMATCH[4]}"
-
-            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+))?$ ]] || return 1
+            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+(\.[0-9]+)*))?$ ]] || return 1
             previous_major="${BASH_REMATCH[1]}"
             previous_minor="${BASH_REMATCH[2]}"
             previous_patch="${BASH_REMATCH[3]}"
             previous_alpha="${BASH_REMATCH[5]}"
+
+            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+(\.[0-9]+)*))?$ ]] || return 1
+            current_major="${BASH_REMATCH[1]}"
+            current_minor="${BASH_REMATCH[2]}"
+            current_patch="${BASH_REMATCH[3]}"
+            current_alpha="${BASH_REMATCH[5]}"
 
             if ((10#$current_major != 10#$previous_major)); then
               ((10#$current_major > 10#$previous_major))
@@ -89,7 +89,26 @@ jobs:
               ((10#$current_patch > 10#$previous_patch))
               return
             fi
-            [[ -n "$previous_alpha" ]] && ((10#$current_alpha > 10#$previous_alpha))
+            [[ -n "$previous_alpha" ]] || return 1
+            [[ -z "$current_alpha" ]] && return 0
+            [[ "$previous_alpha" != "$current_alpha" ]] &&
+              [[ "$(printf '%s\n%s\n' "$previous_alpha" "$current_alpha" | sort -V | tail -n 1)" == "$current_alpha" ]]
+          }
+
+          find_previous_release_base() {
+            local current_version="$1"
+            local search_head="$2"
+            local commit candidate_version previous_version
+
+            while IFS= read -r commit; do
+              candidate_version="$(git show "${commit}:gradle.properties" | read_version)"
+              previous_version="$(git show "${commit}^:gradle.properties" 2>/dev/null | read_version || true)"
+              if is_forward_version "$previous_version" "$candidate_version" &&
+                is_forward_version "$candidate_version" "$current_version"; then
+                printf '%s' "$commit"
+                return
+              fi
+            done < <(git log -G '^appVersion=' --format='%H' "$search_head" -- gradle.properties)
           }
 
           version="$(read_version < gradle.properties)"
@@ -109,24 +128,22 @@ jobs:
               exit 1
             }
             should_release=true
-            version_commit="$(git log -G '^appVersion=' --format='%H' -1 "$GITHUB_SHA" -- gradle.properties)"
-            range_head="${version_commit}^"
           else
             if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
               echo "Unable to compare appVersion on the initial branch push" >&2
               exit 1
             fi
             previous_version="$(git show "$BEFORE_SHA:gradle.properties" | read_version)"
-            if is_forward_alpha "$previous_version" "$version"; then
+            if is_forward_version "$previous_version" "$version"; then
               should_release=true
             else
               should_release=false
               echo "Skipping tester release for non-forward appVersion change from $previous_version to $version." >> "$GITHUB_STEP_SUMMARY"
             fi
-            range_head="$BEFORE_SHA"
           fi
 
-          base_sha="$(git log -G '^appVersion=' --format='%H' -1 "$range_head" -- gradle.properties)"
+          version_commit="$(git log -G '^appVersion=' --format='%H' -1 "$GITHUB_SHA" -- gradle.properties)"
+          base_sha="$(find_previous_release_base "$version" "${version_commit}^")"
           if [[ -z "$base_sha" ]]; then
             base_sha="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
           fi
@@ -165,8 +182,9 @@ jobs:
           set -euo pipefail
           tag="tester-package-staging"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release delete "$tag" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
-          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" > /dev/null 2>&1; then
+            gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY"
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" > /dev/null 2>&1; then
             gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}"
           fi
           gh release create "$tag" \
@@ -250,6 +268,20 @@ jobs:
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+  macos:
+    name: macOS
+    if: needs.prepare.outputs.should-release == 'true'
+    needs:
+      - prepare
+      - stage
+    uses: ./.github/workflows/reusable-desktop-macos.yml
+    permissions:
+      contents: write
+    with:
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
   publish:
     name: Publish tester release
     if: needs.prepare.outputs.should-release == 'true'
@@ -260,6 +292,7 @@ jobs:
       - android-compat
       - windows
       - linux
+      - macos
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -303,6 +336,7 @@ jobs:
             "release-assets/metrolist-android-${APP_VERSION}-compat.apk"
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
+            "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
           )
           for file in "${expected[@]}"; do
             test -f "$file" || { echo "Missing release artifact: $file" >&2; exit 1; }
@@ -389,7 +423,7 @@ jobs:
             echo "OpenCode summary was unavailable; using a safe fallback message (finish reason: $finish_reason, visible chars: $visible_chars, reasoning chars: $reasoning_chars)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          git log > release-assets/CHANGELOG.md
+          git log "$BASE_SHA..$GITHUB_SHA" > release-assets/CHANGELOG.md
 
       - name: Create release metadata
         shell: bash
@@ -454,6 +488,14 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-linux-x64-${{ needs.prepare.outputs.version }}.AppImage
 
+      - name: Upload macOS arm64 DMG to Pixeldrain
+        id: pixeldrain-macos-arm64
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-desktop-macos-arm64-${{ needs.prepare.outputs.version }}.dmg
+
       - name: Upload changelog to Pixeldrain
         id: pixeldrain-changelog
         uses: ./.github/actions/upload-pixeldrain
@@ -491,6 +533,7 @@ jobs:
           ANDROID_COMPAT_URL: ${{ steps.pixeldrain-android-compat.outputs.pixeldrain_url }}
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
+          MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
           BUILD_INFO_URL: ${{ steps.pixeldrain-build-info.outputs.pixeldrain_url }}
           CHECKSUMS_URL: ${{ steps.pixeldrain-checksums.outputs.pixeldrain_url }}
@@ -501,9 +544,10 @@ jobs:
           [[ "$DONOR_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_DONOR_ROLE_ID is invalid" >&2; exit 1; }
 
           jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
-          downloads="$(printf '%s\n%s\n%s' \
+          downloads="$(printf '%s\n%s\n%s\n%s' \
             "[Android ARM64]($ANDROID_URL) | [Android TV / compatibility]($ANDROID_COMPAT_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
+            "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
@@ -552,6 +596,7 @@ jobs:
       - android-compat
       - windows
       - linux
+      - macos
       - publish
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
@@ -567,5 +612,8 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$STAGING_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release delete "$STAGING_RELEASE_TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY"
+            gh release delete "$STAGING_RELEASE_TAG" --yes --repo "$GITHUB_REPOSITORY"
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${STAGING_RELEASE_TAG}" > /dev/null 2>&1; then
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${STAGING_RELEASE_TAG}"
           fi
