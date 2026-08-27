@@ -5,6 +5,12 @@
 
 package com.metrolist.android.ui.player
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,15 +45,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.RepeatMode
@@ -56,6 +65,7 @@ import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CastDeviceDialog
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -103,6 +113,18 @@ internal fun PlayerBottomControls(
         ?: remember { mutableStateOf(false) }
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
         ?: remember { mutableStateOf(true) }
+    val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val castState by playerConnection?.castState?.collectAsState() ?: remember { mutableStateOf(CastState()) }
+    val context = LocalContext.current
+    var showCastDialog by remember { mutableStateOf(false) }
+    val localNetworkPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                showCastDialog = true
+            } else {
+                Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
+            }
+        }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
@@ -207,6 +229,23 @@ internal fun PlayerBottomControls(
                 isVideoActive = if (currentSong?.isVideoSong == true) isVideoViewerVisible else isVideoModeActive,
                 onFullscreenClick = onFullscreenClick,
                 isFullscreen = isFullscreen,
+                onCastClick =
+                    if (!isListenTogetherGuest) {
+                        {
+                            if (
+                                Build.VERSION.SDK_INT < 37 ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                showCastDialog = true
+                            } else {
+                                localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                isCasting = castState.isConnected,
                 touchTarget = touchTarget,
             )
 
@@ -264,6 +303,17 @@ internal fun PlayerBottomControls(
                 )
             }
         }
+    }
+    if (showCastDialog) {
+        CastDeviceDialog(
+            devices = castDevices,
+            state = castState,
+            onDismiss = { showCastDialog = false },
+            onStartDiscovery = { playerConnection?.startCastDiscovery() },
+            onStopDiscovery = { playerConnection?.stopCastDiscovery() },
+            onDeviceClick = { playerConnection?.castTo(it) },
+            onDisconnect = { playerConnection?.disconnectCast() },
+        )
     }
 }
 

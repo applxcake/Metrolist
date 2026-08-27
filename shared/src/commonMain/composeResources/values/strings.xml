@@ -1612,8 +1612,21 @@
     <!-- Updater -->
     <string name="update_available_title">Update available</string>
 
-    <!-- Google Cast -->
+    <!-- Casting -->
+    <string name="cast">Cast</string>
+    <string name="cast_to_device">Cast to a device</string>
+    <string name="searching_for_cast_devices">Searching for devices…</string>
+    <string name="no_cast_devices_found">No FCast, Google Cast, or DLNA devices found</string>
+    <string name="connected_to_cast_device">Connected to %1$s</string>
+    <string name="disconnect_cast">Disconnect</string>
+    <string name="cast_permission_required">Local network access is required to find casting devices.</string>
+    <string name="cast_no_media">Select a song before casting.</string>
+    <string name="cast_unsupported_stream">This song does not have a cast-compatible stream.</string>
+    <string name="cast_connection_failed">Could not connect to the casting device.</string>
+    <string name="cast_playback_failed">The casting device could not complete that playback action.</string>
+    <string name="fcast" translatable="false">FCast</string>
     <string name="google_cast" translatable="false">Google Cast</string>
+    <string name="dlna" translatable="false">DLNA</string>
     <string name="google_cast_description">Enable casting audio to Chromecast and other Cast-enabled devices</string>
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
     <string name="lyrics_romanization_syllable_title">Syllable romanization under words</string>

@@ -26,9 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.icons.CastIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
+import org.jetbrains.compose.resources.stringResource
 // import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 
 @Composable
@@ -57,11 +61,14 @@ actual fun PlayerConnectedButtonGroup(
     isVideoActive: Boolean,
     onSubtitleClick: (() -> Unit)?,
     isSubtitleActive: Boolean,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonHeight = touchTarget
     val buttonWidth = touchTarget + 2.dp
+    val castContentDescription = stringResource(Res.string.cast)
 
     val actions =
         listOfNotNull(
@@ -108,6 +115,14 @@ actual fun PlayerConnectedButtonGroup(
                         } else {
                             null
                         },
+                )
+            },
+            onCastClick?.let {
+                PlayerControlAction(
+                    icon = CastIcon,
+                    contentDescription = castContentDescription,
+                    onClick = it,
+                    checked = isCasting,
                 )
             },
             onVideoClick?.let {

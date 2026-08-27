@@ -1,0 +1,69 @@
+package com.metrolist.shared.cast
+
+import java.net.SocketException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertNull
+
+class CastProtocolTest {
+    @Test
+    fun castWireMessageRoundTrips() {
+        val expected =
+            CastWireMessage(
+                sourceId = "sender-1",
+                destinationId = "receiver-0",
+                namespace = "urn:x-cast:test",
+                payload = """{"type":"PING"}""",
+            )
+
+        assertEquals(expected, decodeCastWireMessage(encodeCastWireMessage(expected)))
+    }
+
+    @Test
+    fun byteRangesStayInsideKnownMediaLength() {
+        assertEquals(ByteRange(10, 19), parseByteRange("bytes=10-19", 100))
+        assertEquals(ByteRange(90, 99), parseByteRange("bytes=-10", 100))
+        assertEquals(ByteRange(95, 99), parseByteRange("bytes=95-200", 100))
+        assertNull(parseByteRange("bytes=100-", 100))
+        assertNull(parseByteRange("bytes=20-10", 100))
+        assertNull(parseByteRange("items=0-1", 100))
+    }
+
+    @Test
+    fun ssdpLocationHeaderIsCaseInsensitive() {
+        val response =
+            "HTTP/1.1 200 OK\r\n" +
+                "CACHE-CONTROL: max-age=1800\r\n" +
+                "Location: http://192.168.1.20:1400/xml/device_description.xml\r\n\r\n"
+
+        assertEquals(
+            "http://192.168.1.20:1400/xml/device_description.xml",
+            parseSsdpLocation(response),
+        )
+        assertNull(parseSsdpLocation("HTTP/1.1 404 Not Found\r\nLocation: http://192.168.1.20/\r\n"))
+    }
+
+    @Test
+    fun proxyAcceptsOnlyGoogleVideoMediaUrls() {
+        assertEquals(
+            "https://r1---sn.example.googlevideo.com/videoplayback?id=media",
+            validatedGoogleVideoUrl("https://r1---sn.example.googlevideo.com/videoplayback?id=media"),
+        )
+        assertFails { validatedGoogleVideoUrl("http://r1---sn.example.googlevideo.com/videoplayback?id=media") }
+        assertFails { validatedGoogleVideoUrl("https://googlevideo.com.evil.example/videoplayback") }
+        assertFails { validatedGoogleVideoUrl("https://r1---sn.example.googlevideo.com/other") }
+    }
+
+    @Test
+    fun proxyClientDisconnectDoesNotEscapeWorker() {
+        runCastProxyWorker { throw SocketException("broken pipe") }
+    }
+
+    @Test
+    fun dlnaTimeRoundTrips() {
+        assertEquals("01:02:03", formatDlnaTime(3_723_999L))
+        assertEquals(3_723_000L, parseDlnaTime("01:02:03.500"))
+        assertNull(parseDlnaTime("01:99:00"))
+    }
+}

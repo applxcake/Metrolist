@@ -37,7 +37,7 @@ fun ActiveLyricsLine(
     val showLyricsOnPlayer = Settings.shared.showLyricsOnPlayer
     val lyricsDrawerOpen = UiState.showLyricsDrawer
     val lyrics = LyricsState.currentLyricsEntries
-    val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+    val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
     val isPlaying = PlayerState.isPlaying
     val timingOffsetMs = LyricsState.currentLyricsOffsetMs
 

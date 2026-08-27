@@ -7,6 +7,8 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -93,6 +95,12 @@ class PlayerConnection(
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
 
+    private val _castDevices = MutableStateFlow<List<CastDevice>>(emptyList())
+    val castDevices: StateFlow<List<CastDevice>> = _castDevices.asStateFlow()
+
+    private val _castState = MutableStateFlow(CastState())
+    val castState: StateFlow<CastState> = _castState.asStateFlow()
+
     val videoPlayer: androidx.media3.common.Player?
         get() = musicService?.media3Player
 
@@ -147,24 +155,47 @@ class PlayerConnection(
             player.currentSong.collect { _currentSong.value = it }
         }
         scope.launch {
-            player.isPlaying.collect { _isPlaying.value = it }
+            player.isPlaying.collect {
+                if (!_castState.value.isConnected) _isPlaying.value = it
+            }
         }
         scope.launch {
-            player.volume.collect { _volume.value = it }
+            player.volume.collect {
+                if (!_castState.value.isConnected) _volume.value = it
+            }
         }
         scope.launch {
             player.playbackSpeed.collect { _playbackSpeedFlow.value = it }
         }
         scope.launch {
             player.currentPosition.collect {
-                _currentPosition.value = it
-                updateProgress()
+                if (!_castState.value.isConnected) {
+                    _currentPosition.value = it
+                    updateProgress()
+                }
             }
         }
         scope.launch {
             player.duration.collect {
-                _duration.value = it
-                updateProgress()
+                if (!_castState.value.isConnected) {
+                    _duration.value = it
+                    updateProgress()
+                }
+            }
+        }
+        scope.launch {
+            service.castManager.devices.collect { _castDevices.value = it }
+        }
+        scope.launch {
+            service.castManager.state.collect { state ->
+                _castState.value = state
+                if (state.isConnected) {
+                    _isPlaying.value = state.isPlaying
+                    _volume.value = state.volume
+                    _currentPosition.value = state.positionMs
+                    _duration.value = state.durationMs
+                    updateProgress()
+                }
             }
         }
         scope.launch {
@@ -254,17 +285,33 @@ class PlayerConnection(
     }
 
     fun togglePlayPause() {
-        val p = musicService?.player ?: return
-        if (p.isPlaying.value) p.pause() else p.resume()
+        val service = musicService ?: return
+        if (_castState.value.isConnected) {
+            service.toggleCastPlayback()
+        } else if (service.player.isPlaying.value) {
+            service.player.pause()
+        } else {
+            service.player.resume()
+        }
     }
 
     fun seekTo(position: Long) {
-        musicService?.player?.seekTo(position)
+        val service = musicService ?: return
+        if (_castState.value.isConnected) service.seekCastTo(position) else service.player.seekTo(position)
     }
 
     fun setVolume(volume: Float) {
-        musicService?.player?.setVolume((volume * 100).toInt())
+        val service = musicService ?: return
+        if (_castState.value.isConnected) service.setCastVolume(volume) else service.player.setVolume((volume * 100).toInt())
     }
+
+    fun startCastDiscovery() = musicService?.startCastDiscovery()
+
+    fun stopCastDiscovery() = musicService?.stopCastDiscovery()
+
+    fun castTo(device: CastDevice) = musicService?.castTo(device)
+
+    fun disconnectCast() = musicService?.disconnectCast()
 
     fun skipToNext() {
         musicService?.player?.skipToNext()

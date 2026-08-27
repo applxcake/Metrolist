@@ -142,6 +142,7 @@ kotlin {
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
+                implementation(libs.jmdns)
                 val javacppPlatform =
                     System.getProperty("org.bytedeco.javacpp.platform") ?: run {
                         val osName = System.getProperty("os.name").lowercase()

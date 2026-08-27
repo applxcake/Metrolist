@@ -128,8 +128,8 @@ private fun StandardMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
-    val playerPosition by PlayerState.player.currentPosition.collectAsState()
-    val playerDuration by PlayerState.player.duration.collectAsState()
+    val playerPosition by PlayerState.playbackPosition.collectAsState()
+    val playerDuration by PlayerState.playbackDuration.collectAsState()
     var progressFocused by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -365,8 +365,8 @@ private fun FocusModeMiniplayer(
     isNightMode: Boolean,
 ) {
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
-    val playerPosition by PlayerState.player.currentPosition.collectAsState()
-    val playerDuration by PlayerState.player.duration.collectAsState()
+    val playerPosition by PlayerState.playbackPosition.collectAsState()
+    val playerDuration by PlayerState.playbackDuration.collectAsState()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     var hasFocus by remember { mutableStateOf(false) }

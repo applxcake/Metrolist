@@ -492,6 +492,18 @@ compose.desktop {
             }
             macOS {
                 bundleID = "com.metrolist.desktop"
+                infoPlist {
+                    extraKeysRawXml =
+                        """
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Metrolist uses the local network to find and control casting devices.</string>
+                        <key>NSBonjourServices</key>
+                        <array>
+                            <string>_fcast._tcp</string>
+                            <string>_googlecast._tcp</string>
+                        </array>
+                        """.trimIndent()
+                }
                 iconFile.set(project.file("src/jvmMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
                 dockName = "Metrolist"

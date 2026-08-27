@@ -323,8 +323,8 @@ fun WindowScope.TopBarWithPlayer(
 ) {
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
-    val position by PlayerState.player.currentPosition.collectAsState()
-    val duration by PlayerState.player.duration.collectAsState()
+    val position by PlayerState.playbackPosition.collectAsState()
+    val duration by PlayerState.playbackDuration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
     val isMacOS = OsUtil.isMac

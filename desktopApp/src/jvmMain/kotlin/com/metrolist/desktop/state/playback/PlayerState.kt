@@ -25,6 +25,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -32,6 +33,13 @@ import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.cast.CastConnectionStatus
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastError
+import com.metrolist.shared.cast.CastMedia
+import com.metrolist.shared.cast.JmDnsCastDiscovery
+import com.metrolist.shared.cast.JvmCastManager
+import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
@@ -142,6 +150,14 @@ object PlayerState {
     private val appleMusicArtworkService by lazy { AppleMusicArtworkService(GlobalYouTube.client) }
     private val animatedArtworkService by lazy { AnimatedArtworkService(GlobalYouTube.client) }
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private val castNetworkAddresses = ::systemCastNetworkAddresses
+    val castManager =
+        JvmCastManager(
+            scope = scope,
+            mdnsDiscovery = JmDnsCastDiscovery(castNetworkAddresses),
+            localAddresses = castNetworkAddresses,
+            appVersion = BuildConfig.APP_VERSION,
+        )
     private val playbackNetworkMonitor = JvmPlaybackNetworkMonitor(scope) { player.invalidateActiveStreamForNetworkChange() }
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
@@ -169,6 +185,7 @@ object PlayerState {
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
         runCatching { videoPlayer.close() }
+        castManager.release()
         playbackNetworkMonitor.stop()
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
@@ -186,6 +203,9 @@ object PlayerState {
         consumeStaleEof = false
         streamRecoveryBudgets.clear()
         videoCrashRecoveryAttempts = 0
+        if (castManager.state.value.status != CastConnectionStatus.DISCONNECTED) {
+            scope.launch { castManager.disconnect() }
+        }
         return ++playbackTransitionGeneration
     }
 
@@ -205,6 +225,8 @@ object PlayerState {
     private var animatedCoverFetchJob: Job? = null
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
+    val playbackPosition = MutableStateFlow(0L)
+    val playbackDuration = MutableStateFlow(0L)
     var volume by Settings.shared::volume
     internal val volumeState = MutableStateFlow(volume)
     var previousVolume by Settings.shared::previousVolume
@@ -1122,9 +1144,42 @@ object PlayerState {
 
         ListenTogetherState.initialize()
 
-        // Sync UI state with shared player state
+        // Sync UI state with local or remote playback.
+        scope.launch {
+            var wasConnected = false
+            castManager.state.collectLatest { castState ->
+                val connectionLost = wasConnected && !castState.isConnected && castState.error != null
+                wasConnected = castState.isConnected
+                if (castState.isConnected) {
+                    isPlaying = castState.isPlaying
+                    playbackPosition.value = castState.positionMs
+                    playbackDuration.value = castState.durationMs
+                    progress =
+                        if (castState.durationMs > 0L) {
+                            castState.positionMs.toFloat() / castState.durationMs.toFloat()
+                        } else {
+                            0f
+                        }
+                    volume = castState.volume
+                    volumeState.value = castState.volume
+                } else if (connectionLost) {
+                    player.seekTo(castState.positionMs)
+                    if (castState.isPlaying) player.resume()
+                }
+            }
+        }
+        scope.launch {
+            combine(player.currentPosition, player.duration) { position, duration -> position to duration }
+                .collectLatest { (position, duration) ->
+                    if (!castManager.state.value.isConnected) {
+                        playbackPosition.value = position
+                        playbackDuration.value = duration
+                    }
+                }
+        }
         scope.launch {
             player.isPlaying.collectLatest {
+                if (castManager.state.value.isConnected) return@collectLatest
                 isPlaying = it
                 if (it) {
                     isCurrentlyPlaying = true
@@ -1351,7 +1406,7 @@ object PlayerState {
             combine(player.currentPosition, player.duration) { pos, dur ->
                 if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
             }.collectLatest {
-                progress = it
+                if (!castManager.state.value.isConnected) progress = it
             }
         }
 
@@ -1648,11 +1703,65 @@ object PlayerState {
     fun setVolumeLevel(level: Float) {
         volume = level
         volumeState.value = level
-        if (isVideoActive && videoPlayer.hasOwnAudio) {
+        if (castManager.state.value.isConnected) {
+            scope.launch { castManager.setVolume(level) }
+        } else if (isVideoActive && videoPlayer.hasOwnAudio) {
             videoPlayer.setVolume(level)
             player.setVolume(0)
         } else {
             player.setVolume((level * 100).toInt())
+        }
+    }
+
+    fun startCastDiscovery() = castManager.startDiscovery()
+
+    fun stopCastDiscovery() = castManager.stopDiscovery()
+
+    fun castTo(device: CastDevice) {
+        if (isListenTogetherGuest()) return
+        val song = currentTrack
+        if (song == null) {
+            castManager.showError(CastError.NO_MEDIA)
+            return
+        }
+        scope.launch {
+            val resource =
+                player.currentPlaybackResource.value?.takeIf { !it.isSabr && it.contentLengthBytes != null && it.mimeType != null }
+                    ?: fetchPlaybackResource(
+                        videoId = song.id,
+                        hints = song.toContentHints().copy(wantVideo = false),
+                        song = song,
+                        forceDirect = true,
+                    )
+            if (resource == null) {
+                castManager.showError(CastError.UNSUPPORTED_STREAM)
+                return@launch
+            }
+            val position = playbackPosition.value
+            val playing = isPlaying
+            if (playing) player.pause()
+            val connected =
+                castManager.cast(
+                    device = device,
+                    media = CastMedia(song.title, currentArtworkUrl, resource, playbackDuration.value),
+                    positionMs = position,
+                    autoplay = playing,
+                    volume = volume,
+                )
+            if (connected) {
+                stopVideo()
+            } else if (playing) {
+                player.resume()
+            }
+        }
+    }
+
+    fun disconnectCast() {
+        val remoteState = castManager.state.value
+        scope.launch {
+            castManager.disconnect()
+            player.seekTo(remoteState.positionMs)
+            if (remoteState.isPlaying) player.resume()
         }
     }
 
@@ -1866,11 +1975,12 @@ object PlayerState {
         hints: com.metrolist.innertubex.extraction.ContentHints,
         showError: Boolean = false,
         song: SongItem? = null,
+        forceDirect: Boolean = false,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
         val playbackHints =
             hints.copy(
-                playbackClientOverrideId = forcedPlaybackClientId(),
-                sabrFirst = Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
+                playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
+                sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
         val result = resolvePlaybackResource(videoId, playbackHints, song)
         val failure = result.failure
@@ -2734,6 +2844,12 @@ object PlayerState {
         // Guests in Listen Together cannot control playback
         if (isListenTogetherGuest()) return
 
+        if (castManager.state.value.isConnected) {
+            scope.launch {
+                if (castManager.state.value.isPlaying) castManager.pause() else castManager.play()
+            }
+            return
+        }
         invalidatePersistedRestore()
         if (isPlaying) {
             player.pause()
@@ -2752,6 +2868,12 @@ object PlayerState {
     }
 
     internal fun togglePlayInternal() {
+        if (castManager.state.value.isConnected) {
+            scope.launch {
+                if (castManager.state.value.isPlaying) castManager.pause() else castManager.play()
+            }
+            return
+        }
         invalidatePersistedRestore()
         if (isPlaying) {
             player.pause()
@@ -2792,20 +2914,24 @@ object PlayerState {
         if (isListenTogetherGuest()) return
 
         val newPos =
-            (player.currentPosition.value + deltaMs)
-                .coerceIn(0, player.duration.value)
+            (playbackPosition.value + deltaMs)
+                .coerceIn(0, playbackDuration.value)
         seekToPositionInternal(newPos)
     }
 
     fun seekToPosition(positionMs: Long) {
         if (isListenTogetherGuest()) return
-        val dur = player.duration.value
+        val dur = playbackDuration.value
         val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
         ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
         seekToPositionInternal(targetMs)
     }
 
     fun seekToPositionInternal(positionMs: Long) {
+        if (castManager.state.value.isConnected) {
+            scope.launch { castManager.seekTo(positionMs) }
+            return
+        }
         cancelCrossfadeForManualAction()
         invalidatePersistedRestore()
         val dur = player.duration.value
@@ -2836,6 +2962,10 @@ object PlayerState {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) return
 
+        if (castManager.state.value.isConnected) {
+            scope.launch { castManager.seekTo((fraction.coerceIn(0f, 1f) * playbackDuration.value).toLong()) }
+            return
+        }
         cancelCrossfadeForManualAction()
         invalidatePersistedRestore()
         val dur = player.duration.value
@@ -2853,7 +2983,7 @@ object PlayerState {
      * Used by ListenTogetherManager for sync operations.
      */
     internal fun seekToInternal(fraction: Float) {
-        val dur = player.duration.value
+        val dur = playbackDuration.value
         if (dur > 0) {
             val targetMs = (fraction * dur).toLong()
             seekToPositionInternal(targetMs)

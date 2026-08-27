@@ -105,6 +105,8 @@ fun PlayerCoreContent(
     isExpanded: Boolean = false,
 ) {
     val playerMenu = rememberCursorContextMenuState()
+    val castState by PlayerState.castManager.state.collectAsState()
+    var showCastDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier =
@@ -265,6 +267,8 @@ fun PlayerCoreContent(
                             PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
                         },
                         isSubtitleActive = PlayerState.isSubtitleActive,
+                        onCastClick = { showCastDialog = true },
+                        isCasting = castState.isConnected,
                     )
                 }
 
@@ -309,12 +313,15 @@ fun PlayerCoreContent(
             }
         }
     }
+    if (showCastDialog) {
+        DesktopCastDialog(onDismiss = { showCastDialog = false })
+    }
 }
 
 @Composable
 fun PlayerProgressSection() {
-    val position by PlayerState.player.currentPosition.collectAsState()
-    val duration by PlayerState.player.duration.collectAsState()
+    val position by PlayerState.playbackPosition.collectAsState()
+    val duration by PlayerState.playbackDuration.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)

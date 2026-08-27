@@ -1,0 +1,42 @@
+package com.metrolist.shared.cast
+
+enum class CastProtocol {
+    FCAST,
+    GOOGLE_CAST,
+    DLNA,
+}
+
+data class CastDevice(
+    val id: String,
+    val name: String,
+    val protocol: CastProtocol,
+    val host: String,
+    val port: Int,
+    val endpoint: String? = null,
+)
+
+enum class CastConnectionStatus {
+    DISCONNECTED,
+    CONNECTING,
+    CONNECTED,
+}
+
+enum class CastError {
+    NO_MEDIA,
+    UNSUPPORTED_STREAM,
+    CONNECTION_FAILED,
+    PLAYBACK_FAILED,
+}
+
+data class CastState(
+    val status: CastConnectionStatus = CastConnectionStatus.DISCONNECTED,
+    val device: CastDevice? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val volume: Float = 1f,
+    val error: CastError? = null,
+) {
+    val isConnected: Boolean
+        get() = status == CastConnectionStatus.CONNECTED && device != null
+}

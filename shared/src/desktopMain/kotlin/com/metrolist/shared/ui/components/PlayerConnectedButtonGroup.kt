@@ -59,11 +59,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.icons.CastIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -94,10 +98,13 @@ actual fun PlayerConnectedButtonGroup(
     isVideoActive: Boolean,
     onSubtitleClick: (() -> Unit)?,
     isSubtitleActive: Boolean,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
     @Suppress("UNUSED_PARAMETER") touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
+    val castContentDescription = stringResource(Res.string.cast)
 
     val volumeInteractionSource = remember { MutableInteractionSource() }
     val isHovered by volumeInteractionSource.collectIsHoveredAsState()
@@ -142,6 +149,7 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
+            onCastClick?.let { PlayerControlAction(CastIcon, castContentDescription, it, isCasting) },
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
             },

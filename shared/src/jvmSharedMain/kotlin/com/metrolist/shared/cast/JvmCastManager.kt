@@ -1,0 +1,419 @@
+package com.metrolist.shared.cast
+
+import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.URI
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+class JvmCastManager(
+    private val scope: CoroutineScope,
+    private val mdnsDiscovery: MdnsCastDiscovery,
+    private val localAddresses: () -> List<InetAddress>,
+    private val appVersion: String,
+) {
+    private val devicesById = linkedMapOf<String, CastDevice>()
+    private val devicesLock = Any()
+    private val operationLock = Mutex()
+    private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
+    val devices: StateFlow<List<CastDevice>> = _devices.asStateFlow()
+    private val _state = MutableStateFlow(CastState())
+    val state: StateFlow<CastState> = _state.asStateFlow()
+    private val discovering = AtomicBoolean(false)
+    private var discoveryJob: Job? = null
+    private var sessionStateJob: Job? = null
+    private var session: CastSession? = null
+    private var proxy: CastProxyServer? = null
+
+    fun startDiscovery() {
+        if (!discovering.compareAndSet(false, true)) return
+        _state.value = _state.value.copy(error = null)
+        mdnsDiscovery.start(::addDevice, ::removeDevice)
+        discoveryJob =
+            scope.launch(Dispatchers.IO) {
+                while (discovering.get()) {
+                    runCatching { discoverDlna(localAddresses()) }
+                    delay(DISCOVERY_INTERVAL_MS)
+                }
+            }
+    }
+
+    fun stopDiscovery() {
+        if (!discovering.compareAndSet(true, false)) return
+        discoveryJob?.cancel()
+        discoveryJob = null
+        mdnsDiscovery.stop()
+    }
+
+    fun showError(error: CastError) {
+        _state.value = _state.value.copy(error = error)
+    }
+
+    suspend fun cast(
+        device: CastDevice,
+        media: CastMedia,
+        positionMs: Long,
+        autoplay: Boolean,
+        volume: Float,
+    ): Boolean =
+        operationLock.withLock {
+            disconnectLocked(stopRemote = true)
+            _state.value = CastState(status = CastConnectionStatus.CONNECTING, device = device, volume = volume.coerceIn(0f, 1f))
+            if (!isCastable(media)) {
+                _state.value = CastState(error = CastError.UNSUPPORTED_STREAM)
+                return@withLock false
+            }
+            var stage = "resolve_receiver"
+            try {
+                val (nextProxy, nextSession) =
+                    withContext(Dispatchers.IO) {
+                        val receiverAddress = resolveReceiverAddress(device.host)
+                        stage = "select_route"
+                        val localAddress = localAddressFor(receiverAddress)
+                        stage = "start_proxy"
+                        val nextProxy = CastProxyServer(receiverAddress, localAddress, media)
+                        stage = "create_session"
+                        val nextSession: CastSession =
+                            when (device.protocol) {
+                                CastProtocol.FCAST -> FcastSession(scope, receiverAddress, device.port, appVersion)
+                                CastProtocol.GOOGLE_CAST -> GoogleCastSession(scope, receiverAddress, device.port)
+                                CastProtocol.DLNA -> DlnaSession(scope, requireNotNull(device.endpoint))
+                            }
+                        nextProxy to nextSession
+                    }
+                proxy = nextProxy
+                session = nextSession
+                stage = "load_session"
+                nextSession.load(
+                    mediaUrl = nextProxy.mediaUrl(),
+                    media = media,
+                    positionMs = positionMs.coerceAtLeast(0L),
+                    autoplay = autoplay,
+                    volume = volume.coerceIn(0f, 1f),
+                )
+                sessionStateJob =
+                    scope.launch {
+                        nextSession.state.collect { playback ->
+                            if (session !== nextSession) return@collect
+                            if (!playback.connected) {
+                                val lastState = _state.value
+                                scope.launch {
+                                    operationLock.withLock {
+                                        if (session !== nextSession) return@withLock
+                                        disconnectLocked(stopRemote = false)
+                                        _state.value =
+                                            lastState.copy(
+                                                status = CastConnectionStatus.DISCONNECTED,
+                                                device = null,
+                                                error = CastError.PLAYBACK_FAILED,
+                                            )
+                                    }
+                                }
+                                return@collect
+                            }
+                            _state.value =
+                                _state.value.copy(
+                                    status = CastConnectionStatus.CONNECTED,
+                                    device = device,
+                                    isPlaying = playback.isPlaying,
+                                    positionMs = playback.positionMs,
+                                    durationMs = playback.durationMs,
+                                    volume = playback.volume,
+                                    error = null,
+                                )
+                        }
+                    }
+                _state.value =
+                    _state.value.copy(
+                        status = CastConnectionStatus.CONNECTED,
+                        device = device,
+                        isPlaying = autoplay,
+                        positionMs = positionMs.coerceAtLeast(0L),
+                        durationMs = media.durationMs,
+                        error = null,
+                    )
+                true
+            } catch (e: CancellationException) {
+                disconnectLocked(stopRemote = false)
+                throw e
+            } catch (error: Exception) {
+                Logger.w(
+                    TAG,
+                    "connection failed protocol=${device.protocol} stage=$stage type=${error::class.simpleName ?: "unknown"}",
+                )
+                disconnectLocked(stopRemote = false)
+                _state.value = CastState(error = CastError.CONNECTION_FAILED)
+                false
+            }
+        }
+
+    suspend fun replaceMedia(
+        media: CastMedia,
+        positionMs: Long,
+        autoplay: Boolean,
+        volume: Float,
+    ): Boolean =
+        operationLock.withLock {
+            val activeSession = session ?: return@withLock false
+            val device = _state.value.device ?: return@withLock false
+            if (!isCastable(media)) {
+                showError(CastError.UNSUPPORTED_STREAM)
+                return@withLock false
+            }
+            var nextProxy: CastProxyServer? = null
+            try {
+                val replacementProxy =
+                    withContext(Dispatchers.IO) {
+                        val receiverAddress = resolveReceiverAddress(device.host)
+                        CastProxyServer(receiverAddress, localAddressFor(receiverAddress), media)
+                    }
+                nextProxy = replacementProxy
+                activeSession.load(
+                    mediaUrl = replacementProxy.mediaUrl(),
+                    media = media,
+                    positionMs = positionMs.coerceAtLeast(0L),
+                    autoplay = autoplay,
+                    volume = volume.coerceIn(0f, 1f),
+                )
+                val oldProxy = proxy
+                proxy = replacementProxy
+                withContext(Dispatchers.IO) { runCatching { oldProxy?.close() } }
+                _state.value =
+                    _state.value.copy(
+                        status = CastConnectionStatus.CONNECTED,
+                        isPlaying = autoplay,
+                        positionMs = positionMs.coerceAtLeast(0L),
+                        durationMs = media.durationMs,
+                        volume = volume.coerceIn(0f, 1f),
+                        error = null,
+                    )
+                true
+            } catch (e: CancellationException) {
+                withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
+                throw e
+            } catch (error: Exception) {
+                Logger.w(
+                    TAG,
+                    "media replacement failed protocol=${device.protocol} type=${error::class.simpleName ?: "unknown"}",
+                )
+                withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
+                disconnectLocked(stopRemote = false)
+                _state.value = CastState(error = CastError.PLAYBACK_FAILED)
+                false
+            }
+        }
+
+    suspend fun play() = control { it.play() }
+
+    suspend fun pause() = control { it.pause() }
+
+    suspend fun seekTo(positionMs: Long) = control { it.seekTo(positionMs.coerceAtLeast(0L)) }
+
+    suspend fun setVolume(volume: Float) = control { it.setVolume(volume.coerceIn(0f, 1f)) }
+
+    suspend fun disconnect(stopRemote: Boolean = true) {
+        operationLock.withLock { disconnectLocked(stopRemote) }
+    }
+
+    suspend fun release() {
+        stopDiscovery()
+        disconnect()
+        mdnsDiscovery.close()
+    }
+
+    fun closeImmediately() {
+        stopDiscovery()
+        sessionStateJob?.cancel()
+        sessionStateJob = null
+        val oldSession = session
+        val oldProxy = proxy
+        session = null
+        proxy = null
+        thread(name = "cast-close", isDaemon = true) {
+            runCatching { oldSession?.close() }
+            runCatching { oldProxy?.close() }
+        }
+        mdnsDiscovery.close()
+        _state.value = CastState()
+    }
+
+    private suspend fun control(block: suspend (CastSession) -> Unit) {
+        operationLock.withLock {
+            val activeSession = session ?: return
+            try {
+                block(activeSession)
+            } catch (_: Exception) {
+                disconnectLocked(stopRemote = false)
+                _state.value = CastState(error = CastError.PLAYBACK_FAILED)
+            }
+        }
+    }
+
+    private suspend fun disconnectLocked(stopRemote: Boolean) {
+        val oldSession = session
+        val oldProxy = proxy
+        session = null
+        proxy = null
+        sessionStateJob?.cancel()
+        sessionStateJob = null
+        withContext(Dispatchers.IO) {
+            if (oldSession != null && stopRemote) runCatching { oldSession.stop() }
+            runCatching { oldSession?.close() }
+            runCatching { oldProxy?.close() }
+        }
+        _state.value = CastState()
+    }
+
+    private fun isCastable(media: CastMedia): Boolean {
+        val resource = media.resource
+        if (resource.isSabr || resource.contentLengthBytes?.let { it <= 0L } != false || resource.mimeType.isNullOrBlank()) return false
+        return runCatching { validatedGoogleVideoUrl(resource.url) }.isSuccess
+    }
+
+    private fun resolveReceiverAddress(host: String): InetAddress =
+        InetAddress
+            .getAllByName(host)
+            .firstOrNull { !it.isAnyLocalAddress && !it.isMulticastAddress }
+            ?: error("Cast receiver address unavailable")
+
+    private fun localAddressFor(receiverAddress: InetAddress): InetAddress =
+        DatagramSocket().use { socket ->
+            socket.connect(receiverAddress, 9)
+            socket.localAddress.takeUnless(InetAddress::isAnyLocalAddress)
+                ?: error("No route to Cast receiver")
+        }
+
+    private fun addDevice(device: CastDevice) {
+        synchronized(devicesLock) {
+            devicesById[device.id] = device
+            publishDevices()
+        }
+    }
+
+    private fun removeDevice(id: String) {
+        synchronized(devicesLock) {
+            devicesById.remove(id)
+            publishDevices()
+        }
+    }
+
+    private fun publishDevices() {
+        _devices.value =
+            devicesById.values.sortedWith(compareBy<CastDevice> { it.name.lowercase() }.thenBy { it.protocol.ordinal })
+    }
+
+    private suspend fun discoverDlna(addresses: List<InetAddress>) {
+        val locations =
+            withContext(Dispatchers.IO) {
+                addresses
+                    .filterIsInstance<Inet4Address>()
+                    .flatMap(::searchSsdp)
+                    .distinct()
+                    .take(MAX_DLNA_DEVICES)
+            }
+        coroutineScope {
+            locations
+                .map { location ->
+                    async(Dispatchers.IO) {
+                        runCatching {
+                            val descriptor = fetchDlnaDescriptor(location)
+                            val uri = URI(location)
+                            CastDevice(
+                                id = "dlna:${descriptor.id}",
+                                name = descriptor.name,
+                                protocol = CastProtocol.DLNA,
+                                host = uri.host,
+                                port = uri.port.takeIf { it >= 0 } ?: 80,
+                                endpoint = location,
+                            )
+                        }.getOrNull()
+                    }
+                }.awaitAll()
+                .filterNotNull()
+                .forEach(::addDevice)
+        }
+    }
+
+    private fun searchSsdp(localAddress: Inet4Address): List<String> {
+        val request =
+            "M-SEARCH * HTTP/1.1\r\n" +
+                "HOST: 239.255.255.250:1900\r\n" +
+                "MAN: \"ssdp:discover\"\r\n" +
+                "MX: 2\r\n" +
+                "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
+        val target = InetSocketAddress("239.255.255.250", 1900)
+        val locations = linkedSetOf<String>()
+        DatagramSocket(null).use { socket ->
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(localAddress, 0))
+            socket.soTimeout = SSDP_TIMEOUT_MS
+            val bytes = request.toByteArray(Charsets.US_ASCII)
+            repeat(2) { socket.send(DatagramPacket(bytes, bytes.size, target)) }
+            while (true) {
+                val buffer = ByteArray(65_507)
+                val packet = DatagramPacket(buffer, buffer.size)
+                try {
+                    socket.receive(packet)
+                } catch (_: java.net.SocketTimeoutException) {
+                    break
+                }
+                if (!isLocalNetworkAddress(packet.address)) continue
+                parseSsdpLocation(packet.data.copyOf(packet.length).toString(Charsets.UTF_8))?.let(locations::add)
+            }
+        }
+        return locations.toList()
+    }
+
+    private companion object {
+        const val TAG = "JvmCastManager"
+        const val DISCOVERY_INTERVAL_MS = 15_000L
+        const val SSDP_TIMEOUT_MS = 3_000
+        const val MAX_DLNA_DEVICES = 32
+    }
+}
+
+fun systemCastNetworkAddresses(): List<InetAddress> =
+    NetworkInterface
+        .getNetworkInterfaces()
+        .toList()
+        .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+        .flatMap { it.inetAddresses.toList() }
+        .filter { isLocalNetworkAddress(it) && !it.isLoopbackAddress }
+
+internal fun parseSsdpLocation(response: String): String? {
+    if (response
+            .lineSequence()
+            .firstOrNull()
+            ?.split(' ')
+            ?.getOrNull(1) != "200"
+    ) {
+        return null
+    }
+    return response
+        .lineSequence()
+        .mapNotNull { line ->
+            val separator = line.indexOf(':')
+            if (separator <= 0 || !line.substring(0, separator).trim().equals("location", true)) return@mapNotNull null
+            line.substring(separator + 1).trim().takeIf(String::isNotEmpty)
+        }.firstOrNull()
+}

@@ -50,6 +50,7 @@ browser = "1.10.0"
 chucker = "4.3.1"
 markdownRenderer = "0.43.0"
 junit4 = "4.13.2"
+jmdns = "3.6.3"
 ktlintGradle = "14.2.0"
 
 [libraries]
@@ -132,6 +133,7 @@ markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", v
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 markdown-renderer-coil3 = { module = "com.mikepenz:multiplatform-markdown-renderer-coil3", version.ref = "markdownRenderer" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
+jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
 multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatformSettings" }
 multiplatform-settings-datastore = { module = "com.russhwolf:multiplatform-settings-datastore", version.ref = "multiplatformSettings" }

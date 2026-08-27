@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.cast.AndroidMdnsCastDiscovery
 import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -49,6 +51,10 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastError
+import com.metrolist.shared.cast.CastMedia
+import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
@@ -61,6 +67,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
@@ -105,6 +112,7 @@ import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import com.metrolist.android.BuildConfig as AndroidBuildConfig
@@ -147,6 +155,8 @@ class MusicService :
     }
 
     lateinit var player: AndroidPlaybackPlayer
+        private set
+    lateinit var castManager: JvmCastManager
         private set
     var media3Player: Player? = null
         private set
@@ -237,6 +247,13 @@ class MusicService :
         defaultNotifProvider.setSmallIcon(R.drawable.small_icon)
         setMediaNotificationProvider(defaultNotifProvider)
 
+        castManager =
+            JvmCastManager(
+                scope = serviceScope,
+                mdnsDiscovery = AndroidMdnsCastDiscovery(this),
+                localAddresses = ::castNetworkAddresses,
+                appVersion = BuildConfig.APP_VERSION,
+            )
         player =
             if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) {
                 NativeAndroidPlaybackPlayer(this, MusicPlayer())
@@ -255,6 +272,7 @@ class MusicService :
         setupMediaSession()
         setupMediaController()
         observePlaybackEvents()
+        observeCastState()
         observeListeningHistory()
 
         restorePersistedPlayback()
@@ -267,6 +285,103 @@ class MusicService :
             "MusicService created backend=%s",
             if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) "native" else "compat",
         )
+    }
+
+    private fun castNetworkAddresses(): List<InetAddress> {
+        val connectivityManager = getSystemService(ConnectivityManager::class.java)
+        val network = connectivityManager.activeNetwork ?: return emptyList()
+        return connectivityManager
+            .getLinkProperties(network)
+            ?.linkAddresses
+            ?.map { it.address }
+            ?.filterNot { it.isAnyLocalAddress || it.isLoopbackAddress || it.isMulticastAddress }
+            .orEmpty()
+    }
+
+    private fun observeCastState() {
+        serviceScope.launch {
+            var wasConnected = false
+            castManager.state.collect { state ->
+                val connectionLost = wasConnected && !state.isConnected && state.error != null
+                wasConnected = state.isConnected
+                if (connectionLost) {
+                    player.seekTo(state.positionMs)
+                    if (state.isPlaying) player.resume()
+                }
+            }
+        }
+    }
+
+    fun startCastDiscovery() = castManager.startDiscovery()
+
+    fun stopCastDiscovery() = castManager.stopDiscovery()
+
+    fun castTo(device: CastDevice) {
+        val song = player.currentSong.value
+        if (song == null) {
+            castManager.showError(CastError.NO_MEDIA)
+            return
+        }
+        serviceScope.launch {
+            val resource = resolveCastResource(song)
+            if (resource == null) {
+                castManager.showError(CastError.UNSUPPORTED_STREAM)
+                return@launch
+            }
+            val position = player.currentPosition.value
+            val playing = player.isPlaying.value
+            if (playing) player.pause()
+            val connected =
+                castManager.cast(
+                    device = device,
+                    media = CastMedia(song.title, song.previewThumbnailUrl, resource, player.duration.value),
+                    positionMs = position,
+                    autoplay = playing,
+                    volume = player.volume.value,
+                )
+            if (!connected && playing) player.resume()
+        }
+    }
+
+    private suspend fun resolveCastResource(song: SongItem): PlaybackResource? =
+        player.currentPlaybackResource.value?.takeIf {
+            it.videoId == song.id && !it.isSabr && it.contentLengthBytes != null && it.mimeType != null
+        } ?: withContext(Dispatchers.IO) {
+            runCatching {
+                streamResolver.resolve(
+                    song.id,
+                    song.toContentHints().copy(
+                        wantVideo = false,
+                        playbackClientOverrideId = null,
+                        sabrFirst = false,
+                    ),
+                    AudioQuality.AUTO,
+                    sourceSong = song,
+                )
+            }.getOrNull()
+        }
+
+    fun disconnectCast() {
+        val remoteState = castManager.state.value
+        serviceScope.launch {
+            castManager.disconnect()
+            player.seekTo(remoteState.positionMs)
+            if (remoteState.isPlaying) player.resume()
+        }
+    }
+
+    fun toggleCastPlayback() {
+        serviceScope.launch {
+            if (castManager.state.value.isPlaying) castManager.pause() else castManager.play()
+        }
+    }
+
+    fun seekCastTo(positionMs: Long) {
+        serviceScope.launch { castManager.seekTo(positionMs) }
+    }
+
+    fun setCastVolume(volume: Float) {
+        serviceScope.launch { castManager.setVolume(volume) }
     }
 
     private fun observeSettingsChanges() {
@@ -620,8 +735,30 @@ class MusicService :
     }
 
     private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
+        val remoteState = castManager.state.value.takeIf { it.isConnected }
         clearVideoMode()
         val sessionId = queueSessionId
+        if (remoteState != null) {
+            val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song) }
+            if (!isCurrentQueueRequest(sessionId, request)) return
+            if (
+                resource != null &&
+                castManager.replaceMedia(
+                    media = CastMedia(request.song.title, request.song.previewThumbnailUrl, resource, player.duration.value),
+                    positionMs = 0L,
+                    autoplay = remoteState.isPlaying,
+                    volume = remoteState.volume,
+                )
+            ) {
+                streamRecoveryVideoId = null
+                streamRecoveryBudget = null
+                if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
+                    bootstrapRecommendations(request.song.id)
+                }
+                return
+            }
+            castManager.disconnect()
+        }
         val wantVideo = request.song.isVideoSong
         val hints = request.song.toContentHints().copy(wantVideo = wantVideo)
         var errorReason: String? = null
@@ -1481,6 +1618,7 @@ class MusicService :
         if (Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()
         }
+        castManager.closeImmediately()
         serviceScope.cancel()
         playbackNetworkMonitor.stop()
         mediaController?.release()

@@ -360,7 +360,7 @@ fun LyricsDrawer(
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     val lyricsRaw = LyricsState.currentLyrics ?: ""
-                    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+                    val playerPos by PlayerState.playbackPosition.collectAsState(0L)
                     val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
                     val enrichedLyrics = LyricsState.currentLyricsEntries
                     val lyrics =
@@ -958,8 +958,9 @@ fun StandardBottomPlayer(
     colorScheme: ColorScheme,
     toggleWindowFullscreen: () -> Unit,
 ) {
-    val playerPosition by PlayerState.player.currentPosition.collectAsState()
-    val playerDuration by PlayerState.player.duration.collectAsState()
+    val playerPosition by PlayerState.playbackPosition.collectAsState()
+    val playerDuration by PlayerState.playbackDuration.collectAsState()
+    val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
 
@@ -973,6 +974,7 @@ fun StandardBottomPlayer(
     val playerMenu = rememberCursorContextMenuState()
     var showSleepDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
+    var showCastDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
@@ -1416,6 +1418,8 @@ fun StandardBottomPlayer(
                                     null
                                 },
                             isVideoActive = UiState.showVideoViewer,
+                            onCastClick = { showCastDialog = true },
+                            isCasting = castState.isConnected,
                         )
 
                         Spacer(Modifier.width(8.dp))
@@ -1494,6 +1498,10 @@ fun StandardBottomPlayer(
                 }
             }
         }
+    }
+
+    if (showCastDialog) {
+        DesktopCastDialog(onDismiss = { showCastDialog = false })
     }
 
     // Sleep Timer Dialog

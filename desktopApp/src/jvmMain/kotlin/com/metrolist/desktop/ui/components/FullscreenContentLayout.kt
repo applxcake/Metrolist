@@ -188,7 +188,7 @@ fun FullscreenContentLayout(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+                val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
                 SubtitleOverlay(
                     currentPosition = currentPosition,
                     offset = subtitleOffset,
@@ -203,7 +203,7 @@ fun FullscreenContentLayout(
 @Composable
 private fun LyricsSection() {
     val lyricsRaw = LyricsState.currentLyrics ?: ""
-    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+    val playerPos by PlayerState.playbackPosition.collectAsState(0L)
     val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
     val enrichedLyrics = LyricsState.currentLyricsEntries
     val lyrics =
