@@ -18,7 +18,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
-val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("v0.2.5")
+val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("v0.2.6")
 
 kotlin {
     // Standard KMP configuration for Android

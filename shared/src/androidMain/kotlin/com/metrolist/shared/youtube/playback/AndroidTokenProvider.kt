@@ -25,6 +25,9 @@ class AndroidTokenProvider(
     private var minterVisitorData: String? = null
     private var minterCookie: String? = null
     private var playerRequestToken: String? = null
+    private var unavailableVisitorData: String? = null
+    private var unavailableCookie: String? = null
+    private var unavailableUntilMs = 0L
 
     override suspend fun getPoToken(
         videoId: String,
@@ -36,14 +39,23 @@ class AndroidTokenProvider(
                 resetMinter()
             }
             val nowMs = System.currentTimeMillis()
+            val elapsedNowMs = android.os.SystemClock.elapsedRealtime()
             resultCache[videoId]
                 ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
                 ?.let {
                     YtLogger.d(TAG, "getPoToken cache hit target=video")
                     return@withLock it.result
                 }
+            if (
+                visitorData == unavailableVisitorData &&
+                cookie == unavailableCookie &&
+                elapsedNowMs < unavailableUntilMs
+            ) {
+                YtLogger.d(TAG, "getPoToken unavailable cooldown hit target=video")
+                return@withLock null
+            }
 
-            val startMs = android.os.SystemClock.elapsedRealtime()
+            val startMs = elapsedNowMs
             try {
                 val activeMinter = getOrCreateMinter(visitorData, cookie, videoId)
                 val sessionToken =
@@ -56,6 +68,7 @@ class AndroidTokenProvider(
                         streamingDataToken = videoToken,
                         visitorData = visitorData,
                     )
+                clearFailureCooldown()
                 resultCache[videoId] =
                     CachedResult(
                         visitorData = visitorData,
@@ -76,16 +89,25 @@ class AndroidTokenProvider(
                     "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - startMs}ms type=${error::class.simpleName}",
                 )
                 resetMinter()
+                unavailableVisitorData = visitorData
+                unavailableCookie = cookie
+                unavailableUntilMs = android.os.SystemClock.elapsedRealtime() + FAILURE_COOLDOWN_MS
                 null
             }
         }
 
     override suspend fun close() {
-        mutex.withLock { resetMinter() }
+        mutex.withLock {
+            resetMinter()
+            clearFailureCooldown()
+        }
     }
 
     override suspend fun invalidateAttestation() {
-        mutex.withLock { resetMinter() }
+        mutex.withLock {
+            resetMinter()
+            clearFailureCooldown()
+        }
     }
 
     private suspend fun getOrCreateMinter(
@@ -120,6 +142,12 @@ class AndroidTokenProvider(
         resultCache.clear()
     }
 
+    private fun clearFailureCooldown() {
+        unavailableVisitorData = null
+        unavailableCookie = null
+        unavailableUntilMs = 0L
+    }
+
     private data class CachedResult(
         val visitorData: String,
         val cookie: String?,
@@ -130,5 +158,6 @@ class AndroidTokenProvider(
     companion object {
         private const val TAG = "AndroidTokenProvider"
         private const val TOKEN_CACHE_TTL_MS = 10L * 60L * 1000L
+        private const val FAILURE_COOLDOWN_MS = 30_000L
     }
 }

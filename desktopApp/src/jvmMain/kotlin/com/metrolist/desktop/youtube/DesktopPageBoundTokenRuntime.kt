@@ -153,16 +153,19 @@ private const val PAGE_BOUND_TOKEN_SCRIPT =
       var bgVm = window[challengeData.globalName];
       bgVmFunctions = null;
       if (!bgVm || !bgVm.a) throw new Error("BotGuard VM is unavailable");
-      bgVm.a(challengeData.program, function(asyncSnapshotFunction, shutdownFunction, passEventFunction, checkCameraFunction) {
+      var vmLoad = bgVm.a(challengeData.program, function(asyncSnapshotFunction, shutdownFunction, passEventFunction, checkCameraFunction) {
         bgVmFunctions = { asyncSnapshotFunction: asyncSnapshotFunction, shutdownFunction: shutdownFunction,
           passEventFunction: passEventFunction, checkCameraFunction: checkCameraFunction };
-      }, true, undefined, function() {}, [[], []]);
-      return new Promise(function(resolve, reject) {
-        var attempts = 0;
-        var interval = setInterval(function() {
-          if (bgVmFunctions && bgVmFunctions.asyncSnapshotFunction) { clearInterval(interval); resolve(bgVmFunctions); }
-          else if (++attempts >= 10000) { clearInterval(interval); reject(new Error("Timed out waiting for BotGuard snapshot")); }
-        }, 1);
+      }, true, undefined, function() {}, [[], []], undefined, false,
+        [function() {}, function() {}, function() {}, function() {}, function() {}]);
+      return Promise.resolve(vmLoad).then(function() {
+        return new Promise(function(resolve, reject) {
+          var attempts = 0;
+          var interval = setInterval(function() {
+            if (bgVmFunctions && bgVmFunctions.asyncSnapshotFunction) { clearInterval(interval); resolve(bgVmFunctions); }
+            else if (++attempts >= 10000) { clearInterval(interval); reject(new Error("Timed out waiting for BotGuard snapshot")); }
+          }, 1);
+        });
       });
     }
     function snapshot(vmFunctions, webPoSignalOutput) {

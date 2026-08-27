@@ -65,6 +65,9 @@ internal class BotGuardPoTokenMinter private constructor(
     private var expiresAtMs = Long.MAX_VALUE
 
     @Volatile
+    private var initializationStage = "asset"
+
+    @Volatile
     private var closed = false
 
     @Volatile
@@ -112,17 +115,21 @@ internal class BotGuardPoTokenMinter private constructor(
                         .use { it.readText() }
                 }
             val data = html.replaceFirst("</script>", "\n$JS_INTERFACE.downloadAndRunBotguard()</script>")
+            initializationStage = "bootstrap"
             webView.loadDataWithBaseURL("https://www.youtube.com", data, "text/html", "utf-8", null)
         }
     }
 
     @JavascriptInterface
     fun downloadAndRunBotguard() {
+        initializationStage = "challenge-request"
         requestMusicWebPageChallenge(::runBotGuardChallenge)
     }
 
     private fun runBotGuardChallenge(attestation: WebPageAttestationContext) {
+        initializationStage = "interpreter-request"
         requestInterpreter(parseAttestationInterpreterUrl(attestation.challenge)) { interpreterJavascript ->
+            initializationStage = "challenge-javascript"
             val challengeData = parseAttestationChallengeData(attestation.challenge, interpreterJavascript)
             val eventId = Json.encodeToString(attestation.eventId)
             webView.evaluateJavascript(
@@ -148,10 +155,12 @@ internal class BotGuardPoTokenMinter private constructor(
 
     @JavascriptInterface
     fun onRunBotguardResult(botguardResponse: String) {
+        initializationStage = "integrity-request"
         requestBotGuard(
             url = "https://www.youtube.com/api/jnn/v1/GenerateIT",
             data = "[\"$REQUEST_KEY\",${Json.encodeToString(botguardResponse)}]",
         ) { responseBody ->
+            initializationStage = "minter-javascript"
             val integrity = parseIntegrityTokenData(responseBody)
             expiresAtMs = System.currentTimeMillis() + (integrity.lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1000L
             webView.evaluateJavascript(
@@ -173,16 +182,28 @@ internal class BotGuardPoTokenMinter private constructor(
     }
 
     @JavascriptInterface
+    fun onJsInitializationProgress(stage: String) {
+        if (stage in setOf("empty", "invalid", "factory", "await", "result")) {
+            initializationStage = "minter-$stage"
+        }
+    }
+
+    @JavascriptInterface
     fun onMinterCreated() {
+        initializationStage = "ready"
         if (initializationCompleted.compareAndSet(false, true) && initialization.isActive) {
             initialization.resume(this)
         }
     }
 
     @JavascriptInterface
-    fun onJsInitializationError(
-        @Suppress("UNUSED_PARAMETER") error: String,
-    ) {
+    fun onJsInitializationError(error: String) {
+        initializationStage =
+            when {
+                error.contains("minter factory is unavailable") -> "minter-factory-unavailable"
+                error.contains("minter is unavailable") -> "minter-unavailable"
+                else -> "minter-evaluation"
+            }
         failInitialization(PoTokenException("BotGuard JavaScript initialization failed"))
     }
 
@@ -302,6 +323,7 @@ internal class BotGuardPoTokenMinter private constructor(
                             ?: throw PoTokenException("BotGuard web page request returned an empty response")
                     }
                 }
+            initializationStage = "challenge-parse"
             onSuccess(parseWebPageAttestationContext(webPage))
         }
     }
@@ -426,7 +448,11 @@ internal class BotGuardPoTokenMinter private constructor(
                 withContext(NonCancellable + Dispatchers.Main) { created?.close() }
                 throw error
             } catch (error: Exception) {
-                YtLogger.w(TAG, "BotGuard minter initialization failed type=${error::class.simpleName}")
+                YtLogger.w(
+                    TAG,
+                    "BotGuard minter initialization failed stage=${created?.initializationStage ?: "create"} " +
+                        "type=${error::class.simpleName}",
+                )
                 withContext(NonCancellable + Dispatchers.Main) { created?.close() }
                 throw error
             }

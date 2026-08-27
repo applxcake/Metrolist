@@ -8,26 +8,29 @@
       bgVmFunctions = null;
       if (!bgVm || !bgVm.a) throw new Error("BotGuard VM is unavailable");
 
-      bgVm.a(challengeData.program, function(asyncSnapshotFunction, shutdownFunction, passEventFunction, checkCameraFunction) {
+      var vmLoad = bgVm.a(challengeData.program, function(asyncSnapshotFunction, shutdownFunction, passEventFunction, checkCameraFunction) {
         bgVmFunctions = {
           asyncSnapshotFunction: asyncSnapshotFunction,
           shutdownFunction: shutdownFunction,
           passEventFunction: passEventFunction,
           checkCameraFunction: checkCameraFunction
         };
-      }, true, undefined, function() {}, [[], []]);
+      }, true, undefined, function() {}, [[], []], undefined, false,
+          [function() {}, function() {}, function() {}, function() {}, function() {}]);
 
-      return new Promise(function(resolve, reject) {
-        var attempts = 0;
-        var interval = setInterval(function() {
-          if (bgVmFunctions && bgVmFunctions.asyncSnapshotFunction) {
-            clearInterval(interval);
-            resolve(bgVmFunctions);
-          } else if (++attempts >= 10000) {
-            clearInterval(interval);
-            reject(new Error("Timed out waiting for BotGuard snapshot function"));
-          }
-        }, 1);
+      return Promise.resolve(vmLoad).then(function() {
+        return new Promise(function(resolve, reject) {
+          var attempts = 0;
+          var interval = setInterval(function() {
+            if (bgVmFunctions && bgVmFunctions.asyncSnapshotFunction) {
+              clearInterval(interval);
+              resolve(bgVmFunctions);
+            } else if (++attempts >= 10000) {
+              clearInterval(interval);
+              reject(new Error("Timed out waiting for BotGuard snapshot function"));
+            }
+          }, 1);
+        });
       });
     }
 
@@ -63,8 +66,15 @@
 
     async function createPoTokenMinter(webPoSignalOutput, integrityToken) {
       var getMinter = webPoSignalOutput[0];
-      if (typeof getMinter !== "function") throw new Error("BotGuard minter factory is unavailable");
-      poTokenMinter = await getMinter(integrityToken);
+      if (typeof getMinter !== "function") {
+        PoTokenBridge.onJsInitializationProgress(webPoSignalOutput.length === 0 ? "empty" : "invalid");
+        throw new Error("BotGuard minter factory is unavailable");
+      }
+      PoTokenBridge.onJsInitializationProgress("factory");
+      var minter = getMinter(integrityToken);
+      PoTokenBridge.onJsInitializationProgress("await");
+      poTokenMinter = await minter;
+      PoTokenBridge.onJsInitializationProgress("result");
       if (typeof poTokenMinter !== "function") throw new Error("BotGuard minter is unavailable");
     }
 
