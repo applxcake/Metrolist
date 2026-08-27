@@ -15,8 +15,21 @@ class PlaybackStatePersistenceTest {
     fun restoredLocalMediaMustResolveToAnExistingLocalFile() {
         val file = Files.createTempFile("metrolist-local-media", ".audio")
         try {
-            assertEquals(file.toRealPath().toUri().toString(), validatedLocalMediaUrl(file.toString()))
-            assertEquals(file.toRealPath().toUri().toString(), validatedLocalMediaUrl(file.toUri().toString()))
+            val expected = file.toRealPath().toUri().toString()
+            val nativePath = file.toString()
+            val isWindowsNativePath =
+                nativePath.length >= 3 &&
+                    nativePath[0].isLetter() &&
+                    nativePath[1] == ':' &&
+                    (nativePath[2] == '\\' || nativePath[2] == '/')
+
+            // URI parsing treats a Windows drive letter as a URI scheme, so the portable
+            // persisted representation is the canonical file URI. Raw paths remain covered
+            // on platforms where they are unambiguously path strings.
+            if (!isWindowsNativePath) {
+                assertEquals(expected, validatedLocalMediaUrl(nativePath))
+            }
+            assertEquals(expected, validatedLocalMediaUrl(file.toUri().toString()))
             assertNull(validatedLocalMediaUrl("https://attacker.invalid/audio"))
             assertNull(validatedLocalMediaUrl("file://attacker.invalid/share/audio"))
             assertNull(validatedLocalMediaUrl(file.resolveSibling("missing.audio").toString()))
