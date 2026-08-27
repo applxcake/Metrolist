@@ -3,10 +3,12 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.io.File
+import java.io.OutputStream
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
+import java.util.zip.ZipFile
 
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
@@ -510,6 +512,54 @@ tasks
     }.configureEach {
         dependsOn(":shared:verifyDesktopJarIntegrity")
     }
+
+val verifyReleaseDistributableJars =
+    tasks.register("verifyReleaseDistributableJars") {
+        group = "verification"
+        description = "Reads every packaged JAR entry and verifies all compiled application classes are present."
+        dependsOn("createReleaseDistributable")
+        val appDirectory = layout.buildDirectory.dir("compose/binaries/main-release/app")
+        val desktopClasses = layout.buildDirectory.dir("classes/kotlin/jvm/main")
+        val sharedClasses = project(":shared").layout.buildDirectory.dir("classes/kotlin/desktop/main")
+        inputs.dir(appDirectory)
+        inputs.dir(desktopClasses)
+        inputs.dir(sharedClasses)
+
+        doLast {
+            val root = appDirectory.get().asFile
+            val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
+            if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
+
+            val packagedEntries = mutableSetOf<String>()
+            jars.forEach { jar ->
+                ZipFile(jar).use { archive ->
+                    val entries = archive.entries().asSequence().toList()
+                    entries.forEach { packagedEntries += it.name }
+                    entries.filterNot { it.isDirectory }.forEach { entry ->
+                        archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
+                    }
+                }
+            }
+            val compiledClasses =
+                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
+                    .flatMap { classesDirectory ->
+                        classesDirectory
+                            .walkTopDown()
+                            .filter { it.isFile && it.extension == "class" }
+                            .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
+                            .toList()
+                    }.toSet()
+            if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
+            val missingClasses = compiledClasses - packagedEntries
+            if (missingClasses.isNotEmpty()) {
+                throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
+            }
+        }
+    }
+
+tasks
+    .matching { it.name in setOf("assembleWindowsRelease", "packageReleaseDmg", "packageReleaseAppImage") }
+    .configureEach { dependsOn(verifyReleaseDistributableJars) }
 
 // Helper task: create a reproducible AppImage locally using appimagetool
 tasks.register("createAppImageLocal") {

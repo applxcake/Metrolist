@@ -4,6 +4,7 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
+import java.io.OutputStream
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -211,7 +212,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_API_KEY").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse("c622b39f337c5fc30de6f7220898701b")
+                .orElse(providers.provider { "" })
                 .get()
                 .trim()
         val lastFmSecret =
@@ -541,41 +542,39 @@ tasks.withType<Test>().configureEach {
 }
 
 val desktopJar = tasks.named<Jar>("desktopJar")
+val desktopClasses = layout.buildDirectory.dir("classes/kotlin/desktop/main")
 
 tasks.register("verifyDesktopJarIntegrity") {
     group = "verification"
-    description = "Verifies classes required by the desktop runtime are present in the shared JAR."
+    description = "Verifies every compiled shared class and JAR entry used by the desktop runtime."
     dependsOn(desktopJar)
     inputs.file(desktopJar.flatMap { it.archiveFile })
+    inputs.dir(desktopClasses)
 
     doLast {
-        val jarFile = inputs.files.singleFile
-        val requiredClasses =
-            listOf(
-                "com/metrolist/shared/youtube/extraction/models/ContentHintsKt.class",
-                "com/metrolist/shared/playback/MusicPlayer.class",
-                "com/metrolist/shared/playback/ffmpeg/SabrInputStream.class",
-            )
+        val jarFile = inputs.files.files.single { it.isFile && it.extension == "jar" }
+        val classesDirectory = jarFile.parentFile.parentFile.resolve("classes/kotlin/desktop/main")
+        val compiledClasses =
+            classesDirectory
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "class" }
+                .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
+                .toSet()
+        if (compiledClasses.isEmpty()) {
+            throw GradleException("Shared desktop compilation produced no classes at ${classesDirectory.absolutePath}")
+        }
+
         ZipFile(jarFile).use { archive ->
-            val entryNames =
-                archive
-                    .entries()
-                    .asSequence()
-                    .map { it.name }
-                    .toSet()
-            val missingClasses =
-                requiredClasses.filter { it !in entryNames } +
-                    listOf(
-                        "com/metrolist/shared/playback/MusicPlayer\$*.class",
-                        "com/metrolist/shared/playback/ffmpeg/SabrInputStream\$*.class",
-                    ).filter { pattern ->
-                        val prefix = pattern.removeSuffix("*.class")
-                        entryNames.none { it.startsWith(prefix) && it.endsWith(".class") }
-                    }
+            val entries = archive.entries().asSequence().toList()
+            val entryNames = entries.mapTo(mutableSetOf()) { it.name }
+            val missingClasses = compiledClasses - entryNames
             if (missingClasses.isNotEmpty()) {
                 throw GradleException(
-                    "Shared desktop JAR is incomplete (${jarFile.absolutePath}); missing: ${missingClasses.joinToString()}",
+                    "Shared desktop JAR is incomplete (${jarFile.absolutePath}); missing ${missingClasses.size} compiled classes",
                 )
+            }
+            entries.filterNot { it.isDirectory }.forEach { entry ->
+                archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
             }
         }
     }

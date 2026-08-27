@@ -34,6 +34,20 @@ class PlaybackEventLogTest {
     }
 
     @Test
+    fun boundedExportKeepsNewestEventsWithinClipboardLimit() {
+        repeat(20) { index ->
+            PlaybackEventLog.info(PlaybackEventKind.PLAYER, "event-$index ${"x".repeat(100)}")
+        }
+
+        val exported = PlaybackEventLog.exportText(maxEvents = 20, maxChars = 3_000)
+
+        assertTrue(exported.length <= 3_000)
+        assertContains(exported, "older events omitted")
+        assertContains(exported, "event-19")
+        assertFalse(exported.contains("event-0 "))
+    }
+
+    @Test
     fun assignsUniqueIdsToIdenticalEvents() {
         PlaybackEventLog.clear()
 

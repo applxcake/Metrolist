@@ -77,3 +77,5 @@ private fun <T : Comparable<T>> compareNullable(
     }
 
 fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
+
+fun SongItem.playlistLazyItemKey(index: Int): String = "${playlistSetVideoId ?: id}@$index"

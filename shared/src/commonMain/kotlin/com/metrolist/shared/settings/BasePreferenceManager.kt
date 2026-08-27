@@ -114,6 +114,7 @@ abstract class BasePreferenceManager(
             property: KProperty<*>,
             value: T,
         ) {
+            if (this.value == value) return
             this.value = value
             setter(key, value)
         }

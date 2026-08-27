@@ -60,6 +60,7 @@ class AudioPlayer(
 
     private var currentVolume = 1.0f
     private val playbackFailed = AtomicBoolean(false)
+    private val closeStarted = AtomicBoolean(false)
 
     var videoFrameListener: ((Frame) -> Unit)? = null
     var videoEnabled = false
@@ -116,6 +117,7 @@ class AudioPlayer(
         createDecoder: () -> AudioDecoder,
     ): Boolean {
         close()
+        closeStarted.set(false)
         frameQueue = LinkedBlockingQueue(15)
         playbackFailed.set(false)
         lastPrepareFailure = null
@@ -474,10 +476,29 @@ class AudioPlayer(
         get() = decodeThread?.isAlive == true || renderThread?.isAlive == true
 
     fun close() {
+        if (!beginClose()) return
+        finishClose()
+    }
+
+    fun closeAsync() {
+        if (!beginClose()) return
+        Thread(::finishClose).apply {
+            name = "AudioClose-Thread"
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun beginClose(): Boolean {
+        if (!closeStarted.compareAndSet(false, true)) return false
         acceptingSeeks = false
         isRunning = false
         isPaused = false
         playbackWasRequested = false
+        return true
+    }
+
+    private fun finishClose() {
         val pendingInput =
             synchronized(preparationLock) {
                 preparationGeneration++

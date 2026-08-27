@@ -56,6 +56,14 @@ class DownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTimeout(
+        startId: Int,
+        fgsType: Int,
+    ) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         serviceScope.cancel()
         super.onDestroy()
@@ -68,7 +76,7 @@ class DownloadService : Service() {
                 while (isActive && manager.processNext()) {
                     // SongDownloadManager updates the existing foreground notification.
                 }
-                if (!manager.hasUnfinishedDownloads()) {
+                if (!manager.hasRunnableDownloads()) {
                     ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }

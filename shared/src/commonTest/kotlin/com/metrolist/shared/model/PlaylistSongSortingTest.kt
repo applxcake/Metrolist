@@ -32,6 +32,14 @@ class PlaylistSongSortingTest {
         assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.YEAR, SortDirection.DESCENDING).map { it.id })
     }
 
+    @Test
+    fun lazyItemKeysDisambiguateDuplicatePlaylistOccurrences() {
+        val duplicate = songs.first().copy(playlistSetVideoId = "set-video-id")
+
+        assertEquals("set-video-id@0", duplicate.playlistLazyItemKey(0))
+        assertEquals("set-video-id@1", duplicate.playlistLazyItemKey(1))
+    }
+
     private fun song(
         id: String,
         title: String,

@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.playlistOccurrenceKey
+import com.metrolist.shared.model.playlistLazyItemKey
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -383,4 +383,4 @@ private fun LazyItemScope.PlaylistSongItem(
 private fun playlistSongKey(
     song: SongItem,
     index: Int,
-): String = "playlist_song:${song.playlistOccurrenceKey(index)}"
+): String = "playlist_song:${song.playlistLazyItemKey(index)}"

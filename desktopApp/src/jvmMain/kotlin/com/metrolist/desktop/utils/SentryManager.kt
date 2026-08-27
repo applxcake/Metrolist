@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -8,6 +8,8 @@ package com.metrolist.desktop.utils
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.settings.Settings
 import io.sentry.Sentry
+import io.sentry.SentryEvent
+import io.sentry.SentryOptions
 
 object SentryManager {
     @Synchronized
@@ -34,16 +36,21 @@ object SentryManager {
         Sentry.init { options ->
             options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
             options.sampleRate = 1.0
-            options.tracesSampleRate = 1.0
+            options.tracesSampleRate = 0.0
             options.isDebug = System.getenv("SENTRY_DEBUG").toBoolean()
             options.release = "com.metrolist.desktop@${BuildConfig.APP_VERSION}"
             options.environment = System.getenv("SENTRY_ENVIRONMENT") ?: "production"
             options.isSendDefaultPii = false
+            options.isAttachServerName = false
             options.isEnableUncaughtExceptionHandler = true
             options.addInAppInclude("com.metrolist")
+            options.beforeBreadcrumb =
+                SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
+                    breadcrumb.takeIf { it.category == "playback" }
+                }
             options.beforeSend =
-                io.sentry.SentryOptions.BeforeSendCallback { event, _ ->
-                    event.takeUnless { it.getTag("playback.recovered") == "true" }
+                SentryOptions.BeforeSendCallback { event, _ ->
+                    event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
                 }
         }
     }
@@ -56,4 +63,26 @@ object SentryManager {
                 ?.location ?: return false
         return source.protocol == "file" && source.path.endsWith(".jar", ignoreCase = true)
     }
+}
+
+internal fun sanitizeSentryEvent(event: SentryEvent): SentryEvent {
+    event.serverName = null
+    event.request = null
+    event.message = null
+    event.throwable = null
+    event.exceptions?.forEach { exception ->
+        exception.value = null
+        exception.stacktrace?.frames?.forEach { it.vars = null }
+    }
+    event.threads?.forEach { thread ->
+        if (thread.name.orEmpty().contains("://")) thread.name = "network-worker"
+        thread.stacktrace?.frames?.forEach { it.vars = null }
+    }
+    event.breadcrumbs =
+        event.breadcrumbs?.filter { it.category == "playback" }?.onEach { breadcrumb ->
+            breadcrumb.message = null
+            breadcrumb.data.keys.removeAll { !it.startsWith("playback.") }
+        }
+    event.extras = event.extras?.filterKeys { it.startsWith("playback.") }
+    return event
 }

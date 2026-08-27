@@ -206,14 +206,17 @@ private fun PlaybackEventRow(event: PlaybackEvent) {
 private fun copyPlaybackLog(context: Context) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(
-        ClipData.newPlainText(context.getString(R.string.devtools_playback_log_title), PlaybackEventLog.exportText()),
+        ClipData.newPlainText(
+            context.getString(R.string.devtools_playback_log_title),
+            PlaybackEventLog.exportText(maxEvents = MAX_CLIPBOARD_EVENTS, maxChars = MAX_CLIPBOARD_CHARS),
+        ),
     )
     Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
 }
 
 private fun exportPlaybackLog(context: Context) {
     try {
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val dir = File(context.cacheDir, "playback_logs").apply { mkdirs() }
         val file = File(dir, "metrolist-playback-$timestamp.txt")
         file.writeText(PlaybackEventLog.exportText())
@@ -232,3 +235,6 @@ private fun exportPlaybackLog(context: Context) {
         Toast.makeText(context, context.getString(R.string.devtools_playback_log_export_failed), Toast.LENGTH_SHORT).show()
     }
 }
+
+private const val MAX_CLIPBOARD_EVENTS = 300
+private const val MAX_CLIPBOARD_CHARS = 300_000

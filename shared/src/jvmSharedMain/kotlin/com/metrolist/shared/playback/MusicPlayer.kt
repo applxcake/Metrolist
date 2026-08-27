@@ -523,7 +523,7 @@ actual class MusicPlayer actual constructor() {
             stoppedPlayer = audioPlayer
             _currentPlaybackResource.value = null
         }
-        stoppedPlayer.close()
+        stoppedPlayer.closeAsync()
         _currentSong.value = replacementSong
         _loadError.value = null
         _loadFailure.value = null
@@ -680,7 +680,7 @@ actual class MusicPlayer actual constructor() {
                 releasedPlayer = audioPlayer
                 stopped
             }
-        releasedPlayer?.close()
+        releasedPlayer?.closeAsync()
         playback?.let { (instanceId, positionMs) -> playbackReporter.onPlaybackStopped(instanceId, positionMs) }
         runBlocking {
             withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
@@ -827,7 +827,7 @@ actual class MusicPlayer actual constructor() {
             nextPlaybackInstanceId = 0L
             reportedNextPlayerFailure = false
         }
-        previousPlayer?.close()
+        previousPlayer?.closeAsync()
         isCrossfading = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
@@ -866,7 +866,7 @@ actual class MusicPlayer actual constructor() {
                 reportedNextPlayerFailure = false
                 player
             }
-        cancelledPlayer?.close()
+        cancelledPlayer?.closeAsync()
     }
 
     fun setCurrentSong(
@@ -1130,7 +1130,7 @@ actual class MusicPlayer actual constructor() {
                 audioPlayer to currentPlaybackInstanceId
             }
         if (replacement == null) return null
-        previousPlayer?.close()
+        previousPlayer?.closeAsync()
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }

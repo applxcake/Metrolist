@@ -88,6 +88,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.playlistLazyItemKey
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
@@ -884,6 +885,6 @@ private fun localizePlaylistFailure(
 private fun playlistSongItemKey(
     song: SongItem,
     index: Int,
-): String = "playlist_song:${song.playlistSetVideoId ?: song.playlistOccurrenceKey(index)}"
+): String = "playlist_song:${song.playlistLazyItemKey(index)}"
 
 private const val PLAYLIST_ARTWORK_PREFETCH_COUNT = 10

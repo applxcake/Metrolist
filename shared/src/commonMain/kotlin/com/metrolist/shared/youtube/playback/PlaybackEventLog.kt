@@ -9,7 +9,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 object PlaybackEventLog {
-    const val MAX_EVENTS = 4_000
+    const val MAX_EVENTS = 500
 
     private val _events = MutableStateFlow<List<PlaybackEvent>>(emptyList())
     val events: StateFlow<List<PlaybackEvent>> = _events.asStateFlow()
@@ -166,21 +166,41 @@ object PlaybackEventLog {
         _events.value = emptyList()
     }
 
-    fun exportText(): String {
-        val snapshot = _events.value
-        return buildString {
-            appendLine("Metrolist playback event log")
-            appendLine("Exported: ${Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds())}")
-            appendLine("Events: ${snapshot.size}")
-            appendLine("Environment:")
-            formatPlaybackLogDetails(playbackEnvironmentSnapshot()).lineSequence().forEach { line ->
-                appendLine(line)
+    fun exportText(
+        maxEvents: Int = MAX_EVENTS,
+        maxChars: Int = Int.MAX_VALUE,
+    ): String {
+        val allEvents = _events.value
+        val snapshot = allEvents.takeLast(maxEvents.coerceAtLeast(0))
+        val header =
+            buildString {
+                appendLine("Metrolist playback event log")
+                appendLine("Exported: ${Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds())}")
+                appendLine("Events: ${snapshot.size} of ${allEvents.size}")
+                appendLine("Environment:")
+                formatPlaybackLogDetails(playbackEnvironmentSnapshot()).lineSequence().forEach { line ->
+                    appendLine(line)
+                }
+                appendLine("---")
             }
-            appendLine("---")
-            snapshot.forEach { event ->
-                appendLine(event.toLogLine())
-            }
+        if (header.length >= maxChars) return header.take(maxChars.coerceAtLeast(0))
+
+        val availableChars = maxChars - header.length
+        val lines = ArrayDeque<String>()
+        var bodyLength = 0
+        for (event in snapshot.asReversed()) {
+            val line = "${event.toLogLine()}\n"
+            if (line.length > availableChars - bodyLength) break
+            lines.addFirst(line)
+            bodyLength += line.length
         }
+        if (lines.size == snapshot.size) return header + lines.joinToString("")
+
+        val marker = "--- older events omitted ---\n"
+        while (lines.isNotEmpty() && bodyLength + marker.length > availableChars) {
+            bodyLength -= lines.removeFirst().length
+        }
+        return (header + marker + lines.joinToString("")).take(maxChars.coerceAtLeast(0))
     }
 
     private fun mergeMessage(

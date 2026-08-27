@@ -48,7 +48,7 @@ class AudioPlayerTest {
     }
 
     @Test
-    fun closeCancelsInputThatIsStillPreparing() {
+    fun asynchronousCloseCancelsInputThatIsStillPreparing() {
         val input = BlockingInputStream()
         val player = AudioPlayer()
         var prepared = true
@@ -58,7 +58,7 @@ class AudioPlayerTest {
             }
 
         assertTrue(input.readStarted.await(30, TimeUnit.SECONDS), "FFmpeg did not begin reading the test input")
-        player.close()
+        player.closeAsync()
         preparation.join(5_000)
 
         assertFalse(preparation.isAlive, "Audio preparation remained blocked after close")

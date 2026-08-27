@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -8,6 +8,8 @@ package com.metrolist.android.utils
 import android.app.Application
 import com.metrolist.shared.settings.Settings
 import io.sentry.Sentry
+import io.sentry.SentryEvent
+import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
 
 object SentryManager {
@@ -35,20 +37,47 @@ object SentryManager {
         SentryAndroid.init(application) { options ->
             options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
             options.sampleRate = 1.0
-            options.tracesSampleRate = 1.0
+            options.tracesSampleRate = 0.0
             options.isDebug = false
             options.environment = "production"
             options.isSendDefaultPii = false
+            options.isAttachServerName = false
             options.isEnableUncaughtExceptionHandler = true
             options.isAnrEnabled = true
             options.isAttachAnrThreadDump = false
             options.isTombstoneEnabled = false
             options.isAttachRawTombstone = false
             options.addInAppInclude("com.metrolist")
+            options.beforeBreadcrumb =
+                SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
+                    breadcrumb.takeIf { it.category == "playback" }
+                }
             options.beforeSend =
-                io.sentry.SentryOptions.BeforeSendCallback { event, _ ->
-                    event.takeUnless { it.getTag("playback.recovered") == "true" }
+                SentryOptions.BeforeSendCallback { event, _ ->
+                    event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
                 }
         }
     }
+}
+
+internal fun sanitizeSentryEvent(event: SentryEvent): SentryEvent {
+    event.serverName = null
+    event.request = null
+    event.message = null
+    event.throwable = null
+    event.exceptions?.forEach { exception ->
+        exception.value = null
+        exception.stacktrace?.frames?.forEach { it.vars = null }
+    }
+    event.threads?.forEach { thread ->
+        if (thread.name.orEmpty().contains("://")) thread.name = "network-worker"
+        thread.stacktrace?.frames?.forEach { it.vars = null }
+    }
+    event.breadcrumbs =
+        event.breadcrumbs?.filter { it.category == "playback" }?.onEach { breadcrumb ->
+            breadcrumb.message = null
+            breadcrumb.data.keys.removeAll { !it.startsWith("playback.") }
+        }
+    event.extras = event.extras?.filterKeys { it.startsWith("playback.") }
+    return event
 }

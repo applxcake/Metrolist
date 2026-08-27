@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -58,6 +58,7 @@ class SongDownloadManager(
         }
         activeDownloads.values.forEach { it.control.pause() }
         showAggregateNotification(force = true)
+        DownloadService.stop(context)
     }
 
     fun resumeAll() {
@@ -131,23 +132,7 @@ class SongDownloadManager(
         }
     }
 
-    internal fun hasRunnableDownloads(): Boolean =
-        synchronized(queueLock) {
-            readQueue().any {
-                it.state == DownloadQueueState.QUEUED ||
-                    it.state == DownloadQueueState.RUNNING ||
-                    it.state == DownloadQueueState.PAUSED
-            }
-        }
-
-    internal fun hasUnfinishedDownloads(): Boolean =
-        synchronized(queueLock) {
-            readQueue().any {
-                it.state == DownloadQueueState.QUEUED ||
-                    it.state == DownloadQueueState.RUNNING ||
-                    it.state == DownloadQueueState.PAUSED
-            }
-        }
+    internal fun hasRunnableDownloads(): Boolean = synchronized(queueLock) { readQueue().any { it.state.isRunnable } }
 
     internal fun queuedRequests(): List<DownloadRequest> = synchronized(queueLock) { readQueue() }
 
@@ -437,3 +422,6 @@ internal enum class DownloadQueueState {
     FAILED,
     COMPLETED,
 }
+
+internal val DownloadQueueState.isRunnable: Boolean
+    get() = this == DownloadQueueState.QUEUED || this == DownloadQueueState.RUNNING
