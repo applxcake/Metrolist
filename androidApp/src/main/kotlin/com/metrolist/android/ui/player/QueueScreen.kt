@@ -14,7 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,12 +32,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -331,24 +332,49 @@ fun QueueScreen(
                                     key = track.uniqueKey,
                                 ) {
                                     val dragModifier =
-                                        Modifier.longPressDraggableHandle(
-                                            onDragStarted = {
-                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                            },
-                                        )
+                                        if (hasSelection) {
+                                            Modifier.longPressDraggableHandle(
+                                                onDragStarted = {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                },
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     TrackItem(
                                         track = track,
                                         trackIndex = queueIndex,
                                         isSelected = isSelected,
-                                        isReorderable = true,
+                                        isReorderable = hasSelection,
                                         onEvent = onEvent,
                                         onClick = {
-                                            if (isSelected) {
-                                                onEvent(QueueEvent.DeselectTrack(queueIndex))
+                                            if (hasSelection) {
+                                                onEvent(
+                                                    if (isSelected) {
+                                                        QueueEvent.DeselectTrack(queueIndex)
+                                                    } else {
+                                                        QueueEvent.SelectTrack(queueIndex)
+                                                    },
+                                                )
                                             } else {
-                                                onEvent(QueueEvent.SelectTrack(queueIndex))
+                                                onEvent(
+                                                    if (track.isActive) {
+                                                        QueueEvent.TogglePlayPause
+                                                    } else {
+                                                        QueueEvent.PlayTrack(queueIndex)
+                                                    },
+                                                )
                                             }
                                         },
+                                        onLongClick =
+                                            if (hasSelection) {
+                                                null
+                                            } else {
+                                                {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                    onEvent(QueueEvent.SelectTrack(queueIndex))
+                                                }
+                                            },
                                         dragHandleModifier = dragModifier,
                                     )
                                 }
@@ -470,23 +496,10 @@ fun QueueScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QueueSheetDragHandle(modifier: Modifier = Modifier) {
-    val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box(
-        modifier = modifier.fillMaxWidth().height(statusBarTopPadding + 8.dp),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .padding(top = statusBarTopPadding + 2.dp)
-                    .width(32.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(MaterialTheme.colorScheme.outline),
-        )
-    }
+    BottomSheetDefaults.DragHandle(modifier = modifier)
 }
 
 @Composable
@@ -670,7 +683,7 @@ private fun PlaylistHeader(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TrackItem(
     track: QueueTrack,
@@ -679,6 +692,7 @@ private fun TrackItem(
     isReorderable: Boolean,
     onEvent: (QueueEvent) -> Unit,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
 ) {
@@ -718,10 +732,11 @@ private fun TrackItem(
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = TransformOrigin.Center
-                }.clickable(
+                }.combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
+                    onLongClick = onLongClick,
                 ).semantics {
                     contentDescription = trackActionDescription
                     selected = isSelected
