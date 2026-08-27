@@ -6,10 +6,12 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,25 +25,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +63,6 @@ import com.metrolist.shared.generated.resources.credits_windows_development
 import com.metrolist.shared.generated.resources.discord_rpc_title
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.sponsor_developer
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
@@ -131,6 +126,7 @@ data class AboutContributor(
     val avatarShape: AboutAvatarShape,
     val favoriteSongVideoId: String? = null,
     val customAvatarUrl: String? = null,
+    val contributionCount: Int = 0,
 ) {
     val id: String = githubHandle ?: name
     val avatarUrl: String =
@@ -147,9 +143,10 @@ object AboutContributors {
                 name = "Mo Agamy",
                 role = AboutContributorRole.CREATOR,
                 githubHandle = "mostafaalagamy",
-                sponsorUrl = "https://github.com/sponsors/mostafaalagamy",
+                sponsorUrl = "https://buymeacoffee.com/mostafaalagamy",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
                 favoriteSongVideoId = "Mh2JWGWvy_Y",
+                contributionCount = 1070,
             ),
             AboutContributor(
                 name = "Nyx",
@@ -159,6 +156,7 @@ object AboutContributors {
                 sponsorUrl = "https://github.com/sponsors/nyxiereal",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
                 favoriteSongVideoId = "zselaN6zPXw",
+                contributionCount = 465,
             ),
             AboutContributor(
                 name = "Lamp",
@@ -168,6 +166,7 @@ object AboutContributors {
                 sponsorUrl = "https://github.com/sponsors/l6t9",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
                 favoriteSongVideoId = "sXFdPQdk8Xw",
+                contributionCount = 282,
             ),
             AboutContributor(
                 name = "Adriel O'Connel",
@@ -176,12 +175,15 @@ object AboutContributors {
                 sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
                 favoriteSongVideoId = "m2zUrruKjDQ",
+                contributionCount = 155,
             ),
             AboutContributor(
-                name = "Omar",
-                role = AboutContributorRole.ANDROID_DEVELOPMENT,
-                githubHandle = "omaawr",
-                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                name = "Ibra Al Tabian",
+                role = AboutContributorRole.LYRICS_UI_SERVICES,
+                githubHandle = "ibratabian17",
+                sponsorUrl = "https://ko-fi.com/ibratabian17",
+                avatarShape = AboutAvatarShape.SUNNY,
+                contributionCount = 193,
             ),
             AboutContributor(
                 name = "Alessio Attilio",
@@ -190,6 +192,14 @@ object AboutContributors {
                 websiteUrl = "https://web.kairosci.dev",
                 sponsorUrl = "https://github.com/sponsors/kairosci",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 143,
+            ),
+            AboutContributor(
+                name = "Omar",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "omaawr",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 127,
             ),
             AboutContributor(
                 name = "İsmail",
@@ -197,6 +207,21 @@ object AboutContributors {
                 githubHandle = "isotjs",
                 avatarShape = AboutAvatarShape.GEM,
                 favoriteSongVideoId = "z55_aDeDykk",
+                contributionCount = 122,
+            ),
+            AboutContributor(
+                name = "Mickael81",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "Mickael81",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 88,
+            ),
+            AboutContributor(
+                name = "lucasmz-dev",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "lucasmz-dev",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 78,
             ),
             AboutContributor(
                 name = "applxcake",
@@ -204,13 +229,21 @@ object AboutContributors {
                 githubHandle = "applxcake",
                 sponsorUrl = "https://github.com/sponsors/applxcake",
                 avatarShape = AboutAvatarShape.PUFFY_DIAMOND,
+                contributionCount = 53,
             ),
             AboutContributor(
-                name = "Tryfle",
-                role = AboutContributorRole.MACOS_DEVELOPMENT,
-                githubHandle = "Tryflle",
-                avatarShape = AboutAvatarShape.BURST,
-                favoriteSongVideoId = "iJJMxfznf6o",
+                name = "Valer100",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "Valer100",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 58,
+            ),
+            AboutContributor(
+                name = "airon90",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "airon90",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 57,
             ),
             AboutContributor(
                 name = "AlexxBytes",
@@ -219,13 +252,15 @@ object AboutContributors {
                 sponsorUrl = "https://github.com/sponsors/alexxbytes",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
                 favoriteSongVideoId = "kmioyMNkgx4",
+                contributionCount = 15,
             ),
             AboutContributor(
-                name = "Ibra Al Tabian",
-                role = AboutContributorRole.LYRICS_UI_SERVICES,
-                githubHandle = "ibratabian17",
-                sponsorUrl = "https://ko-fi.com/ibratabian17",
-                avatarShape = AboutAvatarShape.SUNNY,
+                name = "Tryfle",
+                role = AboutContributorRole.MACOS_DEVELOPMENT,
+                githubHandle = "Tryflle",
+                avatarShape = AboutAvatarShape.BURST,
+                favoriteSongVideoId = "iJJMxfznf6o",
+                contributionCount = 10,
             ),
             AboutContributor(
                 name = "Show",
@@ -233,6 +268,7 @@ object AboutContributors {
                 githubHandle = "showtc",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
                 favoriteSongVideoId = "3m6NBnqLc-g",
+                contributionCount = 2,
             ),
             AboutContributor(
                 name = "YouGames",
@@ -240,6 +276,14 @@ object AboutContributors {
                 customAvatarUrl =
                     "https://cdn.discordapp.com/avatars/763209493072052238/9c91cdbb0d0c26ca2d93bfc7366e9cd5.webp?size=1024",
                 avatarShape = AboutAvatarShape.BURST,
+                contributionCount = 1,
+            ),
+            AboutContributor(
+                name = "Max",
+                role = AboutContributorRole.ANDROID_DEVELOPMENT,
+                githubHandle = "maximillions-dev",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+                contributionCount = 4,
             ),
         )
 }
@@ -343,25 +387,41 @@ fun AboutContent(
             )
         }
 
-        AppHeaderCard(
-            appName = appName,
-            version = version,
-            platformLabel = platformLabel,
-            debugLabel = debugLabel,
-            logo = logo,
-            colorScheme = colorScheme,
-            onLogoClick = onLogoClick,
+        Text(
+            text = appName,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Black,
+            color = colorScheme.onSurface,
+            letterSpacing = (-0.5).sp,
         )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
+            InfoBadge(
+                platformLabel,
+                colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                colorScheme.onSecondaryContainer,
+            )
+            if (debugLabel != null) {
+                InfoBadge(
+                    debugLabel,
+                    colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                    colorScheme.onTertiaryContainer,
+                )
+            }
+        }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
-        ContributorsSection(
+        ContributorWordCloud(
             contributors = AboutContributors.all,
             text = text,
             colorScheme = colorScheme,
+            logo = logo,
             onOpenUrl = onOpenUrl,
             avatarError = avatarError,
             onContributorAvatarClick = onContributorAvatarClick,
+            onLogoClick = onLogoClick,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -371,64 +431,6 @@ fun AboutContent(
             colorScheme = colorScheme,
             onOpenLink = onOpenCommunityLink,
         )
-    }
-}
-
-@Composable
-private fun AppHeaderCard(
-    appName: String,
-    version: String,
-    platformLabel: String,
-    debugLabel: String?,
-    logo: Painter,
-    colorScheme: ColorScheme,
-    onLogoClick: (() -> Unit)?,
-) {
-    ElevatedCard(
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainerHigh),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-        ) {
-            Image(
-                painter = logo,
-                contentDescription = appName,
-                colorFilter = ColorFilter.tint(color = colorScheme.primary, blendMode = BlendMode.SrcIn),
-                modifier =
-                    Modifier
-                        .size(64.dp)
-                        .then(if (onLogoClick != null) Modifier.clickable(onClick = onLogoClick) else Modifier),
-            )
-            Spacer(Modifier.width(20.dp))
-            Column {
-                Text(
-                    text = appName,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = colorScheme.onSurface,
-                    letterSpacing = (-0.5).sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
-                    InfoBadge(
-                        platformLabel,
-                        colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        colorScheme.onSecondaryContainer,
-                    )
-                    if (debugLabel != null) {
-                        InfoBadge(
-                            debugLabel,
-                            colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                            colorScheme.onTertiaryContainer,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -449,105 +451,144 @@ private fun InfoBadge(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ContributorAvatar(
-    contributor: AboutContributor,
-    sizeDp: Int,
-    modifier: Modifier = Modifier,
-    error: Painter? = null,
-    onClick: (() -> Unit)? = null,
+private fun ContributorWordCloud(
+    contributors: List<AboutContributor>,
+    text: AboutScreenText,
+    colorScheme: ColorScheme,
+    logo: Painter,
+    onOpenUrl: (String) -> Unit,
+    avatarError: Painter?,
+    onContributorAvatarClick: ((AboutContributor) -> Unit)?,
+    onLogoClick: (() -> Unit)?,
 ) {
-    val shape: Shape =
-        when (contributor.avatarShape) {
-            AboutAvatarShape.COOKIE_4_SIDED -> MaterialShapes.Cookie4Sided.toShape()
-            AboutAvatarShape.COOKIE_6_SIDED -> MaterialShapes.Cookie6Sided.toShape()
-            AboutAvatarShape.COOKIE_9_SIDED -> MaterialShapes.Cookie9Sided.toShape()
-            AboutAvatarShape.BURST -> MaterialShapes.Burst.toShape()
-            AboutAvatarShape.PUFFY_DIAMOND -> MaterialShapes.PuffyDiamond.toShape()
-            AboutAvatarShape.SUNNY -> MaterialShapes.Sunny.toShape()
-            AboutAvatarShape.GEM -> MaterialShapes.Gem.toShape()
-        }
-    Surface(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        modifier = modifier.size(sizeDp.dp),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 4.dp,
+    val sortedContributors = contributors.sortedByDescending { it.contributionCount }
+    val maxCount = sortedContributors.firstOrNull()?.contributionCount ?: 1
+    val minCount = sortedContributors.lastOrNull()?.contributionCount ?: 1
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AsyncImage(
-            url = contributor.avatarUrl,
-            contentDescription = contributor.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-            shape = shape,
-            error = error,
-        )
+        FlowRow(
+            modifier = Modifier.padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            sortedContributors.take(5).forEach { contributor ->
+                CloudName(
+                    contributor = contributor,
+                    maxCount = maxCount,
+                    minCount = minCount,
+                    colorScheme = colorScheme,
+                    onClick = { (contributor.sponsorUrl ?: contributor.githubUrl)?.let(onOpenUrl) },
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                sortedContributors.drop(5).take(4).forEach { contributor ->
+                    CloudName(
+                        contributor = contributor,
+                        maxCount = maxCount,
+                        minCount = minCount,
+                        colorScheme = colorScheme,
+                        onClick = { (contributor.sponsorUrl ?: contributor.githubUrl)?.let(onOpenUrl) },
+                    )
+                }
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .size(152.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHigh)
+                        .then(
+                            if (onLogoClick != null) Modifier.clickable(onClick = onLogoClick) else Modifier,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = logo,
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = 1.25f
+                                scaleY = 1.25f
+                            },
+                )
+            }
+
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                sortedContributors.drop(9).take(4).forEach { contributor ->
+                    CloudName(
+                        contributor = contributor,
+                        maxCount = maxCount,
+                        minCount = minCount,
+                        colorScheme = colorScheme,
+                        onClick = { (contributor.sponsorUrl ?: contributor.githubUrl)?.let(onOpenUrl) },
+                    )
+                }
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier.padding(top = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            sortedContributors.drop(13).forEach { contributor ->
+                CloudName(
+                    contributor = contributor,
+                    maxCount = maxCount,
+                    minCount = minCount,
+                    colorScheme = colorScheme,
+                    onClick = { (contributor.sponsorUrl ?: contributor.githubUrl)?.let(onOpenUrl) },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun ContributorsSection(
-    contributors: List<AboutContributor>,
-    text: AboutScreenText,
+private fun CloudName(
+    contributor: AboutContributor,
+    maxCount: Int,
+    minCount: Int,
     colorScheme: ColorScheme,
-    onOpenUrl: (String) -> Unit,
-    avatarError: Painter?,
-    onContributorAvatarClick: ((AboutContributor) -> Unit)?,
+    onClick: () -> Unit,
 ) {
-    AboutSection(
-        title = text.contributors,
-        itemCount = contributors.size,
-        colorScheme = colorScheme,
-        onClickLabel = { index ->
-            if (contributors[index].githubUrl != null) text.openGithubProfile else ""
-        },
-        itemContent = { index ->
-            val contributor = contributors[index]
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ContributorAvatar(
-                    contributor = contributor,
-                    sizeDp = 48,
-                    error = avatarError,
-                    onClick = onContributorAvatarClick?.let { callback -> { callback(contributor) } },
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(text = contributor.name, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                    Text(
-                        text = text.roleLabel(contributor.role),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (contributor.sponsorUrl != null) {
-                    IconButton(
-                        onClick = { onOpenUrl(contributor.sponsorUrl) },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    MetrolistIcons.Filled.Favorite,
-                                    contentDescription = text.sponsorDeveloper,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        onClick = { index -> contributors[index].githubUrl?.let(onOpenUrl) },
+    val range = maxCount - minCount
+    val normalized = if (range > 0) (contributor.contributionCount - minCount).toFloat() / range else 0.5f
+    val fontSize = (14 + normalized * 22).sp
+
+    Text(
+        text = contributor.name,
+        fontSize = fontSize,
+        fontWeight = FontWeight.Bold,
+        color = colorScheme.onSurface.copy(alpha = 0.8f),
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
