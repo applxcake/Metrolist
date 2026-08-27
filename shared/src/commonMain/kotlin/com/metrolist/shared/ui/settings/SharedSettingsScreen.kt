@@ -2958,7 +2958,7 @@ private fun SettingsItemRow(
     val interactive = item.enabled && item.control != SettingsControl.CUSTOM
     var choiceMenuExpanded by remember(item.id) { mutableStateOf(false) }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val choiceMenuWidth = minOf(maxWidth, 360.dp)
+        val choiceMenuWidth = minOf(maxWidth, 240.dp)
         Row(
             modifier =
                 Modifier

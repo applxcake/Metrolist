@@ -22,6 +22,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isNonMusicalVideo
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -1202,7 +1203,8 @@ class HomeViewModel(
                     is EpisodeItem -> item.toSongItem()
                     else -> null
                 }
-            }.distinctBy(SongItem::id)
+            }.filterNot { it.isNonMusicalVideo || it.isPodcast }
+                .distinctBy(SongItem::id)
 
         fun hasNoHomeContent(): Boolean =
             chips.isEmpty() &&

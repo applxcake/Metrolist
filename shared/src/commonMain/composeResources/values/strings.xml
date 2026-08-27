@@ -28,6 +28,7 @@
     <!-- Translators: Home-screen destination that opens listening history. -->
     <string name="history">History</string>
     <string name="mood_and_genres">Moods and genres</string>
+    <string name="home_footer_greeting">hi from the metrolist team :3</string>
     <string name="account">Account</string>
     <string name="quick_picks">Quick picks</string>
     <string name="forgotten_favorites">Forgotten favorites</string>

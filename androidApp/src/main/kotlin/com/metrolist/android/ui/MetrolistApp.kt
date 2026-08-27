@@ -1470,7 +1470,6 @@ fun getEntryProvider(
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
-                onNavigateToHomeSection = { key, title -> navigator.navigate(Screen.HomeSection(key, title)) },
                 scrollToTopEvents = homeScrollToTopEvents,
             )
         }

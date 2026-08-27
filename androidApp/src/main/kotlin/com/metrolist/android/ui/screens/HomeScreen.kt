@@ -7,7 +7,6 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -67,27 +61,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ErrorBox
-import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
-import com.metrolist.android.ui.components.KeepListeningGrid
-import com.metrolist.android.ui.components.LastFmSection
-import com.metrolist.android.ui.components.MoodAndGenresCarousel
-import com.metrolist.android.ui.components.NewReleaseItem
-import com.metrolist.android.ui.components.QuickPicksHorizontalGrid
-import com.metrolist.android.ui.components.SectionTitle
-import com.metrolist.android.ui.components.SimilarToSection
-import com.metrolist.android.ui.components.SquareImageCarousel
-import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -116,25 +98,16 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ChipShelf
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.HomeContentText
-import com.metrolist.shared.ui.screens.HomeShelf
-import com.metrolist.shared.ui.screens.HomeShelfBuilder
-import com.metrolist.shared.ui.screens.HomeShelfStyle
-import com.metrolist.shared.ui.screens.renderHomeShelves
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -147,6 +120,7 @@ import org.koin.compose.koinInject
 fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
     HomeContentText(
         moodsAndGenres = stringResource(R.string.mood_and_genres),
+        footerGreeting = stringResource(R.string.home_footer_greeting),
         speedDial = stringResource(R.string.speed_dial),
         newReleases = stringResource(R.string.new_releases),
         similarTo = stringResource(R.string.similar_to),
@@ -155,7 +129,6 @@ fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
         albumCharts = stringResource(R.string.albums),
         editorialPlaylists = stringResource(R.string.filter_featured_playlists),
         recapPlaylists = stringResource(R.string.recap),
-        seeAll = stringResource(R.string.see_all),
         shuffle = stringResource(R.string.shuffle),
         playAll = stringResource(R.string.play),
         keepListening = stringResource(R.string.keep_listening),
@@ -179,7 +152,6 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-    onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
@@ -192,8 +164,6 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
-    val quickPicksGridState = rememberLazyGridState()
-    val forgottenFavoritesGridState = rememberLazyGridState()
 
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { listState.scrollToItem(0) }
@@ -264,7 +234,6 @@ fun HomeScreen(
     val topAppBarHeight = 56.dp
     val topPadding = statusBarPadding + topAppBarHeight
 
-    val tiledSectionFocusRequester = remember { FocusRequester() }
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
 
@@ -304,8 +273,6 @@ fun HomeScreen(
                 )
             },
             onItemLongClick = { selectedMenuItem = it },
-            onNavigateToBrowse = onNavigateToBrowse,
-            onNavigateToHomeSection = onNavigateToHomeSection,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
             isLandscape = isLandscape,

@@ -10,24 +10,32 @@ import kotlin.test.assertEquals
 
 class HomeShuffleTest {
     @Test
-    fun usesOnlyAlreadyLoadedPlayableItems() {
+    fun usesOnlyAlreadyLoadedMusic() {
         val state =
             HomeViewModel.HomeUiState(
-                quickPicks = listOf(song("quick")),
+                quickPicks = listOf(song("quick"), song("official-video", "MUSIC_VIDEO_TYPE_OMV")),
                 albumCharts = listOf(AlbumItem("album", "Album", null, emptyList())),
                 speedDialItems = listOf(EpisodeItem("episode", "Episode", null)),
                 sections =
                     listOf(
                         HomeSection(
                             title = "Section",
-                            items = listOf(PlaylistItem("playlist", "Playlist", null), song("section")),
+                            items =
+                                listOf(
+                                    PlaylistItem("playlist", "Playlist", null),
+                                    song("regular-video", "MUSIC_VIDEO_TYPE_VIDEO"),
+                                    song("section"),
+                                ),
                         ),
                     ),
                 data = listOf(HomeSection("Raw", listOf(song("quick")))),
             )
 
-        assertEquals(listOf("quick", "episode", "section"), state.loadedHomeSongs().map(SongItem::id))
+        assertEquals(listOf("quick", "official-video", "section"), state.loadedHomeSongs().map(SongItem::id))
     }
 
-    private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
+    private fun song(
+        id: String,
+        musicVideoType: String? = null,
+    ) = SongItem(id, id, null, emptyList(), null, musicVideoType = musicVideoType)
 }
