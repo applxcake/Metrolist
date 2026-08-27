@@ -112,6 +112,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var importPlaylistName by remember { mutableStateOf("") }
     var importAsSynced by remember { mutableStateOf(false) }
     var selectedDestinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var spotifyLoadFailures by remember { mutableStateOf<List<SpotifyImportManager.PlaylistFailure>?>(null) }
 
     DisposableEffect(spotifyImportManager) {
         onDispose(spotifyImportManager::close)
@@ -218,17 +219,25 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 spotifyOperationCancelable = true
                 try {
                     val result =
-                        spotifyImportManager.loadPlaylistsForImport(playlists) { current, total ->
-                            spotifyImportProgress.value =
-                                SpotifyImportProgress(
-                                    status = resources.getString(R.string.spotify_loading_title),
-                                    playlistPosition = current,
-                                    playlistCount = total,
-                                )
-                        }
+                        spotifyImportManager.loadPlaylistsForImport(
+                            playlists,
+                            onProgress = { current, total ->
+                                spotifyImportProgress.value =
+                                    SpotifyImportProgress(
+                                        status = resources.getString(R.string.spotify_loading_title),
+                                        playlistPosition = current,
+                                        playlistCount = total,
+                                    )
+                            },
+                            onError = { playlist, error ->
+                                Timber.tag("SpotifyImport").w(error, "Failed to load playlist '%s'", playlist.name)
+                            },
+                        )
                     spotifyPlaylistPreview = result.playlists
                     previewedSpotifyPlaylistUri = result.playlists.firstOrNull()?.uri
                     if (result.failedCount > 0) {
+                        val details = result.failures.joinToString("; ") { "'${it.playlistName}': ${it.reason}" }
+                        Timber.tag("SpotifyImport").w("Skipped %d playlists: %s", result.failedCount, details)
                         Toast
                             .makeText(
                                 context,
@@ -239,6 +248,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 ),
                                 Toast.LENGTH_LONG,
                             ).show()
+                        spotifyLoadFailures = result.failures
                     }
                 } catch (error: CancellationException) {
                     showSpotifyPlaylistPicker = true
@@ -444,6 +454,28 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             },
         )
         return
+    }
+
+    spotifyLoadFailures?.let { failures ->
+        AlertDialog(
+            onDismissRequest = { spotifyLoadFailures = null },
+            title = { Text(stringResource(R.string.spotify_import_alert_title)) },
+            text = {
+                val summary =
+                    resources.getQuantityString(
+                        R.plurals.spotify_playlist_load_skipped,
+                        failures.size,
+                        failures.size,
+                    )
+                val details = failures.joinToString("\n") { "• ${it.playlistName}: ${it.reason}" }
+                Text("$summary\n\n$details")
+            },
+            confirmButton = {
+                TextButton(onClick = { spotifyLoadFailures = null }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
     }
 
     if (showBackupWarning) {

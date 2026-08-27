@@ -47,8 +47,10 @@ import meow.nyx.spotlib.LogLevel
 import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
+import meow.nyx.spotlib.SpotifyLogger
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
+import java.util.logging.Logger
 
 @Composable
 internal fun DesktopSpotifyImportFlow(
@@ -78,10 +80,17 @@ internal fun DesktopSpotifyImportFlow(
     val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
     val importedSongFormat = stringResource(Res.string.spotify_imported_song)
     val scope = rememberCoroutineScope()
+    val logger = remember { Logger.getLogger("SpotifyImport") }
     val spotifyManager =
         remember {
             SpotifyImportManager {
-                SpotifyClient.create(SpotifyConfig(engine = CIO.create(), logLevel = LogLevel.NONE))
+                SpotifyClient.create(
+                    SpotifyConfig(
+                        engine = CIO.create(),
+                        logLevel = LogLevel.SUMMARY,
+                        logger = SpotifyLogger { _, message -> logger.fine(message) },
+                    ),
+                )
             }
         }
     val playlistManager =
@@ -125,6 +134,7 @@ internal fun DesktopSpotifyImportFlow(
                 } catch (_: CancellationException) {
                     stage = SpotifyImportStage.LOGIN
                 } catch (error: Exception) {
+                    logger.warning("Spotify authentication failed: ${error.message}")
                     stage = SpotifyImportStage.LOGIN
                     errorMessage = error.message ?: signInFailed
                 } finally {
@@ -145,20 +155,28 @@ internal fun DesktopSpotifyImportFlow(
                 progress = DesktopSpotifyProgress(loadingPlaylists, 0, selected.size)
                 try {
                     val result =
-                        spotifyManager.loadPlaylistsForImport(selected) { current, total ->
-                            progress = DesktopSpotifyProgress(loadingPlaylists, current, total)
-                        }
+                        spotifyManager.loadPlaylistsForImport(
+                            selected,
+                            onProgress = { current, total ->
+                                progress = DesktopSpotifyProgress(loadingPlaylists, current, total)
+                            },
+                            onError = { playlist, error ->
+                                logger.warning("Failed to load Spotify playlist '${playlist.name}': ${error.message}")
+                            },
+                        )
                     previewPlaylists = result.playlists
                     previewedUri = result.playlists.first().uri
                     if (result.failedCount > 0) {
-                        onStatus(
-                            formatResource(skippedPlaylists, result.failedCount),
-                        )
+                        val details = result.failures.joinToString("\n") { "• ${it.playlistName}: ${it.reason}" }
+                        logger.warning("Skipped $result.failedCount playlists: $details")
+                        val summary = formatResource(skippedPlaylists, result.failedCount)
+                        errorMessage = "$summary\n\n$details"
                     }
                     stage = SpotifyImportStage.PREVIEW
                 } catch (_: CancellationException) {
                     stage = SpotifyImportStage.PICKER
                 } catch (error: Exception) {
+                    logger.warning("Failed to load selected playlists: ${error.message}")
                     stage = if (spotifyManager.isAuthenticated) SpotifyImportStage.PICKER else SpotifyImportStage.LOGIN
                     errorMessage = error.message ?: loadPlaylistsFailed
                 } finally {
@@ -237,7 +255,10 @@ internal fun DesktopSpotifyImportFlow(
                             importedSongs += result.importedSongCount
                         } catch (error: CancellationException) {
                             throw error
-                        } catch (_: Exception) {
+                        } catch (error: Exception) {
+                            logger.warning(
+                                "Failed to import playlist '${playlist.name}' (${index + 1}/${sourcePlaylists.size}): ${error.message}",
+                            )
                             failedPlaylists++
                         }
                     }
@@ -320,6 +341,7 @@ internal fun DesktopSpotifyImportFlow(
                 } catch (_: CancellationException) {
                     stage = SpotifyImportStage.DESTINATION
                 } catch (error: Exception) {
+                    logger.warning("Failed to import playlist '$name': ${error.message}")
                     stage = SpotifyImportStage.DESTINATION
                     errorMessage = error.message ?: importFailed
                 } finally {

@@ -691,6 +691,7 @@
         <item quantity="one">Skipped %1$d playlist because its tracks could not be loaded.</item>
         <item quantity="other">Skipped %1$d playlists because their tracks could not be loaded.</item>
     </plurals>
+    <string name="spotify_import_skipped_details">The following playlists could not be loaded:\n%1$s</string>
     <string name="spotify_login_failed">Spotify sign-in failed: %1$s</string>
     <string name="spotify_login_page_failed">Couldn’t load Spotify sign-in: %1$s</string>
     <string name="spotify_library_load_failed">Couldn’t load your Spotify library: %1$s</string>

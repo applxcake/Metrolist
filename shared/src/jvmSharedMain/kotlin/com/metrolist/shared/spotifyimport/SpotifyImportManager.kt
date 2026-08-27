@@ -76,11 +76,13 @@ class SpotifyImportManager(
     suspend fun loadPlaylistsForImport(
         playlists: List<PlaylistMeta>,
         onProgress: (current: Int, total: Int) -> Unit = { _, _ -> },
+        onError: ((playlist: PlaylistMeta, error: Exception) -> Unit)? = null,
     ): LoadedPlaylists {
         val selectedPlaylists = playlistsForImport(playlists)
         require(selectedPlaylists.isNotEmpty()) { "Choose at least one Spotify playlist" }
         val loadedPlaylists = mutableListOf<LoadedPlaylist>()
         var failedCount = 0
+        val failures = mutableListOf<PlaylistFailure>()
         selectedPlaylists.forEachIndexed { index, playlist ->
             onProgress(index + 1, selectedPlaylists.size)
             try {
@@ -89,15 +91,17 @@ class SpotifyImportManager(
                 throw error
             } catch (error: SpotifyAuthException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 failedCount++
+                failures += PlaylistFailure(playlist.name, error.message ?: error::class.simpleName.orEmpty())
+                onError?.invoke(playlist, error)
             }
             check(loadedPlaylists.sumOf { it.tracks.size } <= MAX_TOTAL_IMPORT_TRACKS) {
                 "Select fewer Spotify playlists (maximum $MAX_TOTAL_IMPORT_TRACKS songs per import)."
             }
         }
         check(loadedPlaylists.isNotEmpty()) { "The selected Spotify playlists have no importable tracks" }
-        return LoadedPlaylists(loadedPlaylists, failedCount)
+        return LoadedPlaylists(loadedPlaylists, failedCount, failures)
     }
 
     override fun close() {
@@ -129,6 +133,12 @@ class SpotifyImportManager(
     data class LoadedPlaylists(
         val playlists: List<LoadedPlaylist>,
         val failedCount: Int,
+        val failures: List<PlaylistFailure> = emptyList(),
+    )
+
+    data class PlaylistFailure(
+        val playlistName: String,
+        val reason: String,
     )
 
     data class ImportTrack(

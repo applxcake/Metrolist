@@ -6,6 +6,8 @@ import io.ktor.client.engine.okhttp.OkHttp
 import meow.nyx.spotlib.LogLevel
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
+import meow.nyx.spotlib.SpotifyLogger
+import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
 internal fun createAndroidSpotifyImportManager(): SpotifyImportManager =
@@ -21,7 +23,8 @@ internal fun createAndroidSpotifyImportManager(): SpotifyImportManager =
                             AndroidNetworkInspector.configure(this)
                         }
                     },
-                logLevel = LogLevel.NONE,
+                logLevel = LogLevel.SUMMARY,
+                logger = SpotifyLogger { _, message -> Timber.tag("SpotifyApi").d(message) },
             ),
         )
     }
