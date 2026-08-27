@@ -15,13 +15,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +38,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
@@ -464,6 +469,21 @@ internal fun SimpleWordAnimation(
 
         val curGX by animState.globalX.asState()
 
+        val maxClusterW =
+            remember(clusters) {
+                (clusters.maxOfOrNull { it.subLayout.size.width } ?: 1).coerceIn(1, 2048)
+            }
+        val maxClusterH =
+            remember(clusters) {
+                (clusters.maxOfOrNull { it.subLayout.size.height } ?: 1).coerceIn(1, 2048)
+            }
+        val scratchBmp =
+            remember(maxClusterW, maxClusterH, isActiveLine) {
+                if (isActiveLine && isLyricsBitmapRenderingRequired) ImageBitmap(maxClusterW, maxClusterH) else null
+            }
+        val scratchCanvas = remember(scratchBmp) { scratchBmp?.let { GraphicsCanvas(it) } }
+        val scratchScope = remember { CanvasDrawScope() }
+
         Canvas(
             modifier =
                 Modifier
@@ -523,28 +543,18 @@ internal fun SimpleWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                val w = maxOf(1, vc.subLayout.size.width)
-                val h = maxOf(1, vc.subLayout.size.height)
-                val bmp = ImageBitmap(w, h)
-                val c = GraphicsCanvas(bmp)
-                val scope = CanvasDrawScope()
-                scope.draw(
-                    density = density,
-                    layoutDirection = LayoutDirection.Ltr,
-                    canvas = c,
-                    size = Size(w.toFloat(), h.toFloat()),
-                ) {
+                fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
                     if (!isActiveLine) {
                         drawText(
                             textLayoutResult = vc.subLayout,
-                            topLeft = Offset.Zero,
+                            topLeft = targetTopLeft,
                             brush = SolidColor(lineColor),
                             shadow = clearShadow,
                         )
                     } else {
                         drawWipeText(
                             vc = vc,
-                            topLeft = Offset.Zero,
+                            topLeft = targetTopLeft,
                             cdDrawX = cdDrawX,
                             isRtlLine = isRtlLine,
                             lineLeft = ll,
@@ -567,7 +577,30 @@ internal fun SimpleWordAnimation(
                         )
                     }
                 }
-                drawImage(image = bmp, topLeft = topLeft)
+
+                if (!isLyricsBitmapRenderingRequired || !isActiveLine || scratchCanvas == null || scratchBmp == null) {
+                    drawClusterContent(topLeft)
+                } else {
+                    val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
+                    val h = minOf(scratchBmp.height, maxOf(1, vc.subLayout.size.height))
+                    scratchScope.draw(
+                        density = density,
+                        layoutDirection = LayoutDirection.Ltr,
+                        canvas = scratchCanvas,
+                        size = Size(w.toFloat(), h.toFloat()),
+                    ) {
+                        drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+                        drawClusterContent(Offset.Zero)
+                    }
+                    drawImage(
+                        image = scratchBmp,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(w, h),
+                        dstOffset = IntOffset(topLeft.x.toInt(), topLeft.y.toInt()),
+                        dstSize = IntSize(w, h),
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
             }
 
             if (romanClusters.isNotEmpty()) {

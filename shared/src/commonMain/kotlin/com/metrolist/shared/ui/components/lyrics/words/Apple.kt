@@ -802,7 +802,7 @@ internal fun AppleWordAnimation(
             }
         val scratchBmp =
             remember(maxClusterW, maxClusterH, isActiveLine) {
-                if (isActiveLine) ImageBitmap(maxClusterW, maxClusterH) else null
+                if (isActiveLine && isLyricsBitmapRenderingRequired) ImageBitmap(maxClusterW, maxClusterH) else null
             }
         val scratchCanvas = remember(scratchBmp) { scratchBmp?.let { GraphicsCanvas(it) } }
         val scratchScope = remember { CanvasDrawScope() }
@@ -1000,8 +1000,21 @@ internal fun AppleWordAnimation(
                 val isScaling = cdScale != 1.0f
                 val isTranslating = cdDrawX != vc.x || cdDrawY != (vc.y + vc.lineIdx * lineExtraHeight)
                 val isAnimating = isActiveLine && (isScaling || isTranslating)
-                if (!isAnimating || scratchCanvas == null || scratchBmp == null) {
-                    drawClusterContent(topLeft)
+                if (!isLyricsBitmapRenderingRequired || !isAnimating || scratchCanvas == null || scratchBmp == null) {
+                    if (isScaling) {
+                        withTransform({
+                            translate(topLeft.x, topLeft.y)
+                            scale(
+                                cdScale,
+                                cdScale,
+                                pivot = Offset(vc.width / 2f, 0f),
+                            )
+                        }) {
+                            drawClusterContent(Offset.Zero)
+                        }
+                    } else {
+                        drawClusterContent(topLeft)
+                    }
                 } else {
                     val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
                     val h = minOf(scratchBmp.height, maxOf(1, vc.subLayout.size.height))
