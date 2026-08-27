@@ -6,414 +6,44 @@
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selectableGroup
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.LanguageCodeToName
-import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.collapse
-import com.metrolist.shared.generated.resources.expand
-import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import org.jetbrains.compose.resources.stringResource
 
-@Composable
-fun SettingsToggle(
-    title: String,
-    subtitle: String? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    colorScheme: ColorScheme,
-    enabled: Boolean = true,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .toggleable(
-                    value = checked,
-                    enabled = enabled,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
-                ).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
-                fontWeight = FontWeight.Medium,
-            )
-
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
-                )
-            }
-        }
-
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = null,
-            thumbContent =
-                if (checked) {
-                    {
-                        Icon(
-                            imageVector = MetrolistIcons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                } else {
-                    null
-                },
-        )
-    }
-}
-
-fun lyricsProviderLabel(provider: LyricsProvider) =
-    when (provider) {
-        LyricsProvider.AUTO -> "Auto"
-        LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-        LyricsProvider.UNISON -> "Unison"
-        LyricsProvider.SIMPMUSIC -> "SimpMusic"
-        LyricsProvider.LRCLIB -> "LrcLib"
-        LyricsProvider.KUGOU -> "KuGou"
-        LyricsProvider.PAXSENIX -> "Paxsenix"
-        LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
-        LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-        LyricsProvider.YOUTUBE -> "YouTube"
-    }
-
-@Composable
-fun LanguageDialog(
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit,
-    title: String,
-    current: String,
-    colorScheme: ColorScheme,
-) {
-    val sortedLanguages = LanguageCodeToName.toList().sortedBy { it.second }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text(title)
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 400.dp).semantics { selectableGroup() },
-            ) {
-                items(sortedLanguages) { (code, name) ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = current == code,
-                                    role = Role.RadioButton,
-                                    onClick = { onSelect(code) },
-                                ).padding(vertical = 12.dp, horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = current == code,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (code != sortedLanguages.last().first) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            thickness = 0.5.dp,
-                            color = colorScheme.outline.copy(alpha = 0.3f),
-                        )
-                    }
-                }
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 500.dp),
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SliderStyleOption(
-    style: SliderStyle,
-    isSelected: Boolean,
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val borderColor = if (isSelected) colorScheme.primary else colorScheme.outlineVariant
-    var previewValue by remember { mutableStateOf(0.6f) }
-    val sliderColors =
-        SliderDefaults.colors(
-            thumbColor = colorScheme.primary,
-            activeTrackColor = colorScheme.primary,
-            inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.24f),
-        )
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier =
-            modifier
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                .clickable { onClick() }
-                .padding(12.dp),
-    ) {
-        // Slider preview based on style
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (style) {
-                SliderStyle.DEFAULT -> {
-                    Slider(
-                        value = previewValue,
-                        onValueChange = { previewValue = it },
-                        colors = sliderColors,
-                        modifier = Modifier.fillMaxWidth().height(32.dp),
-                        track = { sliderState ->
-                            SliderDefaults.Track(
-                                sliderState = sliderState,
-                                modifier = Modifier.height(trackThickness),
-                                colors = sliderColors,
-                            )
-                        },
-                    )
-                }
-
-                SliderStyle.WAVY,
-                SliderStyle.LINEAR_WAVY,
-                -> {
-                    WavySlider(
-                        value = previewValue,
-                        onValueChange = { previewValue = it },
-                        colors = sliderColors,
-                        modifier = Modifier.fillMaxWidth().height(36.dp),
-                        isPlaying = true,
-                        strokeWidth = trackThickness,
-                        thumbRadius = 6.dp,
-                    )
-                }
-
-                SliderStyle.SLIM,
-                SliderStyle.LINEAR,
-                -> {
-                    Slider(
-                        value = previewValue,
-                        onValueChange = { previewValue = it },
-                        thumb = { },
-                        track = { sliderState ->
-                            PlayerSliderTrack(
-                                sliderState = sliderState,
-                                colors = sliderColors,
-                                trackHeight = trackThickness,
-                            )
-                        },
-                        modifier = Modifier.height(32.dp),
-                    )
-                }
-
-                SliderStyle.SQUIGGLY -> {
-                    SquigglySlider(
-                        value = previewValue,
-                        onValueChange = { previewValue = it },
-                        colors = sliderColors,
-                        modifier = Modifier.fillMaxWidth().height(40.dp),
-                        isPlaying = true,
-                        strokeWidth = trackThickness,
-                    )
-                }
-            }
-        }
-
-        Text(
-            text = style.name.lowercase().replaceFirstChar { it.uppercase() },
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Lampcord-style settings layout: a centered content column capped at 850dp with generous spacing. */
-@Composable
-fun SettingsLayout(content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isCompact = maxWidth < 600.dp
-
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (isCompact) 16.dp else 48.dp)
-                    .padding(
-                        top = if (isCompact) 20.dp else 28.dp,
-                        bottom = if (isCompact) 20.dp else 28.dp,
-                    ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                modifier = Modifier.widthIn(max = 850.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 24.dp else 48.dp),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-/**
- * Lampcord-style section: an icon + bold title header followed by [content].
- * Hides the whole section when [searchKeywords] don't match the active settings search query.
- */
-@Composable
-fun SettingsSectionHeader(
-    title: String,
-    icon: ImageVector,
-    colorScheme: ColorScheme,
-    searchKeywords: List<String> = emptyList(),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val searchQuery = LocalSettingsSearchQuery.current.lowercase()
-
-    if (searchQuery.isNotEmpty() && searchKeywords.isNotEmpty()) {
-        val matches =
-            searchKeywords.any { keyword ->
-                keyword.lowercase().contains(searchQuery) || searchQuery.contains(keyword.lowercase())
-            }
-        if (!matches) return
-    }
-
-    BoxWithConstraints {
-        val isCompact = maxWidth < 600.dp
-
-        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 16.dp else 24.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (isCompact) 20.dp else 24.dp),
-                    tint = colorScheme.onSurface,
-                )
-                Text(
-                    text = title,
-                    style = if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 20.dp),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-/**
- * Desktop port of the Android `Material3SettingsGroup`: flat `surfaceContainer`
- * tiles with connected rounding, 4dp gaps, and a pressed `surfaceContainerHigh` state.
- */
 @Composable
 fun Material3SettingsGroup(
     title: String? = null,
@@ -612,7 +242,6 @@ data class Material3SettingsItem(
     val onClick: (() -> Unit)? = null,
 )
 
-/** Desktop settings switch with the Metrolist check/close thumb. */
 @Composable
 fun SettingsSwitch(
     checked: Boolean,
@@ -629,21 +258,5 @@ fun SettingsSwitch(
                 modifier = Modifier.size(SwitchDefaults.IconSize),
             )
         },
-    )
-}
-
-/** Chevron indicator for expandable settings tiles, rotating from right to down. */
-@Composable
-fun SettingsChevron(
-    expanded: Boolean,
-    enabled: Boolean = true,
-    colorScheme: ColorScheme,
-) {
-    val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
-    Icon(
-        imageVector = MetrolistIcons.Default.ChevronRight,
-        contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
-        modifier = Modifier.graphicsLayer { rotationZ = rotation },
-        tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
     )
 }

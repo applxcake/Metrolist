@@ -107,10 +107,9 @@ kotlin {
             dependsOn(jvmSharedMain)
             dependencies {
                 implementation(libs.multiplatform.settings.coroutines)
+                implementation(libs.androidx.core.ktx)
                 implementation(libs.browser)
                 api(libs.room.runtime)
-                implementation(libs.appcompat)
-                implementation(libs.activity)
                 implementation(libs.coil.network.okhttp)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.cio)
@@ -118,7 +117,6 @@ kotlin {
                 implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.websockets)
-                implementation(libs.koin.android)
                 implementation(libs.timber)
 
                 implementation(libs.media3.exoplayer)
@@ -221,7 +219,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_SECRET").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse("9286206354c7b54f8635e5404a277c93")
+                .orElse(providers.provider { "" })
                 .get()
                 .trim()
         inputs.property("lastFmKey", lastFmKey)

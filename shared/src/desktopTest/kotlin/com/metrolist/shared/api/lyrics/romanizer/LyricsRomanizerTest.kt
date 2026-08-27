@@ -72,7 +72,7 @@ class LyricsRomanizerTest {
 
     @Test
     fun boundsRecursiveArabicPrefixes() {
-        val result = ArabicRomanizer.romanize("و".repeat(10_000))
+        val result = romanizeArabic("و".repeat(10_000))
 
         assertEquals(true, result.isNotEmpty())
     }

@@ -103,13 +103,3 @@ private class FittedPolygonShape(
         return Outline.Generic(path)
     }
 }
-
-internal fun scalePathToFit(
-    sourceWidth: Float,
-    sourceHeight: Float,
-    destWidth: Float,
-    destHeight: Float,
-): Float {
-    if (sourceWidth <= 0f || sourceHeight <= 0f || destWidth <= 0f || destHeight <= 0f) return 1f
-    return minOf(destWidth / sourceWidth, destHeight / sourceHeight)
-}

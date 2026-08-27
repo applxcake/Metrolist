@@ -201,21 +201,3 @@ fun PlaylistMenu(
         }
     }
 }
-
-internal enum class PlaylistActionCardPosition {
-    SINGLE,
-    FIRST,
-    MIDDLE,
-    LAST,
-}
-
-internal fun playlistActionCardPosition(
-    index: Int,
-    count: Int,
-): PlaylistActionCardPosition =
-    when {
-        count <= 1 -> PlaylistActionCardPosition.SINGLE
-        index <= 0 -> PlaylistActionCardPosition.FIRST
-        index >= count - 1 -> PlaylistActionCardPosition.LAST
-        else -> PlaylistActionCardPosition.MIDDLE
-    }

@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +65,6 @@ import com.metrolist.android.R
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.component.NewMenuItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -71,6 +72,7 @@ import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.loadMediaItemSongs
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.constants.NavigationBarHeight
@@ -94,7 +96,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
@@ -669,13 +670,17 @@ fun LibraryScreen(
             else -> {
                 AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-                        NewMenuItem(
+                        ListItem(
                             headlineContent = { Text(stringResource(R.string.hide_from_library)) },
                             leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
-                            onClick = {
-                                hideFromLibrary()
-                                menuItem = null
-                            },
+                            modifier =
+                                Modifier
+                                    .tvFocusHighlight(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        hideFromLibrary()
+                                        menuItem = null
+                                    }.padding(horizontal = 4.dp),
+                            tonalElevation = 0.dp,
                         )
                     }
                 }

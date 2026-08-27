@@ -1,9 +1,5 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
-object ArabicRomanizer {
-    fun romanize(text: String): String = romanizeArabic(text)
-}
-
 private const val MAX_PREFIX_DEPTH = 64
 
 private val sunLetters = setOf('ت', 'ث', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ل', 'ن')
@@ -409,8 +405,6 @@ private val commonWords: Map<String, String> =
             ),
         )
     }
-
-private val diacriticsRegex = Regex("[\u064b-\u0652\u0670]")
 
 private val diacriticSet =
     setOf('\u064e', '\u064f', '\u0650', '\u064b', '\u064c', '\u064d', '\u0652', '\u0651', '\u0670')

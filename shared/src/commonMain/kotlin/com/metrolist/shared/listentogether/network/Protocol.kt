@@ -347,18 +347,3 @@ data class ServerCapabilities(
     @SerialName("supports_compression") val supportsCompression: Boolean,
     @SerialName("server_version") val serverVersion: String,
 )
-
-/**
- * Empty payload for messages with no data
- */
-@Serializable
-class EmptyPayload
-
-/**
- * Generic message envelope for WebSocket messages
- */
-@Serializable
-data class MessageEnvelope(
-    val type: String,
-    val payload: String,
-)

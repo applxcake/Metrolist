@@ -5,7 +5,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-internal const val LOOK_AHEAD_WINDOW = 25
 internal const val SCROLL_LOOK_AHEAD_MIN_MS = 350L
 internal const val SCROLL_LOOK_AHEAD_MAX_MS = 500L
 internal const val SCROLL_ANIMATION_MAX_DURATION_MS = 450L

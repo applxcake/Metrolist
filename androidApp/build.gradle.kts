@@ -229,7 +229,6 @@ dependencies {
 
     // Core Android / Compose
     implementation(libs.activity)
-    implementation(libs.appcompat)
     implementation(libs.material3)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
@@ -282,10 +281,9 @@ dependencies {
 
     releaseImplementation(libs.sentry.android.ndk)
 
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.chucker)
     releaseImplementation(libs.chucker.no.op)
 

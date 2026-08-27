@@ -18,13 +18,9 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -35,9 +31,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -114,87 +108,6 @@ fun EditingSidebarNavItem(
         Icon(
             MetrolistIcons.Default.DragIndicator,
             contentDescription = "Drag to reorder ${navItem.label}",
-            tint = colorScheme.onSurface.copy(alpha = 0.4f),
-            modifier = modifier.size(24.dp).padding(start = 4.dp),
-        )
-    }
-}
-
-@Composable
-fun EditingPlaylistItem(
-    playlist: PlaylistItem,
-    isVisible: Boolean,
-    onToggleVisibility: () -> Unit,
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .semantics {
-                    customActions =
-                        listOfNotNull(
-                            onMoveUp?.let { action ->
-                                CustomAccessibilityAction("Move ${playlist.title} up") {
-                                    action()
-                                    true
-                                }
-                            },
-                            onMoveDown?.let { action ->
-                                CustomAccessibilityAction("Move ${playlist.title} down") {
-                                    action()
-                                    true
-                                }
-                            },
-                        )
-                }.onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.DirectionUp -> {
-                            onMoveUp?.let {
-                                it()
-                                true
-                            } ?: false
-                        }
-
-                        Key.DirectionDown -> {
-                            onMoveDown?.let {
-                                it()
-                                true
-                            } ?: false
-                        }
-
-                        else -> {
-                            false
-                        }
-                    }
-                }.padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            url = playlist.thumbnail ?: "",
-            modifier = Modifier.size(36.dp).clip(MaterialTheme.shapes.extraSmall),
-        )
-        Text(
-            playlist.title,
-            modifier = Modifier.padding(start = 10.dp).weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isVisible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Checkbox(
-            checked = isVisible,
-            onCheckedChange = { onToggleVisibility() },
-            colors = CheckboxDefaults.colors(checkedColor = colorScheme.primary),
-        )
-        Icon(
-            MetrolistIcons.Default.DragIndicator,
-            null,
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
             modifier = modifier.size(24.dp).padding(start = 4.dp),
         )

@@ -5,9 +5,6 @@
 
 package com.metrolist.android.utils
 
-import java.math.BigInteger
-import java.security.MessageDigest
-
 fun makeTimeString(duration: Long?): String {
     if (duration == null || duration < 0) return ""
     var sec = duration / 1000
@@ -23,14 +20,3 @@ fun makeTimeString(duration: Long?): String {
         else -> "%d:%02d".format(minute, sec)
     }
 }
-
-fun md5(str: String): String {
-    val md = MessageDigest.getInstance("MD5")
-    return BigInteger(1, md.digest(str.toByteArray())).toString(16).padStart(32, '0')
-}
-
-fun joinByBullet(vararg str: String?) =
-    str
-        .filterNot {
-            it.isNullOrEmpty()
-        }.joinToString(separator = " • ")

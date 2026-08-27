@@ -13,15 +13,12 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,12 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +44,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -65,38 +55,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
-import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
@@ -109,7 +88,6 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
@@ -119,7 +97,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.ArtistContent
 import com.metrolist.shared.ui.screens.ArtistContentText
-import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -688,316 +665,6 @@ private fun ArtistHeaderInfo(
 }
 
 @Composable
-private fun LatestReleaseSection(
-    items: List<YTItem>,
-    onItemClick: (YTItem) -> Unit,
-) {
-    val item = items.firstOrNull() ?: return
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Text(
-            text = stringResource(R.string.artist_latest_release),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            onClick = { onItemClick(item) },
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AsyncImage(
-                    url = item.thumbnail ?: "",
-                    contentDescription = null,
-                    modifier = Modifier.size(100.dp).clip(RoundedCornerShape(8.dp)),
-                    contentScale = ContentScale.Crop,
-                )
-
-                Spacer(Modifier.width(16.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    if (item is AlbumItem) {
-                        val releaseYear = item.year
-                        if (!releaseYear.isNullOrEmpty()) {
-                            Text(
-                                text = releaseYear,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(100.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.height(32.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
-                            Text(stringResource(R.string.play), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun TopTracksSection(
-    title: String,
-    items: List<YTItem>,
-    onItemClick: (YTItem) -> Unit,
-    onSongMenuClick: (SongItem) -> Unit,
-    onViewAllClick: (() -> Unit)? = null,
-) {
-    Column {
-        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
-
-        items.take(4).forEach { item ->
-            if (item is SongItem) {
-                ArtistSongListItem(
-                    song = item,
-                    isLiked = SongLikeState.isLiked(item.id),
-                    onClick = { onItemClick(item) },
-                    onLikeClick = { SongLikeState.toggleLike(item) },
-                    onMenuClick = { onSongMenuClick(item) },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun ArtistSongListItem(
-    song: SongItem,
-    isLiked: Boolean,
-    onClick: () -> Unit,
-    onLikeClick: () -> Unit,
-    onMenuClick: () -> Unit,
-) {
-    val likeAction = stringResource(if (isLiked) R.string.unlike else R.string.action_like)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            url = song.thumbnail ?: "",
-            contentDescription = null,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop,
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SongMetadataRow(song)
-        }
-
-        IconButton(
-            onClick = onLikeClick,
-            modifier = Modifier.semantics { selected = isLiked },
-        ) {
-            Icon(
-                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                likeAction,
-                modifier = Modifier.size(20.dp),
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        IconButton(onClick = onMenuClick) {
-            Icon(
-                MetrolistIcons.Default.MoreVert,
-                stringResource(R.string.more_options),
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ArtistCarouselSection(
-    title: String,
-    items: List<YTItem>,
-    onItemClick: (YTItem) -> Unit,
-    onViewAllClick: (() -> Unit)? = null,
-) {
-    Column {
-        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
-
-        LazyRow(
-            modifier = Modifier.focusGroup().focusRestorer(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(items) { item ->
-                ArtistGridItem(item = item, onClick = { onItemClick(item) })
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun ArtistGridItem(
-    item: YTItem,
-    onClick: () -> Unit,
-) {
-    val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else RoundedCornerShape(12.dp)
-    Column(
-        modifier =
-            Modifier
-                .width(140.dp)
-                .clickable(onClick = onClick),
-    ) {
-        AsyncImage(
-            url = item.thumbnail ?: "",
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clipToBounds()
-                    .clip(shape),
-            contentScale = ContentScale.Crop,
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        val subtitle =
-            when (item) {
-                is AlbumItem -> item.year ?: ""
-                is SongItem -> item.artists.joinToString { it.name }
-                else -> ""
-            }
-
-        if (subtitle.isNotEmpty()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SimilarArtistsSection(
-    title: String,
-    items: List<YTItem>,
-    onArtistClick: (String) -> Unit,
-    onViewAllClick: (() -> Unit)? = null,
-) {
-    Column {
-        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
-
-        LazyRow(
-            modifier = Modifier.focusGroup().focusRestorer(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            itemsIndexed(items) { index, item ->
-                SimilarArtistItem(
-                    artist = item,
-                    shape = artistArtworkShape(item.id.hashCode(), item.id),
-                    onClick = { onArtistClick(item.id) },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun SimilarArtistItem(
-    artist: YTItem,
-    shape: Shape,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier
-                .width(100.dp)
-                .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        AsyncImage(
-            url = artist.thumbnail ?: "",
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .size(100.dp)
-                    .clipToBounds()
-                    .clip(shape),
-            contentScale = ContentScale.Crop,
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = artist.title,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
 private fun ArtistAboutSection(
     info: ArtistItem,
     lastFmPhotoUrl: String?,
@@ -1067,54 +734,6 @@ private fun ArtistAboutSection(
                             showMoreText = stringResource(R.string.show_more),
                             showLessText = stringResource(R.string.show_less),
                         )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ArtistSectionHeader(
-    title: String,
-    onViewAllClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        if (onViewAllClick != null) {
-            Surface(
-                onClick = onViewAllClick,
-                shape = RoundedCornerShape(100.dp),
-                color = Color.Transparent,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Surface(
-                        shape = RoundedCornerShape(100.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp, 32.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.ChevronRight,
-                                contentDescription = stringResource(R.string.view_all),
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
                     }
                 }
             }

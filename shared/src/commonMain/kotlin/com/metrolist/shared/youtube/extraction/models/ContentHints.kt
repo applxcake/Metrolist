@@ -1,7 +1,6 @@
 package com.metrolist.shared.youtube.extraction.models
 
 import com.metrolist.innertubex.extraction.ContentHints
-import com.metrolist.innertubex.extraction.diagnosticSummary
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -10,8 +9,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-
-private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
 
 fun SongItem.toContentHints(): ContentHints {
     val normalizedType = musicVideoType?.uppercase()

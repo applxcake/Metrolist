@@ -8,8 +8,6 @@ internal const val QUEUE_SOURCE_AUTO_MIX = "metrolist:queue-source:auto-mix"
 internal const val QUEUE_SOURCE_RECOMMENDED = "metrolist:queue-source:recommended"
 private const val QUEUE_SOURCE_STARTED_FROM_PREFIX = "metrolist:queue-source:started-from:"
 
-internal fun queueSourceStartedFrom(title: String): String = QUEUE_SOURCE_STARTED_FROM_PREFIX + title
-
 internal fun String?.isRecommendedQueueSource(): Boolean = this == QUEUE_SOURCE_RECOMMENDED || this == "Recommended"
 
 internal fun String?.isAutoMixQueueSource(): Boolean = this == QUEUE_SOURCE_AUTO_MIX
