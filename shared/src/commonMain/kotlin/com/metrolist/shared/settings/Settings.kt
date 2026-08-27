@@ -93,6 +93,7 @@ class Settings(
     var contentLanguage by preference("SYSTEM")
     var contentCountry by preference("SYSTEM")
     var lastResolvedContentCountry by preference("")
+    var lastResolvedContentLanguage by preference("")
     var hideExplicit by preference(false)
     var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)

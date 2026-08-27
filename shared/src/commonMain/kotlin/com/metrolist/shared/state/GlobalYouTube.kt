@@ -71,9 +71,13 @@ object GlobalYouTube {
         if (resolvedGl != settings.lastResolvedContentCountry) {
             settings.lastResolvedContentCountry = resolvedGl
             settings.visitorData = ""
+            settings.lastHomePageJson = ""
             innerTube.visitorData = ""
         }
-        settings.lastHomePageJson = ""
+        if (resolvedHl != settings.lastResolvedContentLanguage) {
+            settings.lastResolvedContentLanguage = resolvedHl
+            settings.lastHomePageJson = ""
+        }
 
         innerTube.locale = YouTubeLocale(gl = resolvedGl, hl = resolvedHl)
         innerTube.regionOverrideActive = true

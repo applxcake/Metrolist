@@ -146,8 +146,51 @@ class ContentRegionLocaleTest {
     }
 
     @Test
-    fun lastHomePageJsonClearedOnRegionApply() {
-        val settings = freshSettings().apply { lastHomePageJson = "stale-cache" }
+    fun lastHomePageJsonClearedWhenResolvedLanguageChanges() {
+        val settings =
+            freshSettings().apply {
+                lastResolvedContentCountry = "US"
+                lastResolvedContentLanguage = "en"
+                lastHomePageJson = "stale-cache"
+            }
+
+        GlobalYouTube.applyContentRegion(
+            contentCountry = "SYSTEM",
+            contentLanguage = "SYSTEM",
+            systemCountry = "US",
+            systemLanguage = "it",
+            settings = settings,
+        )
+        assertEquals("", settings.lastHomePageJson)
+    }
+
+    @Test
+    fun lastHomePageJsonClearedWhenResolvedCountryChanges() {
+        val settings =
+            freshSettings().apply {
+                lastResolvedContentCountry = "US"
+                lastResolvedContentLanguage = "en"
+                lastHomePageJson = "stale-cache"
+            }
+
+        GlobalYouTube.applyContentRegion(
+            contentCountry = "SYSTEM",
+            contentLanguage = "SYSTEM",
+            systemCountry = "IT",
+            systemLanguage = "en",
+            settings = settings,
+        )
+        assertEquals("", settings.lastHomePageJson)
+    }
+
+    @Test
+    fun lastHomePageJsonPreservedWhenResolvedLocaleIsUnchanged() {
+        val settings =
+            freshSettings().apply {
+                lastResolvedContentCountry = "US"
+                lastResolvedContentLanguage = "en"
+                lastHomePageJson = "cached-home"
+            }
 
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -156,11 +199,11 @@ class ContentRegionLocaleTest {
             systemLanguage = "en",
             settings = settings,
         )
-        assertEquals("", settings.lastHomePageJson)
+        assertEquals("cached-home", settings.lastHomePageJson)
     }
 
     @Test
-    fun lastResolvedContentCountryIsPersisted() {
+    fun lastResolvedContentLocaleIsPersisted() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
             contentCountry = "SYSTEM",
@@ -170,6 +213,7 @@ class ContentRegionLocaleTest {
             settings = settings,
         )
         assertEquals("IT", settings.lastResolvedContentCountry)
+        assertEquals("it", settings.lastResolvedContentLanguage)
     }
 
     // --- Browse request carries correct locale ---

@@ -54,6 +54,12 @@ private const val MAX_LASTFM_AVATAR_ENTRIES = 256
 private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
 private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
 
+internal val homeCacheJson =
+    Json {
+        ignoreUnknownKeys = true
+        classDiscriminator = "_type"
+    }
+
 internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
     if (value.length > MAX_LASTFM_AVATAR_CACHE_CHARS) return null
     val decoded = runCatching { Json.decodeFromString<Map<String, String>>(value) }.getOrNull() ?: return null
@@ -149,7 +155,6 @@ class HomeViewModel(
     private var cachedLastFmObsession: LastFmObsession? = null
     private var lastKnownLocaleSignature: String =
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
-    private val json = Json { ignoreUnknownKeys = true }
     private val cachedLastFmAvatars: MutableMap<String, String> =
         decodeCachedLastFmAvatars(Settings.shared.lastFmArtistAvatarsJson)
             ?.filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
@@ -298,7 +303,7 @@ class HomeViewModel(
                                     if (thumbnail != null) {
                                         cachedLastFmAvatars[artist.name] = thumbnail
                                         Settings.shared.lastFmArtistAvatarsJson =
-                                            json.encodeToString(cachedLastFmAvatars)
+                                            Json.encodeToString(cachedLastFmAvatars)
                                     }
                                     LastFmArtistMatch(
                                         name = artist.name,
@@ -977,7 +982,7 @@ class HomeViewModel(
         val saved = Settings.shared.lastHomePageJson
         if (saved.isBlank()) return null
         return try {
-            json.decodeFromString<HomeUiState>(saved).withoutBlockedContent().normalizeCachedSections()
+            homeCacheJson.decodeFromString<HomeUiState>(saved).withoutBlockedContent().normalizeCachedSections()
         } catch (_: Exception) {
             null
         }
@@ -1042,7 +1047,7 @@ class HomeViewModel(
         if (state.hasNoHomeContent()) return
         try {
             Settings.shared.lastHomePageJson =
-                json.encodeToString(
+                homeCacheJson.encodeToString(
                     state.copy(
                         isLoading = false,
                         isRefreshing = false,
