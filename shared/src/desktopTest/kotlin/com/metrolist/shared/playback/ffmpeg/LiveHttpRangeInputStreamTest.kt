@@ -1,13 +1,9 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -22,18 +18,13 @@ class LiveHttpRangeInputStreamTest {
     fun transientInitialFailureRetriesWithinStartupBudget() {
         var requestCount = 0
         val client =
-            HttpClient(
-                MockEngine {
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
                     requestCount++
                     if (requestCount == 1) throw IOException("transient startup failure")
-                    respond(
-                        content = ByteArray(8) { it.toByte() },
-                        status = HttpStatusCode.PartialContent,
-                    )
-                },
-            ) {
-                install(HttpTimeout)
-            }
+                    response(chain, ByteArray(8) { it.toByte() })
+                }.build()
         try {
             HttpRangeInputStream(
                 httpClient = client,
@@ -46,24 +37,19 @@ class LiveHttpRangeInputStreamTest {
                 assertEquals(2, requestCount)
             }
         } finally {
-            client.close()
+            client.closeTestResources()
         }
     }
 
     @Test
     fun stalledInitialRangeRequestIsBounded() {
         val client =
-            HttpClient(
-                MockEngine {
-                    delay(250L)
-                    respond(
-                        content = ByteArray(8),
-                        status = HttpStatusCode.PartialContent,
-                    )
-                },
-            ) {
-                install(HttpTimeout)
-            }
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    while (!chain.call().isCanceled()) Thread.sleep(5L)
+                    throw IOException("cancelled")
+                }.build()
         try {
             val input =
                 HttpRangeInputStream(
@@ -87,7 +73,7 @@ class LiveHttpRangeInputStreamTest {
                 input.close()
             }
         } finally {
-            client.close()
+            client.closeTestResources()
         }
     }
 
@@ -96,27 +82,27 @@ class LiveHttpRangeInputStreamTest {
         val source = ByteArray(32) { it.toByte() }
         val observedRanges = mutableListOf<String>()
         val client =
-            HttpClient(
-                MockEngine { request ->
-                    val range = checkNotNull(request.headers[HttpHeaders.Range])
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
                     observedRanges += range
                     val (start, end) =
                         range
                             .removePrefix("bytes=")
                             .split('-')
                             .map(String::toInt)
-                    respond(
-                        content = source.copyOfRange(start, end + 1),
-                        status = HttpStatusCode.PartialContent,
-                        headers = headersOf(HttpHeaders.ContentRange, "bytes $start-$end/${source.size}"),
+                    response(
+                        chain = chain,
+                        body = source.copyOfRange(start, end + 1),
+                        contentRange = "bytes $start-$end/${source.size}",
                     )
-                },
-            )
+                }.build()
         try {
             HttpRangeInputStream(
                 httpClient = client,
                 url = "https://rr1.googlevideo.com/videoplayback",
-                requestHeaders = mapOf(HttpHeaders.UserAgent to "test"),
+                requestHeaders = mapOf("User-Agent" to "test"),
                 mediaSize = source.size.toLong(),
                 chunkSize = 8,
             ).use { input ->
@@ -127,12 +113,32 @@ class LiveHttpRangeInputStreamTest {
                 assertContentEquals(source.copyOfRange(2, 6), input.readNBytes(4))
             }
         } finally {
-            client.close()
+            client.closeTestResources()
         }
 
         assertEquals(
             listOf("bytes=0-7", "bytes=16-23"),
             observedRanges,
         )
+    }
+
+    private fun response(
+        chain: okhttp3.Interceptor.Chain,
+        body: ByteArray,
+        contentRange: String? = null,
+    ): Response =
+        Response
+            .Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(206)
+            .message("Partial Content")
+            .apply { contentRange?.let { header("Content-Range", it) } }
+            .body(body.toResponseBody())
+            .build()
+
+    private fun OkHttpClient.closeTestResources() {
+        connectionPool.evictAll()
+        dispatcher.executorService.shutdownNow()
     }
 }

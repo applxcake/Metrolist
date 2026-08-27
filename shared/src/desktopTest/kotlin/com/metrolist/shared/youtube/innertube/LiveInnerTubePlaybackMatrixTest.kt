@@ -594,7 +594,6 @@ class LiveInnerTubePlaybackMatrixTest {
         return PlaybackMedia(
             input =
                 HttpRangeInputStream(
-                    httpClient = innerTube.httpClient,
                     url = url,
                     requestHeaders = headers,
                     mediaSize = contentLength,

@@ -161,33 +161,37 @@ actual class MusicPlayer actual constructor() {
                 var stalledPlaybackInstanceId = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
-                        val playbackPlayer = audioPlayer
-                        val playing = playbackPlayer.isPlaying()
-                        val position = playbackPlayer.getCurrentPosition()
-                        reportingPositionForSample(currentPlaybackInstanceId, position)?.let { reportingPosition ->
-                            playbackReporter.onPlaybackSample(
-                                playbackInstanceId = currentPlaybackInstanceId,
-                                resource = currentPlaybackResource.value,
-                                positionMs = reportingPosition,
-                                isRendering = playing,
-                                wantsPlayback = playbackPlayer.wantsPlayback,
-                                playbackSpeed = _playbackSpeed.value,
-                            )
+                        if (currentPlaybackInstanceId == 0L) {
+                            Triple(false, _currentPosition.value, _duration.value)
+                        } else {
+                            val playbackPlayer = audioPlayer
+                            val playing = playbackPlayer.isPlaying()
+                            val position = playbackPlayer.getCurrentPosition()
+                            reportingPositionForSample(currentPlaybackInstanceId, position)?.let { reportingPosition ->
+                                playbackReporter.onPlaybackSample(
+                                    playbackInstanceId = currentPlaybackInstanceId,
+                                    resource = currentPlaybackResource.value,
+                                    positionMs = reportingPosition,
+                                    isRendering = playing,
+                                    wantsPlayback = playbackPlayer.wantsPlayback,
+                                    playbackSpeed = _playbackSpeed.value,
+                                )
+                            }
+                            val duration = playbackPlayer.getDuration()
+                            if (
+                                progressWatchdog.observe(
+                                    playbackInstanceId = currentPlaybackInstanceId,
+                                    positionMs = position,
+                                    durationMs = duration,
+                                    isPlaying = playing,
+                                    nowMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
+                                )
+                            ) {
+                                stalledPlayer = playbackPlayer
+                                stalledPlaybackInstanceId = currentPlaybackInstanceId
+                            }
+                            Triple(playing, position, duration)
                         }
-                        val duration = playbackPlayer.getDuration()
-                        if (
-                            progressWatchdog.observe(
-                                playbackInstanceId = currentPlaybackInstanceId,
-                                positionMs = position,
-                                durationMs = duration,
-                                isPlaying = playing,
-                                nowMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
-                            )
-                        ) {
-                            stalledPlayer = playbackPlayer
-                            stalledPlaybackInstanceId = currentPlaybackInstanceId
-                        }
-                        Triple(playing, position, duration)
                     }
                 stalledPlayer?.let { playbackPlayer ->
                     val resource = currentPlaybackResource.value
@@ -1182,7 +1186,6 @@ actual class MusicPlayer actual constructor() {
         // Native FFmpeg URL opening has no reliable cancellation boundary. Keep remote
         // direct media on the bounded stream even when the extractor did not require ranges.
         return HttpRangeInputStream(
-            httpClient = GlobalYouTube.client,
             url = url,
             requestHeaders = headers,
             mediaSize = mediaSize,

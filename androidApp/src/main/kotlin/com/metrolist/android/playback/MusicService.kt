@@ -109,6 +109,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import com.metrolist.android.BuildConfig as AndroidBuildConfig
 
+internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
+
+internal fun shouldPreloadNextTrack(
+    playbackPositionMs: Long,
+    nextVideoId: String?,
+): Boolean = playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS && nextVideoId != null
+
 @UnstableApi
 class MusicService :
     MediaLibraryService(),
@@ -117,7 +124,6 @@ class MusicService :
         private const val TAG = "MusicService"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
-        private const val GAPLESS_PRELOAD_WINDOW_MS = 15_000L
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
         private const val MAX_RADIO_CONTINUATION_PAGES = 10
@@ -368,15 +374,14 @@ class MusicService :
         serviceScope.launch {
             combine(
                 player.currentPosition,
-                player.duration,
                 player.currentMediaItemIndex,
                 player.songQueue,
-            ) { position, duration, currentIndex, queue ->
-                val nextSong = queue.getOrNull(currentIndex + 1)
+            ) { position, currentIndex, queue ->
+                val nextVideoId = queue.getOrNull(currentIndex + 1)?.id
                 NextTrackPreloadTrigger(
                     currentPlaybackInstanceId = player.currentPlaybackInstanceId,
-                    nextVideoId = nextSong?.id,
-                    shouldPreload = duration > 0L && duration - position in 1L..GAPLESS_PRELOAD_WINDOW_MS,
+                    nextVideoId = nextVideoId,
+                    shouldPreload = shouldPreloadNextTrack(position, nextVideoId),
                 )
             }.distinctUntilChanged()
                 .collectLatest { trigger ->
@@ -714,7 +719,9 @@ class MusicService :
     ): Boolean =
         sessionId == queueSessionId &&
             player.latestQueuePlaybackRequestId == request.requestId &&
-            player.songQueue.value.getOrNull(player.currentMediaItemIndex.value) === request.song
+            player.songQueue.value
+                .getOrNull(player.currentMediaItemIndex.value)
+                ?.id == request.song.id
 
     private fun Throwable.isMediaTransportFailure(): Boolean {
         if (findSabrProtocolException() != null) return true

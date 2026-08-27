@@ -1,8 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import kotlinx.coroutines.awaitCancellation
+import okhttp3.OkHttpClient
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -15,12 +14,13 @@ class HttpRangeInputStreamTest {
     fun closeCancelsAnActiveRangeRequest() {
         val requestStarted = CountDownLatch(1)
         val client =
-            HttpClient(
-                MockEngine {
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
                     requestStarted.countDown()
-                    awaitCancellation()
-                },
-            )
+                    while (!chain.call().isCanceled()) Thread.sleep(10L)
+                    throw IOException("cancelled")
+                }.build()
         val input =
             HttpRangeInputStream(
                 httpClient = client,
@@ -43,7 +43,8 @@ class HttpRangeInputStreamTest {
             assertFalse(reader.isAlive)
         } finally {
             input.close()
-            client.close()
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdownNow()
         }
     }
 }

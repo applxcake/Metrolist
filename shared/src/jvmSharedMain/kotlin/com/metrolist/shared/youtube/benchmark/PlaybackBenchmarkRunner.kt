@@ -339,7 +339,6 @@ class PlaybackBenchmarkRunner(
         if (contentLength != null && contentLength > 0L) {
             val input =
                 HttpRangeInputStream(
-                    httpClient = httpClient,
                     url = resource.url,
                     requestHeaders = resource.headers,
                     mediaSize = contentLength,

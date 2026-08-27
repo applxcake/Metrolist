@@ -293,7 +293,6 @@ actual class VideoPlayer actual constructor(
                         ?.get(1)
                         ?.toLongOrNull()
                 HttpRangeInputStream(
-                    httpClient = GlobalYouTube.client,
                     url = url,
                     requestHeaders = headers,
                     mediaSize = clen ?: 0L,

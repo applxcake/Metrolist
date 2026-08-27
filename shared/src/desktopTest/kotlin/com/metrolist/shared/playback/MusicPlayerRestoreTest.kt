@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.nio.ByteBuffer
@@ -148,6 +149,33 @@ class MusicPlayerRestoreTest {
             Files.deleteIfExists(file)
         }
     }
+
+    @Test
+    fun pendingQueueSongDoesNotReceiveThePreviousPlayersDuration() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-pending-duration", ".wav")
+            val player = MusicPlayer()
+            val current = SongItem("current", "Current", null, emptyList(), null)
+            val pending = SongItem("pending", "Pending", null, emptyList(), null)
+            try {
+                Files.write(file, silentWav())
+                assumeAudioOutputAvailable()
+                assertTrue(player.playPaused(current, resource(current.id, file.toString())))
+
+                player.setQueue(listOf(pending), startIndex = 0, startPlaying = true)
+                delay(150)
+
+                assertSame(pending, player.songQueue.value.single())
+                assertNull(
+                    player.songQueue.value
+                        .single()
+                        .duration,
+                )
+            } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
 
     @Test
     fun pendingPlaybackStopsTheOldPlayerAndPublishesTheSelectedSong() {

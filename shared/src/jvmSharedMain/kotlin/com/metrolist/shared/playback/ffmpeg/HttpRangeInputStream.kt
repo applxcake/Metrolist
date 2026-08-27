@@ -3,14 +3,6 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -18,17 +10,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 private const val STARTUP_PROBE_CHUNK_SIZE = 2_097_152
@@ -38,8 +34,16 @@ private const val DEFAULT_REQUEST_TIMEOUT_MS = 8_000L
 private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
 private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 
+private val directMediaHttpClient =
+    OkHttpClient
+        .Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(true)
+        .build()
+
 internal class HttpRangeInputStream(
-    private val httpClient: HttpClient,
+    private val httpClient: OkHttpClient = directMediaHttpClient,
     private val url: String,
     private val requestHeaders: Map<String, String>,
     mediaSize: Long = DEFAULT_ESTIMATED_MEDIA_SIZE,
@@ -60,7 +64,7 @@ internal class HttpRangeInputStream(
     private var activeChunkStart = -1L
     private var activeChunkBytes = byteArrayOf()
     private var prefetchJob: Job? = null
-    private val activeRequestJobs = mutableSetOf<Job>()
+    private val activeCalls = mutableSetOf<Call>()
     private val createdAtMs = System.currentTimeMillis()
     private var chunkRequestCount = 0
     private val streamTag = Integer.toHexString(System.identityHashCode(this))
@@ -217,8 +221,8 @@ internal class HttpRangeInputStream(
     override fun close() {
         closed = true
         prefetchScope.cancel()
-        val requests = synchronized(activeRequestJobs) { activeRequestJobs.toList() }
-        requests.forEach { it.cancel() }
+        val calls = synchronized(activeCalls) { activeCalls.toList() }
+        calls.forEach(Call::cancel)
         synchronized(inFlightChunks) {
             inFlightChunks.values.forEach { it.cancel() }
             inFlightChunks.clear()
@@ -362,43 +366,54 @@ internal class HttpRangeInputStream(
             try {
                 val bytes =
                     withContext(Dispatchers.IO) {
-                        val requestJob = coroutineContext[Job] ?: error("Direct media request has no coroutine job")
-                        synchronized(activeRequestJobs) {
+                        val request =
+                            Request
+                                .Builder()
+                                .url(url)
+                                .apply {
+                                    requestHeaders.forEach { (name, value) -> header(name, value) }
+                                }.header("Accept", "*/*")
+                                .header("Accept-Encoding", "identity")
+                                .header("Range", "bytes=$start-$end")
+                                .build()
+                        val call = httpClient.newCall(request)
+                        call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+                        val cancellationHandle =
+                            coroutineContext.job.invokeOnCompletion { cause ->
+                                if (cause is CancellationException) call.cancel()
+                            }
+                        synchronized(activeCalls) {
                             check(!closed) { "Direct media stream is closed" }
-                            activeRequestJobs += requestJob
+                            activeCalls += call
                         }
                         try {
-                            suspend fun performGet() =
-                                httpClient.get(url) {
-                                    requestHeaders.forEach { (name, value) -> header(name, value) }
-                                    header(HttpHeaders.AcceptEncoding, "identity")
-                                    header(HttpHeaders.Range, "bytes=$start-$end")
-                                    timeout {
-                                        requestTimeoutMillis = timeoutMs
-                                        connectTimeoutMillis = timeoutMs
-                                        socketTimeoutMillis = timeoutMs
+                            fun performGet(): ByteArray =
+                                call.execute().use { response ->
+                                    onResponseStatus(response.code)
+                                    if (response.code != 200 && response.code != 206) {
+                                        throw HttpMediaStatusException(response.code)
                                     }
+                                    val total =
+                                        response
+                                            .header("Content-Range")
+                                            ?.substringAfterLast('/')
+                                            ?.trim()
+                                            ?.toLongOrNull()
+                                    if (total != null && total > mediaSize) {
+                                        mediaSize = total
+                                    }
+                                    response.body.bytes()
                                 }
-                            val response =
-                                if (acquirePermit) {
-                                    chunkSemaphore.withPermit { performGet() }
-                                } else {
-                                    performGet()
-                                }
-                            onResponseStatus(response.status.value)
-                            if (response.status.value != 200 && response.status.value != 206) {
-                                response.bodyAsChannel().cancel(null)
-                                throw HttpMediaStatusException(response.status.value)
+
+                            if (acquirePermit) {
+                                chunkSemaphore.withPermit { performGet() }
+                            } else {
+                                performGet()
                             }
-                            val contentRange = response.headers[HttpHeaders.ContentRange]
-                            val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
-                            if (total != null && total > mediaSize) {
-                                mediaSize = total
-                            }
-                            response.body<ByteArray>()
                         } finally {
-                            synchronized(activeRequestJobs) {
-                                activeRequestJobs -= requestJob
+                            cancellationHandle.dispose()
+                            synchronized(activeCalls) {
+                                activeCalls -= call
                             }
                         }
                     }
@@ -448,9 +463,9 @@ internal class HttpRangeInputStream(
                         e.playbackHttpStatusCode in setOf(401, 403, 404, 410, 416)
                 if (isExpirableStatus && !streamExpired) {
                     streamExpired = true
-                    onStreamExpired?.invoke((e as? HttpMediaStatusException)?.playbackHttpStatusCode)
+                    onStreamExpired?.invoke(e.playbackHttpStatusCode)
                 }
-                if (attempt < 2 && !closed) {
+                if (attempt < 1 && !closed) {
                     try {
                         delay((attempt + 1) * 200L)
                     } catch (_: CancellationException) {

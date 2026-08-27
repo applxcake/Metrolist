@@ -335,7 +335,7 @@ class SabrInputStream(
     private companion object {
         const val SEEK_PREROLL_MS = 10_000L
         const val SEEK_RESTART_THRESHOLD_MS = 15_000L
-        const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
+        const val DEFAULT_STARTUP_TIMEOUT_MS = 6_000L
         const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 
         fun createCache(
