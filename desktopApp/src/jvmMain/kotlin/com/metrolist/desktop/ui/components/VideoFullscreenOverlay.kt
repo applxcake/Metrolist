@@ -131,7 +131,12 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                     showLyrics = showLyrics,
                     onLyricsClick = {
                         UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
-                        if (UiState.showVideoFullscreenLyrics) UiState.showVideoFullscreenQueue = false
+                        if (UiState.showVideoFullscreenLyrics) {
+                            UiState.showVideoFullscreenQueue = false
+                            if (LyricsState.currentLyricsEntries.isEmpty()) {
+                                PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
+                            }
+                        }
                     },
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
@@ -762,6 +767,9 @@ private fun FullscreenVideoControls(
                         onSubtitleClick = {
                             onUserInteract()
                             PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+                            if (PlayerState.isSubtitleActive && LyricsState.currentLyricsEntries.isEmpty()) {
+                                PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
+                            }
                         },
                         isSubtitleActive = PlayerState.isSubtitleActive,
                     )

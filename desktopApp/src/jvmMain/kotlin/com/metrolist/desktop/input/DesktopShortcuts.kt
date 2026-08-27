@@ -242,6 +242,9 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.C, AwtKeyEvent.VK_C) -> {
             PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+            if (PlayerState.isSubtitleActive && LyricsState.currentLyricsEntries.isEmpty()) {
+                PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
+            }
             true
         }
 
@@ -278,6 +281,9 @@ private fun handleShortcut(
                 UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
                 if (UiState.showVideoFullscreenLyrics) {
                     UiState.showVideoFullscreenQueue = false
+                    if (LyricsState.currentLyricsEntries.isEmpty()) {
+                        PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
+                    }
                 }
             } else {
                 LyricsState.toggleLyricsDrawer()

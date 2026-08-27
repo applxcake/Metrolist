@@ -1278,9 +1278,7 @@ object PlayerState {
                         }
                     }
                     LyricsState.clearLyrics()
-                    if (UiState.showLyricsDrawer || Settings.shared.showLyricsOnPlayer) {
-                        LyricsState.fetchLyrics(song)
-                    }
+                    LyricsState.fetchLyrics(song)
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                         scope.launch {
                             val position = PodcastLibrary.episodePosition(database, song.id)

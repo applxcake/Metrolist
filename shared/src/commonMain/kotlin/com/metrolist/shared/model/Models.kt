@@ -435,7 +435,7 @@ enum class LyricsProvider {
         }
 
         fun parseEnabledFromStoredCsv(csv: String): Set<LyricsProvider> {
-            if (csv.isBlank()) return emptySet()
+            if (csv.isBlank()) return userConfigurable.toSet()
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it in userConfigurable }
             if (parsed == legacyDefaultUserOrder) return userConfigurable.toSet()
