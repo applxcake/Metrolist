@@ -100,7 +100,7 @@ kotlin {
                     implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
                     implementation(libs.okhttp)
-                    api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
+                    compileOnly("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
         getByName("androidMain") {
@@ -122,11 +122,6 @@ kotlin {
                 implementation(libs.media3.exoplayer)
                 implementation(libs.media3.common)
                 implementation(libs.media3.datasource)
-
-                if (!providers.gradleProperty("androidCompat").map(String::toBoolean).getOrElse(false)) {
-                    implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-arm64")
-                    implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:android-x86_64")
-                }
             }
         }
         getByName("desktopMain") {
@@ -143,6 +138,7 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.jmdns)
+                api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 val javacppPlatform =
                     System.getProperty("org.bytedeco.javacpp.platform") ?: run {
                         val osName = System.getProperty("os.name").lowercase()

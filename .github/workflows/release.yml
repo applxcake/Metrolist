@@ -66,25 +66,6 @@ jobs:
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
-  android-compat:
-    name: Android compatibility
-    needs: prepare
-    uses: ./.github/workflows/reusable-android-build.yml
-    permissions:
-      contents: read
-    with:
-      variant: release
-      compat: true
-      upload-artifact: true
-      artifact-name: release-android-compat
-      require-signing: true
-    secrets:
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
   windows:
     name: Windows
     needs: prepare
@@ -222,7 +203,6 @@ jobs:
     needs:
       - prepare
       - android
-      - android-compat
       - windows
       - windows-manager
       - linux
@@ -250,7 +230,6 @@ jobs:
             release-assets/Metrolist-Desktop-windows.zip
           expected=(
             "release-assets/metrolist-android-${APP_VERSION}.apk"
-            "release-assets/metrolist-android-${APP_VERSION}-compat.apk"
             "release-assets/Metrolist-Desktop-windows.zip"
             "release-assets/metrolist-installer-windows-x64-${APP_VERSION}.exe"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
@@ -330,7 +309,6 @@ jobs:
     needs:
       - prepare
       - android
-      - android-compat
       - windows
       - windows-manager
       - linux

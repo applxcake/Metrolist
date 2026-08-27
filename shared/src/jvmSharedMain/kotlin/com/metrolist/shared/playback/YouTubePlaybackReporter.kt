@@ -12,14 +12,14 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-internal class YouTubePlaybackReporter(
+class YouTubePlaybackReporter internal constructor(
     private val scope: CoroutineScope,
     private val repository: YouTubeRepository,
     private val monotonicTimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val epochTimeMs: () -> Long = System::currentTimeMillis,
     private val onPingResult: (PlaybackReporterPingResult) -> Unit = {},
 ) {
-    sealed interface Ping {
+    internal sealed interface Ping {
         data class Start(
             val currentMediaTimeMs: Long,
         ) : Ping
@@ -386,6 +386,11 @@ internal class YouTubePlaybackReporter(
         )
 
     companion object {
+        fun create(
+            scope: CoroutineScope,
+            repository: YouTubeRepository,
+        ) = YouTubePlaybackReporter(scope, repository)
+
         private const val REAL_SEEK_MIN_MS = 1_000L
         private const val TRACKING_MAX_AGE_MS = 60L * 60L * 1000L
     }

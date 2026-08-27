@@ -40,11 +40,11 @@ import kotlinx.coroutines.launch
  */
 @UnstableApi
 @Suppress("OVERRIDE_DEPRECATION")
-class FFmpegPlayer(
+class MediaSessionPlayer(
     private val musicPlayer: AndroidPlaybackPlayer,
 ) : Player {
     companion object {
-        const val TAG = "FFmpegPlayer"
+        const val TAG = "MediaSessionPlayer"
         private val WINDOW_UID = Any()
     }
 

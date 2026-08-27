@@ -43,7 +43,6 @@ plugins {
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
-val androidCompat = providers.gradleProperty("androidCompat").map(String::toBoolean).getOrElse(false)
 val bundledLanguageTags =
     rootProject
         .file("shared/src/commonMain/composeResources")
@@ -105,7 +104,6 @@ android {
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
-        buildConfigField("Boolean", "USE_NATIVE_AUDIO_ENGINE", (!androidCompat).toString())
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
@@ -140,20 +138,10 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
-
-            ndk {
-                abiFilters.clear()
-                if (!androidCompat) abiFilters.add("arm64-v8a")
-            }
         }
         debug {
             // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
-
-            ndk {
-                abiFilters.clear()
-                if (!androidCompat) abiFilters.add("arm64-v8a")
-            }
         }
     }
 
@@ -186,19 +174,6 @@ android {
         }
 
         jniLibs {
-            excludes += "**/libavdevice.so"
-            excludes += "**/libavfilter.so"
-            excludes += "**/libpostproc.so"
-
-            excludes += "**/libjniavdevice.so"
-            excludes += "**/libjniavfilter.so"
-            excludes += "**/libjnipostproc.so"
-
-            excludes += "**/lib/arm64-v8a/ffmpeg"
-            excludes += "**/lib/arm64-v8a/ffprobe"
-            excludes += "**/lib/x86_64/ffmpeg"
-            excludes += "**/lib/x86_64/ffprobe"
-
             useLegacyPackaging = true
         }
     }

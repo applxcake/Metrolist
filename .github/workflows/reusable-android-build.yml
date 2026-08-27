@@ -8,11 +8,6 @@ on:
         required: false
         default: debug
         type: string
-      compat:
-        description: Build the Media3 compatibility APK without native FFmpeg
-        required: false
-        default: false
-        type: boolean
       upload-artifact:
         description: Upload the APK as a workflow artifact
         required: false
@@ -106,7 +101,7 @@ jobs:
         with:
           # debug and release assemble different task graphs, so they get separate cache
           # entries rather than overwriting each other.
-          cache-scope: android-${{ inputs.variant }}-${{ inputs.compat && 'compat' || 'native' }}
+          cache-scope: android-${{ inputs.variant }}
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Release configuration reads the signing credentials, which Gradle would serialize
@@ -137,7 +132,6 @@ jobs:
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
-          ANDROID_COMPAT: ${{ inputs.compat }}
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -159,9 +153,6 @@ jobs:
           else
             task=":androidApp:assembleDebug"
           fi
-          if [[ "$ANDROID_COMPAT" == "true" ]]; then
-            extra_args+=(-PandroidCompat=true)
-          fi
           ./gradlew "$task" --no-daemon "${extra_args[@]}"
 
       - name: Collect APK
@@ -170,7 +161,6 @@ jobs:
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
           APP_VERSION: ${{ steps.config.outputs.version }}
-          ANDROID_COMPAT: ${{ inputs.compat }}
         run: |
           set -euo pipefail
           files=(androidApp/build/outputs/apk/"$BUILD_VARIANT"/*.apk)
@@ -181,9 +171,6 @@ jobs:
             output="dist/metrolist-android-${APP_VERSION}.apk"
           else
             output="dist/metrolist-android-${APP_VERSION}-debug.apk"
-          fi
-          if [[ "$ANDROID_COMPAT" == "true" ]]; then
-            output="${output%.apk}-compat.apk"
           fi
           cp "${files[0]}" "$output"
           echo "path=$output" >> "$GITHUB_OUTPUT"

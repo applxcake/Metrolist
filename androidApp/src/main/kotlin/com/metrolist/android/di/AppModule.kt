@@ -13,6 +13,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import coil3.ImageLoader
 import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.android.playback.SongDownloadManager
@@ -151,6 +152,7 @@ val appModule =
                     PlaybackBenchmarkEnvironment(
                         httpClient = benchmarkInnerTube.httpClient,
                         youtubeRepository = YouTubeRepository(benchmarkInnerTube),
+                        playerFactory = { ExoPlaybackBenchmarkPlayer(androidContext()) },
                         resolverFor = {
                             DefaultStreamResolver(
                                 extractor = benchmarkExtractor,

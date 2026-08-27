@@ -3,10 +3,16 @@ package com.metrolist.android.playback
 import androidx.test.platform.app.InstrumentationRegistry
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,7 +23,7 @@ import java.nio.ByteOrder
 
 class LargeQueuePlaybackTest {
     @Test
-    fun compatPlayerKeepsLargeQueueItemsPendingUntilResolved() {
+    fun androidPlayerKeepsLargeQueueItemsPendingUntilResolved() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val songs = List(3_710, ::song)
         var player: ExoPlaybackPlayer? = null
@@ -41,11 +47,11 @@ class LargeQueuePlaybackTest {
     }
 
     @Test
-    fun compatPlayerPreparesLocalAudio() =
+    fun androidPlayerPreparesLocalAudio() =
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
-            val audioFile = context.cacheDir.resolve("compat-player-test.wav")
+            val audioFile = context.cacheDir.resolve("android-player-test.wav")
             audioFile.writeBytes(silentWav())
             val song = song(0)
             var player: ExoPlaybackPlayer? = null
@@ -61,10 +67,40 @@ class LargeQueuePlaybackTest {
                     }
 
                 assertTrue(prepared)
-                assertEquals(song, player?.currentSong?.value)
-                assertEquals(song.id, player?.currentPlaybackResource?.value?.videoId)
+                val activePlayer = requireNotNull(player)
+                assertEquals(song, activePlayer.currentSong.value)
+                assertEquals(song.id, activePlayer.currentPlaybackResource.value?.videoId)
+
+                val failure = async(start = CoroutineStart.UNDISPATCHED) { activePlayer.streamFailure.first() }
+                withContext(Dispatchers.Default) { activePlayer.invalidateActiveStreamForNetworkChange() }
+                assertEquals(PlaybackFailureCategory.NETWORK, withTimeout(5_000L) { failure.await() }.category)
             } finally {
                 withContext(Dispatchers.Main) { player?.release() }
+                audioFile.delete()
+            }
+        }
+
+    @Test
+    fun playbackBenchmarkUsesMedia3() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val audioFile = context.cacheDir.resolve("media3-benchmark-test.wav")
+            val httpClient = HttpClient()
+            val player = ExoPlaybackBenchmarkPlayer(context)
+            audioFile.writeBytes(silentWav())
+
+            try {
+                assertTrue(
+                    player.prepare(
+                        resource = PlaybackResource("benchmark", audioFile.toURI().toString(), emptyMap(), null, null),
+                        httpClient = httpClient,
+                        onResponseStatus = {},
+                    ),
+                )
+                assertTrue(player.duration() > 0L)
+            } finally {
+                player.close()
+                httpClient.close()
                 audioFile.delete()
             }
         }
@@ -73,12 +109,12 @@ class LargeQueuePlaybackTest {
     fun media3ShufflePropertyControlsThePlaybackQueue() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var player: ExoPlaybackPlayer? = null
-        var adapter: FFmpegPlayer? = null
+        var adapter: MediaSessionPlayer? = null
 
         try {
             instrumentation.runOnMainSync {
                 val createdPlayer = ExoPlaybackPlayer(instrumentation.targetContext)
-                val createdAdapter = FFmpegPlayer(createdPlayer)
+                val createdAdapter = MediaSessionPlayer(createdPlayer)
                 player = createdPlayer
                 adapter = createdAdapter
                 createdPlayer.setQueue(List(10, ::song), startIndex = 0, startPlaying = false)

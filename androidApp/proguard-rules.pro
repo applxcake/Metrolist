@@ -6,13 +6,6 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
-# JavaCPP's runtime jar includes optional desktop JMX and OSGi integration.
--dontwarn java.lang.management.BufferPoolMXBean
--dontwarn javax.management.MalformedObjectNameException
--dontwarn javax.management.ObjectName
--dontwarn org.osgi.annotation.bundle.Export
--dontwarn org.osgi.annotation.versioning.ConsumerType
-
 # pinyin uses Class.newInstance() for its segment and dictionary implementations.
 -keep,allowobfuscation class com.github.houbb.pinyin.** {
     public <init>();
@@ -20,14 +13,3 @@
 
 # ScrobbleManager uses coroutine lambdas that R8 may strip as unreachable.
 -keep class com.metrolist.shared.utils.ScrobbleManager$** { *; }
-
-# JavaCPP uses annotations and hard-coded binary names to bind its JNI runtime.
--keepattributes *Annotation*,Exceptions,Signature,Deprecated,SourceFile,LineNumberTable,EnclosingMethod,InnerClasses
--keep @org.bytedeco.javacpp.annotation.Platform public class *
--keep @org.bytedeco.javacpp.annotation.Properties public class *
--keepclasseswithmembernames class * {
-    @org.bytedeco.javacpp.annotation.* <methods>;
-}
--keep class org.bytedeco.javacpp.* { *; }
--keep class org.bytedeco.ffmpeg.** { *; }
--keep class org.bytedeco.javacpp.presets.** { *; }

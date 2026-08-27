@@ -217,27 +217,6 @@ jobs:
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
-  android-compat:
-    name: Android compatibility
-    if: needs.prepare.outputs.should-release == 'true'
-    needs:
-      - prepare
-      - stage
-    uses: ./.github/workflows/reusable-android-build.yml
-    permissions:
-      contents: write
-    with:
-      variant: release
-      compat: true
-      staging-release-tag: ${{ needs.stage.outputs.tag }}
-      require-signing: true
-    secrets:
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
   windows:
     name: Windows
     if: needs.prepare.outputs.should-release == 'true'
@@ -289,7 +268,6 @@ jobs:
       - prepare
       - stage
       - android
-      - android-compat
       - windows
       - linux
       - macos
@@ -333,7 +311,6 @@ jobs:
 
           expected=(
             "release-assets/metrolist-android-${APP_VERSION}.apk"
-            "release-assets/metrolist-android-${APP_VERSION}-compat.apk"
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
@@ -471,15 +448,6 @@ jobs:
           file-path: release-assets/metrolist-desktop-windows-x64-${{ needs.prepare.outputs.version }}.zip
           upload-filename: metrolist-desktop-windows-x64-${{ needs.prepare.outputs.version }}.zip
 
-      - name: Upload Android compatibility APK to Pixeldrain
-        id: pixeldrain-android-compat
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}-compat.apk
-          upload-filename: metrolist-android-${{ needs.prepare.outputs.version }}-compat.apk
-
       - name: Upload Linux AppImage to Pixeldrain
         id: pixeldrain-linux
         uses: ./.github/actions/upload-pixeldrain
@@ -530,7 +498,6 @@ jobs:
           TESTER_ROLE_ID: ${{ vars.DISCORD_TESTER_ROLE_ID }}
           DONOR_ROLE_ID: ${{ vars.DISCORD_DONOR_ROLE_ID }}
           ANDROID_URL: ${{ steps.pixeldrain-android.outputs.pixeldrain_url }}
-          ANDROID_COMPAT_URL: ${{ steps.pixeldrain-android-compat.outputs.pixeldrain_url }}
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
           MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
@@ -545,7 +512,7 @@ jobs:
 
           jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
           downloads="$(printf '%s\n%s\n%s\n%s' \
-            "[Android ARM64]($ANDROID_URL) | [Android TV / compatibility]($ANDROID_COMPAT_URL)" \
+            "[Android]($ANDROID_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
             "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"
@@ -593,7 +560,6 @@ jobs:
       - prepare
       - stage
       - android
-      - android-compat
       - windows
       - linux
       - macos

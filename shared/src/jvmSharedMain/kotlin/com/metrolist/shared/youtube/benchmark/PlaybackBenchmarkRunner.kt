@@ -5,17 +5,11 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientOption
-import com.metrolist.innertubex.sabr.ExperimentalSabrApi
-import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.PlaybackReporterPingResult
 import com.metrolist.shared.playback.WatchTimeSegments
 import com.metrolist.shared.playback.YouTubePlaybackReporter
-import com.metrolist.shared.playback.ffmpeg.AudioPlayer
-import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
-import com.metrolist.shared.playback.ffmpeg.SabrInputStream
-import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -31,12 +25,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
 data class PlaybackBenchmarkEnvironment(
     val httpClient: HttpClient,
     val resolverFor: (PlaybackClientOption) -> StreamResolver,
+    val playerFactory: () -> PlaybackBenchmarkPlayer,
     val youtubeRepository: YouTubeRepository? = null,
 )
 
@@ -98,7 +92,7 @@ class PlaybackBenchmarkRunner(
                 playbackClientOverrideId = profile.id,
             )
         var resource: PlaybackResource? = null
-        var player: AudioPlayer? = null
+        var player: PlaybackBenchmarkPlayer? = null
         var reporter: YouTubePlaybackReporter? = null
         var reporterScope: CoroutineScope? = null
         var startedAt = 0L
@@ -134,12 +128,8 @@ class PlaybackBenchmarkRunner(
             } == true
             usable = resolvedResource.url.isNotBlank() && resolvedResource.videoId == sample.videoId
             val firstDuration = resolvedResource.sabrBootstrap?.durationMs ?: 0L
-            val failure = AtomicReference<Throwable?>(null)
-            val audioPlayer =
-                AudioPlayer(
-                    onPlaybackFailed = { _, error -> failure.set(error) },
-                )
-            player = audioPlayer
+            val benchmarkPlayer = environment.playerFactory()
+            player = benchmarkPlayer
             environment.youtubeRepository?.let { repository ->
                 reporterScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                 reporter =
@@ -149,60 +139,57 @@ class PlaybackBenchmarkRunner(
                         onPingResult = playbackStatsRecorder::record,
                     )
             }
-            if (!audioPlayer.prepareBenchmarkResource(resolvedResource, environment.httpClient, mediaStatuses::add)) {
+            if (!benchmarkPlayer.prepare(resolvedResource, environment.httpClient, mediaStatuses::add)) {
                 noFailure = false
             } else {
-                duration = audioPlayer.getDuration().takeIf { it > 0L } ?: firstDuration.takeIf { it > 0L }
-                audioPlayer.play()
-                startedAt = audioPlayer.getCurrentPosition()
+                duration = benchmarkPlayer.duration().takeIf { it > 0L } ?: firstDuration.takeIf { it > 0L }
+                benchmarkPlayer.play()
+                startedAt = benchmarkPlayer.currentPosition()
                 watchtimeSegments.onPlay(startedAt)
                 val initialPlaybackMs = minOf(windowMs, INITIAL_PLAYBACK_WINDOW_MS)
                 advanced +=
                     playFor(
-                        audioPlayer,
+                        benchmarkPlayer,
                         initialPlaybackMs,
-                        failure,
                         watchtimeSegments,
                         reporter,
                         resolvedResource,
                     )
-                val mainWindowEnd = audioPlayer.getCurrentPosition()
+                val mainWindowEnd = benchmarkPlayer.currentPosition()
                 watchtimeSegments.onProgress(mainWindowEnd)
                 stable =
                     duration != null &&
-                    duration == (audioPlayer.getDuration().takeIf { it > 0L } ?: duration)
+                    duration == (benchmarkPlayer.duration().takeIf { it > 0L } ?: duration)
                 duration?.let { knownDuration ->
                     val forwardTarget = (mainWindowEnd + config.seekOffsetMs).coerceAtMost(knownDuration - 1L)
                     watchtimeSegments.onSeek(mainWindowEnd, forwardTarget, continuePlaying = true)
                     reporter?.onSeek(PLAYBACK_INSTANCE_ID, mainWindowEnd, forwardTarget, continuePlaying = true)
-                    audioPlayer.seekTo(forwardTarget)
-                    forwardSeek = awaitPosition(audioPlayer, forwardTarget, config.seekSettleTimeoutMs)
+                    benchmarkPlayer.seekTo(forwardTarget)
+                    forwardSeek = awaitPosition(benchmarkPlayer, forwardTarget, config.seekSettleTimeoutMs)
                     advanced +=
                         playFor(
-                            audioPlayer,
+                            benchmarkPlayer,
                             POST_FORWARD_PLAYBACK_MS,
-                            failure,
                             watchtimeSegments,
                             reporter,
                             resolvedResource,
                         )
-                    val forwardEnd = audioPlayer.getCurrentPosition()
+                    val forwardEnd = benchmarkPlayer.currentPosition()
                     watchtimeSegments.onProgress(forwardEnd)
                     val backwardTarget = (forwardEnd - config.seekOffsetMs).coerceAtLeast(0L)
                     watchtimeSegments.onSeek(forwardEnd, backwardTarget, continuePlaying = true)
                     reporter?.onSeek(PLAYBACK_INSTANCE_ID, forwardEnd, backwardTarget, continuePlaying = true)
-                    audioPlayer.seekTo(backwardTarget)
-                    backwardSeek = awaitPosition(audioPlayer, backwardTarget, config.seekSettleTimeoutMs)
+                    benchmarkPlayer.seekTo(backwardTarget)
+                    backwardSeek = awaitPosition(benchmarkPlayer, backwardTarget, config.seekSettleTimeoutMs)
                     advanced +=
                         playFor(
-                            player = audioPlayer,
+                            player = benchmarkPlayer,
                             durationMs = (windowMs - initialPlaybackMs - POST_FORWARD_PLAYBACK_MS).coerceAtLeast(0L),
-                            failure = failure,
                             watchtimeSegments = watchtimeSegments,
                             reporter = reporter,
                             resource = resolvedResource,
                         )
-                    val backwardEnd = audioPlayer.getCurrentPosition()
+                    val backwardEnd = benchmarkPlayer.currentPosition()
                     watchtimeSegments.onProgress(backwardEnd)
                     seeksSettled =
                         forwardTarget >= mainWindowEnd + MIN_SEEK_DIRECTION_MS &&
@@ -212,7 +199,7 @@ class PlaybackBenchmarkRunner(
                         (backwardSeek ?: Long.MAX_VALUE) <= forwardEnd - MIN_SEEK_DIRECTION_MS &&
                         backwardEnd >= (backwardSeek ?: Long.MAX_VALUE) + MIN_POST_SEEK_ADVANCE_MS
                 }
-                watchtimeEnd = audioPlayer.getCurrentPosition()
+                watchtimeEnd = benchmarkPlayer.currentPosition()
                 watchtimeSegments
                     .drain(currentPositionMs = watchtimeEnd, continuePlaying = false)
                     ?.segments
@@ -223,7 +210,7 @@ class PlaybackBenchmarkRunner(
                 reporter?.onPlaybackStopped(PLAYBACK_INSTANCE_ID, watchtimeEnd)
                 reporter?.awaitPendingPings()
             }
-            noFailure = noFailure && failure.get() == null
+            noFailure = noFailure && benchmarkPlayer.failure == null
             watchtimeRecorder.recordFinal(nonce)
             noHttp4xx = mediaStatuses.none { it in 400..499 }
             val assertions =
@@ -264,7 +251,7 @@ class PlaybackBenchmarkRunner(
             throw cancellation
         } catch (error: Throwable) {
             if (reporter != null) {
-                val finalPosition = runCatching { player?.getCurrentPosition() ?: 0L }.getOrDefault(0L)
+                val finalPosition = runCatching { player?.currentPosition() ?: 0L }.getOrDefault(0L)
                 reporter.onPlaybackStopped(PLAYBACK_INSTANCE_ID, finalPosition)
                 reporter.awaitPendingPings()
             } else {
@@ -307,62 +294,15 @@ class PlaybackBenchmarkRunner(
         }
     }
 
-    @OptIn(ExperimentalSabrApi::class)
-    private fun AudioPlayer.prepareBenchmarkResource(
-        resource: PlaybackResource,
-        httpClient: HttpClient,
-        onStatus: (Int) -> Unit,
-    ): Boolean {
-        val sabr = resource.sabrBootstrap
-        if (sabr != null) {
-            val input =
-                SabrInputStream(
-                    mediaSize = sabr.contentLengthBytes ?: resource.contentLengthBytes,
-                    streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
-                        SabrAudioStream(
-                            httpClient = httpClient,
-                            bootstrap = sabr,
-                            playbackPositionMs = playbackPositionMs,
-                            initialPlayerTimeMs = initialPlayerTimeMs,
-                            onResponse = { diagnostics -> diagnostics.httpStatus?.let(onStatus) },
-                            logger = MetrolistInnerTubeLogger,
-                        ).chunks()
-                    },
-                )
-            val maximumSize =
-                (sabr.contentLengthBytes ?: resource.contentLengthBytes)
-                    ?.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L)
-                    ?.toInt() ?: 1
-            return prepareStream(input, maximumSize, startPaused = false)
-        }
-        val contentLength = resource.contentLengthBytes
-        if (contentLength != null && contentLength > 0L) {
-            val input =
-                HttpRangeInputStream(
-                    url = resource.url,
-                    requestHeaders = resource.headers,
-                    mediaSize = contentLength,
-                    chunkSize = resource.rangeChunkSizeBytes.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
-                    onResponseStatus = onStatus,
-                )
-            return prepareStream(
-                input,
-                contentLength.coerceIn(1L, Int.MAX_VALUE.toLong() - 8L).toInt(),
-                startPaused = false,
-            )
-        }
-        return prepareFile(resource.url, resource.headers, startPaused = false)
-    }
-
     private suspend fun awaitPosition(
-        player: AudioPlayer,
+        player: PlaybackBenchmarkPlayer,
         target: Long,
         timeoutMs: Long,
     ): Long? {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (System.nanoTime() < deadline) {
             coroutineContext.ensureActive()
-            val position = player.getCurrentPosition()
+            val position = player.currentPosition()
             if (kotlin.math.abs(position - target) <= 1_000L) return position
             kotlinx.coroutines.delay(50L)
         }
@@ -370,22 +310,21 @@ class PlaybackBenchmarkRunner(
     }
 
     private suspend fun playFor(
-        player: AudioPlayer,
+        player: PlaybackBenchmarkPlayer,
         durationMs: Long,
-        failure: AtomicReference<Throwable?>,
         watchtimeSegments: WatchTimeSegments,
         reporter: YouTubePlaybackReporter?,
         resource: PlaybackResource,
     ): Long {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(durationMs)
         var sampledAtNanos = System.nanoTime()
-        var sampledPositionMs = player.getCurrentPosition()
+        var sampledPositionMs = player.currentPosition()
         var advancedMs = 0L
-        while (System.nanoTime() < deadline && failure.get() == null) {
+        while (System.nanoTime() < deadline && player.failure == null) {
             coroutineContext.ensureActive()
             kotlinx.coroutines.delay(100L)
             val nowNanos = System.nanoTime()
-            val positionMs = player.getCurrentPosition()
+            val positionMs = player.currentPosition()
             val elapsedMs = TimeUnit.NANOSECONDS.toMillis(nowNanos - sampledAtNanos).coerceAtLeast(0L)
             val deltaMs = positionMs - sampledPositionMs
             if (deltaMs in 0L..(elapsedMs + POSITION_ADVANCE_TOLERANCE_MS)) advancedMs += deltaMs
@@ -397,7 +336,7 @@ class PlaybackBenchmarkRunner(
                 resource = resource,
                 positionMs = positionMs,
                 isRendering = player.isPlaying(),
-                wantsPlayback = player.wantsPlayback,
+                wantsPlayback = player.wantsPlayback(),
                 playbackSpeed = 1f,
             )
         }

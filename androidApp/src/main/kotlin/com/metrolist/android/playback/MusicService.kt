@@ -69,7 +69,6 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.selectRadioQueueChip
-import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -115,7 +114,6 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import com.metrolist.android.BuildConfig as AndroidBuildConfig
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 
@@ -254,13 +252,8 @@ class MusicService :
                 localAddresses = ::castNetworkAddresses,
                 appVersion = BuildConfig.APP_VERSION,
             )
-        player =
-            if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) {
-                NativeAndroidPlaybackPlayer(this, MusicPlayer())
-            } else {
-                ExoPlaybackPlayer(this)
-            }
-        media3Player = FFmpegPlayer(player)
+        player = ExoPlaybackPlayer(this)
+        media3Player = MediaSessionPlayer(player)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
         sleepTimerController = SleepTimerController(serviceScope, MusicSleepTimerPlayer(player))
@@ -281,10 +274,7 @@ class MusicService :
         observeSettingsChanges()
         startDiscordSync()
 
-        Timber.tag(TAG).d(
-            "MusicService created backend=%s",
-            if (AndroidBuildConfig.USE_NATIVE_AUDIO_ENGINE) "native" else "compat",
-        )
+        Timber.tag(TAG).d("MusicService created backend=Media3")
     }
 
     private fun castNetworkAddresses(): List<InetAddress> {

@@ -7,7 +7,7 @@ import com.metrolist.innertubex.extraction.replaceClientPlaybackNonce
 
 internal fun PlaybackResource.withFreshClientPlaybackNonce(): PlaybackResource = withClientPlaybackNonce(generateClientPlaybackNonce())
 
-internal fun PlaybackResource.withClientPlaybackNonce(clientPlaybackNonce: String): PlaybackResource {
+fun PlaybackResource.withClientPlaybackNonce(clientPlaybackNonce: String): PlaybackResource {
     val tracking = playbackTracking ?: return this
     return copy(
         url = replaceClientPlaybackNonce(url, clientPlaybackNonce),
