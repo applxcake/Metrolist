@@ -49,14 +49,16 @@ class AnimatedCoverLoopTest {
                     looping = true,
                 )
             try {
-                val videoUrl = video.toURI().toString()
+                // FFmpeg's file: URL handling is platform-dependent. This test is about the
+                // local-file loop path, so pass the native filesystem path on every OS.
+                val videoPath = video.absolutePath
                 assertTrue(
                     player.load(
-                        url = videoUrl,
+                        url = videoPath,
                         positionProvider = { 0L },
                     ),
                 )
-                assertEquals(videoUrl, player.currentUrl)
+                assertEquals(videoPath, player.currentUrl)
                 player.setVolume(0f)
                 player.play()
 
