@@ -134,7 +134,7 @@
 
     <string name="edit_playlist">Edit playlist</string>
     <string name="create_playlist">Create playlist</string>
-    <string name="could_not_create_playlist">Couldn't create playlist: %1$s</string>
+    <string name="could_not_create_playlist">Couldn’t create playlist: %1$s</string>
     <string name="error_playlist_name_empty">Playlist name cannot be empty.</string>
 
     <string name="duplicates">Duplicates</string>
@@ -341,7 +341,7 @@
     <string name="action_backup">Backup</string>
     <string name="action_restore">Restore</string>
     <string name="backup_create_success">Backup created successfully</string>
-    <string name="backup_create_failed">Couldn't create backup</string>
+    <string name="backup_create_failed">Couldn’t create backup</string>
     <string name="restore_failed">Failed to restore backup</string>
 
     <string name="dismiss">Dismiss</string>
@@ -824,7 +824,7 @@
     <string name="slider_track_thickness">Slider thickness</string>
     <string name="playback_speed">Playback speed</string>
     <string name="playback_speed_action">Tempo &amp; pitch</string>
-    <string name="playback_speed_description">Change the song's tempo and pitch</string>
+    <string name="playback_speed_description">Change the song’s tempo and pitch</string>
     <string name="playback_speed_value">%1$.2f×</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="equalizer">Equalizer</string>
@@ -836,7 +836,7 @@
     <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
     <string name="artwork">Artwork</string>
     <string name="apple_music_artwork_title">Apple Music artwork</string>
-    <string name="apple_music_artwork_description">Use Apple Music's high-resolution artwork as the primary source. Falls back to default artwork when a match isn't found.</string>
+    <string name="apple_music_artwork_description">Use Apple Music’s high-resolution artwork as the primary source. Falls back to default artwork when a match isn’t found.</string>
 
     <!-- Settings: Updates -->
     <string name="updates_title">App update</string>
@@ -878,7 +878,7 @@
     <string name="device_connect_summary">Connect devices on your network signed in to the same account. Encrypted (ECDH + AES-GCM).</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Enable</string>
-    <string name="device_connect_open_mode">Open mode: you're not signed in, so any nearby device can pair with this one.</string>
+    <string name="device_connect_open_mode">Open mode: you’re not signed in, so any nearby device can pair with this one.</string>
     <string name="copy_logs">Copy logs</string>
     <string name="device_connect_logs_copied">Logs copied to clipboard</string>
     <string name="device_connect_running">Running · port %1$d · %2$s</string>
@@ -918,7 +918,7 @@
     <string name="lastfm_friends_connect_hint">Connect your Last.fm account to see what your friends are listening to</string>
     <string name="lastfm_friends_loading">Loading friend activity…</string>
     <string name="lastfm_friends_empty">No friend activity right now. Follow each other on Last.fm to become friends.</string>
-    <string name="lastfm_friends_error">Couldn't load friend activity</string>
+    <string name="lastfm_friends_error">Couldn’t load friend activity</string>
     <string name="side_menu_pin_to_app_bar">Pin to Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">Unpin from Top Bar</string>
 
@@ -1010,9 +1010,9 @@
     <string name="collection_sort_oldest">Oldest</string>
     <string name="compact_rounded">Compact rounded</string>
     <string name="configured">Configured</string>
-    <string name="could_not_add_to_playlist">Couldn't add to %1$s: %2$s</string>
-    <string name="could_not_finish_adding_song">Couldn't finish adding %1$s: %2$s</string>
-    <string name="could_not_finish_removing_songs">Couldn't finish removing songs: %1$s</string>
+    <string name="could_not_add_to_playlist">Couldn’t add to %1$s: %2$s</string>
+    <string name="could_not_finish_adding_song">Couldn’t finish adding %1$s: %2$s</string>
+    <string name="could_not_finish_removing_songs">Couldn’t finish removing songs: %1$s</string>
     <string name="could_not_queue_download">Could not queue download</string>
     <string name="country_poland">Poland</string>
     <string name="crash_paste_url" translatable="false">Paste URL: %1$s</string>
@@ -1093,7 +1093,7 @@
     <string name="history_remote_delete_unavailable">Remote deletion is unavailable until this item has synced from YouTube while you are signed in.</string>
     <string name="history_remove_item_message">Remove &quot;%1$s&quot; from your listening history.</string>
     <string name="history_sort_listening_time">Listening time</string>
-    <string name="home_load_item_failed">Couldn't load %1$s</string>
+    <string name="home_load_item_failed">Couldn’t load %1$s</string>
     <string name="home_similar_to_artist">Similar to %1$s</string>
     <string name="home_trending_title">Pop tube of the moment</string>
     <string name="hours_and_minutes">%1$s %2$s</string>
@@ -1355,7 +1355,7 @@
     <string name="stored_sort_last_used">Last used</string>
     <!-- Translators: Generic subscriber-count label outside an artist header. -->
     <string name="subscribers">Subscribers</string>
-    <string name="subscribe_failed">Couldn't subscribe</string>
+    <string name="subscribe_failed">Couldn’t subscribe</string>
     <string name="suggest">Suggest</string>
     <string name="suggested_to_host">Suggested to host</string>
     <string name="suggestions">Suggestions</string>
@@ -1505,10 +1505,10 @@
     <string name="show_less">Show less</string>
     <string name="genres">Genres</string>
     <string name="total_views">Total views</string>
-    <string name="could_not_load_info">Couldn't load artist info</string>
+    <string name="could_not_load_info">Couldn’t load artist info</string>
     <string name="lastfm_profile_hint">You can help by adding information to their Last.fm profile.</string>
     <string name="no_bio_title">No bio available</string>
-    <string name="no_bio_hint">This artist doesn't have a bio yet, but you can help by editing their Last.fm profile.</string>
+    <string name="no_bio_hint">This artist doesn’t have a bio yet, but you can help by editing their Last.fm profile.</string>
     <string name="lastfm_link_text">Last.fm profile</string>
 
     <!-- Menu descriptions -->
@@ -1583,7 +1583,7 @@
     <!-- Player Settings -->
     <string name="player_settings_category">Category</string>
     <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
-    <string name="disable_load_more_when_repeat_all_desc">Don't automatically load more songs or similar content when repeat all is enabled</string>
+    <string name="disable_load_more_when_repeat_all_desc">Don’t automatically load more songs or similar content when repeat all is enabled</string>
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <string name="resume_on_bluetooth_connect">Resume on Bluetooth connect</string>
     <string name="keep_screen_on_when_player_is_expanded">Keep screen on when player is expanded</string>
@@ -1592,7 +1592,7 @@
     <string name="crossfade_desc">Crossfade between songs</string>
     <string name="crossfade_duration">Crossfade duration</string>
     <string name="crossfade_gapless">Disable for gapless albums</string>
-    <string name="crossfade_gapless_desc">Don't crossfade if the album is gapless</string>
+    <string name="crossfade_gapless_desc">Don’t crossfade if the album is gapless</string>
 
     <!-- Romanization Settings -->
     <string name="lyrics_romanize_title">Romanization</string>
@@ -1634,13 +1634,13 @@
     <string name="username">Username</string>
     <string name="password">Password</string>
 
-    <string name="details_desc">View the song's information</string>
+    <string name="details_desc">View the song’s information</string>
     <string name="play_next_desc">Add to the top of your queue</string>
     <string name="add_to_queue_desc">Add to the bottom of your queue</string>
     <string name="download_desc">Make available for offline playback</string>
     <string name="refetch_desc">Fetch the latest metadata from YouTube Music</string>
     <string name="cache_size_warning_title">Hold on!</string>
-    <string name="cache_size_warning_message">You've chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
+    <string name="cache_size_warning_message">You’ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
 
     <!-- Lyrics Animation Styles -->
     <string name="lyrics_animation_style">Word-by-word animation style</string>
@@ -1822,7 +1822,7 @@
     <string name="lastfm_activity_manage_on_lastfm">Manage</string>
     <string name="lastfm_activity_discord_integration">Discord integration</string>
     <string name="lastfm_activity_discord_integration_desc">Show your activity on Discord</string>
-    <string name="lastfm_friend_activity_title">%1$s's activity</string>
+    <string name="lastfm_friend_activity_title">%1$s’s activity</string>
     <string name="lastfm_friend_go_to_profile">Go to profile</string>
     <string name="lastfm_friend_you_follow">You follow %1$s</string>
     <string name="lastfm_friend_listening_now">Now playing</string>
