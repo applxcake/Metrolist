@@ -73,6 +73,8 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 

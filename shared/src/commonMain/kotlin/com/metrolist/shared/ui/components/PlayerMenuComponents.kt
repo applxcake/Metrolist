@@ -34,6 +34,8 @@ data class PlayerMenuAction(
     val title: String,
     val description: String? = null,
     val enabled: Boolean = true,
+    val selected: Boolean? = null,
+    val prominent: Boolean = false,
     val onClick: () -> Unit,
 )
 

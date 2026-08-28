@@ -80,6 +80,9 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.MediaMenuHeader
+import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 
 @OptIn(ExperimentalMaterial3Api::class)

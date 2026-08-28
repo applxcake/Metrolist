@@ -81,6 +81,9 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.MediaMenuHeader
+import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

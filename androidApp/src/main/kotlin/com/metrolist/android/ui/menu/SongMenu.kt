@@ -3,7 +3,6 @@ package com.metrolist.android.ui.menu
 import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,9 +32,10 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.components.PlayerMenuActionGroup
-import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.MediaDownloadState
+import com.metrolist.shared.ui.menu.MediaMenuSheetContent
+import com.metrolist.shared.ui.menu.songMediaMenuModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -218,143 +218,39 @@ fun SongMenu(
         return
     }
 
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
-        ExpressiveMediaMenuHeader(
-            title = song.title,
-            subtitle = artistName,
-            thumbnail = song.thumbnail,
-            modifier = Modifier.padding(top = 12.dp),
-            isExplicit = song.isExplicit,
-            actions =
-                listOfNotNull(
-                    onLike?.let { action ->
-                        MediaMenuHeaderAction(
-                            icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.action_like),
-                            onClick = action,
-                            isToggle = true,
-                            isChecked = isLiked,
-                        )
-                    },
-                    onPlay?.let { action ->
-                        MediaMenuHeaderAction(
-                            MetrolistIcons.Rounded.PlayArrow,
-                            stringResource(R.string.play),
-                            onClick = {
-                                action()
-                                onDismiss()
-                            },
-                            isPrimary = true,
-                        )
-                    },
-                ),
-        )
-
-        PlayerMenuPrimaryActions(
-            actions =
-                listOfNotNull(
-                    onStartRadio?.takeUnless { isGuest }?.let {
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.Sensors,
-                            stringResource(R.string.start_radio),
-                            onClick = it,
-                        )
-                    },
-                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist)) {
-                        if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true
-                    },
-                    onShare?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
-                            it()
-                            onDismiss()
-                        }
-                    },
-                ),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-
-        PlayerMenuActionGroup(
-            actions =
-                if (isGuest) {
-                    listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.suggest_to_host)) {
-                            listenTogetherManager?.suggestTrack(song)
-                            Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
-                            onDismiss()
-                        },
-                    )
+    val model =
+        songMediaMenuModel(
+            song = song,
+            onDismiss = onDismiss,
+            isLiked = isLiked,
+            isGuest = isGuest,
+            isPinned = speedDialToggle.isPinned,
+            downloadState =
+                if (downloadAction.isDownloaded) {
+                    MediaDownloadState.DOWNLOADED
                 } else {
-                    listOfNotNull(
-                        onPlayNext?.let {
-                            PlayerMenuAction(
-                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                stringResource(R.string.play_next),
-                                stringResource(R.string.play_next_desc),
-                            ) {
-                                it()
-                                onDismiss()
-                            }
-                        },
-                        onAddToQueue?.let {
-                            PlayerMenuAction(
-                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                stringResource(R.string.add_to_queue),
-                                stringResource(R.string.add_to_queue_desc),
-                            ) {
-                                it()
-                                onDismiss()
-                            }
-                        },
-                    )
+                    MediaDownloadState.NOT_DOWNLOADED
                 },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        )
-
-        PlayerMenuActionGroup(
-            actions =
-                listOfNotNull(
-                    speedDialToggle.let { toggle ->
-                        PlayerMenuAction(
-                            MetrolistIcons.Filled.PushPin,
-                            stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
-                        ) {
-                            toggle.toggle()
-                            onDismiss()
-                        }
-                    },
-                    onRemove?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel ?: stringResource(R.string.remove)) {
-                            it()
-                            onDismiss()
-                        }
-                    },
-                    PlayerMenuAction(
-                        if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
-                        stringResource(if (downloadAction.isDownloaded) R.string.remove_download else R.string.action_download),
-                        stringResource(if (downloadAction.isDownloaded) R.string.delete_downloaded_audio else R.string.download_desc),
-                    ) {
-                        downloadAction.invoke()
-                        onDismiss()
-                    },
-                ),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        )
-
-        PlayerMenuActionGroup(
-            actions =
+            onPlay = onPlay,
+            onLike = onLike,
+            onStartRadio = onStartRadio,
+            onAddToPlaylist = { if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true },
+            onShare = onShare,
+            onSuggestToHost = {
+                listenTogetherManager?.suggestTrack(song)
+                Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
+            },
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onTogglePin = speedDialToggle.toggle,
+            onDownload = downloadAction.invoke,
+            onRemove = onRemove,
+            removeLabel = removeLabel,
+            onGoToAlbum = onGoToAlbum,
+            additionalActions =
                 listOfNotNull(
                     onGoToArtist?.let {
                         PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(R.string.view_artist), artistName) {
-                            it()
-                            onDismiss()
-                        }
-                    },
-                    onGoToAlbum?.let {
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.Album,
-                            stringResource(if (song.podcastId != null) R.string.view_podcast else R.string.view_album),
-                            song.album?.name,
-                        ) {
                             it()
                             onDismiss()
                         }
@@ -381,12 +277,12 @@ fun SongMenu(
                             stringResource(R.string.edit),
                             stringResource(R.string.edit_song_description),
                         ) {
-                            showEditDialog =
-                                true
+                            showEditDialog = true
                         }
                     },
                 ),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp),
         )
+    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+        MediaMenuSheetContent(model)
     }
 }

@@ -87,6 +87,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
+import com.metrolist.desktop.state.playback.DesktopPlaybackController
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.DesktopMenuBar
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
@@ -145,6 +146,7 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.screenForNavigationId
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.utils.XdgUtils
@@ -190,7 +192,11 @@ fun WindowScope.App(
     checkDarkMode: (Boolean) -> Unit,
     isLinux: Boolean = false,
 ) {
-    CompositionLocalProvider(LocalNavigator provides navigator) {
+    val playbackController = remember { DesktopPlaybackController(AppState.scope) }
+    CompositionLocalProvider(
+        LocalNavigator provides navigator,
+        LocalPlaybackController provides playbackController,
+    ) {
         AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
     }
 }

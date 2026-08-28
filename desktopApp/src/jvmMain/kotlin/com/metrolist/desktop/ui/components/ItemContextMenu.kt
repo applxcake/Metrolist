@@ -143,353 +143,24 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.CursorContextMenuState
+import com.metrolist.shared.ui.menu.CursorDropdownMenu
+import com.metrolist.shared.ui.menu.ExpressiveMenuActionGroup
+import com.metrolist.shared.ui.menu.MediaContextMenu
+import com.metrolist.shared.ui.menu.MediaDownloadState
+import com.metrolist.shared.ui.menu.albumMediaMenuModel
+import com.metrolist.shared.ui.menu.artistMediaMenuModel
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.playlistMediaMenuModel
+import com.metrolist.shared.ui.menu.podcastMediaMenuModel
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-
-@Stable
-class CursorContextMenuState {
-    var expanded by mutableStateOf(false)
-        private set
-    var offset by mutableStateOf(DpOffset.Zero)
-        private set
-
-    fun open() {
-        expanded = true
-    }
-
-    fun openAnchored() {
-        offset = DpOffset.Zero
-        expanded = true
-    }
-
-    fun dismiss() {
-        expanded = false
-    }
-
-    internal fun updateCursor(
-        position: Offset,
-        density: androidx.compose.ui.unit.Density,
-    ) {
-        with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
-    }
-}
-
-@Composable
-fun rememberCursorContextMenuState(): CursorContextMenuState = remember { CursorContextMenuState() }
-
-fun Modifier.cursorContextMenu(
-    state: CursorContextMenuState,
-    openOnSecondaryClick: Boolean = true,
-): Modifier =
-    composed {
-        val density = LocalDensity.current
-        var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
-        onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
-            .onPreviewKeyEvent { event ->
-                val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
-                if (event.type == KeyEventType.KeyDown && opensMenu) {
-                    state.openAnchored()
-                    true
-                } else {
-                    false
-                }
-            }.pointerInput(state, density, windowOrigin) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(windowOrigin + it.position, density) }
-                            if (openOnSecondaryClick && event.buttons.isSecondaryPressed) state.open()
-                        }
-                    }
-                }
-            }
-    }
-
-@Composable
-fun CursorDropdownMenu(
-    expanded: Boolean,
-    offset: DpOffset,
-    onDismissRequest: () -> Unit,
-    anchorOffset: DpOffset = DpOffset.Zero,
-    animated: Boolean = true,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (offset == DpOffset.Zero && animated) {
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            offset = anchorOffset,
-            modifier = modifier.then(Modifier.heightIn(max = 720.dp)),
-            shape = ComponentShapes.MenuExteriorShape,
-            content = content,
-        )
-        return
-    }
-    val transition = updateTransition(targetState = expanded, label = "MenuTransition")
-    if (!transition.currentState && !transition.targetState) return
-
-    val density = LocalDensity.current
-    val cursor = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
-    val anchorDelta = with(density) { IntOffset(anchorOffset.x.roundToPx(), anchorOffset.y.roundToPx()) }
-    val positionProvider =
-        remember(cursor, anchorDelta, offset) {
-            object : PopupPositionProvider {
-                override fun calculatePosition(
-                    anchorBounds: androidx.compose.ui.unit.IntRect,
-                    windowSize: IntSize,
-                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                    popupContentSize: IntSize,
-                ): IntOffset {
-                    val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-                    val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                    return if (offset != DpOffset.Zero) {
-                        IntOffset(cursor.x.coerceIn(0, maxX), cursor.y.coerceIn(0, maxY))
-                    } else {
-                        val x =
-                            if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                                anchorBounds.right - popupContentSize.width + anchorDelta.x
-                            } else {
-                                anchorBounds.left - anchorDelta.x
-                            }
-                        val y = anchorBounds.top - popupContentSize.height + anchorDelta.y
-                        IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
-                    }
-                }
-            }
-        }
-    Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = onDismissRequest,
-        properties = PopupProperties(focusable = true),
-    ) {
-        transition.AnimatedVisibility(
-            visible = { it },
-            enter =
-                fadeIn(animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
-                    scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
-                    expandVertically(expandFrom = Alignment.Top, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)),
-            exit =
-                fadeOut(animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
-                    scaleOut(targetScale = 0.85f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
-                    shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)),
-        ) {
-            Surface(
-                shape = ComponentShapes.MenuExteriorShape,
-                color = MenuDefaults.containerColor,
-                tonalElevation = MenuDefaults.TonalElevation,
-                shadowElevation = MenuDefaults.ShadowElevation,
-            ) {
-                Column(
-                    modifier =
-                        modifier
-                            .widthIn(min = 200.dp, max = 400.dp)
-                            .heightIn(max = 720.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = 8.dp),
-                    content = content,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun MediaContextMenu(
-    expanded: Boolean,
-    offset: DpOffset,
-    anchorOffset: DpOffset = DpOffset.Zero,
-    animated: Boolean = true,
-    onDismiss: () -> Unit,
-    title: String,
-    subtitle: String?,
-    thumbnail: String?,
-    fallbackIcon: ImageVector? = null,
-    thumbnailModifier: Modifier = Modifier.size(52.dp),
-    isExplicit: Boolean = false,
-    primaryActions: List<PlayerMenuAction> = emptyList(),
-    actionGroups: List<List<PlayerMenuAction>>,
-) {
-    CursorDropdownMenu(expanded, offset, onDismiss, anchorOffset, animated) {
-        Column(
-            modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit)
-            ExpressiveMenuPrimaryActions(primaryActions)
-
-            val groups = actionGroups.filter { it.isNotEmpty() }
-            groups.forEachIndexed { groupIndex, actions ->
-                ExpressiveMenuActionGroup(actions, groupIndex, groups.size)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediaContextMenuHeader(
-    title: String,
-    subtitle: String?,
-    thumbnail: String?,
-    fallbackIcon: ImageVector?,
-    thumbnailModifier: Modifier,
-    isExplicit: Boolean,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier =
-                thumbnailModifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (thumbnail != null) {
-                AsyncImage(
-                    url = thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            } else if (fallbackIcon != null) {
-                Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(28.dp))
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Text(
-                            "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).basicMarquee(),
-                )
-            }
-            subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
-    if (actions.isEmpty()) return
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        actions.take(3).forEachIndexed { index, action ->
-            val shape =
-                when {
-                    actions.size == 1 -> ComponentShapes.MenuGroupShape
-
-                    index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
-
-                    index ==
-                        actions
-                            .take(
-                                3,
-                            ).lastIndex
-                    -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-
-                    else -> RoundedCornerShape(5.dp)
-                }
-            Surface(
-                onClick = action.onClick,
-                enabled = action.enabled,
-                modifier = Modifier.weight(1f).height(76.dp),
-                shape = shape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        action.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ExpressiveMenuActionGroup(
-    actions: List<PlayerMenuAction>,
-    groupIndex: Int,
-    groupCount: Int,
-) {
-    DropdownMenuGroup(
-        shapes = MenuDefaults.groupShape(groupIndex, groupCount),
-        modifier = Modifier.fillMaxWidth(),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-    ) {
-        actions.forEachIndexed { index, action ->
-            DropdownMenuItem(
-                onClick = action.onClick,
-                text = {
-                    Text(action.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                supportingText =
-                    action.description?.let { description ->
-                        {
-                            Text(
-                                description,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                shape = MenuDefaults.itemShape(index, actions.size).shape,
-                leadingIcon = {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(22.dp))
-                },
-                enabled = action.enabled,
-            )
-        }
-    }
-}
 
 @Composable
 fun SongContextMenu(
@@ -504,152 +175,68 @@ fun SongContextMenu(
     additionalActions: List<PlayerMenuAction> = emptyList(),
     onDismiss: () -> Unit,
 ) {
+    val playback = LocalPlaybackController.current
     val isLiked = PlayerState.isLiked(song.id)
     val isDisliked = PlayerState.isDisliked(song.id)
     val isGuest = PlayerState.isListenTogetherGuest()
-
-    MediaContextMenu(
-        expanded = expanded,
-        offset = offset,
-        onDismiss = onDismiss,
-        title = song.title,
-        subtitle = song.artists.joinToString(", ") { it.name },
-        thumbnail = song.previewThumbnailUrl,
-        thumbnailModifier = Modifier.songThumbSize(song, 52.dp),
-        isExplicit = song.isExplicit,
-        primaryActions =
-            listOfNotNull(
-                song.takeUnless { isGuest }?.let {
-                    PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.start_radio)) {
-                        PlayerState.startRadio(song)
-                        onDismiss()
-                    }
-                },
-                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
-                    showAddToPlaylist(song)
-                    onDismiss()
-                },
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                    shareSong(song)
-                    onDismiss()
-                },
-            ),
-        actionGroups =
-            listOf(
-                if (isGuest) {
-                    listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.suggest_to_host)) {
-                            suggestToHost(song)
-                            onDismiss()
-                        },
-                    )
+    val downloadState = mediaDownloadState(song.id)
+    val isPinned = song.id in HomeState.uiState.speedDialPinnedIds
+    val model =
+        songMediaMenuModel(
+            song = song,
+            onDismiss = onDismiss,
+            isLiked = isLiked,
+            isDisliked = isDisliked,
+            isGuest = isGuest,
+            isPinned = isPinned,
+            downloadState = downloadState,
+            downloadProgress = ((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt(),
+            onPlay = { playback.play(song) },
+            onLike = {
+                PlayerState.toggleLike(song)
+                onDismiss()
+            },
+            onDislike = { PlayerState.toggleDislike(song) },
+            onStartRadio = { playback.startRadio(song) },
+            onAddToPlaylist = {
+                showAddToPlaylist(song)
+                onDismiss()
+            },
+            onShare = { shareSong(song) },
+            onSuggestToHost = { suggestToHost(song) },
+            onPlayNext = { playback.playNext(listOf(song)) },
+            onAddToQueue = { playback.addToQueue(listOf(song)) },
+            onTogglePin = {
+                if (isPinned) HomeState.unpinSpeedDialItem(song.id) else HomeState.pinSpeedDialItem(song)
+            },
+            onDownload = {
+                if (downloadState == MediaDownloadState.DOWNLOADED) {
+                    DownloadManager.deleteDownload(song.id)
+                    LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
+                    LibraryState.downloadStates = DownloadManager.downloadStates.value
                 } else {
-                    listOf(
-                        PlayerMenuAction(
-                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            stringResource(Res.string.play_next),
-                            stringResource(Res.string.add_to_top_of_queue),
-                        ) {
-                            PlayerState.playNext(song)
-                            onDismiss()
-                        },
-                        PlayerMenuAction(
-                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            stringResource(Res.string.add_to_queue),
-                            stringResource(Res.string.add_to_bottom_of_queue),
-                        ) {
-                            PlayerState.addToQueue(song)
-                            onDismiss()
-                        },
-                    )
-                },
-                listOfNotNull(
-                    onMoveUp?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Default.ChevronLeft, stringResource(Res.string.move_up)) {
-                            action()
-                            onDismiss()
+                    DownloadManager.download(song)
+                }
+            },
+            onHideFromLibrary = onHideFromLibrary,
+            onMoveUp = onMoveUp,
+            onMoveDown = onMoveDown,
+            onRemove = onRemoveFromPlaylist,
+            removeLabel = removeLabel,
+            onGoToArtist = ArtistState::fetchArtistData,
+            onGoToAlbum =
+                song.album?.id?.let { albumId ->
+                    {
+                        if (song.podcastId != null) {
+                            PodcastState.fetch(albumId)
+                        } else {
+                            PlaylistAlbumState.fetchAlbumData(albumId)
                         }
-                    },
-                    onMoveDown?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Default.ChevronRight, stringResource(Res.string.move_down)) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                    onRemoveFromPlaylist?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel ?: stringResource(Res.string.remove_from_playlist)) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                ),
-                listOfNotNull(
-                    speedDialAction(
-                        item = song,
-                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
-                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
-                        onDismiss = onDismiss,
-                    ),
-                    onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    PlayerMenuAction(
-                        if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        if (isLiked) stringResource(Res.string.unlike) else stringResource(Res.string.action_like),
-                    ) {
-                        PlayerState.toggleLike(song)
-                        onDismiss()
-                    },
-                    PlayerMenuAction(
-                        MetrolistIcons.Filled.Remove,
-                        if (isDisliked) stringResource(Res.string.remove_dislike) else stringResource(Res.string.dislike_song),
-                    ) {
-                        PlayerState.toggleDislike(song)
-                        onDismiss()
-                    },
-                    songDownloadAction(song, onDismiss),
-                ),
-                buildList {
-                    song.artists.filter { it.id != null }.forEach { artist ->
-                        add(
-                            PlayerMenuAction(
-                                MetrolistIcons.Outlined.Person,
-                                if (song.artists.count { it.id != null } ==
-                                    1
-                                ) {
-                                    stringResource(Res.string.view_artist)
-                                } else {
-                                    stringResource(Res.string.view_artist) +
-                                        " ${artist.name}"
-                                },
-                                artist.name,
-                            ) {
-                                ArtistState.fetchArtistData(requireNotNull(artist.id))
-                                onDismiss()
-                            },
-                        )
-                    }
-                    val album = song.album
-                    album?.id?.let { albumId ->
-                        add(
-                            PlayerMenuAction(
-                                MetrolistIcons.Outlined.Album,
-                                if (song.podcastId !=
-                                    null
-                                ) {
-                                    stringResource(Res.string.view_podcast)
-                                } else {
-                                    stringResource(Res.string.view_album)
-                                },
-                                album.name,
-                            ) {
-                                if (song.podcastId != null) PodcastState.fetch(albumId) else PlaylistAlbumState.fetchAlbumData(albumId)
-                                onDismiss()
-                            },
-                        )
                     }
                 },
-                additionalActions,
-            ),
-    )
+            additionalActions = additionalActions,
+        )
+    MediaContextMenu(model, expanded, offset, onDismiss, Modifier.songThumbSize(song, 52.dp))
 }
 
 @Composable
@@ -663,44 +250,32 @@ fun AlbumContextMenu(
     pinnedId: String? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
-    MediaContextMenu(
-        expanded = expanded,
-        offset = offset,
-        onDismiss = onDismiss,
-        title = album.title,
-        subtitle = album.artists.joinToString(", ") { it.name },
-        thumbnail = album.thumbnail,
-        primaryActions =
-            listOf(
-                collectionPlayAction(album, songs, onDismiss),
-                collectionShuffleAction(album, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                    AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}")
-                    onDismiss()
-                },
-            ),
-        actionGroups =
-            listOf(
-                collectionQueueActions(album, songs, onDismiss),
-                listOfNotNull(
-                    speedDialAction(
-                        item = album,
-                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
-                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
-                        onDismiss = onDismiss,
-                    ),
-                    onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(album, songs, stringResource(Res.string.download_album), onDismiss),
-                ),
-                album.artists.filter { it.id != null }.map { artist ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(Res.string.view_artist), artist.name) {
-                        ArtistState.fetchArtistData(requireNotNull(artist.id))
-                        onDismiss()
-                    }
-                },
-                additionalActions,
-            ),
-    )
+    val playback = LocalPlaybackController.current
+    val isPinned = album.id in HomeState.uiState.speedDialPinnedIds
+    val model =
+        albumMediaMenuModel(
+            album = album,
+            onDismiss = onDismiss,
+            isPinned = isPinned,
+            onPlay = { withMediaSongs(album, songs) { loaded -> playback.play(loaded.first(), loaded) } },
+            onShuffle = {
+                withMediaSongs(album, songs) { loaded ->
+                    val shuffled = loaded.shuffled()
+                    playback.play(shuffled.first(), shuffled)
+                }
+            },
+            onShare = { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}") },
+            onPlayNext = { withMediaSongs(album, songs, playback::playNext) },
+            onAddToQueue = { withMediaSongs(album, songs, playback::addToQueue) },
+            onTogglePin = {
+                if (isPinned) HomeState.unpinSpeedDialItem(album.id) else HomeState.pinSpeedDialItem(album)
+            },
+            onDownload = { withMediaSongs(album, songs) { loaded -> loaded.forEach(DownloadManager::download) } },
+            onHideFromLibrary = onHideFromLibrary,
+            onGoToArtist = ArtistState::fetchArtistData,
+            additionalActions = additionalActions,
+        )
+    MediaContextMenu(model, expanded, offset, onDismiss)
 }
 
 @Composable
@@ -715,46 +290,32 @@ fun ArtistContextMenu(
     onToggleSubscription: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
-    MediaContextMenu(
-        expanded = expanded,
-        offset = offset,
-        onDismiss = onDismiss,
-        title = artist.title,
-        subtitle = artist.subscribers,
-        thumbnail = artist.thumbnail,
-        primaryActions =
-            listOf(
-                collectionPlayAction(artist, emptyList(), onDismiss),
-                collectionShuffleAction(artist, emptyList(), onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                    AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}")
-                    onDismiss()
-                },
-            ),
-        actionGroups =
-            listOf(
-                collectionQueueActions(artist, emptyList(), onDismiss),
-                listOfNotNull(
-                    speedDialAction(
-                        item = artist,
-                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
-                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
-                        onDismiss = onDismiss,
-                    ),
-                    onToggleSubscription?.let { action ->
-                        PlayerMenuAction(
-                            if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
-                            if (isSubscribed == true) stringResource(Res.string.unsubscribe) else stringResource(Res.string.subscribe),
-                        ) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                    onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                ),
-                additionalActions,
-            ),
-    )
+    val playback = LocalPlaybackController.current
+    val isPinned = artist.id in HomeState.uiState.speedDialPinnedIds
+    val model =
+        artistMediaMenuModel(
+            artist = artist,
+            onDismiss = onDismiss,
+            isPinned = isPinned,
+            isSubscribed = isSubscribed,
+            onPlay = { withMediaSongs(artist, emptyList()) { loaded -> playback.play(loaded.first(), loaded) } },
+            onShuffle = {
+                withMediaSongs(artist, emptyList()) { loaded ->
+                    val shuffled = loaded.shuffled()
+                    playback.play(shuffled.first(), shuffled)
+                }
+            },
+            onShare = { AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}") },
+            onPlayNext = { withMediaSongs(artist, emptyList(), playback::playNext) },
+            onAddToQueue = { withMediaSongs(artist, emptyList(), playback::addToQueue) },
+            onTogglePin = {
+                if (isPinned) HomeState.unpinSpeedDialItem(artist.id) else HomeState.pinSpeedDialItem(artist)
+            },
+            onToggleSubscription = onToggleSubscription,
+            onHideFromLibrary = onHideFromLibrary,
+            additionalActions = additionalActions,
+        )
+    MediaContextMenu(model, expanded, offset, onDismiss)
 }
 
 @Composable
@@ -771,62 +332,40 @@ fun PlaylistContextMenu(
     pinnedId: String? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
-    MediaContextMenu(
-        expanded = expanded,
-        offset = offset,
-        onDismiss = onDismiss,
-        title = playlist.title,
-        subtitle = playlist.author,
-        thumbnail = playlist.thumbnail,
-        primaryActions =
-            listOf(
-                collectionPlayAction(playlist, songs, onDismiss),
-                collectionShuffleAction(playlist, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                    AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id}")
-                    onDismiss()
+    val playback = LocalPlaybackController.current
+    val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
+    val isLocal = playlist.id.startsWith("LP") || playlist.id.startsWith("auto:")
+    val model =
+        playlistMediaMenuModel(
+            playlist = playlist,
+            onDismiss = onDismiss,
+            isPinned = isPinned,
+            onPlay = { withMediaSongs(playlist, songs) { loaded -> playback.play(loaded.first(), loaded) } },
+            onShuffle = {
+                withMediaSongs(playlist, songs) { loaded ->
+                    val shuffled = loaded.shuffled()
+                    playback.play(shuffled.first(), shuffled)
+                }
+            },
+            onShare =
+                if (isLocal) {
+                    null
+                } else {
+                    { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id}") }
                 },
-            ),
-        actionGroups =
-            listOf(
-                collectionQueueActions(playlist, songs, onDismiss),
-                listOfNotNull(
-                    speedDialAction(
-                        item = playlist,
-                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
-                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
-                        onDismiss = onDismiss,
-                    ),
-                    onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(playlist, songs, stringResource(Res.string.download_playlist), onDismiss),
-                ),
-                listOfNotNull(
-                    onSelect?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.LibraryMusic, stringResource(Res.string.select_songs)) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                    onRename?.let { action ->
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.Edit,
-                            stringResource(Res.string.rename),
-                            stringResource(Res.string.change_playlist_name),
-                        ) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                    onDelete?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete_playlist)) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                ),
-                additionalActions,
-            ),
-    )
+            onPlayNext = { withMediaSongs(playlist, songs, playback::playNext) },
+            onAddToQueue = { withMediaSongs(playlist, songs, playback::addToQueue) },
+            onTogglePin = {
+                if (isPinned) HomeState.unpinSpeedDialItem(playlist.id) else HomeState.pinSpeedDialItem(playlist)
+            },
+            onDownload = { withMediaSongs(playlist, songs) { loaded -> loaded.forEach(DownloadManager::download) } },
+            onHideFromLibrary = onHideFromLibrary,
+            onSelect = onSelect,
+            onRename = onRename,
+            onDelete = onDelete,
+            additionalActions = additionalActions,
+        )
+    MediaContextMenu(model, expanded, offset, onDismiss)
 }
 
 @Composable
@@ -842,54 +381,41 @@ fun PodcastContextMenu(
     onToggleSaved: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
-    MediaContextMenu(
-        expanded = expanded,
-        offset = offset,
-        onDismiss = onDismiss,
-        title = podcast.title,
-        subtitle = podcast.author,
-        thumbnail = podcast.thumbnail,
-        primaryActions =
-            listOf(
-                collectionPlayAction(podcast, songs, onDismiss),
-                collectionShuffleAction(podcast, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                    AppState.copyToClipboard("https://music.youtube.com/browse/${podcast.id}")
-                    onDismiss()
-                },
-            ),
-        actionGroups =
-            listOf(
-                collectionQueueActions(podcast, songs, onDismiss),
-                listOfNotNull(
-                    speedDialAction(
-                        item = podcast,
-                        pinLabel = stringResource(Res.string.pin_to_speed_dial),
-                        unpinLabel = stringResource(Res.string.unpin_from_speed_dial),
-                        onDismiss = onDismiss,
-                    ),
-                    onToggleSaved?.let { action ->
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.LibraryAdd,
-                            if (isSaved ==
-                                true
-                            ) {
-                                stringResource(Res.string.remove_from_saved_podcasts)
-                            } else {
-                                stringResource(Res.string.save_podcast)
-                            },
-                        ) {
-                            action()
-                            onDismiss()
-                        }
-                    },
-                    onRemoveFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(podcast, songs, stringResource(Res.string.download_episodes), onDismiss),
-                ),
-                additionalActions,
-            ),
-    )
+    val playback = LocalPlaybackController.current
+    val isPinned = podcast.id in HomeState.uiState.speedDialPinnedIds
+    val model =
+        podcastMediaMenuModel(
+            podcast = podcast,
+            onDismiss = onDismiss,
+            isPinned = isPinned,
+            isSaved = isSaved,
+            onPlay = { withMediaSongs(podcast, songs) { loaded -> playback.play(loaded.first(), loaded) } },
+            onShuffle = {
+                withMediaSongs(podcast, songs) { loaded ->
+                    val shuffled = loaded.shuffled()
+                    playback.play(shuffled.first(), shuffled)
+                }
+            },
+            onShare = { AppState.copyToClipboard("https://music.youtube.com/browse/${podcast.id}") },
+            onPlayNext = { withMediaSongs(podcast, songs, playback::playNext) },
+            onAddToQueue = { withMediaSongs(podcast, songs, playback::addToQueue) },
+            onTogglePin = {
+                if (isPinned) HomeState.unpinSpeedDialItem(podcast.id) else HomeState.pinSpeedDialItem(podcast)
+            },
+            onToggleSaved = onToggleSaved,
+            onRemoveFromLibrary = onRemoveFromLibrary,
+            onDownload = { withMediaSongs(podcast, songs) { loaded -> loaded.forEach(DownloadManager::download) } },
+            additionalActions = additionalActions,
+        )
+    MediaContextMenu(model, expanded, offset, onDismiss)
 }
+
+private fun mediaDownloadState(id: String): MediaDownloadState =
+    when (LibraryState.downloadStates[id]) {
+        DownloadState.DOWNLOADING -> MediaDownloadState.DOWNLOADING
+        DownloadState.DOWNLOADED -> MediaDownloadState.DOWNLOADED
+        else -> MediaDownloadState.NOT_DOWNLOADED
+    }
 
 @Composable
 fun EpisodeContextMenu(
@@ -1010,7 +536,17 @@ fun CollectionContextMenu(
         actionGroups =
             listOf(
                 directQueueActions(songs, onDismiss),
-                listOf(collectionDownloadAction(null, songs, stringResource(Res.string.download_all), onDismiss)),
+                listOf(
+                    PlayerMenuAction(
+                        MetrolistIcons.Outlined.Download,
+                        stringResource(Res.string.download_all),
+                        stringResource(Res.string.make_available_offline),
+                        enabled = songs.isNotEmpty(),
+                    ) {
+                        songs.forEach(DownloadManager::download)
+                        onDismiss()
+                    },
+                ),
             ),
     )
 }
@@ -1135,75 +671,6 @@ internal fun songDownloadAction(
                 onDismiss()
             }
         }
-    }
-}
-
-@Composable
-private fun collectionPlayAction(
-    item: YTItem,
-    songs: List<SongItem>,
-    onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.play), enabled = !PlayerState.isListenTogetherGuest()) {
-    onDismiss()
-    withMediaSongs(item, songs) { loaded -> PlayerState.playTrack(loaded.first(), loaded) }
-}
-
-@Composable
-private fun collectionShuffleAction(
-    item: YTItem,
-    songs: List<SongItem>,
-    onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, stringResource(Res.string.shuffle), enabled = !PlayerState.isListenTogetherGuest()) {
-    onDismiss()
-    withMediaSongs(item, songs) { loaded ->
-        val shuffled = loaded.shuffled()
-        PlayerState.playTrack(shuffled.first(), shuffled)
-    }
-}
-
-@Composable
-private fun collectionQueueActions(
-    item: YTItem,
-    songs: List<SongItem>,
-    onDismiss: () -> Unit,
-) = listOf(
-    PlayerMenuAction(
-        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        stringResource(Res.string.play_next),
-        stringResource(Res.string.add_to_top_of_queue),
-        enabled = !PlayerState.isListenTogetherGuest(),
-    ) {
-        onDismiss()
-        withMediaSongs(item, songs, PlayerState::playNext)
-    },
-    PlayerMenuAction(
-        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        stringResource(Res.string.add_to_queue),
-        stringResource(Res.string.add_to_bottom_of_queue),
-        enabled = !PlayerState.isListenTogetherGuest(),
-    ) {
-        onDismiss()
-        withMediaSongs(item, songs, PlayerState::addToQueue)
-    },
-)
-
-@Composable
-private fun collectionDownloadAction(
-    item: YTItem?,
-    songs: List<SongItem>,
-    title: String,
-    onDismiss: () -> Unit,
-) = PlayerMenuAction(
-    MetrolistIcons.Outlined.Download,
-    title,
-    stringResource(Res.string.make_available_offline),
-    enabled = item != null || songs.isNotEmpty(),
-) {
-    onDismiss()
-    if (songs.isNotEmpty()) {
-        songs.forEach(DownloadManager::download)
-    } else if (item != null) {
-        withMediaSongs(item, songs) { loaded -> loaded.forEach(DownloadManager::download) }
     }
 }
 

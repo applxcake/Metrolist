@@ -110,6 +110,7 @@ import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlaybackSnackbarEvents
@@ -198,6 +199,7 @@ import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -459,6 +461,7 @@ fun MetrolistApp(
         }
 
         val playerConnection = playbackViewModel.playerConnection
+        val playbackController = remember(playerConnection) { AndroidPlaybackController(playerConnection, coroutineScope) }
         val listenTogetherManager =
             remember(playerConnection) {
                 com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -590,6 +593,7 @@ fun MetrolistApp(
 
         CompositionLocalProvider(
             LocalNavigator provides navigator,
+            LocalPlaybackController provides playbackController,
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,

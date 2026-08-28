@@ -34,7 +34,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
-import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
@@ -64,6 +64,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
@@ -95,8 +97,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
     val playlistMenu = rememberCursorContextMenuState()
+    var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
             playlist = playlistInfo,
             songs = displayedSongs,
@@ -123,7 +126,10 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     PlayerState.playTrack(song, displayedSongs)
                 }
             },
-            onTrackMenuClick = { /* TODO */ },
+            onTrackMenuClick = {
+                menuSong = it
+                playlistMenu.open()
+            },
             onBackClick = { navigator.goBack() },
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
@@ -189,7 +195,14 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             },
         )
 
-        // FAB and Menu logic...
+        menuSong?.let { song ->
+            SongContextMenu(
+                song = song,
+                expanded = playlistMenu.expanded,
+                offset = playlistMenu.offset,
+                onDismiss = playlistMenu::dismiss,
+            )
+        }
     }
 }
 

@@ -36,8 +36,6 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
-import com.metrolist.desktop.ui.components.cursorContextMenu
-import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play_latest
 import com.metrolist.shared.generated.resources.save
@@ -47,6 +45,8 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

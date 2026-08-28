@@ -35,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +52,6 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
-import com.metrolist.desktop.ui.components.cursorContextMenu
-import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
@@ -60,6 +60,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.AlbumContentText
@@ -100,29 +102,44 @@ fun AlbumScreen(
     val songs = page.songs
     val listState = HomeState.rememberListState("album_$albumId")
     val isFavorite = AlbumLikeState.isAlbumLiked(album.id)
+    val songMenu = rememberCursorContextMenuState()
+    var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
-    AlbumContent(
-        album = album,
-        songs = songs,
-        text = getAlbumContentText(),
-        isFavorite = isFavorite,
-        onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
-        onShuffle = {
-            if (songs.isNotEmpty()) {
-                val shuffled = songs.shuffled()
-                PlayerState.playTrack(shuffled[0], shuffled)
-            }
-        },
-        onFavorite = { AlbumLikeState.toggleAlbumLike(album, songs) },
-        onArtistClick = { ArtistState.fetchArtistData(it) },
-        onTrackClick = { song, _ -> PlayerState.playTrack(song, songs) },
-        onTrackMenuClick = { /* TODO */ },
-        onBackClick = { navigator.goBack() },
-        listState = listState,
-        currentSongId = PlayerState.currentTrack?.id,
-        isPlaying = PlayerState.isPlaying,
-        description = page.description,
-        otherVersions = page.otherVersions,
-        onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
-    )
+    Box(Modifier.fillMaxSize().cursorContextMenu(songMenu, openOnSecondaryClick = false)) {
+        AlbumContent(
+            album = album,
+            songs = songs,
+            text = getAlbumContentText(),
+            isFavorite = isFavorite,
+            onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
+            onShuffle = {
+                if (songs.isNotEmpty()) {
+                    val shuffled = songs.shuffled()
+                    PlayerState.playTrack(shuffled[0], shuffled)
+                }
+            },
+            onFavorite = { AlbumLikeState.toggleAlbumLike(album, songs) },
+            onArtistClick = { ArtistState.fetchArtistData(it) },
+            onTrackClick = { song, _ -> PlayerState.playTrack(song, songs) },
+            onTrackMenuClick = {
+                menuSong = it
+                songMenu.open()
+            },
+            onBackClick = { navigator.goBack() },
+            listState = listState,
+            currentSongId = PlayerState.currentTrack?.id,
+            isPlaying = PlayerState.isPlaying,
+            description = page.description,
+            otherVersions = page.otherVersions,
+            onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
+        )
+        menuSong?.let { song ->
+            SongContextMenu(
+                song = song,
+                expanded = songMenu.expanded,
+                offset = songMenu.offset,
+                onDismiss = songMenu::dismiss,
+            )
+        }
+    }
 }

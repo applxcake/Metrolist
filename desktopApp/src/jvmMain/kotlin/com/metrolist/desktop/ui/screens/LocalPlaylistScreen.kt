@@ -36,8 +36,6 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.CollectionContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongMetadataRow
-import com.metrolist.desktop.ui.components.cursorContextMenu
-import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
@@ -101,6 +99,8 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.utils.formatFileSize
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel

@@ -1,4 +1,4 @@
-package com.metrolist.android.ui.menu
+package com.metrolist.shared.ui.menu
 
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.AlbumItem
