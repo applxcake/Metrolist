@@ -382,7 +382,46 @@ tasks.withType<JavaExec>().configureEach {
             return null
         }
 
+        fun detectDisplay(): String {
+            val envDisplay = providers.environmentVariable("DISPLAY").orNull?.trim()
+            if (!envDisplay.isNullOrEmpty()) return envDisplay
+
+            val x11Dir = File("/tmp/.X11-unix")
+            if (x11Dir.isDirectory) {
+                val socket =
+                    x11Dir
+                        .listFiles()
+                        ?.filter { it.name.startsWith("X") }
+                        ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
+                        ?.minOrNull()
+                if (socket != null) return ":$socket"
+            }
+            val runtimeDir = providers.environmentVariable("XDG_RUNTIME_DIR").orNull?.let(::File)
+            if (runtimeDir?.isDirectory == true) {
+                val runtimeX11Dir = File(runtimeDir, "X11")
+                if (runtimeX11Dir.isDirectory) {
+                    val socket =
+                        runtimeX11Dir
+                            .listFiles()
+                            ?.filter { it.name.startsWith("X") }
+                            ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
+                            ?.minOrNull()
+                    if (socket != null) return ":$socket"
+                }
+                val x11DisplayFile = File(runtimeDir, "x11-display")
+                if (x11DisplayFile.isFile) {
+                    val text = runCatching { x11DisplayFile.readText().trim() }.getOrNull()
+                    if (!text.isNullOrBlank()) return text
+                }
+            }
+            return ":0"
+        }
+
         doFirst {
+            val display = detectDisplay()
+            environment("DISPLAY", display)
+            systemProperty("DISPLAY", display)
+            systemProperty("java.awt.headless", "false")
             detectTerminalLocale()?.let { locale ->
                 systemProperty("user.language", locale.language)
                 locale.country.takeIf(String::isNotBlank)?.let { country ->
@@ -746,6 +785,22 @@ tasks.register("patchLinuxLauncher") {
         launcher.writeText(
             "#!/bin/sh\n" +
                 $$"""
+# ── Display detection ────────────────────────────────────────────────────────
+if [ -z "$DISPLAY" ]; then
+    for sock in /tmp/.X11-unix/X* "$XDG_RUNTIME_DIR"/X11/X* "$XDG_RUNTIME_DIR"/x11-display; do
+        if [ -e "$sock" ]; then
+            num="${sock##*X}"
+            if [ -n "$num" ] && [ "$num" -eq "$num" ] 2>/dev/null; then
+                export DISPLAY=":$num"
+                break
+            fi
+        fi
+    done
+    if [ -z "$DISPLAY" ]; then
+        export DISPLAY=":0"
+    fi
+fi
+
 # ── Cursor / rendering env vars ──────────────────────────────────────────────
 # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
 

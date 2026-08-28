@@ -88,12 +88,28 @@ object WaylandScale {
     }
 
     fun ensureDisplay(): Boolean {
-        val display = System.getenv("DISPLAY")
-        if (display != null && display.isNotBlank()) return true
+        System.setProperty("java.awt.headless", "false")
 
-        if (!isWayland()) return false
+        val currentDisplay = System.getenv("DISPLAY")
+        if (!currentDisplay.isNullOrBlank()) {
+            System.setProperty("DISPLAY", currentDisplay)
+            return true
+        }
 
-        // Wayland without DISPLAY: find XWayland socket and set DISPLAY
+        val detectedDisplay = findDisplay() ?: ":0"
+        try {
+            val libc = Native.load("c", LibC::class.java) as LibC
+            libc.setenv("DISPLAY", detectedDisplay, 1)
+        } catch (e: Throwable) {
+            log("Failed to set native DISPLAY: ${e.message}")
+        }
+        System.setProperty("DISPLAY", detectedDisplay)
+        updateJavaEnv("DISPLAY", detectedDisplay)
+        log("Ensured DISPLAY=$detectedDisplay")
+        return true
+    }
+
+    private fun findDisplay(): String? {
         val x11Dir = File("/tmp/.X11-unix")
         if (x11Dir.isDirectory) {
             val sockets =
@@ -103,21 +119,58 @@ object WaylandScale {
                     ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
                     ?.sorted()
             if (!sockets.isNullOrEmpty()) {
-                val display = ":${sockets.first()}"
-                try {
-                    val libc = Native.load("c", LibC::class.java) as LibC
-                    libc.setenv("DISPLAY", display, 1)
-                    log("Auto-set DISPLAY=$display from XWayland socket")
-                    return true
-                } catch (e: Throwable) {
-                    log("Failed to set DISPLAY: ${e.message}")
-                    return false
+                return ":${sockets.first()}"
+            }
+        }
+
+        val xdgRuntime = System.getenv("XDG_RUNTIME_DIR")
+        if (!xdgRuntime.isNullOrBlank()) {
+            val xdgX11Dir = File(xdgRuntime, "X11")
+            if (xdgX11Dir.isDirectory) {
+                val sockets =
+                    xdgX11Dir
+                        .listFiles()
+                        ?.filter { it.name.startsWith("X") }
+                        ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
+                        ?.sorted()
+                if (!sockets.isNullOrEmpty()) {
+                    return ":${sockets.first()}"
+                }
+            }
+            val x11DisplayFile = File(xdgRuntime, "x11-display")
+            if (x11DisplayFile.isFile) {
+                val text = runCatching { x11DisplayFile.readText().trim() }.getOrNull()
+                if (!text.isNullOrBlank()) {
+                    return text
                 }
             }
         }
 
-        log("No XWayland socket found at /tmp/.X11-unix")
-        return false
+        return ":0"
+    }
+
+    private fun updateJavaEnv(
+        name: String,
+        value: String,
+    ) {
+        try {
+            val processEnvClass = Class.forName("java.lang.ProcessEnvironment")
+            val theEnvironmentField = processEnvClass.getDeclaredField("theEnvironment")
+            theEnvironmentField.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val env = theEnvironmentField.get(null) as MutableMap<String, String>
+            env[name] = value
+
+            val theCaseInsensitiveEnvironmentField =
+                runCatching { processEnvClass.getDeclaredField("theCaseInsensitiveEnvironment") }.getOrNull()
+            if (theCaseInsensitiveEnvironmentField != null) {
+                theCaseInsensitiveEnvironmentField.isAccessible = true
+                @Suppress("UNCHECKED_CAST")
+                val cienv = theCaseInsensitiveEnvironmentField.get(null) as MutableMap<String, String>
+                cienv[name] = value
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     internal data class Monitor(

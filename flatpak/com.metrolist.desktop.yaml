@@ -64,6 +64,20 @@ modules:
       - |
         cat > /app/bin/com.metrolist.desktop <<'LAUNCHER'
         #!/bin/sh
+        if [ -z "$DISPLAY" ]; then
+            for sock in /tmp/.X11-unix/X* "$XDG_RUNTIME_DIR"/X11/X* "$XDG_RUNTIME_DIR"/x11-display; do
+                if [ -e "$sock" ]; then
+                    num="${sock##*X}"
+                    if [ -n "$num" ] && [ "$num" -eq "$num" ] 2>/dev/null; then
+                        export DISPLAY=":$num"
+                        break
+                    fi
+                fi
+            done
+            if [ -z "$DISPLAY" ]; then
+                export DISPLAY=":0"
+            fi
+        fi
         export SKIKO_RENDER_API="${SKIKO_RENDER_API:-OPENGL}"
         export SKIKO_WAYLAND="${SKIKO_WAYLAND:-1}"
         export GDK_BACKEND="${GDK_BACKEND:-wayland}"

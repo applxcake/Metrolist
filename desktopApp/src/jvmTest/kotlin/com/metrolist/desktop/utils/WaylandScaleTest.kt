@@ -40,4 +40,11 @@ class WaylandScaleTest {
             WaylandScale.parseKScreenMonitors(output),
         )
     }
+
+    @Test
+    fun ensureDisplaySetsHeadlessPropertyAndReturnsTrue() {
+        val result = WaylandScale.ensureDisplay()
+        assertEquals(true, result)
+        assertEquals("false", System.getProperty("java.awt.headless"))
+    }
 }

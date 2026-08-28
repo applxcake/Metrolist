@@ -548,6 +548,10 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    val isLinux = OsUtil.isLinux
+    if (isLinux) {
+        WaylandScale.ensureDisplay()
+    }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
     System.setProperty("org.bytedeco.javacpp.maxBytes", "0")
     if (!DesktopSingleInstance.acquire()) return
@@ -568,7 +572,6 @@ fun main() {
         settings.desktopPendingOnboardingSentryConsent = ""
     }
     DesktopLocaleManager.apply(settings.appLanguage)
-    val isLinux = OsUtil.isLinux
 
     // Apply Wayland scale detection for Linux
     if (isLinux) {
@@ -702,32 +705,6 @@ fun main() {
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
     ThemeUtils
-
-    // Ensure a display is available before starting Compose (which requires AWT/X11)
-    if (isLinux && !WaylandScale.ensureDisplay()) {
-        System.err.println(
-            """
-            |Error: No display server available.
-            |Metrolist requires a graphical display (X11 or Wayland with XWayland) to run.
-            |
-            |
-            """.trimMargin(),
-        )
-        System.err.println(
-            """
-            |If you are on Wayland:
-            |  - Install XWayland (included by default on GNOME/KDE)
-            |  - On Sway: add 'xwayland' to your config and install xorg-xwayland
-            |  - On Hyprland: ensure XWayland is enabled
-            |Then set: export DISPLAY=:0
-            |
-            |
-            """.trimMargin(),
-        )
-        System.err.println("Exiting.")
-        DesktopSingleInstance.release()
-        return
-    }
 
     application {
         val savedWidth = 1200
