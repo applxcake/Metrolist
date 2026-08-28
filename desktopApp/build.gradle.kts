@@ -244,7 +244,8 @@ val syncExternalResources =
     }
 
 tasks.withType<JavaExec>().configureEach {
-    workingDir = rootProject.projectDir
+    val rootProjectDir = layout.projectDirectory.asFile.parentFile ?: rootDir
+    workingDir = rootProjectDir
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
@@ -618,8 +619,13 @@ val verifyReleaseDistributableJars =
         inputs.dir(desktopClasses)
         inputs.dir(sharedClasses)
 
+        val appDirProvider = appDirectory
+        val desktopClassesProvider = desktopClasses
+        val sharedClassesProvider = sharedClasses
+        val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
+
         doLast {
-            val root = appDirectory.get().asFile
+            val root = appDirProvider.get().asFile
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 
@@ -633,13 +639,12 @@ val verifyReleaseDistributableJars =
                     }
                 }
             }
-            val expectedSqliteNativePrefix = "org/sqlite/native/$sqliteNativePath/"
             val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
-            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqliteNativePrefix) }) {
-                throw GradleException("Release distributable must contain only $sqliteNativePath SQLite natives")
+            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
+                throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
             }
             val compiledClasses =
-                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
+                listOf(desktopClassesProvider.get().asFile, sharedClassesProvider.get().asFile)
                     .flatMap { classesDirectory ->
                         classesDirectory
                             .walkTopDown()
@@ -882,18 +887,19 @@ fun registerWindowsPortableArchive(
     archiveName: String,
 ) {
     val manifestFile = layout.buildDirectory.file("windows-portable/$buildType/install-manifest.json")
+    val manifestVersion = appVersion
     val generateManifest =
         tasks.register("generate${buildType}WindowsInstallManifest") {
-            notCompatibleWithConfigurationCache("This task writes the portable install manifest.")
             outputs.file(manifestFile)
+            val manifestDestination = manifestFile
             doLast {
-                val output = manifestFile.get().asFile
+                val output = manifestDestination.get().asFile
                 output.parentFile.mkdirs()
                 val manifest =
                     mapOf(
                         "schema" to 1,
                         "appId" to "com.metrolist.desktop",
-                        "version" to appVersion,
+                        "version" to manifestVersion,
                         "platform" to "windows",
                         "architecture" to "x86_64",
                         "launcher" to "Metrolist.exe",
