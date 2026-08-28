@@ -14,15 +14,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
@@ -40,110 +38,89 @@ import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.PodcastScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
+import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.NavigationTransition
+import com.metrolist.shared.ui.navigation.Screen
 
 @Composable
 fun AppContentHost(
-    pageKey: String,
-    searchText: String,
-    isSearchFocused: Boolean,
+    route: Screen,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
     onSearchChange: (String) -> Unit = {},
-    showFloatingControls: Boolean = false,
-    windowControls: Triple<() -> Unit, () -> Unit, () -> Unit>? = null,
-    isSidebarVisible: Boolean = false,
 ) {
-    SideEffect { LayoutUtils.currentPageKey = pageKey }
-    val contentShape =
-        RoundedCornerShape(
-            topStart = 10.dp,
-            topEnd = 10.dp,
-            bottomEnd = 10.dp,
-            bottomStart = 10.dp,
-        )
+    val navigator = LocalNavigator.current
+    LaunchedEffect(route) { LayoutUtils.syncContentState(route) }
+    val contentShape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier.background(colorScheme.surface, contentShape).clip(contentShape),
     ) {
         key(LayoutUtils.contentRefreshKey) {
-            com.metrolist.desktop.ui.components.PageTransition(pageKey = pageKey) { key ->
-                // Strip the ID suffix (e.g. "artist_UCfoo" → "artist") for routing;
-                // the full key is what drives the AnimatedContent animation.
-                when (key.substringBefore("_")) {
-                    "artist" -> {
-                        if (ArtistState.selectedArtistId != null) {
-                            ArtistScreen(
-                                colorScheme,
-                            )
+            NavigationTransition(
+                route = route,
+                direction = navigator.state.lastDirection,
+            ) { destination ->
+                when (destination) {
+                    is Screen.Artist -> {
+                        if (ArtistState.selectedArtistId == destination.id) ArtistScreen(colorScheme) else LoadingScreen()
+                    }
+
+                    is Screen.Playlist -> {
+                        if (PlaylistAlbumState.selectedPlaylistId == destination.id) PlaylistScreen(colorScheme) else LoadingScreen()
+                    }
+
+                    is Screen.Album -> {
+                        if (PlaylistAlbumState.selectedAlbumId == destination.id) {
+                            AlbumScreen(destination.id, colorScheme)
                         } else {
-                            Box(Modifier.fillMaxSize())
+                            LoadingScreen()
                         }
                     }
 
-                    "playlist" -> {
-                        if (PlaylistAlbumState.selectedPlaylistId != null) {
-                            PlaylistScreen(
-                                colorScheme,
-                            )
-                        } else {
-                            Box(Modifier.fillMaxSize())
-                        }
-                    }
-
-                    "album" -> {
-                        val albumId = PlaylistAlbumState.selectedAlbumId
-                        if (albumId != null) {
-                            AlbumScreen(
-                                albumId,
-                                colorScheme,
-                            )
-                        } else {
-                            Box(Modifier.fillMaxSize())
-                        }
-                    }
-
-                    "browse" -> {
-                        if (BrowseState.selectedBrowseId != null) {
+                    is Screen.Browse -> {
+                        if (
+                            BrowseState.selectedBrowseId == destination.browseId &&
+                            BrowseState.selectedBrowseParams == destination.params
+                        ) {
                             BrowseScreen(colorScheme)
                         } else {
-                            Box(Modifier.fillMaxSize())
+                            LoadingScreen()
                         }
                     }
 
-                    "podcast" -> {
-                        if (PodcastState.selectedPodcastId != null) PodcastScreen(colorScheme) else Box(Modifier.fillMaxSize())
+                    is Screen.Podcast -> {
+                        if (PodcastState.selectedPodcastId == destination.id) PodcastScreen(colorScheme) else LoadingScreen()
                     }
 
-                    "search" -> {
+                    Screen.Search -> {
                         SearchResultsList(
                             colorScheme = colorScheme,
                             onBack = {
                                 SearchState.reset()
                                 onSearchChange("")
+                                navigator.goBack()
                             },
                         )
                     }
 
-                    "localPlaylist" -> {
-                        LocalPlaylistScreen(PlaylistAlbumState.selectedLocalPlaylist ?: "top50", colorScheme)
+                    is Screen.AutoPlaylist -> {
+                        LocalPlaylistScreen(destination.type, colorScheme)
                     }
 
-                    "home" -> {
-                        HomeScreen(colorScheme)
-                    }
-
-                    "library" -> {
+                    Screen.Library -> {
                         LibraryScreen(LibraryContentState.librarySections, colorScheme)
                     }
 
-                    "history" -> {
+                    Screen.History -> {
                         HistoryScreen()
                     }
 
-                    "stats" -> {
+                    Screen.Statistics -> {
                         StatsScreen()
                     }
 
-                    "together" -> {
+                    Screen.ListenTogether -> {
                         ListenTogetherScreen(ListenTogetherState.listenTogetherManager)
                     }
 

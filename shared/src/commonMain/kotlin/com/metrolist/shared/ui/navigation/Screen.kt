@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.metrolist.shared.settings.NavigationId
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -74,6 +75,7 @@ sealed class Screen : NavKey {
     data class Playlist(
         val id: String,
         val galleryEnabled: Boolean = false,
+        val thumbnailHint: String? = null,
     ) : Screen()
 
     @Serializable
@@ -150,3 +152,24 @@ sealed class Screen : NavKey {
         val type: String,
     ) : Screen()
 }
+
+val Screen.navigationId: String?
+    get() =
+        when (this) {
+            Screen.Home -> NavigationId.HOME
+            Screen.Library -> NavigationId.LIBRARY
+            Screen.History -> NavigationId.HISTORY
+            Screen.Statistics -> NavigationId.STATISTICS
+            Screen.ListenTogether -> NavigationId.LISTEN_TOGETHER
+            else -> null
+        }
+
+fun screenForNavigationId(id: String): Screen? =
+    when (id) {
+        NavigationId.HOME -> Screen.Home
+        NavigationId.LIBRARY -> Screen.Library
+        NavigationId.HISTORY -> Screen.History
+        NavigationId.STATISTICS -> Screen.Statistics
+        NavigationId.LISTEN_TOGETHER -> Screen.ListenTogether
+        else -> null
+    }

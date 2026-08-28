@@ -101,6 +101,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.utils.formatFileSize
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
@@ -540,6 +541,7 @@ private fun LocalPlaylistDesktopLayout(
     onClear: () -> Unit,
 ) {
     val collectionMenu = rememberCursorContextMenuState()
+    val navigator = LocalNavigator.current
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
@@ -556,7 +558,7 @@ private fun LocalPlaylistDesktopLayout(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
+                    IconButton(onClick = { navigator.goBack() }) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
                     }
                 }
@@ -820,6 +822,7 @@ private fun LocalPlaylistCompactLayout(
     onClear: () -> Unit,
 ) {
     val collectionMenu = rememberCursorContextMenuState()
+    val navigator = LocalNavigator.current
 
     Box {
         LazyColumn(
@@ -833,7 +836,7 @@ private fun LocalPlaylistCompactLayout(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
+                    IconButton(onClick = { navigator.goBack() }) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
                     }
                     IconButton(onClick = collectionMenu::open) {

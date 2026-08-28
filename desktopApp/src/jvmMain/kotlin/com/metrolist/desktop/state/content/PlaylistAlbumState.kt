@@ -17,7 +17,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -64,7 +64,7 @@ object PlaylistAlbumState {
         addToHistory: Boolean = true,
     ) {
         PodcastState.clear()
-        if (addToHistory) NavigationState.navigateTo(playlistId = id)
+        if (addToHistory) DesktopNavigation.navigate(Screen.Playlist(id, thumbnailHint = thumbnailHint))
         PlayerState.exitFullscreen()
         selectedPlaylistId = id
         playlistData = emptyMap()
@@ -117,7 +117,7 @@ object PlaylistAlbumState {
         addToHistory: Boolean = true,
     ) {
         PodcastState.clear()
-        if (addToHistory) NavigationState.navigateTo(albumId = id)
+        if (addToHistory) DesktopNavigation.navigate(Screen.Album(id))
         PlayerState.exitFullscreen()
         selectedAlbumId = id
         albumPageData = null

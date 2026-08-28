@@ -97,7 +97,6 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.Navigator
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
@@ -119,6 +118,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchContentText

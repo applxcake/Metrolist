@@ -115,7 +115,6 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.AccountMenu
-import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.desktop.utils.WaylandScale
@@ -152,10 +151,11 @@ import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.generated.resources.toggle_sidebar
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 
@@ -219,8 +219,8 @@ fun WindowScope.CustomTitleBar(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                    onNavigateToHistory = { navigateToNavItem(NavigationId.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -392,8 +392,8 @@ fun WindowScope.TopBarWithPlayer(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                    onNavigateToHistory = { navigateToNavItem(NavigationId.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -697,56 +697,24 @@ fun WindowScope.TopBarWithPlayer(
     }
 }
 
-private fun restoreNavigationEntry(entry: NavigationState.NavEntry?) {
-    if (entry == null) return
-    PlayerState.exitFullscreen()
-    UiState.showSignIn = false
-    UiState.showSwitchChannel = false
-    UiState.showSettings = false
-    UiState.showIntegrations = false
-    entry.browseId?.let { browseId ->
-        BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
-    } ?: BrowseState.clear()
-    PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-    ArtistState.selectedArtistId = entry.artistId
-    PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-    PlaylistAlbumState.selectedAlbumId = entry.albumId
-    entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
-    // Restore sidebar/nav tab for pure tab-destination entries.
-    entry.mainTabIndex?.let { idx ->
-        if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
-            entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
-        ) {
-            UiState.pendingNavTabIndex = idx
-        }
-    }
-}
-
-private fun navigateBack() {
-    restoreNavigationEntry(NavigationState.goBack())
-}
-
-private fun navigateForward() {
-    restoreNavigationEntry(NavigationState.goForward())
-}
-
 @Composable
 fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
     val iconSize = 20.dp
+    val navigator = LocalNavigator.current
 
     val navActions =
         listOfNotNull(
             PlayerControlAction(
                 MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
                 stringResource(Res.string.go_back),
-                ::navigateBack,
-                enabled = NavigationState.canGoBack,
+                { navigator.goBack() },
+                enabled = navigator.canGoBack,
             ),
             PlayerControlAction(
                 MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
                 stringResource(Res.string.go_forward),
-                ::navigateForward,
-                enabled = NavigationState.canGoForward,
+                { navigator.goForward() },
+                enabled = navigator.canGoForward,
             ),
             onRefresh?.let {
                 PlayerControlAction(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), it)

@@ -14,18 +14,6 @@ object LayoutConstants {
     val MinimumPrimaryPaneWidth = 560.dp
     val MinimumSupportingPaneWidth = 240.dp
 
-    // Page keys - replacing stringly-typed identifiers
-    object PageKeys {
-        const val SIGN_IN = "signIn"
-        const val INTEGRATIONS = "integrations"
-        const val LOCAL_PLAYLIST = "localPlaylist"
-        const val ARTIST = "artist"
-        const val PLAYLIST = "playlist"
-        const val ALBUM = "album"
-        const val SEARCH = "search"
-        const val HOME = "home"
-    }
-
     // Playlist types - replacing magic strings
     object PlaylistTypes {
         const val TOP50 = "top50"
@@ -33,23 +21,5 @@ object LayoutConstants {
         const val CACHED = "cached"
         const val UPLOADED = "uploaded"
         const val LIKED = "liked"
-    }
-
-    // Playlist display names - centralized mapping
-    val PLAYLIST_DISPLAY_NAMES =
-        mapOf(
-            PlaylistTypes.TOP50 to "My Top 50",
-            PlaylistTypes.DOWNLOADED to "Downloaded",
-            PlaylistTypes.CACHED to "Cached",
-            PlaylistTypes.UPLOADED to "Uploaded",
-        )
-
-    // Navigation IDs
-    object NavIds {
-        const val HOME = "home"
-        const val LIBRARY = "library"
-        const val HISTORY = "history"
-        const val STATS = "stats"
-        const val TOGETHER = "together"
     }
 }

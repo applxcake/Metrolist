@@ -16,8 +16,9 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -106,11 +107,11 @@ object LibraryState {
         val saved = Settings.shared.sidebarNavItems
         val defaultItems =
             listOf(
-                NavItem("home", "Home"),
-                NavItem("library", "Library"),
-                NavItem("history", "History"),
-                NavItem("stats", "Stats"),
-                NavItem("together", "Together"),
+                NavItem(NavigationId.HOME),
+                NavItem(NavigationId.LIBRARY),
+                NavItem(NavigationId.HISTORY),
+                NavItem(NavigationId.STATISTICS),
+                NavItem(NavigationId.LISTEN_TOGETHER),
             )
 
         return try {
@@ -118,8 +119,7 @@ object LibraryState {
                 val parts = item.split(":")
                 val id = parts[0]
                 val visible = parts[1].toBoolean()
-                val label = defaultItems.find { it.id == id }?.label ?: id.replaceFirstChar { it.uppercase() }
-                NavItem(id, label, visible)
+                NavItem(id, visible)
             }
         } catch (_: Exception) {
             defaultItems
@@ -133,6 +133,6 @@ object LibraryState {
     }
 
     fun navigateToAutoPlaylist(type: String) {
-        NavigationState.navigateTo(localPlaylist = type)
+        DesktopNavigation.navigate(Screen.AutoPlaylist(type))
     }
 }

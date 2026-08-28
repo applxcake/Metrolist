@@ -19,7 +19,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -176,7 +176,7 @@ object ArtistState {
         addToHistory: Boolean = true,
     ) {
         PodcastState.clear()
-        if (addToHistory) NavigationState.navigateTo(artistId = id)
+        if (addToHistory) DesktopNavigation.navigate(Screen.Artist(id))
         PlayerState.exitFullscreen()
         selectedArtistId = id
         PlaylistAlbumState.selectedPlaylistId = null

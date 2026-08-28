@@ -87,7 +87,6 @@ fun AccountMenu(
             UiState.showSignIn = true
             UiState.showSwitchChannel = false
             UiState.showSettings = false
-            UiState.showIntegrations = false
             PlayerState.exitFullscreen()
         },
         onTokenLogin = { UiState.showTokenLogin = true },
@@ -105,7 +104,6 @@ fun AccountMenu(
             UiState.showSettings = true
             UiState.showSignIn = false
             UiState.showSwitchChannel = false
-            UiState.showIntegrations = false
             PlayerState.exitFullscreen()
         },
         onLogout = performLogout,

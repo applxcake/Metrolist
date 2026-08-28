@@ -191,9 +191,13 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.rememberNavigationState
+import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -312,7 +316,7 @@ fun MetrolistApp(
                 topLevelRoutes = topLevelRoutes,
             )
 
-        val navigator = remember { Navigator(navigationState) }
+        val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
                 MutableSharedFlow<Unit>(
@@ -585,6 +589,7 @@ fun MetrolistApp(
         val quickEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
         CompositionLocalProvider(
+            LocalNavigator provides navigator,
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,

@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.NavKey
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
@@ -40,6 +39,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.metrolist.shared.ui.navigation.NavigationState
+import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import kotlinx.coroutines.delay
@@ -77,40 +78,6 @@ val Screen.iconFilled: ImageVector?
             Screen.Settings -> MetrolistIcons.Filled.Settings
             else -> null
         }
-
-class Navigator(
-    val state: NavigationState,
-) {
-    fun navigate(route: NavKey) {
-        if (route in state.backStacks.keys) {
-            if (route == state.topLevelRoute) {
-                val stack = state.backStacks.getValue(route)
-                while (stack.size > 1) stack.removeLastOrNull()
-            }
-            state.topLevelRoute = route
-        } else {
-            val stack = state.backStacks[state.topLevelRoute] ?: return
-            if (stack.lastOrNull() != route) {
-                stack.add(route)
-            }
-        }
-    }
-
-    fun goBack(): Boolean {
-        val currentStack =
-            state.backStacks[state.topLevelRoute]
-                ?: error("Stack for ${state.topLevelRoute} not found")
-        val currentRoute = currentStack.last()
-
-        if (currentRoute == state.topLevelRoute) {
-            if (state.topLevelRoute == state.startRoute) return false
-            state.topLevelRoute = state.startRoute
-        } else {
-            currentStack.removeLastOrNull()
-        }
-        return true
-    }
-}
 
 @Composable
 fun MetrolistNavigationScaffold(
@@ -177,7 +144,7 @@ fun MetrolistNavigationScaffold(
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
         items = items,
-        selectedKey = navigationState.topLevelRoute as? Screen,
+        selectedKey = navigationState.topLevelRoute,
         onSelect = { screen ->
             if (screen == Screen.Search && suppressSearchClick) {
                 suppressSearchClick = false

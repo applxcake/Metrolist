@@ -551,7 +551,6 @@ private fun isComposeModalActive(): Boolean =
         UiState.showSettings ||
         UiState.showSignIn ||
         UiState.showSwitchChannel ||
-        UiState.showIntegrations ||
         UiState.showLogViewer ||
         UiState.showTokenLogin ||
         UiState.showFloatingSearch ||

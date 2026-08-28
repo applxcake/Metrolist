@@ -1,9 +1,4 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
-package com.metrolist.desktop.ui.components
+package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -14,17 +9,17 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import com.metrolist.shared.state.NavigationState
 
 @Composable
-fun PageTransition(
-    pageKey: String,
-    content: @Composable (String) -> Unit,
+fun NavigationTransition(
+    route: Screen,
+    direction: NavigationDirection,
+    content: @Composable (Screen) -> Unit,
 ) {
     AnimatedContent(
-        targetState = pageKey,
+        targetState = route,
         transitionSpec = {
-            val isBack = NavigationState.lastDirection == NavigationState.NavDirection.BACK
+            val isBack = direction == NavigationDirection.BACK
             val enterSign = if (isBack) -1 else 1
             val exitSign = if (isBack) 1 else -1
             val fadeDuration = tween<Float>(200, easing = FastOutSlowInEasing)
@@ -36,8 +31,8 @@ fun PageTransition(
                     slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { (it * 0.06f * exitSign).toInt() }
             )
         },
-        label = "pageTransition",
-    ) { key ->
-        content(key)
+        label = "navigationTransition",
+    ) { destination ->
+        content(destination)
     }
 }

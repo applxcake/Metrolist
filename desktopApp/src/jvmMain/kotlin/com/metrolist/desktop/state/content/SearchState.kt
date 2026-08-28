@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
 
@@ -51,7 +52,6 @@ object SearchState {
             UiState.showSettings = false
             UiState.showSignIn = false
             UiState.showSwitchChannel = false
-            UiState.showIntegrations = false
             PlaylistAlbumState.selectedLocalPlaylist = null
             controller.resetSearch()
             when (parsed) {
@@ -62,6 +62,7 @@ object SearchState {
             }
             return true
         }
+        DesktopNavigation.navigate(Screen.Search)
         PodcastState.clear()
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistId = null
@@ -69,7 +70,6 @@ object SearchState {
         UiState.showSettings = false
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
-        UiState.showIntegrations = false
         PlaylistAlbumState.selectedLocalPlaylist = null
         controller.searchQuery(normalized)
         return false

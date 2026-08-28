@@ -7,8 +7,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -26,7 +26,7 @@ object PodcastState {
         podcastId: String,
         addToHistory: Boolean = true,
     ) {
-        if (addToHistory) NavigationState.navigateTo(podcastId = podcastId)
+        if (addToHistory) DesktopNavigation.navigate(Screen.Podcast(podcastId))
         PlayerState.exitFullscreen()
         selectedPodcastId = podcastId
         ArtistState.selectedArtistId = null

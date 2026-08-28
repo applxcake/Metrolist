@@ -35,7 +35,6 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
-import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
@@ -65,12 +64,14 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.PlaylistContentText
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
+    val navigator = LocalNavigator.current
     if (PlaylistAlbumState.isPlaylistLoading) {
         LoadingScreen()
         return
@@ -123,7 +124,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 }
             },
             onTrackMenuClick = { /* TODO */ },
-            onBackClick = LayoutUtils::navigateBack,
+            onBackClick = { navigator.goBack() },
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,

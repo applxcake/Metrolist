@@ -52,7 +52,6 @@ import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
-import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
@@ -61,6 +60,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.AlbumContentText
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +85,7 @@ fun AlbumScreen(
     albumId: String,
     colorScheme: ColorScheme,
 ) {
+    val navigator = LocalNavigator.current
     LaunchedEffect(albumId) {
         AlbumLikeState.syncAlbumLikedState(albumId)
     }
@@ -116,7 +117,7 @@ fun AlbumScreen(
         onArtistClick = { ArtistState.fetchArtistData(it) },
         onTrackClick = { song, _ -> PlayerState.playTrack(song, songs) },
         onTrackMenuClick = { /* TODO */ },
-        onBackClick = LayoutUtils::navigateBack,
+        onBackClick = { navigator.goBack() },
         listState = listState,
         currentSongId = PlayerState.currentTrack?.id,
         isPlaying = PlayerState.isPlaying,

@@ -22,54 +22,64 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.browse
+import com.metrolist.shared.generated.resources.cached_playlist
+import com.metrolist.shared.generated.resources.downloaded
+import com.metrolist.shared.generated.resources.filter_library
+import com.metrolist.shared.generated.resources.history
+import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.podcast
+import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.top_playlist_title
+import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.settings.NavItem
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.settings.NavigationId
+import com.metrolist.shared.ui.navigation.Screen
+import org.jetbrains.compose.resources.stringResource
 
 object LayoutUtils {
-    var currentPageKey: String = LayoutConstants.PageKeys.HOME
     var contentRefreshKey by mutableIntStateOf(0)
         private set
 
-    fun refreshCurrentPage() {
-        when (currentPageKey) {
-            LayoutConstants.PageKeys.ARTIST -> {
-                ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
+    fun refreshCurrentPage(route: Screen) {
+        when (route) {
+            is Screen.Artist -> {
+                ArtistState.fetchArtistData(route.id, addToHistory = false)
             }
 
-            LayoutConstants.PageKeys.PLAYLIST -> {
-                PlaylistAlbumState.selectedPlaylistId?.let {
-                    PlaylistAlbumState.fetchPlaylistData(it, PlaylistAlbumState.pendingPlaylistThumbnail, addToHistory = false)
-                }
+            is Screen.Playlist -> {
+                PlaylistAlbumState.fetchPlaylistData(route.id, route.thumbnailHint, addToHistory = false)
             }
 
-            LayoutConstants.PageKeys.ALBUM -> {
-                PlaylistAlbumState.selectedAlbumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
+            is Screen.Album -> {
+                PlaylistAlbumState.fetchAlbumData(route.id, addToHistory = false)
             }
 
-            "browse" -> {
-                BrowseState.selectedBrowseId?.let {
-                    BrowseState.fetchBrowseData(it, BrowseState.selectedBrowseParams, BrowseState.selectedBrowseTitle, addToHistory = false)
-                }
+            is Screen.Browse -> {
+                BrowseState.fetchBrowseData(route.browseId, route.params, route.title, addToHistory = false)
             }
 
-            "podcast" -> {
-                PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) }
+            is Screen.Podcast -> {
+                PodcastState.fetch(route.id, addToHistory = false)
             }
 
-            LayoutConstants.PageKeys.SEARCH -> {
+            Screen.Search -> {
                 SearchState.selectedSearchFilter?.let(SearchState::updateSearchFilter)
-                    ?: SearchState.currentSearchQuery.takeIf { it.isNotBlank() }?.let(SearchState::search)
+                    ?: SearchState.currentSearchQuery.takeIf(String::isNotBlank)?.let(SearchState::search)
             }
 
-            LayoutConstants.PageKeys.HOME -> {
+            Screen.Home -> {
                 HomeState.refresh()
             }
 
-            LayoutConstants.NavIds.LIBRARY -> {
+            Screen.Library -> {
                 LibraryContentState.fetchLibraryData()
             }
 
-            LayoutConstants.NavIds.HISTORY -> {
+            Screen.History -> {
                 contentRefreshKey++
             }
 
@@ -81,149 +91,118 @@ object LayoutUtils {
 
     @Composable
     fun rememberVisibleNavItems(): State<List<NavItem>> =
-        remember {
-            derivedStateOf { LibraryState.sidebarNavItems.filter { it.visible } }
-        }
-
-    @Composable
-    fun rememberPageKey(
-        searchText: String,
-        visibleItems: List<NavItem>,
-        selectedNavIndex: Int,
-    ): State<String> =
-        remember(
-            searchText,
-            UiState.showSignIn,
-            UiState.showSwitchChannel,
-            UiState.showIntegrations,
-            PlaylistAlbumState.selectedLocalPlaylist,
-            ArtistState.selectedArtistId,
-            PlaylistAlbumState.selectedPlaylistId,
-            PlaylistAlbumState.selectedAlbumId,
-            BrowseState.selectedBrowseId,
-            PodcastState.selectedPodcastId,
-            SearchState.searchSummaryPage,
-            SearchState.searchResultPage,
-            visibleItems,
-            selectedNavIndex,
-        ) {
-            derivedStateOf {
-                when {
-                    UiState.showIntegrations -> {
-                        LayoutConstants.PageKeys.INTEGRATIONS
-                    }
-
-                    // ID-suffixed keys: same page type with a different destination produces
-                    // a distinct targetState so AnimatedContent fires the transition.
-                    PlaylistAlbumState.selectedLocalPlaylist != null -> {
-                        "${LayoutConstants.PageKeys.LOCAL_PLAYLIST}_${PlaylistAlbumState.selectedLocalPlaylist}"
-                    }
-
-                    ArtistState.selectedArtistId != null -> {
-                        "${LayoutConstants.PageKeys.ARTIST}_${ArtistState.selectedArtistId}"
-                    }
-
-                    PlaylistAlbumState.selectedPlaylistId != null -> {
-                        "${LayoutConstants.PageKeys.PLAYLIST}_${PlaylistAlbumState.selectedPlaylistId}"
-                    }
-
-                    PlaylistAlbumState.selectedAlbumId != null -> {
-                        "${LayoutConstants.PageKeys.ALBUM}_${PlaylistAlbumState.selectedAlbumId}"
-                    }
-
-                    BrowseState.selectedBrowseId != null -> {
-                        "browse_${BrowseState.selectedBrowseId}"
-                    }
-
-                    PodcastState.selectedPodcastId != null -> {
-                        "podcast_${PodcastState.selectedPodcastId}"
-                    }
-
-                    searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
-                        SearchState.searchResultPage != null -> {
-                        LayoutConstants.PageKeys.SEARCH
-                    }
-
-                    // Tab destinations stay as their nav ID — already unique across tabs.
-                    else -> {
-                        visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
-                    }
-                }
-            }
-        }
+        remember { derivedStateOf { LibraryState.sidebarNavItems.filter(NavItem::visible) } }
 
     @Composable
     fun rememberCurrentTitle(
+        route: Screen,
         visibleItems: List<NavItem>,
         selectedNavIndex: Int,
-    ): State<String> =
-        remember(
-            PlaylistAlbumState.selectedLocalPlaylist,
-            ArtistState.selectedArtistId,
-            PlaylistAlbumState.selectedPlaylistId,
-            PlaylistAlbumState.selectedAlbumId,
-            BrowseState.selectedBrowseId,
+    ): State<String> {
+        val appName = stringResource(Res.string.app_name)
+        val browse = stringResource(Res.string.browse)
+        val podcast = stringResource(Res.string.podcast)
+        val navigationTitle =
+            when (visibleItems.getOrNull(selectedNavIndex)?.id) {
+                NavigationId.HOME -> stringResource(Res.string.home)
+                NavigationId.LIBRARY -> stringResource(Res.string.filter_library)
+                NavigationId.HISTORY -> stringResource(Res.string.history)
+                NavigationId.STATISTICS -> stringResource(Res.string.statistics)
+                NavigationId.LISTEN_TOGETHER -> stringResource(Res.string.listen_together)
+                else -> appName
+            }
+        val autoPlaylistTitle =
+            when ((route as? Screen.AutoPlaylist)?.type) {
+                LayoutConstants.PlaylistTypes.TOP50 -> stringResource(Res.string.top_playlist_title)
+                LayoutConstants.PlaylistTypes.DOWNLOADED -> stringResource(Res.string.downloaded)
+                LayoutConstants.PlaylistTypes.CACHED -> stringResource(Res.string.cached_playlist)
+                LayoutConstants.PlaylistTypes.UPLOADED -> stringResource(Res.string.uploaded_playlist_name)
+                else -> null
+            }
+        return remember(
+            route,
+            PodcastState.page,
             BrowseState.selectedBrowseTitle,
-            PodcastState.selectedPodcastId,
-            UiState.showIntegrations,
-            visibleItems,
-            selectedNavIndex,
+            navigationTitle,
+            appName,
+            browse,
+            podcast,
+            autoPlaylistTitle,
         ) {
             derivedStateOf {
-                when {
-                    UiState.showIntegrations -> {
-                        "Integrations"
-                    }
-
-                    PodcastState.selectedPodcastId != null -> {
-                        PodcastState.page?.podcast?.title ?: "Podcast"
-                    }
-
-                    BrowseState.selectedBrowseId != null &&
-                        PlaylistAlbumState.selectedLocalPlaylist == null &&
-                        ArtistState.selectedArtistId == null &&
-                        PlaylistAlbumState.selectedPlaylistId == null &&
-                        PlaylistAlbumState.selectedAlbumId == null -> {
-                        BrowseState.selectedBrowseTitle ?: "Browse"
-                    }
-
-                    else -> {
-                        when (PlaylistAlbumState.selectedLocalPlaylist) {
-                            LayoutConstants.PlaylistTypes.TOP50 -> {
-                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
-                            }
-
-                            LayoutConstants.PlaylistTypes.DOWNLOADED -> {
-                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
-                            }
-
-                            LayoutConstants.PlaylistTypes.CACHED -> {
-                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
-                            }
-
-                            LayoutConstants.PlaylistTypes.UPLOADED -> {
-                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
-                            }
-
-                            else -> {
-                                visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
-                            }
-                        }
-                    }
+                when (route) {
+                    is Screen.Podcast -> PodcastState.page?.podcast?.title ?: podcast
+                    is Screen.Browse -> BrowseState.selectedBrowseTitle ?: route.title ?: browse
+                    is Screen.AutoPlaylist -> autoPlaylistTitle ?: navigationTitle
+                    else -> navigationTitle
                 }
             }
         }
+    }
 
-    fun clearNavigationAndReturn(
-        mainTabIndex: Int? = null,
-        clearSearch: () -> Unit = {},
-        clearFocus: () -> Unit = {},
-    ) {
+    fun syncContentState(route: Screen) {
         PlayerState.exitFullscreen()
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
         UiState.showSettings = false
-        UiState.showIntegrations = false
+
+        when (route) {
+            is Screen.Artist -> {
+                if (ArtistState.selectedArtistId != route.id) {
+                    ArtistState.fetchArtistData(route.id, addToHistory = false)
+                }
+            }
+
+            is Screen.Playlist -> {
+                if (PlaylistAlbumState.selectedPlaylistId != route.id) {
+                    PlaylistAlbumState.fetchPlaylistData(route.id, route.thumbnailHint, addToHistory = false)
+                }
+            }
+
+            is Screen.Album -> {
+                if (PlaylistAlbumState.selectedAlbumId != route.id) {
+                    PlaylistAlbumState.fetchAlbumData(route.id, addToHistory = false)
+                }
+            }
+
+            is Screen.Browse -> {
+                if (
+                    BrowseState.selectedBrowseId != route.browseId ||
+                    BrowseState.selectedBrowseParams != route.params
+                ) {
+                    BrowseState.fetchBrowseData(route.browseId, route.params, route.title, addToHistory = false)
+                }
+            }
+
+            is Screen.Podcast -> {
+                if (PodcastState.selectedPodcastId != route.id) PodcastState.fetch(route.id, addToHistory = false)
+            }
+
+            is Screen.AutoPlaylist -> {
+                clearContentSelection(clearSearch = false)
+                PlaylistAlbumState.selectedLocalPlaylist = route.type
+            }
+
+            Screen.Search -> {
+                clearContentSelection(clearSearch = false)
+            }
+
+            Screen.Home,
+            Screen.Library,
+            Screen.History,
+            Screen.Statistics,
+            Screen.ListenTogether,
+            -> {
+                clearContentSelection(clearSearch = true)
+            }
+
+            else -> {
+                return
+            }
+        }
+    }
+
+    private fun clearContentSelection(clearSearch: Boolean) {
         PlaylistAlbumState.selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistId = null
@@ -231,44 +210,7 @@ object LayoutUtils {
         PlaylistAlbumState.selectedAlbumId = null
         PlaylistAlbumState.selectedAlbumIdSetter = null
         BrowseState.clear()
-        SearchState.reset()
-        clearSearch()
-        clearFocus()
-        mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }
-    }
-
-    fun restoreNavigationEntry(entry: NavigationState.NavEntry?) {
-        if (entry == null) return
-        PlayerState.exitFullscreen()
-        UiState.showSignIn = false
-        UiState.showSwitchChannel = false
-        UiState.showSettings = false
-        UiState.showIntegrations = false
-        entry.browseId?.let { browseId ->
-            BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
-        } ?: BrowseState.clear()
-        PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-        entry.artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) } ?: run { ArtistState.selectedArtistId = null }
-        entry.playlistId?.let { PlaylistAlbumState.fetchPlaylistData(it, addToHistory = false) }
-            ?: run { PlaylistAlbumState.selectedPlaylistId = null }
-        entry.albumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
-            ?: run { PlaylistAlbumState.selectedAlbumId = null }
-        entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
-        // Restore sidebar/nav tab for pure tab-destination entries.
-        entry.mainTabIndex?.let { idx ->
-            if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
-                entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
-            ) {
-                UiState.pendingNavTabIndex = idx
-            }
-        }
-    }
-
-    fun navigateBack() {
-        restoreNavigationEntry(NavigationState.goBack())
-    }
-
-    fun navigateForward() {
-        restoreNavigationEntry(NavigationState.goForward())
+        PodcastState.clear()
+        if (clearSearch) SearchState.reset()
     }
 }

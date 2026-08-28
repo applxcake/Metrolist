@@ -428,11 +428,11 @@ class Settings(
     var desktopPendingOnboardingSentryConsent by preference("")
     var sidebarNavItems by preference(
         listOf(
-            NavItem("home", "Home"),
-            NavItem("library", "Library"),
-            NavItem("history", "History"),
-            NavItem("stats", "Stats"),
-            NavItem("together", "Together"),
+            NavItem(NavigationId.HOME),
+            NavItem(NavigationId.LIBRARY),
+            NavItem(NavigationId.HISTORY),
+            NavItem(NavigationId.STATISTICS),
+            NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
 

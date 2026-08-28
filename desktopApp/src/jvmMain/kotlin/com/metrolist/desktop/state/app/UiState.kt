@@ -32,7 +32,6 @@ object UiState {
     var openDevtoolsSettingsRequested by mutableStateOf(false)
     var showSignIn by mutableStateOf(false)
     var showSwitchChannel by mutableStateOf(false)
-    var showIntegrations by mutableStateOf(false)
     var availableUpdate by mutableStateOf<String?>(null)
     var isDownloadingUpdate by mutableStateOf(false)
     var updateDownloadError by mutableStateOf<String?>(null)
@@ -73,10 +72,4 @@ object UiState {
     var appRefreshKey by mutableStateOf(0)
 
     var restartRequested by mutableStateOf(false)
-
-    var pageKey by mutableStateOf("home")
-
-    /** Set by NavigationButtons when back/forward restores a mainTabIndex entry.
-     *  Layout composables observe this and reset it to null after consuming. */
-    var pendingNavTabIndex by mutableStateOf<Int?>(null)
 }

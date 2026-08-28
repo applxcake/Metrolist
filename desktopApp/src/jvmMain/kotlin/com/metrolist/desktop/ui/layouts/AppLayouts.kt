@@ -31,7 +31,6 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +59,7 @@ import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -67,8 +67,12 @@ import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
+import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationId
+import com.metrolist.shared.ui.navigation.screenForNavigationId
 import org.jetbrains.compose.resources.stringResource
 
 data class LayoutState(
@@ -82,40 +86,27 @@ data class LayoutState(
 
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
-private var selectedNavIndex by mutableIntStateOf(getDefaultNavIndex())
-private var selectedNavId by
-    mutableStateOf(
-        LibraryState.sidebarNavItems
-            .filter(NavItem::visible)
-            .getOrNull(selectedNavIndex)
-            ?.id,
-    )
+private var selectedNavId by mutableStateOf(Settings.shared.defaultOpenTab)
 
-@Composable
-private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
-    val index = visibleItems.indexOfFirst { it.id == selectedNavId }.coerceAtLeast(0)
-    val normalizedId = visibleItems.getOrNull(index)?.id
-    LaunchedEffect(index, normalizedId) {
-        selectedNavIndex = index
-        selectedNavId = normalizedId
-    }
-    return index
-}
+private fun currentSelectedNavIndex(
+    visibleItems: List<NavItem>,
+    navigationId: String?,
+): Int = visibleItems.indexOfFirst { it.id == navigationId }.coerceAtLeast(0)
 
-private fun refreshActionFor(pageKey: String): (() -> Unit)? =
-    when (pageKey) {
-        LayoutConstants.PageKeys.HOME -> {
+private fun refreshActionFor(route: Screen): (() -> Unit)? =
+    when (route) {
+        Screen.Home -> {
             HomeState::refresh
         }
 
-        LayoutConstants.NavIds.LIBRARY -> {
+        Screen.Library -> {
             { LibraryContentState.fetchLibraryData(force = true) }
         }
 
-        LayoutConstants.NavIds.HISTORY,
-        LayoutConstants.NavIds.STATS,
+        Screen.History,
+        Screen.Statistics,
         -> {
-            LayoutUtils::refreshCurrentPage
+            { LayoutUtils.refreshCurrentPage(route) }
         }
 
         else -> {
@@ -125,11 +116,11 @@ private fun refreshActionFor(pageKey: String): (() -> Unit)? =
 
 private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
     when (navId) {
-        LayoutConstants.NavIds.HOME -> MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home
-        LayoutConstants.NavIds.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
-        LayoutConstants.NavIds.HISTORY -> MetrolistIcons.Outlined.History to MetrolistIcons.Default.History
-        LayoutConstants.NavIds.STATS -> MetrolistIcons.Outlined.BarChart4Bars to MetrolistIcons.Outlined.BarChart4Bars
-        LayoutConstants.NavIds.TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Outlined.Group
+        NavigationId.HOME -> MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home
+        NavigationId.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
+        NavigationId.HISTORY -> MetrolistIcons.Outlined.History to MetrolistIcons.Default.History
+        NavigationId.STATISTICS -> MetrolistIcons.Outlined.BarChart4Bars to MetrolistIcons.Outlined.BarChart4Bars
+        NavigationId.LISTEN_TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Outlined.Group
         else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
     }
 
@@ -148,11 +139,11 @@ private fun DesktopNavigationScaffold(
             val icons = navIcons(item.id)
             val labelResource =
                 when (item.id) {
-                    LayoutConstants.NavIds.HOME -> Res.string.home
-                    LayoutConstants.NavIds.LIBRARY -> Res.string.filter_library
-                    LayoutConstants.NavIds.HISTORY -> Res.string.history
-                    LayoutConstants.NavIds.STATS -> Res.string.statistics
-                    LayoutConstants.NavIds.TOGETHER -> Res.string.listen_together
+                    NavigationId.HOME -> Res.string.home
+                    NavigationId.LIBRARY -> Res.string.filter_library
+                    NavigationId.HISTORY -> Res.string.history
+                    NavigationId.STATISTICS -> Res.string.statistics
+                    NavigationId.LISTEN_TOGETHER -> Res.string.listen_together
                     else -> return@mapNotNull null
                 }
             AdaptiveNavigationItem(
@@ -251,43 +242,40 @@ private fun WindowScope.AdaptiveDesktopLayout(
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
-    val currentNavIndex = currentSelectedNavIndex(visibleItems)
-    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
-    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
+    val navigator = LocalNavigator.current
+    val route = navigator.state.currentRoute
+    val routeNavigationId = route.navigationId
+    val currentNavIndex = currentSelectedNavIndex(visibleItems, routeNavigationId ?: selectedNavId)
+    val currentTitle by LayoutUtils.rememberCurrentTitle(route, visibleItems, currentNavIndex)
     val adaptiveLayout = currentAdaptiveLayout(AdaptiveFormFactor.DESKTOP)
 
-    LaunchedEffect(Unit) {
-        if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {
-            com.metrolist.shared.state.NavigationState
-                .navigateTo(mainTabIndex = currentNavIndex)
-        }
-    }
-
-    LaunchedEffect(UiState.pendingNavTabIndex) {
-        val index = UiState.pendingNavTabIndex ?: return@LaunchedEffect
-        selectedNavIndex = index
-        selectedNavId = visibleItems.getOrNull(index)?.id
-        UiState.pendingNavTabIndex = null
+    LaunchedEffect(route) {
+        routeNavigationId?.let { selectedNavId = it }
+        if (routeNavigationId != null && route != Screen.Search) searchText = ""
     }
 
     val layoutState =
         LayoutState(
             searchText = searchText,
-            onSearchChange = { searchText = it },
+            onSearchChange = { value ->
+                searchText = value
+                if (value.isNotEmpty() && navigator.state.currentRoute != Screen.Search) {
+                    navigator.navigate(Screen.Search)
+                }
+            },
             isSearchFocused = isSearchFocused,
             onSearchFocusChange = {
                 isSearchFocused = it
                 UiState.isSearchFocused = it
             },
             selectedNavIndex = currentNavIndex,
-            onNavSelect = { index ->
-                selectedNavId = visibleItems.getOrNull(index)?.id
-                LayoutUtils.clearNavigationAndReturn(
-                    mainTabIndex = index,
-                    clearSearch = { searchText = "" },
-                    clearFocus = focusManager::clearFocus,
-                )
-                selectedNavIndex = index
+            onNavSelect = onNavSelect@{ index ->
+                val item = visibleItems.getOrNull(index) ?: return@onNavSelect
+                val destination = screenForNavigationId(item.id) ?: return@onNavSelect
+                selectedNavId = item.id
+                searchText = ""
+                focusManager.clearFocus()
+                navigator.navigate(destination)
             },
         )
 
@@ -302,7 +290,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 toggleWindowFullscreen = toggleWindowFullscreen,
                 showSearchInTopBar = true,
                 onNavSelect = layoutState.onNavSelect,
-                onRefresh = refreshActionFor(pageKey),
+                onRefresh = refreshActionFor(route),
             )
         } else {
             CustomTitleBar(
@@ -315,7 +303,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 selectedNavIndex = layoutState.selectedNavIndex,
                 onNavSelect = layoutState.onNavSelect,
                 hideSearch = adaptiveLayout.widthBreakpoint <= AdaptiveWidthBreakpoint.MEDIUM,
-                onRefresh = refreshActionFor(pageKey),
+                onRefresh = refreshActionFor(route),
             )
         }
 
@@ -325,13 +313,12 @@ private fun WindowScope.AdaptiveDesktopLayout(
             adaptiveLayout = adaptiveLayout,
             colorScheme = colorScheme,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) { isNavigationRail ->
+        ) { _ ->
             Column(Modifier.fillMaxSize()) {
                 MainLayoutContent(
                     layoutState = layoutState,
                     colorScheme = colorScheme,
-                    pageKey = pageKey,
-                    isNavigationRail = isNavigationRail,
+                    route = route,
                 )
 
                 if (!playerInTopBar && PlayerState.currentTrack != null && !PlayerState.isExpanded) {
@@ -352,8 +339,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
 private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
-    pageKey: String,
-    isNavigationRail: Boolean,
+    route: Screen,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
@@ -364,10 +350,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
                     .background(colorScheme.surfaceContainer),
         ) {
             StandardContentSurface(
-                pageKey = pageKey,
+                route = route,
                 layoutState = layoutState,
                 colorScheme = colorScheme,
-                isNavigationRail = isNavigationRail,
             )
 
             Surface(
@@ -392,10 +377,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
 
 @Composable
 private fun RowScope.StandardContentSurface(
-    pageKey: String,
+    route: Screen,
     layoutState: LayoutState,
     colorScheme: ColorScheme,
-    isNavigationRail: Boolean,
 ) {
     Surface(
         modifier =
@@ -417,14 +401,10 @@ private fun RowScope.StandardContentSurface(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AppContentHost(
-                pageKey = pageKey,
-                searchText = layoutState.searchText,
-                isSearchFocused = layoutState.isSearchFocused,
+                route = route,
                 onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
-                showFloatingControls = true,
-                isSidebarVisible = isNavigationRail,
             )
             VideoMiniViewer(
                 colorScheme = colorScheme,
@@ -436,9 +416,3 @@ private fun RowScope.StandardContentSurface(
         }
     }
 }
-
-fun getDefaultNavIndex(): Int =
-    LibraryState.sidebarNavItems
-        .filter(NavItem::visible)
-        .indexOfFirst { it.id == Settings.shared.defaultOpenTab }
-        .coerceAtLeast(0)

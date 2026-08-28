@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,10 +55,9 @@ object BrowseState {
         PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedAlbumId = null
         ArtistState.selectedArtistId = null
-        UiState.showIntegrations = false
 
         if (addToHistory) {
-            NavigationState.navigateTo(browseId = browseId, browseParams = params, browseTitle = title)
+            DesktopNavigation.navigate(Screen.Browse(browseId, params, title))
         }
 
         val requestKey = Triple(browseId, params, title)

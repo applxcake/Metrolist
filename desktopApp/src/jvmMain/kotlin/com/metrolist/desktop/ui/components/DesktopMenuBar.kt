@@ -113,10 +113,11 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.screenForNavigationId
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -145,6 +146,7 @@ private fun rememberMenuPainter(
 
 @Composable
 fun FrameWindowScope.DesktopMenuBar(
+    navigator: Navigator,
     windowState: WindowState,
     toggleWindowFullscreen: () -> Unit,
     onRefresh: () -> Unit,
@@ -218,8 +220,8 @@ fun FrameWindowScope.DesktopMenuBar(
         PlayerState.isExpanded,
         UiState.showLyricsDrawer,
         UiState.showPersistentPlayerDrawer,
-        NavigationState.canGoBack,
-        NavigationState.canGoForward,
+        navigator.canGoBack,
+        navigator.canGoForward,
         AuthState.isSignedIn,
         AuthState.profilePicUrl,
         windowState.placement,
@@ -235,7 +237,7 @@ fun FrameWindowScope.DesktopMenuBar(
                 text = stringResource(Res.string.menu_new_playlist),
                 icon = menuIcon(newPlaylistPainter),
                 onClick = {
-                    navigateToMainTab(1)
+                    navigateToMainTab(1, navigator)
                 },
                 shortcut = KeyShortcut(Key.N, meta = true),
             )
@@ -447,22 +449,22 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.home),
                 icon = menuIcon(homePainter),
-                onClick = { navigateToMainTab(0) },
+                onClick = { navigateToMainTab(0, navigator) },
             )
             Item(
                 text = stringResource(Res.string.menu_library),
                 icon = menuIcon(libraryPainter),
-                onClick = { navigateToMainTab(1) },
+                onClick = { navigateToMainTab(1, navigator) },
             )
             Item(
                 text = stringResource(Res.string.menu_history),
                 icon = menuIcon(historyPainter),
-                onClick = { navigateToMainTab(2) },
+                onClick = { navigateToMainTab(2, navigator) },
             )
             Item(
                 text = stringResource(Res.string.menu_stats),
                 icon = menuIcon(statsPainter),
-                onClick = { navigateToMainTab(3) },
+                onClick = { navigateToMainTab(3, navigator) },
             )
             Separator()
             Item(
@@ -611,20 +613,16 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.menu_back),
                 icon = menuIcon(backPainter),
-                onClick = {
-                    restoreNavigationEntry(NavigationState.goBack())
-                },
+                onClick = { navigator.goBack() },
                 shortcut = KeyShortcut(Key.LeftBracket, meta = true),
-                enabled = NavigationState.canGoBack,
+                enabled = navigator.canGoBack,
             )
             Item(
                 text = stringResource(Res.string.menu_forward),
                 icon = menuIcon(forwardPainter),
-                onClick = {
-                    restoreNavigationEntry(NavigationState.goForward())
-                },
+                onClick = { navigator.goForward() },
                 shortcut = KeyShortcut(Key.RightBracket, meta = true),
-                enabled = NavigationState.canGoForward,
+                enabled = navigator.canGoForward,
             )
         }
 
@@ -644,7 +642,7 @@ fun FrameWindowScope.DesktopMenuBar(
                     text = accountDisplayName,
                     icon = menuIcon(personPainter),
                     onClick = {
-                        navigateToMainTab(1)
+                        navigateToMainTab(1, navigator)
                     },
                 )
                 if (accountSubtitle.isNotBlank() && accountSubtitle != accountDisplayName) {
@@ -745,35 +743,14 @@ fun FrameWindowScope.DesktopMenuBar(
     }
 }
 
-private fun navigateToMainTab(tabIndex: Int) {
-    BrowseState.clear()
-    PlaylistAlbumState.selectedLocalPlaylist = null
-    ArtistState.selectedArtistId = null
-    PlaylistAlbumState.selectedPlaylistId = null
-    PlaylistAlbumState.selectedAlbumId = null
-    PodcastState.clear()
-    UiState.pendingNavTabIndex = tabIndex
-    NavigationState.navigateTo(mainTabIndex = tabIndex)
-}
-
-private fun restoreNavigationEntry(entry: NavigationState.NavEntry?) {
-    if (entry == null) return
-    UiState.showSignIn = false
-    UiState.showSwitchChannel = false
-    UiState.showIntegrations = false
-    entry.browseId?.let { browseId ->
-        BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
-    } ?: BrowseState.clear()
-    PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-    ArtistState.selectedArtistId = entry.artistId
-    PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-    PlaylistAlbumState.selectedAlbumId = entry.albumId
-    entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
-    entry.mainTabIndex?.let { idx ->
-        if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
-            entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
-        ) {
-            UiState.pendingNavTabIndex = idx
-        }
-    }
+private fun navigateToMainTab(
+    tabIndex: Int,
+    navigator: Navigator,
+) {
+    val navId =
+        LibraryState.sidebarNavItems
+            .filter { it.visible }
+            .getOrNull(tabIndex)
+            ?.id ?: return
+    screenForNavigationId(navId)?.let(navigator::navigate)
 }

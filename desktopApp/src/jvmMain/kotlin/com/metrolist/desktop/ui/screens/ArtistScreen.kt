@@ -147,6 +147,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.ArtistContentText
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -176,6 +177,7 @@ private fun getArtistContentText(): ArtistContentText =
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistScreen(colorScheme: ColorScheme) {
+    val navigator = LocalNavigator.current
     if (ArtistState.artistSectionTitle != null) {
         ArtistSectionScreen(colorScheme)
         return
@@ -287,7 +289,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         )
 
                         IconButton(
-                            onClick = { ArtistState.selectedArtistId = null },
+                            onClick = { navigator.goBack() },
                             colors =
                                 IconButtonDefaults.iconButtonColors(
                                     containerColor = colorScheme.surface.copy(alpha = 0.5f),

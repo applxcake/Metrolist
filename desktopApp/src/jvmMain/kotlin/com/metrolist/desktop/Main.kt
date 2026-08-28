@@ -82,6 +82,7 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.DesktopLocaleManager
+import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -139,6 +140,11 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.rememberNavigationState
+import com.metrolist.shared.ui.navigation.screenForNavigationId
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.utils.XdgUtils
@@ -178,10 +184,24 @@ import java.awt.Color as AwtColor
 
 @Composable
 fun WindowScope.App(
+    navigator: Navigator,
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     checkDarkMode: (Boolean) -> Unit,
     isLinux: Boolean = false,
+) {
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+        AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
+    }
+}
+
+@Composable
+private fun WindowScope.AppContent(
+    navigator: Navigator,
+    onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+    checkDarkMode: (Boolean) -> Unit,
+    isLinux: Boolean,
 ) {
     MetrolistTheme(
         seedColor =
@@ -359,7 +379,7 @@ fun WindowScope.App(
             ) {
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
-                    onRefresh = LayoutUtils::refreshCurrentPage,
+                    onRefresh = { LayoutUtils.refreshCurrentPage(navigator.state.currentRoute) },
                     toggleWindowFullscreen = toggleWindowFullscreen,
                 ) {
                     Box(
@@ -807,6 +827,15 @@ fun main() {
                 }
             }
 
+        val startRoute = remember { screenForNavigationId(Settings.shared.defaultOpenTab) ?: Screen.Home }
+        val topLevelRoutes = remember(startRoute) { setOf(startRoute) }
+        val navigationState = rememberNavigationState(startRoute, topLevelRoutes)
+        val navigator = remember(navigationState) { Navigator(navigationState) }
+        DisposableEffect(navigator) {
+            DesktopNavigation.bind(navigator)
+            onDispose { DesktopNavigation.unbind(navigator) }
+        }
+
         Window(
             onCloseRequest = {
                 shutdownApp { exitProcess(0) }
@@ -819,6 +848,7 @@ fun main() {
         ) {
             if (OsUtil.isMac) {
                 DesktopMenuBar(
+                    navigator = navigator,
                     windowState = windowState,
                     toggleWindowFullscreen = {
                         windowState.placement =
@@ -1030,6 +1060,7 @@ fun main() {
                 CompositionLocalProvider(LocalCaptionBarInsets provides contentInset) {
                     WaylandDensityProvider {
                         App(
+                            navigator = navigator,
                             onMaximized = { onMaximized() },
                             toggleWindowFullscreen = toggleFullscreen,
                             checkDarkMode = { areWeInDarkMode.value = it },

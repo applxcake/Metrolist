@@ -113,7 +113,6 @@ import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
@@ -211,10 +210,7 @@ fun LibraryScreen(
                         }
                 },
                 onItemClick = ::openLibraryItem,
-                onAutoPlaylistClick = { type ->
-                    PlaylistAlbumState.selectedLocalPlaylist = type
-                    NavigationState.navigateTo(localPlaylist = type)
-                },
+                onAutoPlaylistClick = LibraryState::navigateToAutoPlaylist,
                 scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
