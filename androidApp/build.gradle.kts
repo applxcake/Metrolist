@@ -180,8 +180,10 @@ android {
 
     lint {
         baseline = file("lint-baseline.xml")
-        // Android lint cannot resolve the localized Compose Multiplatform resource variants from :shared.
+        // Android lint cannot resolve Compose Multiplatform variants or generated resource accessors from :shared.
         disable += "MissingTranslation"
+        disable += "PluralsCandidate"
+        disable += "UnusedResources"
     }
 }
 
