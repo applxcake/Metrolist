@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.io.File
@@ -10,27 +11,31 @@ import java.util.Locale
 import java.util.Properties
 import java.util.zip.ZipFile
 
+val currentOperatingSystem =
+    org.gradle.internal.os.OperatingSystem
+        .current()
+val currentArchitecture = System.getProperty("os.arch").lowercase()
+val isArm64 = currentArchitecture.contains("aarch64") || currentArchitecture.contains("arm64")
 val platformClassifier =
-    org.gradle.internal.os.OperatingSystem.current().let { os ->
-        val arch = System.getProperty("os.arch").lowercase()
-        val classifier =
-            when {
-                os.isWindows -> "win"
-                os.isMacOsX -> if (arch.contains("aarch64") || arch.contains("arm64")) "mac-aarch64" else "mac"
-                os.isLinux -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-aarch64" else "linux"
-                else -> error("Unknown OS")
-            }
-        classifier
+    when {
+        currentOperatingSystem.isWindows -> "win"
+        currentOperatingSystem.isMacOsX -> if (isArm64) "mac-aarch64" else "mac"
+        currentOperatingSystem.isLinux -> if (isArm64) "linux-aarch64" else "linux"
+        else -> error("Unknown OS")
     }
-
+val sqliteNativePath =
+    when {
+        currentOperatingSystem.isWindows -> "Windows/${if (isArm64) "aarch64" else "x86_64"}"
+        currentOperatingSystem.isMacOsX -> "Mac/${if (isArm64) "aarch64" else "x86_64"}"
+        currentOperatingSystem.isLinux -> "Linux/${if (isArm64) "aarch64" else "x86_64"}"
+        else -> error("Unknown OS")
+    }
 val platform =
-    org.gradle.internal.os.OperatingSystem.current().let {
-        when {
-            it.isWindows -> "win"
-            it.isMacOsX -> "mac"
-            it.isLinux -> "linux"
-            else -> error("Unknown OS")
-        }
+    when {
+        currentOperatingSystem.isWindows -> "win"
+        currentOperatingSystem.isMacOsX -> "mac"
+        currentOperatingSystem.isLinux -> "linux"
+        else -> error("Unknown OS")
     }
 
 val localProperties = Properties()
@@ -61,6 +66,24 @@ group = "com.metrolist"
 val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
+val sqliteJdbcSource = configurations.create("sqliteJdbcSource") { isTransitive = false }
+dependencies.add(sqliteJdbcSource.name, libs.sqlite.jdbc)
+val sqliteJdbcSourceJar = sqliteJdbcSource.elements.map { files -> files.single().asFile }
+val platformSqliteJdbc =
+    tasks.register<Jar>("platformSqliteJdbc") {
+        archiveFileName.set("sqlite-jdbc-${libs.versions.sqliteJdbc.get()}-$platformClassifier.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("platform-libs"))
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+        manifest.attributes["Multi-Release"] = "true"
+        from(sqliteJdbcSourceJar.map(::zipTree)) {
+            exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "org/sqlite/native/**")
+        }
+        from(sqliteJdbcSourceJar.map(::zipTree)) {
+            include("org/sqlite/native/$sqliteNativePath/**")
+        }
+    }
+
 kotlin {
     jvm {
     }
@@ -84,7 +107,9 @@ kotlin {
 
         getByName("jvmMain") {
             dependencies {
-                implementation(project(":shared"))
+                implementation(project(":shared")) {
+                    exclude(group = "org.xerial", module = "sqlite-jdbc")
+                }
                 implementation(compose.desktop.currentOs)
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
@@ -97,7 +122,7 @@ kotlin {
                 implementation(libs.materialKolor)
 
                 implementation(libs.compose.reorderable)
-                implementation(libs.sqlite.jdbc)
+                implementation(files(platformSqliteJdbc))
                 implementation(libs.datastore)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
@@ -128,8 +153,6 @@ kotlin {
                 implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
                     isTransitive = false
                 }
-                // javacv uses isTransitive = false, so pull the ffmpeg natives explicitly for runtime loading without a system install.
-                implementation("org.bytedeco:ffmpeg-platform:${libs.versions.ffmpegPlatform.get()}")
             }
         }
 
@@ -398,8 +421,12 @@ compose.resources {
 
 compose.desktop {
     application {
-        buildTypes.release.proguard.isEnabled
-            .set(false)
+        buildTypes.release.proguard {
+            isEnabled.set(true)
+            obfuscate.set(false)
+            optimize.set(false)
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
 
         mainClass = "com.metrolist.desktop.MainKt"
         localProperties.getProperty("compose.desktop.javaHome")?.let {
@@ -551,6 +578,11 @@ val verifyReleaseDistributableJars =
                         archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
                     }
                 }
+            }
+            val expectedSqliteNativePrefix = "org/sqlite/native/$sqliteNativePath/"
+            val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
+            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqliteNativePrefix) }) {
+                throw GradleException("Release distributable must contain only $sqliteNativePath SQLite natives")
             }
             val compiledClasses =
                 listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)

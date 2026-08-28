@@ -1,0 +1,42 @@
+-keep,includedescriptorclasses class com.metrolist.** { *; }
+-keep,includedescriptorclasses class dev.nyx.** { *; }
+-keep,includedescriptorclasses class meow.nyx.** { *; }
+
+# JNI and reflection-backed libraries.
+-keep class com.dokar.quickjs.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class io.github.kdroidfilter.webview.** { *; }
+-keep class io.sentry.** { *; }
+-keep class com.google.protobuf.** { *; }
+-keep class org.bytedeco.** { *; }
+-keep class org.freedesktop.dbus.** { *; }
+-keep class org.sqlite.** { *; }
+-keep class de.swiesend.secretservice.** { *; }
+-keep class com.github.houbb.pinyin.** { public <init>(); }
+
+# Compose internals used by the custom window hit-test bridge.
+-keep class androidx.compose.ui.node.HitTestResult { *; }
+-keep class androidx.compose.ui.node.PointerInputModifierNode { *; }
+-keep class androidx.compose.ui.scene.CanvasLayersComposeSceneImpl { *; }
+-keep class androidx.compose.ui.scene.CanvasLayersComposeSceneImpl$AttachedComposeSceneLayer { *; }
+-keep class androidx.compose.ui.scene.PlatformLayersComposeSceneImpl { *; }
+
+# ServiceLoader providers.
+-keep class coil3.network.ktor3.internal.KtorNetworkFetcherServiceLoaderTarget { *; }
+-keep class coil3.network.okhttp.internal.OkHttpNetworkFetcherServiceLoaderTarget { *; }
+-keep class io.ktor.client.engine.cio.CIOEngineContainer { *; }
+-keep class io.ktor.client.engine.okhttp.OkHttpEngineContainer { *; }
+-keep class io.ktor.serialization.kotlinx.json.KotlinxSerializationJsonExtensionProvider { *; }
+-keep class kotlinx.coroutines.swing.SwingDispatcherFactory { *; }
+-keep class org.freedesktop.dbus.transport.jre.NativeTransportProvider { *; }
+-keep class org.slf4j.simple.SimpleServiceProvider { *; }
+
+# Optional integrations absent from the runtime.
+-dontwarn com.github.houbb.**
+-dontwarn io.github.g00fy2.versioncompare.**
+-dontwarn okhttp3.internal.graal.**
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.bytedeco.javacpp.**
+-dontwarn org.bytedeco.javacv.**
+
+-keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*

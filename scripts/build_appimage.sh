@@ -19,7 +19,9 @@ fi
 if [[ ! -f "$appimagetool" ]]; then
     echo "Downloading appimagetool..."
     mkdir -p "$tools_dir"
-    wget -q --show-progress "https://github.com/AppImage/appimagetool/releases/download/$appimagetool_version/appimagetool-x86_64.AppImage" -O "$appimagetool.tmp"
+    curl --fail --location --silent --show-error \
+        "https://github.com/AppImage/appimagetool/releases/download/$appimagetool_version/appimagetool-x86_64.AppImage" \
+        --output "$appimagetool.tmp"
     printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool.tmp" | sha256sum --check --status
     mv "$appimagetool.tmp" "$appimagetool"
     chmod +x "$appimagetool"
