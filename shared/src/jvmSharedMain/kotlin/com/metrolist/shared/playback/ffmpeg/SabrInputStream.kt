@@ -83,7 +83,6 @@ class SabrInputStream(
         val generation =
             synchronized(stateLock) {
                 producerGeneration++
-                completed = false
                 failure = null
                 failureReported = false
                 producerInitialPlayerTimeMs = initialPlayerTimeMs
@@ -97,7 +96,9 @@ class SabrInputStream(
                         .collect { append(generation, it) }
                     synchronized(stateLock) {
                         if (closed || producerGeneration != generation) return@launch
-                        completed = true
+                        if (isFullyCached()) {
+                            completed = true
+                        }
                         stateLock.notifyAll()
                     }
                 } catch (cancelled: CancellationException) {
@@ -160,6 +161,13 @@ class SabrInputStream(
                     startupDeadlineNanos
                 }
             while (!closed && failure == null && !completed && availableEnd == null) {
+                if (producer?.isActive != true && !isFullyCached()) {
+                    val targetTimeMs =
+                        synchronized(playbackPositionLock) {
+                            (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                        }
+                    startProducer(targetTimeMs)
+                }
                 try {
                     val remainingNanos = readDeadlineNanos - System.nanoTime()
                     if (remainingNanos <= 0L) {
@@ -291,8 +299,16 @@ class SabrInputStream(
             if (closed || producerGeneration != generation) return
             receivedMedia = true
             addCachedRange(chunk.startRange until endRangeExclusive)
+            if (mediaSize != null && isFullyCached()) {
+                completed = true
+            }
             stateLock.notifyAll()
         }
+    }
+
+    private fun isFullyCached(): Boolean {
+        val size = mediaSize ?: return receivedMedia
+        return (cachedEndAt(0L) ?: 0L) >= size
     }
 
     private fun cachedEndAt(position: Long): Long? = cachedRanges.firstOrNull { position in it }?.let { it.last + 1L }

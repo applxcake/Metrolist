@@ -779,6 +779,7 @@ private suspend fun awaitPlayerReady(
         prepare()
     }
 
+@OptIn(ExperimentalSabrApi::class)
 private fun buildAudioMediaSource(
     context: Context,
     resource: PlaybackResource,
@@ -824,6 +825,7 @@ private fun buildAudioMediaSource(
         )
 }
 
+@OptIn(ExperimentalSabrApi::class)
 private fun buildVideoMediaSource(
     context: Context,
     resource: PlaybackResource,
