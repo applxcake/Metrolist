@@ -27,12 +27,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
-import com.metrolist.desktop.generated.resources.logo
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.log_in
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_error
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_title
@@ -191,7 +191,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             content = content,
             welcomeContent = { modifier ->
                 Image(
-                    painter = painterResource(com.metrolist.desktop.generated.resources.Res.drawable.logo),
+                    painter = painterResource(Res.drawable.logo),
                     contentDescription = stringResource(Res.string.app_name),
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                     modifier = modifier,

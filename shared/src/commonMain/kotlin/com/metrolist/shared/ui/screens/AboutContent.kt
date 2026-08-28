@@ -368,9 +368,7 @@ fun AboutContent(
     contentPadding: PaddingValues = PaddingValues(24.dp),
     showTitle: Boolean = false,
     debugLabel: String? = null,
-    avatarError: Painter? = null,
     onLogoClick: (() -> Unit)? = null,
-    onContributorAvatarClick: ((AboutContributor) -> Unit)? = null,
     onOpenCommunityLink: (AboutCommunityLink) -> Unit = { onOpenUrl(it.url) },
 ) {
     Column(
@@ -419,8 +417,6 @@ fun AboutContent(
             colorScheme = colorScheme,
             logo = logo,
             onOpenUrl = onOpenUrl,
-            avatarError = avatarError,
-            onContributorAvatarClick = onContributorAvatarClick,
             onLogoClick = onLogoClick,
         )
 
@@ -458,8 +454,6 @@ private fun ContributorWordCloud(
     colorScheme: ColorScheme,
     logo: Painter,
     onOpenUrl: (String) -> Unit,
-    avatarError: Painter?,
-    onContributorAvatarClick: ((AboutContributor) -> Unit)?,
     onLogoClick: (() -> Unit)?,
 ) {
     val sortedContributors = contributors.sortedByDescending { it.contributionCount }

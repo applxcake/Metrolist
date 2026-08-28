@@ -139,7 +139,7 @@ import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
-import com.metrolist.android.ui.screens.settings.AboutScreen
+import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
@@ -1745,7 +1745,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.About>(metadata = navTabMetadata) {
-            AboutScreen(onNavigateBack = { navigator.goBack() })
+            AndroidAboutScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Updates>(metadata = navTabMetadata) {

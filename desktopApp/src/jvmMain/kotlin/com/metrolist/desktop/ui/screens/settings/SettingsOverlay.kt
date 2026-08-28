@@ -345,7 +345,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 }
 
                                 SettingsPageId.ABOUT -> {
-                                    AboutScreen(
+                                    DesktopAboutScreen(
                                         colorScheme = colorScheme,
                                         onDevtoolsUnlocked = { devtoolsUnlocked = true },
                                     )
