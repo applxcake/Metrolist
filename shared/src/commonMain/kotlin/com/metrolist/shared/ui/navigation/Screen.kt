@@ -29,9 +29,6 @@ sealed class Screen : NavKey {
     data object Settings : Screen()
 
     @Serializable
-    data object Account : Screen()
-
-    @Serializable
     data object Statistics : Screen()
 
     @Serializable

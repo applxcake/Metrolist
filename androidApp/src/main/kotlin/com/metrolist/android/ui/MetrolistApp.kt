@@ -94,7 +94,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -123,7 +122,6 @@ import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountMenu
-import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.PinnableAppItem
 import com.metrolist.android.ui.player.PlayerScreen
@@ -489,7 +487,7 @@ fun MetrolistApp(
         }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
-        val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
+        val shouldShowNavigationBar = currentRoute in topLevelRoutes
         val isAndroidTv = remember(context) { context.isAndroidTv() }
         val isAutomotive = remember(context) { context.isAndroidAutomotive() }
         val adaptiveFormFactor =
@@ -512,7 +510,7 @@ fun MetrolistApp(
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
-            navigationState.topLevelRoute in topLevelScreens && (currentRoute in topLevelScreens || currentRoute == Screen.Account)
+            navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
@@ -798,6 +796,7 @@ fun MetrolistApp(
                                         ) {
                                             val accountName = authManager.accountName
                                             val accountThumbnail = authManager.accountThumbnail
+                                            var showAccountMenu by remember { mutableStateOf(false) }
 
                                             TopAppBar(
                                                 navigationIcon = {
@@ -901,57 +900,55 @@ fun MetrolistApp(
                                                         )
                                                     }
                                                     val updatePending = stringResource(R.string.update_pending)
-                                                    val menuState = LocalMenuState.current
-                                                    IconButton(
-                                                        onClick = {
-                                                            menuState.show {
-                                                                AccountMenu(
-                                                                    onClose = { menuState.dismiss() },
-                                                                    onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                                                                    onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                                                                    onNavigateToSwitchChannel = {
-                                                                        navigator.navigate(
-                                                                            Screen.SwitchChannel,
-                                                                        )
-                                                                    },
-                                                                    onNavigateToHistory = { navigator.navigate(Screen.History) },
-                                                                    onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                                                                    onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                                                                    onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                                                                    onLogout = {
-                                                                        coroutineScope.launch {
-                                                                            authManager.clearAllCredentials()
-                                                                            context.packageManager
-                                                                                .getLaunchIntentForPackage(context.packageName)
-                                                                                ?.apply {
-                                                                                    addFlags(
-                                                                                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                                                                    )
-                                                                                }?.let(context::startActivitySafely)
-                                                                        }
-                                                                    },
-                                                                )
-                                                            }
-                                                        },
-                                                        modifier =
-                                                            (
-                                                                if (hasPendingUpdate) {
-                                                                    Modifier.semantics { stateDescription = updatePending }
-                                                                } else {
-                                                                    Modifier
-                                                                }
-                                                            ).tvFocusHighlight(
-                                                                CircleShape,
-                                                                scale = 1.08f,
-                                                                bringIntoView = false,
-                                                            ),
-                                                    ) {
-                                                        TopBarProfileAvatar(
-                                                            accountName = accountName,
-                                                            accountThumbnail = accountThumbnail,
-                                                            hasPendingUpdate = hasPendingUpdate,
-                                                        )
+                                                    Box {
+                                                        IconButton(
+                                                            onClick = { showAccountMenu = true },
+                                                            modifier =
+                                                                (
+                                                                    if (hasPendingUpdate) {
+                                                                        Modifier.semantics { stateDescription = updatePending }
+                                                                    } else {
+                                                                        Modifier
+                                                                    }
+                                                                ).tvFocusHighlight(
+                                                                    CircleShape,
+                                                                    scale = 1.08f,
+                                                                    bringIntoView = false,
+                                                                ),
+                                                        ) {
+                                                            TopBarProfileAvatar(
+                                                                accountName = accountName,
+                                                                accountThumbnail = accountThumbnail,
+                                                                hasPendingUpdate = hasPendingUpdate,
+                                                            )
+                                                        }
+                                                        if (showAccountMenu) {
+                                                            AccountMenu(
+                                                                onClose = { showAccountMenu = false },
+                                                                onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                                                                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                                                                onNavigateToSwitchChannel = {
+                                                                    navigator.navigate(Screen.SwitchChannel)
+                                                                },
+                                                                onNavigateToHistory = { navigator.navigate(Screen.History) },
+                                                                onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                                                                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                                                                onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                                                                onLogout = {
+                                                                    coroutineScope.launch {
+                                                                        authManager.clearAllCredentials()
+                                                                        context.packageManager
+                                                                            .getLaunchIntentForPackage(context.packageName)
+                                                                            ?.apply {
+                                                                                addFlags(
+                                                                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                                                        Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                                                )
+                                                                            }?.let(context::startActivitySafely)
+                                                                    }
+                                                                },
+                                                            )
+                                                        }
                                                     }
                                                 },
                                                 scrollBehavior = topAppBarScrollBehavior,
@@ -1505,7 +1502,7 @@ fun resolveAndPersistStartupScreen(): Screen {
 
 fun NavKey.isVisibleNavigationScreen(): Boolean =
     when (this) {
-        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg, Screen.Account -> true
+        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg -> true
         else -> false
     }
 
@@ -1808,39 +1805,6 @@ fun getEntryProvider(
                 onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
                 onNavigateToAbout = { navigator.navigate(Screen.About) },
                 onNavigateToDevtools = { navigator.navigate(Screen.Devtools) },
-            )
-        }
-
-        entry<Screen.Account>(
-            metadata =
-                DialogSceneStrategy.dialog(
-                    DialogProperties(
-                        usePlatformDefaultWidth = false,
-                        dismissOnClickOutside = true,
-                    ),
-                ),
-        ) {
-            val isLoggedIn = authManager.isLoggedIn
-            AccountPanel(
-                isLoggedIn = isLoggedIn,
-                onDismiss = { navigator.goBack() },
-                onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
-                onNavigateToHistory = { navigator.navigate(Screen.History) },
-                onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                onLogout = {
-                    scope.launch {
-                        authManager.clearAllCredentials()
-                        context.packageManager
-                            .getLaunchIntentForPackage(context.packageName)
-                            ?.apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                            }?.let(context::startActivitySafely)
-                    }
-                },
             )
         }
 

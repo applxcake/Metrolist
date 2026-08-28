@@ -54,7 +54,6 @@ val Screen.labelRes: Int?
             Screen.Search -> R.string.search
             Screen.EasterEgg -> R.string.mysterious_fourth_tab
             Screen.Settings -> R.string.settings
-            Screen.Account -> R.string.account
             else -> null
         }
 
@@ -65,7 +64,6 @@ val Screen.icon: ImageVector?
             Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
             Screen.Search -> MetrolistIcons.Outlined.Search
             Screen.Settings -> MetrolistIcons.Outlined.Settings
-            Screen.Account -> MetrolistIcons.Outlined.AccountCircle
             else -> null
         }
 
@@ -77,7 +75,6 @@ val Screen.iconFilled: ImageVector?
             Screen.Search -> MetrolistIcons.Filled.Search
             Screen.EasterEgg -> MetrolistIcons.Filled.QuestionMark
             Screen.Settings -> MetrolistIcons.Filled.Settings
-            Screen.Account -> MetrolistIcons.Filled.AccountCircle
             else -> null
         }
 

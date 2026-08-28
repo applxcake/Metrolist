@@ -797,7 +797,6 @@ private fun AccountMenuButton(
         }
         if (showAccountMenu) {
             AccountMenu(
-                colorScheme = colorScheme,
                 onDismiss = onDismissAccountMenu,
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToStatistics = onNavigateToStatistics,

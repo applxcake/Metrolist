@@ -99,7 +99,6 @@ fun TopBarWithPlayer(
                     }
                     if (showAccountPanel) {
                         AccountMenu(
-                            colorScheme = colorScheme,
                             onDismiss = onDismissAccountPanel,
                         )
                     }
