@@ -9,21 +9,31 @@ class JmDnsCastDiscovery(
     private val localAddresses: () -> List<InetAddress>,
 ) : MdnsCastDiscovery {
     private val instances = mutableListOf<JmDNS>()
-    private var running = false
+    private val lock = Any()
+    @Volatile private var running = false
 
     override fun start(
         onDeviceFound: (CastDevice) -> Unit,
         onDeviceLost: (String) -> Unit,
     ) {
-        if (running) return
-        running = true
-        localAddresses().distinct().forEach { address ->
+        synchronized(lock) {
+            if (running) return
+            running = true
+        }
+        val addresses = runCatching { localAddresses().distinct() }.getOrDefault(emptyList())
+        addresses.forEach { address ->
+            if (!running) return
             runCatching {
-                JmDNS.create(address, "Metrolist").also { jmDns ->
+                val jmDns = JmDNS.create(address, "Metrolist")
+                synchronized(lock) {
+                    if (!running) {
+                        runCatching { jmDns.close() }
+                        return
+                    }
                     instances += jmDns
-                    register(jmDns, FCAST_TYPE, CastProtocol.FCAST, onDeviceFound, onDeviceLost)
-                    register(jmDns, GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST, onDeviceFound, onDeviceLost)
                 }
+                register(jmDns, FCAST_TYPE, CastProtocol.FCAST, onDeviceFound, onDeviceLost)
+                register(jmDns, GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST, onDeviceFound, onDeviceLost)
             }
         }
     }
@@ -39,7 +49,7 @@ class JmDnsCastDiscovery(
             serviceType,
             object : ServiceListener {
                 override fun serviceAdded(event: ServiceEvent) {
-                    event.dns.requestServiceInfo(event.type, event.name, true, 3_000)
+                    event.dns.requestServiceInfo(event.type, event.name)
                 }
 
                 override fun serviceRemoved(event: ServiceEvent) {
@@ -67,10 +77,15 @@ class JmDnsCastDiscovery(
     }
 
     override fun stop() {
-        if (!running) return
-        running = false
-        instances.forEach { runCatching { it.close() } }
-        instances.clear()
+        val toClose =
+            synchronized(lock) {
+                if (!running) return
+                running = false
+                val list = instances.toList()
+                instances.clear()
+                list
+            }
+        toClose.forEach { runCatching { it.close() } }
     }
 
     private fun deviceId(

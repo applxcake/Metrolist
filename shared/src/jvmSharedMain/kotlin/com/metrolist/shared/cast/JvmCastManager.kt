@@ -48,9 +48,9 @@ class JvmCastManager(
     fun startDiscovery() {
         if (!discovering.compareAndSet(false, true)) return
         _state.value = _state.value.copy(error = null)
-        mdnsDiscovery.start(::addDevice, ::removeDevice)
         discoveryJob =
             scope.launch(Dispatchers.IO) {
+                mdnsDiscovery.start(::addDevice, ::removeDevice)
                 while (discovering.get()) {
                     runCatching { discoverDlna(localAddresses()) }
                     delay(DISCOVERY_INTERVAL_MS)
@@ -62,7 +62,9 @@ class JvmCastManager(
         if (!discovering.compareAndSet(true, false)) return
         discoveryJob?.cancel()
         discoveryJob = null
-        mdnsDiscovery.stop()
+        scope.launch(Dispatchers.IO) {
+            mdnsDiscovery.stop()
+        }
     }
 
     fun showError(error: CastError) {
@@ -393,12 +395,15 @@ class JvmCastManager(
 }
 
 fun systemCastNetworkAddresses(): List<InetAddress> =
-    NetworkInterface
-        .getNetworkInterfaces()
-        .toList()
-        .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-        .flatMap { it.inetAddresses.toList() }
-        .filter { isLocalNetworkAddress(it) && !it.isLoopbackAddress }
+    runCatching {
+        NetworkInterface
+            .getNetworkInterfaces()
+            ?.toList()
+            .orEmpty()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { it.inetAddresses.toList() }
+            .filter { isLocalNetworkAddress(it) && !it.isLoopbackAddress }
+    }.getOrDefault(emptyList())
 
 internal fun parseSsdpLocation(response: String): String? {
     if (response
