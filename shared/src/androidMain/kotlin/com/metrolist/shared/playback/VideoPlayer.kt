@@ -156,7 +156,8 @@ actual class VideoPlayer actual constructor(
                     .setLoadControl(loadControl)
                     .build()
                     .apply {
-                        setMediaItem(mediaItem)
+                        val initialPos = positionProvider().coerceAtLeast(0L)
+                        setMediaItem(mediaItem, initialPos)
                         volume = 0f // Audio is handled by the primary playback engine
                         repeatMode = if (looping) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
 
@@ -164,6 +165,9 @@ actual class VideoPlayer actual constructor(
                             object : Player.Listener {
                                 override fun onPlaybackStateChanged(state: Int) {
                                     if (state == Player.STATE_ENDED) onEnded()
+                                    if (state == Player.STATE_READY) {
+                                        syncSuppressedUntilNanos = System.nanoTime() + 200_000_000L
+                                    }
                                 }
 
                                 override fun onPositionDiscontinuity(
@@ -181,6 +185,13 @@ actual class VideoPlayer actual constructor(
                                 }
 
                                 override fun onRenderedFirstFrame() {
+                                    val master = positionProvider().coerceAtLeast(0L)
+                                    val current = exoPlayer?.currentPosition ?: 0L
+                                    val drift = master - current
+                                    if (abs(drift) > 400L) {
+                                        exoPlayer?.seekTo(master)
+                                        syncSuppressedUntilNanos = System.nanoTime() + 400_000_000L
+                                    }
                                     this@VideoPlayer.onRenderedFirstFrame()
                                 }
                             },
@@ -188,10 +199,6 @@ actual class VideoPlayer actual constructor(
 
                         applySurface(this, this@VideoPlayer.surface)
                         prepare()
-                        val initialPos = positionProvider().coerceAtLeast(0L)
-                        if (initialPos > 0L) {
-                            seekTo(initialPos)
-                        }
                     }
             true
         } catch (e: Exception) {
@@ -203,10 +210,6 @@ actual class VideoPlayer actual constructor(
 
     actual fun play(startPaused: Boolean) {
         exoPlayer?.let {
-            val currentAudioTime = positionProvider().coerceAtLeast(0L)
-            if (abs(it.currentPosition - currentAudioTime) > 300L) {
-                it.seekTo(currentAudioTime)
-            }
             it.playWhenReady = !startPaused
             startSync()
         }
@@ -228,7 +231,7 @@ actual class VideoPlayer actual constructor(
 
     actual fun seekTo(positionMs: Long) {
         seekableSource?.updatePlaybackPosition(positionMs)
-        syncSuppressedUntilNanos = System.nanoTime() + SYNC_AFTER_SEEK_DELAY_NANOS
+        syncSuppressedUntilNanos = System.nanoTime() + 400_000_000L
         exoPlayer?.let {
             it.setPlaybackSpeed(1.0f)
             it.seekTo(positionMs)
@@ -278,19 +281,15 @@ actual class VideoPlayer actual constructor(
                     val nowNanos = System.nanoTime()
 
                     if (
-                        player.playbackState == Player.STATE_BUFFERING ||
-                        player.playbackState == Player.STATE_IDLE ||
+                        player.playbackState != Player.STATE_READY ||
+                        !player.isPlaying ||
                         nowNanos < syncSuppressedUntilNanos
                     ) {
-                        delay(40)
-                        continue
-                    }
-                    if (!player.isPlaying && !player.playWhenReady) {
-                        if (currentAppliedSpeed != 1.0f) {
+                        if (!player.isPlaying && currentAppliedSpeed != 1.0f) {
                             currentAppliedSpeed = 1.0f
                             player.setPlaybackSpeed(1.0f)
                         }
-                        delay(40)
+                        delay(50)
                         continue
                     }
 
@@ -298,36 +297,33 @@ actual class VideoPlayer actual constructor(
                     val diff = masterClock - videoClock
                     val absDiff = abs(diff)
 
-                    when {
-                        absDiff > 400 -> {
-                            // Large drift (>400ms): immediately snap video to audio clock
-                            player.seekTo(masterClock)
-                            if (currentAppliedSpeed != 1.0f) {
-                                currentAppliedSpeed = 1.0f
-                                player.setPlaybackSpeed(1.0f)
+                    val targetSpeed =
+                        when {
+                            absDiff <= 15L -> 1.0f
+                            absDiff <= 80L -> {
+                                val delta = (diff.toFloat() / 500f).coerceIn(-0.08f, 0.08f)
+                                (1.0f + delta).let { (it * 100).roundToInt() / 100f }
                             }
-                            syncSuppressedUntilNanos = nowNanos + SYNC_AFTER_SEEK_DELAY_NANOS
+                            absDiff <= 300L -> {
+                                val delta = (diff.toFloat() / 600f).coerceIn(-0.25f, 0.25f)
+                                (1.0f + delta).let { (it * 100).roundToInt() / 100f }
+                            }
+                            absDiff <= 1000L -> {
+                                val delta = (diff.toFloat() / 800f).coerceIn(-0.50f, 0.50f)
+                                (1.0f + delta).let { (it * 100).roundToInt() / 100f }
+                            }
+                            else -> {
+                                player.seekTo(masterClock)
+                                syncSuppressedUntilNanos = nowNanos + 500_000_000L
+                                1.0f
+                            }
                         }
 
-                        absDiff <= 12 -> {
-                            // In sync within 12ms (less than half of a 30/60fps video frame)
-                            if (currentAppliedSpeed != 1.0f) {
-                                currentAppliedSpeed = 1.0f
-                                player.setPlaybackSpeed(1.0f)
-                            }
-                        }
-
-                        else -> {
-                            // Continuous proportional speed trim: smoothly converges drift to 0 within 1 second
-                            val speedDelta = (diff.toFloat() / 1200f).coerceIn(-0.10f, 0.10f)
-                            val targetSpeed = (1.0f + speedDelta).let { (it * 100).roundToInt() / 100f }
-                            if (abs(currentAppliedSpeed - targetSpeed) >= 0.01f) {
-                                currentAppliedSpeed = targetSpeed
-                                player.setPlaybackSpeed(targetSpeed)
-                            }
-                        }
+                    if (abs(currentAppliedSpeed - targetSpeed) >= 0.02f) {
+                        currentAppliedSpeed = targetSpeed
+                        player.setPlaybackSpeed(targetSpeed)
                     }
-                    delay(40)
+                    delay(50)
                 }
             }
     }
@@ -397,6 +393,5 @@ actual class VideoPlayer actual constructor(
 
     private companion object {
         val SABR_VIDEO_URI: Uri = Uri.parse("sabr-video://stream")
-        const val SYNC_AFTER_SEEK_DELAY_NANOS = 400_000_000L
     }
 }

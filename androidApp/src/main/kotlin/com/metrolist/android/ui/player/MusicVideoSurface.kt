@@ -59,6 +59,7 @@ fun MusicVideoSurface(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
     fillContainer: Boolean = false,
+    useSurfaceView: Boolean = false,
     showControls: Boolean = true,
     onFullscreenClick: (() -> Unit)? = null,
     onPiPClick: (() -> Unit)? = null,
@@ -73,8 +74,8 @@ fun MusicVideoSurface(
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
     val outlineProvider =
-        remember(cornerRadius, density) {
-            RoundedCornerOutlineProvider(with(density) { cornerRadius.toPx() })
+        remember(cornerRadius, density, useSurfaceView) {
+            if (useSurfaceView) null else RoundedCornerOutlineProvider(with(density) { cornerRadius.toPx() })
         }
     val targetResizeMode =
         if (fillContainer) {
@@ -141,19 +142,26 @@ fun MusicVideoSurface(
 
     if (player == null) return
 
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (useSurfaceView) null else RoundedCornerShape(cornerRadius)
+    val targetLayoutId =
+        if (useSurfaceView) {
+            R.layout.music_video_fullscreen_player_view
+        } else {
+            R.layout.music_video_player_view
+        }
+
     Box(
         modifier =
             modifier
                 .then(if (!fillContainer) Modifier.aspectRatio(musicVideoContainerAspectRatio(videoAspectRatio)) else Modifier)
-                .clip(shape)
+                .then(if (shape != null) Modifier.clip(shape) else Modifier)
                 .background(Color.Black),
     ) {
         AndroidView(
             factory = { context ->
                 LayoutInflater
                     .from(context)
-                    .inflate(R.layout.music_video_player_view, null, false)
+                    .inflate(targetLayoutId, null, false)
                     .let { it as PlayerView }
                     .also { playerView = it }
             },
@@ -161,10 +169,15 @@ fun MusicVideoSurface(
                 if (view.resizeMode != targetResizeMode) {
                     view.resizeMode = targetResizeMode
                 }
-                if (view.outlineProvider !== outlineProvider) {
-                    view.outlineProvider = outlineProvider
-                    view.clipToOutline = true
-                    view.invalidateOutline()
+                if (outlineProvider != null) {
+                    if (view.outlineProvider !== outlineProvider) {
+                        view.outlineProvider = outlineProvider
+                        view.clipToOutline = true
+                        view.invalidateOutline()
+                    }
+                } else if (view.clipToOutline) {
+                    view.outlineProvider = null
+                    view.clipToOutline = false
                 }
                 val visiblePlayer = player.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
                 if (view.player !== visiblePlayer) {
@@ -178,7 +191,7 @@ fun MusicVideoSurface(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .clip(shape)
+                    .then(if (shape != null) Modifier.clip(shape) else Modifier)
                     .alpha(videoAlpha),
         )
 

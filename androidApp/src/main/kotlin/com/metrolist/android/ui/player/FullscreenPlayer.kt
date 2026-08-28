@@ -158,7 +158,7 @@ fun FullscreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         // Background
-        if (currentSong?.displayThumbnail != null && !(currentSong.isVideoSong && playbackResource?.hasVideo == true)) {
+        if (currentSong?.displayThumbnail != null && playbackResource?.hasVideo != true) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
@@ -195,12 +195,14 @@ fun FullscreenPlayerContent(
                         Modifier.fillMaxSize()
                     }
 
-                if (currentSong?.isVideoSong == true && playbackResource?.hasVideo == true) {
+                if (playbackResource?.hasVideo == true) {
                     MusicVideoSurface(
                         player = videoPlayer,
                         showControls = false,
                         modifier = videoModifier,
                         fillContainer = !isSplitScreen,
+                        useSurfaceView = !isSplitScreen,
+                        cornerRadius = if (isSplitScreen) 24.dp else 0.dp,
                     )
                 } else if (currentSong?.displayThumbnail != null) {
                     AsyncImage(

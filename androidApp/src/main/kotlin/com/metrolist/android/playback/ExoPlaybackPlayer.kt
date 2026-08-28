@@ -321,7 +321,10 @@ class ExoPlaybackPlayer(
         scope.cancel()
     }
 
+    private var activeVideoSurface: Any? = null
+
     override fun setVideoSurface(surface: Any?) {
+        activeVideoSurface = surface
         when (surface) {
             is Surface -> exo.setVideoSurface(surface)
             is SurfaceHolder -> exo.setVideoSurfaceHolder(surface)
@@ -332,12 +335,15 @@ class ExoPlaybackPlayer(
     }
 
     override fun clearVideoSurface(surface: Any?) {
-        when (surface) {
-            is Surface -> exo.clearVideoSurface(surface)
-            is SurfaceHolder -> exo.clearVideoSurfaceHolder(surface)
-            is SurfaceView -> exo.clearVideoSurfaceView(surface)
-            is TextureView -> exo.clearVideoTextureView(surface)
-            else -> exo.clearVideoSurface()
+        if (surface == null || activeVideoSurface === surface) {
+            activeVideoSurface = null
+            when (surface) {
+                is Surface -> exo.clearVideoSurface(surface)
+                is SurfaceHolder -> exo.clearVideoSurfaceHolder(surface)
+                is SurfaceView -> exo.clearVideoSurfaceView(surface)
+                is TextureView -> exo.clearVideoTextureView(surface)
+                else -> exo.clearVideoSurface()
+            }
         }
     }
 
@@ -839,7 +845,7 @@ private fun buildMediaSource(
     val videoSource = buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
 
     return if (videoSource != null) {
-        MergingMediaSource(true, audioSource, videoSource)
+        MergingMediaSource(false, audioSource, videoSource)
     } else {
         audioSource
     }
