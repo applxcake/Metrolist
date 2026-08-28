@@ -49,7 +49,9 @@ kotlin {
                 api(libs.material)
                 api(libs.material3)
                 api(libs.material3.adaptive)
+                api(libs.material3.adaptive.navigation.suite)
                 api(libs.components.resources)
+                implementation(libs.ui.tooling.preview)
                 implementation(libs.compose.reorderable)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
@@ -267,6 +269,7 @@ kotlin {
 }
 
 dependencies {
+    add("androidRuntimeClasspath", libs.ui.tooling)
     add("kspAndroid", libs.room.compiler)
     add("kspDesktop", libs.room.compiler)
 }

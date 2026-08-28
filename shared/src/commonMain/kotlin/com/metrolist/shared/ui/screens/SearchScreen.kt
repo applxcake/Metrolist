@@ -201,6 +201,7 @@ fun SearchBar(
     onRemoveHistoryItem: (String) -> Unit = {},
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val currentQuery by rememberUpdatedState(query)
     var isFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(query) {
@@ -211,7 +212,7 @@ fun SearchBar(
 
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }.collect { text ->
-            if (text != query) onQueryChange(text)
+            if (text != currentQuery) onQueryChange(text)
         }
     }
 

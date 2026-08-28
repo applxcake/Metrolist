@@ -75,7 +75,6 @@ import com.metrolist.android.ui.menu.loadMediaItemSongs
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
-import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.model.AlbumItem
@@ -206,12 +205,7 @@ fun LibraryScreen(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomInset =
-        when {
-            miniPlayerInset > 0.dp -> miniPlayerInset
-            isLandscape -> systemNavigationInset
-            else -> systemNavigationInset + NavigationBarHeight
-        }
+    val bottomInset = maxOf(miniPlayerInset, systemNavigationInset)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topBarOffset =
         with(LocalDensity.current) {

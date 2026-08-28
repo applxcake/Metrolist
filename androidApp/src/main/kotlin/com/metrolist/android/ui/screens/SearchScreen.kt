@@ -34,10 +34,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -105,7 +107,6 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.playlistSongs
-import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -222,14 +223,8 @@ fun SearchScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
     val imeBottomInset = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
-    val bottomOverlayInset =
-        if (imeBottomInset > 0.dp) {
-            imeBottomInset
-        } else if (miniPlayerInset > 0.dp) {
-            miniPlayerInset
-        } else {
-            NavigationBarHeight
-        }
+    val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomOverlayInset = maxOf(imeBottomInset, miniPlayerInset, systemNavigationInset)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current

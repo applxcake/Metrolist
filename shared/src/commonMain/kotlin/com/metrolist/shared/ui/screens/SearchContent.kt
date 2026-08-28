@@ -228,7 +228,6 @@ fun SearchContent(
                             SearchSuggestionsList(
                                 suggestions = suggestions,
                                 onSuggestionClick = onHistoryItemClick,
-                                onSuggestionInsert = onHistoryItemInsert,
                                 text = text,
                                 bottomContentPadding = contentPadding.calculateBottomPadding(),
                                 isWide = isWide,
@@ -599,7 +598,6 @@ private fun RecentSearchItemCard(
 private fun SearchSuggestionsList(
     suggestions: SearchSuggestions,
     onSuggestionClick: (String) -> Unit,
-    onSuggestionInsert: (String) -> Unit,
     text: SearchContentText,
     bottomContentPadding: Dp = 0.dp,
     isWide: Boolean = false,
@@ -643,7 +641,7 @@ private fun SearchSuggestionsList(
                             text = text,
                             shape = searchListItemShape(index, querySuggestions.size),
                             onClick = { onSuggestionClick(suggestion) },
-                            onInsertClick = { onSuggestionInsert(suggestion) },
+                            onInsertClick = { onSuggestionClick(suggestion) },
                         )
                     }
                 }

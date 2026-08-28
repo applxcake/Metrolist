@@ -11,14 +11,6 @@ import androidx.compose.ui.unit.dp
  * Constants for layout-related functionality to replace magic strings
  */
 object LayoutConstants {
-    enum class WidthClass {
-        COMPACT,
-        MEDIUM,
-        EXPANDED,
-        LARGE,
-        EXTRA_LARGE,
-    }
-
     val MinimumPrimaryPaneWidth = 560.dp
     val MinimumSupportingPaneWidth = 240.dp
 

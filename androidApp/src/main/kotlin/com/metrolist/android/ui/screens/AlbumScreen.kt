@@ -199,7 +199,7 @@ fun AlbumScreen(
         },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = miniPlayerInset)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             when {
                 isLoading && albumInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -263,7 +263,7 @@ fun AlbumScreen(
                                 androidx.compose.foundation.layout
                                     .PaddingValues(
                                         top = paddingValues.calculateTopPadding() + 16.dp,
-                                        bottom = 16.dp,
+                                        bottom = miniPlayerInset + 16.dp,
                                     ),
                             trackContainer = { song, content ->
                                 SwipeGestureHandler(

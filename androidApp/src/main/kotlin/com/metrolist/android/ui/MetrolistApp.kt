@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -38,6 +37,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -83,13 +84,11 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -163,11 +162,13 @@ import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.theme.resolveThemeColorPolicy
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
+import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
@@ -178,7 +179,6 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerBottomSpacing
 import com.metrolist.shared.constants.MiniPlayerHeight
-import com.metrolist.shared.constants.NavigationBarAnimationSpec
 import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.constants.SlimNavBarHeight
 import com.metrolist.shared.model.ArtistTiny
@@ -193,8 +193,11 @@ import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
+import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -487,15 +490,25 @@ fun MetrolistApp(
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
-        val configuration = LocalConfiguration.current
-        val windowSize = LocalWindowInfo.current.containerSize
-        val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
-        val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
-        val useNavigationRail =
-            shouldShowNavigationBar &&
-                (isAndroidTv || windowWidth >= 600.dp)
-        val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
+        val isAndroidTv = remember(context) { context.isAndroidTv() }
+        val isAutomotive = remember(context) { context.isAndroidAutomotive() }
+        val adaptiveFormFactor =
+            when {
+                isAutomotive -> AdaptiveFormFactor.AUTOMOTIVE
+                isAndroidTv -> AdaptiveFormFactor.TELEVISION
+                else -> AdaptiveFormFactor.TOUCH
+            }
+        val adaptiveLayout = currentAdaptiveLayout(adaptiveFormFactor)
+        val usesDirectionalNavigation = isAndroidTv || isAutomotive
+        val navigationSuiteType =
+            if (adaptiveLayout.navigationSuiteType.isNavigationBar && !Settings.shared.slimNavBar) {
+                NavigationSuiteType.NavigationBar
+            } else {
+                adaptiveLayout.navigationSuiteType
+            }
+        val useNavigationRail = !navigationSuiteType.isNavigationBar
         val shouldShowMiniPlayer = hasMedia && showMiniPlayer
+        val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
@@ -504,8 +517,8 @@ fun MetrolistApp(
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
 
-        LaunchedEffect(isAndroidTv, useNavigationRail) {
-            if (isAndroidTv && useNavigationRail) {
+        LaunchedEffect(usesDirectionalNavigation, useNavigationRail) {
+            if (usesDirectionalNavigation && useNavigationRail) {
                 withFrameNanos { }
                 selectedRailFocusRequester.requestFocus()
             }
@@ -523,20 +536,23 @@ fun MetrolistApp(
             }
         }
 
-        val navigationBarContentHeight = if (Settings.shared.slimNavBar) SlimNavBarHeight else NavigationBarHeight
-        val navigationBarHeight by animateDpAsState(
-            targetValue = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp,
-            animationSpec = NavigationBarAnimationSpec,
-            label = "navBarHeight",
-        )
-
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val navPadding = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp
+        val navigationBarContentHeight =
+            when (navigationSuiteType) {
+                NavigationSuiteType.NavigationBar -> NavigationBarHeight
 
-        val gestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
+                NavigationSuiteType.ShortNavigationBarCompact,
+                NavigationSuiteType.ShortNavigationBarMedium,
+                -> SlimNavBarHeight
+
+                else -> 0.dp
+            }
+        val navigationBarContentPadding =
+            if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp
+        val gestureClearance = if (usesDirectionalNavigation || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
         val miniPlayerBottomOffset =
             maxOf(
-                navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
+                navigationBarBottomPadding + navigationBarContentPadding + MiniPlayerBottomSpacing,
                 gestureClearance,
             )
         val miniPlayerHeight = MiniPlayerHeight
@@ -547,9 +563,15 @@ fun MetrolistApp(
                 miniPlayerHeight + miniPlayerBottomOffset
             }
 
+        val miniPlayerContentBottomOffset =
+            if (shouldShowNavigationBar && navigationSuiteType.isNavigationBar) {
+                MiniPlayerBottomSpacing
+            } else {
+                miniPlayerBottomOffset
+            }
         val miniPlayerContentInset =
             if (shouldShowMiniPlayer) {
-                miniPlayerCollapsedBound
+                miniPlayerHeight + miniPlayerContentBottomOffset
             } else {
                 0.dp
             }
@@ -742,340 +764,370 @@ fun MetrolistApp(
                         }
                     }
 
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize(),
-                    ) {
-                        Scaffold(
+                    Box(Modifier.fillMaxSize()) {
+                        MetrolistNavigationScaffold(
+                            navigator = navigator,
+                            navigationState = navigationState,
+                            adaptiveLayout = adaptiveLayout,
+                            navigationSuiteType = navigationSuiteType,
+                            navigationVisible =
+                                shouldShowNavigationBar &&
+                                    playerBottomSheetState.progress <= 0f &&
+                                    !isImeVisible,
                             containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                            contentWindowInsets = WindowInsets(0),
-                            topBar = {
-                                rootColumnScope.AnimatedVisibility(
-                                    visible = shouldShowTopBar,
-                                    enter = fadeIn(animationSpec = tween(durationMillis = 300)),
-                                    exit = fadeOut(animationSpec = tween(durationMillis = 200)),
-                                ) {
-                                    val accountName = authManager.accountName
-                                    val accountThumbnail = authManager.accountThumbnail
+                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                            selectedItemFocusRequester = selectedRailFocusRequester,
+                            bottomExitFocusRequester =
+                                if (shouldShowMiniPlayer) {
+                                    miniPlayerFocusRequester
+                                } else {
+                                    FocusRequester.Default
+                                },
+                            onScrollToTop = ::requestScrollToTop,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                Scaffold(
+                                    containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                    contentWindowInsets = WindowInsets(0),
+                                    topBar = {
+                                        rootColumnScope.AnimatedVisibility(
+                                            visible = shouldShowTopBar,
+                                            enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+                                            exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                                        ) {
+                                            val accountName = authManager.accountName
+                                            val accountThumbnail = authManager.accountThumbnail
 
-                                    TopAppBar(
-                                        modifier =
-                                            Modifier
-                                                .padding(start = navigationRailWidth),
-                                        navigationIcon = {
-                                        },
-                                        title = {
-                                            AppTitleWithUpdateWarning(
-                                                title =
-                                                    when (navigationState.topLevelRoute) {
-                                                        Screen.Home -> stringResource(R.string.home)
-                                                        Screen.Library -> stringResource(R.string.filter_library)
-                                                        Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
-                                                        else -> ""
-                                                    },
-                                                showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
-                                            )
-                                        },
-                                        actions = {
-                                            val pinnedIds = PinnableAppItem.loadPinnedIds()
-                                            PinnableAppItem.entries.forEach { item ->
-                                                val isPinned = item.id in pinnedIds
-                                                rootColumnScope.AnimatedVisibility(
-                                                    visible = isPinned,
-                                                    enter =
-                                                        expandHorizontally(
-                                                            expandFrom = Alignment.End,
-                                                            animationSpec = spring(stiffness = 200f),
-                                                        ) + fadeIn(spring(stiffness = 200f)),
-                                                    exit =
-                                                        shrinkHorizontally(
-                                                            shrinkTowards = Alignment.End,
-                                                            animationSpec = spring(stiffness = 200f),
-                                                        ) + fadeOut(spring(stiffness = 200f)),
-                                                ) {
-                                                    IconButton(onClick = {
-                                                        when (item) {
-                                                            PinnableAppItem.HISTORY -> navigator.navigate(Screen.History)
-                                                            PinnableAppItem.STATISTICS -> navigator.navigate(Screen.Statistics)
-                                                            PinnableAppItem.INTEGRATIONS -> navigator.navigate(Screen.Integrations)
-                                                            PinnableAppItem.SETTINGS -> navigator.navigate(Screen.Settings)
+                                            TopAppBar(
+                                                navigationIcon = {
+                                                },
+                                                title = {
+                                                    AppTitleWithUpdateWarning(
+                                                        title =
+                                                            when (navigationState.topLevelRoute) {
+                                                                Screen.Home -> stringResource(R.string.home)
+                                                                Screen.Library -> stringResource(R.string.filter_library)
+                                                                Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
+                                                                else -> ""
+                                                            },
+                                                        showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                                    )
+                                                },
+                                                actions = {
+                                                    val pinnedIds = PinnableAppItem.loadPinnedIds()
+                                                    PinnableAppItem.entries.forEach { item ->
+                                                        val isPinned = item.id in pinnedIds
+                                                        rootColumnScope.AnimatedVisibility(
+                                                            visible = isPinned,
+                                                            enter =
+                                                                expandHorizontally(
+                                                                    expandFrom = Alignment.End,
+                                                                    animationSpec = spring(stiffness = 200f),
+                                                                ) + fadeIn(spring(stiffness = 200f)),
+                                                            exit =
+                                                                shrinkHorizontally(
+                                                                    shrinkTowards = Alignment.End,
+                                                                    animationSpec = spring(stiffness = 200f),
+                                                                ) + fadeOut(spring(stiffness = 200f)),
+                                                        ) {
+                                                            IconButton(
+                                                                onClick = {
+                                                                    when (item) {
+                                                                        PinnableAppItem.HISTORY -> {
+                                                                            navigator.navigate(Screen.History)
+                                                                        }
+
+                                                                        PinnableAppItem.STATISTICS -> {
+                                                                            navigator.navigate(Screen.Statistics)
+                                                                        }
+
+                                                                        PinnableAppItem.INTEGRATIONS -> {
+                                                                            navigator.navigate(
+                                                                                Screen.Integrations,
+                                                                            )
+                                                                        }
+
+                                                                        PinnableAppItem.SETTINGS -> {
+                                                                            navigator.navigate(Screen.Settings)
+                                                                        }
+                                                                    }
+                                                                },
+                                                                modifier =
+                                                                    Modifier.tvFocusHighlight(
+                                                                        CircleShape,
+                                                                        scale = 1.08f,
+                                                                        bringIntoView = false,
+                                                                    ),
+                                                            ) {
+                                                                Icon(
+                                                                    item.icon,
+                                                                    contentDescription = stringResource(item.labelResId),
+                                                                    modifier = Modifier.size(24.dp),
+                                                                )
+                                                            }
                                                         }
-                                                    }) {
+                                                    }
+                                                    if (Settings.shared.devtoolsUnlocked) {
+                                                        IconButton(
+                                                            onClick = { navigator.navigate(Screen.Devtools) },
+                                                            modifier =
+                                                                Modifier.tvFocusHighlight(
+                                                                    CircleShape,
+                                                                    scale = 1.08f,
+                                                                    bringIntoView = false,
+                                                                ),
+                                                        ) {
+                                                            Icon(
+                                                                MetrolistIcons.Outlined.Settings,
+                                                                contentDescription = stringResource(R.string.devtools_title),
+                                                                modifier = Modifier.size(24.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                    IconButton(
+                                                        onClick = { navigator.navigate(Screen.ListenTogether) },
+                                                        modifier =
+                                                            Modifier.tvFocusHighlight(
+                                                                CircleShape,
+                                                                scale = 1.08f,
+                                                                bringIntoView = false,
+                                                            ),
+                                                    ) {
                                                         Icon(
-                                                            item.icon,
-                                                            contentDescription = stringResource(item.labelResId),
+                                                            MetrolistIcons.Outlined.Group,
+                                                            contentDescription = stringResource(R.string.listen_together),
                                                             modifier = Modifier.size(24.dp),
                                                         )
                                                     }
-                                                }
-                                            }
-                                            if (Settings.shared.devtoolsUnlocked) {
-                                                IconButton(onClick = { navigator.navigate(Screen.Devtools) }) {
-                                                    Icon(
-                                                        MetrolistIcons.Outlined.Settings,
-                                                        contentDescription = stringResource(R.string.devtools_title),
-                                                        modifier = Modifier.size(24.dp),
-                                                    )
-                                                }
-                                            }
-                                            IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
-                                                Icon(
-                                                    MetrolistIcons.Outlined.Group,
-                                                    contentDescription = stringResource(R.string.listen_together),
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                            val updatePending = stringResource(R.string.update_pending)
-                                            val menuState = LocalMenuState.current
-                                            IconButton(
-                                                onClick = {
-                                                    menuState.show {
-                                                        AccountMenu(
-                                                            onClose = { menuState.dismiss() },
-                                                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                                                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                                                            onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
-                                                            onNavigateToHistory = { navigator.navigate(Screen.History) },
-                                                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                                                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                                                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                                                            onLogout = {
-                                                                coroutineScope.launch {
-                                                                    authManager.clearAllCredentials()
-                                                                    context.packageManager
-                                                                        .getLaunchIntentForPackage(context.packageName)
-                                                                        ?.apply {
-                                                                            addFlags(
-                                                                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                                                            )
-                                                                        }?.let(context::startActivitySafely)
+                                                    val updatePending = stringResource(R.string.update_pending)
+                                                    val menuState = LocalMenuState.current
+                                                    IconButton(
+                                                        onClick = {
+                                                            menuState.show {
+                                                                AccountMenu(
+                                                                    onClose = { menuState.dismiss() },
+                                                                    onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                                                                    onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                                                                    onNavigateToSwitchChannel = {
+                                                                        navigator.navigate(
+                                                                            Screen.SwitchChannel,
+                                                                        )
+                                                                    },
+                                                                    onNavigateToHistory = { navigator.navigate(Screen.History) },
+                                                                    onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                                                                    onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                                                                    onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                                                                    onLogout = {
+                                                                        coroutineScope.launch {
+                                                                            authManager.clearAllCredentials()
+                                                                            context.packageManager
+                                                                                .getLaunchIntentForPackage(context.packageName)
+                                                                                ?.apply {
+                                                                                    addFlags(
+                                                                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                                                    )
+                                                                                }?.let(context::startActivitySafely)
+                                                                        }
+                                                                    },
+                                                                )
+                                                            }
+                                                        },
+                                                        modifier =
+                                                            (
+                                                                if (hasPendingUpdate) {
+                                                                    Modifier.semantics { stateDescription = updatePending }
+                                                                } else {
+                                                                    Modifier
                                                                 }
-                                                            },
+                                                            ).tvFocusHighlight(
+                                                                CircleShape,
+                                                                scale = 1.08f,
+                                                                bringIntoView = false,
+                                                            ),
+                                                    ) {
+                                                        TopBarProfileAvatar(
+                                                            accountName = accountName,
+                                                            accountThumbnail = accountThumbnail,
+                                                            hasPendingUpdate = hasPendingUpdate,
                                                         )
                                                     }
                                                 },
+                                                scrollBehavior = topAppBarScrollBehavior,
+                                                colors =
+                                                    TopAppBarDefaults.topAppBarColors(
+                                                        containerColor =
+                                                            if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                        scrolledContainerColor =
+                                                            if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    ),
+                                                windowInsets = TopAppBarDefaults.windowInsets,
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                ) { paddingValues ->
+                                    Box(Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize(),
+                                        ) {
+                                            Box(
                                                 modifier =
-                                                    if (hasPendingUpdate) {
-                                                        Modifier.semantics { stateDescription = updatePending }
-                                                    } else {
-                                                        Modifier
-                                                    },
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .padding(bottom = paddingValues.calculateBottomPadding())
+                                                        .focusGroup()
+                                                        .focusRestorer()
+                                                        .then(
+                                                            if (useNavigationRail) {
+                                                                Modifier.focusProperties {
+                                                                    onExit = {
+                                                                        if (requestedFocusDirection == FocusDirection.Left) {
+                                                                            selectedRailFocusRequester.requestFocus()
+                                                                        }
+                                                                    }
+                                                                }
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
                                             ) {
-                                                TopBarProfileAvatar(
-                                                    accountName = accountName,
-                                                    accountThumbnail = accountThumbnail,
-                                                    hasPendingUpdate = hasPendingUpdate,
+                                                NavDisplay(
+                                                    entries =
+                                                        navigationState.toEntries(
+                                                            getEntryProvider(
+                                                                navigator,
+                                                                authManager,
+                                                                context,
+                                                                coroutineScope,
+                                                                pendingSearchQuery,
+                                                                libraryViewModel,
+                                                                topAppBarScrollBehavior,
+                                                                homeScrollToTopEvents,
+                                                                libraryScrollToTopEvents,
+                                                            ),
+                                                        ),
+                                                    onBack = {
+                                                        if (!navigator.goBack()) {
+                                                            onExitApp()
+                                                        } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                            val target = resolveAndPersistStartupScreen()
+                                                            navigationState.startRoute = target
+                                                            navigator.navigate(target)
+                                                        }
+                                                    },
+                                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                                    transitionSpec = {
+                                                        val targetKey = targetState.key as? Screen
+                                                        val initialKey = initialState.key as? Screen
+
+                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                        val enterTransition =
+                                                            if (targetIndex == -1 || targetIndex > initialIndex) {
+                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                                    fadeIn(quickEffectsSpec)
+                                                            } else {
+                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                                    fadeIn(quickEffectsSpec)
+                                                            }
+
+                                                        val exitTransition =
+                                                            if (targetIndex == -1 || targetIndex > initialIndex) {
+                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                                    fadeOut(quickEffectsSpec)
+                                                            } else {
+                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                                    fadeOut(quickEffectsSpec)
+                                                            }
+
+                                                        enterTransition togetherWith exitTransition
+                                                    },
+                                                    popTransitionSpec = {
+                                                        val targetKey = targetState.key as? Screen
+                                                        val initialKey = initialState.key as? Screen
+
+                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                        val enterTransition =
+                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                                    fadeIn(quickEffectsSpec)
+                                                            } else {
+                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                                    fadeIn(quickEffectsSpec)
+                                                            }
+
+                                                        val exitTransition =
+                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                                    fadeOut(quickEffectsSpec)
+                                                            } else {
+                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                                    fadeOut(quickEffectsSpec)
+                                                            }
+
+                                                        enterTransition togetherWith exitTransition
+                                                    },
+                                                    predictivePopTransitionSpec = {
+                                                        val targetKey = targetState.key as? Screen
+                                                        val initialKey = initialState.key as? Screen
+
+                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
+                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                                        val enterTransition =
+                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                                slideInHorizontally { it / 8 } + fadeIn()
+                                                            } else {
+                                                                slideInHorizontally { -it / 8 } + fadeIn()
+                                                            }
+
+                                                        val exitTransition =
+                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
+                                                                slideOutHorizontally { -it / 8 } + fadeOut()
+                                                            } else {
+                                                                slideOutHorizontally { it / 8 } + fadeOut()
+                                                            }
+
+                                                        enterTransition togetherWith exitTransition
+                                                    },
                                                 )
                                             }
-                                        },
-                                        scrollBehavior = topAppBarScrollBehavior,
-                                        colors =
-                                            TopAppBarDefaults.topAppBarColors(
-                                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                scrolledContainerColor =
-                                                    if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            ),
-                                        windowInsets = TopAppBarDefaults.windowInsets,
-                                    )
+
+                                            installedReleaseNotes?.let { release ->
+                                                ReleaseNotesSheet(
+                                                    release = release,
+                                                    onDismiss = {
+                                                        installedReleaseNotes = null
+                                                        AppUpdateManager.clearPendingRelease()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            },
-                            modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                        ) { paddingValues ->
-                            Box(Modifier.fillMaxSize()) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize(),
+
+                                if (
+                                    shouldShowMiniPlayer &&
+                                    !playerBottomSheetState.isDismissed &&
+                                    !playerBottomSheetState.isExpanded
                                 ) {
                                     Box(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .padding(start = navigationRailWidth)
-                                                .padding(bottom = paddingValues.calculateBottomPadding())
-                                                .focusGroup()
-                                                .focusRestorer()
-                                                .then(
-                                                    if (useNavigationRail) {
-                                                        Modifier.focusProperties {
-                                                            onExit = {
-                                                                if (requestedFocusDirection == FocusDirection.Left) {
-                                                                    selectedRailFocusRequester.requestFocus()
-                                                                }
-                                                            }
-                                                        }
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                ),
-                                    ) {
-                                        NavDisplay(
-                                            entries =
-                                                navigationState.toEntries(
-                                                    getEntryProvider(
-                                                        navigator,
-                                                        authManager,
-                                                        context,
-                                                        coroutineScope,
-                                                        pendingSearchQuery,
-                                                        libraryViewModel,
-                                                        topAppBarScrollBehavior,
-                                                        homeScrollToTopEvents,
-                                                        libraryScrollToTopEvents,
-                                                    ),
-                                                ),
-                                            onBack = {
-                                                if (!navigator.goBack()) {
-                                                    onExitApp()
-                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                    val target = resolveAndPersistStartupScreen()
-                                                    navigationState.startRoute = target
-                                                    navigator.navigate(target)
-                                                }
-                                            },
-                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                            modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                                            transitionSpec = {
-                                                val targetKey = targetState.key as? Screen
-                                                val initialKey = initialState.key as? Screen
-
-                                                val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                val enterTransition =
-                                                    if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                            fadeIn(quickEffectsSpec)
-                                                    } else {
-                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                            fadeIn(quickEffectsSpec)
-                                                    }
-
-                                                val exitTransition =
-                                                    if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                            fadeOut(quickEffectsSpec)
-                                                    } else {
-                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                            fadeOut(quickEffectsSpec)
-                                                    }
-
-                                                enterTransition togetherWith exitTransition
-                                            },
-                                            popTransitionSpec = {
-                                                val targetKey = targetState.key as? Screen
-                                                val initialKey = initialState.key as? Screen
-
-                                                val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                val enterTransition =
-                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                            fadeIn(quickEffectsSpec)
-                                                    } else {
-                                                        slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                            fadeIn(quickEffectsSpec)
-                                                    }
-
-                                                val exitTransition =
-                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                            fadeOut(quickEffectsSpec)
-                                                    } else {
-                                                        slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                            fadeOut(quickEffectsSpec)
-                                                    }
-
-                                                enterTransition togetherWith exitTransition
-                                            },
-                                            predictivePopTransitionSpec = {
-                                                val targetKey = targetState.key as? Screen
-                                                val initialKey = initialState.key as? Screen
-
-                                                val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                val enterTransition =
-                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                        slideInHorizontally { it / 8 } + fadeIn()
-                                                    } else {
-                                                        slideInHorizontally { -it / 8 } + fadeIn()
-                                                    }
-
-                                                val exitTransition =
-                                                    if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                        slideOutHorizontally { -it / 8 } + fadeOut()
-                                                    } else {
-                                                        slideOutHorizontally { it / 8 } + fadeOut()
-                                                    }
-
-                                                enterTransition togetherWith exitTransition
-                                            },
-                                        )
-                                    }
-
-                                    installedReleaseNotes?.let { release ->
-                                        ReleaseNotesSheet(
-                                            release = release,
-                                            onDismiss = {
-                                                installedReleaseNotes = null
-                                                AppUpdateManager.clearPendingRelease()
-                                            },
-                                        )
-                                    }
-
-                                    if (useNavigationRail) {
-                                        SideNavigationRail(
-                                            navigator = navigator,
-                                            navigationState = navigationState,
-                                            selectedItemFocusRequester = selectedRailFocusRequester,
-                                            bottomExitFocusRequester =
-                                                if (shouldShowMiniPlayer) {
-                                                    miniPlayerFocusRequester
-                                                } else {
-                                                    FocusRequester.Default
-                                                },
-                                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                                            onScrollToTop = ::requestScrollToTop,
-                                            modifier = Modifier.align(Alignment.CenterStart),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        BottomSheet(
-                            state = playerBottomSheetState,
-                            modifier = Modifier.fillMaxSize(),
-                            background = {
-                                if (hasMedia) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.5f)),
-                                    )
-                                }
-                            },
-                            onDismiss = null,
-                            collapsedContentAlpha = { progress -> 1f - progress },
-                            isCollapsedContentClickable = false,
-                            isExpandable = !playerBottomSheetState.isCollapsed,
-                            preserveContentWhenCollapsed = true,
-                            collapsedContent = {
-                                if (shouldShowMiniPlayer) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .padding(start = navigationRailWidth)
-                                                .padding(bottom = miniPlayerBottomOffset),
+                                                .padding(bottom = miniPlayerContentBottomOffset)
+                                                .graphicsLayer { alpha = 1f - playerBottomSheetState.progress },
                                     ) {
                                         MiniPlayer(
                                             onExpand = {
@@ -1090,13 +1142,36 @@ fun MetrolistApp(
                                                 playerConnection.stop()
                                                 playerBottomSheetState.dismiss()
                                             },
-                                            modifier = Modifier.align(Alignment.TopCenter),
+                                            modifier = Modifier.align(Alignment.BottomCenter),
                                             bottomSheetState = playerBottomSheetState,
                                             cardFocusRequester = miniPlayerFocusRequester,
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        BottomSheet(
+                            state = playerBottomSheetState,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .zIndex(if (playerBottomSheetState.isCollapsed) -1f else 1f),
+                            background = {
+                                if (hasMedia && !playerBottomSheetState.isCollapsed) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(Color.Black.copy(alpha = 0.5f)),
+                                    )
+                                }
                             },
+                            onDismiss = null,
+                            isCollapsedContentClickable = false,
+                            isExpandable = !playerBottomSheetState.isCollapsed,
+                            preserveContentWhenCollapsed = true,
+                            collapsedContent = {},
                         ) {
                             PlayerScreen(
                                 bottomSheetState = playerBottomSheetState,
@@ -1104,7 +1179,7 @@ fun MetrolistApp(
                                 onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
                                 onClose = {
                                     playerBottomSheetState.collapseSoft()
-                                    if (isAndroidTv) {
+                                    if (usesDirectionalNavigation) {
                                         coroutineScope.launch {
                                             delay(250.milliseconds)
                                             runCatching { miniPlayerFocusRequester.requestFocus() }
@@ -1131,19 +1206,6 @@ fun MetrolistApp(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerCollapsedBound + 16.dp).zIndex(100f),
                     )
-
-                    if (!useNavigationRail) {
-                        BottomBar(
-                            navigator = navigator,
-                            navigationState = navigationState,
-                            playerBottomSheetState = playerBottomSheetState,
-                            navigationBarHeight = navigationBarHeight,
-                            navigationBarContentHeight = navigationBarContentHeight,
-                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                            onScrollToTop = ::requestScrollToTop,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
 
                     if (showContinuePlaybackPrompt) {
                         AlertDialog(

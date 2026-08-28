@@ -92,7 +92,6 @@ object LibraryState {
 
     // Sidebar Navigation items
     var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
-    var isEditingSidebar by mutableStateOf(false)
 
     var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
         private set

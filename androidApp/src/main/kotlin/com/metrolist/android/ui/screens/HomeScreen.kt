@@ -93,7 +93,6 @@ import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.auth.AuthManager
-import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -224,12 +223,7 @@ fun HomeScreen(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
     val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val navigationBottomPadding =
-        when {
-            miniPlayerInset > 0.dp -> 0.dp
-            isLandscape -> systemNavigationInset
-            else -> NavigationBarHeight + systemNavigationInset
-        }
+    val bottomOverlayInset = maxOf(miniPlayerInset, systemNavigationInset)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 56.dp
     val topPadding = statusBarPadding + topAppBarHeight
@@ -280,7 +274,7 @@ fun HomeScreen(
             contentPadding =
                 androidx.compose.foundation.layout.PaddingValues(
                     top = topPadding,
-                    bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
+                    bottom = bottomOverlayInset + 16.dp,
                 ),
             modifier =
                 androidx.compose.ui.Modifier
@@ -379,7 +373,7 @@ fun HomeScreen(
                         .align(Alignment.BottomEnd)
                         .padding(
                             end = 16.dp,
-                            bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
+                            bottom = bottomOverlayInset + 16.dp,
                         ),
             ) {
                 Column(

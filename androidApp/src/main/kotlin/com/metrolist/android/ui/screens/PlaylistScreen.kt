@@ -314,7 +314,7 @@ fun PlaylistScreen(
             )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = miniPlayerInset)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             PlaylistContent(
                 playlist = playlistInfo,
                 songs = displayedSongs,
@@ -354,7 +354,10 @@ fun PlaylistScreen(
                 contentPadding =
                     PaddingValues(
                         top = paddingValues.calculateTopPadding(),
-                        bottom = paddingValues.calculateBottomPadding() + if (isEditablePlaylist) 96.dp else 16.dp,
+                        bottom =
+                            paddingValues.calculateBottomPadding() +
+                                miniPlayerInset +
+                                if (isEditablePlaylist) 96.dp else 16.dp,
                     ),
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,

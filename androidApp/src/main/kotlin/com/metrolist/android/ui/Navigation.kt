@@ -1,48 +1,23 @@
 package com.metrolist.android.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.WideNavigationRail
-import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -54,23 +29,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.metrolist.android.R
-import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.AdaptiveLayout
+import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
+import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.isNavigationBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
-import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 val Screen.labelRes: Int?
@@ -108,9 +81,6 @@ val Screen.iconFilled: ImageVector?
             else -> null
         }
 
-/**
- * Handles navigation events (forward and back) by updating the navigation state.
- */
 class Navigator(
     val state: NavigationState,
 ) {
@@ -135,7 +105,6 @@ class Navigator(
                 ?: error("Stack for ${state.topLevelRoute} not found")
         val currentRoute = currentStack.last()
 
-        // If we're at the base of the current route, go back to the start route stack.
         if (currentRoute == state.topLevelRoute) {
             if (state.topLevelRoute == state.startRoute) return false
             state.topLevelRoute = state.startRoute
@@ -146,172 +115,38 @@ class Navigator(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BottomBar(
+fun MetrolistNavigationScaffold(
     navigator: Navigator,
     navigationState: NavigationState,
-    playerBottomSheetState: BottomSheetState,
-    navigationBarHeight: Dp,
-    navigationBarContentHeight: Dp,
-    onSearchLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onScrollToTop: (Screen) -> Unit = {},
-) {
-    val items = visibleNavigationItems()
-
-    val hapticManager = rememberHapticManager()
-    val scope = rememberCoroutineScope()
-    var suppressSearchClick by remember { mutableStateOf(false) }
-    val slimNavBar = Settings.shared.slimNavBar
-    val recognizeNearbyMusic = stringResource(R.string.recognize_nearby_music)
-
-    val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val navBarTotalHeight = navigationBarBottomPadding + navigationBarContentHeight
-
-    val barModifier =
-        modifier
-            .height(navBarTotalHeight)
-            .graphicsLayer {
-                val navBarHeightPx = navigationBarHeight.toPx()
-                val totalHeightPx = navBarTotalHeight.toPx()
-
-                translationY =
-                    if (navBarHeightPx == 0f) {
-                        totalHeightPx
-                    } else {
-                        // Read progress only during draw phase
-                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                        val slideOffset = totalHeightPx * progress
-                        val hideOffset =
-                            totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
-                        slideOffset + hideOffset
-                    }
-            }
-
-    @Composable
-    fun ItemIcon(
-        screen: Screen,
-        isSelected: Boolean,
-    ) {
-        val label = screen.labelRes?.let { stringResource(it) }
-        val motionProgress by animateFloatAsState(
-            targetValue = if (isSelected) 1f else 0f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-            label = "${screen::class.simpleName} icon motion",
-        )
-        AnimatedContent(
-            targetState = isSelected,
-            transitionSpec = {
-                (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
-                    (fadeOut() + scaleOut(targetScale = 0.8f))
-            },
-            contentKey = { it },
-        ) { selected ->
-            val icon = if (selected) screen.iconFilled else screen.icon
-            if (icon != null) {
-                Icon(
-                    icon,
-                    contentDescription = label,
-                    modifier =
-                        Modifier.graphicsLayer {
-                            scaleX = 0.9f + motionProgress * 0.1f
-                            scaleY = scaleX
-                            translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
-                        },
-                )
-            }
-        }
-    }
-
-    fun onItemClick(screen: Screen) {
-        if (screen == Screen.Search && suppressSearchClick) {
-            suppressSearchClick = false
-            return
-        }
-        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen)
-        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-        val shouldScrollToTop =
-            navigationState.topLevelRoute == screen &&
-                (screen == Screen.Home || screen == Screen.Library)
-        navigator.navigate(screen)
-        if (shouldScrollToTop) onScrollToTop(screen)
-    }
-
-    fun searchLongPressModifier(screen: Screen): Modifier =
-        if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
-            Modifier
-                .semantics {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(recognizeNearbyMusic) {
-                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                onSearchLongClick()
-                                true
-                            },
-                        )
-                }.navigationLongPress(
-                    onLongPress = {
-                        suppressSearchClick = true
-                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                        onSearchLongClick()
-                    },
-                    onLongPressRelease = {
-                        scope.launch {
-                            delay(100.milliseconds)
-                            suppressSearchClick = false
-                        }
-                    },
-                )
-        } else {
-            Modifier
-        }
-
-    if (slimNavBar) {
-        ShortNavigationBar(modifier = barModifier) {
-            items.forEach { screen ->
-                val isSelected = navigationState.topLevelRoute == screen
-                ShortNavigationBarItem(
-                    icon = { ItemIcon(screen, isSelected) },
-                    label = null,
-                    selected = isSelected,
-                    onClick = { onItemClick(screen) },
-                    modifier = searchLongPressModifier(screen),
-                )
-            }
-        }
-    } else {
-        NavigationBar(modifier = barModifier) {
-            items.forEach { screen ->
-                val isSelected = navigationState.topLevelRoute == screen
-                NavigationBarItem(
-                    icon = { ItemIcon(screen, isSelected) },
-                    label = { screen.labelRes?.let { Text(stringResource(it)) } },
-                    selected = isSelected,
-                    onClick = { onItemClick(screen) },
-                    modifier = searchLongPressModifier(screen),
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SideNavigationRail(
-    navigator: Navigator,
-    navigationState: NavigationState,
+    adaptiveLayout: AdaptiveLayout,
+    navigationSuiteType: NavigationSuiteType,
+    navigationVisible: Boolean,
+    containerColor: Color,
     onSearchLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     onScrollToTop: (Screen) -> Unit = {},
+    content: @Composable () -> Unit,
 ) {
-    val items = visibleNavigationItems()
+    val screens = visibleNavigationItems()
+    val items =
+        screens.mapNotNull { screen ->
+            val label = screen.labelRes?.let { stringResource(it) } ?: return@mapNotNull null
+            val icon = screen.icon ?: screen.iconFilled ?: return@mapNotNull null
+            AdaptiveNavigationItem(
+                key = screen,
+                label = label,
+                icon = icon,
+                selectedIcon = screen.iconFilled ?: icon,
+            )
+        }
     val hapticManager = rememberHapticManager()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(R.string.recognize_nearby_music)
+    val usesNavigationRail = !navigationSuiteType.isNavigationBar
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
@@ -342,91 +177,50 @@ fun SideNavigationRail(
             Modifier
         }
 
-    @Composable
-    fun ItemIcon(
-        screen: Screen,
-        isSelected: Boolean,
-    ) {
-        val label = screen.labelRes?.let { stringResource(it) }
-        val motionProgress by animateFloatAsState(
-            targetValue = if (isSelected) 1f else 0f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-            label = "${screen::class.simpleName} rail icon motion",
-        )
-        AnimatedContent(
-            targetState = isSelected,
-            transitionSpec = {
-                (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
-                    (fadeOut() + scaleOut(targetScale = 0.8f))
-            },
-            contentKey = { it },
-        ) { selected ->
-            val icon = if (selected) screen.iconFilled else screen.icon
-            if (icon != null) {
-                Icon(
-                    icon,
-                    contentDescription = label,
-                    modifier =
-                        Modifier.graphicsLayer {
-                            scaleX = 0.9f + motionProgress * 0.1f
-                            scaleY = scaleX
-                            translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
-                        },
-                )
+    AdaptiveNavigationScaffold(
+        layout = adaptiveLayout,
+        items = items,
+        selectedKey = navigationState.topLevelRoute as? Screen,
+        onSelect = { screen ->
+            if (screen == Screen.Search && suppressSearchClick) {
+                suppressSearchClick = false
+            } else {
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                val shouldScrollToTop =
+                    navigationState.topLevelRoute == screen &&
+                        (screen == Screen.Home || screen == Screen.Library)
+                navigator.navigate(screen)
+                if (shouldScrollToTop) onScrollToTop(screen)
             }
-        }
-    }
-
-    WideNavigationRail(
-        modifier = modifier.focusGroup().focusRestorer(selectedItemFocusRequester),
-        arrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
-        colors =
-            WideNavigationRailDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-    ) {
-        items.forEachIndexed { index, screen ->
-            val isSelected = navigationState.topLevelRoute == screen
-            WideNavigationRailItem(
-                selected = isSelected,
-                onClick = {
-                    if (screen == Screen.Search && suppressSearchClick) {
-                        suppressSearchClick = false
-                        return@WideNavigationRailItem
-                    }
-                    Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen)
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    val shouldScrollToTop =
-                        navigationState.topLevelRoute == screen &&
-                            (screen == Screen.Home || screen == Screen.Library)
-                    navigator.navigate(screen)
-                    if (shouldScrollToTop) onScrollToTop(screen)
-                },
-                icon = { ItemIcon(screen, isSelected) },
-                label = {
-                    screen.labelRes?.let {
-                        Text(
-                            text = stringResource(it),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                railExpanded = false,
-                modifier =
-                    Modifier
-                        .then(
-                            if (index == items.lastIndex) {
-                                Modifier.focusProperties { down = bottomExitFocusRequester }
-                            } else {
-                                Modifier
-                            },
-                        ).then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
-                        .then(searchLongPressModifier(screen)),
-            )
-        }
-    }
+        },
+        modifier = modifier,
+        navigationVisible = navigationVisible,
+        navigationSuiteType = navigationSuiteType,
+        containerColor = containerColor,
+        navigationItemVerticalArrangement = Arrangement.Center,
+        itemModifier = { screen ->
+            val index = screens.indexOf(screen)
+            searchLongPressModifier(screen)
+                .tvFocusHighlight(
+                    shape = RoundedCornerShape(16.dp),
+                    scale = 1.04f,
+                    bringIntoView = false,
+                ).then(
+                    if (usesNavigationRail && index == screens.lastIndex) {
+                        Modifier.focusProperties { down = bottomExitFocusRequester }
+                    } else {
+                        Modifier
+                    },
+                ).then(
+                    if (usesNavigationRail && navigationState.topLevelRoute == screen) {
+                        Modifier.focusRequester(selectedItemFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                )
+        },
+        content = content,
+    )
 }
 
 private fun visibleNavigationItems(): List<Screen> =

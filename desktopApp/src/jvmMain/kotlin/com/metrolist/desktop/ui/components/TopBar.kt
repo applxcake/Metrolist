@@ -143,10 +143,6 @@ fun WindowScope.CustomTitleBar(
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
     onMaximize: () -> Unit,
-    isSidebarExpanded: Boolean = true,
-    onToggleSidebar: () -> Unit = {},
-    isEditingSidebar: Boolean = false,
-    onToggleEdit: () -> Unit = {},
     selectedNavIndex: Int = 0,
     onNavSelect: (Int) -> Unit = {},
     hideSearch: Boolean = false,
@@ -172,39 +168,6 @@ fun WindowScope.CustomTitleBar(
             ?.let(onNavSelect)
     }
 
-    val sidebarItems: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onToggleSidebar,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    if (isSidebarExpanded) MetrolistIcons.AutoMirrored.Filled.MenuOpen else MetrolistIcons.Filled.Menu,
-                    contentDescription = "Toggle Sidebar",
-                    tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            if (isSidebarExpanded) {
-                IconButton(
-                    onClick = onToggleEdit,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        if (isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                        contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
-                        tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-    }
-
     val titlebarContent: @Composable () -> Unit = {
         Row(
             modifier =
@@ -225,6 +188,14 @@ fun WindowScope.CustomTitleBar(
                 if (isMacOS) {
                     Spacer(Modifier.width(12.dp))
                 }
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
+                    onDismissAccountMenu = { showAccountPanel = false },
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
                 navItems()
                 DevtoolsButton(colorScheme)
             }
@@ -257,14 +228,6 @@ fun WindowScope.CustomTitleBar(
                 horizontalArrangement = Arrangement.End,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
-                    onDismissAccountMenu = { showAccountPanel = false },
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
             }
         }
     }
@@ -315,9 +278,6 @@ fun WindowScope.TopBarWithPlayer(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     showSearchInTopBar: Boolean = true,
-    showAccountPanel: Boolean = false,
-    onShowAccountPanel: () -> Unit = {},
-    onDismissAccountPanel: () -> Unit = {},
     onNavSelect: (Int) -> Unit = {},
     onRefresh: (() -> Unit)? = null,
 ) {
@@ -328,6 +288,7 @@ fun WindowScope.TopBarWithPlayer(
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
     val isMacOS = OsUtil.isMac
+    var showAccountPanel by remember { mutableStateOf(false) }
     val navItems: @Composable () -> Unit = {
         ConnectedTopBarNavButtons(
             onRefresh = onRefresh,
@@ -400,6 +361,14 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                AccountMenuButton(
+                    showAccountMenu = showAccountPanel,
+                    onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
+                    onDismissAccountMenu = { showAccountPanel = false },
+                    colorScheme = colorScheme,
+                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
+                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
+                )
                 navItems()
                 DevtoolsButton(colorScheme)
             }
@@ -663,16 +632,6 @@ fun WindowScope.TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ExpressiveDownloadIndicatorPill(colorScheme)
-                AccountMenuButton(
-                    showAccountMenu = showAccountPanel,
-                    onToggleAccountMenu = {
-                        if (showAccountPanel) onDismissAccountPanel() else onShowAccountPanel()
-                    },
-                    onDismissAccountMenu = onDismissAccountPanel,
-                    colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(LayoutConstants.NavIds.HISTORY) },
-                    onNavigateToStatistics = { navigateToNavItem(LayoutConstants.NavIds.STATS) },
-                )
             }
         }
     }

@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.layouts
 
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -81,25 +80,9 @@ object LayoutUtils {
     }
 
     @Composable
-    fun currentWidthClass(): LayoutConstants.WidthClass =
-        when (currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp) {
-            in 0 until 600 -> LayoutConstants.WidthClass.COMPACT
-            in 600 until 840 -> LayoutConstants.WidthClass.MEDIUM
-            in 840 until 1200 -> LayoutConstants.WidthClass.EXPANDED
-            in 1200 until 1600 -> LayoutConstants.WidthClass.LARGE
-            else -> LayoutConstants.WidthClass.EXTRA_LARGE
-        }
-
-    @Composable
     fun rememberVisibleNavItems(): State<List<NavItem>> =
         remember {
-            derivedStateOf {
-                if (LibraryState.isEditingSidebar) {
-                    LibraryState.sidebarNavItems
-                } else {
-                    LibraryState.sidebarNavItems.filter { it.visible }
-                }
-            }
+            derivedStateOf { LibraryState.sidebarNavItems.filter { it.visible } }
         }
 
     @Composable

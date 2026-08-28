@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun Modifier.tvFocusHighlight(
     shape: Shape = RoundedCornerShape(12.dp),
-    scale: Float = 1f,
+    scale: Float = 1.04f,
     bringIntoView: Boolean = true,
     borderWidth: Dp = 3.dp,
 ): Modifier {

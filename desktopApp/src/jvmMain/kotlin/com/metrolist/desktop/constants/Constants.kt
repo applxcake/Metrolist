@@ -7,6 +7,4 @@ package com.metrolist.desktop.constants
 
 import androidx.compose.ui.unit.dp
 
-val SideRailWidth = 160.dp
-val SideRailCollapsedWidth = 96.dp
 val BottomPlayerHeight = 72.dp
