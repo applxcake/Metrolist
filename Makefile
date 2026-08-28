@@ -1,5 +1,14 @@
 .DEFAULT_GOAL := help
 
+FLATPAK_REMOTE ?= flathub
+FLATPAK_RUNTIME ?= org.gnome.Platform
+FLATPAK_SDK ?= org.gnome.Sdk
+FLATPAK_RUNTIME_VERSION ?= 50
+FLATPAK_APP_ID ?= com.metrolist.desktop
+FLATPAK_MANIFEST ?= flatpak/$(FLATPAK_APP_ID).yaml
+FLATPAK_BUILD_DIR ?= build/flatpak
+FLATPAK_REPO_DIR ?= build/flatpak-repo
+
 .PHONY: help
 help:
 	@echo "Available targets:"
@@ -11,10 +20,11 @@ help:
 	@echo "  dist-clean            Clean and create release distributable package"
 	@echo "  build-appimage        Build AppImage package"
 	@echo "  flatpak-deps          Install Flatpak GNOME SDK/Platform runtimes"
-	@echo "  flatpak-build         Build Flatpak package"
+	@echo "  flatpak-build         Build Flatpak package (without installing)"
 	@echo "  flatpak-install       Build and install Flatpak locally"
 	@echo "  flatpak-bundle        Build standalone Flatpak bundle"
-	@echo "  flatpak-run           Run installed Flatpak app"
+	@echo "  flatpak-run           Run Flatpak in sandbox without installing"
+	@echo "  flatpak-run-installed Run installed Flatpak app"
 	@echo "  flatpak-uninstall     Uninstall local Flatpak app"
 	@echo "  android-debug         Assemble Android debug APK"
 	@echo "  android-debug-clean   Clean and assemble Android debug APK"
@@ -46,25 +56,31 @@ dist:
 dist-clean:
 	./gradlew clean :desktopApp:createReleaseDistributable
 
-.PHONY: flatpak-deps flatpak-build flatpak-install flatpak-bundle flatpak-run flatpak-uninstall
+.PHONY: flatpak-deps flatpak-build flatpak-install flatpak-bundle flatpak-run flatpak-run-installed flatpak-uninstall
 flatpak-deps:
-	flatpak install --user -y flathub org.gnome.Platform//48 org.gnome.Sdk//48
+	flatpak install --user -y $(FLATPAK_REMOTE) $(FLATPAK_RUNTIME)//$(FLATPAK_RUNTIME_VERSION) $(FLATPAK_SDK)//$(FLATPAK_RUNTIME_VERSION)
 
 flatpak-build:
-	flatpak-builder --disable-rofiles-fuse --force-clean build/flatpak flatpak/com.metrolist.desktop.yaml
+	flatpak-builder --install-deps-from=$(FLATPAK_REMOTE) --disable-rofiles-fuse --force-clean $(FLATPAK_BUILD_DIR) $(FLATPAK_MANIFEST)
 
 flatpak-install:
-	flatpak-builder --disable-rofiles-fuse --force-clean --user --install build/flatpak flatpak/com.metrolist.desktop.yaml
+	flatpak-builder --install-deps-from=$(FLATPAK_REMOTE) --disable-rofiles-fuse --force-clean --user --install $(FLATPAK_BUILD_DIR) $(FLATPAK_MANIFEST)
 
 flatpak-bundle:
-	flatpak-builder --disable-rofiles-fuse --force-clean --repo=build/flatpak-repo build/flatpak flatpak/com.metrolist.desktop.yaml
-	flatpak build-bundle build/flatpak-repo com.metrolist.desktop.flatpak com.metrolist.desktop
+	flatpak-builder --install-deps-from=$(FLATPAK_REMOTE) --disable-rofiles-fuse --force-clean --repo=$(FLATPAK_REPO_DIR) $(FLATPAK_BUILD_DIR) $(FLATPAK_MANIFEST)
+	flatpak build-bundle $(FLATPAK_REPO_DIR) $(FLATPAK_APP_ID).flatpak $(FLATPAK_APP_ID)
 
 flatpak-run:
-	flatpak run com.metrolist.desktop
+	@if [ ! -d "$(FLATPAK_BUILD_DIR)" ]; then \
+		$(MAKE) flatpak-build; \
+	fi
+	flatpak-builder --run $(FLATPAK_BUILD_DIR) $(FLATPAK_MANIFEST) $(FLATPAK_APP_ID)
+
+flatpak-run-installed:
+	flatpak run $(FLATPAK_APP_ID)
 
 flatpak-uninstall:
-	flatpak uninstall --user -y com.metrolist.desktop
+	flatpak uninstall --user -y $(FLATPAK_APP_ID)
 
 .PHONY: build-appimage
 build-appimage:
@@ -102,4 +118,4 @@ clean:
 
 clean-all:
 	./gradlew clean
-	rm -rf build/ dist/ .flatpak-builder
+	rm -rf build/ dist/ .flatpak-builder $(FLATPAK_APP_ID).flatpak
