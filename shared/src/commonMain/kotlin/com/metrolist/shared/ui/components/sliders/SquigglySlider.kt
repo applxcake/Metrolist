@@ -67,6 +67,7 @@ fun SquigglySlider(
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
     strokeWidth: Dp = 5.dp,
+    bufferedFraction: Float = 0f,
 ) {
     val hasValidRange =
         valueRange.start.isFinite() &&
@@ -319,11 +320,19 @@ fun SquigglySlider(
                 }
             }
 
+            val bufferedPx = (bufferedFraction.coerceIn(0f, 1f) * totalWidth).coerceAtLeast(totalProgressPx)
+            val bufferedTrackColor = primaryColor.copy(alpha = 0.38f)
+
             // Played segment
             drawPathSegment(0f, totalProgressPx, primaryColor)
 
+            // Buffered segment
+            if (bufferedPx > totalProgressPx) {
+                drawPathSegment(totalProgressPx, bufferedPx, bufferedTrackColor)
+            }
+
             // Unplayed segment
-            drawPathSegment(totalProgressPx, totalWidth, inactiveColor)
+            drawPathSegment(maxOf(totalProgressPx, bufferedPx), totalWidth, inactiveColor)
 
             // Helper function to get wave Y position at any X
             fun getWaveY(x: Float): Float {

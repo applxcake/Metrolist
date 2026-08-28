@@ -441,6 +441,22 @@ class AudioPlayer(
         return (rawPos - bufferedMs).coerceAtLeast(0L)
     }
 
+    fun getBufferedPositionMs(): Long {
+        val d = decoder ?: return 0L
+        val dur = d.duration
+        if (dur <= 0L) return 0L
+        val source = d.inputStream as? com.metrolist.shared.playback.SeekableMediaSource
+        if (source != null) {
+            val totalSize = source.mediaSize ?: 0L
+            if (totalSize > 0L) {
+                val bufferedBytes = source.bufferedBytePosition
+                val fraction = (bufferedBytes.toDouble() / totalSize.toDouble()).coerceIn(0.0, 1.0)
+                return (fraction * dur).toLong().coerceIn(0L, dur)
+            }
+        }
+        return dur
+    }
+
     internal fun prebuffer(frameCount: Int = DEFAULT_PREBUFFER_FRAMES): Boolean {
         require(frameCount > 0) { "Prebuffer frame count must be positive" }
         val currentDecoder = decoder ?: return false

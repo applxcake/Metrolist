@@ -112,6 +112,9 @@ actual class MusicPlayer actual constructor() {
     private val _currentPosition = MutableStateFlow(0L)
     actual val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
 
+    private val _bufferedPosition = MutableStateFlow(0L)
+    actual val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
+
     private val _duration = MutableStateFlow(0L)
     actual val duration: StateFlow<Long> = _duration.asStateFlow()
 
@@ -218,6 +221,11 @@ actual class MusicPlayer actual constructor() {
                 }
                 _isPlaying.value = playing
                 _currentPosition.value = position
+                _bufferedPosition.value = if (duration > 0L) {
+                    audioPlayer.getBufferedPositionMs().coerceIn(position, duration)
+                } else {
+                    0L
+                }
                 _duration.value = duration
                 if (duration > 0L) {
                     queue.updateCurrentDuration((duration + 999L) / 1000L)?.let { updatedSong ->
@@ -286,6 +294,7 @@ actual class MusicPlayer actual constructor() {
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
+        _bufferedPosition.value = 0L
         _duration.value = 0L
         _currentSong.value = song
         PlaybackEventLog.info(
@@ -315,6 +324,7 @@ actual class MusicPlayer actual constructor() {
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
+        _bufferedPosition.value = 0L
         _duration.value = 0L
         _currentSong.value = song
         val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
@@ -532,6 +542,7 @@ actual class MusicPlayer actual constructor() {
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
+        _bufferedPosition.value = 0L
         _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
         stoppedPlayback?.let { (instanceId, positionMs) ->

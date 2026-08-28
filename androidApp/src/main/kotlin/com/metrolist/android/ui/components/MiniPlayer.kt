@@ -150,6 +150,7 @@ fun MiniPlayer(
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
+    val bufferedProgress by playerConnection.bufferedProgress.collectAsState(initial = 0f)
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -214,6 +215,7 @@ fun MiniPlayer(
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading,
             progress = progress,
+            bufferedProgress = bufferedProgress,
             arcAlpha = arcAlpha,
             offsetXAnimatable = offsetXAnimatable,
             offsetYAnimatable = offsetYAnimatable,
@@ -416,6 +418,7 @@ internal fun MiniPlayerCard(
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: Float,
+    bufferedProgress: Float = 0f,
     arcAlpha: Float,
     offsetXAnimatable: Animatable<Float, *>,
     offsetYAnimatable: Animatable<Float, *>,
@@ -614,6 +617,15 @@ internal fun MiniPlayerCard(
                             .height(3.dp)
                             .background(contentColor.copy(alpha = 0.08f)),
                 ) {
+                    if (bufferedProgress > 0f) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(bufferedProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
+                        )
+                    }
                     Box(
                         modifier =
                             Modifier

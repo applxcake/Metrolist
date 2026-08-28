@@ -9,6 +9,7 @@ import java.nio.ShortBuffer
 
 class AudioDecoder private constructor(
     val frameGrabber: FFmpegFrameGrabber,
+    internal val inputStream: InputStream? = null,
 ) {
     var wantVideo: Boolean = false
         set(value) {
@@ -40,12 +41,13 @@ class AudioDecoder private constructor(
                     ?.let { options["headers"] = it }
             }
         },
+        null,
     )
 
     internal constructor(
         inputStream: InputStream,
         maximumSize: Int,
-    ) : this(FFmpegFrameGrabber(inputStream, maximumSize))
+    ) : this(FFmpegFrameGrabber(inputStream, maximumSize), inputStream)
 
     init {
         try {

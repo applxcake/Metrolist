@@ -293,6 +293,29 @@ class SabrInputStreamTest {
         }
     }
 
+    @Test
+    fun bufferedBytePositionTracksContiguousDownloadedChunks() {
+        val input =
+            SabrInputStream(
+                mediaSize = 100L,
+                streamFactory = { _, _ ->
+                    flowOf(
+                        chunk("a".repeat(10), 0),
+                        chunk("b".repeat(20), 10),
+                        chunk("c".repeat(20), 30),
+                    )
+                },
+            )
+        try {
+            val buf = input.readNBytes(45)
+            assertEquals(45, buf.size)
+            assertEquals(45L, input.mediaPosition)
+            assertEquals(50L, input.bufferedBytePosition)
+        } finally {
+            input.close()
+        }
+    }
+
     private fun chunk(
         value: String,
         startRange: Long,

@@ -88,6 +88,23 @@ actual class VideoPlayer actual constructor(
     /** Notifies when the underlying HTTP stream reports an expired/token-403 status, with the HTTP status code. */
     var onStreamExpired: ((Int?) -> Unit)? = null
 
+    fun getBufferedPositionMs(overrideDurationMs: Long = 0L): Long {
+        val dur = overrideDurationMs.takeIf { it > 0L }
+            ?: runCatching { grabber?.getLengthInTime()?.let { it / 1000L } }.getOrNull()
+            ?: 0L
+        val source = seekableSource
+        if (source != null) {
+            val totalSize = source.mediaSize ?: 0L
+            if (totalSize > 0L && dur > 0L) {
+                val bufferedBytes = source.bufferedBytePosition
+                val fraction = (bufferedBytes.toDouble() / totalSize.toDouble()).coerceIn(0.0, 1.0)
+                return (fraction * dur).toLong().coerceIn(0L, dur)
+            }
+        }
+        val videoPts = lastVideoPtsMs
+        return if (dur > 0L) videoPts.coerceIn(0L, dur) else videoPts
+    }
+
     @Volatile
     private var isRunning = false
 

@@ -119,6 +119,7 @@ class ExoPlaybackPlayer(
     private val _volume = MutableStateFlow(1f)
     private val _playbackSpeed = MutableStateFlow(1f)
     private val _currentPosition = MutableStateFlow(0L)
+    private val _bufferedPosition = MutableStateFlow(0L)
     private val _duration = MutableStateFlow(0L)
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     private val _loadError = MutableStateFlow<String?>(null)
@@ -130,6 +131,7 @@ class ExoPlaybackPlayer(
     override val volume: StateFlow<Float> = _volume.asStateFlow()
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
+    override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
     override val songQueue: StateFlow<List<SongItem>> = queue.songs
@@ -169,7 +171,9 @@ class ExoPlaybackPlayer(
             scope.launch {
                 while (isActive) {
                     val position = exo.currentPosition.coerceAtLeast(0L)
+                    val buffered = exo.bufferedPosition.coerceAtLeast(0L)
                     _currentPosition.value = position
+                    _bufferedPosition.value = buffered
                     _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
                     reportingPositionForSample(currentInstance, position)?.let { reportingPosition ->
                         playbackReporter.onPlaybackSample(
@@ -233,6 +237,7 @@ class ExoPlaybackPlayer(
         _currentSong.value = null
         _isPlaying.value = false
         _currentPosition.value = 0L
+        _bufferedPosition.value = 0L
         _duration.value = 0L
         _currentPlaybackResource.value = null
         _loadError.value = null

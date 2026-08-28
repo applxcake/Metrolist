@@ -72,7 +72,9 @@ class PlayerViewModel(
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     val currentPosition: StateFlow<Long> = playerConnection.currentPosition
+    val bufferedPosition: StateFlow<Long> = playerConnection.bufferedPosition
     val progress: StateFlow<Float> = playerConnection.progress
+    val bufferedProgress: StateFlow<Float> = playerConnection.bufferedProgress
 
     private val gradientColorsCache = mutableMapOf<String, List<Color>>()
     private var lastProcessedSongId: String? = null

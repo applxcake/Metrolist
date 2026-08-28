@@ -590,6 +590,7 @@ private fun FullscreenVideoControls(
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
+                    bufferedValue = PlayerState.bufferedProgress,
                     modifier = Modifier.weight(1f),
                 )
                 Text(

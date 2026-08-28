@@ -154,11 +154,18 @@ class MediaSessionPlayer(
 
     override fun getCurrentPosition(): Long = musicPlayer.currentPosition.value
 
-    override fun getBufferedPosition(): Long = musicPlayer.currentPosition.value
+    override fun getBufferedPosition(): Long = musicPlayer.bufferedPosition.value
 
-    override fun getBufferedPercentage(): Int = 0
+    override fun getBufferedPercentage(): Int {
+        val dur = musicPlayer.duration.value
+        return if (dur > 0L) {
+            ((musicPlayer.bufferedPosition.value.toFloat() / dur.toFloat()) * 100).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+    }
 
-    override fun getTotalBufferedDuration(): Long = 0
+    override fun getTotalBufferedDuration(): Long = (musicPlayer.bufferedPosition.value - musicPlayer.currentPosition.value).coerceAtLeast(0L)
 
     override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters(musicPlayer.playbackSpeed())
 

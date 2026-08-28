@@ -47,4 +47,24 @@ class HttpRangeInputStreamTest {
             client.dispatcher.executorService.shutdownNow()
         }
     }
+
+    @Test
+    fun initialBufferedBytePositionMatchesInitialPosition() {
+        val client = OkHttpClient.Builder().build()
+        val input =
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://media.example.test/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = 1_024,
+            )
+        try {
+            kotlin.test.assertEquals(0L, input.mediaPosition)
+            kotlin.test.assertEquals(0L, input.bufferedBytePosition)
+        } finally {
+            input.close()
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdownNow()
+        }
+    }
 }

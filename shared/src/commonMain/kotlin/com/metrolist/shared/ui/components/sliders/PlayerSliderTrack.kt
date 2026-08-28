@@ -30,6 +30,8 @@ fun PlayerSliderTrack(
     modifier: Modifier = Modifier,
     colors: SliderColors = SliderDefaults.colors(),
     trackHeight: Dp = 10.dp,
+    bufferedFraction: Float = 0f,
+    bufferedColor: Color = colors.activeTrackColor.copy(alpha = 0.38f),
     enabled: Boolean = true,
 ) {
     val inactiveTrackColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
@@ -58,7 +60,9 @@ fun PlayerSliderTrack(
             } else {
                 0f
             },
+            bufferedFraction.coerceIn(0f, 1f),
             inactiveTrackColor,
+            bufferedColor,
             activeTrackColor,
             inactiveTickColor,
             activeTickColor,
@@ -71,7 +75,9 @@ private fun DrawScope.drawTrack(
     tickFractions: FloatArray,
     activeRangeStart: Float,
     activeRangeEnd: Float,
+    bufferedFraction: Float,
     inactiveTrackColor: Color,
+    bufferedTrackColor: Color,
     activeTrackColor: Color,
     inactiveTickColor: Color,
     activeTickColor: Color,
@@ -91,6 +97,21 @@ private fun DrawScope.drawTrack(
         trackStrokeWidth,
         StrokeCap.Round,
     )
+    if (bufferedFraction > 0f) {
+        val sliderBufferedEnd =
+            Offset(
+                sliderStart.x +
+                    (sliderEnd.x - sliderStart.x) * bufferedFraction,
+                center.y,
+            )
+        drawLine(
+            bufferedTrackColor,
+            sliderStart,
+            sliderBufferedEnd,
+            trackStrokeWidth,
+            StrokeCap.Round,
+        )
+    }
     val sliderValueEnd =
         Offset(
             sliderStart.x +

@@ -865,6 +865,7 @@ fun PlayerSlider(
     color: Color,
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
+    bufferedValue: Float = 0f,
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -887,6 +888,7 @@ fun PlayerSlider(
                 isPlaying = isPlaying,
                 colors = sliderColors,
                 strokeWidth = trackThickness,
+                bufferedFraction = bufferedValue,
                 modifier = modifier,
             )
         }
@@ -899,6 +901,7 @@ fun PlayerSlider(
                 isPlaying = isPlaying,
                 colors = sliderColors,
                 strokeWidth = trackThickness,
+                bufferedFraction = bufferedValue,
                 modifier = modifier,
             )
         }
@@ -917,6 +920,7 @@ fun PlayerSlider(
                         sliderState = sliderState,
                         colors = sliderColors,
                         trackHeight = trackThickness,
+                        bufferedFraction = bufferedValue,
                     )
                 },
                 modifier = modifier,
@@ -935,6 +939,14 @@ fun PlayerSlider(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 colors = defaultSliderColors,
+                track = { sliderState ->
+                    PlayerSliderTrack(
+                        sliderState = sliderState,
+                        colors = defaultSliderColors,
+                        trackHeight = trackThickness,
+                        bufferedFraction = bufferedValue,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -959,6 +971,7 @@ fun StandardBottomPlayer(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val playerPosition by PlayerState.playbackPosition.collectAsState()
+    val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
     val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
@@ -966,6 +979,7 @@ fun StandardBottomPlayer(
 
     val smoothPosition = rememberSmoothLyricsPosition(playerPosition, isPlaying, currentSongId)
     val progress = if (playerDuration > 0L) smoothPosition.toFloat() / playerDuration.toFloat() else 0f
+    val bufferedProgress = if (playerDuration > 0L) (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -1050,6 +1064,7 @@ fun StandardBottomPlayer(
                     color = colorScheme.primary,
                     modifier = Modifier.weight(1f),
                     isFocused = false,
+                    bufferedValue = bufferedProgress,
                 )
 
                 // Duration time - right aligned

@@ -340,6 +340,7 @@ private fun StandardMiniplayer(
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
+                    bufferedValue = PlayerState.bufferedProgress,
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -579,6 +580,7 @@ private fun FocusModeMiniplayer(
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
+                        bufferedValue = PlayerState.bufferedProgress,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)

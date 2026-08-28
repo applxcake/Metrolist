@@ -321,6 +321,7 @@ fun PlayerCoreContent(
 @Composable
 fun PlayerProgressSection() {
     val position by PlayerState.playbackPosition.collectAsState()
+    val bufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val duration by PlayerState.playbackDuration.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
@@ -328,6 +329,7 @@ fun PlayerProgressSection() {
 
     val smoothPosition = rememberSmoothLyricsPosition(position, isPlaying, currentSongId)
     val progress = if (duration > 0) smoothPosition.toFloat() / duration.toFloat() else 0f
+    val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -375,6 +377,7 @@ fun PlayerProgressSection() {
             style = Settings.shared.sliderStyle,
             isPlaying = isPlaying,
             color = MaterialTheme.colorScheme.primary,
+            bufferedValue = bufferedProgress,
             modifier =
                 Modifier
                     .fillMaxWidth()

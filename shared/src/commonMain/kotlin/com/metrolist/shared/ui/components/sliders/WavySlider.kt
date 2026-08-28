@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun WavySlider(
@@ -32,6 +35,7 @@ fun WavySlider(
     enabled: Boolean = true,
     strokeWidth: Dp = 4.dp,
     thumbRadius: Dp = 8.dp,
+    bufferedFraction: Float = 0f,
     wavelength: Dp = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
     waveSpeed: Dp = wavelength,
 ) {
@@ -75,26 +79,58 @@ fun WavySlider(
             )
         },
         track = { state ->
-            LinearWavyProgressIndicator(
-                progress = {
-                    val duration = state.valueRange.endInclusive - state.valueRange.start
-                    if (duration > 0f) {
-                        ((state.value - state.valueRange.start) / duration).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                color = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor,
-                trackColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor,
-                stroke = stroke,
-                trackStroke = stroke,
-                gapSize = thumbRadius + 4.dp,
-                stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
-                amplitude = { if (isPlaying) 1f else 0f },
-                wavelength = wavelength,
-                waveSpeed = if (isPlaying) waveSpeed else 0.dp,
-            )
+            val playedProgress: () -> Float = {
+                val duration = state.valueRange.endInclusive - state.valueRange.start
+                if (duration > 0f) {
+                    ((state.value - state.valueRange.start) / duration).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+            }
+            if (bufferedFraction > 0f) {
+                Box(Modifier.fillMaxWidth()) {
+                    LinearWavyProgressIndicator(
+                        progress = { bufferedFraction.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (effectiveEnabled) colors.activeTrackColor.copy(alpha = 0.38f) else colors.disabledActiveTrackColor.copy(alpha = 0.38f),
+                        trackColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor,
+                        stroke = stroke,
+                        trackStroke = stroke,
+                        gapSize = thumbRadius + 4.dp,
+                        stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
+                        amplitude = { if (isPlaying) 1f else 0f },
+                        wavelength = wavelength,
+                        waveSpeed = if (isPlaying) waveSpeed else 0.dp,
+                    )
+                    LinearWavyProgressIndicator(
+                        progress = playedProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor,
+                        trackColor = Color.Transparent,
+                        stroke = stroke,
+                        trackStroke = stroke,
+                        gapSize = thumbRadius + 4.dp,
+                        stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
+                        amplitude = { if (isPlaying) 1f else 0f },
+                        wavelength = wavelength,
+                        waveSpeed = if (isPlaying) waveSpeed else 0.dp,
+                    )
+                }
+            } else {
+                LinearWavyProgressIndicator(
+                    progress = playedProgress,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor,
+                    trackColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor,
+                    stroke = stroke,
+                    trackStroke = stroke,
+                    gapSize = thumbRadius + 4.dp,
+                    stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
+                    amplitude = { if (isPlaying) 1f else 0f },
+                    wavelength = wavelength,
+                    waveSpeed = if (isPlaying) waveSpeed else 0.dp,
+                )
+            }
         },
     )
 }

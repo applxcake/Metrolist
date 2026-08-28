@@ -79,6 +79,7 @@ expect class MusicPlayer() {
     val volume: StateFlow<Float>
     val playbackSpeed: StateFlow<Float>
     val currentPosition: StateFlow<Long>
+    val bufferedPosition: StateFlow<Long>
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
     val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest>

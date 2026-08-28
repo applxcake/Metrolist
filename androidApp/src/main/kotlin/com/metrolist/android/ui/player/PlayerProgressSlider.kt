@@ -62,6 +62,7 @@ internal fun PlayerProgressSlider(
     showTimers: Boolean = true,
 ) {
     val progress by viewModel.progress.collectAsState()
+    val bufferedProgress by viewModel.bufferedProgress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     var displayedProgress by remember { mutableFloatStateOf(0f) }
@@ -148,6 +149,7 @@ internal fun PlayerProgressSlider(
                         sliderState = sliderState,
                         colors = sliderColors,
                         trackHeight = trackThickness,
+                        bufferedFraction = bufferedProgress,
                     )
                 },
             )
@@ -163,6 +165,7 @@ internal fun PlayerProgressSlider(
                 modifier = Modifier.fillMaxWidth(),
                 isPlaying = isPlaying,
                 strokeWidth = trackThickness,
+                bufferedFraction = bufferedProgress,
             )
         }
 
@@ -175,6 +178,7 @@ internal fun PlayerProgressSlider(
                 isPlaying = isPlaying,
                 strokeWidth = trackThickness,
                 colors = sliderColors,
+                bufferedFraction = bufferedProgress,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -193,6 +197,14 @@ internal fun PlayerProgressSlider(
                 enabled = canSeek,
                 modifier = Modifier.fillMaxWidth(),
                 colors = defaultSliderColors,
+                track = { sliderState ->
+                    PlayerSliderTrack(
+                        sliderState = sliderState,
+                        colors = defaultSliderColors,
+                        trackHeight = trackThickness,
+                        bufferedFraction = bufferedProgress,
+                    )
+                },
             )
         }
     }

@@ -47,6 +47,9 @@ class PlayerConnection(
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
 
+    private val _bufferedPosition = MutableStateFlow(0L)
+    val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
+
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
@@ -58,6 +61,9 @@ class PlayerConnection(
 
     private val _progress = MutableStateFlow(0f)
     val progress: StateFlow<Float> = _progress.asStateFlow()
+
+    private val _bufferedProgress = MutableStateFlow(0f)
+    val bufferedProgress: StateFlow<Float> = _bufferedProgress.asStateFlow()
 
     private val _queueSongs = MutableStateFlow<List<SongItem>>(emptyList())
     val queueSongs: StateFlow<List<SongItem>> = _queueSongs.asStateFlow()
@@ -184,6 +190,14 @@ class PlayerConnection(
             }
         }
         scope.launch {
+            player.bufferedPosition.collect {
+                if (!_castState.value.isConnected) {
+                    _bufferedPosition.value = it
+                    updateProgress()
+                }
+            }
+        }
+        scope.launch {
             service.castManager.devices.collect { _castDevices.value = it }
         }
         scope.launch {
@@ -220,13 +234,19 @@ class PlayerConnection(
             player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
         }
         scope.launch {
-            service.isVideoModeActive.collect { _isVideoModeActive.value = it }
+            service.isVideoModeActive.collect {
+                _isVideoModeActive.value = it
+                updateProgress()
+            }
         }
         scope.launch {
             service.isVideoModeResolving.collect { _isVideoModeResolving.value = it }
         }
         scope.launch {
-            service.isVideoViewerVisible.collect { _isVideoViewerVisible.value = it }
+            service.isVideoViewerVisible.collect {
+                _isVideoViewerVisible.value = it
+                updateProgress()
+            }
         }
         scope.launch {
             while (isActive) {
@@ -248,9 +268,17 @@ class PlayerConnection(
     private fun updateProgress() {
         val dur = _duration.value
         if (dur > 0) {
-            _progress.value = _currentPosition.value.toFloat() / dur.toFloat()
+            _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
+            _bufferedProgress.value =
+                if (inVideoMode) {
+                    (_bufferedPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
         } else {
             _progress.value = 0f
+            _bufferedProgress.value = 0f
         }
     }
 

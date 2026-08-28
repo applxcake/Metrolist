@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -225,7 +226,9 @@ object PlayerState {
     private var animatedCoverFetchJob: Job? = null
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
+    var bufferedProgress by mutableStateOf(0f)
     val playbackPosition = MutableStateFlow(0L)
+    val playbackBufferedPosition = MutableStateFlow(0L)
     val playbackDuration = MutableStateFlow(0L)
     var volume by Settings.shared::volume
     internal val volumeState = MutableStateFlow(volume)
@@ -1169,13 +1172,27 @@ object PlayerState {
             }
         }
         scope.launch {
-            combine(player.currentPosition, player.duration) { position, duration -> position to duration }
-                .collectLatest { (position, duration) ->
-                    if (!castManager.state.value.isConnected) {
-                        playbackPosition.value = position
-                        playbackDuration.value = duration
-                    }
+            combine(player.currentPosition, player.bufferedPosition, player.duration) { position, buffered, duration ->
+                Triple(position, buffered, duration)
+            }.collectLatest { (position, buffered, duration) ->
+                if (!castManager.state.value.isConnected) {
+                    playbackPosition.value = position
+                    val inVideoMode = isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen
+                    val activeBuf =
+                        if (inVideoMode) {
+                            val videoBuf = videoPlayer.getBufferedPositionMs(duration)
+                            if (buffered > 0L && videoBuf > 0L) {
+                                minOf(buffered, videoBuf)
+                            } else {
+                                maxOf(buffered, videoBuf)
+                            }
+                        } else {
+                            0L
+                        }
+                    playbackBufferedPosition.value = activeBuf
+                    playbackDuration.value = duration
                 }
+            }
         }
         scope.launch {
             player.isPlaying.collectLatest {
@@ -1407,6 +1424,55 @@ object PlayerState {
                 if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
             }.collectLatest {
                 if (!castManager.state.value.isConnected) progress = it
+            }
+        }
+        scope.launch {
+            combine(player.bufferedPosition, player.duration) { buf, dur ->
+                val inVideoMode = isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen
+                if (dur > 0 && inVideoMode) {
+                    val videoBuf = videoPlayer.getBufferedPositionMs(dur)
+                    val activeBuf =
+                        if (buf > 0L && videoBuf > 0L) {
+                            minOf(buf, videoBuf)
+                        } else {
+                            maxOf(buf, videoBuf)
+                        }
+                    (activeBuf.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+            }.collectLatest {
+                if (!castManager.state.value.isConnected) bufferedProgress = it
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                val inVideoMode = isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen
+                if (inVideoMode) {
+                    val dur = playbackDuration.value
+                    if (dur > 0L) {
+                        val videoBuf = videoPlayer.getBufferedPositionMs(dur)
+                        val audioBuf = player.bufferedPosition.value
+                        val combinedBuf =
+                            if (audioBuf > 0L && videoBuf > 0L) {
+                                minOf(audioBuf, videoBuf)
+                            } else {
+                                maxOf(audioBuf, videoBuf)
+                            }
+                        if (playbackBufferedPosition.value != combinedBuf) {
+                            playbackBufferedPosition.value = combinedBuf
+                        }
+                        bufferedProgress = (combinedBuf.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                    }
+                } else {
+                    if (playbackBufferedPosition.value != 0L) {
+                        playbackBufferedPosition.value = 0L
+                    }
+                    if (bufferedProgress != 0f) {
+                        bufferedProgress = 0f
+                    }
+                }
+                delay(100)
             }
         }
 

@@ -115,6 +115,9 @@ class SabrInputStream(
     override val mediaPosition: Long
         get() = synchronized(stateLock) { readPosition }
 
+    override val bufferedBytePosition: Long
+        get() = synchronized(stateLock) { cachedEndAt(readPosition) ?: readPosition }
+
     override val streamFailure: Throwable?
         get() = failure
 

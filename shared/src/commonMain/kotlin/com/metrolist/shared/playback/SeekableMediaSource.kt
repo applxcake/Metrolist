@@ -3,6 +3,7 @@ package com.metrolist.shared.playback
 interface SeekableMediaSource {
     val mediaSize: Long?
     val mediaPosition: Long
+    val bufferedBytePosition: Long get() = mediaPosition
 
     fun read(
         buffer: ByteArray,
