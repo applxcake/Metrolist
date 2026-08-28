@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,12 +31,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.HomeState
+import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SentryManager
+import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.device_language
@@ -62,6 +66,9 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
+import com.metrolist.shared.utils.formatFileSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Desktop
 import java.util.Locale
@@ -182,6 +189,20 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val downloadedFiles = LibraryState.downloadedFiles
+        val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
+        val storageSummary by
+            produceState<String?>(null, downloadedFiles, cachedSongIds) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        val downloadSize = DownloadManager.getDownloadDir().walkTopDown().sumOf { it.length() }
+                        val cacheSize = SongCacheManager.getCacheSizeBytes()
+                        val totalUsed = downloadSize + cacheSize
+                        val freeBytes = DownloadManager.getDownloadDir().freeSpace
+                        "${formatFileSize(totalUsed)} used \u2022 ${formatFileSize(freeBytes)} free"
+                    }
+            }
+
         Card(
             modifier =
                 Modifier
@@ -199,6 +220,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                     SharedSettingsHost(
                         platform = SettingsPlatform.DESKTOP,
                         showIconContainers = false,
+                        storageSummary = storageSummary,
                         onClose = {
                             UiState.showSettings = false
                             UiState.openDevtoolsSettingsRequested = false

@@ -66,6 +66,12 @@ group = "com.metrolist"
 val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
+interface ArchiveOps {
+    @get:javax.inject.Inject
+    val archiveOperations: org.gradle.api.file.ArchiveOperations
+}
+val archiveOps = objects.newInstance<ArchiveOps>().archiveOperations
+
 val sqliteJdbcSource = configurations.create("sqliteJdbcSource") { isTransitive = false }
 dependencies.add(sqliteJdbcSource.name, libs.sqlite.jdbc)
 val sqliteJdbcSourceJar = sqliteJdbcSource.elements.map { files -> files.single().asFile }
@@ -76,10 +82,10 @@ val platformSqliteJdbc =
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
         manifest.attributes["Multi-Release"] = "true"
-        from(sqliteJdbcSourceJar.map(::zipTree)) {
+        from(sqliteJdbcSourceJar.map(archiveOps::zipTree)) {
             exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "org/sqlite/native/**")
         }
-        from(sqliteJdbcSourceJar.map(::zipTree)) {
+        from(sqliteJdbcSourceJar.map(archiveOps::zipTree)) {
             include("org/sqlite/native/$sqliteNativePath/**")
         }
     }
