@@ -71,6 +71,16 @@ Migrate one feature at a time, including loading, errors, refresh, menus, dialog
 
 Reuse the existing shared Home, Search, Library, Album, and Artist ViewModel cores. Add caller-scoped shared presentation logic only where it is missing.
 
+### Phase 3 sharing status: steps 1–6 completed
+
+- About now has one shared screen; platform hosts provide only URI opening and app metadata.
+- Album, Search, Home, and Library use their common responsive content and one shared resource-backed text mapping on Android and desktop.
+- Playlist and auto-playlist hosts use the common playlist content, including sorting, reordering, suggestions, selection, empty states, and long-press selection.
+- Desktop liked, top, downloaded, cached, and uploaded playlists now use the shared stored-playlist presentation. Desktop retains only local storage/upload loading, the native file picker, and cursor-menu adapters.
+- Duplicate desktop local-playlist rows, headers, filters, selection controls, and confirmation dialogs were deleted.
+
+Artist is the next Phase 3 slice.
+
 ## Phase 4: shared player UI
 
 Move miniplayer, full player, queue, lyrics, sleep timer, casting controls, and player menus into common UI. Media3, FFmpeg, SABR, video rendering, and playback reporting remain platform backends.

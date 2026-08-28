@@ -105,7 +105,7 @@ fun AppContentHost(
                     }
 
                     is Screen.AutoPlaylist -> {
-                        LocalPlaylistScreen(destination.type, colorScheme)
+                        LocalPlaylistScreen(destination.type)
                     }
 
                     Screen.Library -> {

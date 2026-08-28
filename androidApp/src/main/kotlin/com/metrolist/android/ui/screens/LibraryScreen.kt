@@ -100,6 +100,8 @@ import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
+import com.metrolist.shared.ui.screens.libraryAutoPlaylists
+import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -214,68 +216,9 @@ fun LibraryScreen(
     // The shared TopAppBar is part of the parent Scaffold. Reserve its full 64.dp
     // height before the filters, then follow its collapse offset while scrolling.
     val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
-    val likedTitle = stringResource(R.string.liked)
-    val favoriteSongsSubtitle = stringResource(R.string.library_favorite_songs)
-    val downloadedTitle = stringResource(R.string.filter_downloaded)
-    val offlineSongsSubtitle = stringResource(R.string.library_offline_songs)
-    val topTitle = stringResource(R.string.my_top_100)
-    val topSongsSubtitle = stringResource(R.string.library_top_songs)
-    val cachedTitle = stringResource(R.string.cached_playlist)
-    val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
-    val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
-    val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)
-    val newLabel = stringResource(R.string.new_label)
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsState()
     val moreOptionsLabel = stringResource(R.string.more_options)
-    val autoPlaylists =
-        remember(
-            likedTitle,
-            favoriteSongsSubtitle,
-            downloadedTitle,
-            offlineSongsSubtitle,
-            topTitle,
-            topSongsSubtitle,
-            cachedTitle,
-            cachedSongsSubtitle,
-            uploadedTitle,
-            uploadedSongsSubtitle,
-            hasNewUploads,
-            newLabel,
-        ) {
-            buildList {
-                if (Settings.shared.showLikedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("liked", likedTitle, favoriteSongsSubtitle, MetrolistIcons.Rounded.FavoriteBorder),
-                    )
-                }
-                if (Settings.shared.showDownloadedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("downloaded", downloadedTitle, offlineSongsSubtitle, MetrolistIcons.Outlined.Download),
-                    )
-                }
-                if (Settings.shared.showTopPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("top50", topTitle, topSongsSubtitle, MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
-                    )
-                }
-                if (Settings.shared.showCachedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("cached", cachedTitle, cachedSongsSubtitle, MetrolistIcons.Outlined.Cached),
-                    )
-                }
-                if (Settings.shared.showUploadedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist(
-                            "uploaded",
-                            uploadedTitle,
-                            uploadedSongsSubtitle,
-                            MetrolistIcons.Outlined.CloudUpload,
-                            badge = newLabel.takeIf { hasNewUploads },
-                        ),
-                    )
-                }
-            }
-        }
+    val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
 
     fun share(
         url: String,
@@ -459,29 +402,7 @@ fun LibraryScreen(
         } else {
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 LibraryContent(
-                    text =
-                        LibraryContentText(
-                            filterLabels =
-                                mapOf(
-                                    LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
-                                    LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
-                                    LibraryFilter.ARTISTS to stringResource(R.string.artists),
-                                    LibraryFilter.ALBUMS to stringResource(R.string.albums),
-                                    LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
-                                ),
-                            sortLabels =
-                                mapOf(
-                                    LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
-                                    LibrarySortType.NAME to stringResource(R.string.sort_by_name),
-                                    LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
-                                ),
-                            empty = stringResource(R.string.library_empty),
-                            sortOptions = stringResource(R.string.sort_options),
-                            grid = stringResource(R.string.grid_view),
-                            list = stringResource(R.string.list_view),
-                            artist = stringResource(R.string.artist),
-                            loading = stringResource(R.string.loading),
-                        ),
+                    text = libraryContentText(),
                     items = uiState.items,
                     autoPlaylists = autoPlaylists,
                     hiddenItemKeys = hiddenItemKeys,

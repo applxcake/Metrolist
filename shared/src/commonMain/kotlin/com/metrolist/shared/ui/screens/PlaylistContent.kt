@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.PlaylistItem
@@ -47,9 +48,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 data class PlaylistContentText(
     val play: String,
     val shuffle: String,
-    val songs: String,
+    val songCount: @Composable (Int) -> String,
     val suggestions: String,
-    val unknownTrack: String,
 )
 
 @Composable
@@ -61,7 +61,9 @@ fun PlaylistContent(
     onShuffle: () -> Unit,
     onTrackClick: (SongItem, Int) -> Unit,
     onTrackMenuClick: (SongItem) -> Unit,
+    onTrackLongClick: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
+    fallbackIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -72,8 +74,10 @@ fun PlaylistContent(
     header: @Composable (() -> Unit)? = null,
     orderControls: @Composable (() -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
+    emptyContent: @Composable (() -> Unit)? = null,
     reorderMode: Boolean = false,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
+    trackTrailingContent: (@Composable (SongItem, Int) -> Unit)? = null,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderDragStarted: () -> Unit = {},
     onReorderFinished: () -> Unit = {},
@@ -140,12 +144,13 @@ fun PlaylistContent(
 
                         PlaylistHeader(
                             playlist = playlist,
-                            songs = songs,
                             isWide = true,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
                             playLabel = text.play,
                             shuffleLabel = text.shuffle,
+                            songCountLabel = text.songCount(songs.size),
+                            fallbackIcon = fallbackIcon,
                         )
                     }
 
@@ -159,50 +164,58 @@ fun PlaylistContent(
                             selectionControls()
                         }
 
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
-                        ) {
-                            itemsIndexed(songs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
-                                trackContainer(song, false) {
-                                    PlaylistSongItem(
-                                        song = song,
-                                        index = index,
-                                        key = playlistSongKey(song, index),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        currentSongId = currentSongId,
-                                        isPlaying = isPlaying,
-                                        onClick = { onTrackClick(song, index) },
-                                        onShowMenu = { onTrackMenuClick(song) },
-                                        onArtistClick = onArtistClick,
-                                        reorderableState = reorderableState.takeIf { reorderMode },
-                                        onReorderDragStarted = onReorderDragStarted,
-                                    )
-                                }
+                        if (songs.isEmpty() && emptyContent != null) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                emptyContent()
                             }
-
-                            if (suggestions.isNotEmpty()) {
-                                item(key = "suggestions_title") {
-                                    Text(
-                                        text = text.suggestions,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(16.dp),
-                                    )
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(bottom = 32.dp),
+                            ) {
+                                itemsIndexed(songs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                                    trackContainer(song, false) {
+                                        PlaylistSongItem(
+                                            song = song,
+                                            index = index,
+                                            key = playlistSongKey(song, index),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            currentSongId = currentSongId,
+                                            isPlaying = isPlaying,
+                                            onClick = { onTrackClick(song, index) },
+                                            onShowMenu = { onTrackMenuClick(song) },
+                                            onLongClick = onTrackLongClick?.let { { it(song) } },
+                                            onArtistClick = onArtistClick,
+                                            trailingContent = trackTrailingContent?.let { { it(song, index) } },
+                                            reorderableState = reorderableState.takeIf { reorderMode },
+                                            onReorderDragStarted = onReorderDragStarted,
+                                        )
+                                    }
                                 }
 
-                                itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
-                                    trackContainer(song, true) {
-                                        SongListItem(
-                                            song = song,
-                                            index = null,
-                                            isCurrent = song.id == currentSongId,
-                                            isPlaying = isPlaying,
-                                            onClick = { onTrackClick(song, songs.size + index) },
-                                            onShowMenu = { onTrackMenuClick(song) },
-                                            onArtistClick = onArtistClick,
+                                if (suggestions.isNotEmpty()) {
+                                    item(key = "suggestions_title") {
+                                        Text(
+                                            text = text.suggestions,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(16.dp),
                                         )
+                                    }
+
+                                    itemsIndexed(suggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
+                                        trackContainer(song, true) {
+                                            SongListItem(
+                                                song = song,
+                                                index = null,
+                                                isCurrent = song.id == currentSongId,
+                                                isPlaying = isPlaying,
+                                                onClick = { onTrackClick(song, songs.size + index) },
+                                                onShowMenu = { onTrackMenuClick(song) },
+                                                onArtistClick = onArtistClick,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -242,12 +255,13 @@ fun PlaylistContent(
                     Box(itemModifier) {
                         PlaylistHeader(
                             playlist = playlist,
-                            songs = songs,
                             isWide = false,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
                             playLabel = text.play,
                             shuffleLabel = text.shuffle,
+                            songCountLabel = text.songCount(songs.size),
+                            fallbackIcon = fallbackIcon,
                         )
                     }
                 }
@@ -268,6 +282,14 @@ fun PlaylistContent(
                     }
                 }
 
+                if (songs.isEmpty() && emptyContent != null) {
+                    item(key = "empty") {
+                        Box(itemModifier, contentAlignment = Alignment.Center) {
+                            emptyContent()
+                        }
+                    }
+                }
+
                 itemsIndexed(songs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
                     Box(itemModifier) {
                         trackContainer(song, false) {
@@ -280,7 +302,9 @@ fun PlaylistContent(
                                 isPlaying = isPlaying,
                                 onClick = { onTrackClick(song, index) },
                                 onShowMenu = { onTrackMenuClick(song) },
+                                onLongClick = onTrackLongClick?.let { { it(song) } },
                                 onArtistClick = onArtistClick,
+                                trailingContent = trackTrailingContent?.let { { it(song, index) } },
                                 reorderableState = reorderableState.takeIf { reorderMode },
                                 onReorderDragStarted = onReorderDragStarted,
                             )
@@ -335,7 +359,9 @@ private fun LazyItemScope.PlaylistSongItem(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onShowMenu: () -> Unit,
+    onLongClick: (() -> Unit)?,
     onArtistClick: (String) -> Unit,
+    trailingContent: (@Composable () -> Unit)?,
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
 ) {
@@ -347,7 +373,9 @@ private fun LazyItemScope.PlaylistSongItem(
             isPlaying = isPlaying,
             onClick = onClick,
             onShowMenu = onShowMenu,
+            onLongClick = onLongClick,
             onArtistClick = onArtistClick,
+            trailingContent = trailingContent,
         )
     } else {
         ReorderableItem(
@@ -365,7 +393,9 @@ private fun LazyItemScope.PlaylistSongItem(
                 isPlaying = isPlaying,
                 onClick = onClick,
                 onShowMenu = onShowMenu,
+                onLongClick = onLongClick,
                 onArtistClick = onArtistClick,
+                trailingContent = trailingContent,
                 modifier = modifier,
                 leadingContent = {
                     Icon(

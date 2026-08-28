@@ -68,7 +68,8 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
-import com.metrolist.shared.ui.screens.PlaylistContentText
+import com.metrolist.shared.ui.screens.playlistContentText
+import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -103,14 +104,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         PlaylistContent(
             playlist = playlistInfo,
             songs = displayedSongs,
-            text =
-                PlaylistContentText(
-                    play = stringResource(Res.string.play),
-                    shuffle = stringResource(Res.string.shuffle),
-                    songs = stringResource(Res.string.songs),
-                    suggestions = stringResource(Res.string.suggestions),
-                    unknownTrack = stringResource(Res.string.unknown_track),
-                ),
+            text = playlistContentText(),
             onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
             onShuffle = {
                 if (songs.isNotEmpty()) {
@@ -138,22 +132,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onArtistClick = { /* TODO */ },
             orderControls = {
                 PlaylistOrderControls(
-                    text =
-                        PlaylistOrderControlsText(
-                            sortLabels =
-                                mapOf(
-                                    PlaylistSongSort.DATE_ADDED to stringResource(Res.string.sort_by_create_date),
-                                    PlaylistSongSort.TITLE to stringResource(Res.string.title),
-                                    PlaylistSongSort.ARTIST to stringResource(Res.string.artist),
-                                    PlaylistSongSort.ALBUM to stringResource(Res.string.album),
-                                    PlaylistSongSort.DURATION to stringResource(Res.string.duration),
-                                    PlaylistSongSort.YEAR to stringResource(Res.string.sort_by_year),
-                                ),
-                            sortOptions = stringResource(Res.string.sort_options),
-                            ascending = stringResource(Res.string.playlist_direction_ascending),
-                            descending = stringResource(Res.string.playlist_direction_descending),
-                            reorder = stringResource(Res.string.playlist_reorder),
-                        ),
+                    text = playlistOrderControlsText(),
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,

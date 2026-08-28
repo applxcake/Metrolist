@@ -53,7 +53,7 @@ data class CollectionFilterBarText(
     val sortOptions: String,
     val selectAll: String,
     val deselectAll: String,
-    val removeSelected: (Int) -> String,
+    val removeSelected: @Composable (Int) -> String,
     val clear: String? = null,
 )
 

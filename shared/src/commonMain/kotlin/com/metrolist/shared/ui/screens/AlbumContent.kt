@@ -43,8 +43,8 @@ data class AlbumContentText(
     val removeFromFavorites: String,
     val songs: String,
     val otherVersions: String,
-    val showMore: String = "Show more",
-    val showLess: String = "Show less",
+    val showMore: String,
+    val showLess: String,
 )
 
 @Composable

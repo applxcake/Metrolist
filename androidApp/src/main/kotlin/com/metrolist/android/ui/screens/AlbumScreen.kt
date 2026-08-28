@@ -61,24 +61,11 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.screens.AlbumContent
-import com.metrolist.shared.ui.screens.AlbumContentText
+import com.metrolist.shared.ui.screens.albumContentText
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
-
-@Composable
-private fun AlbumContentText(): AlbumContentText =
-    AlbumContentText(
-        play = stringResource(R.string.play),
-        shuffle = stringResource(R.string.shuffle),
-        addToFavorites = stringResource(R.string.add_to_favorites),
-        removeFromFavorites = stringResource(R.string.remove_from_favorites),
-        songs = stringResource(R.string.songs),
-        otherVersions = stringResource(R.string.other_versions),
-        showMore = stringResource(R.string.show_more),
-        showLess = stringResource(R.string.show_less),
-    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,7 +226,7 @@ fun AlbumScreen(
                         AlbumContent(
                             album = info,
                             songs = songs,
-                            text = AlbumContentText(),
+                            text = albumContentText(),
                             isFavorite = isFavorite,
                             onPlayAll = { playQueue(songs, 0) },
                             onShuffle = { playQueue(songs.shuffled(), 0) },

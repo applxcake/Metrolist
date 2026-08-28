@@ -146,6 +146,7 @@ fun SongListItem(
     song: SongItem,
     onClick: () -> Unit,
     onShowMenu: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     index: Int? = null,
     isCurrent: Boolean = false,
@@ -164,7 +165,7 @@ fun SongListItem(
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onShowMenu,
+                    onLongClick = onLongClick ?: onShowMenu,
                 ).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

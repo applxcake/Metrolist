@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -100,7 +101,8 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
-import com.metrolist.shared.ui.screens.PlaylistContentText
+import com.metrolist.shared.ui.screens.playlistContentText
+import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -318,14 +320,7 @@ fun PlaylistScreen(
             PlaylistContent(
                 playlist = playlistInfo,
                 songs = displayedSongs,
-                text =
-                    PlaylistContentText(
-                        play = stringResource(R.string.play),
-                        shuffle = stringResource(R.string.shuffle),
-                        songs = stringResource(R.string.songs),
-                        suggestions = stringResource(R.string.suggestions),
-                        unknownTrack = stringResource(R.string.unknown_track),
-                    ),
+                text = playlistContentText(),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {
                         playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title)
@@ -349,6 +344,12 @@ fun PlaylistScreen(
                     }
                 },
                 onTrackMenuClick = { if (!reorderMode) selectedSongForMenu = it },
+                onTrackLongClick = { song ->
+                    if (!reorderMode) {
+                        selectionMode = true
+                        selectedSongKeys = selectedSongKeys.toggle(occurrenceKey(song))
+                    }
+                },
                 onBackClick = onBackClick.takeIf { isWideLayout },
                 listState = listState,
                 contentPadding =
@@ -381,22 +382,7 @@ fun PlaylistScreen(
                 },
                 orderControls = {
                     PlaylistOrderControls(
-                        text =
-                            PlaylistOrderControlsText(
-                                sortLabels =
-                                    mapOf(
-                                        PlaylistSongSort.DATE_ADDED to stringResource(R.string.sort_by_create_date),
-                                        PlaylistSongSort.TITLE to stringResource(R.string.title),
-                                        PlaylistSongSort.ARTIST to stringResource(R.string.artist),
-                                        PlaylistSongSort.ALBUM to stringResource(R.string.album),
-                                        PlaylistSongSort.DURATION to stringResource(R.string.duration),
-                                        PlaylistSongSort.YEAR to stringResource(R.string.sort_by_year),
-                                    ),
-                                sortOptions = stringResource(R.string.sort_options),
-                                ascending = stringResource(R.string.playlist_direction_ascending),
-                                descending = stringResource(R.string.playlist_direction_descending),
-                                reorder = stringResource(R.string.playlist_reorder),
-                            ),
+                        text = playlistOrderControlsText(),
                         sort = sortType,
                         sortDirection = sortDirection,
                         reorderMode = reorderMode,
@@ -475,6 +461,18 @@ fun PlaylistScreen(
                         }
                     }
                 },
+                trackTrailingContent =
+                    if (selectionMode) {
+                        { song, _ ->
+                            val key = occurrenceKey(song)
+                            Checkbox(
+                                checked = key in selectedSongKeys,
+                                onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 trackContainer = { song, isSuggestion, content ->
                     val canRemove =
                         !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
@@ -884,6 +882,8 @@ private fun localizePlaylistFailure(
     message: String?,
     fallback: Int,
 ): String = message ?: resources.getString(fallback)
+
+private fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
 
 private fun playlistSongItemKey(
     song: SongItem,

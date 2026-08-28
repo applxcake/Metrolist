@@ -91,6 +91,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.toSongItem
@@ -105,7 +106,8 @@ import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
-import com.metrolist.shared.ui.screens.PlaylistContentText
+import com.metrolist.shared.ui.screens.collectionFilterBarText
+import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.utils.csvCell
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
@@ -492,20 +494,13 @@ fun AutoPlaylistScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             PlaylistContent(
                 playlist =
-                    com.metrolist.shared.model.PlaylistItem(
+                    PlaylistItem(
                         id = currentType,
                         title = autoPlaylistTitle(currentType),
                         thumbnail = null,
                     ),
                 songs = displayedSongs,
-                text =
-                    PlaylistContentText(
-                        play = stringResource(R.string.play),
-                        shuffle = stringResource(R.string.shuffle),
-                        songs = stringResource(R.string.songs),
-                        suggestions = "",
-                        unknownTrack = stringResource(R.string.unknown_track),
-                    ),
+                text = playlistContentText(),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {
                         playerConnection?.playQueue(
@@ -545,29 +540,8 @@ fun AutoPlaylistScreen(
                 },
                 orderControls = {
                     if (isStoredCollection) {
-                        val removeSelectedLabel = stringResource(R.string.remove_selected_count)
-                        com.metrolist.shared.ui.components.CollectionFilterBar(
-                            text =
-                                com.metrolist.shared.ui.components.CollectionFilterBarText(
-                                    searchLabel = stringResource(R.string.stored_search_songs),
-                                    sortLabels =
-                                        com.metrolist.shared.model.CollectionSort.entries.associateWith {
-                                            stringResource(
-                                                when (it) {
-                                                    com.metrolist.shared.model.CollectionSort.NEWEST -> R.string.collection_sort_newest
-                                                    com.metrolist.shared.model.CollectionSort.OLDEST -> R.string.collection_sort_oldest
-                                                    com.metrolist.shared.model.CollectionSort.TITLE -> R.string.title
-                                                    com.metrolist.shared.model.CollectionSort.ARTIST -> R.string.artist
-                                                    com.metrolist.shared.model.CollectionSort.SIZE -> R.string.file_size
-                                                    com.metrolist.shared.model.CollectionSort.LAST_USED -> R.string.stored_sort_last_used
-                                                },
-                                            )
-                                        },
-                                    sortOptions = stringResource(R.string.sort_options),
-                                    selectAll = stringResource(R.string.select_all),
-                                    deselectAll = stringResource(R.string.deselect_all),
-                                    removeSelected = { count -> removeSelectedLabel.format(count) },
-                                ),
+                        CollectionFilterBar(
+                            text = collectionFilterBarText(),
                             query = collectionQuery,
                             onQueryChange = { collectionQuery = it },
                             sort = collectionSort,

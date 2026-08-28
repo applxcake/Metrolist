@@ -106,7 +106,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
-import com.metrolist.shared.ui.screens.HomeContentText
+import com.metrolist.shared.ui.screens.homeContentText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -114,29 +114,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-
-@Composable
-fun HomeViewModel.HomeUiState.toSharedText(): HomeContentText =
-    HomeContentText(
-        moodsAndGenres = stringResource(R.string.mood_and_genres),
-        footerGreeting = stringResource(R.string.home_footer_greeting),
-        speedDial = stringResource(R.string.speed_dial),
-        newReleases = stringResource(R.string.new_releases),
-        similarTo = stringResource(R.string.similar_to),
-        podcastsForYou = stringResource(R.string.podcasts_for_you),
-        charts = stringResource(R.string.most_viewed_videos),
-        albumCharts = stringResource(R.string.albums),
-        editorialPlaylists = stringResource(R.string.filter_featured_playlists),
-        recapPlaylists = stringResource(R.string.recap),
-        shuffle = stringResource(R.string.shuffle),
-        playAll = stringResource(R.string.play),
-        keepListening = stringResource(R.string.keep_listening),
-        quickPicks = stringResource(R.string.quick_picks),
-        forgottenFavorites = stringResource(R.string.forgotten_favorites),
-        loading = stringResource(R.string.loading),
-        tryAgain = stringResource(R.string.retry),
-        homeUnavailable = stringResource(R.string.home_unavailable),
-    )
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -250,7 +227,7 @@ fun HomeScreen(
     }
 
     val homeContent: @Composable () -> Unit = {
-        val sharedText = uiState.toSharedText()
+        val sharedText = homeContentText()
         com.metrolist.shared.ui.screens.HomeContent(
             uiState = uiState,
             text = sharedText,

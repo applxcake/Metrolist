@@ -71,9 +71,9 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.screens.HomeContent
-import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelf
 import com.metrolist.shared.ui.screens.HomeShelfStyle
+import com.metrolist.shared.ui.screens.homeContentText
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
@@ -108,27 +108,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
         }
     }
 
-    val text =
-        HomeContentText(
-            moodsAndGenres = stringResource(Res.string.mood_and_genres),
-            footerGreeting = stringResource(Res.string.home_footer_greeting),
-            speedDial = stringResource(Res.string.speed_dial),
-            newReleases = stringResource(Res.string.new_releases),
-            similarTo = stringResource(Res.string.similar_to),
-            podcastsForYou = stringResource(Res.string.podcasts_for_you),
-            charts = stringResource(Res.string.charts),
-            albumCharts = stringResource(Res.string.album_charts),
-            editorialPlaylists = stringResource(Res.string.editorial_playlists),
-            recapPlaylists = stringResource(Res.string.recap_playlists),
-            shuffle = stringResource(Res.string.shuffle),
-            playAll = stringResource(Res.string.play_all),
-            keepListening = stringResource(Res.string.jump_back_in),
-            quickPicks = stringResource(Res.string.made_for_you),
-            forgottenFavorites = stringResource(Res.string.forgotten_favorites),
-            loading = stringResource(Res.string.loading),
-            tryAgain = stringResource(Res.string.try_again),
-            homeUnavailable = stringResource(Res.string.home_unavailable),
-        )
+    val text = homeContentText()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth > 840.dp

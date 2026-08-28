@@ -120,6 +120,8 @@ import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
+import com.metrolist.shared.ui.screens.libraryAutoPlaylists
+import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.viewmodels.UserPlaylist
 import org.jetbrains.compose.resources.stringResource
 
@@ -169,12 +171,12 @@ fun LibraryScreen(
     val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
-    val autoPlaylists = buildAutoPlaylists()
+    val autoPlaylists = libraryAutoPlaylists()
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LibraryContent(
-                text = desktopLibraryContentText(),
+                text = libraryContentText(),
                 items = sections.values.flatten(),
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
@@ -419,31 +421,6 @@ fun LibraryScreen(
     }
 }
 
-@Composable
-private fun desktopLibraryContentText(): LibraryContentText =
-    LibraryContentText(
-        filterLabels =
-            mapOf(
-                LibraryFilter.PLAYLISTS to stringResource(Res.string.library_filter_playlists),
-                LibraryFilter.OWNED to stringResource(Res.string.library_filter_owned),
-                LibraryFilter.ARTISTS to stringResource(Res.string.artists),
-                LibraryFilter.ALBUMS to stringResource(Res.string.library_filter_albums),
-                LibraryFilter.PODCASTS to stringResource(Res.string.library_filter_podcasts),
-            ),
-        sortLabels =
-            mapOf(
-                LibrarySortType.RECENTLY_ADDED to stringResource(Res.string.library_sort_recently_added),
-                LibrarySortType.NAME to stringResource(Res.string.library_sort_name),
-                LibrarySortType.LAST_UPDATED to stringResource(Res.string.library_sort_updated),
-            ),
-        empty = stringResource(Res.string.library_empty),
-        sortOptions = stringResource(Res.string.sort_options),
-        grid = stringResource(Res.string.grid_view),
-        list = stringResource(Res.string.list_view),
-        artist = stringResource(Res.string.artist),
-        loading = stringResource(Res.string.loading),
-    )
-
 private fun openLibraryItem(item: YTItem) {
     when (item) {
         is SongItem -> {
@@ -496,71 +473,4 @@ private fun PlaylistNameDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
-}
-
-@Composable
-private fun buildAutoPlaylists(): List<LibraryAutoPlaylist> {
-    val likedTitle = stringResource(Res.string.auto_playlist_liked_title)
-    val likedSubtitle = stringResource(Res.string.auto_playlist_liked_subtitle)
-    val downloadedTitle = stringResource(Res.string.auto_playlist_downloaded_title)
-    val downloadedSubtitle = stringResource(Res.string.auto_playlist_downloaded_subtitle)
-    val topTitle = stringResource(Res.string.auto_playlist_top_title)
-    val topSubtitle = stringResource(Res.string.auto_playlist_top_subtitle)
-    val cachedTitle = stringResource(Res.string.auto_playlist_cached_title)
-    val cachedSubtitle = stringResource(Res.string.auto_playlist_cached_subtitle)
-    val uploadedTitle = stringResource(Res.string.auto_playlist_uploaded_title)
-    val uploadedSubtitle = stringResource(Res.string.auto_playlist_uploaded_subtitle)
-
-    return buildList {
-        if (Settings.shared.showLikedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "liked",
-                    likedTitle,
-                    likedSubtitle,
-                    MetrolistIcons.Rounded.FavoriteBorder,
-                ),
-            )
-        }
-        if (Settings.shared.showDownloadedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "downloaded",
-                    downloadedTitle,
-                    downloadedSubtitle,
-                    MetrolistIcons.Outlined.Download,
-                ),
-            )
-        }
-        if (Settings.shared.showTopPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "top50",
-                    topTitle,
-                    topSubtitle,
-                    MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
-                ),
-            )
-        }
-        if (Settings.shared.showCachedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "cached",
-                    cachedTitle,
-                    cachedSubtitle,
-                    MetrolistIcons.Outlined.Cached,
-                ),
-            )
-        }
-        if (Settings.shared.showUploadedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "uploaded",
-                    uploadedTitle,
-                    uploadedSubtitle,
-                    MetrolistIcons.Outlined.CloudUpload,
-                ),
-            )
-        }
-    }
 }

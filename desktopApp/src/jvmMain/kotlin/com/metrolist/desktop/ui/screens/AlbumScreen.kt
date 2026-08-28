@@ -64,23 +64,8 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AlbumContent
-import com.metrolist.shared.ui.screens.AlbumContentText
+import com.metrolist.shared.ui.screens.albumContentText
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-private fun getAlbumContentText(): AlbumContentText {
-    val playLabel = stringResource(Res.string.play)
-    return AlbumContentText(
-        play = playLabel,
-        shuffle = "Shuffle",
-        addToFavorites = "Add to favorites",
-        removeFromFavorites = "Remove from favorites",
-        songs = stringResource(Res.string.songs),
-        otherVersions = "Other versions",
-        showMore = "Show more",
-        showLess = "Show less",
-    )
-}
 
 @Composable
 fun AlbumScreen(
@@ -109,7 +94,7 @@ fun AlbumScreen(
         AlbumContent(
             album = album,
             songs = songs,
-            text = getAlbumContentText(),
+            text = albumContentText(),
             isFavorite = isFavorite,
             onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
             onShuffle = {

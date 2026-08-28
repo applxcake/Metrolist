@@ -121,80 +121,12 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.SearchContent
-import com.metrolist.shared.ui.screens.SearchContentText
 import com.metrolist.shared.ui.screens.SearchScreen
-import com.metrolist.shared.ui.screens.SearchScreenText
-import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
+import com.metrolist.shared.ui.screens.searchContentText
+import com.metrolist.shared.ui.screens.searchScreenText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-
-@Composable
-private fun SearchUiState.toSharedText(): SearchContentText {
-    val resources = LocalResources.current
-    return SearchContentText(
-        search = stringResource(R.string.search),
-        suggestions = stringResource(R.string.suggestions),
-        recommended = stringResource(R.string.recommended),
-        recentSearches = stringResource(R.string.recent_searches),
-        recentFromSearches = stringResource(R.string.recent_from_searches),
-        clear = stringResource(R.string.clear),
-        clearHistory = stringResource(R.string.clear_search_history),
-        useSearchText = stringResource(R.string.use_search_text),
-        startTypingToSearch = stringResource(R.string.start_typing_to_search_music),
-        noResultsFound = stringResource(R.string.settings_search_no_results),
-        filterAll = stringResource(R.string.filter_all),
-        filterSongs = stringResource(R.string.tracks),
-        filterAlbums = stringResource(R.string.albums),
-        filterArtists = stringResource(R.string.artists),
-        filterPlaylists = stringResource(R.string.playlists),
-        filterVideos = stringResource(R.string.filter_videos),
-        filterPodcasts = stringResource(R.string.podcasts),
-        filterFeaturedPlaylists = stringResource(R.string.filter_featured_playlists),
-        filterCommunityPlaylists = stringResource(R.string.filter_community_playlists),
-        filterProfiles = stringResource(R.string.profiles),
-        topResults = stringResource(R.string.top_results),
-        moreOptions = stringResource(R.string.more_options),
-        clearSection = { title -> resources.getString(R.string.clear_section, title) },
-        removeRecentSearchQuestion = stringResource(R.string.remove_recent_search_question),
-        removeRecentSearchDescription = { item -> resources.getString(R.string.remove_recent_search_description, item) },
-        removeFromRecentQuestion = stringResource(R.string.remove_from_recent_question),
-        removeRecentItemDescription = { title -> resources.getString(R.string.remove_recent_search_item_description, title) },
-        clearRecentSearchesQuestion = stringResource(R.string.clear_recent_searches_question),
-        deleteAllRecentSearchesQuestion = stringResource(R.string.delete_all_recent_searches_question),
-        clearRecentFromSearchesQuestion = stringResource(R.string.clear_recent_from_searches_question),
-        deleteAllRecentFromSearchesQuestion = stringResource(R.string.delete_all_recent_from_searches_question),
-        removeRecentSearchAction = stringResource(R.string.remove_recent_search_action),
-        removeRecentSearchItemAction = stringResource(R.string.remove_recent_search_item_action),
-        delete = stringResource(R.string.delete),
-        cancel = stringResource(R.string.cancel),
-        useSuggestion = stringResource(R.string.use_suggestion),
-        shuffle = stringResource(R.string.shuffle),
-        mix = stringResource(R.string.mix),
-        track = stringResource(R.string.track),
-        album = stringResource(R.string.album),
-        artist = stringResource(R.string.artist),
-        playlist = stringResource(R.string.playlist),
-        podcast = stringResource(R.string.podcast),
-        episode = stringResource(R.string.episode),
-        monthlyAudience = stringResource(R.string.artist_monthly_audience),
-        play = stringResource(R.string.play),
-        save = stringResource(R.string.save),
-    )
-}
-
-@Composable
-private fun SearchUiState.toSharedScreenText(): SearchScreenText =
-    SearchScreenText(
-        contentText = toSharedText(),
-        searchPlaceholder = stringResource(R.string.search_songs_artists_podcasts),
-        back = stringResource(R.string.back),
-        clear = stringResource(R.string.clear),
-        microphoneContentDescription =
-            stringResource(
-                if (Settings.shared.voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
-            ),
-    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -424,7 +356,7 @@ fun SearchScreen(
                                 scaleY = scale
                             },
                 ) {
-                    val sharedText = searchUiState.toSharedText()
+                    val sharedText = searchContentText()
                     SearchContent(
                         uiState =
                             searchUiState.copy(
@@ -492,7 +424,7 @@ fun SearchScreen(
             ) {
                 SearchScreen(
                     uiState = searchUiState,
-                    text = searchUiState.toSharedScreenText(),
+                    text = searchScreenText(),
                     onQueryChange = searchViewModel::onQueryChange,
                     onSearch = submitSearch,
                     onBack = returnToMainSearch,
