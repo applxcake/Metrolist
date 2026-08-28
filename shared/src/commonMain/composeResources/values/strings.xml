@@ -89,6 +89,10 @@
     <string name="action_download">Download</string>
     <string name="download_notification_title">Downloading songs</string>
     <string name="download_notification_paused">Downloads paused</string>
+    <string name="downloads_completed">Downloads completed</string>
+    <string name="downloads_finished">Downloads finished</string>
+    <string name="completed_downloads">Completed downloads</string>
+    <string name="download_completion_summary">%1$d downloaded, %2$d failed</string>
     <plurals name="download_notification_progress">
         <item quantity="one">Downloaded %1$d out of %2$d song, %3$d errored</item>
         <item quantity="other">Downloaded %1$d out of %2$d songs, %3$d errored</item>

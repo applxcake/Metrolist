@@ -13,4 +13,13 @@ class DownloadQueueStateTest {
         assertFalse(DownloadQueueState.FAILED.isRunnable)
         assertFalse(DownloadQueueState.COMPLETED.isRunnable)
     }
+
+    @Test
+    fun onlyTerminalBatchesComplete() {
+        assertTrue(listOf(DownloadQueueState.COMPLETED).isTerminalBatch())
+        assertTrue(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.FAILED).isTerminalBatch())
+        assertFalse(emptyList<DownloadQueueState>().isTerminalBatch())
+        assertFalse(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.QUEUED).isTerminalBatch())
+        assertFalse(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.PAUSED).isTerminalBatch())
+    }
 }

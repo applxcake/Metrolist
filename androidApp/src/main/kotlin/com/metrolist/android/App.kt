@@ -160,10 +160,17 @@ class App :
                     getString(R.string.downloads),
                     NotificationManager.IMPORTANCE_LOW,
                 )
+            val downloadCompletionChannel =
+                NotificationChannel(
+                    SongDownloadManager.COMPLETION_CHANNEL_ID,
+                    getString(R.string.completed_downloads),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
 
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(channel)
             nm.createNotificationChannel(downloadChannel)
+            nm.createNotificationChannel(downloadCompletionChannel)
         }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)

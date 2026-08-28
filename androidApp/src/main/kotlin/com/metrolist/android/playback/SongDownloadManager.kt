@@ -180,6 +180,7 @@ class SongDownloadManager(
                         )
                     }
                     showAggregateNotification(force = true)
+                    showCompletionNotificationIfComplete()
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -195,6 +196,7 @@ class SongDownloadManager(
                         )
                     }
                     showAggregateNotification(force = true)
+                    showCompletionNotificationIfComplete()
                     Timber.tag(TAG).w(e, "download failed songId=%s", song.id)
                 }
             } finally {
@@ -209,25 +211,26 @@ class SongDownloadManager(
     }
 
     private fun enqueue(song: SongItem) {
-        synchronized(queueLock) {
-            val requests =
-                readQueue()
-                    .takeUnless { queue ->
-                        queue.isNotEmpty() &&
-                            queue.all {
-                                it.state == DownloadQueueState.COMPLETED || it.state == DownloadQueueState.FAILED
-                            }
-                    }.orEmpty()
-                    .toMutableList()
-            val existingIndex = requests.indexOfFirst { it.song.id == song.id }
-            val request = DownloadRequest(song = song, enqueuedAt = System.currentTimeMillis())
-            if (existingIndex >= 0) {
-                if (requests[existingIndex].state != DownloadQueueState.RUNNING) requests[existingIndex] = request
-            } else {
-                requests += request
+        val startsNewBatch =
+            synchronized(queueLock) {
+                val queue = readQueue()
+                val starts = queue.map { it.state }.isTerminalBatch()
+                val requests =
+                    queue
+                        .takeUnless { starts }
+                        .orEmpty()
+                        .toMutableList()
+                val existingIndex = requests.indexOfFirst { it.song.id == song.id }
+                val request = DownloadRequest(song = song, enqueuedAt = System.currentTimeMillis())
+                if (existingIndex >= 0) {
+                    if (requests[existingIndex].state != DownloadQueueState.RUNNING) requests[existingIndex] = request
+                } else {
+                    requests += request
+                }
+                writeQueue(requests)
+                starts
             }
-            writeQueue(requests)
-        }
+        if (startsNewBatch) NotificationManagerCompat.from(context).cancel(COMPLETION_NOTIFICATION_ID)
     }
 
     private fun persistProgress(task: DownloadTask) {
@@ -312,6 +315,7 @@ class SongDownloadManager(
         val processedProgress = (completedCount + failedCount) * 100 + currentPercent
         val maxProgress = (requests.size * 100).coerceAtLeast(100)
         val indeterminate = running != null && activeTask?.totalBytes == null
+        val downloadingTitle = running?.song?.title?.takeIf { it.isNotBlank() }
         val action = if (paused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL
         val actionText = if (paused) R.string.download_resume_all else R.string.download_pause_all
         val actionIcon = if (paused) R.drawable.ic_notification_play else R.drawable.ic_notification_pause
@@ -320,9 +324,10 @@ class SongDownloadManager(
             .Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.small_icon)
             .setContentTitle(
-                context.getString(
-                    if (paused) R.string.download_notification_paused else R.string.download_notification_title,
-                ),
+                downloadingTitle
+                    ?: context.getString(
+                        if (paused) R.string.download_notification_paused else R.string.download_notification_title,
+                    ),
             ).setContentText(
                 context.resources.getQuantityString(
                     R.plurals.download_notification_progress,
@@ -331,13 +336,23 @@ class SongDownloadManager(
                     requests.size,
                     failedCount,
                 ),
-            ).setContentIntent(openAppPendingIntent())
+            ).setSubText(downloadingTitle?.let { context.getString(R.string.download_notification_title) })
+            .setContentIntent(openAppPendingIntent())
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setProgress(maxProgress, processedProgress, indeterminate)
-            .addAction(actionIcon, context.getString(actionText), actionPendingIntent(action))
+            .setProgress(
+                if (running !=
+                    null
+                ) {
+                    100
+                } else {
+                    maxProgress
+                },
+                if (running != null) currentPercent else processedProgress,
+                indeterminate,
+            ).addAction(actionIcon, context.getString(actionText), actionPendingIntent(action))
             .addAction(
                 R.drawable.ic_notification_close,
                 context.getString(R.string.download_cancel_all),
@@ -350,6 +365,27 @@ class SongDownloadManager(
         if (!force && now - lastNotificationAt < NOTIFICATION_THROTTLE_MS) return
         lastNotificationAt = now
         if (queuedRequests().isNotEmpty()) notify(NOTIFICATION_ID, aggregateNotification())
+    }
+
+    private fun showCompletionNotificationIfComplete() {
+        val requests = queuedRequests()
+        if (!requests.map { it.state }.isTerminalBatch()) return
+        val completedCount = requests.count { it.state == DownloadQueueState.COMPLETED }
+        val failedCount = requests.size - completedCount
+        notify(
+            COMPLETION_NOTIFICATION_ID,
+            NotificationCompat
+                .Builder(context, COMPLETION_CHANNEL_ID)
+                .setSmallIcon(R.drawable.small_icon)
+                .setContentTitle(
+                    context.getString(
+                        if (failedCount == 0) R.string.downloads_completed else R.string.downloads_finished,
+                    ),
+                ).setContentText(context.getString(R.string.download_completion_summary, completedCount, failedCount))
+                .setContentIntent(openAppPendingIntent())
+                .setAutoCancel(true)
+                .build(),
+        )
     }
 
     private fun notify(
@@ -391,10 +427,12 @@ class SongDownloadManager(
 
     companion object {
         const val CHANNEL_ID = "downloads"
+        const val COMPLETION_CHANNEL_ID = "downloads_completed"
         const val ACTION_PAUSE_ALL = "com.metrolist.android.action.DOWNLOAD_PAUSE_ALL"
         const val ACTION_RESUME_ALL = "com.metrolist.android.action.DOWNLOAD_RESUME_ALL"
         const val ACTION_CANCEL_ALL = "com.metrolist.android.action.DOWNLOAD_CANCEL_ALL"
         const val NOTIFICATION_ID = 19_999
+        private const val COMPLETION_NOTIFICATION_ID = 20_000
         private const val TAG = "SongDownloadManager"
         private const val NOTIFICATION_THROTTLE_MS = 750L
         private const val PROGRESS_PERSIST_THROTTLE_MS = 1_000L
@@ -425,3 +463,8 @@ internal enum class DownloadQueueState {
 
 internal val DownloadQueueState.isRunnable: Boolean
     get() = this == DownloadQueueState.QUEUED || this == DownloadQueueState.RUNNING
+
+internal val DownloadQueueState.isTerminal: Boolean
+    get() = this == DownloadQueueState.FAILED || this == DownloadQueueState.COMPLETED
+
+internal fun Iterable<DownloadQueueState>.isTerminalBatch(): Boolean = any() && all { it.isTerminal }
