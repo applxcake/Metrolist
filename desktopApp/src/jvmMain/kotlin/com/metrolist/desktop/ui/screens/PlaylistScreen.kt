@@ -41,6 +41,7 @@ import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.duration
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
@@ -180,7 +181,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         TextButton(onClick = {
                             selectionMode = false
                             selectedKeys = emptySet()
-                        }) { Text("Done") }
+                        }) { Text(stringResource(Res.string.done)) }
                         // ... more selection buttons
                     }
                 }

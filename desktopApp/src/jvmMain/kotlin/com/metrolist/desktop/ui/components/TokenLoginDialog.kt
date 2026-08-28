@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.Strings
@@ -32,6 +34,7 @@ import com.metrolist.shared.ui.sanitizeCookie
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.sanitizeVisitorData
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun TokenLoginDialog(
@@ -163,7 +166,7 @@ fun TokenLoginDialog(
                 onClick = { if (!isSaving) onDismiss() },
                 enabled = !isSaving,
             ) {
-                Text("Cancel")
+                Text(stringResource(Res.string.cancel))
             }
         },
     )

@@ -36,6 +36,28 @@ import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.channel_switch_unavailable
+import com.metrolist.shared.generated.resources.clearing_signin_session
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.complete_sign_in
+import com.metrolist.shared.generated.resources.launching_external_login
+import com.metrolist.shared.generated.resources.login_helper_failed
+import com.metrolist.shared.generated.resources.login_helper_not_found
+import com.metrolist.shared.generated.resources.login_successful_syncing
+import com.metrolist.shared.generated.resources.login_window_closed_or_failed
+import com.metrolist.shared.generated.resources.login_window_closed_unfinished
+import com.metrolist.shared.generated.resources.ready_to_start_login
+import com.metrolist.shared.generated.resources.retry_cleanup
+import com.metrolist.shared.generated.resources.sign_in_youtube_music
+import com.metrolist.shared.generated.resources.signin_cleanup_failed
+import com.metrolist.shared.generated.resources.start_login_process
+import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.generated.resources.webview_cleanup_failed
+import com.metrolist.shared.generated.resources.windows_login_helper
+import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
+import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.Strings
 import com.metrolist.shared.ui.components.AccountPickerList
@@ -57,6 +79,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.compose.resources.stringResource
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,6 +93,24 @@ private enum class LoginStage {
     Completing,
 }
 
+private sealed interface WindowsLoginStatus {
+    data object Ready : WindowsLoginStatus
+
+    data object Launching : WindowsLoginStatus
+
+    data object HelperNotFound : WindowsLoginStatus
+
+    data object Success : WindowsLoginStatus
+
+    data object ClosedUnfinished : WindowsLoginStatus
+
+    data object ClosedOrFailed : WindowsLoginStatus
+
+    data class Failed(
+        val error: String,
+    ) : WindowsLoginStatus
+}
+
 @Composable
 fun LoginDialog(
     onDismissRequest: () -> Unit,
@@ -80,6 +121,7 @@ fun LoginDialog(
     var cleanupRequested by remember { mutableStateOf(false) }
     var cleanupError by remember { mutableStateOf<String?>(null) }
     var cleanupAttempt by remember { mutableStateOf(0) }
+    val defaultCleanupError = stringResource(Res.string.webview_cleanup_failed)
     val requestDismiss: () -> Unit = {
         if (loginCompleted || isSwitchingChannel) {
             onDismissRequest()
@@ -92,7 +134,14 @@ fun LoginDialog(
 
     DialogWindow(
         onCloseRequest = requestDismiss,
-        title = if (isSwitchingChannel) "Switch YouTube channel" else "Sign In - YouTube Music",
+        title =
+            if (isSwitchingChannel) {
+                stringResource(
+                    Res.string.switch_youtube_channel,
+                )
+            } else {
+                stringResource(Res.string.sign_in_youtube_music)
+            },
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
@@ -104,7 +153,7 @@ fun LoginDialog(
                     val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
                     result.onSuccess { onDismissRequest() }
                     result.onFailure {
-                        cleanupError = it.message ?: "The WebView login profile could not be removed."
+                        cleanupError = it.message ?: defaultCleanupError
                     }
                 }
                 Column(
@@ -113,7 +162,15 @@ fun LoginDialog(
                         androidx.compose.foundation.layout.Arrangement
                             .spacedBy(12.dp),
                 ) {
-                    Text(if (cleanupError == null) "Clearing the unfinished sign-in session..." else "Sign-in session cleanup failed.")
+                    Text(
+                        if (cleanupError ==
+                            null
+                        ) {
+                            stringResource(Res.string.clearing_signin_session)
+                        } else {
+                            stringResource(Res.string.signin_cleanup_failed)
+                        },
+                    )
                     cleanupError?.let { Text(it) }
                     if (cleanupError != null) {
                         Button(
@@ -122,7 +179,7 @@ fun LoginDialog(
                                 cleanupAttempt++
                             },
                         ) {
-                            Text("Retry cleanup")
+                            Text(stringResource(Res.string.retry_cleanup))
                         }
                     }
                 }
@@ -136,7 +193,14 @@ fun LoginDialog(
                 )
             } else if (!webKitAvailable) {
                 WebViewUnavailableContent(
-                    title = if (isSwitchingChannel) "Channel switch unavailable" else "YouTube sign-in unavailable",
+                    title =
+                        if (isSwitchingChannel) {
+                            stringResource(
+                                Res.string.channel_switch_unavailable,
+                            )
+                        } else {
+                            stringResource(Res.string.youtube_signin_unavailable)
+                        },
                     onDismissRequest = onDismissRequest,
                 )
             } else {
@@ -159,14 +223,14 @@ private fun WindowsHelperContent(
     onDismissRequest: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("Ready to start login.") }
+    var status by remember { mutableStateOf<WindowsLoginStatus>(WindowsLoginStatus.Ready) }
     var isRunning by remember { mutableStateOf(false) }
 
     val launchHelper = {
         coroutineScope.launch {
             try {
                 isRunning = true
-                status = "Launching external login window..."
+                status = WindowsLoginStatus.Launching
 
                 // Resolve helper path
                 val helperExeName = "metro-wv2-helper.exe"
@@ -184,7 +248,7 @@ private fun WindowsHelperContent(
                     }
 
                 if (!helperExe.exists()) {
-                    status = "Error: Helper not found. Searched in resources and fallback paths."
+                    status = WindowsLoginStatus.HelperNotFound
                     isRunning = false
                     return@launch
                 }
@@ -208,16 +272,16 @@ private fun WindowsHelperContent(
                             authUser = json["authUser"]?.jsonPrimitive?.content.orEmpty(),
                         )
                     if (authData.cookie.isNotBlank()) {
-                        status = "Login successful! Syncing..."
+                        status = WindowsLoginStatus.Success
                         onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
                     } else {
-                        status = "Login window closed without finishing."
+                        status = WindowsLoginStatus.ClosedUnfinished
                     }
                 } else {
-                    status = "Login window closed or failed."
+                    status = WindowsLoginStatus.ClosedOrFailed
                 }
             } catch (e: Exception) {
-                status = "Helper failed: ${e.message}"
+                status = WindowsLoginStatus.Failed(e.message ?: e::class.simpleName.orEmpty())
             } finally {
                 isRunning = false
             }
@@ -229,19 +293,30 @@ private fun WindowsHelperContent(
         launchHelper()
     }
 
+    val statusText =
+        when (val currentStatus = status) {
+            is WindowsLoginStatus.Ready -> stringResource(Res.string.ready_to_start_login)
+            is WindowsLoginStatus.Launching -> stringResource(Res.string.launching_external_login)
+            is WindowsLoginStatus.HelperNotFound -> stringResource(Res.string.login_helper_not_found)
+            is WindowsLoginStatus.Success -> stringResource(Res.string.login_successful_syncing)
+            is WindowsLoginStatus.ClosedUnfinished -> stringResource(Res.string.login_window_closed_unfinished)
+            is WindowsLoginStatus.ClosedOrFailed -> stringResource(Res.string.login_window_closed_or_failed)
+            is WindowsLoginStatus.Failed -> stringResource(Res.string.login_helper_failed, currentStatus.error)
+        }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Windows Login Helper", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(Res.string.windows_login_helper), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(16.dp))
-        Text(status, style = MaterialTheme.typography.bodyLarge)
+        Text(statusText, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(32.dp))
 
         if (!isRunning) {
             Button(onClick = { launchHelper() }) {
-                Text("Start Login Process")
+                Text(stringResource(Res.string.start_login_process))
             }
         } else {
             androidx.compose.material3.CircularProgressIndicator()
@@ -249,7 +324,7 @@ private fun WindowsHelperContent(
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = onDismissRequest) {
-            Text("Cancel")
+            Text(stringResource(Res.string.cancel))
         }
     }
 }
@@ -266,9 +341,9 @@ private fun WebViewContent(
         }
     webViewDataDirectory.exceptionOrNull()?.let { error ->
         Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("YouTube login cannot start because its WebView data directory is not writable.")
+            Text(stringResource(Res.string.youtube_login_webview_unwritable))
             Text(error.message ?: error::class.simpleName.orEmpty())
-            Button(onClick = onDismissRequest) { Text("Close") }
+            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
         }
         return
     }
@@ -493,7 +568,7 @@ private fun WebViewContent(
                 onClick = { completionAttempt++ },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) {
-                Text("Complete sign-in")
+                Text(stringResource(Res.string.complete_sign_in))
             }
         }
     }

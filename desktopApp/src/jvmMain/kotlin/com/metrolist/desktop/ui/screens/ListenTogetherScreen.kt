@@ -95,6 +95,46 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.album_optional
+import com.metrolist.shared.generated.resources.approve
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.auto_join_disabled_for_device
+import com.metrolist.shared.generated.resources.auto_join_enabled_for_device
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.copy_code
+import com.metrolist.shared.generated.resources.create_room
+import com.metrolist.shared.generated.resources.join_paired_room
+import com.metrolist.shared.generated.resources.join_room
+import com.metrolist.shared.generated.resources.kick
+import com.metrolist.shared.generated.resources.kick_user_confirm
+import com.metrolist.shared.generated.resources.kick_user_desc
+import com.metrolist.shared.generated.resources.leave
+import com.metrolist.shared.generated.resources.leave_room
+import com.metrolist.shared.generated.resources.leave_room_confirm
+import com.metrolist.shared.generated.resources.now_playing
+import com.metrolist.shared.generated.resources.pair_this_room
+import com.metrolist.shared.generated.resources.paired_devices
+import com.metrolist.shared.generated.resources.paired_room_save_hint
+import com.metrolist.shared.generated.resources.paired_room_saved_autojoin_off
+import com.metrolist.shared.generated.resources.paired_room_saved_autojoin_on
+import com.metrolist.shared.generated.resources.reconnect
+import com.metrolist.shared.generated.resources.reject
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.room_code
+import com.metrolist.shared.generated.resources.room_code_hint
+import com.metrolist.shared.generated.resources.saved_as_paired_room
+import com.metrolist.shared.generated.resources.saved_room_with_code
+import com.metrolist.shared.generated.resources.suggest
+import com.metrolist.shared.generated.resources.suggest_track
+import com.metrolist.shared.generated.resources.suggested_by_user
+import com.metrolist.shared.generated.resources.track_title
+import com.metrolist.shared.generated.resources.tray_paused
+import com.metrolist.shared.generated.resources.tray_playing
+import com.metrolist.shared.generated.resources.username
+import com.metrolist.shared.generated.resources.wants_to_join
 import com.metrolist.shared.listentogether.ListenTogetherConnectionState
 import com.metrolist.shared.listentogether.ListenTogetherJoinRequest
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -108,6 +148,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.utils.formatDuration
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ListenTogetherScreen(manager: ListenTogetherManager) {
@@ -235,8 +276,14 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
     if (showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
-            title = { Text("Leave Room", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to leave this Listen Together session?", style = MaterialTheme.typography.bodyMedium) },
+            title = {
+                Text(
+                    stringResource(Res.string.leave_room),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = { Text(stringResource(Res.string.leave_room_confirm), style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -245,10 +292,10 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                     },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Leave") }
+                ) { Text(stringResource(Res.string.leave)) }
             },
             dismissButton = {
-                TextButton(onClick = { showLeaveDialog = false }, shape = CircleShape) { Text("Cancel") }
+                TextButton(onClick = { showLeaveDialog = false }, shape = CircleShape) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -455,7 +502,7 @@ private fun ListenTogetherForm(
                         onUsernameChange(it)
                         manager.setUsername(it)
                     },
-                    label = { Text("Username") },
+                    label = { Text(stringResource(Res.string.username)) },
                     leadingIcon = {
                         Icon(
                             MetrolistIcons.Outlined.Person,
@@ -481,7 +528,7 @@ private fun ListenTogetherForm(
                         val filtered = it.filter { c -> c.isLetterOrDigit() }.take(8)
                         onRoomCodeChange(filtered.uppercase())
                     },
-                    label = { Text("Room Code") },
+                    label = { Text(stringResource(Res.string.room_code)) },
                     leadingIcon = {
                         Icon(
                             MetrolistIcons.Default.Link,
@@ -497,7 +544,7 @@ private fun ListenTogetherForm(
                         if (roomCode.isEmpty() || roomCodeValid) {
                             null
                         } else {
-                            { Text("Room codes contain 8 characters") }
+                            { Text(stringResource(Res.string.room_code_hint)) }
                         },
                     shape = MaterialTheme.shapes.medium,
                     colors =
@@ -531,18 +578,22 @@ private fun ListenTogetherForm(
                             verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
                         ) {
                             Text(
-                                "Paired devices",
+                                stringResource(Res.string.paired_devices),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                "Saved room: $pairedRoomCode",
+                                stringResource(Res.string.saved_room_with_code, pairedRoomCode),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                if (autoJoinPairedRoom) "Auto-join is enabled for this device." else "Auto-join is disabled for this device.",
+                                if (autoJoinPairedRoom) {
+                                    stringResource(Res.string.auto_join_enabled_for_device)
+                                } else {
+                                    stringResource(Res.string.auto_join_disabled_for_device)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -560,12 +611,12 @@ private fun ListenTogetherForm(
                                                     connectionState != ListenTogetherConnectionState.CONNECTING,
                                             modifier = Modifier.fillMaxWidth(),
                                             shapes = ButtonDefaults.shapes(),
-                                        ) { Text("Join paired room") }
+                                        ) { Text(stringResource(Res.string.join_paired_room)) }
                                         OutlinedButton(
                                             onClick = { AppState.copyToClipboard(pairedRoomCode) },
                                             modifier = Modifier.fillMaxWidth(),
                                             shapes = ButtonDefaults.shapes(),
-                                        ) { Text("Copy") }
+                                        ) { Text(stringResource(Res.string.copy)) }
                                     }
                                 } else {
                                     Row(horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
@@ -585,7 +636,7 @@ private fun ListenTogetherForm(
                                                 modifier = Modifier.size(16.dp),
                                             )
                                             Spacer(Modifier.width(MdSpacing.xs))
-                                            Text("Join paired room")
+                                            Text(stringResource(Res.string.join_paired_room))
                                         }
                                         OutlinedButton(
                                             onClick = { AppState.copyToClipboard(pairedRoomCode) },
@@ -597,7 +648,7 @@ private fun ListenTogetherForm(
                                                 modifier = Modifier.size(16.dp),
                                             )
                                             Spacer(Modifier.width(MdSpacing.xs))
-                                            Text("Copy")
+                                            Text(stringResource(Res.string.copy))
                                         }
                                     }
                                 }
@@ -615,13 +666,13 @@ private fun ListenTogetherForm(
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 enabled = usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                 shapes = ButtonDefaults.shapes(),
-                            ) { Text("Create Room") }
+                            ) { Text(stringResource(Res.string.create_room)) }
                             Button(
                                 onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 enabled = roomCodeValid && usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                 shapes = ButtonDefaults.shapes(),
-                            ) { Text("Join Room") }
+                            ) { Text(stringResource(Res.string.join_room)) }
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(MdSpacing.sm)) {
@@ -633,7 +684,7 @@ private fun ListenTogetherForm(
                             ) {
                                 Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(MdSpacing.xs))
-                                Text("Create Room")
+                                Text(stringResource(Res.string.create_room))
                             }
 
                             Button(
@@ -646,7 +697,7 @@ private fun ListenTogetherForm(
                             ) {
                                 Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(MdSpacing.xs))
-                                Text("Join Room")
+                                Text(stringResource(Res.string.join_room))
                             }
                         }
                     }
@@ -715,7 +766,7 @@ private fun ListenTogetherConnectionStatus(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    TextButton(onClick = onRetry, shape = CircleShape) { Text("Retry") }
+                    TextButton(onClick = onRetry, shape = CircleShape) { Text(stringResource(Res.string.retry)) }
                 }
             }
 
@@ -764,16 +815,20 @@ private fun RoomSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        "Paired devices",
+                        stringResource(Res.string.paired_devices),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         if (pairedRoomCode == roomCode) {
-                            if (autoJoinPairedRoom) "This room is saved for paired-device auto-join." else "This room is saved, but auto-join is currently off."
+                            if (autoJoinPairedRoom) {
+                                stringResource(Res.string.paired_room_saved_autojoin_on)
+                            } else {
+                                stringResource(Res.string.paired_room_saved_autojoin_off)
+                            }
                         } else {
-                            "Save this room if you want your other devices to reconnect to the same shared playback session."
+                            stringResource(Res.string.paired_room_save_hint)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -787,7 +842,17 @@ private fun RoomSection(
                                 manager.setPairedRoomCode(roomCode)
                                 manager.setAutoJoinPairedRoom(true)
                             },
-                            label = { Text(if (pairedRoomCode == roomCode) "Saved as paired room" else "Pair this room") },
+                            label = {
+                                Text(
+                                    if (pairedRoomCode ==
+                                        roomCode
+                                    ) {
+                                        stringResource(Res.string.saved_as_paired_room)
+                                    } else {
+                                        stringResource(Res.string.pair_this_room)
+                                    },
+                                )
+                            },
                             leadingIcon = {
                                 Icon(
                                     if (pairedRoomCode == roomCode) MetrolistIcons.Default.Check else MetrolistIcons.Default.Link,
@@ -807,7 +872,7 @@ private fun RoomSection(
                         ) {
                             Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Copy code")
+                            Text(stringResource(Res.string.copy_code))
                         }
                     }
                 }
@@ -885,7 +950,7 @@ private fun RoomSection(
                             ) {
                                 Icon(MetrolistIcons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Suggest a Track")
+                                Text(stringResource(Res.string.suggest_track))
                             }
                         }
                     }
@@ -944,7 +1009,7 @@ private fun RoomHeaderCard(
                     IconButton(onClick = onLeaveRoom, modifier = Modifier.size(36.dp)) {
                         Icon(
                             MetrolistIcons.Default.Close,
-                            contentDescription = "Leave Room",
+                            contentDescription = stringResource(Res.string.leave_room),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(20.dp),
                         )
@@ -1032,7 +1097,7 @@ private fun RoomHeaderCard(
                     ) {
                         Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Copy Code")
+                        Text(stringResource(Res.string.copy_code))
                     }
 
                     if (
@@ -1043,7 +1108,7 @@ private fun RoomHeaderCard(
                             onClick = onReconnect,
                             shape = CircleShape,
                         ) {
-                            Text("Reconnect")
+                            Text(stringResource(Res.string.reconnect))
                         }
                     }
                 }
@@ -1080,7 +1145,7 @@ private fun CurrentTrackCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "NOW PLAYING",
+                        stringResource(Res.string.now_playing).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
@@ -1124,7 +1189,14 @@ private fun CurrentTrackCard(
                 ) {
                     Icon(
                         if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Rounded.Pause,
-                        contentDescription = if (isPlaying) "Playing" else "Paused",
+                        contentDescription =
+                            if (isPlaying) {
+                                stringResource(
+                                    Res.string.tray_playing,
+                                )
+                            } else {
+                                stringResource(Res.string.tray_paused)
+                            },
                         tint =
                             if (isPlaying) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -1433,7 +1505,7 @@ private fun UserCard(
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
-                        contentDescription = "Kick",
+                        contentDescription = stringResource(Res.string.kick),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1445,8 +1517,14 @@ private fun UserCard(
     if (showKickDialog) {
         AlertDialog(
             onDismissRequest = { showKickDialog = false },
-            title = { Text("Kick ${user.username}?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
-            text = { Text("This user will be removed from the room.", style = MaterialTheme.typography.bodyMedium) },
+            title = {
+                Text(
+                    stringResource(Res.string.kick_user_confirm, user.username),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = { Text(stringResource(Res.string.kick_user_desc), style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1458,10 +1536,10 @@ private fun UserCard(
                             containerColor = MaterialTheme.colorScheme.error,
                         ),
                     shape = CircleShape,
-                ) { Text("Kick") }
+                ) { Text(stringResource(Res.string.kick)) }
             },
             dismissButton = {
-                TextButton(onClick = { showKickDialog = false }, shape = CircleShape) { Text("Cancel") }
+                TextButton(onClick = { showKickDialog = false }, shape = CircleShape) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -1501,7 +1579,11 @@ private fun JoinRequestCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(request.username, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Wants to join", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(Res.string.wants_to_join),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1516,7 +1598,7 @@ private fun JoinRequestCard(
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
-                        contentDescription = "Reject",
+                        contentDescription = stringResource(Res.string.reject),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1526,7 +1608,11 @@ private fun JoinRequestCard(
                     modifier = Modifier.size(36.dp),
                     shape = CircleShape,
                 ) {
-                    Icon(MetrolistIcons.Default.Check, contentDescription = "Approve", modifier = Modifier.size(18.dp))
+                    Icon(
+                        MetrolistIcons.Default.Check,
+                        contentDescription = stringResource(Res.string.approve),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -1582,7 +1668,7 @@ private fun SuggestionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        " · by ${suggestion.fromUsername}",
+                        stringResource(Res.string.suggested_by_user, suggestion.fromUsername),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -1602,7 +1688,7 @@ private fun SuggestionCard(
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
-                        contentDescription = "Reject",
+                        contentDescription = stringResource(Res.string.reject),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1612,7 +1698,11 @@ private fun SuggestionCard(
                     modifier = Modifier.size(36.dp),
                     shape = CircleShape,
                 ) {
-                    Icon(MetrolistIcons.Default.PlayArrow, contentDescription = "Add to Queue", modifier = Modifier.size(18.dp))
+                    Icon(
+                        MetrolistIcons.Default.PlayArrow,
+                        contentDescription = stringResource(Res.string.add_to_queue),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -1630,13 +1720,19 @@ private fun SuggestTrackDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Suggest a Track", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                stringResource(Res.string.suggest_track),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Track Title") },
+                    label = { Text(stringResource(Res.string.track_title)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
@@ -1649,7 +1745,7 @@ private fun SuggestTrackDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("Artist") },
+                    label = { Text(stringResource(Res.string.artist)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
@@ -1662,7 +1758,7 @@ private fun SuggestTrackDialog(
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("Album (optional)") },
+                    label = { Text(stringResource(Res.string.album_optional)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
@@ -1689,10 +1785,10 @@ private fun SuggestTrackDialog(
                 },
                 enabled = title.isNotBlank() && artist.isNotBlank(),
                 shape = CircleShape,
-            ) { Text("Suggest") }
+            ) { Text(stringResource(Res.string.suggest)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shape = CircleShape) { Text("Cancel") }
+            TextButton(onClick = onDismiss, shape = CircleShape) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

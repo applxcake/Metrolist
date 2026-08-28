@@ -221,11 +221,12 @@ actual class MusicPlayer actual constructor() {
                 }
                 _isPlaying.value = playing
                 _currentPosition.value = position
-                _bufferedPosition.value = if (duration > 0L) {
-                    audioPlayer.getBufferedPositionMs().coerceIn(position, duration)
-                } else {
-                    0L
-                }
+                _bufferedPosition.value =
+                    if (duration > 0L) {
+                        audioPlayer.getBufferedPositionMs().coerceIn(position, duration)
+                    } else {
+                        0L
+                    }
                 _duration.value = duration
                 if (duration > 0L) {
                     queue.updateCurrentDuration((duration + 999L) / 1000L)?.let { updatedSong ->

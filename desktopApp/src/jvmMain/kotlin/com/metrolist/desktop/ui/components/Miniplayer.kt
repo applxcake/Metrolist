@@ -76,6 +76,15 @@ import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
+import com.metrolist.shared.generated.resources.close_miniplayer
+import com.metrolist.shared.generated.resources.enter_focus_mode
+import com.metrolist.shared.generated.resources.exit_focus_mode
+import com.metrolist.shared.generated.resources.miniplayer
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.no_track_playing
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -99,7 +108,7 @@ fun MiniplayerWindow() {
 
     Window(
         onCloseRequest = { PlayerState.showMiniplayer = false },
-        title = "Miniplayer",
+        title = stringResource(Res.string.miniplayer),
         resizable = false,
         visible = true,
         undecorated = true,
@@ -221,7 +230,7 @@ private fun StandardMiniplayer(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = PlayerState.currentTrack?.title ?: "Not Playing",
+                        text = PlayerState.currentTrack?.title ?: stringResource(Res.string.no_track_playing),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
@@ -294,7 +303,7 @@ private fun StandardMiniplayer(
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Fullscreen,
-                        "Enter focus mode",
+                        stringResource(Res.string.enter_focus_mode),
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
                     )
@@ -305,7 +314,7 @@ private fun StandardMiniplayer(
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Close,
-                        "Close miniplayer",
+                        stringResource(Res.string.close_miniplayer),
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
                     )
@@ -451,7 +460,7 @@ private fun FocusModeMiniplayer(
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.FullscreenExit,
-                                "Exit focus mode",
+                                stringResource(Res.string.exit_focus_mode),
                                 modifier = Modifier.size(18.dp),
                                 tint = Color.White,
                             )
@@ -460,7 +469,12 @@ private fun FocusModeMiniplayer(
                             onClick = { PlayerState.showMiniplayer = false },
                             modifier = Modifier.size(40.dp),
                         ) {
-                            Icon(MetrolistIcons.Outlined.Close, "Close miniplayer", modifier = Modifier.size(18.dp), tint = Color.White)
+                            Icon(
+                                MetrolistIcons.Outlined.Close,
+                                stringResource(Res.string.close_miniplayer),
+                                modifier = Modifier.size(18.dp),
+                                tint = Color.White,
+                            )
                         }
                     }
 
@@ -470,7 +484,7 @@ private fun FocusModeMiniplayer(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = PlayerState.currentTrack?.title ?: "Not Playing",
+                            text = PlayerState.currentTrack?.title ?: stringResource(Res.string.no_track_playing),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -520,7 +534,7 @@ private fun FocusModeMiniplayer(
                             ) {
                                 Icon(
                                     MetrolistIcons.Rounded.SkipPrevious,
-                                    "Previous",
+                                    stringResource(Res.string.previous),
                                     modifier = Modifier.size(28.dp),
                                     tint = colorScheme.onSecondaryContainer,
                                 )
@@ -535,7 +549,7 @@ private fun FocusModeMiniplayer(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        if (PlayerState.isPlaying) "Pause" else "Play",
+                                        if (PlayerState.isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
                                         modifier = Modifier.size(32.dp),
                                         tint = Color.White,
                                     )
@@ -553,7 +567,7 @@ private fun FocusModeMiniplayer(
                             ) {
                                 Icon(
                                     MetrolistIcons.Rounded.SkipNext,
-                                    "Next",
+                                    stringResource(Res.string.next),
                                     modifier = Modifier.size(28.dp),
                                     tint = colorScheme.onSecondaryContainer,
                                 )
@@ -663,9 +677,10 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight),
-        ) { Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous), modifier = Modifier.size(20.dp)) }
 
-        Spacer(Modifier.width(8.dp))
+        val playDesc = stringResource(Res.string.play)
+        val pauseDesc = stringResource(Res.string.pause)
 
         MetrolistPlayPauseButton(
             isPlaying = PlayerState.isPlaying,
@@ -677,7 +692,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                 Modifier
                     .fillMaxHeight()
                     .weight(playPauseWeight)
-                    .semantics { contentDescription = if (PlayerState.isPlaying) "Pause" else "Play" },
+                    .semantics { contentDescription = if (PlayerState.isPlaying) pauseDesc else playDesc },
         )
 
         Spacer(Modifier.width(8.dp))
@@ -695,6 +710,6 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight),
-        ) { Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), modifier = Modifier.size(20.dp)) }
     }
 }

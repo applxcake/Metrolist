@@ -40,10 +40,10 @@ import com.metrolist.shared.generated.resources.account_update_available
 import com.metrolist.shared.generated.resources.account_webview_remove_failed
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 
 @Composable
 fun AccountMenu(

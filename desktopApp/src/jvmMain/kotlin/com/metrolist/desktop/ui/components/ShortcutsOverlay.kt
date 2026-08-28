@@ -68,8 +68,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.keyboard_shortcuts
+import com.metrolist.shared.generated.resources.keyboard_shortcuts_sheet
+import com.metrolist.shared.generated.resources.no_shortcuts_matching
+import com.metrolist.shared.generated.resources.or
+import com.metrolist.shared.generated.resources.press_x_or_esc_to_dismiss
+import com.metrolist.shared.generated.resources.search_shortcuts
+import com.metrolist.shared.generated.resources.shortcut_cycle_repeat
+import com.metrolist.shared.generated.resources.shortcut_developer_log
+import com.metrolist.shared.generated.resources.shortcut_dismiss_dialogs
+import com.metrolist.shared.generated.resources.shortcut_jump_percent
+import com.metrolist.shared.generated.resources.shortcut_mute_unmute
+import com.metrolist.shared.generated.resources.shortcut_next_track
+import com.metrolist.shared.generated.resources.shortcut_open_search
+import com.metrolist.shared.generated.resources.shortcut_open_settings
+import com.metrolist.shared.generated.resources.shortcut_play_pause
+import com.metrolist.shared.generated.resources.shortcut_previous_track
+import com.metrolist.shared.generated.resources.shortcut_reload_app
+import com.metrolist.shared.generated.resources.shortcut_seek_backward_forward
+import com.metrolist.shared.generated.resources.shortcut_toggle_captions
+import com.metrolist.shared.generated.resources.shortcut_toggle_fullscreen_video
+import com.metrolist.shared.generated.resources.shortcut_toggle_lyrics
+import com.metrolist.shared.generated.resources.shortcut_toggle_queue
+import com.metrolist.shared.generated.resources.shortcut_toggle_shortcuts
+import com.metrolist.shared.generated.resources.shortcut_toggle_shuffle
+import com.metrolist.shared.generated.resources.shortcut_toggle_video
+import com.metrolist.shared.generated.resources.shortcut_volume_step
+import com.metrolist.shared.generated.resources.shortcut_volume_up_down
+import com.metrolist.shared.generated.resources.shortcuts_music_video
+import com.metrolist.shared.generated.resources.shortcuts_navigation_interface
+import com.metrolist.shared.generated.resources.shortcuts_playback
+import com.metrolist.shared.generated.resources.shortcuts_volume
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
+import org.jetbrains.compose.resources.stringResource
 
 private data class ShortcutItem(
     val description: String,
@@ -91,56 +126,7 @@ fun ShortcutsOverlay(
     val altKey = if (OsUtil.isMac) "⌥" else "Alt"
     val shiftKey = if (OsUtil.isMac) "⇧" else "Shift"
 
-    val categories =
-        remember(modKey, altKey, shiftKey) {
-            listOf(
-                ShortcutCategory(
-                    title = "Playback",
-                    shortcuts =
-                        listOf(
-                            ShortcutItem("Play / Pause", listOf(listOf("Space"))),
-                            ShortcutItem("Seek backward / forward 5s", listOf(listOf("←"), listOf("→"))),
-                            ShortcutItem("Jump to 0% – 90%", listOf(listOf("0 – 9"))),
-                            ShortcutItem("Next track", listOf(listOf(modKey, "→"))),
-                            ShortcutItem("Previous track", listOf(listOf(modKey, "←"))),
-                            ShortcutItem("Toggle shuffle", listOf(listOf("S"))),
-                            ShortcutItem("Cycle repeat mode", listOf(listOf("R"))),
-                        ),
-                ),
-                ShortcutCategory(
-                    title = "Volume",
-                    shortcuts =
-                        listOf(
-                            ShortcutItem("Volume up / down 10%", listOf(listOf("↑"), listOf("↓"))),
-                            ShortcutItem("Volume step up / down", listOf(listOf("+"), listOf("-"))),
-                            ShortcutItem("Mute / Unmute", listOf(listOf("M"))),
-                        ),
-                ),
-                ShortcutCategory(
-                    title = "Music Video",
-                    shortcuts =
-                        listOf(
-                            ShortcutItem("Toggle video mode / viewer", listOf(listOf("V"))),
-                            ShortcutItem("Toggle fullscreen video", listOf(listOf("F"))),
-                            ShortcutItem("Toggle captions / subtitles", listOf(listOf("C"))),
-                        ),
-                ),
-                ShortcutCategory(
-                    title = "Navigation & Interface",
-                    shortcuts =
-                        listOf(
-                            ShortcutItem("Open search", listOf(listOf(modKey, "K"), listOf("/"), listOf(modKey, "F"))),
-                            ShortcutItem("Toggle lyrics panel / drawer", listOf(listOf("L"))),
-                            ShortcutItem("Toggle queue panel / drawer", listOf(listOf("Q"))),
-                            ShortcutItem("Open settings", listOf(listOf(modKey, ","))),
-                            ShortcutItem("Toggle shortcuts sheet", listOf(listOf(modKey, "`"))),
-                            ShortcutItem("Developer log viewer", listOf(listOf(modKey, shiftKey, "L"))),
-                            ShortcutItem("Dismiss / close dialogs or fullscreen", listOf(listOf("Esc"))),
-                            ShortcutItem("Reload application", listOf(listOf("F5"))),
-                        ),
-                ),
-            )
-        }
+    val categories = shortcutCategories(modKey, altKey, shiftKey)
 
     var searchQuery by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -176,6 +162,8 @@ fun ShortcutsOverlay(
         }
     }
 
+    val paneTitleText = stringResource(Res.string.keyboard_shortcuts_sheet)
+
     Box(
         modifier =
             Modifier
@@ -185,7 +173,7 @@ fun ShortcutsOverlay(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onDismiss,
-                ).semantics { paneTitle = "Keyboard Shortcuts Sheet" }
+                ).semantics { paneTitle = paneTitleText }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         onDismiss()
@@ -225,14 +213,14 @@ fun ShortcutsOverlay(
                 ) {
                     Column {
                         Text(
-                            text = "Keyboard Shortcuts",
+                            text = stringResource(Res.string.keyboard_shortcuts),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Press $modKey ` or Esc to dismiss",
+                            text = stringResource(Res.string.press_x_or_esc_to_dismiss, modKey),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -240,7 +228,7 @@ fun ShortcutsOverlay(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(Res.string.close),
                             tint = colorScheme.onSurfaceVariant,
                         )
                     }
@@ -280,7 +268,7 @@ fun ShortcutsOverlay(
                             decorationBox = { innerTextField ->
                                 if (searchQuery.isEmpty()) {
                                     Text(
-                                        text = "Search shortcuts...",
+                                        text = stringResource(Res.string.search_shortcuts),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     )
@@ -291,7 +279,7 @@ fun ShortcutsOverlay(
                         if (searchQuery.isNotEmpty()) {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Close,
-                                contentDescription = "Clear",
+                                contentDescription = stringResource(Res.string.clear),
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp).clickable { searchQuery = "" },
                             )
@@ -318,7 +306,7 @@ fun ShortcutsOverlay(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "No shortcuts matching \"$searchQuery\"",
+                                text = stringResource(Res.string.no_shortcuts_matching, searchQuery),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -363,7 +351,7 @@ fun ShortcutsOverlay(
                                                     shortcut.keyCombos.forEachIndexed { cIdx, combo ->
                                                         if (cIdx > 0) {
                                                             Text(
-                                                                text = "or",
+                                                                text = stringResource(Res.string.or),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = colorScheme.onSurfaceVariant,
                                                                 modifier =
@@ -427,3 +415,60 @@ private fun KeyBadge(
         )
     }
 }
+
+@Composable
+private fun shortcutCategories(
+    modKey: String,
+    altKey: String,
+    shiftKey: String,
+): List<ShortcutCategory> =
+    listOf(
+        ShortcutCategory(
+            title = stringResource(Res.string.shortcuts_playback),
+            shortcuts =
+                listOf(
+                    ShortcutItem(stringResource(Res.string.shortcut_play_pause), listOf(listOf("Space"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_seek_backward_forward), listOf(listOf("←"), listOf("→"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_jump_percent), listOf(listOf("0 – 9"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_next_track), listOf(listOf(modKey, "→"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_previous_track), listOf(listOf(modKey, "←"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_shuffle), listOf(listOf("S"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_cycle_repeat), listOf(listOf("R"))),
+                ),
+        ),
+        ShortcutCategory(
+            title = stringResource(Res.string.shortcuts_volume),
+            shortcuts =
+                listOf(
+                    ShortcutItem(stringResource(Res.string.shortcut_volume_up_down), listOf(listOf("↑"), listOf("↓"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_volume_step), listOf(listOf("+"), listOf("-"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_mute_unmute), listOf(listOf("M"))),
+                ),
+        ),
+        ShortcutCategory(
+            title = stringResource(Res.string.shortcuts_music_video),
+            shortcuts =
+                listOf(
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_video), listOf(listOf("V"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_fullscreen_video), listOf(listOf("F"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_captions), listOf(listOf("C"))),
+                ),
+        ),
+        ShortcutCategory(
+            title = stringResource(Res.string.shortcuts_navigation_interface),
+            shortcuts =
+                listOf(
+                    ShortcutItem(
+                        stringResource(Res.string.shortcut_open_search),
+                        listOf(listOf(modKey, "K"), listOf("/"), listOf(modKey, "F")),
+                    ),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_lyrics), listOf(listOf("L"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_queue), listOf(listOf("Q"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_open_settings), listOf(listOf(modKey, ","))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_shortcuts), listOf(listOf(modKey, "`"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_developer_log), listOf(listOf(modKey, shiftKey, "L"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_dismiss_dialogs), listOf(listOf("Esc"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_reload_app), listOf(listOf("F5"))),
+                ),
+        ),
+    )

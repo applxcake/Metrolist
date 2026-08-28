@@ -47,9 +47,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.link_copied_to_clipboard
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 data class PlayerControlAction(
@@ -282,6 +288,10 @@ fun PlayerLikeShareButtons(
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
 
+    val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
+    val shareDesc = stringResource(Res.string.share)
+    val likeDesc = stringResource(Res.string.action_like)
+
     val handleShareClick = {
         onShareClick()
         isCopied = true
@@ -316,7 +326,7 @@ fun PlayerLikeShareButtons(
                         Modifier
                             .size(width = buttonWidth, height = groupHeight)
                             .clearAndSetSemantics {
-                                contentDescription = if (isCopied) "Link copied to clipboard" else "Share"
+                                contentDescription = if (isCopied) linkCopiedDesc else shareDesc
                                 role = Role.Button
                                 onClick {
                                     handleShareClick()
@@ -339,7 +349,7 @@ fun PlayerLikeShareButtons(
                             contentDescription = null,
                         )
                     },
-                    text = { Text(if (isCopied) "Copied!" else "Share") },
+                    text = { Text(if (isCopied) stringResource(Res.string.copied) else stringResource(Res.string.share)) },
                     onClick = {
                         handleShareClick()
                         menuState.dismiss()
@@ -362,7 +372,7 @@ fun PlayerLikeShareButtons(
                     modifier =
                         Modifier
                             .size(width = buttonWidth, height = groupHeight)
-                            .semantics { contentDescription = "Like" },
+                            .semantics { contentDescription = likeDesc },
                 ) {
                     Icon(
                         if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
@@ -379,7 +389,7 @@ fun PlayerLikeShareButtons(
                             contentDescription = null,
                         )
                     },
-                    text = { Text("Like") },
+                    text = { Text(stringResource(Res.string.action_like)) },
                     onClick = {
                         onLikeClick()
                         menuState.dismiss()

@@ -112,21 +112,23 @@ internal class HttpRangeInputStream(
         get() = position
 
     override val bufferedBytePosition: Long
-        get() = synchronized(this) {
-            var end = if (activeChunkStart >= 0L && position in activeChunkStart..(activeChunkStart + activeChunkBytes.size)) {
-                activeChunkStart + activeChunkBytes.size
-            } else {
-                position
-            }
-            synchronized(chunkCache) {
-                while (true) {
-                    val nextChunkBytes = chunkCache[end] ?: break
-                    if (nextChunkBytes.isEmpty()) break
-                    end += nextChunkBytes.size
+        get() =
+            synchronized(this) {
+                var end =
+                    if (activeChunkStart >= 0L && position in activeChunkStart..(activeChunkStart + activeChunkBytes.size)) {
+                        activeChunkStart + activeChunkBytes.size
+                    } else {
+                        position
+                    }
+                synchronized(chunkCache) {
+                    while (true) {
+                        val nextChunkBytes = chunkCache[end] ?: break
+                        if (nextChunkBytes.isEmpty()) break
+                        end += nextChunkBytes.size
+                    }
                 }
+                if (mediaSize > 0L) end.coerceAtMost(mediaSize) else end
             }
-            if (mediaSize > 0L) end.coerceAtMost(mediaSize) else end
-        }
 
     override val streamFailure: Throwable?
         get() = failure

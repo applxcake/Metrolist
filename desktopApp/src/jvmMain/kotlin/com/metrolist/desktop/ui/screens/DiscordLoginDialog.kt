@@ -25,6 +25,11 @@ import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.shared.discord.DiscordAuthResult
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.discord_login_webview_unwritable
+import com.metrolist.shared.generated.resources.discord_sign_in_unavailable
+import com.metrolist.shared.generated.resources.sign_in_discord
 import com.metrolist.shared.utils.OsUtil
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
@@ -32,6 +37,7 @@ import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DiscordLoginDialog(
@@ -49,21 +55,21 @@ fun DiscordLoginDialog(
 
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = "Sign In - Discord",
+        title = stringResource(Res.string.sign_in_discord),
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
         if (!webKitAvailable) {
             WebViewUnavailableContent(
-                title = "Discord sign-in unavailable",
+                title = stringResource(Res.string.discord_sign_in_unavailable),
                 onDismissRequest = onDismissRequest,
             )
             return@DialogWindow
         }
         if (webViewDataDirectory.isFailure) {
             Column(Modifier.fillMaxSize().padding(24.dp)) {
-                Text("Discord login cannot start because its WebView data directory is not writable.")
-                Button(onClick = onDismissRequest) { Text("Close") }
+                Text(stringResource(Res.string.discord_login_webview_unwritable))
+                Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
             }
             return@DialogWindow
         }

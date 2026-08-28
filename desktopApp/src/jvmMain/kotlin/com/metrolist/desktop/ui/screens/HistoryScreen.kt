@@ -47,12 +47,37 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.history.HistoryScreenState
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_undone
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.also_delete_from_youtube
 import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
+import com.metrolist.shared.generated.resources.days_ago
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_history_item_confirm
+import com.metrolist.shared.generated.resources.delete_history_items_confirm
 import com.metrolist.shared.generated.resources.delete_selected_count
+import com.metrolist.shared.generated.resources.deleting_history_item
+import com.metrolist.shared.generated.resources.deleting_history_wait
 import com.metrolist.shared.generated.resources.deselect_all
+import com.metrolist.shared.generated.resources.edit_metadata
+import com.metrolist.shared.generated.resources.group_last_week
+import com.metrolist.shared.generated.resources.group_this_week
+import com.metrolist.shared.generated.resources.group_today
+import com.metrolist.shared.generated.resources.group_yesterday
+import com.metrolist.shared.generated.resources.hours_ago
+import com.metrolist.shared.generated.resources.just_now
+import com.metrolist.shared.generated.resources.minutes_ago
+import com.metrolist.shared.generated.resources.no_play_history_yet
 import com.metrolist.shared.generated.resources.play_time
+import com.metrolist.shared.generated.resources.refresh_history
+import com.metrolist.shared.generated.resources.remote_deletion_unavailable
+import com.metrolist.shared.generated.resources.remove_from_history_confirm
+import com.metrolist.shared.generated.resources.required
+import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search_history
 import com.metrolist.shared.generated.resources.select
 import com.metrolist.shared.generated.resources.select_all
@@ -69,6 +94,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.LocalDate
@@ -111,10 +137,14 @@ fun HistoryScreen() {
             )
         }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
+    val todayText = stringResource(Res.string.group_today)
+    val yesterdayText = stringResource(Res.string.group_yesterday)
+    val thisWeekText = stringResource(Res.string.group_this_week)
+    val lastWeekText = stringResource(Res.string.group_last_week)
     val grouped =
-        remember(displayedEntries, state.sortMode, state.groupRefreshKey) {
+        remember(displayedEntries, state.sortMode, state.groupRefreshKey, todayText, yesterdayText, thisWeekText, lastWeekText) {
             if (state.sortMode == HistorySortMode.NEWEST || state.sortMode == HistorySortMode.OLDEST) {
-                groupHistoryByDate(displayedEntries)
+                groupHistoryByDate(displayedEntries, todayText, yesterdayText, thisWeekText, lastWeekText)
             } else {
                 linkedMapOf("" to displayedEntries)
             }
@@ -142,13 +172,13 @@ fun HistoryScreen() {
                     )
                     Spacer(Modifier.height(MdSpacing.sm))
                     Text(
-                        "No play history yet",
+                        stringResource(Res.string.no_play_history_yet),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(MdSpacing.xs))
                     FilledTonalIconButton(onClick = { state.refreshKey++ }) {
-                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
+                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = stringResource(Res.string.refresh_history))
                     }
                 }
             }
@@ -296,12 +326,12 @@ fun HistoryScreen() {
         if (state.isDeleting) {
             AlertDialog(
                 onDismissRequest = {},
-                title = { Text("Deleting history item") },
+                title = { Text(stringResource(Res.string.deleting_history_item)) },
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ContainedLoadingIndicator(modifier = Modifier.size(MdSpacing.lg))
                         Spacer(Modifier.width(MdSpacing.sm))
-                        Text("Please wait while the history entry is removed.")
+                        Text(stringResource(Res.string.deleting_history_wait))
                     }
                 },
                 confirmButton = {},
@@ -323,17 +353,17 @@ private fun EditHistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit metadata") },
+        title = { Text(stringResource(Res.string.edit_metadata)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
+                    label = { Text(stringResource(Res.string.title)) },
                     isError = showValidationErrors && title.isBlank(),
                     supportingText =
                         if (showValidationErrors && title.isBlank()) {
-                            { Text("Required") }
+                            { Text(stringResource(Res.string.required)) }
                         } else {
                             null
                         },
@@ -342,13 +372,13 @@ private fun EditHistoryDialog(
                 OutlinedTextField(
                     value = artists,
                     onValueChange = { artists = it },
-                    label = { Text("Artists") },
+                    label = { Text(stringResource(Res.string.artists)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("Album") },
+                    label = { Text(stringResource(Res.string.album)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -361,11 +391,11 @@ private fun EditHistoryDialog(
                     onSave(title.trim(), artists.trim(), album.trim().takeIf { it.isNotBlank() })
                 }
             }) {
-                Text("Save")
+                Text(stringResource(Res.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -381,15 +411,15 @@ private fun BulkDeleteHistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete $count history items?") },
+        title = { Text(pluralStringResource(Res.plurals.delete_history_items_confirm, count, count)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-                Text("This action cannot be undone.")
+                Text(stringResource(Res.string.action_cannot_undone))
                 if (canDeleteRemote) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
                         Spacer(Modifier.width(MdSpacing.xxs))
-                        Text("Also delete from YouTube")
+                        Text(stringResource(Res.string.also_delete_from_youtube))
                     }
                 }
             }
@@ -398,10 +428,10 @@ private fun BulkDeleteHistoryDialog(
             Button(
                 onClick = { onDelete(alsoRemote) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) { Text("Delete") }
+            ) { Text(stringResource(Res.string.delete)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -417,19 +447,19 @@ private fun DeleteHistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete history item?") },
+        title = { Text(stringResource(Res.string.delete_history_item_confirm)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-                Text("Remove \"${entry.title}\" from your listening history.")
+                Text(stringResource(Res.string.remove_from_history_confirm, entry.title))
                 if (canDeleteRemote) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
                         Spacer(Modifier.width(MdSpacing.xxs))
-                        Text("Also delete from YouTube")
+                        Text(stringResource(Res.string.also_delete_from_youtube))
                     }
                 } else {
                     Text(
-                        "Remote deletion is unavailable until this item has synced from YouTube while you are signed in.",
+                        stringResource(Res.string.remote_deletion_unavailable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -440,15 +470,21 @@ private fun DeleteHistoryDialog(
             Button(
                 onClick = { onDelete(alsoRemote) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) { Text("Delete") }
+            ) { Text(stringResource(Res.string.delete)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
 
-private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<HistoryEntry>> {
+private fun groupHistoryByDate(
+    entries: List<HistoryEntry>,
+    today: String,
+    yesterday: String,
+    thisWeek: String,
+    lastWeek: String,
+): Map<String, List<HistoryEntry>> {
     val now = LocalDate.now()
     val tz = ZoneId.systemDefault()
     val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -457,10 +493,10 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
         val date = Instant.ofEpochMilli(entry.playedAt).atZone(tz).toLocalDate()
         val bucket =
             when {
-                date == now -> "Today"
-                date == now.minusDays(1) -> "Yesterday"
-                date.isAfter(now.minusDays(7)) -> "This Week"
-                date.isAfter(now.minusDays(14)) -> "Last Week"
+                date == now -> today
+                date == now.minusDays(1) -> yesterday
+                date.isAfter(now.minusDays(7)) -> thisWeek
+                date.isAfter(now.minusDays(14)) -> lastWeek
                 else -> date.format(monthFmt)
             }
         @Suppress("UNCHECKED_CAST")
@@ -469,15 +505,16 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
     return result
 }
 
+@Composable
 private fun historyRelativeTime(
     ms: Long,
     nowMs: Long,
 ): String {
     val diff = nowMs - ms
     return when {
-        diff < 60_000L -> "just now"
-        diff < 3_600_000L -> "${diff / 60_000}m ago"
-        diff < 86_400_000L -> "${diff / 3_600_000}h ago"
-        else -> "${diff / 86_400_000}d ago"
+        diff < 60_000L -> stringResource(Res.string.just_now)
+        diff < 3_600_000L -> stringResource(Res.string.minutes_ago, diff / 60_000L)
+        diff < 86_400_000L -> stringResource(Res.string.hours_ago, diff / 3_600_000L)
+        else -> stringResource(Res.string.days_ago, diff / 86_400_000L)
     }
 }

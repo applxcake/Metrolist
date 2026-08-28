@@ -39,6 +39,13 @@ import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.close_search
+import com.metrolist.shared.generated.resources.remove_from_search_history
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_for_music
+import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -49,6 +56,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -189,12 +197,14 @@ fun FloatingSearchOverlay(
         label = "scrimAlpha",
     )
 
+    val searchPaneTitle = stringResource(Res.string.search)
+
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
                 .semantics {
-                    paneTitle = "Search"
+                    paneTitle = searchPaneTitle
                     isTraversalGroup = true
                 },
         contentAlignment = Alignment.Center,
@@ -208,7 +218,7 @@ fun FloatingSearchOverlay(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClickLabel = "Close search",
+                        onClickLabel = stringResource(Res.string.close_search),
                         onClick = animateDismiss,
                     ),
         )
@@ -303,6 +313,7 @@ fun FloatingSearchOverlay(
                         )
                         Spacer(Modifier.width(16.dp))
                         Box(Modifier.weight(1f)) {
+                            val searchMusicDesc = stringResource(Res.string.search_music)
                             BasicTextField(
                                 value = query,
                                 onValueChange = {
@@ -318,7 +329,7 @@ fun FloatingSearchOverlay(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .semantics { contentDescription = "Search music" }
+                                        .semantics { contentDescription = searchMusicDesc }
                                         .focusRequester(focusRequester),
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
@@ -328,7 +339,7 @@ fun FloatingSearchOverlay(
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (query.isEmpty()) {
                                             Text(
-                                                "Search for music...",
+                                                stringResource(Res.string.search_for_music),
                                                 style = MaterialTheme.typography.titleLarge,
                                                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             )
@@ -345,7 +356,7 @@ fun FloatingSearchOverlay(
                             }, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
-                                    "Clear",
+                                    stringResource(Res.string.clear),
                                     Modifier.size(18.dp),
                                     tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 )
@@ -421,7 +432,7 @@ fun FloatingSearchOverlay(
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,
-                                                "Remove $entry from search history",
+                                                stringResource(Res.string.remove_from_search_history, entry),
                                                 Modifier.size(14.dp),
                                                 tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             )

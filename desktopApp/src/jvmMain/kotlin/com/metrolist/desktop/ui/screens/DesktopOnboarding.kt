@@ -27,8 +27,31 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
-import com.metrolist.desktop.generated.resources.Res
 import com.metrolist.desktop.generated.resources.logo
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.finish
+import com.metrolist.shared.generated.resources.log_in
+import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.onboarding_backup_picker_error
+import com.metrolist.shared.generated.resources.onboarding_backup_picker_title
+import com.metrolist.shared.generated.resources.onboarding_backup_restart_failed
+import com.metrolist.shared.generated.resources.onboarding_backup_restore_failed
+import com.metrolist.shared.generated.resources.onboarding_begin_setup
+import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
+import com.metrolist.shared.generated.resources.onboarding_crash_reports_title
+import com.metrolist.shared.generated.resources.onboarding_finish_description
+import com.metrolist.shared.generated.resources.onboarding_finish_title
+import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
+import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
+import com.metrolist.shared.generated.resources.onboarding_sentry_private
+import com.metrolist.shared.generated.resources.onboarding_settings_hint
+import com.metrolist.shared.generated.resources.onboarding_tagline
+import com.metrolist.shared.generated.resources.onboarding_welcome_description
+import com.metrolist.shared.generated.resources.privacy_policy
+import com.metrolist.shared.generated.resources.restore_from_backup
+import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -43,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean) -> Unit) {
@@ -53,6 +77,11 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val page = pages[pageIndex]
+
+    val restorePickerTitle = stringResource(Res.string.onboarding_backup_picker_title)
+    val backupPickerErrorFmt = stringResource(Res.string.onboarding_backup_picker_error, "%1\$s")
+    val backupRestartFailedFmt = stringResource(Res.string.onboarding_backup_restart_failed, "%1\$s")
+    val backupRestoreFailedFmt = stringResource(Res.string.onboarding_backup_restore_failed, "%1\$s")
 
     fun nextPage() {
         error = null
@@ -70,10 +99,10 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 runCatching {
                     FileKit.openFilePicker(
                         type = FileKitType.File(listOf("zip")),
-                        dialogSettings = FileKitDialogSettings(title = "Restore Metrolist backup"),
+                        dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                     )
                 }.getOrElse {
-                    error = "Could not open the backup picker: ${it.message}"
+                    error = backupPickerErrorFmt.format(it.message ?: "")
                     return@launch
                 } ?: return@launch
 
@@ -83,11 +112,11 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     Settings.shared.desktopOnboardingComplete = true
                     Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
                     DesktopBackupRestoreManager.restart().exceptionOrNull()?.let {
-                        error = "The backup is ready, but Metrolist could not restart: ${it.message}"
+                        error = backupRestartFailedFmt.format(it.message ?: "")
                         isWorking = false
                     }
                 }.onFailure {
-                    error = "Restore failed: ${it.message}"
+                    error = backupRestoreFailedFmt.format(it.message ?: "")
                     isWorking = false
                 }
         }
@@ -98,24 +127,23 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             page = page,
             title =
                 when (page) {
-                    OnboardingPage.WELCOME -> "Music without the noise"
-                    OnboardingPage.CRASH_REPORTS -> "Help improve Metrolist"
-                    OnboardingPage.FINISH -> "You're all set"
+                    OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_tagline)
+                    OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
+                    OnboardingPage.FINISH -> stringResource(Res.string.onboarding_finish_title)
                     else -> kotlin.error("Unsupported desktop onboarding page")
                 },
             description =
                 when (page) {
                     OnboardingPage.WELCOME -> {
-                        "Set up privacy before your first listen."
+                        stringResource(Res.string.onboarding_welcome_description)
                     }
 
                     OnboardingPage.CRASH_REPORTS -> {
-                        "Share optional diagnostics through Sentry to help us find and fix problems faster. " +
-                            "You can change this anytime in Settings."
+                        stringResource(Res.string.onboarding_crash_reports_description)
                     }
 
                     OnboardingPage.FINISH -> {
-                        "Setup is complete. Start listening, or bring your account and data with you first."
+                        stringResource(Res.string.onboarding_finish_description)
                     }
                 },
             icon =
@@ -128,14 +156,14 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             stepCount = pages.size,
             primaryLabel =
                 when (page) {
-                    OnboardingPage.WELCOME -> "Begin setup"
-                    OnboardingPage.CRASH_REPORTS -> "Yes"
-                    OnboardingPage.FINISH -> "Finish"
+                    OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_begin_setup)
+                    OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.yes)
+                    OnboardingPage.FINISH -> stringResource(Res.string.finish)
                 },
-            secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) "No" else null,
+            secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
             isWorking = isWorking,
             error = error,
-            backLabel = "Back",
+            backLabel = stringResource(Res.string.back),
             onPrimary = {
                 if (page == OnboardingPage.CRASH_REPORTS) sendCrashReports = true
                 nextPage()
@@ -165,8 +193,8 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             content = content,
             welcomeContent = { modifier ->
                 Image(
-                    painter = painterResource(Res.drawable.logo),
-                    contentDescription = "Metrolist",
+                    painter = painterResource(com.metrolist.desktop.generated.resources.Res.drawable.logo),
+                    contentDescription = stringResource(Res.string.app_name),
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                     modifier = modifier,
                 )
@@ -200,11 +228,11 @@ private fun DiagnosticsFeatures() {
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        InfoCard(MetrolistIcons.Filled.Check, "Sentry reporting only turns on when you choose Yes.")
-        InfoCard(MetrolistIcons.Outlined.Info, "Reports help diagnose crashes, app errors, and playback failures.")
-        InfoCard(MetrolistIcons.Outlined.Security, "Credentials, tokens, cookies, and signed URLs are excluded.")
+        InfoCard(MetrolistIcons.Filled.Check, stringResource(Res.string.onboarding_sentry_opt_in))
+        InfoCard(MetrolistIcons.Outlined.Info, stringResource(Res.string.onboarding_sentry_diagnostics))
+        InfoCard(MetrolistIcons.Outlined.Security, stringResource(Res.string.onboarding_sentry_private))
         TextButton(onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } }) {
-            Text("Read our privacy policy")
+            Text(stringResource(Res.string.privacy_policy))
         }
     }
 }
@@ -220,13 +248,13 @@ private fun FinishActions(
     ) {
         Button(onClick = onLogin, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
-            Text("Log in", modifier = Modifier.padding(start = 10.dp))
+            Text(stringResource(Res.string.log_in), modifier = Modifier.padding(start = 10.dp))
         }
         OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
-            Text("Restore from backup", modifier = Modifier.padding(start = 10.dp))
+            Text(stringResource(Res.string.restore_from_backup), modifier = Modifier.padding(start = 10.dp))
         }
-        InfoCard(MetrolistIcons.Outlined.Settings, "Use Settings to make Metrolist yours.")
+        InfoCard(MetrolistIcons.Outlined.Settings, stringResource(Res.string.onboarding_settings_hint))
     }
 }
 

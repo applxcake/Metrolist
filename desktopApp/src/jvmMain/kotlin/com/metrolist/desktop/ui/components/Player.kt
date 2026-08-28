@@ -115,7 +115,56 @@ import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.basic_information
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.detail_add_token
+import com.metrolist.shared.generated.resources.detail_album
+import com.metrolist.shared.generated.resources.detail_artist
+import com.metrolist.shared.generated.resources.detail_available
+import com.metrolist.shared.generated.resources.detail_content
+import com.metrolist.shared.generated.resources.detail_duration
+import com.metrolist.shared.generated.resources.detail_endpoint_params
+import com.metrolist.shared.generated.resources.detail_explicit
+import com.metrolist.shared.generated.resources.detail_in_library
+import com.metrolist.shared.generated.resources.detail_none
+import com.metrolist.shared.generated.resources.detail_remove_token
+import com.metrolist.shared.generated.resources.detail_thumbnail_url
+import com.metrolist.shared.generated.resources.detail_title
+import com.metrolist.shared.generated.resources.detail_video_id
+import com.metrolist.shared.generated.resources.fade_out_audio
+import com.metrolist.shared.generated.resources.library_status
+import com.metrolist.shared.generated.resources.loading_details
+import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
+import com.metrolist.shared.generated.resources.lyrics_menu
+import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.media_details
 import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.n_song
+import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
+import com.metrolist.shared.generated.resources.no_media_information_available
+import com.metrolist.shared.generated.resources.no_recommendations
+import com.metrolist.shared.generated.resources.not_playing
+import com.metrolist.shared.generated.resources.offset_ms
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.play_pause
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.recommended
+import com.metrolist.shared.generated.resources.remove_from_queue
+import com.metrolist.shared.generated.resources.removed_from_queue
+import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
+import com.metrolist.shared.generated.resources.sleep_timer_minutes
+import com.metrolist.shared.generated.resources.start
+import com.metrolist.shared.generated.resources.technical_information
+import com.metrolist.shared.generated.resources.undo
+import com.metrolist.shared.generated.resources.up_next
+import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
@@ -137,6 +186,7 @@ import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -215,7 +265,7 @@ fun PersistentPlayerDrawer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Queue",
+                        stringResource(Res.string.queue),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -225,7 +275,7 @@ fun PersistentPlayerDrawer(
                     ) {
                         Icon(
                             MetrolistIcons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(Res.string.close),
                             modifier = Modifier.size(20.dp),
                             tint = colorScheme.onSurfaceVariant,
                         )
@@ -314,7 +364,7 @@ fun LyricsDrawer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Lyrics",
+                        stringResource(Res.string.lyrics),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
@@ -330,7 +380,7 @@ fun LyricsDrawer(
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.MoreVert,
-                                    contentDescription = "Lyrics menu",
+                                    contentDescription = stringResource(Res.string.lyrics_menu),
                                     modifier = Modifier.size(20.dp),
                                     tint = colorScheme.onSurfaceVariant,
                                 )
@@ -350,7 +400,7 @@ fun LyricsDrawer(
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(Res.string.close),
                                 modifier = Modifier.size(20.dp),
                                 tint = colorScheme.onSurfaceVariant,
                             )
@@ -373,10 +423,11 @@ fun LyricsDrawer(
                     var isSelectionMode by remember { mutableStateOf(false) }
                     val selectedIndices = remember { mutableStateListOf<Int>() }
 
+                    val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
                     LyricsView(
-                        noLyricsText = "No lyrics for this track",
-                        autoScrollText = "Auto scroll",
-                        lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+                        noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
+                        autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
+                        lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                         lyrics = lyrics,
                         agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                         provider = LyricsState.currentLyricsProvider,
@@ -448,11 +499,11 @@ fun QueueContent(colorScheme: ColorScheme) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Removed ${removal.items.size} from queue")
+                    Text(pluralStringResource(Res.plurals.removed_from_queue, removal.items.size, removal.items.size))
                     TextButton(onClick = {
                         PlayerState.restoreQueueItems(removal)
                         pendingRemoval = null
-                    }) { Text("Undo") }
+                    }) { Text(stringResource(Res.string.undo)) }
                 }
             }
         }
@@ -468,13 +519,13 @@ fun QueueContent(colorScheme: ColorScheme) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Up Next",
+                        stringResource(Res.string.up_next),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        "${upNext.size} songs",
+                        pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -503,7 +554,7 @@ fun QueueContent(colorScheme: ColorScheme) {
         // Recommended section
         item {
             Text(
-                "Recommended",
+                stringResource(Res.string.recommended),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface,
@@ -534,7 +585,7 @@ fun QueueContent(colorScheme: ColorScheme) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "No recommendations",
+                            stringResource(Res.string.no_recommendations),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -609,7 +660,7 @@ internal fun QueueListItem(
                     } else if (showAddIcon) {
                         Icon(
                             MetrolistIcons.Default.Add,
-                            contentDescription = "Add to queue",
+                            contentDescription = stringResource(Res.string.add_to_queue),
                             tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )
@@ -679,7 +730,7 @@ internal fun QueueListItem(
                     IconButton(onClick = remove, modifier = Modifier.size(32.dp)) {
                         Icon(
                             MetrolistIcons.Outlined.Delete,
-                            contentDescription = "Remove from queue",
+                            contentDescription = stringResource(Res.string.remove_from_queue),
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
@@ -693,7 +744,7 @@ internal fun QueueListItem(
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(Res.string.more_options),
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
@@ -707,7 +758,7 @@ internal fun QueueListItem(
             expanded = contextMenu.expanded,
             offset = contextMenu.offset,
             onRemoveFromPlaylist = onRemove,
-            removeLabel = "Remove from queue",
+            removeLabel = stringResource(Res.string.remove_from_queue),
             onDismiss = contextMenu::dismiss,
         )
     }
@@ -727,14 +778,14 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(MetrolistIcons.Outlined.Bedtime, null) },
-        title = { Text("Sleep Timer") },
+        title = { Text(stringResource(Res.string.sleep_timer)) },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "$minutes min",
+                    stringResource(Res.string.sleep_timer_minutes, minutes),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -751,7 +802,7 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("End of current song")
+                    Text(stringResource(Res.string.sleep_timer_end_of_song))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { fadeOut = !fadeOut },
@@ -759,7 +810,7 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
                 ) {
                     Checkbox(checked = fadeOut, onCheckedChange = { fadeOut = it })
                     Spacer(Modifier.width(8.dp))
-                    Text("Fade out audio", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.fade_out_audio), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
@@ -767,10 +818,10 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
             Button(onClick = {
                 PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
                 onDismiss()
-            }) { Text("Start") }
+            }) { Text(stringResource(Res.string.start)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -835,7 +886,7 @@ fun MetrolistPlayPauseButton(
             if (isWide) {
                 Spacer(Modifier.width(8.dp))
                 AnimatedContent(
-                    targetState = if (isPlaying) "Pause" else "Play",
+                    targetState = if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
                     transitionSpec = {
                         (slideInVertically { it / 2 } + fadeIn()).togetherWith(
                             slideOutVertically { -it / 2 } + fadeOut(),
@@ -1113,7 +1164,7 @@ fun StandardBottomPlayer(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                PlayerState.currentTrack?.title ?: "Not Playing",
+                                PlayerState.currentTrack?.title ?: stringResource(Res.string.not_playing),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1190,7 +1241,7 @@ fun StandardBottomPlayer(
                             ) {
                                 Icon(
                                     if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = "Play/Pause",
+                                    contentDescription = stringResource(Res.string.play_pause),
                                     tint = colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -1285,7 +1336,7 @@ fun StandardBottomPlayer(
                             // Title and artists - weight(1f, fill = false) bounds width so marquee activates smoothly
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
-                                    PlayerState.currentTrack?.title ?: "Not Playing",
+                                    PlayerState.currentTrack?.title ?: stringResource(Res.string.not_playing),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -1372,8 +1423,8 @@ fun StandardBottomPlayer(
                         ) {
                             PlayerPrimaryControls(
                                 isPlaying = PlayerState.isPlaying,
-                                playText = "Play",
-                                pauseText = "Pause",
+                                playText = stringResource(Res.string.play),
+                                pauseText = stringResource(Res.string.pause),
                                 onSkipPrevious = { PlayerState.skipPrevious() },
                                 onTogglePlay = { PlayerState.togglePlay() },
                                 onSkipNext = { PlayerState.skipNext() },
@@ -1571,7 +1622,7 @@ private fun MediaDetailsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "Media Details",
+                stringResource(Res.string.media_details),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
@@ -1591,53 +1642,68 @@ private fun MediaDetailsDialog(
                     ) {
                         ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Loading details...")
+                        Text(stringResource(Res.string.loading_details))
                     }
                 } else if (song != null) {
                     // Basic Information
-                    DetailSection("Basic Information") {
-                        DetailRow("Title", song.title)
-                        DetailRow("Artist", song.artists.joinToString(", ") { it.name })
+                    DetailSection(stringResource(Res.string.basic_information)) {
+                        DetailRow(stringResource(Res.string.detail_title), song.title)
+                        DetailRow(stringResource(Res.string.detail_artist), song.artists.joinToString(", ") { it.name })
                         song.album?.let { album ->
-                            DetailRow("Album", album.name)
+                            DetailRow(stringResource(Res.string.detail_album), album.name)
                         }
                         song.duration?.let { duration ->
                             val minutes = duration / 60
                             val seconds = duration % 60
-                            DetailRow("Duration", "$minutes:${seconds.toString().padStart(2, '0')}")
+                            DetailRow(stringResource(Res.string.detail_duration), "$minutes:${seconds.toString().padStart(2, '0')}")
                         }
-                        DetailRow("Video ID", song.id)
+                        DetailRow(stringResource(Res.string.detail_video_id), song.id)
                         if (song.isExplicit) {
-                            DetailRow("Content", "Explicit")
+                            DetailRow(stringResource(Res.string.detail_content), stringResource(Res.string.detail_explicit))
                         }
                     }
 
                     // Library Status
-                    DetailSection("Library Status") {
+                    DetailSection(stringResource(Res.string.library_status)) {
                         DetailRow(
-                            "In Library",
-                            if (song.libraryAddToken != null || song.libraryRemoveToken != null) "Yes" else "No",
+                            stringResource(Res.string.detail_in_library),
+                            if (song.libraryAddToken != null ||
+                                song.libraryRemoveToken != null
+                            ) {
+                                stringResource(Res.string.yes)
+                            } else {
+                                stringResource(Res.string.no)
+                            },
                         )
                         if (song.libraryAddToken != null) {
-                            DetailRow("Add Token", "Available")
+                            DetailRow(stringResource(Res.string.detail_add_token), stringResource(Res.string.detail_available))
                         }
                         if (song.libraryRemoveToken != null) {
-                            DetailRow("Remove Token", "Available")
+                            DetailRow(stringResource(Res.string.detail_remove_token), stringResource(Res.string.detail_available))
                         }
                     }
 
                     // Technical Information
-                    DetailSection("Technical Information") {
+                    DetailSection(stringResource(Res.string.technical_information)) {
                         song.endpointParams?.let { params ->
-                            DetailRow("Endpoint Params", if (params.isNotEmpty()) "Available" else "None")
+                            DetailRow(
+                                stringResource(Res.string.detail_endpoint_params),
+                                if (params.isNotEmpty()) {
+                                    stringResource(
+                                        Res.string.detail_available,
+                                    )
+                                } else {
+                                    stringResource(Res.string.detail_none)
+                                },
+                            )
                         }
                         song.thumbnail?.let { thumbnail ->
-                            DetailRow("Thumbnail URL", thumbnail)
+                            DetailRow(stringResource(Res.string.detail_thumbnail_url), thumbnail)
                         }
                     }
                 } else {
                     Text(
-                        "No media information available",
+                        stringResource(Res.string.no_media_information_available),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1646,7 +1712,7 @@ private fun MediaDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(Res.string.close))
             }
         },
     )

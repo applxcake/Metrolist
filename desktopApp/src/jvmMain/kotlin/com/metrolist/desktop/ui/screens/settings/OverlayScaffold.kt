@@ -76,7 +76,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back_to_categories_cd
+import com.metrolist.shared.generated.resources.clear_search_cd
+import com.metrolist.shared.generated.resources.close_cd
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.searching_for
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Metadata for a section shown in the overlay navigation rail.
@@ -101,7 +108,7 @@ fun OverlayScaffold(
     sections: List<OverlaySection>,
     colorScheme: ColorScheme,
     initialSectionIndex: Int = 0,
-    searchLabel: String = "Search",
+    searchLabel: String = stringResource(Res.string.search),
     searchEnabled: Boolean = true,
     sectionVisible: (Int) -> Boolean = { true },
     maxWidth: Dp = 1080.dp,
@@ -205,7 +212,7 @@ private fun DesktopOverlay(
             ) {
                 Icon(
                     MetrolistIcons.Default.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(Res.string.close_cd),
                     tint = colorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
@@ -264,7 +271,7 @@ private fun DesktopOverlay(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.Close,
-                                        contentDescription = "Clear search",
+                                        contentDescription = stringResource(Res.string.clear_search_cd),
                                         tint = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -397,7 +404,7 @@ private fun CompactOverlay(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             MetrolistIcons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(Res.string.close_cd),
                             tint = colorScheme.onSurfaceVariant,
                         )
                     }
@@ -430,7 +437,7 @@ private fun CompactOverlay(
                                         IconButton(onClick = { onSearchQueryChange("") }) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,
-                                                contentDescription = "Clear search",
+                                                contentDescription = stringResource(Res.string.clear_search_cd),
                                             )
                                         }
                                     }
@@ -532,7 +539,7 @@ private fun CompactOverlay(
                 ) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to categories",
+                        contentDescription = stringResource(Res.string.back_to_categories_cd),
                         tint = colorScheme.onSurfaceVariant,
                     )
                 }
@@ -593,7 +600,7 @@ private fun OverlayContentPane(
                         tint = colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        "Searching: \"$searchQuery\"",
+                        stringResource(Res.string.searching_for, searchQuery),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onPrimaryContainer,
                     )
@@ -603,7 +610,7 @@ private fun OverlayContentPane(
                     ) {
                         Icon(
                             MetrolistIcons.Default.Close,
-                            contentDescription = "Clear search",
+                            contentDescription = stringResource(Res.string.clear_search_cd),
                             modifier = Modifier.size(14.dp),
                             tint = colorScheme.onPrimaryContainer,
                         )

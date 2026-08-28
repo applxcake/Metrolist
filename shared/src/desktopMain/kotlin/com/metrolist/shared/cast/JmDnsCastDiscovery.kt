@@ -11,6 +11,7 @@ class JmDnsCastDiscovery(
 ) : MdnsCastDiscovery {
     private val instances = mutableListOf<JmDNS>()
     private val lock = Any()
+
     @Volatile private var running = false
 
     override fun start(

@@ -57,11 +57,66 @@ import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.ai_translation
+import com.metrolist.shared.generated.resources.allow_song_to_be_liked_again
+import com.metrolist.shared.generated.resources.automatic_mode
+import com.metrolist.shared.generated.resources.block_artist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.choose_lyrics
+import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.dislike_song
+import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_music
+import com.metrolist.shared.generated.resources.display_gaps_between_sections
+import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.edit_lyrics
+import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.follow_agent_positioning_hints
+import com.metrolist.shared.generated.resources.fullscreen
+import com.metrolist.shared.generated.resources.hide_lyrics
+import com.metrolist.shared.generated.resources.hide_queue
+import com.metrolist.shared.generated.resources.loading_provider_results
+import com.metrolist.shared.generated.resources.lyrics_offset
+import com.metrolist.shared.generated.resources.lyrics_respect_agent_positioning
+import com.metrolist.shared.generated.resources.manual_translate_this_track
+import com.metrolist.shared.generated.resources.no_provider_results_found
+import com.metrolist.shared.generated.resources.no_track_playing
+import com.metrolist.shared.generated.resources.offset
+import com.metrolist.shared.generated.resources.offset_ms
+import com.metrolist.shared.generated.resources.positive_values_delay_lyrics
+import com.metrolist.shared.generated.resources.refetch
+import com.metrolist.shared.generated.resources.remove_dislike
+import com.metrolist.shared.generated.resources.romanize_track
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_lyrics
+import com.metrolist.shared.generated.resources.search_online
+import com.metrolist.shared.generated.resources.select_to_cancel
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.show_interval_indicator
+import com.metrolist.shared.generated.resources.show_lyrics
+import com.metrolist.shared.generated.resources.show_queue
+import com.metrolist.shared.generated.resources.sleep_label
+import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.song_artists
+import com.metrolist.shared.generated.resources.song_title
+import com.metrolist.shared.generated.resources.sources
+import com.metrolist.shared.generated.resources.stop_music_after_set_time
+import com.metrolist.shared.generated.resources.stopping_after_current_song
+import com.metrolist.shared.generated.resources.suggest_to_host
+import com.metrolist.shared.generated.resources.view_album
+import com.metrolist.shared.generated.resources.view_artist
+import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -82,24 +137,24 @@ fun LyricsActionsMenuCard(
     if (showEditDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text(PlayerState.currentTrack?.title ?: "Edit lyrics") },
+            title = { Text(PlayerState.currentTrack?.title ?: stringResource(Res.string.edit_lyrics)) },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it },
                     modifier = Modifier.fillMaxWidth().height(360.dp),
                     singleLine = false,
-                    label = { Text("Edit lyrics") },
+                    label = { Text(stringResource(Res.string.edit_lyrics)) },
                 )
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
                     showEditDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -118,14 +173,14 @@ fun LyricsActionsMenuCard(
     if (showSearchDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showSearchDialog = false },
-            title = { Text("Search lyrics") },
+            title = { Text(stringResource(Res.string.search_lyrics)) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
                         value = searchTitle,
                         onValueChange = { searchTitle = it },
                         singleLine = true,
-                        label = { Text("Song title") },
+                        label = { Text(stringResource(Res.string.song_title)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -133,7 +188,7 @@ fun LyricsActionsMenuCard(
                         value = searchArtist,
                         onValueChange = { searchArtist = it },
                         singleLine = true,
-                        label = { Text("Song artists") },
+                        label = { Text(stringResource(Res.string.song_artists)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -152,10 +207,10 @@ fun LyricsActionsMenuCard(
                         )
                     } catch (_: Exception) {
                     }
-                }) { Text("Search online") }
+                }) { Text(stringResource(Res.string.search_online)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -167,10 +222,10 @@ fun LyricsActionsMenuCard(
     if (showOffsetDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showOffsetDialog = false },
-            title = { Text("Lyrics offset") },
+            title = { Text(stringResource(Res.string.lyrics_offset)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$pendingOffsetMs ms", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(Res.string.offset_ms, pendingOffsetMs), style = MaterialTheme.typography.headlineSmall)
                     Slider(
                         value = pendingOffsetMs.toFloat(),
                         onValueChange = { pendingOffsetMs = (it / 50f).roundToInt() * 50 },
@@ -178,17 +233,17 @@ fun LyricsActionsMenuCard(
                         steps = 119,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("Positive values delay lyrics", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.positive_values_delay_lyrics), style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     LyricsState.updateLyricsOffset(pendingOffsetMs)
                     showOffsetDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showOffsetDialog = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -197,7 +252,7 @@ fun LyricsActionsMenuCard(
     if (showProviderDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showProviderDialog = false },
-            title = { Text("Choose lyrics") },
+            title = { Text(stringResource(Res.string.choose_lyrics)) },
             text = {
                 when {
                     LyricsState.isProviderResultsLoading && LyricsState.providerResults.isEmpty() -> {
@@ -207,12 +262,12 @@ fun LyricsActionsMenuCard(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Loading provider results...", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.loading_provider_results), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
 
                     LyricsState.providerResults.isEmpty() -> {
-                        Text(LyricsState.providerResultsError ?: "No provider results found")
+                        Text(LyricsState.providerResultsError ?: stringResource(Res.string.no_provider_results_found))
                     }
 
                     else -> {
@@ -228,7 +283,7 @@ fun LyricsActionsMenuCard(
                                 ) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                     Text(
-                                        text = "Loading provider results...",
+                                        text = stringResource(Res.string.loading_provider_results),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -263,7 +318,7 @@ fun LyricsActionsMenuCard(
             },
             confirmButton = {},
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showProviderDialog = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -330,7 +385,7 @@ fun LyricsActionsMenuCard(
                     ) {
                         LyricsActionChip(
                             icon = MetrolistIcons.Outlined.Edit,
-                            label = "Edit",
+                            label = stringResource(Res.string.edit),
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -339,7 +394,7 @@ fun LyricsActionsMenuCard(
                         }
                         LyricsActionChip(
                             icon = MetrolistIcons.Outlined.Cached,
-                            label = "Refetch",
+                            label = stringResource(Res.string.refetch),
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -348,7 +403,7 @@ fun LyricsActionsMenuCard(
                         }
                         LyricsActionChip(
                             icon = MetrolistIcons.Outlined.Search,
-                            label = "Search",
+                            label = stringResource(Res.string.search),
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -362,7 +417,7 @@ fun LyricsActionsMenuCard(
                         }
                         LyricsActionChip(
                             icon = MetrolistIcons.Outlined.ContentCopy,
-                            label = "Copy",
+                            label = stringResource(Res.string.copy),
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -380,7 +435,7 @@ fun LyricsActionsMenuCard(
                     ) {
                         LyricsActionChip(
                             icon = MetrolistIcons.Outlined.Search,
-                            label = "Sources",
+                            label = stringResource(Res.string.sources),
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -390,7 +445,7 @@ fun LyricsActionsMenuCard(
                         if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
                             LyricsActionChip(
                                 icon = MetrolistIcons.Default.Speed,
-                                label = "Offset",
+                                label = stringResource(Res.string.offset),
                                 colorScheme = colorScheme,
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -410,8 +465,8 @@ fun LyricsActionsMenuCard(
                     // Settings toggles
                     LyricsToggleRow(
                         icon = MetrolistIcons.Outlined.Edit,
-                        title = "Respect agent positioning",
-                        subtitle = "Follow agent positioning hints",
+                        title = stringResource(Res.string.lyrics_respect_agent_positioning),
+                        subtitle = stringResource(Res.string.follow_agent_positioning_hints),
                         checked = respectAgentPositioning,
                         colorScheme = colorScheme,
                         onCheckedChange = {
@@ -422,8 +477,8 @@ fun LyricsActionsMenuCard(
 
                     LyricsToggleRow(
                         icon = MetrolistIcons.Outlined.Edit,
-                        title = "Show interval indicator",
-                        subtitle = "Display gaps between lyric sections",
+                        title = stringResource(Res.string.show_interval_indicator),
+                        subtitle = stringResource(Res.string.display_gaps_between_sections),
                         checked = showIntervalIndicator,
                         colorScheme = colorScheme,
                         onCheckedChange = { showIntervalIndicator = it },
@@ -431,14 +486,14 @@ fun LyricsActionsMenuCard(
 
                     LyricsToggleRow(
                         icon = MetrolistIcons.Outlined.Translate,
-                        title = "AI translation",
+                        title = stringResource(Res.string.ai_translation),
                         subtitle =
                             if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode ==
                                 "Manual"
                             ) {
-                                "Manual: translate this track"
+                                stringResource(Res.string.manual_translate_this_track)
                             } else {
-                                "Automatic mode"
+                                stringResource(Res.string.automatic_mode)
                             },
                         checked = aiTranslationChecked,
                         enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
@@ -451,8 +506,8 @@ fun LyricsActionsMenuCard(
 
                     LyricsToggleRow(
                         icon = MetrolistIcons.Outlined.Translate,
-                        title = "Romanize track",
-                        subtitle = "Add romanization below lyrics",
+                        title = stringResource(Res.string.romanize_track),
+                        subtitle = stringResource(Res.string.add_romanization_below_lyrics),
                         checked = romanizeChecked,
                         colorScheme = colorScheme,
                         onCheckedChange = {
@@ -574,20 +629,20 @@ fun PlayerMenuPanel(
         anchorOffset = anchorOffset,
         animated = animated,
         onDismiss = onDismiss,
-        title = currentTrack?.title ?: "Nothing playing",
+        title = currentTrack?.title ?: stringResource(Res.string.no_track_playing),
         subtitle = currentTrack?.artists?.joinToString(", ") { it.name },
         thumbnail = PlayerState.currentArtworkUrl,
         isExplicit = currentTrack?.isExplicit == true,
         primaryActions =
             listOfNotNull(
                 currentTrack?.let {
-                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
                         onShowAddToPlaylistDialog()
                         onDismiss()
                     }
                 },
                 currentTrack?.let { track ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                    PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                         AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                         onDismiss()
                     }
@@ -600,7 +655,14 @@ fun PlayerMenuPanel(
                         add(
                             PlayerMenuAction(
                                 MetrolistIcons.Outlined.Person,
-                                if (currentTrack.artists.count { it.id != null } == 1) "View artist" else "View ${artist.name}",
+                                if (currentTrack.artists.count { it.id != null } ==
+                                    1
+                                ) {
+                                    stringResource(Res.string.view_artist)
+                                } else {
+                                    stringResource(Res.string.view_artist) +
+                                        " ${artist.name}"
+                                },
                                 artist.name,
                             ) {
                                 ArtistState.fetchArtistData(requireNotNull(artist.id))
@@ -611,7 +673,7 @@ fun PlayerMenuPanel(
                     val album = currentTrack?.album
                     album?.id?.let { albumId ->
                         add(
-                            PlayerMenuAction(MetrolistIcons.Outlined.Album, "View album", album.name) {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Album, stringResource(Res.string.view_album), album.name) {
                                 PlaylistAlbumState.fetchAlbumData(albumId)
                                 onDismiss()
                             },
@@ -622,14 +684,21 @@ fun PlayerMenuPanel(
                     currentTrack?.let { track ->
                         PlayerMenuAction(
                             MetrolistIcons.Filled.Remove,
-                            if (PlayerState.isDisliked(track.id)) "Remove dislike" else "Dislike song",
                             if (PlayerState.isDisliked(
                                     track.id,
                                 )
                             ) {
-                                "Allow this song to be liked again"
+                                stringResource(Res.string.remove_dislike)
                             } else {
-                                "Dislike this song on YouTube Music"
+                                stringResource(Res.string.dislike_song)
+                            },
+                            if (PlayerState.isDisliked(
+                                    track.id,
+                                )
+                            ) {
+                                stringResource(Res.string.allow_song_to_be_liked_again)
+                            } else {
+                                stringResource(Res.string.dislike_this_song_on_youtube_music)
                             },
                         ) {
                             PlayerState.toggleDislike(track)
@@ -637,7 +706,7 @@ fun PlayerMenuPanel(
                         }
                     },
                     currentTrack?.artists?.firstOrNull { it.id != null }?.let { artist ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Block, "Block artist", artist.name) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Block, stringResource(Res.string.block_artist), artist.name) {
                             PlayerState.blockArtist(artist)
                             onDismiss()
                         }
@@ -645,13 +714,17 @@ fun PlayerMenuPanel(
                 ),
                 listOfNotNull(
                     currentTrack?.let {
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
                             onShowAddToPlaylistDialog()
                             onDismiss()
                         }
                     },
                     onShowDetailsDialog?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Info, "Details", "View the song's information") {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Info,
+                            stringResource(Res.string.details),
+                            stringResource(Res.string.view_song_info),
+                        ) {
                             action()
                             onDismiss()
                         }
@@ -660,11 +733,26 @@ fun PlayerMenuPanel(
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Bedtime,
                             when {
-                                PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
-                                sleepActive -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
-                                else -> "Sleep timer"
+                                PlayerState.sleepTimerStopAfterCurrentSong -> {
+                                    stringResource(Res.string.stopping_after_current_song)
+                                }
+
+                                sleepActive -> {
+                                    stringResource(Res.string.sleep_label) +
+                                        ": ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
+                                }
+
+                                else -> {
+                                    stringResource(Res.string.sleep_timer)
+                                }
                             },
-                            if (sleepActive) "Select to cancel" else "Stop music after a set time",
+                            if (sleepActive) {
+                                stringResource(
+                                    Res.string.select_to_cancel,
+                                )
+                            } else {
+                                stringResource(Res.string.stop_music_after_set_time)
+                            },
                         ) {
                             if (sleepActive) PlayerState.clearSleepTimer() else onShowSleepTimerDialog?.invoke()
                             onDismiss()
@@ -674,7 +762,10 @@ fun PlayerMenuPanel(
                 ),
                 listOfNotNull(
                     currentTrack?.takeIf { isListenTogetherGuest }?.let { track ->
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                        PlayerMenuAction(
+                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                            stringResource(Res.string.suggest_to_host),
+                        ) {
                             listenTogetherManager.suggestTrack(
                                 TrackInfo(
                                     id = track.id,
@@ -691,28 +782,49 @@ fun PlayerMenuPanel(
                 ),
                 listOfNotNull(
                     onToggleQueue?.let { toggle ->
-                        PlayerMenuAction(
-                            if (isQueueActive) MetrolistIcons.AutoMirrored.Filled.QueueMusic else MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            if (isQueueActive) "Hide queue" else "Show queue",
-                        ) {
+                        val queueIcon =
+                            if (isQueueActive) {
+                                MetrolistIcons.AutoMirrored.Filled.QueueMusic
+                            } else {
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic
+                            }
+                        val queueLabel =
+                            if (isQueueActive) {
+                                stringResource(Res.string.hide_queue)
+                            } else {
+                                stringResource(Res.string.show_queue)
+                            }
+                        PlayerMenuAction(queueIcon, queueLabel) {
                             toggle()
                             onDismiss()
                         }
                     },
                     onToggleLyrics?.let { toggle ->
-                        PlayerMenuAction(
-                            com.metrolist.shared.ui.icons.LyricsIcon,
-                            if (isLyricsActive) "Hide lyrics" else "Show lyrics",
-                        ) {
+                        val lyricsLabel =
+                            if (isLyricsActive) {
+                                stringResource(Res.string.hide_lyrics)
+                            } else {
+                                stringResource(Res.string.show_lyrics)
+                            }
+                        PlayerMenuAction(LyricsIcon, lyricsLabel) {
                             toggle()
                             onDismiss()
                         }
                     },
                     onToggleFullscreen?.let { toggle ->
-                        PlayerMenuAction(
-                            if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                            if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                        ) {
+                        val fullscreenIcon =
+                            if (isFullscreen) {
+                                MetrolistIcons.Outlined.FullscreenExit
+                            } else {
+                                MetrolistIcons.Outlined.Fullscreen
+                            }
+                        val fullscreenLabel =
+                            if (isFullscreen) {
+                                stringResource(Res.string.exit_fullscreen)
+                            } else {
+                                stringResource(Res.string.fullscreen)
+                            }
+                        PlayerMenuAction(fullscreenIcon, fullscreenLabel) {
                             toggle()
                             onDismiss()
                         }

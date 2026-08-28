@@ -36,7 +36,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.ui.layouts.AccountMenu
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cd_account_menu
+import com.metrolist.shared.generated.resources.refresh_home
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_ellipsis
+import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun TopBarWithPlayer(
@@ -68,7 +75,7 @@ fun TopBarWithPlayer(
                     IconButton(onClick = refresh, modifier = Modifier.size(48.dp)) {
                         Icon(
                             MetrolistIcons.Outlined.Refresh,
-                            contentDescription = "Refresh Home",
+                            contentDescription = stringResource(Res.string.refresh_home),
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -92,7 +99,7 @@ fun TopBarWithPlayer(
                     ) {
                         Icon(
                             MetrolistIcons.Outlined.MoreVert,
-                            contentDescription = "Account menu",
+                            contentDescription = stringResource(Res.string.cd_account_menu),
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -130,14 +137,15 @@ private fun TopBarSearchField(
         ) {
             Icon(
                 MetrolistIcons.Outlined.Search,
-                contentDescription = "Search",
+                contentDescription = stringResource(Res.string.search),
                 tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
+            val searchMusicDesc = stringResource(Res.string.search_music)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (searchText.isEmpty()) {
                     Text(
-                        "Search...",
+                        stringResource(Res.string.search_ellipsis),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -146,7 +154,7 @@ private fun TopBarSearchField(
                     value = searchText,
                     onValueChange = onSearchChange,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                    modifier = Modifier.fillMaxSize().semantics { contentDescription = "Search music" },
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = searchMusicDesc },
                     singleLine = true,
                     cursorBrush = SolidColor(colorScheme.primary),
                     decorationBox = { innerTextField -> innerTextField() },

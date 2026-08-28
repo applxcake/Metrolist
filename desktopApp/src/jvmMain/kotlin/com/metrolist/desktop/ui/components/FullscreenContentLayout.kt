@@ -56,10 +56,18 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.close_fullscreen_player
+import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
+import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FullscreenContentLayout(
@@ -143,7 +151,7 @@ fun FullscreenContentLayout(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = "Close fullscreen player",
+                            contentDescription = stringResource(Res.string.close_fullscreen_player),
                             tint = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.size(24.dp),
                         )
@@ -217,11 +225,13 @@ private fun LyricsSection() {
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
 
+    val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
+
     Box(modifier = Modifier.fillMaxSize()) {
         LyricsView(
-            noLyricsText = "No lyrics for this track",
-            autoScrollText = "Auto scroll",
-            lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+            noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
+            autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
+            lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
             lyrics = lyrics,
             agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
             provider = LyricsState.currentLyricsProvider,
@@ -266,7 +276,7 @@ private fun LyricsSection() {
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(MetrolistIcons.Default.Close, null, Modifier.padding(end = 8.dp))
-                    Text("Cancel")
+                    Text(stringResource(Res.string.cancel))
                 }
                 Button(
                     onClick = {
@@ -284,7 +294,7 @@ private fun LyricsSection() {
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(MetrolistIcons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
-                    Text("Copy")
+                    Text(stringResource(Res.string.copy))
                 }
             }
         }

@@ -36,8 +36,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_logs
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.export_logs
+import com.metrolist.shared.generated.resources.no_logs_available
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ApplicationLogsDialog(onDismiss: () -> Unit) {
@@ -66,7 +72,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Application Logs") },
+        title = { Text(stringResource(Res.string.app_logs)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 exportMessage?.let {
@@ -88,7 +94,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                     }
 
                     logContent.isNullOrBlank() -> {
-                        Text("No logs available")
+                        Text(stringResource(Res.string.no_logs_available))
                     }
 
                     else -> {
@@ -118,7 +124,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
         },
         dismissButton = {
             TextButton(
@@ -156,7 +162,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                 if (isExportingLogs) {
                     ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
                 } else {
-                    Text("Export Logs")
+                    Text(stringResource(Res.string.export_logs))
                 }
             }
         },

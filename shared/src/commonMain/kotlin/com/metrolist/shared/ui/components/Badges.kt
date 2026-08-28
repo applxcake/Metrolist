@@ -19,18 +19,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.downloaded
+import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.liked
+import com.metrolist.shared.generated.resources.pinned
+import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(
         imageVector = SongStatusIcons.Explicit,
-        contentDescription = "Explicit", // TODO: localize
+        contentDescription = stringResource(Res.string.explicit),
         tint = Color.Unspecified,
         modifier = modifier.offset(y = 1.dp).size(10.dp),
     )
@@ -104,7 +111,7 @@ fun SongStatusBadges(
         if (isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
-                contentDescription = "Liked", // TODO: localize
+                contentDescription = stringResource(Res.string.liked),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(11.dp, 10.dp),
             )
@@ -112,7 +119,7 @@ fun SongStatusBadges(
         if (song.libraryRemoveToken != null) {
             Icon(
                 imageVector = SongStatusIcons.Saved,
-                contentDescription = "Saved to library", // TODO: localize
+                contentDescription = stringResource(Res.string.saved_to_library),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(10.dp),
             )
@@ -120,7 +127,7 @@ fun SongStatusBadges(
         if (isDownloaded) {
             Icon(
                 imageVector = SongStatusIcons.Downloaded,
-                contentDescription = "Downloaded", // TODO: localize
+                contentDescription = stringResource(Res.string.downloaded),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(11.dp),
             )
@@ -143,7 +150,7 @@ fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 MetrolistIcons.Filled.PushPin,
-                contentDescription = "Pinned",
+                contentDescription = stringResource(Res.string.pinned),
                 modifier = Modifier.size(14.dp),
             )
         }

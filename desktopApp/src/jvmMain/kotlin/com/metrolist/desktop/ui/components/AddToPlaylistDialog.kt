@@ -35,8 +35,14 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.sign_in
+import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AddToPlaylistDialog() {
@@ -56,7 +62,7 @@ fun AddToPlaylistDialog() {
             PlayerState.showAddToPlaylistSong = null
             addResult = null
         },
-        title = { Text("Add to Playlist") },
+        title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             when {
                 !AuthState.isSignedIn -> {
@@ -71,13 +77,13 @@ fun AddToPlaylistDialog() {
                             modifier = Modifier.size(40.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         )
-                        Text("Sign in to add to playlists", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.sign_in_to_add_playlists), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
                             PlayerState.showAddToPlaylistSong = null
                             UiState.showSignIn = true
                             UiState.showSwitchChannel = false
                         }) {
-                            Text("Sign in")
+                            Text(stringResource(Res.string.sign_in))
                         }
                     }
                 }
@@ -126,7 +132,7 @@ fun AddToPlaylistDialog() {
                 PlayerState.showAddToPlaylistSong = null
                 addResult = null
             }) {
-                Text("Cancel")
+                Text(stringResource(Res.string.cancel))
             }
         },
     )

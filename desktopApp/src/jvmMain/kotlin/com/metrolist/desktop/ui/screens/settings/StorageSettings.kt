@@ -57,9 +57,38 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cached_images_count
+import com.metrolist.shared.generated.resources.cached_resolutions
+import com.metrolist.shared.generated.resources.change_folder
+import com.metrolist.shared.generated.resources.clear_all_downloads
+import com.metrolist.shared.generated.resources.clear_image_cache
+import com.metrolist.shared.generated.resources.clear_music_video_cache
+import com.metrolist.shared.generated.resources.clear_song_cache
+import com.metrolist.shared.generated.resources.current_usage_with_values
+import com.metrolist.shared.generated.resources.custom_directory_audio_only
+import com.metrolist.shared.generated.resources.default_app_storage
+import com.metrolist.shared.generated.resources.download_location
+import com.metrolist.shared.generated.resources.downloaded_songs_title
+import com.metrolist.shared.generated.resources.downloads_storage
+import com.metrolist.shared.generated.resources.enable_song_cache
+import com.metrolist.shared.generated.resources.enable_song_cache_desc
+import com.metrolist.shared.generated.resources.image_cache
+import com.metrolist.shared.generated.resources.limit_with_value
+import com.metrolist.shared.generated.resources.max_song_cache_size
+import com.metrolist.shared.generated.resources.music_video_cache
+import com.metrolist.shared.generated.resources.reset
+import com.metrolist.shared.generated.resources.select_download_directory
+import com.metrolist.shared.generated.resources.song_cache
+import com.metrolist.shared.generated.resources.statistics_tracks
+import com.metrolist.shared.generated.resources.total_size_label
+import com.metrolist.shared.generated.resources.total_storage_used
+import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import java.io.File
 import javax.swing.JFileChooser
@@ -102,7 +131,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             val isCustom = Settings.shared.customDownloadPath.isNotBlank()
 
             Material3SettingsGroup(
-                title = "Downloads Storage",
+                title = stringResource(Res.string.downloads_storage),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("download", "storage", "directory", "folder", "path"),
                 items =
@@ -125,13 +154,13 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
                                                 Text(
-                                                    text = "Downloaded Songs",
+                                                    text = stringResource(Res.string.downloaded_songs_title),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = colorScheme.onSurfaceVariant,
                                                 )
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
-                                                    text = "$count tracks",
+                                                    text = pluralStringResource(Res.plurals.statistics_tracks, count, count),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colorScheme.onSurface,
@@ -146,7 +175,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
                                                 Text(
-                                                    text = "Total Storage Used",
+                                                    text = stringResource(Res.string.total_storage_used),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = colorScheme.onSurfaceVariant,
                                                 )
@@ -170,13 +199,20 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         ) {
                                             Column {
                                                 Text(
-                                                    text = "Download Location",
+                                                    text = stringResource(Res.string.download_location),
                                                     style = MaterialTheme.typography.bodyLarge,
                                                     fontWeight = FontWeight.Medium,
                                                     color = colorScheme.onSurface,
                                                 )
                                                 AnimatedContent(
-                                                    targetState = if (isCustom) "Custom directory (Audio only)" else "Default app storage",
+                                                    targetState =
+                                                        if (isCustom) {
+                                                            stringResource(
+                                                                Res.string.custom_directory_audio_only,
+                                                            )
+                                                        } else {
+                                                            stringResource(Res.string.default_app_storage)
+                                                        },
                                                     transitionSpec = {
                                                         fadeIn(animationSpec = tween(200)) +
                                                             slideInVertically(
@@ -253,12 +289,13 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                             ),
                                                     )
 
+                                                    val selectDownloadDirTitle = stringResource(Res.string.select_download_directory)
                                                     Button(
                                                         onClick = {
                                                             val chooser =
                                                                 JFileChooser().apply {
                                                                     fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                                                                    dialogTitle = "Select Download Directory"
+                                                                    dialogTitle = selectDownloadDirTitle
                                                                     currentDirectory = File(currentDir)
                                                                 }
                                                             val result = chooser.showOpenDialog(null)
@@ -283,7 +320,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                             ),
                                                     ) {
                                                         Text(
-                                                            "Change Folder",
+                                                            stringResource(Res.string.change_folder),
                                                             style = MaterialTheme.typography.labelLarge,
                                                             fontWeight = FontWeight.SemiBold,
                                                         )
@@ -342,7 +379,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                                                 ),
                                                         ) {
                                                             Text(
-                                                                "Reset",
+                                                                stringResource(Res.string.reset),
                                                                 style = MaterialTheme.typography.labelLarge,
                                                                 fontWeight = FontWeight.SemiBold,
                                                             )
@@ -362,7 +399,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(10.dp),
                                     ) {
-                                        Text("Clear All Downloads", color = colorScheme.error)
+                                        Text(stringResource(Res.string.clear_all_downloads), color = colorScheme.error)
                                     }
                                 }
                             },
@@ -375,14 +412,14 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Song Cache",
+                title = stringResource(Res.string.song_cache),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("song", "cache", "download"),
                 items =
                     listOf(
                         Material3SettingsItem(
-                            title = { Text("Enable Song Cache") },
-                            description = { Text("Automatically cache songs during playback") },
+                            title = { Text(stringResource(Res.string.enable_song_cache)) },
+                            description = { Text(stringResource(Res.string.enable_song_cache_desc)) },
                             enabled = true,
                             checked = Settings.shared.songCacheEnabled,
                             onClick = { Settings.shared.songCacheEnabled = !Settings.shared.songCacheEnabled },
@@ -396,7 +433,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     val selectedIndex = values.indexOf(maxCache).takeIf { it >= 0 } ?: 0
 
                                     Text(
-                                        text = "Max Song Cache Size",
+                                        text = stringResource(Res.string.max_song_cache_size),
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                         color = colorScheme.onSurface,
@@ -420,17 +457,26 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                             ),
                                     )
 
-                                    val limitLabel = if (maxCache == -1L) "Unlimited" else "$maxCache MB"
+                                    val limitLabel = if (maxCache == -1L) stringResource(Res.string.unlimited) else "$maxCache MB"
                                     Text(
-                                        text = "Limit: $limitLabel",
+                                        text = stringResource(Res.string.limit_with_value, limitLabel),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                     )
 
                                     Text(
-                                        text = "Current usage: ${formatBytes(
-                                            SongCacheManager.getCacheSizeBytes(),
-                                        )} / ${if (maxCache == -1L) "Unlimited" else formatBytes(maxCache * 1024 * 1024)}",
+                                        text =
+                                            stringResource(
+                                                Res.string.current_usage_with_values,
+                                                formatBytes(SongCacheManager.getCacheSizeBytes()),
+                                                if (maxCache ==
+                                                    -1L
+                                                ) {
+                                                    stringResource(Res.string.unlimited)
+                                                } else {
+                                                    formatBytes(maxCache * 1024 * 1024)
+                                                },
+                                            ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 4.dp),
@@ -442,7 +488,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         onClick = { SongCacheManager.clearCache() },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Clear Song Cache")
+                                        Text(stringResource(Res.string.clear_song_cache))
                                     }
                                 }
                             },
@@ -455,7 +501,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Image Cache",
+                title = stringResource(Res.string.image_cache),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("image", "cache"),
                 items =
@@ -477,8 +523,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                             "$bytes B"
                                         }
                                     }
-                                    Text(text = "Cached images: ${imageFiles.size}")
-                                    Text(text = "Total size: ${formatBytesLocal(totalSize)}")
+                                    Text(text = stringResource(Res.string.cached_images_count, imageFiles.size))
+                                    Text(text = stringResource(Res.string.total_size_label, formatBytesLocal(totalSize)))
                                     Spacer(Modifier.height(8.dp))
                                     Button(
                                         onClick = {
@@ -486,7 +532,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Clear Image Cache")
+                                        Text(stringResource(Res.string.clear_image_cache))
                                     }
                                 }
                             },
@@ -499,7 +545,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Music Video Cache",
+                title = stringResource(Res.string.music_video_cache),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("music video", "mv", "video", "cache", "resolver"),
                 items =
@@ -515,7 +561,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     }
 
                                     Text(
-                                        text = "Cached resolutions: $entryCount",
+                                        text = stringResource(Res.string.cached_resolutions, entryCount),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -529,7 +575,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Clear Music Video Cache")
+                                        Text(stringResource(Res.string.clear_music_video_cache))
                                     }
                                 }
                             },

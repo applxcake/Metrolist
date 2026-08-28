@@ -16,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.isLinuxWebKitAvailable
 import com.metrolist.desktop.utils.linuxWebKitInstallHint
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.utils.OsUtil
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun rememberLinuxWebKitAvailable(): Boolean =
@@ -44,6 +47,6 @@ internal fun WebViewUnavailableContent(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = onDismissRequest) { Text("Close") }
+        Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
     }
 }

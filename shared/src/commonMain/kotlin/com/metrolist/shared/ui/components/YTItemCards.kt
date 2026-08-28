@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -63,6 +65,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MetadataLink(
@@ -261,7 +264,7 @@ fun SongListItem(
             IconButton(onClick = onShowMenu) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
-                    contentDescription = "Options",
+                    contentDescription = stringResource(Res.string.more_options),
                 )
             }
         }
@@ -367,7 +370,7 @@ fun YTGridItem(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = "Options", // TODO: localize
+                        contentDescription = stringResource(Res.string.more_options),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
@@ -706,7 +709,7 @@ fun YTListItem(
             IconButton(onClick = onShowMenu) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
-                    contentDescription = "Options",
+                    contentDescription = stringResource(Res.string.more_options),
                 )
             }
         }

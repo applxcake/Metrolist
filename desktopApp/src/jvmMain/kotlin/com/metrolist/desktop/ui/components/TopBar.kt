@@ -124,6 +124,32 @@ import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_account_menu
 import com.metrolist.shared.generated.resources.cd_devtools
+import com.metrolist.shared.generated.resources.clear_search
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.done_editing
+import com.metrolist.shared.generated.resources.downloading
+import com.metrolist.shared.generated.resources.downloading_count
+import com.metrolist.shared.generated.resources.edit_sidebar
+import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.fullscreen
+import com.metrolist.shared.generated.resources.go_back
+import com.metrolist.shared.generated.resources.go_forward
+import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.queued
+import com.metrolist.shared.generated.resources.refresh
+import com.metrolist.shared.generated.resources.remove_from_search_history
+import com.metrolist.shared.generated.resources.repeat
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_music
+import com.metrolist.shared.generated.resources.search_placeholder
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.stop_downloading
+import com.metrolist.shared.generated.resources.toggle_sidebar
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
@@ -391,7 +417,7 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.Shuffle,
-                                    contentDescription = "Shuffle",
+                                    contentDescription = stringResource(Res.string.shuffle),
                                     tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -411,7 +437,11 @@ fun WindowScope.TopBarWithPlayer(
                                 contentPadding = PaddingValues(horizontal = 0.dp),
                                 modifier = Modifier.height(36.dp).weight(backButtonWeight),
                             ) {
-                                Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
+                                Icon(
+                                    MetrolistIcons.Rounded.SkipPrevious,
+                                    stringResource(Res.string.previous),
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
 
                             Spacer(Modifier.width(4.dp))
@@ -439,7 +469,7 @@ fun WindowScope.TopBarWithPlayer(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        if (isPlaying) "Pause" else "Play",
+                                        if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -461,7 +491,7 @@ fun WindowScope.TopBarWithPlayer(
                                 contentPadding = PaddingValues(horizontal = 0.dp),
                                 modifier = Modifier.height(36.dp).weight(nextButtonWeight),
                             ) {
-                                Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
+                                Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), modifier = Modifier.size(18.dp))
                             }
 
                             Spacer(Modifier.width(4.dp))
@@ -476,7 +506,7 @@ fun WindowScope.TopBarWithPlayer(
                                     } else {
                                         MetrolistIcons.Outlined.Repeat
                                     },
-                                    contentDescription = "Repeat",
+                                    contentDescription = stringResource(Res.string.repeat),
                                     tint =
                                         if (PlayerState.repeatMode != RepeatMode.OFF) {
                                             colorScheme.primary
@@ -571,7 +601,7 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.FormatAlignCenter,
-                                    contentDescription = "Lyrics",
+                                    contentDescription = stringResource(Res.string.lyrics),
                                     tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -586,7 +616,7 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Icon(
                                     MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                    contentDescription = "Queue",
+                                    contentDescription = stringResource(Res.string.queue),
                                     tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -603,7 +633,14 @@ fun WindowScope.TopBarWithPlayer(
                                         } else {
                                             MetrolistIcons.Outlined.Fullscreen
                                         },
-                                    contentDescription = if (UiState.isPlayerFullscreen) "Exit fullscreen" else "Fullscreen",
+                                    contentDescription =
+                                        if (UiState.isPlayerFullscreen) {
+                                            stringResource(
+                                                Res.string.exit_fullscreen,
+                                            )
+                                        } else {
+                                            stringResource(Res.string.fullscreen)
+                                        },
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -701,18 +738,18 @@ fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
         listOfNotNull(
             PlayerControlAction(
                 MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
-                "Go back",
+                stringResource(Res.string.go_back),
                 ::navigateBack,
                 enabled = NavigationState.canGoBack,
             ),
             PlayerControlAction(
                 MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
-                "Go forward",
+                stringResource(Res.string.go_forward),
                 ::navigateForward,
                 enabled = NavigationState.canGoForward,
             ),
             onRefresh?.let {
-                PlayerControlAction(MetrolistIcons.Outlined.Refresh, "Refresh", it)
+                PlayerControlAction(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), it)
             },
         )
 
@@ -890,6 +927,8 @@ fun M3ExpressiveSearchBar(
 
     val shortcutBadgeText = if (OsUtil.isMac) "⌘K" else "Ctrl+K"
 
+    val searchMusicDesc = stringResource(Res.string.search_music)
+
     Box(
         modifier =
             modifier
@@ -913,7 +952,7 @@ fun M3ExpressiveSearchBar(
                     .focusRequester(focusRequester)
                     .fillMaxWidth()
                     .height(36.dp)
-                    .semantics { contentDescription = "Search music" }
+                    .semantics { contentDescription = searchMusicDesc }
                     .background(containerColor, CircleShape)
                     .border(BorderStroke(1.dp, borderColor), CircleShape)
                     .onFocusChanged {
@@ -997,7 +1036,7 @@ fun M3ExpressiveSearchBar(
                 ) {
                     Icon(
                         MetrolistIcons.Default.Search,
-                        contentDescription = "Search",
+                        contentDescription = stringResource(Res.string.search),
                         modifier = Modifier.size(18.dp),
                         tint = if (isSearchFocused) colorScheme.primary else colorScheme.onSurfaceVariant,
                     )
@@ -1005,7 +1044,7 @@ fun M3ExpressiveSearchBar(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (searchText.isEmpty()) {
                             Text(
-                                "Search music...",
+                                stringResource(Res.string.search_placeholder),
                                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -1022,7 +1061,7 @@ fun M3ExpressiveSearchBar(
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
-                                contentDescription = "Clear search",
+                                contentDescription = stringResource(Res.string.clear_search),
                                 modifier = Modifier.size(16.dp),
                                 tint = colorScheme.onSurfaceVariant,
                             )
@@ -1114,7 +1153,7 @@ fun M3ExpressiveSearchBar(
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
-                                    "Remove $query from search history",
+                                    stringResource(Res.string.remove_from_search_history, query),
                                     modifier = Modifier.size(16.dp),
                                     tint = iconColor.copy(alpha = 0.7f),
                                 )
@@ -1213,7 +1252,7 @@ fun ExpressiveDownloadIndicatorPill(
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Download,
-                        contentDescription = "Downloading",
+                        contentDescription = stringResource(Res.string.downloading),
                         tint = colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(14.dp),
                     )
@@ -1263,7 +1302,7 @@ fun ExpressiveDownloadIndicatorPill(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Downloading ($totalInQueue)",
+                            stringResource(Res.string.downloading_count, totalInQueue),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = colorScheme.onSurface,
                         )
@@ -1273,7 +1312,7 @@ fun ExpressiveDownloadIndicatorPill(
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(Res.string.close),
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(14.dp),
                             )
@@ -1316,7 +1355,13 @@ fun ExpressiveDownloadIndicatorPill(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        if (state == DownloadState.QUEUED) "Queued" else "${(animatedItemProgress * 100).toInt()}%",
+                                        if (state ==
+                                            DownloadState.QUEUED
+                                        ) {
+                                            stringResource(Res.string.queued)
+                                        } else {
+                                            "${(animatedItemProgress * 100).toInt()}%"
+                                        },
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = colorScheme.primary,
                                     )
@@ -1366,7 +1411,7 @@ fun ExpressiveDownloadIndicatorPill(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                "Stop Downloading",
+                                stringResource(Res.string.stop_downloading),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = colorScheme.onErrorContainer,
                             )

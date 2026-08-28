@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.devtools_playback_client
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_diagnostics_description
@@ -27,6 +28,7 @@ import com.metrolist.shared.generated.resources.devtools_playback_client_legend_
 import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first_description
+import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
 import org.jetbrains.compose.resources.stringResource
@@ -78,7 +80,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         item {
             Text(
-                "Devtools",
+                stringResource(Res.string.devtools_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 24.dp),
@@ -89,7 +91,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
         }
         item {
             Material3SettingsGroup(
-                title = "Playback client",
+                title = stringResource(Res.string.devtools_playback_client),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("playback", "client", "SABR", "streaming", "YouTube"),
                 items =

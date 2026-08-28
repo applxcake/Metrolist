@@ -38,10 +38,16 @@ import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.play_latest
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.saved
+import com.metrolist.shared.generated.resources.unable_to_load_podcast_default
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PodcastScreen(colorScheme: ColorScheme) {
@@ -55,7 +61,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
 
         page == null -> {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(PodcastState.error ?: "Unable to load podcast", color = colorScheme.error)
+                Text(PodcastState.error ?: stringResource(Res.string.unable_to_load_podcast_default), color = colorScheme.error)
             }
         }
 
@@ -92,10 +98,10 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                                     ) {
                                         Icon(MetrolistIcons.Rounded.PlayArrow, null)
                                         Spacer(Modifier.size(8.dp))
-                                        Text("Play latest")
+                                        Text(stringResource(Res.string.play_latest))
                                     }
                                     FilledTonalButton(onClick = PodcastState::togglePodcastSaved) {
-                                        Text(if (page.saved) "Saved" else "Save")
+                                        Text(if (page.saved) stringResource(Res.string.saved) else stringResource(Res.string.save))
                                     }
                                     IconButton(onClick = podcastMenu::open) {
                                         Icon(MetrolistIcons.Default.MoreVert, "Podcast actions")

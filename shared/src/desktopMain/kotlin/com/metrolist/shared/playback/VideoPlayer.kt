@@ -89,9 +89,10 @@ actual class VideoPlayer actual constructor(
     var onStreamExpired: ((Int?) -> Unit)? = null
 
     fun getBufferedPositionMs(overrideDurationMs: Long = 0L): Long {
-        val dur = overrideDurationMs.takeIf { it > 0L }
-            ?: runCatching { grabber?.getLengthInTime()?.let { it / 1000L } }.getOrNull()
-            ?: 0L
+        val dur =
+            overrideDurationMs.takeIf { it > 0L }
+                ?: runCatching { grabber?.getLengthInTime()?.let { it / 1000L } }.getOrNull()
+                ?: 0L
         val source = seekableSource
         if (source != null) {
             val totalSize = source.mediaSize ?: 0L

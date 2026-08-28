@@ -44,17 +44,51 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cached_songs_empty
+import com.metrolist.shared.generated.resources.cached_songs_empty_hint
+import com.metrolist.shared.generated.resources.cached_songs_subtitle
+import com.metrolist.shared.generated.resources.cached_songs_title
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.clear_collection_confirm
 import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
+import com.metrolist.shared.generated.resources.confirm_clear_collection
+import com.metrolist.shared.generated.resources.confirm_delete_stored_audio
 import com.metrolist.shared.generated.resources.deselect_all
+import com.metrolist.shared.generated.resources.downloaded_songs_empty
+import com.metrolist.shared.generated.resources.downloaded_songs_empty_hint
+import com.metrolist.shared.generated.resources.downloaded_songs_subtitle
+import com.metrolist.shared.generated.resources.downloaded_songs_title
 import com.metrolist.shared.generated.resources.file_size
+import com.metrolist.shared.generated.resources.liked_songs_empty
+import com.metrolist.shared.generated.resources.liked_songs_empty_hint
+import com.metrolist.shared.generated.resources.liked_songs_subtitle
+import com.metrolist.shared.generated.resources.liked_songs_title
+import com.metrolist.shared.generated.resources.menu
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.remove_from_device_desc
 import com.metrolist.shared.generated.resources.remove_selected_count
+import com.metrolist.shared.generated.resources.remove_songs_from_device_confirm
 import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sort_options
 import com.metrolist.shared.generated.resources.stored_search_songs
 import com.metrolist.shared.generated.resources.stored_sort_last_used
 import com.metrolist.shared.generated.resources.title
+import com.metrolist.shared.generated.resources.top_playlist_empty
+import com.metrolist.shared.generated.resources.top_playlist_empty_hint
+import com.metrolist.shared.generated.resources.top_playlist_subtitle
+import com.metrolist.shared.generated.resources.top_playlist_title
+import com.metrolist.shared.generated.resources.upload_action
+import com.metrolist.shared.generated.resources.upload_failed_simple
+import com.metrolist.shared.generated.resources.uploaded_songs_empty
+import com.metrolist.shared.generated.resources.uploaded_songs_empty_hint
+import com.metrolist.shared.generated.resources.uploaded_songs_subtitle
+import com.metrolist.shared.generated.resources.uploaded_songs_title
+import com.metrolist.shared.generated.resources.uploading_action
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
@@ -72,6 +106,7 @@ import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import javax.swing.JFileChooser
@@ -131,14 +166,14 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
         LoadingScreen()
     } else {
         LocalPlaylistLayout(
-            title = "Liked Songs",
-            subtitle = "Your favorite songs",
+            title = stringResource(Res.string.liked_songs_title),
+            subtitle = stringResource(Res.string.liked_songs_subtitle),
             icon = MetrolistIcons.Filled.Favorite,
             iconBackground = colorScheme.error,
             songs = songs,
             colorScheme = colorScheme,
-            emptyMessage = "No liked songs",
-            emptyHint = "Songs you like will appear here.\nTap the heart icon on any song to add it to your liked songs.",
+            emptyMessage = stringResource(Res.string.liked_songs_empty),
+            emptyHint = stringResource(Res.string.liked_songs_empty_hint),
         )
     }
 }
@@ -163,15 +198,15 @@ private fun TopPlaylistScreen(colorScheme: ColorScheme) {
         }
 
     LocalPlaylistLayout(
-        title = "My Top 50",
-        subtitle = "Based on your play history",
+        title = stringResource(Res.string.top_playlist_title),
+        subtitle = stringResource(Res.string.top_playlist_subtitle),
         icon = MetrolistIcons.Outlined.Star,
         iconBackground = colorScheme.primaryContainer,
         iconTint = colorScheme.onPrimaryContainer,
         songs = songs,
         colorScheme = colorScheme,
-        emptyMessage = "No songs yet",
-        emptyHint = "Play some music to build your top 50.",
+        emptyMessage = stringResource(Res.string.top_playlist_empty),
+        emptyHint = stringResource(Res.string.top_playlist_empty_hint),
         extraInfoProvider = { index, _ ->
             val playCount = stats.getOrNull(index)?.playCount
             if (playCount != null) {
@@ -201,15 +236,15 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
         }
 
     LocalPlaylistLayout(
-        title = "Downloaded Songs",
-        subtitle = "Available offline",
+        title = stringResource(Res.string.downloaded_songs_title),
+        subtitle = stringResource(Res.string.downloaded_songs_subtitle),
         icon = MetrolistIcons.Outlined.Download,
         iconBackground = colorScheme.secondaryContainer,
         iconTint = colorScheme.onSecondaryContainer,
         songs = songs,
         colorScheme = colorScheme,
-        emptyMessage = "No downloaded songs",
-        emptyHint = "Download support is now available!\nClick the download button on any song to save it for offline playback.",
+        emptyMessage = stringResource(Res.string.downloaded_songs_empty),
+        emptyHint = stringResource(Res.string.downloaded_songs_empty_hint),
         collectionMetadata = metadata,
         onRemoveSongs = { ids -> ids.forEach(DownloadManager::deleteDownload) },
         onClearCollection = DownloadManager::clearAllDownloads,
@@ -238,15 +273,15 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())
 
     LocalPlaylistLayout(
-        title = "Cached Songs",
-        subtitle = "$cacheSizeMB MB cached while streaming",
+        title = stringResource(Res.string.cached_songs_title),
+        subtitle = stringResource(Res.string.cached_songs_subtitle, cacheSizeMB),
         icon = MetrolistIcons.Outlined.OfflinePin,
         iconBackground = colorScheme.tertiaryContainer,
         iconTint = colorScheme.onTertiaryContainer,
         songs = songs,
         colorScheme = colorScheme,
-        emptyMessage = "No cached songs",
-        emptyHint = "Songs cached as a side effect of playback will appear here.",
+        emptyMessage = stringResource(Res.string.cached_songs_empty),
+        emptyHint = stringResource(Res.string.cached_songs_empty_hint),
         collectionMetadata = metadata,
         onRemoveSongs = { ids -> ids.forEach(SongCacheManager::removeSongFromCache) },
         onClearCollection = SongCacheManager::clearCache,
@@ -288,16 +323,16 @@ private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
     }
 
     LocalPlaylistLayout(
-        title = "Uploaded Songs",
-        subtitle = "Songs you've uploaded to YouTube Music",
+        title = stringResource(Res.string.uploaded_songs_title),
+        subtitle = stringResource(Res.string.uploaded_songs_subtitle),
         icon = MetrolistIcons.Outlined.CloudUpload,
         iconBackground = colorScheme.surfaceVariant,
         iconTint = colorScheme.onSurfaceVariant,
         songs = songs,
         colorScheme = colorScheme,
-        emptyMessage = "No uploaded songs",
-        emptyHint = uploadError ?: "Songs you upload to YouTube Music will appear here.",
-        headerActionLabel = if (isUploading) "Uploading" else "Upload",
+        emptyMessage = stringResource(Res.string.uploaded_songs_empty),
+        emptyHint = uploadError ?: stringResource(Res.string.uploaded_songs_empty_hint),
+        headerActionLabel = if (isUploading) stringResource(Res.string.uploading_action) else stringResource(Res.string.upload_action),
         headerActionIcon = MetrolistIcons.Outlined.CloudUpload,
         isHeaderActionLoading = isUploading,
         onHeaderAction = {
@@ -440,8 +475,8 @@ private fun LocalPlaylistLayout(
     if (confirmSelectedRemoval) {
         AlertDialog(
             onDismissRequest = { confirmSelectedRemoval = false },
-            title = { Text("Remove ${selectedIds.size} songs from this device?") },
-            text = { Text("The selected stored audio files will be deleted.") },
+            title = { Text(pluralStringResource(Res.plurals.remove_songs_from_device_confirm, selectedIds.size, selectedIds.size)) },
+            text = { Text(stringResource(Res.string.confirm_delete_stored_audio)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -450,16 +485,16 @@ private fun LocalPlaylistLayout(
                         confirmSelectedRemoval = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                ) { Text("Remove") }
+                ) { Text(stringResource(Res.string.remove)) }
             },
-            dismissButton = { TextButton(onClick = { confirmSelectedRemoval = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmSelectedRemoval = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear $title?") },
-            text = { Text("All stored audio files in this collection will be deleted.") },
+            title = { Text(stringResource(Res.string.clear_collection_confirm, title)) },
+            text = { Text(stringResource(Res.string.confirm_clear_collection)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -468,9 +503,9 @@ private fun LocalPlaylistLayout(
                         confirmClear = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                ) { Text("Clear") }
+                ) { Text(stringResource(Res.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -522,7 +557,7 @@ private fun LocalPlaylistDesktopLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
                     }
                 }
 
@@ -590,12 +625,12 @@ private fun LocalPlaylistDesktopLayout(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.PlayArrow,
-                                        "Play",
+                                        stringResource(Res.string.play),
                                         tint = colorScheme.onPrimary,
                                         modifier = Modifier.size(24.dp),
                                     )
                                     Text(
-                                        "Play",
+                                        stringResource(Res.string.play),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colorScheme.onPrimary,
@@ -799,7 +834,7 @@ private fun LocalPlaylistCompactLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
                     }
                     IconButton(onClick = collectionMenu::open) {
                         Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
@@ -840,7 +875,7 @@ private fun LocalPlaylistCompactLayout(
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                     Icon(
                                         MetrolistIcons.Filled.PlayArrow,
-                                        "Play",
+                                        stringResource(Res.string.play),
                                         tint = colorScheme.onPrimary,
                                         modifier = Modifier.size(24.dp),
                                     )

@@ -103,6 +103,7 @@
     <string name="remove_download">Remove download</string>
     <string name="add_to_playlist">Add to playlist</string>
     <string name="view_artist">View artist</string>
+    <string name="view_song_info">View the song\'s information</string>
     <string name="view_album">View album</string>
     <string name="refetch">Refetch</string>
     <string name="share">Share</string>
@@ -129,6 +130,7 @@
 
     <string name="edit_lyrics">Edit lyrics</string>
     <string name="search_lyrics">Search lyrics</string>
+    <string name="select_songs">Select songs</string>
 
     <string name="edit_song">Edit song</string>
     <!-- Translators: Field label in the edit-song dialog. -->
@@ -2054,4 +2056,530 @@
     <string name="menu_remove_download">Remove Download</string>
     <string name="menu_history">History</string>
     <string name="menu_stats">Stats</string>
+
+    <!-- Desktop: player / sleep timer -->
+    <string name="sleep_timer_end_of_song">End of current song</string>
+    <string name="fade_out_audio">Fade out audio</string>
+    <string name="loading_details">Loading details...</string>
+    <string name="sign_in_to_add_playlists">Sign in to add to playlists</string>
+    <string name="sign_in">Sign in</string>
+    <string name="stats_for_nerds">Stats for nerds</string>
+    <string name="copy_debug_info">Copy debug info</string>
+    <string name="copy_url_at_current_time">Copy URL at current time</string>
+    <string name="offset_ms">%1$d ms</string>
+    <string name="positive_values_delay_lyrics">Positive values delay lyrics</string>
+    <string name="loading_provider_results">Loading provider results...</string>
+    <string name="retry_cleanup">Retry cleanup</string>
+    <string name="windows_login_helper">Windows Login Helper</string>
+    <string name="start_login_process">Start Login Process</string>
+    <string name="complete_sign_in">Complete sign-in</string>
+    <string name="youtube_login_webview_unwritable">YouTube login cannot start because its WebView data directory is not writable.</string>
+    <string name="discord_login_webview_unwritable">Discord login cannot start because its WebView data directory is not writable.</string>
+    <string name="confirm_delete_stored_audio">The selected stored audio files will be deleted.</string>
+    <string name="clear_collection_confirm">Clear %1$s?</string>
+    <string name="confirm_clear_collection">All stored audio files in this collection will be deleted.</string>
+    <string name="enable_rich_presence">Enable Rich Presence</string>
+    <string name="share_music_discord">Share your current music on Discord</string>
+    <string name="app_id">App ID</string>
+    <string name="discord_application_id">Discord application ID</string>
+    <string name="discord_app_id_placeholder">Leave empty for default (Metrolist)</string>
+    <string name="apply">Apply</string>
+    <string name="activity_type">Activity Type</string>
+    <string name="show_when_paused">Show when paused</string>
+    <string name="show_when_paused_desc">Keep your status visible even when music is not playing</string>
+    <string name="show_details">Show Details</string>
+    <string name="show_details_desc">Show song title as primary status</string>
+    <string name="show_buttons">Show Buttons</string>
+    <string name="show_buttons_desc">Show clickable buttons in your Discord profile</string>
+    <string name="button_number">Button %1$d</string>
+    <string name="logout">Logout</string>
+    <string name="enable_scrobbling">Enable Scrobbling</string>
+    <string name="scrobbling_desc">Automatically scrobble tracks</string>
+    <string name="send_now_playing">Send Now Playing</string>
+    <string name="send_now_playing_desc">Update your Last.fm status while listening</string>
+    <string name="min_track_duration">Minimum Track Duration: %1$ds</string>
+    <string name="max_delay">Maximum Delay: %1$ds</string>
+    <string name="login_to_lastfm">Login to Last.fm</string>
+    <string name="deleting_history_item">Deleting history item</string>
+    <string name="deleting_history_wait">Please wait while the history entry is removed.</string>
+    <string name="edit_metadata">Edit metadata</string>
+    <string name="library">Library</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="error">Error</string>
+    <string name="start">Start</string>
+    <string name="form_label">Label</string>
+    <string name="form_url">URL</string>
+
+    <plurals name="remove_songs_from_device_confirm">
+        <item quantity="one">Remove %1$d song from this device?</item>
+        <item quantity="other">Remove %1$d songs from this device?</item>
+    </plurals>
+    <plurals name="delete_history_items_confirm">
+        <item quantity="one">Delete %1$d history item?</item>
+        <item quantity="other">Delete %1$d history items?</item>
+    </plurals>
+
+    <!-- Desktop: integrations overlay (Discord / ListenBrainz) -->
+    <string name="show_artist_icons">Show artist icons</string>
+    <string name="show_artist_icons_desc">Display artist profile pictures in Discord status</string>
+    <string name="listenbrainz_submit_desc">Submit listens using your ListenBrainz token</string>
+    <string name="listenbrainz_scrobbling_desc">Submit played tracks to ListenBrainz</string>
+    <string name="connect_listenbrainz">Connect ListenBrainz</string>
+    <string name="user_token">User token</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="check_for_updates_desc">Automatically checks for new app versions</string>
+
+    <!-- Desktop: Listen Together settings -->
+    <string name="blocked_users">Blocked users</string>
+    <string name="server">Server</string>
+    <string name="auto_approve_join">Auto-approve join requests</string>
+    <string name="auto_approve_join_desc">Automatically allow users to join your room without manual approval</string>
+    <string name="auto_approve_suggestions">Auto-approve song suggestions</string>
+    <string name="auto_approve_suggestions_desc">Automatically add suggested tracks to the queue</string>
+    <string name="sync_host_volume">Sync host volume</string>
+    <string name="sync_host_volume_desc">Guests match the host\'s volume level when the host syncs volume</string>
+    <string name="shared_room_code">Shared room code</string>
+    <string name="auto_join_paired">Auto-join paired room</string>
+    <string name="auto_join_paired_desc">Join the saved room code on startup when a username is set.</string>
+    <string name="server_logs">Server logs</string>
+    <string name="server_logs_desc">Debug and connection logs</string>
+    <string name="username_to_block">Username to block</string>
+    <string name="display_name">Display name</string>
+    <string name="custom_ws_url">Custom WebSocket URL</string>
+    <string name="add_custom_server">Add custom server</string>
+
+    <!-- Desktop: storage settings -->
+    <string name="enable_song_cache">Enable Song Cache</string>
+    <string name="enable_song_cache_desc">Automatically cache songs during playback</string>
+
+    <!-- Desktop: application logs -->
+    <string name="app_logs">Application Logs</string>
+    <string name="no_logs_available">No logs available</string>
+    <string name="export_logs">Export Logs</string>
+
+    <!-- Desktop: backup & restore -->
+    <string name="backup_restore">Backup and restore</string>
+    <string name="create_backup">Create backup</string>
+    <string name="create_backup_desc">Export all settings, accounts, credentials, and library data</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="restore_backup_desc">Import an Android or desktop Metrolist backup and restart</string>
+    <string name="import_from_spotify">Import from Spotify</string>
+    <string name="import_from_spotify_desc">Choose Spotify playlists, review their songs, and copy them to YouTube Music</string>
+    <string name="sensitive_backup">Sensitive backup</string>
+    <string name="restore_backup_confirm">Restore backup?</string>
+    <string name="restore">Restore</string>
+    <string name="restoring_backup">Restoring your backup…\nMetrolist will restart automatically.</string>
+
+    <!-- Desktop: history -->
+    <string name="action_cannot_undone">This action cannot be undone.</string>
+    <string name="also_delete_from_youtube">Also delete from YouTube</string>
+    <string name="delete_history_item_confirm">Delete history item?</string>
+    <string name="remove_from_history_confirm">Remove "%1$s" from your listening history.</string>
+    <string name="remote_deletion_unavailable">Remote deletion is unavailable until this item has synced from YouTube while you are signed in.</string>
+
+    <!-- Desktop: library -->
+    <string name="hidden_items_count">Hidden items (%1$d)</string>
+    <string name="hidden_library_items">Hidden library items</string>
+    <string name="delete_playlist_confirm">Delete playlist?</string>
+    <string name="delete_playlist_desc">This removes %1$s from YouTube Music.</string>
+
+    <!-- Desktop: Listen Together -->
+    <string name="leave_room_confirm">Are you sure you want to leave this Listen Together session?</string>
+    <string name="leave">Leave</string>
+    <string name="room_code">Room Code</string>
+    <string name="room_code_hint">Room codes contain 8 characters</string>
+    <string name="join_paired_room">Join paired room</string>
+    <string name="create_room">Create Room</string>
+    <string name="join_room">Join Room</string>
+    <string name="copy_code">Copy code</string>
+    <string name="suggest_track">Suggest a Track</string>
+    <string name="reconnect">Reconnect</string>
+    <string name="kick_user_confirm">Kick %1$s?</string>
+    <string name="kick_user_desc">This user will be removed from the room.</string>
+    <string name="kick">Kick</string>
+    <string name="wants_to_join">Wants to join</string>
+    <string name="track_title">Track Title</string>
+    <string name="album_optional">Album (optional)</string>
+
+    <!-- Desktop: onboarding -->
+    <string name="privacy_policy">Read our privacy policy</string>
+    <string name="log_in">Log in</string>
+    <string name="restore_from_backup">Restore from backup</string>
+    <string name="onboarding_backup_picker_title">Restore Metrolist backup</string>
+    <string name="onboarding_backup_picker_error">Could not open the backup picker: %1$s</string>
+    <string name="onboarding_backup_restart_failed">The backup is ready, but Metrolist could not restart: %1$s</string>
+    <string name="onboarding_backup_restore_failed">Restore failed: %1$s</string>
+
+    <!-- Desktop: misc -->
+    <string name="no_items_found">No items found</string>
+    <string name="all">All</string>
+    <string name="warnings">Warnings+</string>
+    <string name="errors">Errors</string>
+    <string name="export_action">Export</string>
+
+    <!-- Desktop: ui/components internationalization -->
+    <string name="toggle_sidebar">Toggle Sidebar</string>
+    <string name="done_editing">Done editing</string>
+    <string name="edit_sidebar">Edit sidebar</string>
+    <string name="exit_fullscreen">Exit fullscreen</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="go_back">Go back</string>
+    <string name="go_forward">Go forward</string>
+    <string name="search_music">Search music</string>
+    <string name="clear_search">Clear search</string>
+    <string name="remove_from_search_history">Remove %1$s from search history</string>
+    <string name="downloading">Downloading</string>
+    <string name="downloading_count">Downloading (%1$d)</string>
+    <string name="queued">Queued</string>
+    <string name="stop_downloading">Stop Downloading</string>
+    <string name="cancel_editing_and_collapse">Cancel editing and collapse</string>
+    <string name="collapse_navigation_rail">Collapse navigation rail</string>
+    <string name="done_editing_navigation">Done editing navigation</string>
+    <string name="edit_navigation_items">Edit navigation items</string>
+    <string name="expand_navigation_rail">Expand navigation rail</string>
+    <string name="move_x_up">Move %1$s up</string>
+    <string name="move_x_down">Move %1$s down</string>
+    <string name="drag_to_reorder_x">Drag to reorder %1$s</string>
+    <string name="refresh_home">Refresh Home</string>
+    <string name="search_ellipsis">Search...</string>
+    <string name="close_fullscreen_player">Close fullscreen player</string>
+    <string name="close_queue">Close queue</string>
+    <string name="no_recommendations">No recommendations</string>
+    <string name="close_search">Close search</string>
+    <string name="search_for_music">Search for music...</string>
+    <string name="close_video_fullscreen">Close video fullscreen</string>
+    <string name="thumbnail">Thumbnail</string>
+    <string name="miniplayer">Miniplayer</string>
+    <string name="no_track_playing">Not Playing</string>
+    <string name="enter_focus_mode">Enter focus mode</string>
+    <string name="close_miniplayer">Close miniplayer</string>
+    <string name="exit_focus_mode">Exit focus mode</string>
+    <string name="more_options_for">More options for %1$s</string>
+    <string name="keyboard_shortcuts_sheet">Keyboard Shortcuts Sheet</string>
+    <string name="keyboard_shortcuts">Keyboard Shortcuts</string>
+    <string name="press_x_or_esc_to_dismiss">Press %1$s ` or Esc to dismiss</string>
+    <string name="search_shortcuts">Search shortcuts...</string>
+    <string name="no_shortcuts_matching">No shortcuts matching "%1$s"</string>
+    <string name="or">or</string>
+    <string name="no_lyrics_for_this_track">No lyrics for this track</string>
+
+    <!-- Desktop: keyboard shortcuts sheet -->
+    <string name="shortcuts_playback">Playback</string>
+    <string name="shortcuts_volume">Volume</string>
+    <string name="shortcuts_music_video">Music Video</string>
+    <string name="shortcuts_navigation_interface">Navigation &amp; Interface</string>
+    <string name="shortcut_play_pause">Play / Pause</string>
+    <string name="shortcut_seek_backward_forward">Seek backward / forward 5s</string>
+    <string name="shortcut_jump_percent" formatted="false">Jump to 0% – 90%</string>
+    <string name="shortcut_next_track">Next track</string>
+    <string name="shortcut_previous_track">Previous track</string>
+    <string name="shortcut_toggle_shuffle">Toggle shuffle</string>
+    <string name="shortcut_cycle_repeat">Cycle repeat mode</string>
+    <string name="shortcut_volume_up_down">Volume up / down 10%</string>
+    <string name="shortcut_volume_step">Volume step up / down</string>
+    <string name="shortcut_mute_unmute">Mute / Unmute</string>
+    <string name="shortcut_toggle_video">Toggle video mode / viewer</string>
+    <string name="shortcut_toggle_fullscreen_video">Toggle fullscreen video</string>
+    <string name="shortcut_toggle_captions">Toggle captions / subtitles</string>
+    <string name="shortcut_open_search">Open search</string>
+    <string name="shortcut_toggle_lyrics">Toggle lyrics panel / drawer</string>
+    <string name="shortcut_toggle_queue">Toggle queue panel / drawer</string>
+    <string name="shortcut_open_settings">Open settings</string>
+    <string name="shortcut_toggle_shortcuts">Toggle shortcuts sheet</string>
+    <string name="shortcut_developer_log">Developer log viewer</string>
+    <string name="shortcut_dismiss_dialogs">Dismiss / close dialogs or fullscreen</string>
+    <string name="shortcut_reload_app">Reload application</string>
+
+    <!-- Desktop player & lyrics menu -->
+    <string name="add_romanization_below_lyrics">Add romanization below lyrics</string>
+    <string name="ai_translation">AI translation</string>
+    <string name="allow_song_to_be_liked_again">Allow this song to be liked again</string>
+    <string name="automatic_mode">Automatic mode</string>
+    <string name="display_gaps_between_sections">Display gaps between lyric sections</string>
+    <string name="download_album">Download album</string>
+    <string name="download_all">Download all</string>
+    <string name="download_episodes">Download episodes</string>
+    <string name="download_playlist">Download playlist</string>
+    <string name="downloading_percent">Downloading... %1$d%%</string>
+    <string name="follow_agent_positioning_hints">Follow agent positioning hints</string>
+    <string name="hide_lyrics">Hide lyrics</string>
+    <string name="hide_queue">Hide queue</string>
+    <string name="lyrics_menu">Lyrics menu</string>
+    <string name="manual_translate_this_track">Manual: translate this track</string>
+    <string name="make_available_offline">Make available for offline playback</string>
+    <string name="media_details">Media Details</string>
+    <string name="no_media_information_available">No media information available</string>
+    <string name="no_provider_results_found">No provider results found</string>
+    <string name="offset">Offset</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="remove_from_saved_podcasts">Remove from saved podcasts</string>
+    <string name="romanize_track">Romanize track</string>
+    <string name="save_podcast">Save podcast</string>
+    <string name="select_to_cancel">Select to cancel</string>
+    <string name="show_interval_indicator">Show interval indicator</string>
+    <string name="show_lyrics">Show lyrics</string>
+    <string name="show_queue">Show queue</string>
+    <string name="sleep_label">Sleep</string>
+    <string name="stopping_after_current_song">Stopping after current song</string>
+    <string name="stop_music_after_set_time">Stop music after a set time</string>
+    <string name="unsubscribe">Unsubscribe</string>
+
+    <!-- Desktop media details dialog -->
+    <string name="basic_information">Basic Information</string>
+    <string name="detail_add_token">Add Token</string>
+    <string name="detail_album">Album</string>
+    <string name="detail_artist">Artist</string>
+    <string name="detail_available">Available</string>
+    <string name="detail_content">Content</string>
+    <string name="detail_duration">Duration</string>
+    <string name="detail_endpoint_params">Endpoint Params</string>
+    <string name="detail_explicit">Explicit</string>
+    <string name="detail_in_library">In Library</string>
+    <string name="detail_none">None</string>
+    <string name="detail_remove_token">Remove Token</string>
+    <string name="detail_title">Title</string>
+    <string name="detail_thumbnail_url">Thumbnail URL</string>
+    <string name="detail_video_id">Video ID</string>
+    <string name="dislike_this_song_on_youtube_music">Dislike this song on YouTube Music</string>
+    <string name="library_status">Library Status</string>
+    <string name="technical_information">Technical Information</string>
+
+    <!-- Desktop queue / context menu descriptions -->
+    <string name="add_to_bottom_of_queue">Add to the bottom of your queue</string>
+    <string name="add_to_top_of_queue">Add to the top of your queue</string>
+    <string name="change_playlist_name">Change playlist name</string>
+
+    <plurals name="n_song">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+
+    <!-- Desktop: misc additions for i18n -->
+    <string name="app_data">App data</string>
+    <string name="backup_picker_title">Restore Metrolist backup</string>
+    <string name="create_backup_dialog_title">Create Metrolist backup</string>
+    <string name="backup_created">Backup created</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="could_not_open_file_picker">Could not open file picker: %1$s</string>
+    <string name="restore_replaces_data">This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically.</string>
+    <string name="sign_in_before_spotify_import">Sign in to YouTube Music before importing Spotify playlists.</string>
+    <string name="unknown_error">Unknown</string>
+    <string name="backup_filename">metrolist-backup</string>
+    <string name="create_backup_countdown">Create backup (%1$d)</string>
+
+    <!-- Desktop: Listen Together settings -->
+    <string name="paired_devices">Paired devices</string>
+    <string name="listen_together_title">Listen Together</string>
+    <string name="username_to_block_hint">No blocked users</string>
+    <string name="blocked_user_count">%1$d blocked</string>
+    <string name="listen_together_log_title">Listen Together Logs</string>
+    <string name="logs_copied_to_clipboard">Logs copied to clipboard</string>
+    <string name="logs_cleared">Logs cleared</string>
+    <string name="copy_all">Copy All</string>
+    <string name="clear_logs">Clear Logs</string>
+    <string name="listen_together_how_it_works">How it works</string>
+    <string name="listen_together_how_it_works_body">Listen Together allows you to listen to music in sync with friends. The host controls playback and guests follow along automatically.</string>
+    <string name="listen_together_how_it_works_bullets">• Create a room to become the host\n• Share your room code with friends\n• Guests can join using the room code\n• Only the host can control playback</string>
+    <string name="remove_server">Remove server</string>
+    <string name="selected">Selected</string>
+    <string name="choose_server_or_add_custom">Choose a public server or add a custom WebSocket endpoint.</string>
+
+    <!-- Desktop: integrations overlay -->
+    <string name="discord_rich_presence_title">Discord Rich Presence</string>
+    <string name="discord_connected">Connected</string>
+    <string name="discord_authorizing">Authorizing...</string>
+    <string name="discord_disconnected">Disconnected</string>
+    <string name="discord_not_logged_in">Not logged in</string>
+    <string name="discord_logged_in">Logged in</string>
+    <string name="discord_app_id_help">Determines the activity name shown in Discord. Create your own app at discord.com/developers/applications.</string>
+    <string name="discord_available_variables">Available variables:</string>
+    <string name="discord_available_variables_body">{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}</string>
+    <string name="discord_account_section">Account</string>
+    <string name="basic_settings">Basic Settings</string>
+    <string name="lastfm_description">Connect Last.fm and tune scrobble behavior.</string>
+    <string name="lastfm_logged_in_as">Logged in as %1$s</string>
+    <string name="lastfm_not_logged_in">Not logged in</string>
+    <string name="lastfm_scrobble_music">Scrobble your music to Last.fm</string>
+    <string name="lastfm_scrobble_sensitivity_title">Scrobble Sensitivity</string>
+    <string name="lastfm_scrobble_percentage">Percentage: %1$d%%</string>
+    <string name="lastfm_changes_save_automatically">Changes save automatically.</string>
+    <string name="lastfm_invalid_credentials">Invalid username or password. Please check your Last.fm credentials.</string>
+    <string name="lastfm_login_session_invalid">Invalid session response</string>
+    <string name="lastfm_login_failed">Login failed</string>
+    <string name="lastfm_logging_in">Logging in to Last.fm</string>
+    <string name="lastfm_account_section">Account</string>
+    <string name="lastfm_scrobbling_section">Scrobbling</string>
+    <string name="listenbrainz_description">Connect ListenBrainz and tune scrobble behavior.</string>
+    <string name="listenbrainz_connected_as">Connected as %1$s</string>
+    <string name="listenbrainz_not_connected">Not connected</string>
+    <string name="updates">Updates</string>
+    <string name="update_settings">Update Settings</string>
+    <string name="update_downloading_manager">Downloading update manager</string>
+    <string name="update_failed">Update failed</string>
+    <string name="update_available">Update available</string>
+    <string name="update_version_available">Version %1$s is available</string>
+    <string name="connect_to_listenbrainz_in_progress">Connecting to ListenBrainz</string>
+    <string name="listenbrainz_connect_failed">Connection failed</string>
+    <string name="connect_listenbrainz_failed">Connection failed</string>
+
+    <!-- Desktop: history screen -->
+    <string name="refresh_history">Refresh history</string>
+    <string name="no_play_history_yet">No play history yet</string>
+    <string name="just_now">just now</string>
+    <string name="minutes_ago">%1$dm ago</string>
+    <string name="hours_ago">%1$dh ago</string>
+    <string name="days_ago">%1$dd ago</string>
+    <string name="group_today">Today</string>
+    <string name="group_yesterday">Yesterday</string>
+    <string name="group_this_week">This Week</string>
+    <string name="group_last_week">Last Week</string>
+
+    <!-- Desktop: artist screen -->
+    <string name="unknown_artist_fallback">Unknown Artist</string>
+    <string name="subscribers_short">subscribers</string>
+    <string name="monthly_audience_short">monthly audience</string>
+    <string name="top_tracks">Top tracks</string>
+    <string name="fans_also_like">Fans also like</string>
+    <string name="show_all">Show all</string>
+    <string name="show_less_top_songs">Show less</string>
+    <string name="show_all_top_songs">Show all</string>
+    <string name="radio">Radio</string>
+    <string name="more_uppercase">MORE</string>
+    <string name="show_less_uppercase">SHOW LESS</string>
+    <string name="artist_photos_title">Artist Photos</string>
+    <string name="recently_selected">Recently selected</string>
+    <string name="artist_actions">Artist actions</string>
+    <string name="subscribed_with_count">Subscribed%1$s</string>
+    <string name="subscribe_with_count">Subscribe%1$s</string>
+    <string name="lastfm_photo_source">Last.fm</string>
+
+    <!-- Desktop: library screen -->
+    <string name="library_filter_playlists">Playlists</string>
+    <string name="library_filter_albums">Albums</string>
+    <string name="library_filter_podcasts">Podcasts</string>
+    <string name="library_sort_recently_added">Date added</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_empty_message">Your library is empty</string>
+    <string name="library_grid">Grid</string>
+    <string name="library_list">List</string>
+    <string name="auto_playlist_liked_title">Liked</string>
+    <string name="auto_playlist_liked_subtitle">Favorite songs</string>
+    <string name="auto_playlist_downloaded_title">Downloaded</string>
+    <string name="auto_playlist_downloaded_subtitle">Offline songs</string>
+    <string name="auto_playlist_top_title">My top 100</string>
+    <string name="auto_playlist_top_subtitle">Your top songs</string>
+    <string name="auto_playlist_cached_title">Cached</string>
+    <string name="auto_playlist_cached_subtitle">Cached songs</string>
+    <string name="auto_playlist_uploaded_title">Uploaded</string>
+    <string name="auto_playlist_uploaded_subtitle">Your uploaded songs</string>
+    <string name="create_playlist_dialog_title">Create playlist</string>
+    <string name="rename_playlist_dialog_title">Rename playlist</string>
+    <string name="playlist_create_action">Create</string>
+    <string name="playlist_rename_action">Rename</string>
+
+    <!-- Desktop: local playlist screens -->
+    <string name="liked_songs_title">Liked Songs</string>
+    <string name="liked_songs_subtitle">Your favorite songs</string>
+    <string name="liked_songs_empty">No liked songs</string>
+    <string name="liked_songs_empty_hint">Songs you like will appear here.\nTap the heart icon on any song to add it to your liked songs.</string>
+    <string name="top_playlist_title">My Top 50</string>
+    <string name="top_playlist_subtitle">Based on your play history</string>
+    <string name="top_playlist_empty">No songs yet</string>
+    <string name="top_playlist_empty_hint">Play some music to build your top 50.</string>
+    <string name="downloaded_songs_title">Downloaded Songs</string>
+    <string name="downloaded_songs_subtitle">Available offline</string>
+    <string name="downloaded_songs_empty">No downloaded songs</string>
+    <string name="downloaded_songs_empty_hint">Download support is now available!\nClick the download button on any song to save it for offline playback.</string>
+    <string name="cached_songs_title">Cached Songs</string>
+    <string name="cached_songs_subtitle">%1$s MB cached while streaming</string>
+    <string name="cached_songs_empty">No cached songs</string>
+    <string name="cached_songs_empty_hint">Songs cached as a side effect of playback will appear here.</string>
+    <string name="uploaded_songs_title">Uploaded Songs</string>
+    <string name="uploaded_songs_subtitle">Songs you\'ve uploaded to YouTube Music</string>
+    <string name="uploaded_songs_empty">No uploaded songs</string>
+    <string name="uploaded_songs_empty_hint">Songs you upload to YouTube Music will appear here.</string>
+    <string name="upload_action">Upload</string>
+    <string name="uploading_action">Uploading</string>
+    <string name="upload_failed_simple">Upload failed.</string>
+    <string name="menu">Menu</string>
+    <string name="remove_from_device_desc">Remove from device</string>
+
+    <!-- Desktop: podcast screen -->
+    <string name="podcast_actions">Podcast actions</string>
+    <string name="episode_actions_cd">Episode actions</string>
+    <string name="save_episode_action">Save episode</string>
+    <string name="remove_saved_episode_action">Remove saved episode</string>
+    <string name="unable_to_load_podcast_default">Unable to load podcast</string>
+
+    <!-- Desktop: overlay scaffold -->
+    <string name="close_cd">Close</string>
+    <string name="clear_search_cd">Clear search</string>
+    <string name="back_to_categories_cd">Back to categories</string>
+    <string name="searching_for">Searching: \"%1$s\"</string>
+
+    <!-- Desktop: tray menu / system (limited: requires @Composable) -->
+    <string name="tray_playing">Playing</string>
+    <string name="tray_paused">Paused</string>
+    <string name="tray_unknown">Unknown</string>
+    <string name="tray_unknown_title">Unknown Title</string>
+    <string name="tray_by">by %1$s</string>
+    <string name="tray_tooltip_playing">Playing: %1$s • %2$s</string>
+    <string name="tray_tooltip_paused">Paused: %1$s • %2$s</string>
+    <string name="tray_pause">Pause</string>
+    <string name="tray_play">Play</string>
+    <string name="tray_next_track">Next Track</string>
+    <string name="tray_previous_track">Previous Track</string>
+    <string name="tray_hide_window">Hide Window</string>
+    <string name="tray_show_window">Show Window</string>
+    <string name="tray_show_miniplayer">Show Miniplayer</string>
+    <string name="tray_settings">Settings</string>
+    <string name="tray_quit_metrolist">Quit Metrolist</string>
+
+    <!-- Desktop: Discord login -->
+    <string name="sign_in_discord">Sign In - Discord</string>
+    <string name="discord_sign_in_unavailable">Discord sign-in unavailable</string>
+
+    <!-- Desktop: YouTube login -->
+    <string name="sign_in_youtube_music">Sign In - YouTube Music</string>
+    <string name="webview_cleanup_failed">The WebView login profile could not be removed.</string>
+    <string name="clearing_signin_session">Clearing the unfinished sign-in session…</string>
+    <string name="signin_cleanup_failed">Sign-in session cleanup failed.</string>
+    <string name="channel_switch_unavailable">Channel switch unavailable</string>
+    <string name="youtube_signin_unavailable">YouTube sign-in unavailable</string>
+    <string name="ready_to_start_login">Ready to start login.</string>
+    <string name="launching_external_login">Launching external login window…</string>
+    <string name="login_helper_not_found">Error: Helper not found. Searched in resources and fallback paths.</string>
+    <string name="login_successful_syncing">Login successful! Syncing…</string>
+    <string name="login_window_closed_unfinished">Login window closed without finishing.</string>
+    <string name="login_window_closed_or_failed">Login window closed or failed.</string>
+    <string name="login_helper_failed">Helper failed: %1$s</string>
+
+    <!-- Desktop: Listen Together -->
+    <string name="saved_as_paired_room">Saved as paired room</string>
+    <string name="pair_this_room">Pair this room</string>
+    <string name="suggested_by_user"> · by %1$s</string>
+    <string name="saved_room_with_code">Saved room: %1$s</string>
+    <string name="auto_join_enabled_for_device">Auto-join is enabled for this device.</string>
+    <string name="auto_join_disabled_for_device">Auto-join is disabled for this device.</string>
+    <string name="paired_room_saved_autojoin_on">This room is saved for paired-device auto-join.</string>
+    <string name="paired_room_saved_autojoin_off">This room is saved, but auto-join is currently off.</string>
+    <string name="paired_room_save_hint">Save this room if you want your other devices to reconnect to the same shared playback session.</string>
+
+    <!-- Desktop: Storage settings -->
+    <string name="downloads_storage">Downloads Storage</string>
+    <string name="total_storage_used">Total Storage Used</string>
+    <string name="custom_directory_audio_only">Custom directory (Audio only)</string>
+    <string name="default_app_storage">Default app storage</string>
+    <string name="select_download_directory">Select Download Directory</string>
+    <string name="change_folder">Change Folder</string>
+    <string name="limit_with_value">Limit: %1$s</string>
+    <string name="current_usage_with_values">Current usage: %1$s / %2$s</string>
+    <string name="cached_images_count">Cached images: %1$d</string>
+    <string name="total_size_label">Total size: %1$s</string>
+    <string name="cached_resolutions">Cached resolutions: %1$d</string>
+
+    <!-- Shared UI components -->
+    <string name="pinned">Pinned</string>
+    <string name="link_copied_to_clipboard">Link copied to clipboard</string>
+    <string name="downloaded">Downloaded</string>
 </resources>

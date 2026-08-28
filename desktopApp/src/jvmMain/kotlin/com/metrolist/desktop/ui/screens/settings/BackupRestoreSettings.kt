@@ -35,6 +35,32 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.spotifyimport.DesktopSpotifyImportFlow
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_data
+import com.metrolist.shared.generated.resources.backup_created
+import com.metrolist.shared.generated.resources.backup_failed
+import com.metrolist.shared.generated.resources.backup_filename
+import com.metrolist.shared.generated.resources.backup_picker_title
+import com.metrolist.shared.generated.resources.backup_restore
+import com.metrolist.shared.generated.resources.backup_sensitive_message
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.could_not_open_file_picker
+import com.metrolist.shared.generated.resources.create_backup
+import com.metrolist.shared.generated.resources.create_backup_countdown
+import com.metrolist.shared.generated.resources.create_backup_desc
+import com.metrolist.shared.generated.resources.create_backup_dialog_title
+import com.metrolist.shared.generated.resources.import_from_spotify
+import com.metrolist.shared.generated.resources.import_from_spotify_desc
+import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.restore
+import com.metrolist.shared.generated.resources.restore_backup
+import com.metrolist.shared.generated.resources.restore_backup_confirm
+import com.metrolist.shared.generated.resources.restore_backup_desc
+import com.metrolist.shared.generated.resources.restore_failed
+import com.metrolist.shared.generated.resources.restore_replaces_data
+import com.metrolist.shared.generated.resources.restoring_backup
+import com.metrolist.shared.generated.resources.sensitive_backup
+import com.metrolist.shared.generated.resources.sign_in_before_spotify_import
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import io.github.vinceglb.filekit.FileKit
@@ -46,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
@@ -61,6 +88,16 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     var status by remember { mutableStateOf<String?>(null) }
     var showSpotifyImport by remember { mutableStateOf(false) }
 
+    val appData = stringResource(Res.string.app_data)
+    val restorePickerTitle = stringResource(Res.string.backup_picker_title)
+    val createBackupDialogTitle = stringResource(Res.string.create_backup_dialog_title)
+    val backupFilename = stringResource(Res.string.backup_filename)
+    val backupCreated = stringResource(Res.string.backup_created)
+    val couldNotOpenFilePickerFmt = stringResource(Res.string.could_not_open_file_picker, "%1\$s")
+    val backupFailedFmt = stringResource(Res.string.backup_failed, "%1\$s")
+    val signInBeforeSpotifyImport = stringResource(Res.string.sign_in_before_spotify_import)
+    val restoreFailedFmt = stringResource(Res.string.restore_failed, "%1\$s")
+
     LaunchedEffect(showBackupWarning) {
         if (showBackupWarning) {
             warningSeconds = 5
@@ -75,50 +112,50 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Backup and restore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.backup_restore), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Material3SettingsGroup(
-            title = "App data",
+            title = appData,
             colorScheme = colorScheme,
             searchKeywords = listOf("backup", "restore", "export", "import"),
             items =
                 listOf(
                     Material3SettingsItem(
-                        title = { Text("Create backup") },
-                        description = { Text("Export all settings, accounts, credentials, and library data") },
+                        title = { Text(stringResource(Res.string.create_backup)) },
+                        description = { Text(stringResource(Res.string.create_backup_desc)) },
                         onClick = { showBackupWarning = true },
                     ),
                     Material3SettingsItem(
-                        title = { Text("Restore backup") },
-                        description = { Text("Import an Android or desktop Metrolist backup and restart") },
+                        title = { Text(stringResource(Res.string.restore_backup)) },
+                        description = { Text(stringResource(Res.string.restore_backup_desc)) },
                         onClick = {
                             scope.launch {
                                 runCatching {
                                     FileKit.openFilePicker(
                                         type = FileKitType.File(listOf("zip")),
-                                        dialogSettings = FileKitDialogSettings(title = "Restore Metrolist backup"),
+                                        dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                                     )
                                 }.onSuccess { selected -> restoreFile = selected?.file }
-                                    .onFailure { status = "Could not open file picker: ${it.message}" }
+                                    .onFailure { status = couldNotOpenFilePickerFmt.format(it.message ?: "") }
                             }
                         },
                     ),
                 ),
         )
         Material3SettingsGroup(
-            title = "Playlist imports",
+            title = stringResource(Res.string.import_playlist),
             colorScheme = colorScheme,
             searchKeywords = listOf("spotify", "playlist", "import", "transfer"),
             items =
                 listOf(
                     Material3SettingsItem(
-                        title = { Text("Import from Spotify") },
-                        description = { Text("Choose Spotify playlists, review their songs, and copy them to YouTube Music") },
+                        title = { Text(stringResource(Res.string.import_from_spotify)) },
+                        description = { Text(stringResource(Res.string.import_from_spotify_desc)) },
                         onClick = {
                             if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
                                 status = null
                                 showSpotifyImport = true
                             } else {
-                                status = "Sign in to YouTube Music before importing Spotify playlists."
+                                status = signInBeforeSpotifyImport
                             }
                         },
                     ),
@@ -136,10 +173,10 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     if (showBackupWarning) {
         AlertDialog(
             onDismissRequest = { showBackupWarning = false },
-            title = { Text("Sensitive backup") },
+            title = { Text(stringResource(Res.string.sensitive_backup)) },
             text = {
                 Text(
-                    "Backups contain your API keys, account credentials, authentication cookies, session tokens, and other sensitive information. Anyone with this file WILL be able to access your accounts. Store it securely and NEVER SHARE IT.",
+                    stringResource(Res.string.backup_sensitive_message),
                     color = colorScheme.error,
                 )
             },
@@ -151,31 +188,41 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         scope.launch {
                             runCatching {
                                 FileKit.openFileSaver(
-                                    suggestedName = "metrolist-backup",
+                                    suggestedName = backupFilename,
                                     defaultExtension = "zip",
                                     allowedExtensions = setOf("zip"),
-                                    dialogSettings = FileKitDialogSettings(title = "Create Metrolist backup"),
+                                    dialogSettings = FileKitDialogSettings(title = createBackupDialogTitle),
                                 )
                             }.onSuccess { selected ->
                                 val destination = selected?.file ?: return@onSuccess
                                 val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.backup(destination) }
-                                status = result.fold({ "Backup created" }, { "Backup failed: ${it.message}" })
-                            }.onFailure { status = "Could not open file picker: ${it.message}" }
+                                status = result.fold({ backupCreated }, { backupFailedFmt.format(it.message ?: "") })
+                            }.onFailure { status = couldNotOpenFilePickerFmt.format(it.message ?: "") }
                         }
                     },
-                ) { Text(if (warningSeconds == 0) "Create backup" else "Create backup ($warningSeconds)") }
+                ) {
+                    Text(
+                        if (warningSeconds ==
+                            0
+                        ) {
+                            stringResource(Res.string.create_backup)
+                        } else {
+                            stringResource(Res.string.create_backup_countdown, warningSeconds)
+                        },
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { showBackupWarning = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showBackupWarning = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
     restoreFile?.let { file ->
         AlertDialog(
             onDismissRequest = { restoreFile = null },
-            title = { Text("Restore backup?") },
+            title = { Text(stringResource(Res.string.restore_backup_confirm)) },
             text = {
                 Text(
-                    "This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically.",
+                    stringResource(Res.string.restore_replaces_data),
                 )
             },
             confirmButton = {
@@ -188,12 +235,12 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
                             .onFailure {
                                 isRestoring = false
-                                status = "Restore failed: ${it.message}"
+                                status = restoreFailedFmt.format(it.message ?: "")
                             }
                     }
-                }) { Text("Restore") }
+                }) { Text(stringResource(Res.string.restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -209,7 +256,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     ContainedLoadingIndicator()
-                    Text("Restoring your backup…\nMetrolist will restart automatically.", textAlign = TextAlign.Center)
+                    Text(stringResource(Res.string.restoring_backup), textAlign = TextAlign.Center)
                 }
             }
         }

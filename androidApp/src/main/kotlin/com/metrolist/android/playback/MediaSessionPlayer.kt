@@ -165,7 +165,9 @@ class MediaSessionPlayer(
         }
     }
 
-    override fun getTotalBufferedDuration(): Long = (musicPlayer.bufferedPosition.value - musicPlayer.currentPosition.value).coerceAtLeast(0L)
+    override fun getTotalBufferedDuration(): Long =
+        (musicPlayer.bufferedPosition.value - musicPlayer.currentPosition.value)
+            .coerceAtLeast(0L)
 
     override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters(musicPlayer.playbackSpeed())
 

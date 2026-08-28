@@ -105,12 +105,37 @@ import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.albums
+import com.metrolist.shared.generated.resources.artist_actions
+import com.metrolist.shared.generated.resources.artist_photos_title
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.fans_also_like
+import com.metrolist.shared.generated.resources.lastfm_photo_source
+import com.metrolist.shared.generated.resources.monthly_audience_short
+import com.metrolist.shared.generated.resources.more_uppercase
 import com.metrolist.shared.generated.resources.new_releases
+import com.metrolist.shared.generated.resources.no_items_found
+import com.metrolist.shared.generated.resources.play_all
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.radio
+import com.metrolist.shared.generated.resources.recently_selected
 import com.metrolist.shared.generated.resources.see_all
+import com.metrolist.shared.generated.resources.show_all
+import com.metrolist.shared.generated.resources.show_all_top_songs
+import com.metrolist.shared.generated.resources.show_less
+import com.metrolist.shared.generated.resources.show_less_top_songs
+import com.metrolist.shared.generated.resources.show_less_uppercase
 import com.metrolist.shared.generated.resources.show_monthly_listeners
-import com.metrolist.shared.generated.resources.subscribers
+import com.metrolist.shared.generated.resources.show_more
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.similar_artists
+import com.metrolist.shared.generated.resources.singles
+import com.metrolist.shared.generated.resources.subscribe_with_count
+import com.metrolist.shared.generated.resources.subscribed_with_count
+import com.metrolist.shared.generated.resources.subscribers_short
+import com.metrolist.shared.generated.resources.top_tracks
+import com.metrolist.shared.generated.resources.unknown_artist_fallback
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -129,21 +154,23 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 private fun getArtistContentText(): ArtistContentText =
     ArtistContentText(
-        subscribers = "subscribers",
+        subscribers = stringResource(Res.string.subscribers_short),
         monthlyListeners = stringResource(Res.string.show_monthly_listeners),
-        monthlyAudience = "monthly audience",
+        monthlyAudience = stringResource(Res.string.monthly_audience_short),
         latestRelease = stringResource(Res.string.new_releases),
-        topTracks = "Top tracks",
+        topTracks = stringResource(Res.string.top_tracks),
         albums = stringResource(Res.string.albums),
-        singles = "Singles",
+        singles = stringResource(Res.string.singles),
         playlists = stringResource(Res.string.playlists),
-        similarArtists = "Similar artists",
-        about = "About",
-        shuffle = "Shuffle",
-        playAll = "Play all",
-        fansAlsoLike = "Fans also like",
-        more = "MORE",
-        showLess = "SHOW LESS",
+        similarArtists = stringResource(Res.string.similar_artists),
+        about = stringResource(Res.string.about),
+        shuffle = stringResource(Res.string.shuffle),
+        playAll = stringResource(Res.string.play_all),
+        fansAlsoLike = stringResource(Res.string.fans_also_like),
+        radio = stringResource(Res.string.radio),
+        viewAll = stringResource(Res.string.see_all),
+        more = stringResource(Res.string.more_uppercase),
+        showLess = stringResource(Res.string.show_less_uppercase),
     )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -271,7 +298,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     .align(Alignment.TopStart)
                                     .padding(start = 12.dp, top = 12.dp),
                         ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = Color.White)
                         }
 
                         Column(
@@ -293,7 +320,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             .padding(horizontal = 32.dp, vertical = 24.dp),
                                 ) {
                                     Text(
-                                        text = artistInfo?.title ?: "Unknown Artist",
+                                        text = artistInfo?.title ?: stringResource(Res.string.unknown_artist_fallback),
                                         style = MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 44.sp,
@@ -360,7 +387,16 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 contentPadding = PaddingValues(horizontal = 20.dp),
                                             ) {
                                                 Text(
-                                                    text = (if (isSubscribed) "Subscribed" else "Subscribe") + subCount,
+                                                    text = (
+                                                        if (isSubscribed) {
+                                                            stringResource(
+                                                                Res.string.subscribed_with_count,
+                                                                subCount,
+                                                            )
+                                                        } else {
+                                                            stringResource(Res.string.subscribe_with_count, subCount)
+                                                        }
+                                                    ),
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
                                                 )
@@ -378,7 +414,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.MoreVert,
-                                                contentDescription = "Artist actions",
+                                                contentDescription = stringResource(Res.string.artist_actions),
                                                 modifier = Modifier.size(20.dp),
                                             )
                                         }
@@ -400,7 +436,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             modifier = Modifier.padding(20.dp),
                                         ) {
                                             Text(
-                                                text = "About",
+                                                text = stringResource(Res.string.about),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = colorScheme.onSurfaceVariant,
@@ -408,8 +444,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             Spacer(Modifier.height(6.dp))
                                             ExpandableText(
                                                 text = desc,
-                                                showMoreText = "Show more",
-                                                showLessText = "Show less",
+                                                showMoreText = stringResource(Res.string.show_more),
+                                                showLessText = stringResource(Res.string.show_less),
                                             )
                                         }
                                     }
@@ -424,10 +460,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Column(modifier = Modifier.widthIn(max = 1400.dp).padding(bottom = 24.dp)) {
                                 SectionTitle(
-                                    title = "Artist Photos",
+                                    title = stringResource(Res.string.artist_photos_title),
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = { isPhotosExpanded = !isPhotosExpanded },
-                                    seeAllLabel = if (isPhotosExpanded && ArtistState.artistPhotos.size > 3) "Show All" else null,
+                                    seeAllLabel =
+                                        if (isPhotosExpanded &&
+                                            ArtistState.artistPhotos.size > 3
+                                        ) {
+                                            stringResource(Res.string.show_all)
+                                        } else {
+                                            null
+                                        },
                                     isWide = isWide,
                                 )
 
@@ -611,7 +654,14 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
                                                     Text(
-                                                        text = if (topSongsExpanded) "Show less" else "Show all",
+                                                        text =
+                                                            if (topSongsExpanded) {
+                                                                stringResource(
+                                                                    Res.string.show_less_top_songs,
+                                                                )
+                                                            } else {
+                                                                stringResource(Res.string.show_all_top_songs)
+                                                            },
                                                         style = MaterialTheme.typography.labelLarge,
                                                         fontWeight = FontWeight.Bold,
                                                         color = colorScheme.onSurface,
@@ -697,10 +747,10 @@ fun ArtistPhotosFullScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
             }
             Text(
-                "Artist Photos",
+                stringResource(Res.string.artist_photos_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface,
@@ -763,7 +813,7 @@ fun ArtistPhotosFullScreen(
                             if (showCheckmark) {
                                 Icon(
                                     MetrolistIcons.Default.Check,
-                                    "Recently selected",
+                                    stringResource(Res.string.recently_selected),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp).background(colorScheme.primary, CircleShape).padding(4.dp),
                                 )
@@ -788,7 +838,7 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { ArtistState.clearArtistSection() }) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = colorScheme.onSurface)
             }
             Spacer(Modifier.width(8.dp))
             Text(sectionTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
@@ -799,7 +849,7 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
             LoadingScreen()
         } else if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No items found", color = colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.no_items_found), color = colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(

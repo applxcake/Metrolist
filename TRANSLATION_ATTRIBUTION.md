@@ -1,6 +1,6 @@
 # Translation Attribution
 
-The shared translations in `shared/src/commonMain/composeResources/values-*` include strings imported from the
+The shared translations in `shared/src/commonMain/composeResources/values-*` include strings partially imported from the
 [official Metrolist Android app](https://github.com/MetrolistGroup/Metrolist) at revision
 [`6ee482cbe3a076092436a3cb1b53571ffead3097`](https://github.com/MetrolistGroup/Metrolist/tree/6ee482cbe3a076092436a3cb1b53571ffead3097/app/src/main/res).
 They are distributed under Metrolist's GPL-3.0 license.
@@ -11,7 +11,7 @@ authoritative per-language and per-string contributor records remain in the
 [official resource history](https://github.com/MetrolistGroup/Metrolist/commits/6ee482cbe3a076092436a3cb1b53571ffead3097/app/src/main/res).
 
 Direct contributors recorded in the official Metrolist translation-file history at the
-time of import include Ameen, davbrasan, Dimitrys_AF, Draken, 𝗛𝗼𝗹𝗶, kevin0712, Lucas,
+time of import include Alessio Attilio, Ameen, davbrasan, Dimitrys_AF, Draken, 𝗛𝗼𝗹𝗶, kevin0712, Lucas,
 LucasMZ, MetalDroid, Michael Moroni, Mo Agamy, Mohamad Obeid, Mohammad Obeid,
 Mostafa Al Agamy, Ramazan Sancar, xamax-code, and zhabafrog. Name variants in Git history
 have been consolidated in this list; the linked history preserves the original authorship.

@@ -67,6 +67,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close_fullscreen_player
+import com.metrolist.shared.generated.resources.close_queue
+import com.metrolist.shared.generated.resources.n_song
+import com.metrolist.shared.generated.resources.no_recommendations
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.recommended
+import com.metrolist.shared.generated.resources.removed_from_queue
+import com.metrolist.shared.generated.resources.undo
+import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -75,6 +85,8 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.utils.OsUtil
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
@@ -157,7 +169,7 @@ fun FullscreenPlayerView(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = "Close fullscreen player",
+                            contentDescription = stringResource(Res.string.close_fullscreen_player),
                             tint = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.size(24.dp),
                         )
@@ -271,7 +283,7 @@ internal fun QueueSideSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Queue",
+                            stringResource(Res.string.queue),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -281,7 +293,7 @@ internal fun QueueSideSheet(
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
-                                contentDescription = "Close queue",
+                                contentDescription = stringResource(Res.string.close_queue),
                                 modifier = Modifier.size(20.dp),
                                 tint = colorScheme.onSurfaceVariant,
                             )
@@ -296,11 +308,11 @@ internal fun QueueSideSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Removed ${removal.items.size} from queue")
+                            Text(pluralStringResource(Res.plurals.removed_from_queue, removal.items.size, removal.items.size))
                             TextButton(onClick = {
                                 PlayerState.restoreQueueItems(removal)
                                 pendingRemoval = null
-                            }) { Text("Undo") }
+                            }) { Text(stringResource(Res.string.undo)) }
                         }
                     }
 
@@ -317,13 +329,13 @@ internal fun QueueSideSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        "Up Next",
+                                        stringResource(Res.string.up_next),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colorScheme.onSurface,
                                     )
                                     Text(
-                                        "${upNext.size} songs",
+                                        pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -354,7 +366,7 @@ internal fun QueueSideSheet(
 
                         item {
                             Text(
-                                "Recommended",
+                                stringResource(Res.string.recommended),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.onSurface,
@@ -381,7 +393,7 @@ internal fun QueueSideSheet(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            "No recommendations",
+                                            stringResource(Res.string.no_recommendations),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colorScheme.onSurfaceVariant,
                                         )

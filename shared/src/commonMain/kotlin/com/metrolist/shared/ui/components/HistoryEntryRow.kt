@@ -28,9 +28,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HistoryEntryRow(
@@ -102,7 +105,7 @@ fun HistoryEntryRow(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(Res.string.more_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

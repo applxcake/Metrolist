@@ -61,6 +61,55 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.about
+import com.metrolist.shared.generated.resources.account
+import com.metrolist.shared.generated.resources.add_custom_server
+import com.metrolist.shared.generated.resources.app_logs
+import com.metrolist.shared.generated.resources.auto_approve_join
+import com.metrolist.shared.generated.resources.auto_approve_join_desc
+import com.metrolist.shared.generated.resources.auto_approve_suggestions
+import com.metrolist.shared.generated.resources.auto_approve_suggestions_desc
+import com.metrolist.shared.generated.resources.auto_join_paired
+import com.metrolist.shared.generated.resources.auto_join_paired_desc
+import com.metrolist.shared.generated.resources.block
+import com.metrolist.shared.generated.resources.blocked_user_count
+import com.metrolist.shared.generated.resources.blocked_users
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.choose_server_or_add_custom
+import com.metrolist.shared.generated.resources.clear_logs
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.copy_all
+import com.metrolist.shared.generated.resources.custom_ws_url
+import com.metrolist.shared.generated.resources.display_name
+import com.metrolist.shared.generated.resources.general
+import com.metrolist.shared.generated.resources.listen_together_blocked_users
+import com.metrolist.shared.generated.resources.listen_together_how_it_works
+import com.metrolist.shared.generated.resources.listen_together_how_it_works_body
+import com.metrolist.shared.generated.resources.listen_together_how_it_works_bullets
+import com.metrolist.shared.generated.resources.listen_together_log_title
+import com.metrolist.shared.generated.resources.listen_together_no_blocked_users
+import com.metrolist.shared.generated.resources.listen_together_server
+import com.metrolist.shared.generated.resources.listen_together_settings_description
+import com.metrolist.shared.generated.resources.listen_together_title
+import com.metrolist.shared.generated.resources.logs_cleared
+import com.metrolist.shared.generated.resources.logs_copied_to_clipboard
+import com.metrolist.shared.generated.resources.no_logs_available
+import com.metrolist.shared.generated.resources.not_set
+import com.metrolist.shared.generated.resources.paired_devices
+import com.metrolist.shared.generated.resources.remove_server
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.selected
+import com.metrolist.shared.generated.resources.server
+import com.metrolist.shared.generated.resources.server_logs
+import com.metrolist.shared.generated.resources.server_logs_desc
+import com.metrolist.shared.generated.resources.shared_room_code
+import com.metrolist.shared.generated.resources.sync_host_volume
+import com.metrolist.shared.generated.resources.sync_host_volume_desc
+import com.metrolist.shared.generated.resources.unblock
+import com.metrolist.shared.generated.resources.username
+import com.metrolist.shared.generated.resources.username_to_block
+import com.metrolist.shared.generated.resources.username_to_block_hint
 import com.metrolist.shared.listentogether.ListenTogetherLogEntry
 import com.metrolist.shared.listentogether.ListenTogetherLogLevel
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -68,6 +117,7 @@ import com.metrolist.shared.listentogether.ListenTogetherServer
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
@@ -87,6 +137,11 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var showServerUrlDialog by remember { mutableStateOf(false) }
 
+    val notSetText = stringResource(Res.string.not_set)
+    val noBlockedUsersText = stringResource(Res.string.username_to_block_hint)
+    val logsCopiedMessage = stringResource(Res.string.logs_copied_to_clipboard)
+    val logsClearedMessage = stringResource(Res.string.logs_cleared)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -97,7 +152,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Listen Together",
+                    stringResource(Res.string.listen_together_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -106,20 +161,27 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Account",
+                title = stringResource(Res.string.account),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("username", "account", "profile", "blocked", "users", "privacy"),
                 items =
                     listOf(
                         Material3SettingsItem(
-                            title = { Text("Username") },
-                            description = { Text(savedUsername.ifBlank { "Not set" }) },
+                            title = { Text(stringResource(Res.string.username)) },
+                            description = { Text(savedUsername.ifBlank { notSetText }) },
                             enabled = true,
                             onClick = { showUsernameDialog = true },
                         ),
                         Material3SettingsItem(
-                            title = { Text("Blocked users") },
-                            description = { Text(blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" } ?: "No blocked users") },
+                            title = { Text(stringResource(Res.string.blocked_users)) },
+                            description = {
+                                Text(
+                                    blockedUsers.size
+                                        .takeIf { it > 0 }
+                                        ?.let { stringResource(Res.string.blocked_user_count, it) }
+                                        ?: noBlockedUsersText,
+                                )
+                            },
                             enabled = true,
                             onClick = { showBlockedUsersDialog = true },
                         ),
@@ -129,7 +191,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "General",
+                title = stringResource(Res.string.general),
                 colorScheme = colorScheme,
                 searchKeywords =
                     listOf(
@@ -147,7 +209,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                 items =
                     listOf(
                         Material3SettingsItem(
-                            title = { Text("Server") },
+                            title = { Text(stringResource(Res.string.server)) },
                             description = {
                                 Text(servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl)
                             },
@@ -155,24 +217,24 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                             onClick = { showServerUrlDialog = true },
                         ),
                         Material3SettingsItem(
-                            title = { Text("Auto-approve join requests") },
-                            description = { Text("Automatically allow users to join your room without manual approval") },
+                            title = { Text(stringResource(Res.string.auto_approve_join)) },
+                            description = { Text(stringResource(Res.string.auto_approve_join_desc)) },
                             enabled = true,
                             checked = autoApproveJoins,
                             onClick = { manager.setAutoApproveJoinRequests(!autoApproveJoins) },
                             trailingContent = { SettingsSwitch(checked = autoApproveJoins, enabled = true) },
                         ),
                         Material3SettingsItem(
-                            title = { Text("Auto-approve song suggestions") },
-                            description = { Text("Automatically add suggested tracks to the queue") },
+                            title = { Text(stringResource(Res.string.auto_approve_suggestions)) },
+                            description = { Text(stringResource(Res.string.auto_approve_suggestions_desc)) },
                             enabled = true,
                             checked = autoApproveSuggestions,
                             onClick = { manager.setAutoApproveSongSuggestions(!autoApproveSuggestions) },
                             trailingContent = { SettingsSwitch(checked = autoApproveSuggestions, enabled = true) },
                         ),
                         Material3SettingsItem(
-                            title = { Text("Sync host volume") },
-                            description = { Text("Guests match the host's volume level when the host syncs volume") },
+                            title = { Text(stringResource(Res.string.sync_host_volume)) },
+                            description = { Text(stringResource(Res.string.sync_host_volume_desc)) },
                             enabled = true,
                             checked = syncVolume,
                             onClick = { manager.setSyncHostVolume(!syncVolume) },
@@ -184,7 +246,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Paired devices",
+                title = stringResource(Res.string.paired_devices),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("pair", "paired", "devices", "room", "auto join"),
                 items =
@@ -193,14 +255,14 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                             title = {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        "Save a shared room code so this device can quickly join the same Listen Together session.",
+                                        stringResource(Res.string.listen_together_settings_description),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
                                     OutlinedTextField(
                                         value = pairedRoomCode,
                                         onValueChange = { manager.setPairedRoomCode(it) },
-                                        label = { Text("Shared room code") },
+                                        label = { Text(stringResource(Res.string.shared_room_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -210,8 +272,8 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                             onClick = null,
                         ),
                         Material3SettingsItem(
-                            title = { Text("Auto-join paired room") },
-                            description = { Text("Join the saved room code on startup when a username is set.") },
+                            title = { Text(stringResource(Res.string.auto_join_paired)) },
+                            description = { Text(stringResource(Res.string.auto_join_paired_desc)) },
                             enabled = true,
                             checked = autoJoinPairedRoom,
                             onClick = { manager.setAutoJoinPairedRoom(!autoJoinPairedRoom) },
@@ -223,14 +285,14 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "Logs",
+                title = stringResource(Res.string.app_logs),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("logs", "debug", "server", "connection"),
                 items =
                     listOf(
                         Material3SettingsItem(
-                            title = { Text("Server logs") },
-                            description = { Text("Debug and connection logs") },
+                            title = { Text(stringResource(Res.string.server_logs)) },
+                            description = { Text(stringResource(Res.string.server_logs_desc)) },
                             enabled = true,
                             onClick = { showLogsDialog = true },
                         ),
@@ -240,7 +302,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             Material3SettingsGroup(
-                title = "About",
+                title = stringResource(Res.string.about),
                 colorScheme = colorScheme,
                 searchKeywords = listOf("about", "how it works", "room", "host", "guest", "friends", "sync"),
                 items =
@@ -258,15 +320,14 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                                             tint = colorScheme.primary,
                                         )
                                         Text(
-                                            "How it works",
+                                            stringResource(Res.string.listen_together_how_it_works),
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Medium,
                                         )
                                     }
 
                                     Text(
-                                        "Listen Together allows you to listen to music in sync with friends. " +
-                                            "The host controls playback and guests follow along automatically.",
+                                        stringResource(Res.string.listen_together_how_it_works_body),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -274,10 +335,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                                     Spacer(modifier = Modifier.height(8.dp))
 
                                     Text(
-                                        "• Create a room to become the host\n" +
-                                            "• Share your room code with friends\n" +
-                                            "• Guests can join using the room code\n" +
-                                            "• Only the host can control playback",
+                                        stringResource(Res.string.listen_together_how_it_works_bullets),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -341,6 +399,9 @@ private fun LogsDialog(
     val scope = rememberCoroutineScope()
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
+    val logsCopiedMessage = stringResource(Res.string.logs_copied_to_clipboard)
+    val logsClearedMessage = stringResource(Res.string.logs_cleared)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -366,7 +427,7 @@ private fun LogsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        "Listen Together Logs",
+                        stringResource(Res.string.listen_together_log_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
@@ -381,22 +442,34 @@ private fun LogsDialog(
                                     }
                                 scope.launch {
                                     clipboardManager.setClipEntry(ClipEntry(AnnotatedString(logText)))
-                                    statusMessage = "Logs copied to clipboard"
+                                    statusMessage = logsCopiedMessage
                                 }
                             },
                         ) {
-                            Icon(MetrolistIcons.Default.ContentCopy, contentDescription = "Copy All", tint = colorScheme.onSurfaceVariant)
+                            Icon(
+                                MetrolistIcons.Default.ContentCopy,
+                                contentDescription = stringResource(Res.string.copy_all),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
                         }
 
                         IconButton(onClick = {
                             manager.clearLogs()
-                            statusMessage = "Logs cleared"
+                            statusMessage = logsClearedMessage
                         }) {
-                            Icon(MetrolistIcons.Default.Delete, contentDescription = "Clear Logs", tint = colorScheme.onSurfaceVariant)
+                            Icon(
+                                MetrolistIcons.Default.Delete,
+                                contentDescription = stringResource(Res.string.clear_logs),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
                         }
 
                         IconButton(onClick = onDismiss) {
-                            Icon(MetrolistIcons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
+                            Icon(
+                                MetrolistIcons.Default.Close,
+                                contentDescription = stringResource(Res.string.close),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -423,7 +496,7 @@ private fun LogsDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "No logs available",
+                            stringResource(Res.string.no_logs_available),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -516,7 +589,7 @@ private fun BlockedUsersDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Blocked Users") },
+        title = { Text(stringResource(Res.string.listen_together_blocked_users)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 BoxWithConstraints {
@@ -526,7 +599,7 @@ private fun BlockedUsersDialog(
                             OutlinedTextField(
                                 value = newUsername,
                                 onValueChange = { newUsername = it },
-                                label = { Text("Username to block") },
+                                label = { Text(stringResource(Res.string.username_to_block)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -537,7 +610,7 @@ private fun BlockedUsersDialog(
                                 },
                                 enabled = newUsername.isNotBlank(),
                                 modifier = Modifier.align(Alignment.End),
-                            ) { Text("Block") }
+                            ) { Text(stringResource(Res.string.block)) }
                         }
                     } else {
                         Row(
@@ -547,7 +620,7 @@ private fun BlockedUsersDialog(
                             OutlinedTextField(
                                 value = newUsername,
                                 onValueChange = { newUsername = it },
-                                label = { Text("Username to block") },
+                                label = { Text(stringResource(Res.string.username_to_block)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
@@ -561,7 +634,7 @@ private fun BlockedUsersDialog(
                                 },
                                 enabled = newUsername.isNotBlank(),
                             ) {
-                                Icon(MetrolistIcons.Default.Add, contentDescription = "Block")
+                                Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.block))
                             }
                         }
                     }
@@ -569,7 +642,7 @@ private fun BlockedUsersDialog(
 
                 if (blockedUsers.isEmpty()) {
                     Text(
-                        "No blocked users",
+                        stringResource(Res.string.listen_together_no_blocked_users),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp),
@@ -622,7 +695,7 @@ private fun BlockedUsersDialog(
                                     ) {
                                         Icon(
                                             MetrolistIcons.Default.Close,
-                                            contentDescription = "Unblock",
+                                            contentDescription = stringResource(Res.string.unblock),
                                             tint = colorScheme.error,
                                         )
                                     }
@@ -635,7 +708,7 @@ private fun BlockedUsersDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(Res.string.close))
             }
         },
         modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 560.dp).heightIn(max = 560.dp),
@@ -652,12 +725,12 @@ private fun UsernameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Username") },
+        title = { Text(stringResource(Res.string.username)) },
         text = {
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text("Display name") },
+                label = { Text(stringResource(Res.string.display_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -667,12 +740,12 @@ private fun UsernameDialog(
                 onClick = { onSave(username.trim()) },
                 enabled = username.isNotBlank(),
             ) {
-                Text("Save")
+                Text(stringResource(Res.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(Res.string.cancel))
             }
         },
         modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 480.dp),
@@ -691,11 +764,11 @@ private fun ServerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Listen Together server") },
+        title = { Text(stringResource(Res.string.listen_together_server)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Choose a public server or add a custom WebSocket endpoint.",
+                    stringResource(Res.string.choose_server_or_add_custom),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,
                 )
@@ -723,7 +796,7 @@ private fun ServerDialog(
                 OutlinedTextField(
                     value = customUrl,
                     onValueChange = { customUrl = it },
-                    label = { Text("Custom WebSocket URL") },
+                    label = { Text(stringResource(Res.string.custom_ws_url)) },
                     placeholder = { Text("wss://example.com/ws") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -737,13 +810,13 @@ private fun ServerDialog(
                     enabled = isAllowedListenTogetherServerUrl(customUrl.trim()),
                     modifier = Modifier.align(Alignment.End),
                 ) {
-                    Text("Add custom server")
+                    Text(stringResource(Res.string.add_custom_server))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(Res.string.close))
             }
         },
         modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 640.dp).heightIn(max = 600.dp),
@@ -793,7 +866,7 @@ private fun ServerRow(
 
             if (selected) {
                 Text(
-                    "Selected",
+                    stringResource(Res.string.selected),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSecondaryContainer,
                     fontWeight = FontWeight.SemiBold,
@@ -804,7 +877,7 @@ private fun ServerRow(
                 IconButton(onClick = onRemove) {
                     Icon(
                         MetrolistIcons.Default.Close,
-                        contentDescription = "Remove server",
+                        contentDescription = stringResource(Res.string.remove_server),
                         tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
                     )
                 }

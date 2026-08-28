@@ -61,6 +61,44 @@ import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.auto_playlist_cached_subtitle
+import com.metrolist.shared.generated.resources.auto_playlist_cached_title
+import com.metrolist.shared.generated.resources.auto_playlist_downloaded_subtitle
+import com.metrolist.shared.generated.resources.auto_playlist_downloaded_title
+import com.metrolist.shared.generated.resources.auto_playlist_liked_subtitle
+import com.metrolist.shared.generated.resources.auto_playlist_liked_title
+import com.metrolist.shared.generated.resources.auto_playlist_top_subtitle
+import com.metrolist.shared.generated.resources.auto_playlist_top_title
+import com.metrolist.shared.generated.resources.auto_playlist_uploaded_subtitle
+import com.metrolist.shared.generated.resources.auto_playlist_uploaded_title
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.create_playlist_dialog_title
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_playlist_confirm
+import com.metrolist.shared.generated.resources.delete_playlist_desc
+import com.metrolist.shared.generated.resources.grid_view
+import com.metrolist.shared.generated.resources.hidden_items_count
+import com.metrolist.shared.generated.resources.hidden_library_items
+import com.metrolist.shared.generated.resources.library_empty
+import com.metrolist.shared.generated.resources.library_filter_albums
+import com.metrolist.shared.generated.resources.library_filter_owned
+import com.metrolist.shared.generated.resources.library_filter_playlists
+import com.metrolist.shared.generated.resources.library_filter_podcasts
+import com.metrolist.shared.generated.resources.library_sort_name
+import com.metrolist.shared.generated.resources.library_sort_recently_added
+import com.metrolist.shared.generated.resources.library_sort_updated
+import com.metrolist.shared.generated.resources.list_view
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.new_playlist
+import com.metrolist.shared.generated.resources.playlist_create_action
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.playlist_rename_action
+import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
+import com.metrolist.shared.generated.resources.restore
+import com.metrolist.shared.generated.resources.sort_options
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -132,41 +170,12 @@ fun LibraryScreen(
     val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
-    val autoPlaylists =
-        remember {
-            buildList {
-                if (Settings.shared.showLikedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
-                    )
-                }
-                if (Settings.shared.showDownloadedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download),
-                    )
-                }
-                if (Settings.shared.showTopPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
-                    )
-                }
-                if (Settings.shared.showCachedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached),
-                    )
-                }
-                if (Settings.shared.showUploadedPlaylist) {
-                    add(
-                        LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
-                    )
-                }
-            }
-        }
+    val autoPlaylists = buildAutoPlaylists()
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LibraryContent(
-                text = desktopLibraryContentText,
+                text = desktopLibraryContentText(),
                 items = sections.values.flatten(),
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
@@ -322,7 +331,7 @@ fun LibraryScreen(
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text("New playlist") },
+                text = { Text(stringResource(Res.string.new_playlist)) },
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -334,7 +343,7 @@ fun LibraryScreen(
                 onClick = { showHiddenItems = true },
                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
             ) {
-                Text("Hidden items (${hiddenItems.size})")
+                Text(stringResource(Res.string.hidden_items_count, hiddenItems.size))
             }
         }
     }
@@ -342,7 +351,7 @@ fun LibraryScreen(
     if (showHiddenItems) {
         AlertDialog(
             onDismissRequest = { showHiddenItems = false },
-            title = { Text("Hidden library items") },
+            title = { Text(stringResource(Res.string.hidden_library_items)) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     hiddenItems.forEach { item ->
@@ -353,17 +362,23 @@ fun LibraryScreen(
                                 LibraryState.refreshHiddenLibraryItems()
                                 hiddenItemVersion++
                                 if (hiddenItems.size == 1) showHiddenItems = false
-                            }) { Text("Restore") }
+                            }) { Text(stringResource(Res.string.restore)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHiddenItems = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showHiddenItems = false }) { Text(stringResource(Res.string.close)) } },
         )
     }
 
     if (showCreateDialog) {
-        PlaylistNameDialog("Create playlist", createName, { createName = it }, { showCreateDialog = false }) {
+        PlaylistNameDialog(
+            title = stringResource(Res.string.create_playlist_dialog_title),
+            confirmActionLabel = stringResource(Res.string.playlist_create_action),
+            value = createName,
+            onValueChange = { createName = it },
+            onDismiss = { showCreateDialog = false },
+        ) {
             val name = createName
             showCreateDialog = false
             createName = ""
@@ -371,7 +386,13 @@ fun LibraryScreen(
         }
     }
     playlistToRename?.let { playlist ->
-        PlaylistNameDialog("Rename playlist", renameName, { renameName = it }, { playlistToRename = null }) {
+        PlaylistNameDialog(
+            title = stringResource(Res.string.rename_playlist_dialog_title),
+            confirmActionLabel = stringResource(Res.string.playlist_rename_action),
+            value = renameName,
+            onValueChange = { renameName = it },
+            onDismiss = { playlistToRename = null },
+        ) {
             LibraryContentState.renamePlaylist(playlist, renameName) {}
             playlistToRename = null
         }
@@ -381,8 +402,8 @@ fun LibraryScreen(
         LaunchedEffect(playlist.id) { cancelFocusRequester.requestFocus() }
         AlertDialog(
             onDismissRequest = { playlistToDelete = null },
-            title = { Text("Delete playlist?") },
-            text = { Text("This removes ${playlist.title} from YouTube Music.") },
+            title = { Text(stringResource(Res.string.delete_playlist_confirm)) },
+            text = { Text(stringResource(Res.string.delete_playlist_desc, playlist.title)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -390,40 +411,41 @@ fun LibraryScreen(
                         playlistToDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                ) { Text("Delete") }
+                ) { Text(stringResource(Res.string.delete)) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { playlistToDelete = null },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
-                ) { Text("Cancel") }
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
 }
 
-private val desktopLibraryContentText =
+@Composable
+private fun desktopLibraryContentText(): LibraryContentText =
     LibraryContentText(
         filterLabels =
             mapOf(
-                LibraryFilter.PLAYLISTS to "Playlists",
-                LibraryFilter.OWNED to "Owned",
-                LibraryFilter.ARTISTS to "Artists",
-                LibraryFilter.ALBUMS to "Albums",
-                LibraryFilter.PODCASTS to "Podcasts",
+                LibraryFilter.PLAYLISTS to stringResource(Res.string.library_filter_playlists),
+                LibraryFilter.OWNED to stringResource(Res.string.library_filter_owned),
+                LibraryFilter.ARTISTS to stringResource(Res.string.artists),
+                LibraryFilter.ALBUMS to stringResource(Res.string.library_filter_albums),
+                LibraryFilter.PODCASTS to stringResource(Res.string.library_filter_podcasts),
             ),
         sortLabels =
             mapOf(
-                LibrarySortType.RECENTLY_ADDED to "Date added",
-                LibrarySortType.NAME to "Name",
-                LibrarySortType.LAST_UPDATED to "Updated",
+                LibrarySortType.RECENTLY_ADDED to stringResource(Res.string.library_sort_recently_added),
+                LibrarySortType.NAME to stringResource(Res.string.library_sort_name),
+                LibrarySortType.LAST_UPDATED to stringResource(Res.string.library_sort_updated),
             ),
-        empty = "Your library is empty",
-        sortOptions = "Sort options",
-        grid = "Grid",
-        list = "List",
-        artist = "Artist",
-        loading = "Loading",
+        empty = stringResource(Res.string.library_empty),
+        sortOptions = stringResource(Res.string.sort_options),
+        grid = stringResource(Res.string.grid_view),
+        list = stringResource(Res.string.list_view),
+        artist = stringResource(Res.string.artist),
+        loading = stringResource(Res.string.loading),
     )
 
 private fun openLibraryItem(item: YTItem) {
@@ -461,6 +483,7 @@ private fun openLibraryItem(item: YTItem) {
 @Composable
 private fun PlaylistNameDialog(
     title: String,
+    confirmActionLabel: String,
     value: String,
     onValueChange: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -469,10 +492,79 @@ private fun PlaylistNameDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value, onValueChange, label = { Text("Playlist name") }, singleLine = true) },
+        text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
         confirmButton = {
-            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(if (title.startsWith("Create")) "Create" else "Rename") }
+            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) {
+                Text(confirmActionLabel)
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
+}
+
+@Composable
+private fun buildAutoPlaylists(): List<LibraryAutoPlaylist> {
+    val likedTitle = stringResource(Res.string.auto_playlist_liked_title)
+    val likedSubtitle = stringResource(Res.string.auto_playlist_liked_subtitle)
+    val downloadedTitle = stringResource(Res.string.auto_playlist_downloaded_title)
+    val downloadedSubtitle = stringResource(Res.string.auto_playlist_downloaded_subtitle)
+    val topTitle = stringResource(Res.string.auto_playlist_top_title)
+    val topSubtitle = stringResource(Res.string.auto_playlist_top_subtitle)
+    val cachedTitle = stringResource(Res.string.auto_playlist_cached_title)
+    val cachedSubtitle = stringResource(Res.string.auto_playlist_cached_subtitle)
+    val uploadedTitle = stringResource(Res.string.auto_playlist_uploaded_title)
+    val uploadedSubtitle = stringResource(Res.string.auto_playlist_uploaded_subtitle)
+
+    return buildList {
+        if (Settings.shared.showLikedPlaylist) {
+            add(
+                LibraryAutoPlaylist(
+                    "liked",
+                    likedTitle,
+                    likedSubtitle,
+                    MetrolistIcons.Rounded.FavoriteBorder,
+                ),
+            )
+        }
+        if (Settings.shared.showDownloadedPlaylist) {
+            add(
+                LibraryAutoPlaylist(
+                    "downloaded",
+                    downloadedTitle,
+                    downloadedSubtitle,
+                    MetrolistIcons.Outlined.Download,
+                ),
+            )
+        }
+        if (Settings.shared.showTopPlaylist) {
+            add(
+                LibraryAutoPlaylist(
+                    "top50",
+                    topTitle,
+                    topSubtitle,
+                    MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
+                ),
+            )
+        }
+        if (Settings.shared.showCachedPlaylist) {
+            add(
+                LibraryAutoPlaylist(
+                    "cached",
+                    cachedTitle,
+                    cachedSubtitle,
+                    MetrolistIcons.Outlined.Cached,
+                ),
+            )
+        }
+        if (Settings.shared.showUploadedPlaylist) {
+            add(
+                LibraryAutoPlaylist(
+                    "uploaded",
+                    uploadedTitle,
+                    uploadedSubtitle,
+                    MetrolistIcons.Outlined.CloudUpload,
+                ),
+            )
+        }
+    }
 }

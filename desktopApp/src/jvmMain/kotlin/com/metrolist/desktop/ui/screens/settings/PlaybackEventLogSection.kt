@@ -30,9 +30,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.all
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.errors
+import com.metrolist.shared.generated.resources.export_action
+import com.metrolist.shared.generated.resources.warnings
 import com.metrolist.shared.youtube.playback.PlaybackEvent
 import com.metrolist.shared.youtube.playback.PlaybackEventLevel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -81,17 +89,17 @@ fun PlaybackEventLogSection(colorScheme: ColorScheme) {
             FilterChip(
                 selected = filter == PlaybackLogFilter.ALL,
                 onClick = { filter = PlaybackLogFilter.ALL },
-                label = { Text("All") },
+                label = { Text(stringResource(Res.string.all)) },
             )
             FilterChip(
                 selected = filter == PlaybackLogFilter.WARNINGS,
                 onClick = { filter = PlaybackLogFilter.WARNINGS },
-                label = { Text("Warnings+") },
+                label = { Text(stringResource(Res.string.warnings)) },
             )
             FilterChip(
                 selected = filter == PlaybackLogFilter.ERRORS,
                 onClick = { filter = PlaybackLogFilter.ERRORS },
-                label = { Text("Errors") },
+                label = { Text(stringResource(Res.string.errors)) },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,7 +121,7 @@ fun PlaybackEventLogSection(colorScheme: ColorScheme) {
                 },
                 enabled = events.isNotEmpty(),
             ) {
-                Text("Export")
+                Text(stringResource(Res.string.export_action))
             }
             OutlinedButton(
                 onClick = {
@@ -122,7 +130,7 @@ fun PlaybackEventLogSection(colorScheme: ColorScheme) {
                 },
                 enabled = events.isNotEmpty(),
             ) {
-                Text("Copy")
+                Text(stringResource(Res.string.copy))
             }
             OutlinedButton(
                 onClick = {
@@ -131,7 +139,7 @@ fun PlaybackEventLogSection(colorScheme: ColorScheme) {
                 },
                 enabled = events.isNotEmpty(),
             ) {
-                Text("Clear")
+                Text(stringResource(Res.string.clear))
             }
         }
         statusMessage?.let { message ->

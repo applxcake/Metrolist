@@ -299,19 +299,25 @@ actual class VideoPlayer actual constructor(
 
                     val targetSpeed =
                         when {
-                            absDiff <= 15L -> 1.0f
+                            absDiff <= 15L -> {
+                                1.0f
+                            }
+
                             absDiff <= 80L -> {
                                 val delta = (diff.toFloat() / 500f).coerceIn(-0.08f, 0.08f)
                                 (1.0f + delta).let { (it * 100).roundToInt() / 100f }
                             }
+
                             absDiff <= 300L -> {
                                 val delta = (diff.toFloat() / 600f).coerceIn(-0.25f, 0.25f)
                                 (1.0f + delta).let { (it * 100).roundToInt() / 100f }
                             }
+
                             absDiff <= 1000L -> {
                                 val delta = (diff.toFloat() / 800f).coerceIn(-0.50f, 0.50f)
                                 (1.0f + delta).let { (it * 100).roundToInt() / 100f }
                             }
+
                             else -> {
                                 player.seekTo(masterClock)
                                 syncSuppressedUntilNanos = nowNanos + 500_000_000L

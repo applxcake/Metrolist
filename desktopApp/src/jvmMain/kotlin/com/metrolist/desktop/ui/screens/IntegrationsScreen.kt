@@ -56,6 +56,71 @@ import com.metrolist.desktop.ui.screens.settings.Material3SettingsItem
 import com.metrolist.desktop.ui.screens.settings.SettingsSwitch
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.activity_type
+import com.metrolist.shared.generated.resources.app_id
+import com.metrolist.shared.generated.resources.apply
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.basic_settings
+import com.metrolist.shared.generated.resources.brand_lastfm
+import com.metrolist.shared.generated.resources.button_number
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.connect_listenbrainz_failed
+import com.metrolist.shared.generated.resources.connect_to_listenbrainz_in_progress
+import com.metrolist.shared.generated.resources.discord_account_section
+import com.metrolist.shared.generated.resources.discord_activity_competing
+import com.metrolist.shared.generated.resources.discord_activity_listening
+import com.metrolist.shared.generated.resources.discord_activity_playing
+import com.metrolist.shared.generated.resources.discord_activity_watching
+import com.metrolist.shared.generated.resources.discord_app_id_help
+import com.metrolist.shared.generated.resources.discord_app_id_placeholder
+import com.metrolist.shared.generated.resources.discord_application_id
+import com.metrolist.shared.generated.resources.discord_available_variables
+import com.metrolist.shared.generated.resources.discord_available_variables_body
+import com.metrolist.shared.generated.resources.discord_rich_presence_title
+import com.metrolist.shared.generated.resources.enable_rich_presence
+import com.metrolist.shared.generated.resources.enable_scrobbling
+import com.metrolist.shared.generated.resources.form_label
+import com.metrolist.shared.generated.resources.form_url
+import com.metrolist.shared.generated.resources.integrations
+import com.metrolist.shared.generated.resources.lastfm_account_section
+import com.metrolist.shared.generated.resources.lastfm_changes_save_automatically
+import com.metrolist.shared.generated.resources.lastfm_invalid_credentials
+import com.metrolist.shared.generated.resources.lastfm_logged_in_as
+import com.metrolist.shared.generated.resources.lastfm_logging_in
+import com.metrolist.shared.generated.resources.lastfm_login_failed
+import com.metrolist.shared.generated.resources.lastfm_login_session_invalid
+import com.metrolist.shared.generated.resources.lastfm_not_logged_in
+import com.metrolist.shared.generated.resources.lastfm_scrobble_music
+import com.metrolist.shared.generated.resources.lastfm_scrobble_percentage
+import com.metrolist.shared.generated.resources.lastfm_scrobble_sensitivity_title
+import com.metrolist.shared.generated.resources.lastfm_scrobbling_section
+import com.metrolist.shared.generated.resources.listenbrainz_connected_as
+import com.metrolist.shared.generated.resources.listenbrainz_description
+import com.metrolist.shared.generated.resources.listenbrainz_not_connected
+import com.metrolist.shared.generated.resources.listenbrainz_scrobbling_desc
+import com.metrolist.shared.generated.resources.listenbrainz_submit_desc
+import com.metrolist.shared.generated.resources.login
+import com.metrolist.shared.generated.resources.login_to_lastfm
+import com.metrolist.shared.generated.resources.logout
+import com.metrolist.shared.generated.resources.max_delay
+import com.metrolist.shared.generated.resources.min_track_duration
+import com.metrolist.shared.generated.resources.password
+import com.metrolist.shared.generated.resources.scrobble_sensitivity
+import com.metrolist.shared.generated.resources.scrobbling_desc
+import com.metrolist.shared.generated.resources.send_now_playing
+import com.metrolist.shared.generated.resources.send_now_playing_desc
+import com.metrolist.shared.generated.resources.settings_hide_secret
+import com.metrolist.shared.generated.resources.settings_show_secret
+import com.metrolist.shared.generated.resources.share_music_discord
+import com.metrolist.shared.generated.resources.show_buttons
+import com.metrolist.shared.generated.resources.show_buttons_desc
+import com.metrolist.shared.generated.resources.show_details
+import com.metrolist.shared.generated.resources.show_details_desc
+import com.metrolist.shared.generated.resources.show_when_paused
+import com.metrolist.shared.generated.resources.show_when_paused_desc
+import com.metrolist.shared.generated.resources.user_token
+import com.metrolist.shared.generated.resources.username
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -64,6 +129,7 @@ import com.metrolist.shared.utils.ScrobbleSessions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -74,10 +140,10 @@ fun IntegrationsScreen(colorScheme: ColorScheme) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { UiState.showIntegrations = false }) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
             Text(
-                "Integrations",
+                stringResource(Res.string.integrations),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp),
@@ -95,14 +161,14 @@ fun IntegrationsScreen(colorScheme: ColorScheme) {
 @Composable
 private fun DiscordSection(colorScheme: ColorScheme) {
     Material3SettingsGroup(
-        title = "Discord Rich Presence",
+        title = stringResource(Res.string.discord_rich_presence_title),
         colorScheme = colorScheme,
         items =
             buildList {
                 add(
                     Material3SettingsItem(
-                        title = { Text("Enable Rich Presence") },
-                        description = { Text("Share your current music on Discord") },
+                        title = { Text(stringResource(Res.string.enable_rich_presence)) },
+                        description = { Text(stringResource(Res.string.share_music_discord)) },
                         checked = DiscordRpcState.discordRpcEnabled,
                         onClick = { DiscordRpcState.toggleDiscordRpc(!DiscordRpcState.discordRpcEnabled) },
                         trailingContent = { SettingsSwitch(checked = DiscordRpcState.discordRpcEnabled, enabled = true) },
@@ -116,7 +182,11 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = {
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
+                                    Text(
+                                        stringResource(Res.string.app_id),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colorScheme.primary,
+                                    )
                                     Spacer(Modifier.height(6.dp))
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(
@@ -126,20 +196,20 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                                                 DiscordRpcState.updateDiscordRpcAppId(it)
                                             },
                                             modifier = Modifier.fillMaxWidth(),
-                                            label = { Text("Discord application ID") },
-                                            placeholder = { Text("Leave empty for default (Metrolist)") },
+                                            label = { Text(stringResource(Res.string.discord_application_id)) },
+                                            placeholder = { Text(stringResource(Res.string.discord_app_id_placeholder)) },
                                             singleLine = true,
                                         )
                                         Button(
                                             onClick = { DiscordRpcState.applyDiscordRpcAppId() },
                                             modifier = Modifier.align(Alignment.End),
                                         ) {
-                                            Text("Apply")
+                                            Text(stringResource(Res.string.apply))
                                         }
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        "Determines the activity name shown in Discord. Create your own app at discord.com/developers/applications.",
+                                        stringResource(Res.string.discord_app_id_help),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -154,14 +224,18 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = {
                                 Column {
-                                    Text("Activity Type", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
+                                    Text(
+                                        stringResource(Res.string.activity_type),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colorScheme.primary,
+                                    )
                                     Spacer(Modifier.height(8.dp))
                                     val activityTypes =
                                         listOf(
-                                            "LISTENING" to "Listening",
-                                            "PLAYING" to "Playing",
-                                            "WATCHING" to "Watching",
-                                            "COMPETING" to "Competing",
+                                            "LISTENING" to stringResource(Res.string.discord_activity_listening),
+                                            "PLAYING" to stringResource(Res.string.discord_activity_playing),
+                                            "WATCHING" to stringResource(Res.string.discord_activity_watching),
+                                            "COMPETING" to stringResource(Res.string.discord_activity_competing),
                                         )
                                     Row(
                                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -184,8 +258,8 @@ private fun DiscordSection(colorScheme: ColorScheme) {
 
                     add(
                         Material3SettingsItem(
-                            title = { Text("Show when paused") },
-                            description = { Text("Keep your status visible even when music is not playing") },
+                            title = { Text(stringResource(Res.string.show_when_paused)) },
+                            description = { Text(stringResource(Res.string.show_when_paused_desc)) },
                             checked = DiscordRpcState.discordRpcShowIdle,
                             onClick = { DiscordRpcState.toggleDiscordRpcShowIdle(!DiscordRpcState.discordRpcShowIdle) },
                             trailingContent = { SettingsSwitch(checked = DiscordRpcState.discordRpcShowIdle, enabled = true) },
@@ -194,8 +268,8 @@ private fun DiscordSection(colorScheme: ColorScheme) {
 
                     add(
                         Material3SettingsItem(
-                            title = { Text("Show Details") },
-                            description = { Text("Show song title as primary status") },
+                            title = { Text(stringResource(Res.string.show_details)) },
+                            description = { Text(stringResource(Res.string.show_details_desc)) },
                             checked = DiscordRpcState.discordRpcUseDetails,
                             onClick = { DiscordRpcState.toggleDiscordRpcUseDetails(!DiscordRpcState.discordRpcUseDetails) },
                             trailingContent = { SettingsSwitch(checked = DiscordRpcState.discordRpcUseDetails, enabled = true) },
@@ -204,8 +278,8 @@ private fun DiscordSection(colorScheme: ColorScheme) {
 
                     add(
                         Material3SettingsItem(
-                            title = { Text("Show Buttons") },
-                            description = { Text("Show clickable buttons in your Discord profile") },
+                            title = { Text(stringResource(Res.string.show_buttons)) },
+                            description = { Text(stringResource(Res.string.show_buttons_desc)) },
                             checked = DiscordRpcState.discordRpcShowButtons,
                             onClick = { DiscordRpcState.toggleDiscordRpcShowButtons(!DiscordRpcState.discordRpcShowButtons) },
                             trailingContent = { SettingsSwitch(checked = DiscordRpcState.discordRpcShowButtons, enabled = true) },
@@ -244,14 +318,14 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                                 title = {
                                     Column {
                                         Text(
-                                            "Available variables:",
+                                            stringResource(Res.string.discord_available_variables),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            "{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}",
+                                            stringResource(Res.string.discord_available_variables_body),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colorScheme.onSurfaceVariant,
                                         )
@@ -281,7 +355,7 @@ private fun DiscordButtonConfig(
     buildList {
         add(
             Material3SettingsItem(
-                title = { Text("Button $number") },
+                title = { Text(stringResource(Res.string.button_number, number)) },
                 checked = visible,
                 onClick = { onVisibleChange(!visible) },
                 trailingContent = { SettingsSwitch(checked = visible, enabled = true) },
@@ -296,14 +370,14 @@ private fun DiscordButtonConfig(
                             OutlinedTextField(
                                 value = label,
                                 onValueChange = onLabelChange,
-                                label = { Text("Label") },
+                                label = { Text(stringResource(Res.string.form_label)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
                             OutlinedTextField(
                                 value = url,
                                 onValueChange = onUrlChange,
-                                label = { Text("URL") },
+                                label = { Text(stringResource(Res.string.form_url)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -325,7 +399,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
     val isLoggedIn = lastfmSession.isNotEmpty()
 
     Material3SettingsGroup(
-        title = "Last.fm",
+        title = stringResource(Res.string.brand_lastfm),
         colorScheme = colorScheme,
         items =
             buildList {
@@ -334,12 +408,19 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         title = {
                             Column {
                                 Text(
-                                    if (isLoggedIn) "Logged in as $lastfmUsername" else "Not logged in",
+                                    if (isLoggedIn) {
+                                        stringResource(
+                                            Res.string.lastfm_logged_in_as,
+                                            lastfmUsername,
+                                        )
+                                    } else {
+                                        stringResource(Res.string.lastfm_not_logged_in)
+                                    },
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
                                 )
                                 Text(
-                                    "Scrobble your music to Last.fm",
+                                    stringResource(Res.string.lastfm_scrobble_music),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
@@ -357,11 +438,11 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                         }
                                     }
                                 }) {
-                                    Text("Logout")
+                                    Text(stringResource(Res.string.logout))
                                 }
                             } else {
                                 Button(onClick = { showLoginDialog = true }) {
-                                    Text("Login")
+                                    Text(stringResource(Res.string.login))
                                 }
                             }
                         },
@@ -381,8 +462,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
 
                     add(
                         Material3SettingsItem(
-                            title = { Text("Enable Scrobbling") },
-                            description = { Text("Automatically scrobble tracks") },
+                            title = { Text(stringResource(Res.string.enable_scrobbling)) },
+                            description = { Text(stringResource(Res.string.scrobbling_desc)) },
                             checked = scrobblingEnabled,
                             onClick = {
                                 scrobblingEnabled = !scrobblingEnabled
@@ -394,8 +475,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
 
                     add(
                         Material3SettingsItem(
-                            title = { Text("Send Now Playing") },
-                            description = { Text("Update your Last.fm status while listening") },
+                            title = { Text(stringResource(Res.string.send_now_playing)) },
+                            description = { Text(stringResource(Res.string.send_now_playing_desc)) },
                             checked = useNowPlaying,
                             onClick = {
                                 useNowPlaying = !useNowPlaying
@@ -409,11 +490,15 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = {
                                 Column {
-                                    Text("Scrobble Sensitivity", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
+                                    Text(
+                                        stringResource(Res.string.lastfm_scrobble_sensitivity_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colorScheme.primary,
+                                    )
                                     Spacer(Modifier.height(8.dp))
 
                                     Text(
-                                        "Percentage: ${(scrobbleDelayPercent * 100).roundToInt()}%",
+                                        stringResource(Res.string.lastfm_scrobble_percentage, (scrobbleDelayPercent * 100).roundToInt()),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Slider(
@@ -426,7 +511,10 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                         modifier = Modifier.fillMaxWidth(),
                                     )
 
-                                    Text("Minimum Track Duration: ${scrobbleMinDuration}s", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(Res.string.min_track_duration, scrobbleMinDuration),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                     Slider(
                                         value = scrobbleMinDuration.toFloat(),
                                         onValueChange = {
@@ -437,7 +525,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                         modifier = Modifier.fillMaxWidth(),
                                     )
 
-                                    Text("Maximum Delay: ${scrobbleMaxDelay}s", style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(Res.string.max_delay, scrobbleMaxDelay), style = MaterialTheme.typography.bodySmall)
                                     Slider(
                                         value = scrobbleMaxDelay.toFloat(),
                                         onValueChange = {
@@ -449,7 +537,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                     )
 
                                     Text(
-                                        "Changes save automatically.",
+                                        stringResource(Res.string.lastfm_changes_save_automatically),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.align(Alignment.End),
@@ -471,22 +559,27 @@ fun LastFmSection(colorScheme: ColorScheme) {
         var errorMsg by remember { mutableStateOf<String?>(null) }
         var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
+        val invalidCredsMessage = stringResource(Res.string.lastfm_invalid_credentials)
+        val loginFailedMessage = stringResource(Res.string.lastfm_login_failed)
+        val sessionInvalidMessage = stringResource(Res.string.lastfm_login_session_invalid)
+        val loggingInDesc = stringResource(Res.string.lastfm_logging_in)
+
         AlertDialog(
             onDismissRequest = { if (!isLoggingIn) showLoginDialog = false },
-            title = { Text("Login to Last.fm") },
+            title = { Text(stringResource(Res.string.login_to_lastfm)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text("Username") },
+                        label = { Text(stringResource(Res.string.username)) },
                         modifier = Modifier.fillMaxWidth().onFocusChanged { UiState.isTextInputFocused = it.isFocused },
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(stringResource(Res.string.password)) },
                         modifier = Modifier.fillMaxWidth().onFocusChanged { UiState.isTextInputFocused = it.isFocused },
                         singleLine = true,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -496,7 +589,14 @@ fun LastFmSection(colorScheme: ColorScheme) {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = image,
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    contentDescription =
+                                        if (passwordVisible) {
+                                            stringResource(
+                                                Res.string.settings_hide_secret,
+                                            )
+                                        } else {
+                                            stringResource(Res.string.settings_show_secret)
+                                        },
                                 )
                             }
                         },
@@ -514,7 +614,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                             modifier =
                                 Modifier.fillMaxWidth().semantics {
                                     liveRegion = LiveRegionMode.Polite
-                                    contentDescription = "Logging in to Last.fm"
+                                    contentDescription = loggingInDesc
                                 },
                         )
                     }
@@ -540,7 +640,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                         }
                                     } else {
                                         scope.launch(Dispatchers.Main) {
-                                            errorMsg = "Invalid session response"
+                                            errorMsg = sessionInvalidMessage
                                             isLoggingIn = false
                                         }
                                     }
@@ -550,9 +650,9 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                             if (e.message?.contains("error (4)") == true ||
                                                 e.message?.contains("Authentication Failed") == true
                                             ) {
-                                                "Invalid username or password. Please check your Last.fm credentials."
+                                                invalidCredsMessage
                                             } else {
-                                                e.message ?: "Login failed"
+                                                e.message ?: loginFailedMessage
                                             }
                                         isLoggingIn = false
                                     }
@@ -560,12 +660,12 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         }
                     },
                 ) {
-                    Text("Login")
+                    Text(stringResource(Res.string.login))
                 }
             },
             dismissButton = {
                 TextButton(enabled = !isLoggingIn, onClick = { showLoginDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.cancel))
                 }
             },
         )

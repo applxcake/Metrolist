@@ -74,11 +74,20 @@ import com.metrolist.shared.constants.ListItemHeight
 import com.metrolist.shared.constants.ListThumbnailSize
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.episode
+import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.more_options_for
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
+import com.metrolist.shared.generated.resources.queued
+import com.metrolist.shared.generated.resources.song_liked
+import com.metrolist.shared.generated.resources.song_saved_to_library_description
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -111,7 +120,7 @@ fun Modifier.songThumbSize(
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(
         imageVector = SongStatusIcons.Explicit,
-        contentDescription = "Explicit",
+        contentDescription = stringResource(Res.string.explicit),
         tint = Color.Unspecified,
         modifier = modifier.size(10.dp),
     )
@@ -131,7 +140,7 @@ fun SongMetadataRow(
         if (PlayerState.isLiked(song.id)) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
-                contentDescription = "You liked this song",
+                contentDescription = stringResource(Res.string.song_liked),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(11.dp, 10.dp),
             )
@@ -139,7 +148,7 @@ fun SongMetadataRow(
         if (song.libraryRemoveToken != null) {
             Icon(
                 imageVector = SongStatusIcons.Saved,
-                contentDescription = "Saved to your library",
+                contentDescription = stringResource(Res.string.song_saved_to_library_description),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(10.dp),
             )
@@ -202,7 +211,7 @@ fun SongMetadataRow(
                     color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
                 ) {
                     Text(
-                        text = "Queued",
+                        text = stringResource(Res.string.queued),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                         color = colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
@@ -213,7 +222,7 @@ fun SongMetadataRow(
             DownloadState.DOWNLOADED -> {
                 Icon(
                     imageVector = SongStatusIcons.Downloaded,
-                    contentDescription = "Downloaded",
+                    contentDescription = stringResource(Res.string.filter_downloaded),
                     tint = Color.Unspecified,
                     modifier = Modifier.size(11.dp),
                 )
@@ -363,7 +372,7 @@ fun YTGridItem(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         MetrolistIcons.Rounded.PlayArrow,
-                                        contentDescription = "Play",
+                                        contentDescription = stringResource(Res.string.play),
                                         tint = colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -382,7 +391,7 @@ fun YTGridItem(
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.MoreVert,
-                                    "More options for ${item.title}",
+                                    stringResource(Res.string.more_options_for, item.title),
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -398,7 +407,7 @@ fun YTGridItem(
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.MoreVert,
-                                    "More options for ${item.title}",
+                                    stringResource(Res.string.more_options_for, item.title),
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -675,7 +684,7 @@ fun YTListItem(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = "Play",
+                                    contentDescription = stringResource(Res.string.play),
                                     tint = colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -816,7 +825,11 @@ fun YTListItem(
                 onClick = contextMenu::open,
                 modifier = Modifier.alpha(iconAlpha).size(48.dp),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = colorScheme.onSurfaceVariant)
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    stringResource(Res.string.more_options_for, item.title),
+                    tint = colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -1010,7 +1023,7 @@ fun ArtistSongListItem(
             ) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
+                    contentDescription = stringResource(Res.string.action_like),
                     tint = if (isLiked) colorScheme.primary else colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
@@ -1021,7 +1034,7 @@ fun ArtistSongListItem(
                 onClick = contextMenu::open,
                 modifier = Modifier.size(48.dp),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, "More", tint = colorScheme.onSurfaceVariant)
+                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more), tint = colorScheme.onSurfaceVariant)
             }
         }
 

@@ -87,6 +87,20 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.close_video_fullscreen
+import com.metrolist.shared.generated.resources.copy_debug_info
+import com.metrolist.shared.generated.resources.copy_url_at_current_time
+import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
+import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.stats_for_nerds
+import com.metrolist.shared.generated.resources.thumbnail
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
@@ -98,6 +112,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
@@ -202,13 +217,17 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "Queue",
+                                    stringResource(Res.string.queue),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onSurface,
                                 )
                                 IconButton(onClick = { UiState.showVideoFullscreenQueue = false }) {
-                                    Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
+                                    Icon(
+                                        MetrolistIcons.Default.Close,
+                                        stringResource(Res.string.close),
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                             QueueContent(colorScheme)
@@ -263,13 +282,17 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "Lyrics",
+                                    stringResource(Res.string.lyrics),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onSurface,
                                 )
                                 IconButton(onClick = { UiState.showVideoFullscreenLyrics = false }) {
-                                    Icon(MetrolistIcons.Default.Close, "Close", tint = colorScheme.onSurfaceVariant)
+                                    Icon(
+                                        MetrolistIcons.Default.Close,
+                                        stringResource(Res.string.close),
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                             val lyricsRaw = LyricsState.currentLyrics ?: ""
@@ -288,11 +311,12 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                                     .collectAsState(0L)
                                     .value
                             val playerPos = (PlayerState.progress * durationMs).toLong()
+                            val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
 
                             LyricsView(
-                                noLyricsText = "No lyrics for this track",
-                                autoScrollText = "Auto scroll",
-                                lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+                                noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
+                                autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
+                                lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                                 lyrics = lyrics,
                                 agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                                 provider = LyricsState.currentLyricsProvider,
@@ -495,7 +519,7 @@ private fun VideoPlayerArea(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Close video fullscreen",
+                    contentDescription = stringResource(Res.string.close_video_fullscreen),
                     tint = Color.White,
                 )
             }
@@ -618,7 +642,7 @@ private fun FullscreenVideoControls(
                     if (track != null) {
                         AsyncImage(
                             url = track.previewThumbnailUrl,
-                            contentDescription = "Thumbnail",
+                            contentDescription = stringResource(Res.string.thumbnail),
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                         )
                         Spacer(Modifier.width(12.dp))
@@ -694,8 +718,8 @@ private fun FullscreenVideoControls(
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = PlayerState.isPlaying,
-                        playText = "Play",
-                        pauseText = "Pause",
+                        playText = stringResource(Res.string.play),
+                        pauseText = stringResource(Res.string.pause),
                         onSkipPrevious = {
                             onUserInteract()
                             PlayerState.skipPrevious()
@@ -865,7 +889,7 @@ fun VideoContextMenu(
         modifier = Modifier.width(220.dp),
     ) {
         DropdownMenuItem(
-            text = { Text("Stats for nerds") },
+            text = { Text(stringResource(Res.string.stats_for_nerds)) },
             leadingIcon = {
                 Icon(
                     imageVector = MetrolistIcons.Default.Info,
@@ -890,7 +914,7 @@ fun VideoContextMenu(
         )
 
         DropdownMenuItem(
-            text = { Text("Copy debug info") },
+            text = { Text(stringResource(Res.string.copy_debug_info)) },
             leadingIcon = {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.ContentCopy,
@@ -907,7 +931,7 @@ fun VideoContextMenu(
         val track = PlayerState.currentTrack
         if (track != null) {
             DropdownMenuItem(
-                text = { Text("Copy URL at current time") },
+                text = { Text(stringResource(Res.string.copy_url_at_current_time)) },
                 leadingIcon = {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Share,

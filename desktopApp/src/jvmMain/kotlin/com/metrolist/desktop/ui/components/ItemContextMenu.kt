@@ -87,8 +87,48 @@ import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.add_to_bottom_of_queue
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.add_to_top_of_queue
+import com.metrolist.shared.generated.resources.change_playlist_name
+import com.metrolist.shared.generated.resources.delete_downloaded_audio
+import com.metrolist.shared.generated.resources.delete_playlist
+import com.metrolist.shared.generated.resources.dislike_song
+import com.metrolist.shared.generated.resources.download_album
+import com.metrolist.shared.generated.resources.download_all
+import com.metrolist.shared.generated.resources.download_episodes
+import com.metrolist.shared.generated.resources.download_playlist
+import com.metrolist.shared.generated.resources.downloading_percent
+import com.metrolist.shared.generated.resources.make_available_offline
+import com.metrolist.shared.generated.resources.move_down
+import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.remove_dislike
+import com.metrolist.shared.generated.resources.remove_download
+import com.metrolist.shared.generated.resources.remove_from_library
+import com.metrolist.shared.generated.resources.remove_from_playlist
+import com.metrolist.shared.generated.resources.remove_from_saved_episodes
+import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
+import com.metrolist.shared.generated.resources.rename
+import com.metrolist.shared.generated.resources.save_episode
+import com.metrolist.shared.generated.resources.save_podcast
+import com.metrolist.shared.generated.resources.select_songs
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.subscribe
+import com.metrolist.shared.generated.resources.suggest_to_host
+import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
+import com.metrolist.shared.generated.resources.unsubscribe
+import com.metrolist.shared.generated.resources.view_album
+import com.metrolist.shared.generated.resources.view_artist
+import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -457,7 +497,7 @@ fun SongContextMenu(
     expanded: Boolean,
     offset: DpOffset = DpOffset.Zero,
     onRemoveFromPlaylist: (() -> Unit)? = null,
-    removeLabel: String = "Remove from playlist",
+    removeLabel: String? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
@@ -480,16 +520,16 @@ fun SongContextMenu(
         primaryActions =
             listOfNotNull(
                 song.takeUnless { isGuest }?.let {
-                    PlayerMenuAction(MetrolistIcons.Outlined.Sensors, "Start radio") {
+                    PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.start_radio)) {
                         PlayerState.startRadio(song)
                         onDismiss()
                     }
                 },
-                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
                     showAddToPlaylist(song)
                     onDismiss()
                 },
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     shareSong(song)
                     onDismiss()
                 },
@@ -498,21 +538,25 @@ fun SongContextMenu(
             listOf(
                 if (isGuest) {
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.suggest_to_host)) {
                             suggestToHost(song)
                             onDismiss()
                         },
                     )
                 } else {
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Play next", "Add to the top of your queue") {
+                        PlayerMenuAction(
+                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                            stringResource(Res.string.play_next),
+                            stringResource(Res.string.add_to_top_of_queue),
+                        ) {
                             PlayerState.playNext(song)
                             onDismiss()
                         },
                         PlayerMenuAction(
                             MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            "Add to queue",
-                            "Add to the bottom of your queue",
+                            stringResource(Res.string.add_to_queue),
+                            stringResource(Res.string.add_to_bottom_of_queue),
                         ) {
                             PlayerState.addToQueue(song)
                             onDismiss()
@@ -521,19 +565,19 @@ fun SongContextMenu(
                 },
                 listOfNotNull(
                     onMoveUp?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Default.ChevronLeft, "Move up") {
+                        PlayerMenuAction(MetrolistIcons.Default.ChevronLeft, stringResource(Res.string.move_up)) {
                             action()
                             onDismiss()
                         }
                     },
                     onMoveDown?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Default.ChevronRight, "Move down") {
+                        PlayerMenuAction(MetrolistIcons.Default.ChevronRight, stringResource(Res.string.move_down)) {
                             action()
                             onDismiss()
                         }
                     },
                     onRemoveFromPlaylist?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel ?: stringResource(Res.string.remove_from_playlist)) {
                             action()
                             onDismiss()
                         }
@@ -549,14 +593,14 @@ fun SongContextMenu(
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     PlayerMenuAction(
                         if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        if (isLiked) "Unlike" else "Like",
+                        if (isLiked) stringResource(Res.string.unlike) else stringResource(Res.string.action_like),
                     ) {
                         PlayerState.toggleLike(song)
                         onDismiss()
                     },
                     PlayerMenuAction(
                         MetrolistIcons.Filled.Remove,
-                        if (isDisliked) "Remove dislike" else "Dislike song",
+                        if (isDisliked) stringResource(Res.string.remove_dislike) else stringResource(Res.string.dislike_song),
                     ) {
                         PlayerState.toggleDislike(song)
                         onDismiss()
@@ -568,7 +612,14 @@ fun SongContextMenu(
                         add(
                             PlayerMenuAction(
                                 MetrolistIcons.Outlined.Person,
-                                if (song.artists.count { it.id != null } == 1) "View artist" else "View ${artist.name}",
+                                if (song.artists.count { it.id != null } ==
+                                    1
+                                ) {
+                                    stringResource(Res.string.view_artist)
+                                } else {
+                                    stringResource(Res.string.view_artist) +
+                                        " ${artist.name}"
+                                },
                                 artist.name,
                             ) {
                                 ArtistState.fetchArtistData(requireNotNull(artist.id))
@@ -581,7 +632,13 @@ fun SongContextMenu(
                         add(
                             PlayerMenuAction(
                                 MetrolistIcons.Outlined.Album,
-                                if (song.podcastId != null) "View podcast" else "View album",
+                                if (song.podcastId !=
+                                    null
+                                ) {
+                                    stringResource(Res.string.view_podcast)
+                                } else {
+                                    stringResource(Res.string.view_album)
+                                },
                                 album.name,
                             ) {
                                 if (song.podcastId != null) PodcastState.fetch(albumId) else PlaylistAlbumState.fetchAlbumData(albumId)
@@ -617,7 +674,7 @@ fun AlbumContextMenu(
             listOf(
                 collectionPlayAction(album, songs, onDismiss),
                 collectionShuffleAction(album, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}")
                     onDismiss()
                 },
@@ -633,10 +690,10 @@ fun AlbumContextMenu(
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(album, songs, "Download album", onDismiss),
+                    collectionDownloadAction(album, songs, stringResource(Res.string.download_album), onDismiss),
                 ),
                 album.artists.filter { it.id != null }.map { artist ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Person, "View artist", artist.name) {
+                    PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(Res.string.view_artist), artist.name) {
                         ArtistState.fetchArtistData(requireNotNull(artist.id))
                         onDismiss()
                     }
@@ -669,7 +726,7 @@ fun ArtistContextMenu(
             listOf(
                 collectionPlayAction(artist, emptyList(), onDismiss),
                 collectionShuffleAction(artist, emptyList(), onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}")
                     onDismiss()
                 },
@@ -687,7 +744,7 @@ fun ArtistContextMenu(
                     onToggleSubscription?.let { action ->
                         PlayerMenuAction(
                             if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
-                            if (isSubscribed == true) "Unsubscribe" else "Subscribe",
+                            if (isSubscribed == true) stringResource(Res.string.unsubscribe) else stringResource(Res.string.subscribe),
                         ) {
                             action()
                             onDismiss()
@@ -725,7 +782,7 @@ fun PlaylistContextMenu(
             listOf(
                 collectionPlayAction(playlist, songs, onDismiss),
                 collectionShuffleAction(playlist, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id}")
                     onDismiss()
                 },
@@ -741,23 +798,27 @@ fun PlaylistContextMenu(
                         onDismiss = onDismiss,
                     ),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(playlist, songs, "Download playlist", onDismiss),
+                    collectionDownloadAction(playlist, songs, stringResource(Res.string.download_playlist), onDismiss),
                 ),
                 listOfNotNull(
                     onSelect?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.LibraryMusic, "Select songs") {
+                        PlayerMenuAction(MetrolistIcons.Outlined.LibraryMusic, stringResource(Res.string.select_songs)) {
                             action()
                             onDismiss()
                         }
                     },
                     onRename?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Rename", "Change playlist name") {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Edit,
+                            stringResource(Res.string.rename),
+                            stringResource(Res.string.change_playlist_name),
+                        ) {
                             action()
                             onDismiss()
                         }
                     },
                     onDelete?.let { action ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, "Delete playlist") {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete_playlist)) {
                             action()
                             onDismiss()
                         }
@@ -792,7 +853,7 @@ fun PodcastContextMenu(
             listOf(
                 collectionPlayAction(podcast, songs, onDismiss),
                 collectionShuffleAction(podcast, songs, onDismiss),
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     AppState.copyToClipboard("https://music.youtube.com/browse/${podcast.id}")
                     onDismiss()
                 },
@@ -810,14 +871,20 @@ fun PodcastContextMenu(
                     onToggleSaved?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.LibraryAdd,
-                            if (isSaved == true) "Remove from saved podcasts" else "Save podcast",
+                            if (isSaved ==
+                                true
+                            ) {
+                                stringResource(Res.string.remove_from_saved_podcasts)
+                            } else {
+                                stringResource(Res.string.save_podcast)
+                            },
                         ) {
                             action()
                             onDismiss()
                         }
                     },
                     onRemoveFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
-                    collectionDownloadAction(podcast, songs, "Download episodes", onDismiss),
+                    collectionDownloadAction(podcast, songs, stringResource(Res.string.download_episodes), onDismiss),
                 ),
                 additionalActions,
             ),
@@ -845,15 +912,15 @@ fun EpisodeContextMenu(
         thumbnail = episode.thumbnail,
         primaryActions =
             listOf(
-                PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = !isGuest) {
+                PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.play), enabled = !isGuest) {
                     PlayerState.playTrack(song)
                     onDismiss()
                 },
-                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
                     showAddToPlaylist(song)
                     onDismiss()
                 },
-                PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                     shareSong(song)
                     onDismiss()
                 },
@@ -862,18 +929,18 @@ fun EpisodeContextMenu(
             listOf(
                 if (isGuest) {
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.suggest_to_host)) {
                             suggestToHost(song)
                             onDismiss()
                         },
                     )
                 } else {
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Play next") {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.play_next)) {
                             PlayerState.playNext(song)
                             onDismiss()
                         },
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Add to queue") {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.add_to_queue)) {
                             PlayerState.addToQueue(song)
                             onDismiss()
                         },
@@ -883,7 +950,13 @@ fun EpisodeContextMenu(
                     onToggleSaved?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.LibraryAdd,
-                            if (episode.saved) "Remove from saved episodes" else "Save episode",
+                            if (episode.saved) {
+                                stringResource(
+                                    Res.string.remove_from_saved_episodes,
+                                )
+                            } else {
+                                stringResource(Res.string.save_episode)
+                            },
                         ) {
                             action()
                             onDismiss()
@@ -900,7 +973,7 @@ fun EpisodeContextMenu(
                 ),
                 listOfNotNull(
                     episode.podcastId?.let { podcastId ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Podcasts, "View podcast") {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Podcasts, stringResource(Res.string.view_podcast)) {
                             PodcastState.fetch(podcastId)
                             onDismiss()
                         }
@@ -937,7 +1010,7 @@ fun CollectionContextMenu(
         actionGroups =
             listOf(
                 directQueueActions(songs, onDismiss),
-                listOf(collectionDownloadAction(null, songs, "Download all", onDismiss)),
+                listOf(collectionDownloadAction(null, songs, stringResource(Res.string.download_all), onDismiss)),
             ),
     )
 }
@@ -957,13 +1030,13 @@ fun LibraryItemContextMenu(
         val actions =
             listOfNotNull(
                 onRename?.takeIf { playlist?.isEditable == true }?.let { action ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Rename") {
+                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(Res.string.rename)) {
                         action()
                         onDismiss()
                     }
                 },
                 onDelete?.takeIf { playlist?.isEditable == true }?.let { action ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Delete, "Delete playlist") {
+                    PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete_playlist)) {
                         action()
                         onDismiss()
                     }
@@ -998,6 +1071,7 @@ private fun suggestToHost(song: SongItem) {
     )
 }
 
+@Composable
 private fun speedDialAction(
     item: YTItem,
     pinLabel: String,
@@ -1014,14 +1088,16 @@ private fun speedDialAction(
     }
 }
 
+@Composable
 private fun hideFromLibraryAction(
     action: () -> Unit,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library") {
+) = PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(Res.string.remove_from_library)) {
     action()
     onDismiss()
 }
 
+@Composable
 internal fun songDownloadAction(
     song: SongItem,
     onDismiss: () -> Unit,
@@ -1031,13 +1107,17 @@ internal fun songDownloadAction(
         DownloadState.DOWNLOADING -> {
             PlayerMenuAction(
                 MetrolistIcons.Outlined.Download,
-                "Downloading... ${((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt()}%",
+                stringResource(Res.string.downloading_percent, ((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt()),
                 enabled = false,
             ) {}
         }
 
         DownloadState.DOWNLOADED -> {
-            PlayerMenuAction(MetrolistIcons.Outlined.OfflinePin, "Remove download", "Delete downloaded audio") {
+            PlayerMenuAction(
+                MetrolistIcons.Outlined.OfflinePin,
+                stringResource(Res.string.remove_download),
+                stringResource(Res.string.delete_downloaded_audio),
+            ) {
                 DownloadManager.deleteDownload(song.id)
                 LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
                 LibraryState.downloadStates = DownloadManager.downloadStates.value
@@ -1046,7 +1126,11 @@ internal fun songDownloadAction(
         }
 
         else -> {
-            PlayerMenuAction(MetrolistIcons.Outlined.Download, "Download", "Make available for offline playback") {
+            PlayerMenuAction(
+                MetrolistIcons.Outlined.Download,
+                stringResource(Res.string.action_download),
+                stringResource(Res.string.make_available_offline),
+            ) {
                 DownloadManager.download(song)
                 onDismiss()
             }
@@ -1054,20 +1138,22 @@ internal fun songDownloadAction(
     }
 }
 
+@Composable
 private fun collectionPlayAction(
     item: YTItem,
     songs: List<SongItem>,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = !PlayerState.isListenTogetherGuest()) {
+) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.play), enabled = !PlayerState.isListenTogetherGuest()) {
     onDismiss()
     withMediaSongs(item, songs) { loaded -> PlayerState.playTrack(loaded.first(), loaded) }
 }
 
+@Composable
 private fun collectionShuffleAction(
     item: YTItem,
     songs: List<SongItem>,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = !PlayerState.isListenTogetherGuest()) {
+) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, stringResource(Res.string.shuffle), enabled = !PlayerState.isListenTogetherGuest()) {
     onDismiss()
     withMediaSongs(item, songs) { loaded ->
         val shuffled = loaded.shuffled()
@@ -1075,6 +1161,7 @@ private fun collectionShuffleAction(
     }
 }
 
+@Composable
 private fun collectionQueueActions(
     item: YTItem,
     songs: List<SongItem>,
@@ -1082,8 +1169,8 @@ private fun collectionQueueActions(
 ) = listOf(
     PlayerMenuAction(
         MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        "Play next",
-        "Add to the top of your queue",
+        stringResource(Res.string.play_next),
+        stringResource(Res.string.add_to_top_of_queue),
         enabled = !PlayerState.isListenTogetherGuest(),
     ) {
         onDismiss()
@@ -1091,8 +1178,8 @@ private fun collectionQueueActions(
     },
     PlayerMenuAction(
         MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        "Add to queue",
-        "Add to the bottom of your queue",
+        stringResource(Res.string.add_to_queue),
+        stringResource(Res.string.add_to_bottom_of_queue),
         enabled = !PlayerState.isListenTogetherGuest(),
     ) {
         onDismiss()
@@ -1100,6 +1187,7 @@ private fun collectionQueueActions(
     },
 )
 
+@Composable
 private fun collectionDownloadAction(
     item: YTItem?,
     songs: List<SongItem>,
@@ -1108,7 +1196,7 @@ private fun collectionDownloadAction(
 ) = PlayerMenuAction(
     MetrolistIcons.Outlined.Download,
     title,
-    "Make available for offline playback",
+    stringResource(Res.string.make_available_offline),
     enabled = item != null || songs.isNotEmpty(),
 ) {
     onDismiss()
@@ -1119,31 +1207,44 @@ private fun collectionDownloadAction(
     }
 }
 
+@Composable
 private fun directPlayAction(
     songs: List<SongItem>,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
+) = PlayerMenuAction(
+    MetrolistIcons.Filled.PlayArrow,
+    stringResource(Res.string.play),
+    enabled =
+        songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
+) {
     PlayerState.playTrack(songs.first(), songs)
     onDismiss()
 }
 
+@Composable
 private fun directShuffleAction(
     songs: List<SongItem>,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
+) = PlayerMenuAction(
+    MetrolistIcons.Outlined.Shuffle,
+    stringResource(Res.string.shuffle),
+    enabled =
+        songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
+) {
     val shuffled = songs.shuffled()
     PlayerState.playTrack(shuffled.first(), shuffled)
     onDismiss()
 }
 
+@Composable
 private fun directQueueActions(
     songs: List<SongItem>,
     onDismiss: () -> Unit,
 ) = listOf(
     PlayerMenuAction(
         MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        "Play next",
-        "Add to the top of your queue",
+        stringResource(Res.string.play_next),
+        stringResource(Res.string.add_to_top_of_queue),
         songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
     ) {
         PlayerState.playNext(songs)
@@ -1151,8 +1252,8 @@ private fun directQueueActions(
     },
     PlayerMenuAction(
         MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-        "Add to queue",
-        "Add to the bottom of your queue",
+        stringResource(Res.string.add_to_queue),
+        stringResource(Res.string.add_to_bottom_of_queue),
         songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
     ) {
         PlayerState.addToQueue(songs)

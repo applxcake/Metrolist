@@ -59,6 +59,9 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.not_playing
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -160,7 +163,7 @@ fun PlayerCoreContent(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                currentTrack?.title ?: "Not Playing",
+                currentTrack?.title ?: stringResource(Res.string.not_playing),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -194,8 +197,8 @@ fun PlayerCoreContent(
             Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 PlayerPrimaryControls(
                     isPlaying = isPlaying,
-                    playText = "Play",
-                    pauseText = "Pause",
+                    playText = stringResource(Res.string.play),
+                    pauseText = stringResource(Res.string.pause),
                     onSkipPrevious = { PlayerState.skipPrevious() },
                     onTogglePlay = { PlayerState.togglePlay() },
                     onSkipNext = { PlayerState.skipNext() },
