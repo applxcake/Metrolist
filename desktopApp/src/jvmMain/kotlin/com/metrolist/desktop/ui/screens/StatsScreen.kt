@@ -63,7 +63,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.ZonedDateTime
@@ -239,12 +241,6 @@ private fun desktopStatisticsText(): StatisticsScreenText {
     val durationHoursMinutesTemplate = stringResource(Res.string.statistics_duration_hours_minutes)
     val durationMinutesTemplate = stringResource(Res.string.statistics_duration_minutes)
     val periodSummaryTemplate = stringResource(Res.string.statistics_period_summary)
-    val oneTrack = pluralStringResource(Res.plurals.statistics_tracks, 1, 1)
-    val otherTrackTemplate = pluralStringResource(Res.plurals.statistics_tracks, 2, "%1\$d")
-    val oneAlbum = pluralStringResource(Res.plurals.n_album, 1, 1)
-    val otherAlbumTemplate = pluralStringResource(Res.plurals.n_album, 2, "%1\$d")
-    val oneArtist = pluralStringResource(Res.plurals.n_artist, 1, 1)
-    val otherArtistTemplate = pluralStringResource(Res.plurals.n_artist, 2, "%1\$d")
 
     return StatisticsScreenText(
         title = stringResource(Res.string.statistics),
@@ -284,13 +280,13 @@ private fun desktopStatisticsText(): StatisticsScreenText {
             }
         },
         formatTrackCount = { count ->
-            if (count == 1) oneTrack else String.format(otherTrackTemplate, count)
+            runBlocking { getPluralString(Res.plurals.statistics_tracks, count, count) }
         },
         formatAlbumCount = { count ->
-            if (count == 1) oneAlbum else String.format(otherAlbumTemplate, count)
+            runBlocking { getPluralString(Res.plurals.n_album, count, count) }
         },
         formatArtistCount = { count ->
-            if (count == 1) oneArtist else String.format(otherArtistTemplate, count)
+            runBlocking { getPluralString(Res.plurals.n_artist, count, count) }
         },
         formatPeriodSummary = { period, tracks, duration ->
             String.format(periodSummaryTemplate, period, tracks, duration)

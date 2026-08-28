@@ -9,8 +9,8 @@
     <string name="albums">Албуми</string>
     <string name="playlists">Плейлисти</string>
     <plurals name="n_selected">
-        <item quantity="one">%d избран</item>
-        <item quantity="other">%d избрани</item>
+        <item quantity="one">%1$d избран</item>
+        <item quantity="other">%1$d избрани</item>
     </plurals>
     <string name="history">История</string>
     <string name="mood_and_genres">Настроения и жанрове</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Дубликати</string>
     <string name="add_anyway">Добави все пак</string>
     <plurals name="n_artist">
-        <item quantity="one">%d изпълнител</item>
-        <item quantity="other">%d изпълнители</item>
+        <item quantity="one">%1$d изпълнител</item>
+        <item quantity="other">%1$d изпълнители</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d албум</item>
-        <item quantity="other">%d албуми</item>
+        <item quantity="one">%1$d албум</item>
+        <item quantity="other">%1$d албуми</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d седмица</item>
-        <item quantity="other">%d седмици</item>
+        <item quantity="one">%1$d седмица</item>
+        <item quantity="other">%1$d седмици</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d месец</item>
-        <item quantity="other">%d месеци</item>
+        <item quantity="one">%1$d месец</item>
+        <item quantity="other">%1$d месеци</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d година</item>
-        <item quantity="other">%d години</item>
+        <item quantity="one">%1$d година</item>
+        <item quantity="other">%1$d години</item>
     </plurals>
     <string name="undo">Отмяна</string>
     <string name="lyrics_not_found">Текстът не е намерен</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Изчисти кеша на изображение</string>
     <string name="max_song_cache_size">Максимален размер на кеша на песен</string>
     <string name="clear_song_cache">Изчисти кеша на песен</string>
-    <string name="size_used">%s използвани</string>
+    <string name="size_used">%1$s използвани</string>
     <string name="pause_listen_history">Пауза на историята на слушане</string>
     <string name="search_history">История на търсене</string>
     <string name="pause_search_history">Пауза на историята на търсене</string>

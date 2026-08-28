@@ -20,10 +20,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.account_sign_in
+import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.save_changes
+import com.metrolist.shared.generated.resources.token_adv_login_description
+import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
+import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
+import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
+import com.metrolist.shared.generated.resources.token_login_hide_token
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
+import com.metrolist.shared.generated.resources.token_login_show_token
+import com.metrolist.shared.generated.resources.token_login_title
+import com.metrolist.shared.generated.resources.token_login_token_label
+import com.metrolist.shared.generated.resources.token_login_token_placeholder
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
-import com.metrolist.shared.ui.Strings
 import com.metrolist.shared.ui.TokenLoginBody
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.buildTokenText
@@ -87,11 +101,15 @@ fun TokenLoginDialog(
         showToken = false
     }
 
+    val tokenLoginText = desktopTokenLoginText()
+    val strSaveChanges = stringResource(Res.string.save_changes)
+    val strSignIn = stringResource(Res.string.account_sign_in)
+
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
-                text = Strings.token_login_title,
+                text = tokenLoginText.title,
                 style = MaterialTheme.typography.titleLarge,
             )
         },
@@ -104,7 +122,7 @@ fun TokenLoginDialog(
                         .padding(top = 8.dp),
             ) {
                 TokenLoginBody(
-                    text = desktopTokenLoginText,
+                    text = tokenLoginText,
                     rawToken = rawToken,
                     onRawTokenChange = { newValue ->
                         rawToken = newValue
@@ -117,23 +135,23 @@ fun TokenLoginDialog(
                         authUser = parsedToken.authUser.orEmpty()
 
                         if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
-                            errorMessage = Strings.token_login_error_parsed_missing_auth
+                            errorMessage = tokenLoginText.parsedCookieMissingAuthError
                         }
                     },
                     showToken = showToken,
                     onShowTokenChange = { showToken = it },
                     errorMessage = errorMessage,
-                    primaryAction = if (hasSavedToken) Strings.save_changes else Strings.token_login_sign_in,
+                    primaryAction = if (hasSavedToken) strSaveChanges else strSignIn,
                     isSaving = isSaving,
                     onSave = {
                         val normalizedCookie = sanitizeCookie(cookie)
                         if (normalizedCookie.isBlank()) {
-                            errorMessage = Strings.token_login_error_empty_cookie
+                            errorMessage = tokenLoginText.emptyCookieError
                             return@TokenLoginBody
                         }
 
                         if (!hasAuthCookie(normalizedCookie)) {
-                            errorMessage = Strings.token_login_error_missing_auth_cookie
+                            errorMessage = tokenLoginText.missingAuthCookieError
                             return@TokenLoginBody
                         }
 
@@ -150,7 +168,7 @@ fun TokenLoginDialog(
                                 onSaved()
                             } catch (e: Exception) {
                                 errorMessage =
-                                    Strings.token_login_error_failed.format(
+                                    tokenLoginText.loginFailed(
                                         e.message ?: e.javaClass.simpleName,
                                     )
                                 isSaving = false
@@ -172,21 +190,24 @@ fun TokenLoginDialog(
     )
 }
 
-private val desktopTokenLoginText =
-    TokenLoginText(
-        title = Strings.token_login_title,
-        back = Strings.back,
-        parsedCookieMissingAuthError = Strings.token_login_error_parsed_missing_auth,
-        emptyCookieError = Strings.token_login_error_empty_cookie,
-        missingAuthCookieError = Strings.token_login_error_missing_auth_cookie,
-        loginFailed = { reason -> Strings.token_login_error_failed.format(reason) },
-        sensitiveWarningTitle = Strings.token_login_sensitive_warning_title,
-        sensitiveWarning = Strings.token_login_sensitive_warning,
-        description = Strings.token_adv_login_description,
-        showToken = Strings.token_login_show_token,
-        hideToken = Strings.token_login_hide_token,
-        tokenLabel = Strings.token_login_token_label,
-        tokenPlaceholder = Strings.token_login_token_placeholder,
-        signIn = Strings.token_login_sign_in,
-        saveChanges = Strings.save_changes,
+@Composable
+private fun desktopTokenLoginText(): TokenLoginText {
+    val loginFailedTemplate = stringResource(Res.string.login_failed_with_error)
+    return TokenLoginText(
+        title = stringResource(Res.string.token_login_title),
+        back = stringResource(Res.string.back),
+        parsedCookieMissingAuthError = stringResource(Res.string.token_login_error_parsed_missing_auth),
+        emptyCookieError = stringResource(Res.string.token_login_error_empty_cookie),
+        missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
+        loginFailed = { reason -> String.format(loginFailedTemplate, reason) },
+        sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
+        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
+        description = stringResource(Res.string.token_adv_login_description),
+        showToken = stringResource(Res.string.token_login_show_token),
+        hideToken = stringResource(Res.string.token_login_hide_token),
+        tokenLabel = stringResource(Res.string.token_login_token_label),
+        tokenPlaceholder = stringResource(Res.string.token_login_token_placeholder),
+        signIn = stringResource(Res.string.account_sign_in),
+        saveChanges = stringResource(Res.string.save_changes),
     )
+}

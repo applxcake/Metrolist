@@ -9,9 +9,9 @@
     <string name="albums">Albume</string>
     <string name="playlists">Playlisturi</string>
     <plurals name="n_selected">
-        <item quantity="one">%d selectat</item>
-        <item quantity="few">%d selectate</item>
-        <item quantity="other">%d selectate</item>
+        <item quantity="one">%1$d selectat</item>
+        <item quantity="few">%1$d selectate</item>
+        <item quantity="other">%1$d selectate</item>
     </plurals>
     <string name="history">Istoric</string>
     <string name="mood_and_genres">Stare de spirit și genuri</string>
@@ -81,29 +81,29 @@
     <string name="duplicates">Duplicate</string>
     <string name="add_anyway">Adaugă oricum</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artist</item>
-        <item quantity="few">%d artiști</item>
-        <item quantity="other">%d de artiști</item>
+        <item quantity="one">%1$d artist</item>
+        <item quantity="few">%1$d artiști</item>
+        <item quantity="other">%1$d de artiști</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="few">%d albume</item>
-        <item quantity="other">%d de albume</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="few">%1$d albume</item>
+        <item quantity="other">%1$d de albume</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d săptămână</item>
-        <item quantity="few">%d săptămâni</item>
-        <item quantity="other">%d de săptămâni</item>
+        <item quantity="one">%1$d săptămână</item>
+        <item quantity="few">%1$d săptămâni</item>
+        <item quantity="other">%1$d de săptămâni</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d lună</item>
-        <item quantity="few">%d luni</item>
-        <item quantity="other">%d de luni</item>
+        <item quantity="one">%1$d lună</item>
+        <item quantity="few">%1$d luni</item>
+        <item quantity="other">%1$d de luni</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d an</item>
-        <item quantity="few">%d ani</item>
-        <item quantity="other">%d de ani</item>
+        <item quantity="one">%1$d an</item>
+        <item quantity="few">%1$d ani</item>
+        <item quantity="other">%1$d de ani</item>
     </plurals>
     <string name="undo">Anulează</string>
     <string name="lyrics_not_found">Nu s-au găsit versuri</string>
@@ -141,7 +141,7 @@
     <string name="clear_image_cache">Șterge cache-ul imaginilor</string>
     <string name="max_song_cache_size">Dimensiunea maximă pentru cache-ul melodiilor</string>
     <string name="clear_song_cache">Șterge cache-ul melodiilor</string>
-    <string name="size_used">%s utilizat</string>
+    <string name="size_used">%1$s utilizat</string>
     <string name="pause_listen_history">Pune pe pauză istoricul ascultărilor</string>
     <string name="search_history">Istoric căutări</string>
     <string name="pause_search_history">Pune pe pauză istoricul căutărilor</string>

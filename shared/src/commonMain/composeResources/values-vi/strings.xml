@@ -9,7 +9,7 @@
     <string name="albums">Album</string>
     <string name="playlists">Danh sách phát</string>
     <plurals name="n_selected">
-        <item quantity="other">Đã chọn %d</item>
+        <item quantity="other">Đã chọn %1$d</item>
     </plurals>
     <string name="history">Lịch sử</string>
     <string name="mood_and_genres">Tâm trạng và thể loại</string>
@@ -79,19 +79,19 @@
     <string name="duplicates">Bản sao</string>
     <string name="add_anyway">Vẫn cứ thêm vào</string>
     <plurals name="n_artist">
-        <item quantity="other">%d nghệ sĩ</item>
+        <item quantity="other">%1$d nghệ sĩ</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="other">%d album</item>
+        <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%d tuần</item>
+        <item quantity="other">%1$d tuần</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%d tháng</item>
+        <item quantity="other">%1$d tháng</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%d năm</item>
+        <item quantity="other">%1$d năm</item>
     </plurals>
     <string name="undo">Hoàn tác</string>
     <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
@@ -129,7 +129,7 @@
     <string name="clear_image_cache">Xóa bộ nhớ đệm hình ảnh</string>
     <string name="max_song_cache_size">Kích thước bộ nhớ đệm bài hát tối đa</string>
     <string name="clear_song_cache">Xóa bộ nhớ đệm bài hát</string>
-    <string name="size_used">Đã sử dụng %s</string>
+    <string name="size_used">Đã sử dụng %1$s</string>
     <string name="pause_listen_history">Tạm dừng lịch sử nghe</string>
     <string name="search_history">Lịch sử tìm kiếm</string>
     <string name="pause_search_history">Tạm dừng lịch sử tìm kiếm</string>

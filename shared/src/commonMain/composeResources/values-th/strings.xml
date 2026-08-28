@@ -9,7 +9,7 @@
     <string name="albums">อัลบั้ม</string>
     <string name="playlists">เพลย์ลิสต์</string>
     <plurals name="n_selected">
-        <item quantity="other">เลือกแล้ว %d รายการ</item>
+        <item quantity="other">เลือกแล้ว %1$d รายการ</item>
     </plurals>
     <string name="history">ประวัติ</string>
     <string name="mood_and_genres">อารมณ์และแนวเพลง</string>
@@ -79,19 +79,19 @@
     <string name="duplicates">รายการซ้ำ</string>
     <string name="add_anyway">เพิ่มต่อไป</string>
     <plurals name="n_artist">
-        <item quantity="other">%d ศิลปิน</item>
+        <item quantity="other">%1$d ศิลปิน</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="other">%d อัลบั้ม</item>
+        <item quantity="other">%1$d อัลบั้ม</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%d สัปดาห์</item>
+        <item quantity="other">%1$d สัปดาห์</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%d เดือน</item>
+        <item quantity="other">%1$d เดือน</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%d ปี</item>
+        <item quantity="other">%1$d ปี</item>
     </plurals>
     <string name="undo">เลิกทำ</string>
     <string name="lyrics_not_found">ไม่พบเนื้อเพลง</string>
@@ -129,7 +129,7 @@
     <string name="clear_image_cache">ล้างแคชรูปภาพ</string>
     <string name="max_song_cache_size">ขนาดแคชเพลงสูงสุด</string>
     <string name="clear_song_cache">ล้างแคชเพลง</string>
-    <string name="size_used">ใช้ไปแล้ว %s</string>
+    <string name="size_used">ใช้ไปแล้ว %1$s</string>
     <string name="pause_listen_history">หยุดบันทึกประวัติการฟัง</string>
     <string name="search_history">ประวัติการค้นหา</string>
     <string name="pause_search_history">หยุดบันทึกประวัติการค้นหา</string>

@@ -76,24 +76,24 @@
     <string name="duplicates">Mga kapareho</string>
     <string name="add_anyway">Magdagdag pa rin</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artista</item>
-        <item quantity="other">%d mga artista</item>
+        <item quantity="one">%1$d artista</item>
+        <item quantity="other">%1$d mga artista</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d mga album</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d mga album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d linggo</item>
-        <item quantity="other">%d mga linggo</item>
+        <item quantity="one">%1$d linggo</item>
+        <item quantity="other">%1$d mga linggo</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d buwan</item>
-        <item quantity="other">%d mga buwan</item>
+        <item quantity="one">%1$d buwan</item>
+        <item quantity="other">%1$d mga buwan</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d taon</item>
-        <item quantity="other">%d mga taon</item>
+        <item quantity="one">%1$d taon</item>
+        <item quantity="other">%1$d mga taon</item>
     </plurals>
     <string name="undo">Ipawalang-bisa</string>
     <string name="lyrics_not_found">Hindi mahanap ang liriko</string>
@@ -131,7 +131,7 @@
     <string name="clear_image_cache">Alisin ang mga cache ng larawan</string>
     <string name="max_song_cache_size">Pinakamataas na laki ng cache ng kanta</string>
     <string name="clear_song_cache">Alisin ang cache ng kanta</string>
-    <string name="size_used">%s ginamit</string>
+    <string name="size_used">%1$s ginamit</string>
     <string name="pause_listen_history">Ihinto ang kasaysayan ng pakikinig</string>
     <string name="search_history">Kasaysayan ng paghahanap</string>
     <string name="pause_search_history">Ihinto ang kasaysayan ng paghahanap</string>

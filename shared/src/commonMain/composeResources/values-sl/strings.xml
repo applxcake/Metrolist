@@ -9,10 +9,10 @@
     <string name="albums">Albumi</string>
     <string name="playlists">Seznami predavanja</string>
     <plurals name="n_selected">
-        <item quantity="one">%d izbran</item>
-        <item quantity="two">%d izbrana</item>
-        <item quantity="few">%d izbrani</item>
-        <item quantity="other">%d izbranih</item>
+        <item quantity="one">%1$d izbran</item>
+        <item quantity="two">%1$d izbrana</item>
+        <item quantity="few">%1$d izbrani</item>
+        <item quantity="other">%1$d izbranih</item>
     </plurals>
     <string name="history">Zgodovina</string>
     <string name="mood_and_genres">Razpoloženje in žanri</string>

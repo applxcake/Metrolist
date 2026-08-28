@@ -9,9 +9,9 @@
     <string name="albums">אלבומים</string>
     <string name="playlists">פלייליסטים</string>
     <plurals name="n_selected">
-        <item quantity="one">%d נבחר</item>
-        <item quantity="two">%d נבחרו</item>
-        <item quantity="other">%d נבחרו</item>
+        <item quantity="one">%1$d נבחר</item>
+        <item quantity="two">%1$d נבחרו</item>
+        <item quantity="other">%1$d נבחרו</item>
     </plurals>
     <string name="history">היסטוריה</string>
     <string name="mood_and_genres">מצב רוח וז’אנרים</string>
@@ -81,29 +81,29 @@
     <string name="duplicates">כפילויות</string>
     <string name="add_anyway">הוסף בכל זאת</string>
     <plurals name="n_artist">
-        <item quantity="one">אמן %d</item>
-        <item quantity="two">%d אמנים</item>
-        <item quantity="other">%d אמנים</item>
+        <item quantity="one">אמן %1$d</item>
+        <item quantity="two">%1$d אמנים</item>
+        <item quantity="other">%1$d אמנים</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">אלבום %d</item>
-        <item quantity="two">%d אלבומים</item>
-        <item quantity="other">%d אלבומים</item>
+        <item quantity="one">אלבום %1$d</item>
+        <item quantity="two">%1$d אלבומים</item>
+        <item quantity="other">%1$d אלבומים</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">שבוע %d</item>
-        <item quantity="two">%d שבועות</item>
-        <item quantity="other">%d שבועות</item>
+        <item quantity="one">שבוע %1$d</item>
+        <item quantity="two">%1$d שבועות</item>
+        <item quantity="other">%1$d שבועות</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">חודש %d</item>
-        <item quantity="two">%d חודשים</item>
-        <item quantity="other">%d חודשים</item>
+        <item quantity="one">חודש %1$d</item>
+        <item quantity="two">%1$d חודשים</item>
+        <item quantity="other">%1$d חודשים</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">שנה %d</item>
-        <item quantity="two">%d שנים</item>
-        <item quantity="other">%d שנים</item>
+        <item quantity="one">שנה %1$d</item>
+        <item quantity="two">%1$d שנים</item>
+        <item quantity="other">%1$d שנים</item>
     </plurals>
     <string name="undo">בטל</string>
     <string name="lyrics_not_found">מילות השיר לא נמצאו</string>
@@ -141,7 +141,7 @@
     <string name="clear_image_cache">נקה את מטמון התמונה</string>
     <string name="max_song_cache_size">גודל מטמון מקסימלי של שירים</string>
     <string name="clear_song_cache">נקה את מטמון השירים</string>
-    <string name="size_used">%s בשימוש</string>
+    <string name="size_used">%1$s בשימוש</string>
     <string name="pause_listen_history">השהיית היסטוריית ההאזנה</string>
     <string name="search_history">היסטוריית חיפוש</string>
     <string name="pause_search_history">השהיית היסטוריית החיפוש</string>

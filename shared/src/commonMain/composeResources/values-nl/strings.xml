@@ -9,8 +9,8 @@
     <string name="albums">Albums</string>
     <string name="playlists">Afspeellijsten</string>
     <plurals name="n_selected">
-        <item quantity="one">%d geselecteerd</item>
-        <item quantity="other">%d geselecteerd</item>
+        <item quantity="one">%1$d geselecteerd</item>
+        <item quantity="other">%1$d geselecteerd</item>
     </plurals>
     <string name="history">Geschiedenis</string>
     <string name="mood_and_genres">Stemmingen en genres</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Duplicaten</string>
     <string name="add_anyway">Toch toevoegen</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artiest</item>
-        <item quantity="other">%d artiesten</item>
+        <item quantity="one">%1$d artiest</item>
+        <item quantity="other">%1$d artiesten</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d albums</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d week</item>
-        <item quantity="other">%d weken</item>
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weken</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d maand</item>
-        <item quantity="other">%d maanden</item>
+        <item quantity="one">%1$d maand</item>
+        <item quantity="other">%1$d maanden</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d jaar</item>
-        <item quantity="other">%d jaren</item>
+        <item quantity="one">%1$d jaar</item>
+        <item quantity="other">%1$d jaren</item>
     </plurals>
     <string name="undo">Ongedaan maken</string>
     <string name="lyrics_not_found">Songtekst niet gevonden</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Wis afbeeldingen cache</string>
     <string name="max_song_cache_size">Max. grootte cache voor nummers</string>
     <string name="clear_song_cache">Wis nummer cache</string>
-    <string name="size_used">%s gebruikt</string>
+    <string name="size_used">%1$s gebruikt</string>
     <string name="pause_listen_history">Pauzeer luistergeschiedenis</string>
     <string name="search_history">Zoekgeschiedenis</string>
     <string name="pause_search_history">Pauzeer zoekgeschiedenis</string>

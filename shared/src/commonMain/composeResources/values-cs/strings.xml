@@ -9,10 +9,10 @@
     <string name="albums">Alba</string>
     <string name="playlists">Playlisty</string>
     <plurals name="n_selected">
-        <item quantity="one">Vybrána %d</item>
-        <item quantity="few">Vybrány %d</item>
-        <item quantity="many">Vybráno %d</item>
-        <item quantity="other">Vybráno %d</item>
+        <item quantity="one">Vybrána %1$d</item>
+        <item quantity="few">Vybrány %1$d</item>
+        <item quantity="many">Vybráno %1$d</item>
+        <item quantity="other">Vybráno %1$d</item>
     </plurals>
     <string name="history">Historie</string>
     <string name="mood_and_genres">Nálada a žánry</string>
@@ -82,34 +82,34 @@
     <string name="duplicates">Duplikáty</string>
     <string name="add_anyway">Přesto přidat</string>
     <plurals name="n_artist">
-        <item quantity="one">%d umělec</item>
-        <item quantity="few">%d umělci</item>
-        <item quantity="many">%d umělců</item>
-        <item quantity="other">%d umělců</item>
+        <item quantity="one">%1$d umělec</item>
+        <item quantity="few">%1$d umělci</item>
+        <item quantity="many">%1$d umělců</item>
+        <item quantity="other">%1$d umělců</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="few">%d alba</item>
-        <item quantity="many">%d alb</item>
-        <item quantity="other">%d alb</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="few">%1$d alba</item>
+        <item quantity="many">%1$d alb</item>
+        <item quantity="other">%1$d alb</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d týden</item>
-        <item quantity="few">%d týdny</item>
-        <item quantity="many">%d týdnů</item>
-        <item quantity="other">%d týdnů</item>
+        <item quantity="one">%1$d týden</item>
+        <item quantity="few">%1$d týdny</item>
+        <item quantity="many">%1$d týdnů</item>
+        <item quantity="other">%1$d týdnů</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d měsíc</item>
-        <item quantity="few">%d měsíce</item>
-        <item quantity="many">%d měsíců</item>
-        <item quantity="other">%d měsíců</item>
+        <item quantity="one">%1$d měsíc</item>
+        <item quantity="few">%1$d měsíce</item>
+        <item quantity="many">%1$d měsíců</item>
+        <item quantity="other">%1$d měsíců</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d rok</item>
-        <item quantity="few">%d roky</item>
-        <item quantity="many">%d let</item>
-        <item quantity="other">%d let</item>
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">%1$d roky</item>
+        <item quantity="many">%1$d let</item>
+        <item quantity="other">%1$d let</item>
     </plurals>
     <string name="undo">Zrušit</string>
     <string name="lyrics_not_found">Texty nenalezeny</string>
@@ -147,7 +147,7 @@
     <string name="clear_image_cache">Vymazat mezipaměť obrázků</string>
     <string name="max_song_cache_size">Maximální velikost mezipaměti skladeb</string>
     <string name="clear_song_cache">Vymazat mezipaměť skladeb</string>
-    <string name="size_used">Využito %s</string>
+    <string name="size_used">Využito %1$s</string>
     <string name="pause_listen_history">Pozastavit historii poslechu</string>
     <string name="search_history">Historie vyhledávání</string>
     <string name="pause_search_history">Pozastavit historii vyhledávání</string>

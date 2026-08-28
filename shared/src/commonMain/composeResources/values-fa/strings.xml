@@ -9,8 +9,8 @@
     <string name="albums">مجموعه‌ها</string>
     <string name="playlists">فهرست‌پخش‌ها</string>
     <plurals name="n_selected">
-        <item quantity="one">%d انتخاب‌شده</item>
-        <item quantity="other">%d انتخاب‌شده‌اند</item>
+        <item quantity="one">%1$d انتخاب‌شده</item>
+        <item quantity="other">%1$d انتخاب‌شده‌اند</item>
     </plurals>
     <string name="history">تاریخچه</string>
     <string name="mood_and_genres">حالت و سبک</string>
@@ -79,24 +79,24 @@
     <string name="error_playlist_name_empty">نام فهرست‌پخش نمی تواند خالی باشد.</string>
     <string name="duplicates">تکراری ها</string>
     <plurals name="n_artist">
-        <item quantity="one">%d هنرمند</item>
-        <item quantity="other">%d هنرمندها</item>
+        <item quantity="one">%1$d هنرمند</item>
+        <item quantity="other">%1$d هنرمندها</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d مجموعه</item>
-        <item quantity="other">%d مجموعه‌ها</item>
+        <item quantity="one">%1$d مجموعه</item>
+        <item quantity="other">%1$d مجموعه‌ها</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d هفته</item>
-        <item quantity="other">%d هفته‌ها</item>
+        <item quantity="one">%1$d هفته</item>
+        <item quantity="other">%1$d هفته‌ها</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d ماه</item>
-        <item quantity="other">%d ماه‌ها</item>
+        <item quantity="one">%1$d ماه</item>
+        <item quantity="other">%1$d ماه‌ها</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d سال</item>
-        <item quantity="other">%d سال‌ها</item>
+        <item quantity="one">%1$d سال</item>
+        <item quantity="other">%1$d سال‌ها</item>
     </plurals>
     <string name="undo">واگرد</string>
     <string name="lyrics_not_found">متن‌ترانه پیدا نشد</string>
@@ -125,7 +125,7 @@
     <string name="clear_image_cache">پاک‌کردن حافظه‌‌ی‌پنهان تصویر</string>
     <string name="max_song_cache_size">بیشترین اندازه‌ی حافظه‌ی‌پنهان ترانه</string>
     <string name="clear_song_cache">پاک‌کردن حافظه‌‌ی‌پنهان ترانه</string>
-    <string name="size_used">%s استفاده‌شده‌است</string>
+    <string name="size_used">%1$s استفاده‌شده‌است</string>
     <string name="pause_listen_history">متوقف‌کردن تاریخچه‌ی گوش‌دادن</string>
     <string name="pause_search_history">متوقف‌کردن تاریخچه جستجو</string>
     <string name="clear_search_history">پاک‌کردن تاریخچه جستجو</string>

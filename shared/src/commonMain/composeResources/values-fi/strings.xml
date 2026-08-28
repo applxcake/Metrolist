@@ -9,8 +9,8 @@
     <string name="albums">Albumit</string>
     <string name="playlists">Soittolistat</string>
     <plurals name="n_selected">
-        <item quantity="one">%d valittu</item>
-        <item quantity="other">%d kappaletta valittu</item>
+        <item quantity="one">%1$d valittu</item>
+        <item quantity="other">%1$d kappaletta valittu</item>
     </plurals>
     <string name="history">Historia</string>
     <string name="mood_and_genres">Mielialat ja genret</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Kaksoiskappaleet</string>
     <string name="add_anyway">Lisää silti</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artisti</item>
-        <item quantity="other">%d artistia</item>
+        <item quantity="one">%1$d artisti</item>
+        <item quantity="other">%1$d artistia</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d albumi</item>
-        <item quantity="other">%d albumia</item>
+        <item quantity="one">%1$d albumi</item>
+        <item quantity="other">%1$d albumia</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d viikko</item>
-        <item quantity="other">%d viikkoa</item>
+        <item quantity="one">%1$d viikko</item>
+        <item quantity="other">%1$d viikkoa</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d kuukausi</item>
-        <item quantity="other">%d kuukautta</item>
+        <item quantity="one">%1$d kuukausi</item>
+        <item quantity="other">%1$d kuukautta</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d vuosi</item>
-        <item quantity="other">%d vuotta</item>
+        <item quantity="one">%1$d vuosi</item>
+        <item quantity="other">%1$d vuotta</item>
     </plurals>
     <string name="undo">Kumoa</string>
     <string name="lyrics_not_found">Sanoitusta ei löytynyt</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Tyhjennä kuvavälimuisti</string>
     <string name="max_song_cache_size">Laulujen välimuistin enimmäiskoko</string>
     <string name="clear_song_cache">Tyhjennä laulujen välimuisti</string>
-    <string name="size_used">%s käytetty</string>
+    <string name="size_used">%1$s käytetty</string>
     <string name="pause_listen_history">Keskeytä historian kuuntelu</string>
     <string name="search_history">Hakuhistoria</string>
     <string name="pause_search_history">Keskeytä hakuhistoria</string>

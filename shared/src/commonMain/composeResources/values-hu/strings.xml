@@ -9,8 +9,8 @@
     <string name="albums">Albumok</string>
     <string name="playlists">Lejátszásilisták</string>
     <plurals name="n_selected">
-        <item quantity="one">%d kijelölve</item>
-        <item quantity="other">%d kijelölve</item>
+        <item quantity="one">%1$d kijelölve</item>
+        <item quantity="other">%1$d kijelölve</item>
     </plurals>
     <string name="history">Előzmények</string>
     <string name="mood_and_genres">Hangulatok és Műfajok</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Duplikáció</string>
     <string name="add_anyway">Adja hozzá mindenképp</string>
     <plurals name="n_artist">
-        <item quantity="one">%d művész</item>
-        <item quantity="other">%d művészek</item>
+        <item quantity="one">%1$d művész</item>
+        <item quantity="other">%1$d művészek</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d albumok</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albumok</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d hét</item>
-        <item quantity="other">%d hét</item>
+        <item quantity="one">%1$d hét</item>
+        <item quantity="other">%1$d hét</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d hónap</item>
-        <item quantity="other">%d hónapok</item>
+        <item quantity="one">%1$d hónap</item>
+        <item quantity="other">%1$d hónapok</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d év</item>
-        <item quantity="other">%d évek</item>
+        <item quantity="one">%1$d év</item>
+        <item quantity="other">%1$d évek</item>
     </plurals>
     <string name="undo">Visszavonás</string>
     <string name="lyrics_not_found">Dalszöveg nem található</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Kép gyorsítótár ürítése</string>
     <string name="max_song_cache_size">Max. dal gyorsítótár méret</string>
     <string name="clear_song_cache">Dal gyorsítótár ürítése</string>
-    <string name="size_used">%s felhasználva</string>
+    <string name="size_used">%1$s felhasználva</string>
     <string name="pause_listen_history">A hallgatási előzmények szüneteltetése</string>
     <string name="search_history">Keresési előzmények</string>
     <string name="pause_search_history">Keresési előzmények szüneteltetése</string>

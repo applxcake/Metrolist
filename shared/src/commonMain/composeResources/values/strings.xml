@@ -21,7 +21,8 @@
 
     <!-- Top bar -->
     <plurals name="n_selected">
-        <item quantity="other">%d selected</item>
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
     </plurals>
 
     <!-- Home -->
@@ -148,24 +149,24 @@
 
     <!-- Noun -->
     <plurals name="n_artist">
-        <item quantity="one">%d artist</item>
-        <item quantity="other">%d artists</item>
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d albums</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d week</item>
-        <item quantity="other">%d weeks</item>
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d month</item>
-        <item quantity="other">%d months</item>
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d year</item>
-        <item quantity="other">%d years</item>
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
     </plurals>
 
     <!-- Snackbar -->
@@ -303,8 +304,8 @@
     <string name="song_cache_location_shared_media">Shared media folder</string>
     <string name="song_cache_location_shared_media_desc">Visible under Android/media for file managers and media scanners</string>
     <string name="song_cache_directory">Song cache directory</string>
-    <string name="size_used">%s used</string>
-    <string name="storage_in_total">%s in total</string>
+    <string name="size_used">%1$s used</string>
+    <string name="storage_in_total">%1$s in total</string>
     <string name="downloads">Downloads</string>
     <string name="youtube_playlists">YouTube playlists</string>
     <string name="podcasts">Podcasts</string>
@@ -335,7 +336,7 @@
     <string name="block_screenshots_desc">Blocks screenshots and screen recording. App content is also hidden from the Recents screen and other non-secure displays.</string>
     <string name="hidden_playlists">Hidden library items</string>
     <string name="hidden_playlists_desc">Restore items you hid from your library</string>
-    <string name="hidden_playlists_count">Hidden: %d</string>
+    <string name="hidden_playlists_count">Hidden: %1$d</string>
     <string name="hidden_playlists_empty">No hidden library items</string>
     <string name="hidden_playlists_empty_desc">Items you hide from the Library screen will appear here.</string>
     <string name="hide_from_library">Hide from library</string>
@@ -478,7 +479,7 @@
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_search_no_results">No settings found</string>
-    <string name="settings_search_no_results_desc">No matches for "%s"</string>
+    <string name="settings_search_no_results_desc">No matches for "%1$s"</string>
     <string name="search_no_results">No results found</string>
     <string name="back">Back</string>
 
@@ -628,12 +629,12 @@
     <string name="blocked_artists_empty">No blocked artists</string>
     <string name="blocked_artists_empty_desc">Block an artist from the player menu to keep them out of playback and recommendations.</string>
     <plurals name="blocked_songs_count">
-        <item quantity="one">%d song disliked</item>
-        <item quantity="other">%d songs disliked</item>
+        <item quantity="one">%1$d song disliked</item>
+        <item quantity="other">%1$d songs disliked</item>
     </plurals>
     <plurals name="blocked_artists_count">
-        <item quantity="one">%d artist blocked</item>
-        <item quantity="other">%d artists blocked</item>
+        <item quantity="one">%1$d artist blocked</item>
+        <item quantity="other">%1$d artists blocked</item>
     </plurals>
 
     <!-- Settings: Android Auto -->
@@ -654,7 +655,7 @@
     <string name="prompt_continue_playback">Ask before continuing playback</string>
     <string name="prompt_continue_playback_desc">Restore the previous queue paused and ask before playback continues when the app opens.</string>
     <string name="continue_playback_title">Continue playback?</string>
-    <string name="continue_playback_message">Continue playback of “%s”?</string>
+    <string name="continue_playback_message">Continue playback of “%1$s”?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="voice_search">Voice search</string>
@@ -1523,8 +1524,8 @@
     <string name="close">Close</string>
 
     <plurals name="n_time">
-        <item quantity="one">%d time</item>
-        <item quantity="other">%d times</item>
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
     </plurals>
 
     <string name="seek_duration">Seek duration</string>
@@ -1549,6 +1550,8 @@
     <string name="token_login_error_parsed_missing_auth">Parsed cookie is missing SAPISID/APISID. Check your token.</string>
     <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
     <string name="token_login_error_missing_auth_cookie">Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie.</string>
+    <string name="account_picker_title">Choose a YouTube channel</string>
+    <string name="account_picker_subtitle">This Google account has multiple channels. Pick the one you want to use.</string>
     <!-- Translators: Title of the listening Statistics screen. -->
     <string name="statistics">Statistics</string>
     <string name="save_changes">Save changes</string>
@@ -1578,8 +1581,8 @@
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
     <plurals name="seconds">
-        <item quantity="one">1 second</item>
-        <item quantity="other">%d seconds</item>
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
     </plurals>
 
     <!-- Sleep timer -->
@@ -1696,7 +1699,7 @@
     <string name="listen_together_sync_volume">Sync host volume</string>
     <string name="listen_together_sync_volume_desc">Guests follow the host volume level</string>
     <string name="listen_together_not_configured">Listen Together is not configured. Please set up the server URL in Settings → Integrations → Listen Together.</string>
-    <string name="listen_together_room_created">Room created: %s</string>
+    <string name="listen_together_room_created">Room created: %1$s</string>
     <string name="invalid_room_code">Invalid room code</string>
     <string name="leave_room">Leave room</string>
     <!-- Translators: Imperative action that connects to a Listen Together server or room. -->
@@ -1713,8 +1716,8 @@
     <string name="resync">Resync</string>
     <string name="listen_together_blocked_users">Blocked Users</string>
     <plurals name="listen_together_blocked_users_count">
-        <item quantity="one">%d user blocked</item>
-        <item quantity="other">%d users blocked</item>
+        <item quantity="one">%1$d user blocked</item>
+        <item quantity="other">%1$d users blocked</item>
     </plurals>
     <string name="listen_together_no_blocked_users">No blocked users</string>
     <string name="unblock">Unblock</string>

@@ -9,8 +9,8 @@
     <string name="albums">Άλμπουμ</string>
     <string name="playlists">Λίστες</string>
     <plurals name="n_selected">
-        <item quantity="one">%d επιλεγμένο</item>
-        <item quantity="other">%d επιλεγμένα</item>
+        <item quantity="one">%1$d επιλεγμένο</item>
+        <item quantity="other">%1$d επιλεγμένα</item>
     </plurals>
     <string name="history">Ιστορικό</string>
     <string name="mood_and_genres">Διάθεση και Είδη</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Διπλότυπα</string>
     <string name="add_anyway">Προσθήκη ούτως ή άλλως</string>
     <plurals name="n_artist">
-        <item quantity="one">%d καλλιτέχνης</item>
-        <item quantity="other">%d καλλιτέχνες</item>
+        <item quantity="one">%1$d καλλιτέχνης</item>
+        <item quantity="other">%1$d καλλιτέχνες</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d άλμπουμ</item>
-        <item quantity="other">%d άλμπουμς</item>
+        <item quantity="one">%1$d άλμπουμ</item>
+        <item quantity="other">%1$d άλμπουμς</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d εβδομάδα</item>
-        <item quantity="other">%d εβδομάδες</item>
+        <item quantity="one">%1$d εβδομάδα</item>
+        <item quantity="other">%1$d εβδομάδες</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d μήνας</item>
-        <item quantity="other">%d μήνες</item>
+        <item quantity="one">%1$d μήνας</item>
+        <item quantity="other">%1$d μήνες</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d έτος</item>
-        <item quantity="other">%d χρόνια</item>
+        <item quantity="one">%1$d έτος</item>
+        <item quantity="other">%1$d χρόνια</item>
     </plurals>
     <string name="undo">Αναίρεση</string>
     <string name="lyrics_not_found">Δεν βρέθηκαν στίχοι</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Εκκαθάριση προσωρινής μνήμης εικόνας</string>
     <string name="max_song_cache_size">Μέγιστο μέγεθος κρυφής μνήμης τραγουδιού</string>
     <string name="clear_song_cache">Εκκαθάριση προσωρινής μνήμης τραγουδιών</string>
-    <string name="size_used">%s χρησιμοποιείται</string>
+    <string name="size_used">%1$s χρησιμοποιείται</string>
     <string name="pause_listen_history">Παύση ιστορικού ακρόασης</string>
     <string name="search_history">Ιστορικό αναζήτησης</string>
     <string name="pause_search_history">Παύση ιστορικού αναζήτησης</string>

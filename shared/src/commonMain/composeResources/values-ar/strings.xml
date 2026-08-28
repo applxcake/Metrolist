@@ -9,12 +9,12 @@
     <string name="albums">ألبومات</string>
     <string name="playlists">قوائم الأغاني</string>
     <plurals name="n_selected">
-        <item quantity="zero">%d تم اختياره</item>
-        <item quantity="one">%d تم اختياره</item>
-        <item quantity="two">%d تم اختيارهم</item>
-        <item quantity="few">%d تم اختيارها</item>
-        <item quantity="many">%d تم اختيارها</item>
-        <item quantity="other">%d تم اختيارهم</item>
+        <item quantity="zero">%1$d تم اختياره</item>
+        <item quantity="one">%1$d تم اختياره</item>
+        <item quantity="two">%1$d تم اختيارهم</item>
+        <item quantity="few">%1$d تم اختيارها</item>
+        <item quantity="many">%1$d تم اختيارها</item>
+        <item quantity="other">%1$d تم اختيارهم</item>
     </plurals>
     <string name="history">السجل</string>
     <string name="mood_and_genres">الأوضاع والتصنيف</string>
@@ -84,44 +84,44 @@
     <string name="duplicates">نسخ مكررة</string>
     <string name="add_anyway">أضف على أي حال</string>
     <plurals name="n_artist">
-        <item quantity="zero">%d فنانون</item>
+        <item quantity="zero">%1$d فنانون</item>
         <item quantity="one">فنان</item>
         <item quantity="two">فنانان</item>
-        <item quantity="few">%d فنانون</item>
-        <item quantity="many">%d فنان</item>
-        <item quantity="other">%d فنان</item>
+        <item quantity="few">%1$d فنانون</item>
+        <item quantity="many">%1$d فنان</item>
+        <item quantity="other">%1$d فنان</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="zero">%d ألبومات</item>
+        <item quantity="zero">%1$d ألبومات</item>
         <item quantity="one">ألبوم</item>
         <item quantity="two">ألبومان</item>
-        <item quantity="few">%d ألبومات</item>
-        <item quantity="many">%d ألبوم</item>
-        <item quantity="other">%d ألبوم</item>
+        <item quantity="few">%1$d ألبومات</item>
+        <item quantity="many">%1$d ألبوم</item>
+        <item quantity="other">%1$d ألبوم</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="zero">%d أسابيع</item>
+        <item quantity="zero">%1$d أسابيع</item>
         <item quantity="one">أسبوع</item>
         <item quantity="two">أسبوعان</item>
-        <item quantity="few">%d أسابيع</item>
-        <item quantity="many">%d أسبوع</item>
-        <item quantity="other">%d أسبوع</item>
+        <item quantity="few">%1$d أسابيع</item>
+        <item quantity="many">%1$d أسبوع</item>
+        <item quantity="other">%1$d أسبوع</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="zero">%d شهور</item>
+        <item quantity="zero">%1$d شهور</item>
         <item quantity="one">شهر</item>
         <item quantity="two">شهران</item>
-        <item quantity="few">%d شهور</item>
-        <item quantity="many">%d شهر</item>
-        <item quantity="other">%d شهر</item>
+        <item quantity="few">%1$d شهور</item>
+        <item quantity="many">%1$d شهر</item>
+        <item quantity="other">%1$d شهر</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="zero">%d أعوام</item>
+        <item quantity="zero">%1$d أعوام</item>
         <item quantity="one">عام</item>
         <item quantity="two">عامان</item>
-        <item quantity="few">%d أعوام</item>
-        <item quantity="many">%d عام</item>
-        <item quantity="other">%d عام</item>
+        <item quantity="few">%1$d أعوام</item>
+        <item quantity="many">%1$d عام</item>
+        <item quantity="other">%1$d عام</item>
     </plurals>
     <string name="undo">تراجع</string>
     <string name="lyrics_not_found">لم يتم العثور على كلمات</string>
@@ -159,7 +159,7 @@
     <string name="clear_image_cache">مسح ذاكرة تخزين الصور المؤقتة</string>
     <string name="max_song_cache_size">أقصى مساحة لذاكرة تخزين الأغاني المؤقتة</string>
     <string name="clear_song_cache">مسح ذاكرة تخزين الأغاني المؤقتة</string>
-    <string name="size_used">%s تم تخزينه</string>
+    <string name="size_used">%1$s تم تخزينه</string>
     <string name="pause_listen_history">اوقف تأريخ الاستماع مؤقتًا</string>
     <string name="search_history">سجل البحث</string>
     <string name="pause_search_history">اوقف سحل البحث مؤقتًا</string>

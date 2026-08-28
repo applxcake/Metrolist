@@ -13,11 +13,27 @@ import androidx.compose.ui.window.WindowState
 import com.kdroid.composetray.tray.api.Tray
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.tray_by
+import com.metrolist.shared.generated.resources.tray_hide_window
+import com.metrolist.shared.generated.resources.tray_next_track
+import com.metrolist.shared.generated.resources.tray_pause
+import com.metrolist.shared.generated.resources.tray_play
+import com.metrolist.shared.generated.resources.tray_previous_track
+import com.metrolist.shared.generated.resources.tray_quit_metrolist
+import com.metrolist.shared.generated.resources.tray_settings
+import com.metrolist.shared.generated.resources.tray_show_miniplayer
+import com.metrolist.shared.generated.resources.tray_show_window
+import com.metrolist.shared.generated.resources.tray_tooltip_paused
+import com.metrolist.shared.generated.resources.tray_tooltip_playing
+import com.metrolist.shared.generated.resources.tray_unknown
+import com.metrolist.shared.generated.resources.tray_unknown_title
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.stringResource
 import java.awt.EventQueue
 import java.awt.Window
 
@@ -149,12 +165,29 @@ object ComposeTrayManager {
         val windowsIconPath =
             remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.ico")).toExternalForm() }
 
+        val strUnknownTitle = stringResource(Res.string.tray_unknown_title)
+        val strUnknown = stringResource(Res.string.tray_unknown)
+        val strPlay = stringResource(Res.string.tray_play)
+        val strPause = stringResource(Res.string.tray_pause)
+        val strNextTrack = stringResource(Res.string.tray_next_track)
+        val strPreviousTrack = stringResource(Res.string.tray_previous_track)
+        val strHideWindow = stringResource(Res.string.tray_hide_window)
+        val strShowWindow = stringResource(Res.string.tray_show_window)
+        val strShowMiniplayer = stringResource(Res.string.tray_show_miniplayer)
+        val strSettings = stringResource(Res.string.tray_settings)
+        val strQuitMetrolist = stringResource(Res.string.tray_quit_metrolist)
+        val strTrayByTemplate = stringResource(Res.string.tray_by)
+
         // Build tooltip based on current track
         val tooltip =
             currentTrack?.let { track ->
-                val state = if (isPlaying) "Playing" else "Paused"
-                val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "Unknown"
-                "$state: ${track.title} • $artistStr"
+                val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: strUnknown
+                val title = track.title.takeIf { it.isNotBlank() } ?: strUnknownTitle
+                if (isPlaying) {
+                    stringResource(Res.string.tray_tooltip_playing, title, artistStr)
+                } else {
+                    stringResource(Res.string.tray_tooltip_paused, title, artistStr)
+                }
             } ?: "Metrolist"
 
         @Suppress("DEPRECATION")
@@ -165,8 +198,9 @@ object ComposeTrayManager {
             menuContent = {
                 // Current track info (if playing)
                 currentTrack?.let { track ->
-                    val titleLabel = track.title.takeIf { it.isNotBlank() } ?: "Unknown Title"
-                    val artistLabel = "by " + (track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "Unknown")
+                    val titleLabel = track.title.takeIf { it.isNotBlank() } ?: strUnknownTitle
+                    val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: strUnknown
+                    val artistLabel = String.format(strTrayByTemplate, artistStr)
                     Item(label = titleLabel, isEnabled = false)
                     Item(label = artistLabel, isEnabled = false)
                     Divider()
@@ -174,17 +208,17 @@ object ComposeTrayManager {
 
                 // Playback controls
                 Item(
-                    label = if (isPlaying) "Pause" else "Play",
+                    label = if (isPlaying) strPause else strPlay,
                 ) {
                     PlayerState.togglePlay()
                 }
 
                 if (currentTrack != null) {
-                    Item(label = "Next Track") {
+                    Item(label = strNextTrack) {
                         PlayerState.skipNext()
                     }
 
-                    Item(label = "Previous Track") {
+                    Item(label = strPreviousTrack) {
                         PlayerState.skipPrevious()
                     }
                 }
@@ -193,19 +227,19 @@ object ComposeTrayManager {
 
                 // Window controls
                 Item(
-                    label = if (isWindowVisible.value) "Hide Window" else "Show Window",
+                    label = if (isWindowVisible.value) strHideWindow else strShowWindow,
                 ) {
                     toggleWindow()
                 }
 
-                Item(label = "Show Miniplayer") {
+                Item(label = strShowMiniplayer) {
                     PlayerState.showMiniplayer = true
                 }
 
                 Divider()
 
                 // App controls
-                Item(label = "Settings") {
+                Item(label = strSettings) {
                     UiState.showSettings = true
                     // Show window if hidden when opening settings
                     if (!isWindowVisible.value) {
@@ -215,7 +249,7 @@ object ComposeTrayManager {
 
                 Divider()
 
-                Item(label = "Quit Metrolist") {
+                Item(label = strQuitMetrolist) {
                     onQuit?.invoke()
                 }
             },

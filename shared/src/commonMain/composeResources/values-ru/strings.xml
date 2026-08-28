@@ -9,10 +9,10 @@
     <string name="albums">Альбомы</string>
     <string name="playlists">Плейлисты</string>
     <plurals name="n_selected">
-        <item quantity="one">%d выбран</item>
-        <item quantity="few">%d выбрано</item>
-        <item quantity="many">%d выбрано</item>
-        <item quantity="other">%d выбрано</item>
+        <item quantity="one">%1$d выбран</item>
+        <item quantity="few">%1$d выбрано</item>
+        <item quantity="many">%1$d выбрано</item>
+        <item quantity="other">%1$d выбрано</item>
     </plurals>
     <string name="history">История</string>
     <string name="mood_and_genres">Настроение и жанры</string>
@@ -82,34 +82,34 @@
     <string name="duplicates">Дубликаты</string>
     <string name="add_anyway">Добавить в любом случае</string>
     <plurals name="n_artist">
-        <item quantity="one">%d исполнитель</item>
-        <item quantity="few">%d исполнителя</item>
-        <item quantity="many">%d исполнителей</item>
-        <item quantity="other">%d исполнителей</item>
+        <item quantity="one">%1$d исполнитель</item>
+        <item quantity="few">%1$d исполнителя</item>
+        <item quantity="many">%1$d исполнителей</item>
+        <item quantity="other">%1$d исполнителей</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d альбом</item>
-        <item quantity="few">%d альбома</item>
-        <item quantity="many">%d альбомов</item>
-        <item quantity="other">%d альбомов</item>
+        <item quantity="one">%1$d альбом</item>
+        <item quantity="few">%1$d альбома</item>
+        <item quantity="many">%1$d альбомов</item>
+        <item quantity="other">%1$d альбомов</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d неделя</item>
-        <item quantity="few">%d недели</item>
-        <item quantity="many">%d недель</item>
-        <item quantity="other">%d недель</item>
+        <item quantity="one">%1$d неделя</item>
+        <item quantity="few">%1$d недели</item>
+        <item quantity="many">%1$d недель</item>
+        <item quantity="other">%1$d недель</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d месяц</item>
-        <item quantity="few">%d месяца</item>
-        <item quantity="many">%d месяцев</item>
-        <item quantity="other">%d месяцев</item>
+        <item quantity="one">%1$d месяц</item>
+        <item quantity="few">%1$d месяца</item>
+        <item quantity="many">%1$d месяцев</item>
+        <item quantity="other">%1$d месяцев</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d год</item>
-        <item quantity="few">%d года</item>
-        <item quantity="many">%d лет</item>
-        <item quantity="other">%d лет</item>
+        <item quantity="one">%1$d год</item>
+        <item quantity="few">%1$d года</item>
+        <item quantity="many">%1$d лет</item>
+        <item quantity="other">%1$d лет</item>
     </plurals>
     <string name="undo">Отменить</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
@@ -147,7 +147,7 @@
     <string name="clear_image_cache">Очистить кэш изображений</string>
     <string name="max_song_cache_size">Макс. размер кэша аудио</string>
     <string name="clear_song_cache">Очистить кэш аудио</string>
-    <string name="size_used">%s использовано</string>
+    <string name="size_used">%1$s использовано</string>
     <string name="pause_listen_history">Приостановить историю прослушивания</string>
     <string name="search_history">История поиска</string>
     <string name="pause_search_history">Приостановить историю поиска</string>

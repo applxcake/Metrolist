@@ -9,8 +9,8 @@
     <string name="albums">ਐਲਬਮ</string>
     <string name="playlists">ਪਲੇਲਿਸਟ</string>
     <plurals name="n_selected">
-        <item quantity="one">%d ਚੁਣਿਆ ਗਿਆ</item>
-        <item quantity="other">%d ਚੁਣੇ ਗਏ</item>
+        <item quantity="one">%1$d ਚੁਣਿਆ ਗਿਆ</item>
+        <item quantity="other">%1$d ਚੁਣੇ ਗਏ</item>
     </plurals>
     <string name="history">ਅਤੀਤ</string>
     <string name="mood_and_genres">ਮੂਡ ਅਤੇ ਸ਼ੈਲੀ</string>
@@ -77,24 +77,24 @@
     <string name="create_playlist">ਪਲੇਲਿਸਟ ਬਣਾਓ</string>
     <string name="error_playlist_name_empty">ਪਲੇਲਿਸਟ ਨਾਮ ਖਾਲੀ ਨਹੀਂ ਹੋ ਸਕਦਾ।</string>
     <plurals name="n_artist">
-        <item quantity="one">%d ਕਲਾਕਾਰ</item>
-        <item quantity="other">%d ਕਲਾਕਾਰ</item>
+        <item quantity="one">%1$d ਕਲਾਕਾਰ</item>
+        <item quantity="other">%1$d ਕਲਾਕਾਰ</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d ਐਲਬਮ</item>
-        <item quantity="other">%d ਐਲਬਮ</item>
+        <item quantity="one">%1$d ਐਲਬਮ</item>
+        <item quantity="other">%1$d ਐਲਬਮ</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d ਹਫ਼ਤਾ</item>
-        <item quantity="other">%d ਹਫ਼ਤੇ</item>
+        <item quantity="one">%1$d ਹਫ਼ਤਾ</item>
+        <item quantity="other">%1$d ਹਫ਼ਤੇ</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d ਮਹੀਨਾ</item>
-        <item quantity="other">%d ਮਹੀਨੇ</item>
+        <item quantity="one">%1$d ਮਹੀਨਾ</item>
+        <item quantity="other">%1$d ਮਹੀਨੇ</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d ਸਾਲ</item>
-        <item quantity="other">%d ਸਾਲ</item>
+        <item quantity="one">%1$d ਸਾਲ</item>
+        <item quantity="other">%1$d ਸਾਲ</item>
     </plurals>
     <string name="undo">ਅਣਕੀਤਾ ਕਰੋ</string>
     <string name="lyrics_not_found">ਬੋਲ ਨਹੀਂ ਮਿਲੇ</string>
@@ -123,7 +123,7 @@
     <string name="clear_image_cache">ਚਿੱਤਰ ਕੈਸ਼ੇ ਸਾਫ਼ ਕਰੋ</string>
     <string name="max_song_cache_size">ਅਧਿਕਤਮ ਗੀਤ ਕੈਸ਼ੇ ਆਕਾਰ</string>
     <string name="clear_song_cache">ਗੀਤ ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ</string>
-    <string name="size_used">%s ਵਰਤਿਆ ਗਿਆ</string>
+    <string name="size_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
     <string name="pause_listen_history">ਸੁਣਨ ਦਾ ਅਤੀਤ ਰੋਕੋ</string>
     <string name="pause_search_history">ਖੋਜ ਇਤਿਹਾਸ ਨੂੰ ਰੋਕੋ</string>
     <string name="clear_search_history">ਖੋਜ ਇਤਿਹਾਸ ਸਾਫ਼ ਕਰੋ</string>

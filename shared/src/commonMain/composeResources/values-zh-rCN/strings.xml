@@ -9,7 +9,7 @@
     <string name="albums">专辑</string>
     <string name="playlists">播放列表</string>
     <plurals name="n_selected">
-        <item quantity="other">已选择 %d 项</item>
+        <item quantity="other">已选择 %1$d 项</item>
     </plurals>
     <string name="history">历史</string>
     <string name="mood_and_genres">曲调和流派</string>
@@ -79,19 +79,19 @@
     <string name="duplicates">重复项</string>
     <string name="add_anyway">仍要添加</string>
     <plurals name="n_artist">
-        <item quantity="other">%d 位音乐人</item>
+        <item quantity="other">%1$d 位音乐人</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="other">%d 张专辑</item>
+        <item quantity="other">%1$d 张专辑</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%d 周</item>
+        <item quantity="other">%1$d 周</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%d 月</item>
+        <item quantity="other">%1$d 月</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%d 年</item>
+        <item quantity="other">%1$d 年</item>
     </plurals>
     <string name="undo">撤销</string>
     <string name="lyrics_not_found">未找到歌词</string>
@@ -129,7 +129,7 @@
     <string name="clear_image_cache">清除图像缓存</string>
     <string name="max_song_cache_size">歌曲缓存大小</string>
     <string name="clear_song_cache">清除歌曲缓存</string>
-    <string name="size_used">已使用 %s</string>
+    <string name="size_used">已使用 %1$s</string>
     <string name="pause_listen_history">暂停听歌历史</string>
     <string name="search_history">搜索历史</string>
     <string name="pause_search_history">暂停搜索历史</string>

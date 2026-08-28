@@ -9,10 +9,10 @@
     <string name="albums">Альбоми</string>
     <string name="playlists">Плейлисти</string>
     <plurals name="n_selected">
-        <item quantity="one">%d вибрано</item>
-        <item quantity="few">%d вибране</item>
-        <item quantity="many">%d вибрані</item>
-        <item quantity="other">%d вибрані</item>
+        <item quantity="one">%1$d вибрано</item>
+        <item quantity="few">%1$d вибране</item>
+        <item quantity="many">%1$d вибрані</item>
+        <item quantity="other">%1$d вибрані</item>
     </plurals>
     <string name="history">Історія</string>
     <string name="mood_and_genres">Настрій та жанри</string>
@@ -82,34 +82,34 @@
     <string name="duplicates">Дублікати</string>
     <string name="add_anyway">Додати в будь-якому разі</string>
     <plurals name="n_artist">
-        <item quantity="one">%d виконавець</item>
-        <item quantity="few">%d виконавця</item>
-        <item quantity="many">%d виконавців</item>
-        <item quantity="other">%d виконавців</item>
+        <item quantity="one">%1$d виконавець</item>
+        <item quantity="few">%1$d виконавця</item>
+        <item quantity="many">%1$d виконавців</item>
+        <item quantity="other">%1$d виконавців</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d альбом</item>
-        <item quantity="few">%d альбоми</item>
-        <item quantity="many">%d альбомів</item>
-        <item quantity="other">%d альбомів</item>
+        <item quantity="one">%1$d альбом</item>
+        <item quantity="few">%1$d альбоми</item>
+        <item quantity="many">%1$d альбомів</item>
+        <item quantity="other">%1$d альбомів</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d тиждень</item>
-        <item quantity="few">%d тижні</item>
-        <item quantity="many">%d тижнів</item>
-        <item quantity="other">%d тижнів</item>
+        <item quantity="one">%1$d тиждень</item>
+        <item quantity="few">%1$d тижні</item>
+        <item quantity="many">%1$d тижнів</item>
+        <item quantity="other">%1$d тижнів</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d місяць</item>
-        <item quantity="few">%d місяці</item>
-        <item quantity="many">%d місяців</item>
-        <item quantity="other">%d місяців</item>
+        <item quantity="one">%1$d місяць</item>
+        <item quantity="few">%1$d місяці</item>
+        <item quantity="many">%1$d місяців</item>
+        <item quantity="other">%1$d місяців</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d рік</item>
-        <item quantity="few">%d роки</item>
-        <item quantity="many">%d років</item>
-        <item quantity="other">%d років</item>
+        <item quantity="one">%1$d рік</item>
+        <item quantity="few">%1$d роки</item>
+        <item quantity="many">%1$d років</item>
+        <item quantity="other">%1$d років</item>
     </plurals>
     <string name="undo">Скасувати</string>
     <string name="lyrics_not_found">Текст пісні не знайдено</string>
@@ -147,7 +147,7 @@
     <string name="clear_image_cache">Очистити кеш зображень</string>
     <string name="max_song_cache_size">Макс. розмір кешу аудіо</string>
     <string name="clear_song_cache">Очистити кеш аудіо</string>
-    <string name="size_used">%s використано</string>
+    <string name="size_used">%1$s використано</string>
     <string name="pause_listen_history">Призупинити історію прослуховування</string>
     <string name="search_history">Історія пошуку</string>
     <string name="pause_search_history">Призупинити історію пошуку</string>

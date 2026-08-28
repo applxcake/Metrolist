@@ -9,9 +9,9 @@
     <string name="albums">Albumi</string>
     <string name="playlists">Spisci za reprodukciju</string>
     <plurals name="n_selected">
-        <item quantity="one">%d izabran</item>
-        <item quantity="few">%d izabrana</item>
-        <item quantity="other">%d izabrano</item>
+        <item quantity="one">%1$d izabran</item>
+        <item quantity="few">%1$d izabrana</item>
+        <item quantity="other">%1$d izabrano</item>
     </plurals>
     <string name="history">Historija</string>
     <string name="mood_and_genres">Raspoloženje i Žanrovi</string>
@@ -81,29 +81,29 @@
     <string name="duplicates">Duplikati</string>
     <string name="add_anyway">Dodaj svejedno</string>
     <plurals name="n_artist">
-        <item quantity="one">%d umjetnik</item>
-        <item quantity="few">%d umjetnika</item>
-        <item quantity="other">%d umjetnika</item>
+        <item quantity="one">%1$d umjetnik</item>
+        <item quantity="few">%1$d umjetnika</item>
+        <item quantity="other">%1$d umjetnika</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="few">%d albuma</item>
-        <item quantity="other">%d albuma</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="few">%1$d albuma</item>
+        <item quantity="other">%1$d albuma</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d sedmica</item>
-        <item quantity="few">%d sedmice</item>
-        <item quantity="other">%d sedmica</item>
+        <item quantity="one">%1$d sedmica</item>
+        <item quantity="few">%1$d sedmice</item>
+        <item quantity="other">%1$d sedmica</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d mjesec</item>
-        <item quantity="few">%d mjeseca</item>
-        <item quantity="other">%d mjeseci</item>
+        <item quantity="one">%1$d mjesec</item>
+        <item quantity="few">%1$d mjeseca</item>
+        <item quantity="other">%1$d mjeseci</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d godina</item>
-        <item quantity="few">%d godine</item>
-        <item quantity="other">%d godina</item>
+        <item quantity="one">%1$d godina</item>
+        <item quantity="few">%1$d godine</item>
+        <item quantity="other">%1$d godina</item>
     </plurals>
     <string name="undo">Vrati</string>
     <string name="lyrics_not_found">Tekst nije pronađen</string>
@@ -141,7 +141,7 @@
     <string name="clear_image_cache">Obrišite keš slika</string>
     <string name="max_song_cache_size">Maksimalna veličina keša pjesama</string>
     <string name="clear_song_cache">Obriši keš pjesama</string>
-    <string name="size_used">%s korišteno</string>
+    <string name="size_used">%1$s korišteno</string>
     <string name="pause_listen_history">Pauziraj historiju slušanja</string>
     <string name="search_history">Historija pretrage</string>
     <string name="pause_search_history">Pauziraj historiju pretrage</string>

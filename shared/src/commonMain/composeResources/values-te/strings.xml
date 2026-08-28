@@ -9,8 +9,8 @@
     <string name="albums">ఆల్బమ్‌లు</string>
     <string name="playlists">ప్లేలిస్ట్‌లు</string>
     <plurals name="n_selected">
-        <item quantity="one">%d ఎంచుకోబడింది</item>
-        <item quantity="other">%d ఎంచుకోబడినవి</item>
+        <item quantity="one">%1$d ఎంచుకోబడింది</item>
+        <item quantity="other">%1$d ఎంచుకోబడినవి</item>
     </plurals>
     <string name="history">చరిత్ర</string>
     <string name="mood_and_genres">మూడ్ మరియు కళా ప్రక్రియలు</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">నకిలీలు</string>
     <string name="add_anyway">ఏదేమైనా జోడించు</string>
     <plurals name="n_artist">
-        <item quantity="one">%d కళాకారుడు</item>
-        <item quantity="other">%d కళాకారులు</item>
+        <item quantity="one">%1$d కళాకారుడు</item>
+        <item quantity="other">%1$d కళాకారులు</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d సంకలనం</item>
-        <item quantity="other">%d సంకలనాలు</item>
+        <item quantity="one">%1$d సంకలనం</item>
+        <item quantity="other">%1$d సంకలనాలు</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d వారం</item>
-        <item quantity="other">%d వారాలు</item>
+        <item quantity="one">%1$d వారం</item>
+        <item quantity="other">%1$d వారాలు</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d నెల</item>
-        <item quantity="other">%d నెలలు</item>
+        <item quantity="one">%1$d నెల</item>
+        <item quantity="other">%1$d నెలలు</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d సంవత్సరం</item>
-        <item quantity="other">%d ఏళ్లు</item>
+        <item quantity="one">%1$d సంవత్సరం</item>
+        <item quantity="other">%1$d ఏళ్లు</item>
     </plurals>
     <string name="undo">అన్డు</string>
     <string name="lyrics_not_found">సాహిత్యం కనుగొనబడలేదు</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">చిత్రం కాష్‌ను క్లియర్ చేయండి</string>
     <string name="max_song_cache_size">గరిష్ట పాట కాష్ పరిమాణం</string>
     <string name="clear_song_cache">పాట కాష్‌ను క్లియర్ చేయండి</string>
-    <string name="size_used">%s ఉపయోగించబడింది</string>
+    <string name="size_used">%1$s ఉపయోగించబడింది</string>
     <string name="pause_listen_history">విన్న చరిత్రను పాజ్ చేయండి</string>
     <string name="search_history">శోధన చరిత్ర</string>
     <string name="pause_search_history">శోధన చరిత్రను పాజ్ చేయండి</string>

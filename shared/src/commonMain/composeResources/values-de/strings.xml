@@ -9,8 +9,8 @@
     <string name="albums">Alben</string>
     <string name="playlists">Playlists</string>
     <plurals name="n_selected">
-        <item quantity="one">%d ausgewählt</item>
-        <item quantity="other">%d ausgewählt</item>
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
     </plurals>
     <string name="history">Hörverlauf</string>
     <string name="mood_and_genres">Stimmungen und Genres</string>
@@ -85,24 +85,24 @@
     <string name="duplicates">Duplikate</string>
     <string name="add_anyway">Trotzdem hinzufügen</string>
     <plurals name="n_artist">
-        <item quantity="one">%d Künstler</item>
-        <item quantity="other">%d Künstler</item>
+        <item quantity="one">%1$d Künstler</item>
+        <item quantity="other">%1$d Künstler</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d Album</item>
-        <item quantity="other">%d Alben</item>
+        <item quantity="one">%1$d Album</item>
+        <item quantity="other">%1$d Alben</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d Woche</item>
-        <item quantity="other">%d Wochen</item>
+        <item quantity="one">%1$d Woche</item>
+        <item quantity="other">%1$d Wochen</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d Monat</item>
-        <item quantity="other">%d Monate</item>
+        <item quantity="one">%1$d Monat</item>
+        <item quantity="other">%1$d Monate</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d Jahr</item>
-        <item quantity="other">%d Jahre</item>
+        <item quantity="one">%1$d Jahr</item>
+        <item quantity="other">%1$d Jahre</item>
     </plurals>
     <string name="undo">Rückgängig machen</string>
     <string name="lyrics_not_found">Songtext nicht gefunden</string>
@@ -145,7 +145,7 @@
     <string name="clear_image_cache">Bild-Cache löschen</string>
     <string name="max_song_cache_size">Maximale Größe des Song-Cache</string>
     <string name="clear_song_cache">Song-Cache löschen</string>
-    <string name="size_used">%s verwendet</string>
+    <string name="size_used">%1$s verwendet</string>
     <string name="pause_listen_history">Pausieren des Hörverlaufs</string>
     <string name="search_history">Suchverlauf</string>
     <string name="pause_search_history">Suchverlauf anhalten</string>
@@ -286,4 +286,148 @@
     <string name="hide_non_musical_videos">Nicht-musikalische Videos ausblenden</string>
     <string name="hide_non_musical_videos_desc">Offizielle Musikvideos bleiben sichtbar, andere Videoinhalte wie Vlogs und Trailer werden ausgeblendet</string>
     <string name="see_all">Alle anzeigen</string>
+    <plurals name="added_songs_to_playlist">
+        <item quantity="one">%1$d Titel zu %2$s hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu %2$s hinzugefügt</item>
+    </plurals>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d Künstler blockiert</item>
+        <item quantity="other">%1$d Künstler blockiert</item>
+    </plurals>
+    <plurals name="blocked_songs_count">
+        <item quantity="one">%1$d Titel nicht gefallen</item>
+        <item quantity="other">%1$d Titel nicht gefallen</item>
+    </plurals>
+    <plurals name="download_notification_progress">
+        <item quantity="one">%1$d von %2$d Titel heruntergeladen, %3$d fehlerhaft</item>
+        <item quantity="other">%1$d von %2$d Titeln heruntergeladen, %3$d fehlerhaft</item>
+    </plurals>
+    <plurals name="history_days_ago">
+        <item quantity="one">Vor %1$dd</item>
+        <item quantity="other">Vor %1$dd</item>
+    </plurals>
+    <plurals name="history_delete_items_title">
+        <item quantity="one">%1$d Verlaufseintrag löschen?</item>
+        <item quantity="other">%1$d Verlaufseinträge löschen?</item>
+    </plurals>
+    <plurals name="history_hours_ago">
+        <item quantity="one">Vor %1$dh</item>
+        <item quantity="other">Vor %1$dh</item>
+    </plurals>
+    <plurals name="history_minutes_ago">
+        <item quantity="one">Vor %1$dm</item>
+        <item quantity="other">Vor %1$dm</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="one">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
+        <item quantity="other">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
+    </plurals>
+    <plurals name="listen_together_blocked_users_count">
+        <item quantity="one">%1$d Benutzer blockiert</item>
+        <item quantity="other">%1$d Benutzer blockiert</item>
+    </plurals>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="one">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
+        <item quantity="other">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
+    </plurals>
+    <plurals name="listening_times">
+        <item quantity="one">%1$s Mal</item>
+        <item quantity="other">%1$s Mal</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="minutes_short">
+        <item quantity="one">%1$d Min.</item>
+        <item quantity="other">%1$d Min.</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d Mal</item>
+        <item quantity="other">%1$d Mal</item>
+    </plurals>
+    <plurals name="n_track">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="playlist_import_success">
+        <item quantity="one">%1$d Titel importiert</item>
+        <item quantity="other">%1$d Titel importiert</item>
+    </plurals>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d Titel · %2$s</item>
+        <item quantity="other">%1$d Titel · %2$s</item>
+    </plurals>
+    <plurals name="queued_downloads">
+        <item quantity="one">%1$d Download in Warteschlange</item>
+        <item quantity="other">%1$d Downloads in Warteschlange</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="one">%1$d/%2$d Titel in Warteschlange</item>
+        <item quantity="other">%1$d/%2$d Titel in Warteschlange</item>
+    </plurals>
+    <plurals name="removed_downloads">
+        <item quantity="one">%1$d Download entfernt</item>
+        <item quantity="other">%1$d Downloads entfernt</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="one">%1$d Titel aus Warteschlange entfernt</item>
+        <item quantity="other">%1$d Titel aus Warteschlange entfernt</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="one">%1$d Titel aus Playlist entfernt</item>
+        <item quantity="other">%1$d Titel aus Playlist entfernt</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">1 Sekunde</item>
+        <item quantity="other">%1$d Sekunden</item>
+    </plurals>
+    <plurals name="seconds_short">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+    <plurals name="song_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="spotify_playlist_count">
+        <item quantity="one">%1$d Playlist</item>
+        <item quantity="other">%1$d Playlists</item>
+    </plurals>
+    <plurals name="spotify_playlist_load_skipped">
+        <item quantity="one">%1$d Playlist übersprungen, da Titel nicht geladen werden konnten.</item>
+        <item quantity="other">%1$d Playlists übersprungen, da Titel nicht geladen werden konnten.</item>
+    </plurals>
+    <plurals name="spotify_playlist_track_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="one">%1$d Playlist ausgewählt</item>
+        <item quantity="other">%1$d Playlists ausgewählt</item>
+    </plurals>
+    <plurals name="statistics_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="stored_remove_selected_title">
+        <item quantity="one">%1$d Titel von diesem Gerät entfernen?</item>
+        <item quantity="other">%1$d Titel von diesem Gerät entfernen?</item>
+    </plurals>
+    <plurals name="delete_history_items_confirm">
+        <item quantity="one">%1$d Verlaufseintrag löschen?</item>
+        <item quantity="other">%1$d Verlaufseinträge löschen?</item>
+    </plurals>
+    <plurals name="remove_songs_from_device_confirm">
+        <item quantity="one">%1$d Titel von diesem Gerät entfernen?</item>
+        <item quantity="other">%1$d Titel von diesem Gerät entfernen?</item>
+    </plurals>
+    <plurals name="n_song">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
 </resources>

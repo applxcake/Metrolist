@@ -678,7 +678,7 @@ private fun LocalPlaylistDesktopLayout(
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
                                         MetrolistIcons.Default.MoreVert,
-                                        "Menu",
+                                        stringResource(Res.string.menu),
                                         tint = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -694,7 +694,7 @@ private fun LocalPlaylistDesktopLayout(
                                 Icon(headerActionIcon, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (isHeaderActionLoading) "Uploading" else headerActionLabel,
+                                    if (isHeaderActionLoading) stringResource(Res.string.uploading_action) else headerActionLabel,
                                     maxLines = 1,
                                     softWrap = false,
                                 )

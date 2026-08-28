@@ -9,8 +9,8 @@
     <string name="albums">ആൽബങ്ങൾ</string>
     <string name="playlists">പ്ലേലിസ്റ്റുകൾ</string>
     <plurals name="n_selected">
-        <item quantity="one">%d തിരഞ്ഞെടുത്തു</item>
-        <item quantity="other">%d തിരഞ്ഞെടുത്തു</item>
+        <item quantity="one">%1$d തിരഞ്ഞെടുത്തു</item>
+        <item quantity="other">%1$d തിരഞ്ഞെടുത്തു</item>
     </plurals>
     <string name="history">ചരിത്രം</string>
     <string name="mood_and_genres">സംഗീത വിഭാഗങ്ങൾ</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">പകര്‍പ്പുകള്‍</string>
     <string name="add_anyway">എന്തായാലും ചേര്‍ക്കുക</string>
     <plurals name="n_artist">
-        <item quantity="one">%d ആർട്ടിസ്റ്റ്</item>
-        <item quantity="other">%d ആർട്ടിസ്റ്റുകൾ</item>
+        <item quantity="one">%1$d ആർട്ടിസ്റ്റ്</item>
+        <item quantity="other">%1$d ആർട്ടിസ്റ്റുകൾ</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d ആൽബം</item>
-        <item quantity="other">%d ആൽബങ്ങൾ</item>
+        <item quantity="one">%1$d ആൽബം</item>
+        <item quantity="other">%1$d ആൽബങ്ങൾ</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d ആഴ്ച</item>
-        <item quantity="other">%d ആഴ്ചകൾ</item>
+        <item quantity="one">%1$d ആഴ്ച</item>
+        <item quantity="other">%1$d ആഴ്ചകൾ</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d മാസം</item>
-        <item quantity="other">%d മാസങ്ങൾ</item>
+        <item quantity="one">%1$d മാസം</item>
+        <item quantity="other">%1$d മാസങ്ങൾ</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d വർഷം</item>
-        <item quantity="other">%d വർഷങ്ങൾ</item>
+        <item quantity="one">%1$d വർഷം</item>
+        <item quantity="other">%1$d വർഷങ്ങൾ</item>
     </plurals>
     <string name="undo">പഴയപടിയാക്കുക</string>
     <string name="lyrics_not_found">വരികൾ കണ്ടുപിടിക്കാനായില്ല</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">ചിത്രത്തിന്റെ കാച്ഛ് കളയുക</string>
     <string name="max_song_cache_size">പരമാവധി പാട്ടിന്റെ കാച്ഛ് വലുപ്പം</string>
     <string name="clear_song_cache">പാട്ടിന്റെ കാച്ഛ് കളയുക</string>
-    <string name="size_used">%s ഉപയോഗിച്ചു</string>
+    <string name="size_used">%1$s ഉപയോഗിച്ചു</string>
     <string name="pause_listen_history">കേട്ടതിന്റെ ചരിത്രം നിർത്തുക</string>
     <string name="search_history">തിരയൽ ചരിത്രം</string>
     <string name="pause_search_history">തിരയൽ ചരിത്രം താൽക്കാലികമായി നിർത്തുക</string>

@@ -9,8 +9,8 @@
     <string name="albums">Album</string>
     <string name="playlists">Spillelister</string>
     <plurals name="n_selected">
-        <item quantity="one">%d valgt</item>
-        <item quantity="other">%d valgt</item>
+        <item quantity="one">%1$d valgt</item>
+        <item quantity="other">%1$d valgt</item>
     </plurals>
     <string name="history">Historie</string>
     <string name="mood_and_genres">Stemning og sjangrer</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Duplikater</string>
     <string name="add_anyway">Legg til allikevel</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artist</item>
-        <item quantity="other">%d artister</item>
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artister</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d album</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d uke</item>
-        <item quantity="other">%d uker</item>
+        <item quantity="one">%1$d uke</item>
+        <item quantity="other">%1$d uker</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d måned</item>
-        <item quantity="other">%d måneder</item>
+        <item quantity="one">%1$d måned</item>
+        <item quantity="other">%1$d måneder</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d år</item>
-        <item quantity="other">%d år</item>
+        <item quantity="one">%1$d år</item>
+        <item quantity="other">%1$d år</item>
     </plurals>
     <string name="undo">Angre</string>
     <string name="lyrics_not_found">Sangtekster funnet ikke</string>
@@ -134,7 +134,7 @@
     <string name="clear_image_cache">Fjern bildehurtiglager</string>
     <string name="max_song_cache_size">Maksimal sanghurtiglagerstørrelse</string>
     <string name="clear_song_cache">Fjern sanghurtiglager</string>
-    <string name="size_used">%s brukt</string>
+    <string name="size_used">%1$s brukt</string>
     <string name="pause_listen_history">Ikke lagre lyttehistorikk</string>
     <string name="search_history">Søkehistorikk</string>
     <string name="pause_search_history">Ikke lagre søkehistorikk</string>

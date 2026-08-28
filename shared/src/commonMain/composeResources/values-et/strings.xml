@@ -9,8 +9,8 @@
     <string name="albums">Albumid</string>
     <string name="playlists">Esitusloendid</string>
     <plurals name="n_selected">
-        <item quantity="one">%d valitud</item>
-        <item quantity="other">%d valitud</item>
+        <item quantity="one">%1$d valitud</item>
+        <item quantity="other">%1$d valitud</item>
     </plurals>
     <string name="history">Ajalugu</string>
     <string name="mood_and_genres">Meeleolu ja žanrid</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Topeltlood</string>
     <string name="add_anyway">Lisa ikkagi</string>
     <plurals name="n_artist">
-        <item quantity="one">%d esitaja</item>
-        <item quantity="other">%d esitajat</item>
+        <item quantity="one">%1$d esitaja</item>
+        <item quantity="other">%1$d esitajat</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d albumit</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albumit</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d nädal</item>
-        <item quantity="other">%d nädalat</item>
+        <item quantity="one">%1$d nädal</item>
+        <item quantity="other">%1$d nädalat</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d kuu</item>
-        <item quantity="other">%d kuud</item>
+        <item quantity="one">%1$d kuu</item>
+        <item quantity="other">%1$d kuud</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d aasta</item>
-        <item quantity="other">%d aastat</item>
+        <item quantity="one">%1$d aasta</item>
+        <item quantity="other">%1$d aastat</item>
     </plurals>
     <string name="undo">Pööra tegevus tagasi</string>
     <string name="lyrics_not_found">Laulusõnu ei leidu</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Eemalda vahemälust pildid</string>
     <string name="max_song_cache_size">Lugude vahemälu suuruse ülempiir</string>
     <string name="clear_song_cache">Eemalda vahemälust lood</string>
-    <string name="size_used">%s kasutusel</string>
+    <string name="size_used">%1$s kasutusel</string>
     <string name="pause_listen_history">Peata kuulamiste ajaloo salvestamine</string>
     <string name="search_history">Otsingute ajalugu</string>
     <string name="pause_search_history">Peata otsingute ajaloo salvestamine</string>

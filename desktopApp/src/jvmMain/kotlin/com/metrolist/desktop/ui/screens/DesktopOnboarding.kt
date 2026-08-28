@@ -65,6 +65,7 @@ import io.github.vinceglb.filekit.dialogs.openFilePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -79,9 +80,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     val page = pages[pageIndex]
 
     val restorePickerTitle = stringResource(Res.string.onboarding_backup_picker_title)
-    val backupPickerErrorFmt = stringResource(Res.string.onboarding_backup_picker_error, "%1\$s")
-    val backupRestartFailedFmt = stringResource(Res.string.onboarding_backup_restart_failed, "%1\$s")
-    val backupRestoreFailedFmt = stringResource(Res.string.onboarding_backup_restore_failed, "%1\$s")
 
     fun nextPage() {
         error = null
@@ -102,7 +100,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                         dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                     )
                 }.getOrElse {
-                    error = backupPickerErrorFmt.format(it.message ?: "")
+                    error = getString(Res.string.onboarding_backup_picker_error, it.message ?: "")
                     return@launch
                 } ?: return@launch
 
@@ -112,11 +110,11 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     Settings.shared.desktopOnboardingComplete = true
                     Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
                     DesktopBackupRestoreManager.restart().exceptionOrNull()?.let {
-                        error = backupRestartFailedFmt.format(it.message ?: "")
+                        error = getString(Res.string.onboarding_backup_restart_failed, it.message ?: "")
                         isWorking = false
                     }
                 }.onFailure {
-                    error = backupRestoreFailedFmt.format(it.message ?: "")
+                    error = getString(Res.string.onboarding_backup_restore_failed, it.message ?: "")
                     isWorking = false
                 }
         }

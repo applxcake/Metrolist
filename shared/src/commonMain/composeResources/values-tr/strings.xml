@@ -9,8 +9,8 @@
     <string name="albums">Albümler</string>
     <string name="playlists">Çalma Listeleri</string>
     <plurals name="n_selected">
-        <item quantity="one">%d seçildi</item>
-        <item quantity="other">%d seçililer</item>
+        <item quantity="one">%1$d seçildi</item>
+        <item quantity="other">%1$d seçililer</item>
     </plurals>
     <string name="history">Geçmiş</string>
     <string name="mood_and_genres">Ruh Hali ve Türler</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Yinelenenler</string>
     <string name="add_anyway">Yine de ekle</string>
     <plurals name="n_artist">
-        <item quantity="one">%d sanatçı</item>
-        <item quantity="other">%d sanatçılar</item>
+        <item quantity="one">%1$d sanatçı</item>
+        <item quantity="other">%1$d sanatçılar</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d albüm</item>
-        <item quantity="other">%d albümler</item>
+        <item quantity="one">%1$d albüm</item>
+        <item quantity="other">%1$d albümler</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d hafta</item>
-        <item quantity="other">%d haftalar</item>
+        <item quantity="one">%1$d hafta</item>
+        <item quantity="other">%1$d haftalar</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d ay</item>
-        <item quantity="other">%d aylar</item>
+        <item quantity="one">%1$d ay</item>
+        <item quantity="other">%1$d aylar</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d yıl</item>
-        <item quantity="other">%d yıllar</item>
+        <item quantity="one">%1$d yıl</item>
+        <item quantity="other">%1$d yıllar</item>
     </plurals>
     <string name="undo">Geri al</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Görüntü önbelleğini temizle</string>
     <string name="max_song_cache_size">Maksimum şarkı önbellek boyutu</string>
     <string name="clear_song_cache">Şarkı önbelleğini temizle</string>
-    <string name="size_used">%s kullanıldı</string>
+    <string name="size_used">%1$s kullanıldı</string>
     <string name="pause_listen_history">Dinleme geçmişini duraklat</string>
     <string name="search_history">Arama geçmişi</string>
     <string name="pause_search_history">Arama geçmişini duraklat</string>

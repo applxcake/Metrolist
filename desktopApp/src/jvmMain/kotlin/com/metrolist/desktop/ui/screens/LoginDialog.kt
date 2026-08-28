@@ -37,11 +37,14 @@ import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.account_picker_subtitle
+import com.metrolist.shared.generated.resources.account_picker_title
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.channel_switch_unavailable
 import com.metrolist.shared.generated.resources.clearing_signin_session
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.complete_sign_in
+import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.launching_external_login
 import com.metrolist.shared.generated.resources.login_helper_failed
 import com.metrolist.shared.generated.resources.login_helper_not_found
@@ -59,7 +62,6 @@ import com.metrolist.shared.generated.resources.windows_login_helper
 import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.Strings
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
@@ -519,11 +521,11 @@ private fun WebViewContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        text = Strings.account_picker_title,
+                        text = stringResource(Res.string.account_picker_title),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
-                        text = Strings.account_picker_subtitle,
+                        text = stringResource(Res.string.account_picker_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -559,7 +561,7 @@ private fun WebViewContent(
                         },
                         modifier = Modifier.align(Alignment.End),
                     ) {
-                        Text(Strings.account_picker_confirm)
+                        Text(stringResource(Res.string.continue_action))
                     }
                 }
             }

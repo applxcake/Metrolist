@@ -9,10 +9,10 @@
     <string name="albums">Albumy</string>
     <string name="playlists">Playlisty</string>
     <plurals name="n_selected">
-        <item quantity="one">%d zaznaczony</item>
-        <item quantity="few">%d zaznaczone</item>
-        <item quantity="many">%d zaznaczonych</item>
-        <item quantity="other">%d zaznaczonych</item>
+        <item quantity="one">%1$d zaznaczony</item>
+        <item quantity="few">%1$d zaznaczone</item>
+        <item quantity="many">%1$d zaznaczonych</item>
+        <item quantity="other">%1$d zaznaczonych</item>
     </plurals>
     <string name="history">Historia</string>
     <string name="mood_and_genres">Nastroje i gatunki</string>
@@ -82,34 +82,34 @@
     <string name="duplicates">Duplikaty</string>
     <string name="add_anyway">Dodaj mimo to</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artysta</item>
-        <item quantity="few">%d artystów</item>
-        <item quantity="many">%d artystów</item>
-        <item quantity="other">%d artystów</item>
+        <item quantity="one">%1$d artysta</item>
+        <item quantity="few">%1$d artystów</item>
+        <item quantity="many">%1$d artystów</item>
+        <item quantity="other">%1$d artystów</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="few">%d albumów</item>
-        <item quantity="many">%d albumów</item>
-        <item quantity="other">%d albumów</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="few">%1$d albumów</item>
+        <item quantity="many">%1$d albumów</item>
+        <item quantity="other">%1$d albumów</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d tydzień</item>
-        <item quantity="few">%d tygodni</item>
-        <item quantity="many">%d tygodni</item>
-        <item quantity="other">%d tygodni</item>
+        <item quantity="one">%1$d tydzień</item>
+        <item quantity="few">%1$d tygodni</item>
+        <item quantity="many">%1$d tygodni</item>
+        <item quantity="other">%1$d tygodni</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d miesiąc</item>
-        <item quantity="few">%d miesięcy</item>
-        <item quantity="many">%d miesięcy</item>
-        <item quantity="other">%d miesięcy</item>
+        <item quantity="one">%1$d miesiąc</item>
+        <item quantity="few">%1$d miesięcy</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesięcy</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d rok</item>
-        <item quantity="few">%d lat</item>
-        <item quantity="many">%d lat</item>
-        <item quantity="other">%d lat</item>
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">%1$d lat</item>
+        <item quantity="many">%1$d lat</item>
+        <item quantity="other">%1$d lat</item>
     </plurals>
     <string name="undo">Cofnij</string>
     <string name="lyrics_not_found">Nie znaleziono tekstu</string>
@@ -147,7 +147,7 @@
     <string name="clear_image_cache">Wyczyść pamięć podręczną obrazów</string>
     <string name="max_song_cache_size">Maksymalny rozmiar pamięci podręcznej utworów</string>
     <string name="clear_song_cache">Wyczyść pamięć podręczną utworów</string>
-    <string name="size_used">%s w użyciu</string>
+    <string name="size_used">%1$s w użyciu</string>
     <string name="pause_listen_history">Wstrzymaj historię odtwarzania</string>
     <string name="search_history">Szukaj w historii</string>
     <string name="pause_search_history">Wstrzymaj historię wyszukiwania</string>

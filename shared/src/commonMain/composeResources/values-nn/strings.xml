@@ -9,8 +9,8 @@
     <string name="albums">Album</string>
     <string name="playlists">Spelelister</string>
     <plurals name="n_selected">
-        <item quantity="one">%d vald</item>
-        <item quantity="other">%d valde</item>
+        <item quantity="one">%1$d vald</item>
+        <item quantity="other">%1$d valde</item>
     </plurals>
     <string name="history">Soge</string>
     <string name="mood_and_genres">Stemning og sjangrar</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">Duplikat</string>
     <string name="add_anyway">Legg til likevel</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artist</item>
-        <item quantity="other">%d artistar</item>
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artistar</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d album</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d veke</item>
-        <item quantity="other">%d veker</item>
+        <item quantity="one">%1$d veke</item>
+        <item quantity="other">%1$d veker</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d månad</item>
-        <item quantity="other">%d månader</item>
+        <item quantity="one">%1$d månad</item>
+        <item quantity="other">%1$d månader</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d år</item>
-        <item quantity="other">%d år</item>
+        <item quantity="one">%1$d år</item>
+        <item quantity="other">%1$d år</item>
     </plurals>
     <string name="undo">Angra</string>
     <string name="lyrics_not_found">Ingen songtekster funne</string>
@@ -135,7 +135,7 @@
     <string name="clear_image_cache">Tak bort biletesnarlager</string>
     <string name="max_song_cache_size">Øvre songsnarlagerstorleik</string>
     <string name="clear_song_cache">Tak bort songsnarlager</string>
-    <string name="size_used">%s nøytt</string>
+    <string name="size_used">%1$s nøytt</string>
     <string name="pause_listen_history">Pausa lydesoga</string>
     <string name="search_history">Søkjesoge</string>
     <string name="pause_search_history">Pausa søkjesoga</string>

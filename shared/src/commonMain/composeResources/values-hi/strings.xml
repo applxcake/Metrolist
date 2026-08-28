@@ -9,8 +9,8 @@
     <string name="albums">एलबम</string>
     <string name="playlists">चाल सूचियां</string>
     <plurals name="n_selected">
-        <item quantity="one">%d चुना गया</item>
-        <item quantity="other">%d चुने गए</item>
+        <item quantity="one">%1$d चुना गया</item>
+        <item quantity="other">%1$d चुने गए</item>
     </plurals>
     <string name="history">इतिहास</string>
     <string name="mood_and_genres">मूड और शैलियां</string>
@@ -80,24 +80,24 @@
     <string name="duplicates">प्रतिरूप</string>
     <string name="add_anyway">तब भी जोड़ें</string>
     <plurals name="n_artist">
-        <item quantity="one">%d कलाकार</item>
-        <item quantity="other">%d कलाकार</item>
+        <item quantity="one">%1$d कलाकार</item>
+        <item quantity="other">%1$d कलाकार</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d एलबम</item>
-        <item quantity="other">%d एलबमें</item>
+        <item quantity="one">%1$d एलबम</item>
+        <item quantity="other">%1$d एलबमें</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d हफ्ता</item>
-        <item quantity="other">%d हफ्ते</item>
+        <item quantity="one">%1$d हफ्ता</item>
+        <item quantity="other">%1$d हफ्ते</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d महीना</item>
-        <item quantity="other">%d महीने</item>
+        <item quantity="one">%1$d महीना</item>
+        <item quantity="other">%1$d महीने</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d साल</item>
-        <item quantity="other">%d साल</item>
+        <item quantity="one">%1$d साल</item>
+        <item quantity="other">%1$d साल</item>
     </plurals>
     <string name="undo">पूर्ववत् करें</string>
     <string name="lyrics_not_found">गीतिकाव्य नहीं मिला</string>

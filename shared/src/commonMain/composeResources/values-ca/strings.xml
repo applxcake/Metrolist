@@ -9,9 +9,9 @@
     <string name="albums">Àlbums</string>
     <string name="playlists">Llistes de reproducció</string>
     <plurals name="n_selected">
-        <item quantity="one">%d seleccionada</item>
-        <item quantity="many">%d de seleccionades</item>
-        <item quantity="other">%d seleccionades</item>
+        <item quantity="one">%1$d seleccionada</item>
+        <item quantity="many">%1$d de seleccionades</item>
+        <item quantity="other">%1$d seleccionades</item>
     </plurals>
     <string name="history">Historial</string>
     <string name="mood_and_genres">Estats d’ànim i gèneres</string>
@@ -81,29 +81,29 @@
     <string name="duplicates">Duplicades</string>
     <string name="add_anyway">Afegeix igualment</string>
     <plurals name="n_artist">
-        <item quantity="one">%d artista</item>
-        <item quantity="many">%d d’artistes</item>
-        <item quantity="other">%d artistes</item>
+        <item quantity="one">%1$d artista</item>
+        <item quantity="many">%1$d d’artistes</item>
+        <item quantity="other">%1$d artistes</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="one">%d àlbum</item>
-        <item quantity="many">%d d’àlbums</item>
-        <item quantity="other">%d àlbums</item>
+        <item quantity="one">%1$d àlbum</item>
+        <item quantity="many">%1$d d’àlbums</item>
+        <item quantity="other">%1$d àlbums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%d setmana</item>
-        <item quantity="many">%d de setmanes</item>
-        <item quantity="other">%d setmanes</item>
+        <item quantity="one">%1$d setmana</item>
+        <item quantity="many">%1$d de setmanes</item>
+        <item quantity="other">%1$d setmanes</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%d mes</item>
-        <item quantity="many">%d de mesos</item>
-        <item quantity="other">%d mesos</item>
+        <item quantity="one">%1$d mes</item>
+        <item quantity="many">%1$d de mesos</item>
+        <item quantity="other">%1$d mesos</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%d any</item>
-        <item quantity="many">%d d’anys</item>
-        <item quantity="other">%d anys</item>
+        <item quantity="one">%1$d any</item>
+        <item quantity="many">%1$d d’anys</item>
+        <item quantity="other">%1$d anys</item>
     </plurals>
     <string name="undo">Desfés</string>
     <string name="lyrics_not_found">No s’ha trobat la lletra</string>
@@ -141,7 +141,7 @@
     <string name="clear_image_cache">Neteja el cache de les imatges</string>
     <string name="max_song_cache_size">Mida màxima del cache de les cançons</string>
     <string name="clear_song_cache">Neteja el cache de les cançons</string>
-    <string name="size_used">%s utilitzat</string>
+    <string name="size_used">%1$s utilitzat</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
     <string name="search_history">Historial de cerques</string>
     <string name="pause_search_history">Pausa l’historial de cerques</string>

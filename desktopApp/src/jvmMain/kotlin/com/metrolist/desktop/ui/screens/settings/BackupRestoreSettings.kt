@@ -72,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.io.File
@@ -93,10 +94,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     val createBackupDialogTitle = stringResource(Res.string.create_backup_dialog_title)
     val backupFilename = stringResource(Res.string.backup_filename)
     val backupCreated = stringResource(Res.string.backup_created)
-    val couldNotOpenFilePickerFmt = stringResource(Res.string.could_not_open_file_picker, "%1\$s")
-    val backupFailedFmt = stringResource(Res.string.backup_failed, "%1\$s")
     val signInBeforeSpotifyImport = stringResource(Res.string.sign_in_before_spotify_import)
-    val restoreFailedFmt = stringResource(Res.string.restore_failed, "%1\$s")
 
     LaunchedEffect(showBackupWarning) {
         if (showBackupWarning) {
@@ -135,7 +133,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                         dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                                     )
                                 }.onSuccess { selected -> restoreFile = selected?.file }
-                                    .onFailure { status = couldNotOpenFilePickerFmt.format(it.message ?: "") }
+                                    .onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
                             }
                         },
                     ),
@@ -196,8 +194,8 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             }.onSuccess { selected ->
                                 val destination = selected?.file ?: return@onSuccess
                                 val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.backup(destination) }
-                                status = result.fold({ backupCreated }, { backupFailedFmt.format(it.message ?: "") })
-                            }.onFailure { status = couldNotOpenFilePickerFmt.format(it.message ?: "") }
+                                status = result.fold({ backupCreated }, { getString(Res.string.backup_failed, it.message ?: "") })
+                            }.onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
                         }
                     },
                 ) {
@@ -235,7 +233,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
                             .onFailure {
                                 isRestoring = false
-                                status = restoreFailedFmt.format(it.message ?: "")
+                                status = getString(Res.string.restore_failed, it.message ?: "")
                             }
                     }
                 }) { Text(stringResource(Res.string.restore)) }
