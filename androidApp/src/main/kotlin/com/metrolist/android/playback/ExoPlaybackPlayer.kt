@@ -181,10 +181,13 @@ class ExoPlaybackPlayer(
         song: SongItem,
         resource: PlaybackResource,
     ) {
+        requestCounter++
+        val token = requestCounter
         scope.launch {
             prepareAndPlay(
                 song = song,
                 resource = resource,
+                shouldCommit = { requestCounter == token },
                 onPrepareFailure = { error -> reportPlaybackFailure(error ?: IOException("Media3 audio preparation failed")) },
             )
         }
@@ -199,6 +202,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun stop() {
+        requestCounter++
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
         exo.stop()
@@ -302,6 +306,7 @@ class ExoPlaybackPlayer(
     override fun getRealtimePositionMs(): Long = exo.currentPosition.coerceAtLeast(0L)
 
     override fun release() {
+        requestCounter++
         progressJob?.cancel()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)

@@ -71,7 +71,7 @@ class SabrInputStream(
     private var producerGeneration = 0L
     private var producer: Job? = null
     private var producerInitialPlayerTimeMs = 0L
-    private val startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
+    private var startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
 
     init {
         require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
@@ -86,6 +86,9 @@ class SabrInputStream(
                 failure = null
                 failureReported = false
                 producerInitialPlayerTimeMs = initialPlayerTimeMs
+                if (!receivedMedia) {
+                    startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
+                }
                 producerGeneration
             }
         producer?.cancel()
@@ -161,11 +164,16 @@ class SabrInputStream(
                     startupDeadlineNanos
                 }
             while (!closed && failure == null && !completed && availableEnd == null) {
-                if (producer?.isActive != true && !isFullyCached()) {
-                    val targetTimeMs =
-                        synchronized(playbackPositionLock) {
-                            (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
-                        }
+                val targetTimeMs =
+                    synchronized(playbackPositionLock) {
+                        (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                    }
+                val shouldRestart =
+                    producer?.isActive != true ||
+                        targetTimeMs < producerInitialPlayerTimeMs ||
+                        (producerInitialPlayerTimeMs == 0L && targetTimeMs > 0L) ||
+                        (targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                if (shouldRestart && !isFullyCached()) {
                     startProducer(targetTimeMs)
                 }
                 try {
@@ -230,10 +238,12 @@ class SabrInputStream(
                     synchronized(playbackPositionLock) {
                         (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
                     }
-                if (
+                val shouldRestart =
                     producer?.isActive != true ||
-                    abs(targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
-                ) {
+                        targetTimeMs < producerInitialPlayerTimeMs ||
+                        (producerInitialPlayerTimeMs == 0L && targetTimeMs > 0L) ||
+                        (targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                if (shouldRestart) {
                     startProducer(targetTimeMs)
                 }
             }
@@ -270,8 +280,10 @@ class SabrInputStream(
             stateLock.notifyAll()
         }
         scope.cancel()
-        synchronized(cacheLock) { runCatching { cacheChannel.close() } }
-        runCatching { cacheFile.delete() }
+        synchronized(cacheLock) {
+            runCatching { cacheChannel.close() }
+            runCatching { cacheFile.delete() }
+        }
     }
 
     internal fun cacheFileForTest(): File = cacheFile
@@ -286,12 +298,12 @@ class SabrInputStream(
             throw IOException("SABR stream exceeded its declared media size")
         }
         synchronized(cacheLock) {
-            if (closed || synchronized(stateLock) { producerGeneration != generation }) {
-                throw CancellationException("SABR stream generation changed")
-            }
             val source = ByteBuffer.wrap(chunk.data)
             var filePosition = chunk.startRange
             while (source.hasRemaining()) {
+                if (closed || synchronized(stateLock) { producerGeneration != generation }) {
+                    throw CancellationException("SABR stream generation changed")
+                }
                 filePosition += cacheChannel.write(source, filePosition)
             }
         }
