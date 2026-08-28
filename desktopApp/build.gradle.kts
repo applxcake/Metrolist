@@ -271,7 +271,7 @@ tasks.withType<JavaExec>().configureEach {
         fun detectTerminalLocale(): Locale? {
             val localeName =
                 sequenceOf("LC_ALL", "LC_MESSAGES", "LANG")
-                    .mapNotNull { providers.environmentVariable(it).orNull }
+                    .mapNotNull(System::getenv)
                     .map(String::trim)
                     .map { it.substringBefore('.').substringBefore('@') }
                     .firstOrNull {
@@ -393,7 +393,7 @@ tasks.withType<JavaExec>().configureEach {
         }
 
         fun detectDisplay(): String {
-            val envDisplay = providers.environmentVariable("DISPLAY").orNull?.trim()
+            val envDisplay = System.getenv("DISPLAY")?.trim()
             if (!envDisplay.isNullOrEmpty()) return envDisplay
 
             val x11Dir = File("/tmp/.X11-unix")
@@ -406,7 +406,7 @@ tasks.withType<JavaExec>().configureEach {
                         ?.minOrNull()
                 if (socket != null) return ":$socket"
             }
-            val runtimeDir = providers.environmentVariable("XDG_RUNTIME_DIR").orNull?.let(::File)
+            val runtimeDir = System.getenv("XDG_RUNTIME_DIR")?.let(::File)
             if (runtimeDir?.isDirectory == true) {
                 val runtimeX11Dir = File(runtimeDir, "X11")
                 if (runtimeX11Dir.isDirectory) {
