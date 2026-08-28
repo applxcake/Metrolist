@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -85,7 +84,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -506,7 +504,6 @@ fun MetrolistApp(
             }
         val useNavigationRail = !navigationSuiteType.isNavigationBar
         val shouldShowMiniPlayer = hasMedia && showMiniPlayer
-        val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
@@ -770,8 +767,7 @@ fun MetrolistApp(
                             navigationSuiteType = navigationSuiteType,
                             navigationVisible =
                                 shouldShowNavigationBar &&
-                                    playerBottomSheetState.progress <= 0f &&
-                                    !isImeVisible,
+                                    playerBottomSheetState.progress <= 0f,
                             containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                             onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                             selectedItemFocusRequester = selectedRailFocusRequester,

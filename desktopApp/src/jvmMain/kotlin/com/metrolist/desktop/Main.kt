@@ -100,7 +100,6 @@ import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.LayoutUtils
-import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
 import com.metrolist.desktop.ui.screens.DesktopOnboarding
 import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
@@ -503,7 +502,6 @@ private fun startupRuntimeAvailable(): Boolean {
 
 private fun shutdownApp(onComplete: () -> Unit) {
     if (!isShuttingDown.compareAndSet(false, true)) return
-    persistDesktopLayoutState()
     shutdownScope.launch {
         try {
             runCatching { PlayerState.release() }

@@ -6,19 +6,11 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class,
-    ExperimentalFoundationApi::class,
 )
 
 package com.metrolist.desktop.ui.layouts
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,21 +31,13 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.HomeState
@@ -86,7 +70,6 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import org.jetbrains.compose.resources.stringResource
-import java.awt.Cursor
 
 data class LayoutState(
     val searchText: String,
@@ -98,10 +81,6 @@ data class LayoutState(
 )
 
 private var searchText by mutableStateOf("")
-private const val MIN_NAVIGATION_RAIL_WIDTH_DP = 96f
-private const val EXPANDED_NAVIGATION_RAIL_WIDTH_DP = 176f
-private const val MAX_NAVIGATION_RAIL_WIDTH_DP = 360f
-
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavIndex by mutableIntStateOf(getDefaultNavIndex())
 private var selectedNavId by
@@ -110,13 +89,6 @@ private var selectedNavId by
             .filter(NavItem::visible)
             .getOrNull(selectedNavIndex)
             ?.id,
-    )
-private var navigationRailWidthDp by
-    mutableFloatStateOf(
-        Settings.shared.desktopNavigationRailWidthDp.coerceIn(
-            MIN_NAVIGATION_RAIL_WIDTH_DP,
-            MAX_NAVIGATION_RAIL_WIDTH_DP,
-        ),
     )
 
 @Composable
@@ -161,10 +133,6 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
         else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
     }
 
-fun persistDesktopLayoutState() {
-    Settings.shared.desktopNavigationRailWidthDp = navigationRailWidthDp
-}
-
 @Composable
 private fun DesktopNavigationScaffold(
     visibleItems: List<NavItem>,
@@ -174,17 +142,7 @@ private fun DesktopNavigationScaffold(
     modifier: Modifier = Modifier,
     content: @Composable (isNavigationRail: Boolean) -> Unit,
 ) {
-    val navigationSuiteType = adaptiveLayout.navigationSuiteType
-    val isNavigationRail = !navigationSuiteType.isNavigationBar
-    val railWidth = navigationRailWidthDp.dp
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val resizeInteractionSource = remember { MutableInteractionSource() }
-    val isResizeHovered by resizeInteractionSource.collectIsHoveredAsState()
-    val resizeCursor =
-        remember {
-            PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))
-        }
+    val isNavigationRail = !adaptiveLayout.navigationSuiteType.isNavigationBar
     val navigationItems =
         visibleItems.filter(NavItem::visible).mapNotNull { item ->
             val icons = navIcons(item.id)
@@ -205,91 +163,34 @@ private fun DesktopNavigationScaffold(
             )
         }
 
-    Box(modifier) {
-        AdaptiveNavigationScaffold(
-            layout = adaptiveLayout,
-            items = navigationItems,
-            selectedKey = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
-            onSelect = { id ->
-                visibleItems.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { index ->
-                    selectedNavId = id
-                    layoutState.onNavSelect(index)
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-            navigationSuiteColors =
-                NavigationSuiteDefaults.colors(
-                    wideNavigationRailColors =
-                        WideNavigationRailDefaults.colors(
-                            containerColor = colorScheme.surfaceContainer,
-                        ),
-                ),
-            navigationRailWidth = railWidth.takeIf { isNavigationRail },
-            containerColor = colorScheme.surfaceContainer,
-        ) {
-            content(isNavigationRail)
-        }
-
-        if (isNavigationRail) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(
-                            if (layoutDirection == LayoutDirection.Ltr) {
-                                Alignment.TopStart
-                            } else {
-                                Alignment.TopEnd
-                            },
-                        ).width(railWidth + 4.dp)
-                        .fillMaxHeight(),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(
-                                if (layoutDirection == LayoutDirection.Ltr) {
-                                    Alignment.CenterEnd
-                                } else {
-                                    Alignment.CenterStart
-                                },
-                            ).width(8.dp)
-                            .fillMaxHeight()
-                            .hoverable(resizeInteractionSource)
-                            .pointerHoverIcon(resizeCursor)
-                            .draggable(
-                                state =
-                                    rememberDraggableState { delta ->
-                                        val deltaDp = with(density) { delta.toDp().value }
-                                        navigationRailWidthDp =
-                                            (navigationRailWidthDp + deltaDp)
-                                                .coerceIn(
-                                                    MIN_NAVIGATION_RAIL_WIDTH_DP,
-                                                    MAX_NAVIGATION_RAIL_WIDTH_DP,
-                                                )
-                                    },
-                                orientation = Orientation.Horizontal,
-                                reverseDirection = layoutDirection == LayoutDirection.Rtl,
-                                onDragStopped = {
-                                    Settings.shared.desktopNavigationRailWidthDp = navigationRailWidthDp
-                                },
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(
-                                if (isResizeHovered) {
-                                    colorScheme.primary
-                                } else {
-                                    colorScheme.outlineVariant
-                                },
-                            ),
-                    )
-                }
+    AdaptiveNavigationScaffold(
+        layout = adaptiveLayout,
+        items = navigationItems,
+        selectedKey = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
+        onSelect = { id ->
+            visibleItems.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { index ->
+                selectedNavId = id
+                layoutState.onNavSelect(index)
             }
-        }
+        },
+        modifier = modifier.fillMaxSize(),
+        navigationSuiteColors =
+            NavigationSuiteDefaults.colors(
+                wideNavigationRailColors =
+                    WideNavigationRailDefaults.colors(
+                        containerColor = colorScheme.surfaceContainer,
+                    ),
+            ),
+        containerColor = colorScheme.background,
+        itemModifier = {
+            if (isNavigationRail) {
+                Modifier.fillMaxWidth().padding(start = 4.dp)
+            } else {
+                Modifier
+            }
+        },
+    ) {
+        content(isNavigationRail)
     }
 }
 
@@ -353,11 +254,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
-    val adaptiveLayout =
-        currentAdaptiveLayout(
-            AdaptiveFormFactor.DESKTOP,
-            navigationRailExpanded = navigationRailWidthDp >= EXPANDED_NAVIGATION_RAIL_WIDTH_DP,
-        )
+    val adaptiveLayout = currentAdaptiveLayout(AdaptiveFormFactor.DESKTOP)
 
     LaunchedEffect(Unit) {
         if (!com.metrolist.shared.state.NavigationState.canGoBack && !com.metrolist.shared.state.NavigationState.canGoForward) {

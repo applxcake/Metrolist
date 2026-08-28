@@ -71,13 +71,8 @@ class AdaptiveLayoutTest {
             calculateAdaptiveLayout(AdaptiveFormFactor.TOUCH, 840, 700, isTabletop = true).navigationSuiteType,
         )
         assertEquals(
-            NavigationSuiteType.WideNavigationRailExpanded,
-            calculateAdaptiveLayout(
-                AdaptiveFormFactor.DESKTOP,
-                1440,
-                900,
-                navigationRailExpanded = true,
-            ).navigationSuiteType,
+            NavigationSuiteType.WideNavigationRailCollapsed,
+            calculateAdaptiveLayout(AdaptiveFormFactor.DESKTOP, 1440, 900).navigationSuiteType,
         )
         assertEquals(
             NavigationSuiteType.WideNavigationRailExpanded,

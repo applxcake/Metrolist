@@ -15,7 +15,6 @@ import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
-import com.metrolist.shared.constants.DesktopNavigationRailWidthDpKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
@@ -424,11 +423,6 @@ class Settings(
     var enableSystemWindowFrame by preference(false)
     var waylandDefaultFrameApplied by preference(false)
     var macDefaultFrameApplied by preference(false)
-    var desktopSidebarExpanded by preference(false)
-    var desktopNavigationRailWidthDp by preference(
-        DesktopNavigationRailWidthDpKey.name,
-        if (desktopSidebarExpanded) 220f else 96f,
-    )
     var desktopOnboardingComplete by preference(false)
     var desktopOnboardingInitialized by preference(false)
     var desktopPendingOnboardingSentryConsent by preference("")

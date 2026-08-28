@@ -47,7 +47,7 @@ private fun TabletAdaptiveNavigationPreview() {
 )
 @Composable
 private fun DesktopAdaptiveNavigationPreview() {
-    AdaptiveNavigationPreview(AdaptiveFormFactor.DESKTOP, navigationRailExpanded = true)
+    AdaptiveNavigationPreview(AdaptiveFormFactor.DESKTOP)
 }
 
 @Preview(
@@ -75,12 +75,9 @@ private fun AutomotiveAdaptiveNavigationPreview() {
 }
 
 @Composable
-private fun AdaptiveNavigationPreview(
-    formFactor: AdaptiveFormFactor,
-    navigationRailExpanded: Boolean = false,
-) {
+private fun AdaptiveNavigationPreview(formFactor: AdaptiveFormFactor) {
     MaterialTheme {
-        val layout = currentAdaptiveLayout(formFactor, navigationRailExpanded)
+        val layout = currentAdaptiveLayout(formFactor)
         val items =
             listOf(
                 AdaptiveNavigationItem(
