@@ -138,13 +138,13 @@ actual class VideoPlayer actual constructor(
                 DefaultLoadControl
                     .Builder()
                     .setBufferDurationsMs(
-                        2_500,
-                        15_000,
-                        500,
-                        1_000,
+                        20_000,
+                        60_000,
+                        2_000,
+                        5_000,
                     ).setPrioritizeTimeOverSizeThresholds(true)
                     .setBackBuffer(
-                        2_000,
+                        5_000,
                         true,
                     ).build()
 

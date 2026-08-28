@@ -1133,7 +1133,7 @@ actual class VideoPlayer actual constructor(
         const val DROP_THRESHOLD_MS = 1500L
         const val RESYNC_DRIFT_THRESHOLD_MS = 2500L
         const val RESYNC_COOLDOWN_MS = 3000L
-        const val MAX_WAIT_MS = 15_000L
+        const val MAX_WAIT_MS = 20_000L
         const val INITIAL_SEEK_MIN_MS = 3500L
         const val INITIAL_SEEK_LEAD_MS = 300L
     }

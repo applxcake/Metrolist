@@ -17,6 +17,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -76,9 +77,23 @@ class ExoPlaybackPlayer(
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val playbackReporter = YouTubePlaybackReporter.create(scope, GlobalYouTubeRepository.instance)
     private val queue = MusicQueue()
+    private val loadControl =
+        DefaultLoadControl
+            .Builder()
+            .setBufferDurationsMs(
+                20_000,
+                60_000,
+                2_000,
+                5_000,
+            ).setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(
+                5_000,
+                true,
+            ).build()
     private val exo =
         ExoPlayer
             .Builder(this.context)
+            .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes
                     .Builder()
@@ -893,7 +908,7 @@ private fun buildMediaSource(
     val videoSource = buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
 
     return if (videoSource != null) {
-        MergingMediaSource(false, audioSource, videoSource)
+        MergingMediaSource(true, true, audioSource, videoSource)
     } else {
         audioSource
     }

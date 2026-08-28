@@ -29,8 +29,8 @@ import kotlin.coroutines.coroutineContext
 
 private const val STARTUP_PROBE_CHUNK_SIZE = 2_097_152
 private const val DEFAULT_CHUNK_SIZE = 4_194_304
-private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 6_000L
-private const val DEFAULT_REQUEST_TIMEOUT_MS = 8_000L
+private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 15_000L
+private const val DEFAULT_REQUEST_TIMEOUT_MS = 20_000L
 private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
 private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 

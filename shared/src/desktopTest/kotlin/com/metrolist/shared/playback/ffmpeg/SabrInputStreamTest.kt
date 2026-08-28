@@ -261,6 +261,38 @@ class SabrInputStreamTest {
         }
     }
 
+    @Test
+    fun continuousPlaybackDoesNotRestartActiveProducer() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = 100,
+                streamFactory = { initialPlayerTimeMs, _ ->
+                    starts += initialPlayerTimeMs
+                    flow {
+                        emit(chunk("a".repeat(10), 0, startMs = 0L))
+                        emit(chunk("b".repeat(10), 10, startMs = 10_000L))
+                        emit(chunk("c".repeat(10), 20, startMs = 20_000L))
+                        emit(chunk("d".repeat(10), 30, startMs = 30_000L))
+                        awaitCancellation()
+                    }
+                },
+            )
+        try {
+            assertContentEquals("a".repeat(10).encodeToByteArray(), input.readNBytes(10))
+            input.updatePlaybackPosition(15_000L)
+            assertContentEquals("b".repeat(10).encodeToByteArray(), input.readNBytes(10))
+            input.updatePlaybackPosition(25_000L)
+            assertContentEquals("c".repeat(10).encodeToByteArray(), input.readNBytes(10))
+            input.updatePlaybackPosition(35_000L)
+            assertContentEquals("d".repeat(10).encodeToByteArray(), input.readNBytes(10))
+
+            assertEquals(listOf(0L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
     private fun chunk(
         value: String,
         startRange: Long,

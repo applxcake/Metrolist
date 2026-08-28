@@ -164,16 +164,12 @@ class SabrInputStream(
                     startupDeadlineNanos
                 }
             while (!closed && failure == null && !completed && availableEnd == null) {
-                val targetTimeMs =
-                    synchronized(playbackPositionLock) {
-                        (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
-                    }
-                val shouldRestart =
-                    producer?.isActive != true ||
-                        targetTimeMs < producerInitialPlayerTimeMs ||
-                        (producerInitialPlayerTimeMs == 0L && targetTimeMs > 0L) ||
-                        (targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                val shouldRestart = producer?.isActive != true
                 if (shouldRestart && !isFullyCached()) {
+                    val targetTimeMs =
+                        synchronized(playbackPositionLock) {
+                            (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                        }
                     startProducer(targetTimeMs)
                 }
                 try {
@@ -363,7 +359,7 @@ class SabrInputStream(
     private companion object {
         const val SEEK_PREROLL_MS = 10_000L
         const val SEEK_RESTART_THRESHOLD_MS = 15_000L
-        const val DEFAULT_STARTUP_TIMEOUT_MS = 6_000L
+        const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
         const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 
         fun createCache(
