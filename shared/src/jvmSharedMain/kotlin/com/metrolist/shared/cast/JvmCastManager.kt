@@ -292,18 +292,42 @@ class JvmCastManager(
         return runCatching { validatedGoogleVideoUrl(resource.url) }.isSuccess
     }
 
-    private fun resolveReceiverAddress(host: String): InetAddress =
-        InetAddress
-            .getAllByName(host)
-            .firstOrNull { !it.isAnyLocalAddress && !it.isMulticastAddress }
-            ?: error("Cast receiver address unavailable")
+    private fun resolveReceiverAddress(host: String): InetAddress {
+        val cleanHost = host.substringBefore('%')
+        val addresses = InetAddress.getAllByName(cleanHost)
+        return addresses
+            .filter { !it.isAnyLocalAddress && !it.isMulticastAddress }
+            .minByOrNull { if (it is Inet4Address) 0 else 1 }
+            ?: error("Cast receiver address unavailable for host=$host")
+    }
 
-    private fun localAddressFor(receiverAddress: InetAddress): InetAddress =
-        DatagramSocket().use { socket ->
-            socket.connect(receiverAddress, 9)
-            socket.localAddress.takeUnless(InetAddress::isAnyLocalAddress)
-                ?: error("No route to Cast receiver")
-        }
+    private fun localAddressFor(receiverAddress: InetAddress): InetAddress {
+        val connectedAddress =
+            runCatching {
+                DatagramSocket().use { socket ->
+                    socket.connect(receiverAddress, 9)
+                    socket.localAddress.takeUnless { it.isAnyLocalAddress || it.isLoopbackAddress }
+                }
+            }.getOrNull()
+        if (connectedAddress != null) return connectedAddress
+
+        val candidates = localAddresses()
+        val sameFamily = candidates.filter { it.javaClass == receiverAddress.javaClass }
+        val receiverBytes = receiverAddress.address
+        val subnetMatch =
+            sameFamily.firstOrNull { candidate ->
+                val candBytes = candidate.address
+                candBytes.size == receiverBytes.size &&
+                    candBytes.size >= 2 &&
+                    candBytes[0] == receiverBytes[0] &&
+                    candBytes[1] == receiverBytes[1]
+            }
+        if (subnetMatch != null) return subnetMatch
+
+        return sameFamily.firstOrNull()
+            ?: candidates.firstOrNull { isLocalNetworkAddress(it) && !it.isLoopbackAddress }
+            ?: error("No route to Cast receiver ($receiverAddress)")
+    }
 
     private fun addDevice(device: CastDevice) {
         synchronized(devicesLock) {

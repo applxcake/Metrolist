@@ -237,9 +237,18 @@ internal class GoogleCastSession(
         if (pollingJob == null) {
             pollingJob =
                 scope.launch(Dispatchers.IO) {
+                    var consecutiveErrors = 0
                     while (isActive && !closed) {
                         delay(POLL_INTERVAL_MS)
-                        runCatching { sendMediaCommand("GET_STATUS") }.onFailure { close() }
+                        val ok = runCatching { sendMediaCommand("GET_STATUS") }.isSuccess
+                        if (ok) {
+                            consecutiveErrors = 0
+                        } else {
+                            consecutiveErrors++
+                            if (consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+                                close()
+                            }
+                        }
                     }
                 }
         }
@@ -462,6 +471,7 @@ internal class GoogleCastSession(
         const val COMMAND_TIMEOUT_MS = 8_000L
         const val LAUNCH_TIMEOUT_MS = 12_000L
         const val POLL_INTERVAL_MS = 1_000L
+        const val MAX_CONSECUTIVE_POLL_ERRORS = 5
     }
 }
 

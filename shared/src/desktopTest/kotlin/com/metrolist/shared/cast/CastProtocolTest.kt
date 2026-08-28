@@ -1,10 +1,13 @@
 package com.metrolist.shared.cast
 
+import java.net.InetAddress
 import java.net.SocketException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CastProtocolTest {
     @Test
@@ -65,5 +68,14 @@ class CastProtocolTest {
         assertEquals("01:02:03", formatDlnaTime(3_723_999L))
         assertEquals(3_723_000L, parseDlnaTime("01:02:03.500"))
         assertNull(parseDlnaTime("01:99:00"))
+    }
+
+    @Test
+    fun localNetworkAddressClassification() {
+        assertTrue(isLocalNetworkAddress(InetAddress.getByName("192.168.1.100")))
+        assertTrue(isLocalNetworkAddress(InetAddress.getByName("10.0.0.5")))
+        assertTrue(isLocalNetworkAddress(InetAddress.getByName("172.16.0.1")))
+        assertTrue(isLocalNetworkAddress(InetAddress.getByName("127.0.0.1")))
+        assertFalse(isLocalNetworkAddress(InetAddress.getByName("8.8.8.8")))
     }
 }

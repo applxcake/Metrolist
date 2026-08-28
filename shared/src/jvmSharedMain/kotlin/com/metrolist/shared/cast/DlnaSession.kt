@@ -16,6 +16,7 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -36,7 +37,7 @@ internal suspend fun fetchDlnaDescriptor(location: String): DlnaDescriptor =
     withContext(Dispatchers.IO) {
         val locationUri = validatedLocalHttpUri(location)
         val response = localHttpRequest(locationUri, "GET")
-        check(response.status in 200..299)
+        check(response.status in 200..299) { "DLNA descriptor fetch failed with HTTP ${response.status}" }
         val document = parseXml(response.body)
         val device = document.elements("device").firstOrNull() ?: error("Missing DLNA device")
         val name = device.text("friendlyName")?.trim()?.takeIf(String::isNotEmpty) ?: error("Missing DLNA name")
@@ -85,17 +86,32 @@ internal class DlnaSession(
                 media.title,
             )}</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:${xmlEscape(
                 mimeType,
-            )}:DLNA.ORG_OP=01;DLNA.ORG_CI=0" duration="$duration">${xmlEscape(mediaUrl)}</res></item></DIDL-Lite>"""
-        soap(
-            descriptor.avTransportUrl,
-            descriptor.avTransportType,
-            "SetAVTransportURI",
-            "<InstanceID>0</InstanceID><CurrentURI>${xmlEscape(
-                mediaUrl,
-            )}</CurrentURI><CurrentURIMetaData>${xmlEscape(didl)}</CurrentURIMetaData>",
-        )
-        setVolume(volume)
-        if (positionMs > 0L) seekTo(positionMs)
+            )}:*" duration="$duration">${xmlEscape(mediaUrl)}</res></item></DIDL-Lite>"""
+        val setUriResult =
+            runCatching {
+                soap(
+                    descriptor.avTransportUrl,
+                    descriptor.avTransportType,
+                    "SetAVTransportURI",
+                    "<InstanceID>0</InstanceID><CurrentURI>${xmlEscape(
+                        mediaUrl,
+                    )}</CurrentURI><CurrentURIMetaData>${xmlEscape(didl)}</CurrentURIMetaData>",
+                )
+            }
+        if (setUriResult.isFailure) {
+            soap(
+                descriptor.avTransportUrl,
+                descriptor.avTransportType,
+                "SetAVTransportURI",
+                "<InstanceID>0</InstanceID><CurrentURI>${xmlEscape(
+                    mediaUrl,
+                )}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>",
+            )
+        }
+        runCatching { setVolume(volume) }
+        if (positionMs > 0L) {
+            runCatching { seekTo(positionMs) }
+        }
         if (autoplay) play()
         _state.value =
             CastSessionState(
@@ -108,9 +124,18 @@ internal class DlnaSession(
         if (pollingJob == null) {
             pollingJob =
                 scope.launch(Dispatchers.IO) {
+                    var consecutiveErrors = 0
                     while (isActive && !closed) {
                         delay(POLL_INTERVAL_MS)
-                        runCatching { pollState() }.onFailure { close() }
+                        val ok = runCatching { pollState() }.isSuccess
+                        if (ok) {
+                            consecutiveErrors = 0
+                        } else {
+                            consecutiveErrors++
+                            if (consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+                                close()
+                            }
+                        }
                     }
                 }
         }
@@ -235,7 +260,7 @@ internal class DlnaSession(
                     ),
                 body = envelope.toByteArray(Charsets.UTF_8),
             )
-        check(response.status in 200..299)
+        check(response.status in 200..299) { "SOAP $action failed with HTTP ${response.status}" }
         return parseXml(response.body)
     }
 
@@ -294,7 +319,12 @@ private fun localHttpRequest(
     headers: Map<String, String> = emptyMap(),
     body: ByteArray = ByteArray(0),
 ): LocalHttpResponse {
-    val address = InetAddress.getAllByName(uri.host).firstOrNull(::isLocalNetworkAddress) ?: error("Invalid local address")
+    val address =
+        InetAddress
+            .getAllByName(uri.host)
+            .sortedBy { if (it is Inet4Address) 0 else 1 }
+            .firstOrNull(::isLocalNetworkAddress)
+            ?: error("Invalid local address for host=${uri.host}")
     val port = uri.port.takeIf { it >= 0 } ?: 80
     val target =
         buildString {
@@ -439,3 +469,4 @@ private const val MAX_HTTP_HEADER_BYTES = 32_768
 private const val MAX_HTTP_LINE_BYTES = 8_192
 private const val HTTP_TIMEOUT_MS = 8_000
 private const val POLL_INTERVAL_MS = 1_000L
+private const val MAX_CONSECUTIVE_POLL_ERRORS = 5

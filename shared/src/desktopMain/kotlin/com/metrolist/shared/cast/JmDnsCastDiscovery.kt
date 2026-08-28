@@ -1,5 +1,6 @@
 package com.metrolist.shared.cast
 
+import java.net.Inet4Address
 import java.net.InetAddress
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
@@ -59,7 +60,9 @@ class JmDnsCastDiscovery(
                 override fun serviceResolved(event: ServiceEvent) {
                     val address =
                         event.info.inet4Addresses.firstOrNull()
+                            ?: event.info.inetAddresses.firstOrNull { it is Inet4Address }
                             ?: event.info.inet6Addresses.firstOrNull()
+                            ?: event.info.inetAddresses.firstOrNull()
                             ?: return
                     val name = event.info.getPropertyString("fn")?.takeIf(String::isNotBlank) ?: event.name
                     onDeviceFound(

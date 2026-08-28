@@ -57,7 +57,9 @@ internal class CastProxyServer(
     private val upstreamUrl = validatedGoogleVideoUrl(media.resource.url)
     private val contentLength = requireNotNull(media.resource.contentLengthBytes).also { require(it > 0L) }
     private val token = ByteArray(24).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
-    private val server = ServerSocket(0, PROXY_BACKLOG, localAddress)
+    private val server =
+        runCatching { ServerSocket(0, PROXY_BACKLOG, localAddress) }
+            .getOrElse { ServerSocket(0, PROXY_BACKLOG) }
     private val workers =
         Executors.newFixedThreadPool(4) { runnable ->
             Thread(runnable, "cast-media-proxy").apply { isDaemon = true }
@@ -93,9 +95,15 @@ internal class CastProxyServer(
         return "http://$host:$port/media/$token"
     }
 
+    private fun isAllowedClient(clientAddress: InetAddress): Boolean {
+        if (clientAddress == receiverAddress) return true
+        if (clientAddress.hostAddress?.substringBefore('%') == receiverAddress.hostAddress?.substringBefore('%')) return true
+        return isLocalNetworkAddress(clientAddress)
+    }
+
     private fun handle(socket: Socket) {
         socket.use {
-            if (it.inetAddress != receiverAddress) {
+            if (!isAllowedClient(it.inetAddress)) {
                 writeError(it, 403, "Forbidden")
                 return
             }
