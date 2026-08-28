@@ -284,12 +284,21 @@ tasks.withType<JavaExec>().configureEach {
         }
 
         environment("LC_NUMERIC", "C")
-        environment("GDK_BACKEND", "wayland")
+        environment(
+            "GDK_BACKEND",
+            providers.environmentVariable("GDK_BACKEND").orNull ?: "wayland",
+        )
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
-        // Use OpenGL rendering to fix lag in focused/expanded player
-        environment("SKIKO_RENDER_API", "OPENGL")
-        // Enable Wayland support in Skiko
-        environment("SKIKO_WAYLAND", "1")
+        // Use OpenGL rendering by default, but allow user override (e.g. SOFTWARE)
+        environment(
+            "SKIKO_RENDER_API",
+            providers.environmentVariable("SKIKO_RENDER_API").orNull ?: "OPENGL",
+        )
+        // Enable Wayland support in Skiko by default, but allow user override (e.g. SKIKO_WAYLAND=0)
+        environment(
+            "SKIKO_WAYLAND",
+            providers.environmentVariable("SKIKO_WAYLAND").orNull ?: "1",
+        )
 
         // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
         environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
