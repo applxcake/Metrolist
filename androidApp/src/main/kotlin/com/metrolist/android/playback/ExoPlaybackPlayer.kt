@@ -2,11 +2,16 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.TextureView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -14,6 +19,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
@@ -315,6 +321,36 @@ class ExoPlaybackPlayer(
         scope.cancel()
     }
 
+    override fun setVideoSurface(surface: Any?) {
+        when (surface) {
+            is Surface -> exo.setVideoSurface(surface)
+            is SurfaceHolder -> exo.setVideoSurfaceHolder(surface)
+            is SurfaceView -> exo.setVideoSurfaceView(surface)
+            is TextureView -> exo.setVideoTextureView(surface)
+            else -> exo.clearVideoSurface()
+        }
+    }
+
+    override fun clearVideoSurface(surface: Any?) {
+        when (surface) {
+            is Surface -> exo.clearVideoSurface(surface)
+            is SurfaceHolder -> exo.clearVideoSurfaceHolder(surface)
+            is SurfaceView -> exo.clearVideoSurfaceView(surface)
+            is TextureView -> exo.clearVideoTextureView(surface)
+            else -> exo.clearVideoSurface()
+        }
+    }
+
+    override fun getVideoSize(): VideoSize = exo.videoSize
+
+    override fun addPlayerListener(listener: Player.Listener) {
+        exo.addListener(listener)
+    }
+
+    override fun removePlayerListener(listener: Player.Listener) {
+        exo.removeListener(listener)
+    }
+
     override fun retryPendingQueuePlayback(): Boolean {
         if (currentInstance != 0L || currentResource != null) return false
         val song = currentSongValue ?: return false
@@ -457,13 +493,20 @@ class ExoPlaybackPlayer(
             }
             closeActiveVideoSource()
             val previousAudioSource = activeAudioSource
+            val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
             val previousPosition = exo.currentPosition.coerceAtLeast(0L)
             activeAudioSource = null
+            activeVideoSource = null
             exo.setMediaSource(
-                buildSource(preparedResource) { source -> activeAudioSource = source },
+                buildSource(
+                    resource = preparedResource,
+                    onSabrSourceOpened = { source -> activeAudioSource = source },
+                    onSabrVideoSourceOpened = { source -> activeVideoSource = source },
+                ),
             )
             previousAudioSource?.close()
+            previousVideoSource?.close()
             exo.prepare()
             val targetPosition = positionMs.coerceAtLeast(0L)
             exo.seekTo(targetPosition)
@@ -507,11 +550,13 @@ class ExoPlaybackPlayer(
     private fun buildSource(
         resource: PlaybackResource,
         onSabrSourceOpened: (SeekableMediaSource) -> Unit = {},
+        onSabrVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
     ) = buildMediaSource(
         context = context,
         resource = resource,
         httpClient = GlobalYouTube.client,
         onSabrSourceOpened = onSabrSourceOpened,
+        onSabrVideoSourceOpened = onSabrVideoSourceOpened,
     )
 
     private fun request(song: SongItem?) {
@@ -716,7 +761,7 @@ private suspend fun awaitPlayerReady(
         prepare()
     }
 
-private fun buildMediaSource(
+private fun buildAudioMediaSource(
     context: Context,
     resource: PlaybackResource,
     httpClient: HttpClient,
@@ -744,6 +789,60 @@ private fun buildMediaSource(
                 .setMimeType(resource.mimeType)
                 .build(),
         )
+}
+
+private fun buildVideoMediaSource(
+    context: Context,
+    resource: PlaybackResource,
+    httpClient: HttpClient,
+    onResponseStatus: (Int) -> Unit = {},
+    onSabrVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+): MediaSource? {
+    if (!resource.hasVideo) return null
+
+    val factory: DataSource.Factory =
+        if (resource.hasSabrVideo) {
+            SabrVideoDataSourceFactory(resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
+        } else if (resource.hasDirectVideo) {
+            DefaultDataSource.Factory(
+                context,
+                StatusReportingHttpDataSourceFactory(
+                    DefaultHttpDataSource.Factory().setDefaultRequestProperties(resource.headers),
+                    onResponseStatus,
+                ),
+            )
+        } else {
+            return null
+        }
+
+    val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
+    return ProgressiveMediaSource
+        .Factory(factory)
+        .createMediaSource(
+            MediaItem
+                .Builder()
+                .setUri(videoUri)
+                .setMimeType(resource.videoMimeType)
+                .build(),
+        )
+}
+
+private fun buildMediaSource(
+    context: Context,
+    resource: PlaybackResource,
+    httpClient: HttpClient,
+    onResponseStatus: (Int) -> Unit = {},
+    onSabrSourceOpened: (SeekableMediaSource) -> Unit = {},
+    onSabrVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+): MediaSource {
+    val audioSource = buildAudioMediaSource(context, resource, httpClient, onResponseStatus, onSabrSourceOpened)
+    val videoSource = buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
+
+    return if (videoSource != null) {
+        MergingMediaSource(true, audioSource, videoSource)
+    } else {
+        audioSource
+    }
 }
 
 private class StatusReportingHttpDataSourceFactory(
@@ -810,6 +909,79 @@ private class SabrDataSourceFactory(
                 val source = checkNotNull(input)
                 source.seekToMediaPosition(dataSpec.position)
                 onSourceOpened(source)
+                val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
+                bytesRemaining =
+                    when {
+                        dataSpec.length != C.LENGTH_UNSET.toLong() -> available?.let { minOf(it, dataSpec.length) } ?: dataSpec.length
+                        available != null -> available
+                        else -> C.LENGTH_UNSET.toLong()
+                    }
+                opened = true
+                transferStarted(dataSpec)
+                return bytesRemaining
+            }
+
+            override fun read(
+                buffer: ByteArray,
+                offset: Int,
+                length: Int,
+            ): Int {
+                if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+                val requested =
+                    if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
+                val count = input?.read(buffer, offset, requested) ?: C.RESULT_END_OF_INPUT
+                if (count <= 0) return C.RESULT_END_OF_INPUT
+                if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= count
+                bytesTransferred(count)
+                return count
+            }
+
+            override fun close() {
+                input?.close()
+                input = null
+                if (opened) {
+                    opened = false
+                    transferEnded()
+                }
+            }
+
+            override fun getUri() = uri
+        }
+}
+
+@OptIn(ExperimentalSabrApi::class)
+private class SabrVideoDataSourceFactory(
+    private val resource: PlaybackResource,
+    private val httpClient: HttpClient,
+    private val onResponseStatus: (Int) -> Unit,
+    private val onSourceOpened: (SeekableMediaSource) -> Unit,
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource =
+        object : BaseDataSource(true) {
+            private var input: SabrInputStream? = null
+            private var uri = android.net.Uri.EMPTY
+            private var opened = false
+            private var bytesRemaining = C.LENGTH_UNSET.toLong()
+
+            override fun open(dataSpec: DataSpec): Long {
+                uri = dataSpec.uri
+                transferInitializing(dataSpec)
+                val bootstrap = resource.sabrVideoBootstrap ?: return 0L
+                input =
+                    SabrInputStream(
+                        mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
+                        streamFactory = { initial, position ->
+                            SabrVideoStream(
+                                httpClient = httpClient,
+                                bootstrap = bootstrap,
+                                playbackPositionMs = position,
+                                initialPlayerTimeMs = initial,
+                                logger = MetrolistInnerTubeLogger,
+                            ).chunks()
+                        },
+                    ).also(onSourceOpened)
+                val source = checkNotNull(input)
+                source.seekToMediaPosition(dataSpec.position)
                 val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
                 bytesRemaining =
                     when {

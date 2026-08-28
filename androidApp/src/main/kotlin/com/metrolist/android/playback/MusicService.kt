@@ -1557,7 +1557,7 @@ class MusicService :
 
     private suspend fun fetchPlaybackResource(
         song: SongItem,
-        wantVideo: Boolean = Settings.shared.videoViewerVisible,
+        wantVideo: Boolean = song.isVideoSong,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
             try {

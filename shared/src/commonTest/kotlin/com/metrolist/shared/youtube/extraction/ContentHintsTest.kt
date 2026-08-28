@@ -37,19 +37,25 @@ class ContentHintsTest {
     fun automaticVideoHeightUsesBandwidthAndNetworkScope() {
         PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "wifi", connected = true))
         PlaybackBandwidthMeter.reset(20_000_000L)
-        assertEquals(1080, automaticVideoMaxHeight())
+        assertEquals(2160, automaticVideoMaxHeight(deviceMaxHeight = 2160))
+        assertEquals(1080, automaticVideoMaxHeight(deviceMaxHeight = 1080))
+        assertEquals(1440, automaticVideoMaxHeight(deviceMaxHeight = 1440))
 
-        PlaybackBandwidthMeter.reset(8_000_000L)
-        assertEquals(1080, automaticVideoMaxHeight())
+        PlaybackBandwidthMeter.reset(9_000_000L)
+        assertEquals(1440, automaticVideoMaxHeight(deviceMaxHeight = 2160))
+        assertEquals(1080, automaticVideoMaxHeight(deviceMaxHeight = 1080))
+
+        PlaybackBandwidthMeter.reset(6_000_000L)
+        assertEquals(1080, automaticVideoMaxHeight(deviceMaxHeight = 2160))
 
         PlaybackBandwidthMeter.reset(3_000_000L)
-        assertEquals(720, automaticVideoMaxHeight())
+        assertEquals(720, automaticVideoMaxHeight(deviceMaxHeight = 2160))
 
         PlaybackBandwidthMeter.reset(1_000_000L)
-        assertEquals(480, automaticVideoMaxHeight())
+        assertEquals(480, automaticVideoMaxHeight(deviceMaxHeight = 2160))
 
         PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "cellular", connected = true))
         PlaybackBandwidthMeter.reset(50_000_000L)
-        assertEquals(720, automaticVideoMaxHeight())
+        assertEquals(720, automaticVideoMaxHeight(deviceMaxHeight = 2160))
     }
 }

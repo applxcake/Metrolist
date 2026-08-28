@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.QueuePlaybackRequest
@@ -81,6 +83,16 @@ interface AndroidPlaybackPlayer {
     fun getAudioSessionId(): Int
 
     fun getRealtimePositionMs(): Long
+
+    fun setVideoSurface(surface: Any?)
+
+    fun clearVideoSurface(surface: Any? = null)
+
+    fun getVideoSize(): VideoSize
+
+    fun addPlayerListener(listener: Player.Listener)
+
+    fun removePlayerListener(listener: Player.Listener)
 
     fun release()
 

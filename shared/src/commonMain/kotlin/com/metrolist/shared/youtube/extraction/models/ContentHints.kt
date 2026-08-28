@@ -7,7 +7,9 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
+import com.metrolist.shared.utils.getDeviceDisplayMaxVideoHeight
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
 fun SongItem.toContentHints(): ContentHints {
@@ -49,15 +51,20 @@ fun SongItem.toContentHints(): ContentHints {
     )
 }
 
-internal fun automaticVideoMaxHeight(): Int {
-    val networkState = PlaybackNetworkStateStore.current
+internal fun automaticVideoMaxHeight(
+    networkState: PlaybackNetworkState = PlaybackNetworkStateStore.current,
+    bandwidthBps: Long = PlaybackBandwidthMeter.estimatedBandwidthBps,
+    deviceMaxHeight: Int = getDeviceDisplayMaxVideoHeight(),
+): Int {
     val isCellular = networkState.scope.contains("cell", ignoreCase = true) || !networkState.connected
-    val bandwidthBps = PlaybackBandwidthMeter.estimatedBandwidthBps
     val bandwidthCap =
         when {
-            bandwidthBps >= 8_000_000L -> 1080
+            bandwidthBps >= 15_000_000L -> 2160
+            bandwidthBps >= 8_000_000L -> 1440
+            bandwidthBps >= 4_000_000L -> 1080
             bandwidthBps >= 2_000_000L -> 720
             else -> 480
         }
-    return if (isCellular) minOf(720, bandwidthCap) else bandwidthCap
+    val effectiveCap = if (isCellular) minOf(720, bandwidthCap) else bandwidthCap
+    return minOf(effectiveCap, deviceMaxHeight)
 }

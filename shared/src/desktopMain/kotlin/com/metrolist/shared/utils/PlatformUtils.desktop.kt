@@ -1,9 +1,34 @@
 package com.metrolist.shared.utils
 
+import java.awt.GraphicsEnvironment
+import java.net.URI
 import kotlin.system.exitProcess
 
 actual fun restartApp() {
     exitProcess(0)
 }
 
-actual fun getUrlHost(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
+actual fun getUrlHost(url: String): String? = runCatching { URI(url).host }.getOrNull()
+
+actual fun getDeviceDisplayMaxVideoHeight(): Int =
+    runCatching {
+        if (GraphicsEnvironment.isHeadless()) return DEFAULT_DESKTOP_MAX_VIDEO_HEIGHT
+        val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
+        val defaultDevice = ge.defaultScreenDevice
+        val mode = defaultDevice.displayMode
+        val transform = defaultDevice.defaultConfiguration.defaultTransform
+        val scale = maxOf(transform.scaleX, transform.scaleY, 1.0)
+        val physicalWidth = (mode.width * scale).toInt()
+        val physicalHeight = (mode.height * scale).toInt()
+        val maxDim = maxOf(physicalWidth, physicalHeight)
+        val minDim = minOf(physicalWidth, physicalHeight)
+        when {
+            maxDim >= 3840 || minDim >= 2160 -> 2160
+            maxDim >= 2560 || minDim >= 1440 -> 1440
+            maxDim >= 1920 || minDim >= 1080 -> 1080
+            maxDim >= 1280 || minDim >= 720 -> 720
+            else -> 480
+        }
+    }.getOrDefault(DEFAULT_DESKTOP_MAX_VIDEO_HEIGHT)
+
+private const val DEFAULT_DESKTOP_MAX_VIDEO_HEIGHT = 2160

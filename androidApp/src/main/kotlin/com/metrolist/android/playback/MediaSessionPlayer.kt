@@ -23,9 +23,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.utils.canonicalArtworkUrl
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * A Media3 Player implementation that exposes the active Android audio backend.
+ * A Media3 Player implementation that exposes the active Android audio/video backend.
  * Replicates the behavior expected by MediaLibrarySession for persistent notifications.
  */
 @UnstableApi
@@ -51,20 +49,11 @@ class MediaSessionPlayer(
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val listeners = mutableListOf<Player.Listener>()
 
-    private var videoSurface: Any? = null
-    private val videoMode = MutableStateFlow(false)
-    private var videoPlayer: VideoPlayer? = null
-    private var activeVideoUrl: String? = null
-    private var activeVideoResource: PlaybackResource? = null
-    private var currentVideoSize = VideoSize.UNKNOWN
-
     init {
         scope.launch {
             combine(musicPlayer.isPlaying, musicPlayer.currentSong) { isPlaying, currentSong ->
                 isPlaying to (currentSong != null)
             }.collectLatest { (isPlaying, hasSong) ->
-                if (isPlaying) videoPlayer?.resume() else videoPlayer?.pause()
-
                 val state =
                     when {
                         !hasSong -> Player.STATE_IDLE
@@ -96,72 +85,16 @@ class MediaSessionPlayer(
                 }
             }
         }
-
-        scope.launch {
-            combine(videoMode, musicPlayer.currentPlaybackResource) { mode, resource ->
-                mode to resource
-            }.collectLatest { (mode, resource) ->
-                manageVideoSource(resource.takeIf { mode })
-            }
-        }
-    }
-
-    private fun manageVideoSource(resource: PlaybackResource?) {
-        val url = resource?.videoUrl
-        if (url.isNullOrBlank() || !videoMode.value) {
-            videoPlayer?.close()
-            videoPlayer = null
-            activeVideoUrl = null
-            activeVideoResource = null
-            currentVideoSize = VideoSize.UNKNOWN
-            return
-        }
-        if (resource === activeVideoResource && videoPlayer != null) {
-            if (musicPlayer.isPlaying.value) videoPlayer?.resume() else videoPlayer?.pause()
-            return
-        }
-        videoPlayer?.close()
-
-        val player =
-            VideoPlayer(
-                onFrame = { },
-                onEnded = { },
-                onSeekLanded = { },
-                onVideoSizeChanged = { width, height ->
-                    currentVideoSize = VideoSize(width, height)
-                    listeners.forEach { it.onVideoSizeChanged(currentVideoSize) }
-                },
-                onRenderedFirstFrame = { listeners.forEach { it.onRenderedFirstFrame() } },
-            )
-        player.setSurface(videoSurface)
-        videoPlayer = player
-        activeVideoUrl = url
-        activeVideoResource = resource
-
-        val loaded =
-            if (resource.hasSabrVideo) {
-                musicPlayer.createSabrVideoSource(resource)?.let { source ->
-                    player.load(source) { musicPlayer.getRealtimePositionMs() }
-                } ?: false
-            } else {
-                player.load(url, resource.headers) { musicPlayer.getRealtimePositionMs() }
-            }
-        if (videoPlayer === player && loaded) {
-            player.play(startPaused = !musicPlayer.isPlaying.value)
-        } else if (!loaded) {
-            player.close()
-            if (videoPlayer === player) videoPlayer = null
-            if (activeVideoResource === resource) activeVideoResource = null
-            activeVideoUrl = null
-        }
     }
 
     override fun addListener(listener: Player.Listener) {
         listeners.add(listener)
+        musicPlayer.addPlayerListener(listener)
     }
 
     override fun removeListener(listener: Player.Listener) {
         listeners.remove(listener)
+        musicPlayer.removePlayerListener(listener)
     }
 
     override fun getApplicationLooper(): Looper = Looper.getMainLooper()
@@ -178,18 +111,10 @@ class MediaSessionPlayer(
 
     override fun stop() {
         musicPlayer.stop()
-        videoPlayer?.close()
-        videoPlayer = null
-        activeVideoUrl = null
-        activeVideoResource = null
     }
 
     override fun release() {
         musicPlayer.release()
-        videoPlayer?.close()
-        videoPlayer = null
-        activeVideoUrl = null
-        activeVideoResource = null
     }
 
     override fun seekTo(
@@ -197,7 +122,6 @@ class MediaSessionPlayer(
         positionMs: Long,
     ) {
         musicPlayer.seekTo(positionMs)
-        videoPlayer?.seekTo(positionMs)
     }
 
     override fun getPlaybackState(): Int =
@@ -344,42 +268,42 @@ class MediaSessionPlayer(
 
     override fun getAudioAttributes(): AudioAttributes = AudioAttributes.DEFAULT
 
-    override fun getVideoSize(): VideoSize = currentVideoSize
+    override fun getVideoSize(): VideoSize = musicPlayer.getVideoSize()
 
     override fun setVideoSurface(surface: Surface?) {
-        this.videoSurface = surface
-        videoPlayer?.setSurface(surface)
-        videoMode.value = surface != null
+        musicPlayer.setVideoSurface(surface)
     }
 
     override fun setVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
-        this.videoSurface = surfaceHolder
-        videoPlayer?.setSurface(surfaceHolder)
-        videoMode.value = surfaceHolder != null
+        musicPlayer.setVideoSurface(surfaceHolder)
     }
 
     override fun clearVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
-        if (videoSurface === surfaceHolder) setVideoSurface(null)
+        musicPlayer.clearVideoSurface(surfaceHolder)
     }
 
     override fun setVideoSurfaceView(surfaceView: SurfaceView?) {
-        this.videoSurface = surfaceView
-        videoPlayer?.setSurface(surfaceView)
-        videoMode.value = surfaceView != null
+        musicPlayer.setVideoSurface(surfaceView)
     }
 
     override fun clearVideoSurfaceView(surfaceView: SurfaceView?) {
-        if (videoSurface === surfaceView) setVideoSurface(null)
+        musicPlayer.clearVideoSurface(surfaceView)
     }
 
     override fun setVideoTextureView(textureView: TextureView?) {
-        this.videoSurface = textureView
-        videoPlayer?.setSurface(textureView)
-        videoMode.value = textureView != null
+        musicPlayer.setVideoSurface(textureView)
     }
 
     override fun clearVideoTextureView(textureView: TextureView?) {
-        if (videoSurface === textureView) setVideoSurface(null)
+        musicPlayer.clearVideoSurface(textureView)
+    }
+
+    override fun clearVideoSurface() {
+        musicPlayer.clearVideoSurface(null)
+    }
+
+    override fun clearVideoSurface(surface: Surface?) {
+        musicPlayer.clearVideoSurface(surface)
     }
 
     override fun getCurrentPeriodIndex(): Int = 0
@@ -417,14 +341,6 @@ class MediaSessionPlayer(
     }
 
     override fun getVolume(): Float = musicPlayer.volume.value
-
-    override fun clearVideoSurface() {
-        setVideoSurface(null)
-    }
-
-    override fun clearVideoSurface(surface: Surface?) {
-        if (videoSurface === surface) setVideoSurface(null)
-    }
 
     override fun getAvailableCommands(): Player.Commands =
         Player.Commands

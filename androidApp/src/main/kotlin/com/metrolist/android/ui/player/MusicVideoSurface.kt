@@ -41,7 +41,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -65,7 +64,9 @@ fun MusicVideoSurface(
     onPiPClick: (() -> Unit)? = null,
     onPlayerError: ((PlaybackException) -> Unit)? = null,
 ) {
-    var hasFrame by remember(player) { mutableStateOf(false) }
+    var hasFrame by remember(player) {
+        mutableStateOf(player?.videoSize?.let { it.width > 0 && it.height > 0 } ?: false)
+    }
     var videoAspectRatio by remember(player) { mutableStateOf(player?.videoSize?.aspectRatioOrNull()) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val currentOnPlayerError by rememberUpdatedState(onPlayerError)
@@ -81,17 +82,14 @@ fun MusicVideoSurface(
         } else {
             AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
+    val isVideoReady = hasFrame || (player?.videoSize?.let { it.width > 0 && it.height > 0 } == true)
     val videoAlpha by animateFloatAsState(
-        targetValue = if (hasFrame) 1f else 0f,
-        animationSpec = tween(durationMillis = 220),
+        targetValue = if (isVideoReady) 1f else 0f,
+        animationSpec = tween(durationMillis = 150),
         label = "musicVideoFade",
     )
 
     DisposableEffect(player, lifecycleOwner) {
-        fun resetFrameState() {
-            hasFrame = false
-            videoAspectRatio = null
-        }
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
@@ -100,20 +98,17 @@ fun MusicVideoSurface(
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     videoAspectRatio = videoSize.aspectRatioOrNull()
+                    if (videoSize.width > 0 && videoSize.height > 0) {
+                        hasFrame = true
+                    }
                 }
 
                 override fun onMediaItemTransition(
                     mediaItem: androidx.media3.common.MediaItem?,
                     reason: Int,
                 ) {
-                    resetFrameState()
-                }
-
-                override fun onTimelineChanged(
-                    timeline: Timeline,
-                    reason: Int,
-                ) {
-                    resetFrameState()
+                    hasFrame = false
+                    videoAspectRatio = null
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -128,7 +123,6 @@ fun MusicVideoSurface(
                     }
 
                     Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
-                        resetFrameState()
                         playerView?.player = null
                     }
 
@@ -188,7 +182,7 @@ fun MusicVideoSurface(
                     .alpha(videoAlpha),
         )
 
-        if (showControls && hasFrame) {
+        if (showControls && isVideoReady) {
             Row(
                 modifier =
                     Modifier
