@@ -477,10 +477,20 @@ class ExoPlaybackPlayer(
                         ?.let(resource::withClientPlaybackNonce)
                         ?: resource
                 }
-            val candidate = buildSource(preparedResource)
+            val candidateSources = mutableListOf<SeekableMediaSource>()
+            val candidate =
+                buildSource(
+                    resource = preparedResource,
+                    onSabrSourceOpened = { candidateSources += it },
+                    onSabrVideoSourceOpened = { candidateSources += it },
+                )
             val preparation =
-                withTimeoutOrNull(PREPARATION_TIMEOUT_MS) { awaitReady(candidate) }
-                    ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
+                try {
+                    withTimeoutOrNull(PREPARATION_TIMEOUT_MS) { awaitReady(candidate) }
+                        ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
+                } finally {
+                    candidateSources.forEach { runCatching { it.close() } }
+                }
             if (preparation is MediaPreparationResult.Failed) {
                 onPrepareFailure(preparation.error)
                 return@withContext false
@@ -515,6 +525,8 @@ class ExoPlaybackPlayer(
             previousVideoSource?.close()
             exo.prepare()
             val targetPosition = positionMs.coerceAtLeast(0L)
+            activeAudioSource?.updatePlaybackPosition(targetPosition)
+            activeVideoSource?.updatePlaybackPosition(targetPosition)
             exo.seekTo(targetPosition)
             exo.playWhenReady = resumePlayback
             currentSongValue = song
@@ -776,7 +788,22 @@ private fun buildAudioMediaSource(
 ): MediaSource {
     val factory: DataSource.Factory =
         if (resource.isSabr) {
-            SabrDataSourceFactory(resource, httpClient, onResponseStatus, onSabrSourceOpened)
+            val bootstrap = resource.sabrBootstrap ?: error("Missing SABR audio bootstrap")
+            val source =
+                SabrInputStream(
+                    mediaSize = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
+                    streamFactory = { initial, position ->
+                        SabrAudioStream(
+                            httpClient = httpClient,
+                            bootstrap = bootstrap,
+                            playbackPositionMs = position,
+                            initialPlayerTimeMs = initial,
+                            onResponse = { diagnostics -> diagnostics.httpStatus?.let(onResponseStatus) },
+                            logger = MetrolistInnerTubeLogger,
+                        ).chunks()
+                    },
+                ).also(onSabrSourceOpened)
+            DataSource.Factory { SeekableMediaDataSource(source) }
         } else {
             DefaultDataSource.Factory(
                 context,
@@ -808,7 +835,21 @@ private fun buildVideoMediaSource(
 
     val factory: DataSource.Factory =
         if (resource.hasSabrVideo) {
-            SabrVideoDataSourceFactory(resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
+            val bootstrap = resource.sabrVideoBootstrap ?: return null
+            val source =
+                SabrInputStream(
+                    mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
+                    streamFactory = { initial, position ->
+                        SabrVideoStream(
+                            httpClient = httpClient,
+                            bootstrap = bootstrap,
+                            playbackPositionMs = position,
+                            initialPlayerTimeMs = initial,
+                            logger = MetrolistInnerTubeLogger,
+                        ).chunks()
+                    },
+                ).also(onSabrVideoSourceOpened)
+            DataSource.Factory { SeekableMediaDataSource(source) }
         } else if (resource.hasDirectVideo) {
             DefaultDataSource.Factory(
                 context,
@@ -851,6 +892,57 @@ private fun buildMediaSource(
     }
 }
 
+private class SeekableMediaDataSource(
+    private val source: SeekableMediaSource,
+) : BaseDataSource(true) {
+    private var opened = false
+    private var uri = android.net.Uri.EMPTY
+    private var readPosition = 0L
+    private var bytesRemaining = C.LENGTH_UNSET.toLong()
+
+    override fun open(dataSpec: DataSpec): Long {
+        uri = dataSpec.uri
+        transferInitializing(dataSpec)
+        source.seekToMediaPosition(dataSpec.position)
+        readPosition = dataSpec.position
+        val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
+        bytesRemaining =
+            when {
+                dataSpec.length != C.LENGTH_UNSET.toLong() -> available?.let { minOf(it, dataSpec.length) } ?: dataSpec.length
+                available != null -> available
+                else -> C.LENGTH_UNSET.toLong()
+            }
+        opened = true
+        transferStarted(dataSpec)
+        return bytesRemaining
+    }
+
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+        val requested =
+            if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
+        val count = source.readAtMediaPosition(readPosition, buffer, offset, requested)
+        if (count <= 0) return C.RESULT_END_OF_INPUT
+        readPosition += count
+        if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= count
+        bytesTransferred(count)
+        return count
+    }
+
+    override fun close() {
+        if (opened) {
+            opened = false
+            transferEnded()
+        }
+    }
+
+    override fun getUri(): android.net.Uri = uri
+}
+
 private class StatusReportingHttpDataSourceFactory(
     private val delegate: DefaultHttpDataSource.Factory,
     private val onResponseStatus: (Int) -> Unit,
@@ -879,151 +971,4 @@ private sealed interface MediaPreparationResult {
     data class Failed(
         val error: Throwable,
     ) : MediaPreparationResult
-}
-
-@OptIn(ExperimentalSabrApi::class)
-private class SabrDataSourceFactory(
-    private val resource: PlaybackResource,
-    private val httpClient: HttpClient,
-    private val onResponseStatus: (Int) -> Unit,
-    private val onSourceOpened: (SeekableMediaSource) -> Unit,
-) : DataSource.Factory {
-    override fun createDataSource(): DataSource =
-        object : BaseDataSource(true) {
-            private var input: SabrInputStream? = null
-            private var uri = android.net.Uri.EMPTY
-            private var opened = false
-            private var bytesRemaining = C.LENGTH_UNSET.toLong()
-
-            override fun open(dataSpec: DataSpec): Long {
-                uri = dataSpec.uri
-                transferInitializing(dataSpec)
-                input =
-                    SabrInputStream(mediaSize = resource.sabrBootstrap?.contentLengthBytes ?: resource.contentLengthBytes, streamFactory = {
-                        initial,
-                        position,
-                        ->
-                        SabrAudioStream(
-                            httpClient = httpClient,
-                            bootstrap = resource.sabrBootstrap!!,
-                            playbackPositionMs = position,
-                            initialPlayerTimeMs = initial,
-                            onResponse = { diagnostics -> diagnostics.httpStatus?.let(onResponseStatus) },
-                            logger = MetrolistInnerTubeLogger,
-                        ).chunks()
-                    })
-                val source = checkNotNull(input)
-                source.seekToMediaPosition(dataSpec.position)
-                onSourceOpened(source)
-                val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
-                bytesRemaining =
-                    when {
-                        dataSpec.length != C.LENGTH_UNSET.toLong() -> available?.let { minOf(it, dataSpec.length) } ?: dataSpec.length
-                        available != null -> available
-                        else -> C.LENGTH_UNSET.toLong()
-                    }
-                opened = true
-                transferStarted(dataSpec)
-                return bytesRemaining
-            }
-
-            override fun read(
-                buffer: ByteArray,
-                offset: Int,
-                length: Int,
-            ): Int {
-                if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
-                val requested =
-                    if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
-                val count = input?.read(buffer, offset, requested) ?: C.RESULT_END_OF_INPUT
-                if (count <= 0) return C.RESULT_END_OF_INPUT
-                if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= count
-                bytesTransferred(count)
-                return count
-            }
-
-            override fun close() {
-                input?.close()
-                input = null
-                if (opened) {
-                    opened = false
-                    transferEnded()
-                }
-            }
-
-            override fun getUri() = uri
-        }
-}
-
-@OptIn(ExperimentalSabrApi::class)
-private class SabrVideoDataSourceFactory(
-    private val resource: PlaybackResource,
-    private val httpClient: HttpClient,
-    private val onResponseStatus: (Int) -> Unit,
-    private val onSourceOpened: (SeekableMediaSource) -> Unit,
-) : DataSource.Factory {
-    override fun createDataSource(): DataSource =
-        object : BaseDataSource(true) {
-            private var input: SabrInputStream? = null
-            private var uri = android.net.Uri.EMPTY
-            private var opened = false
-            private var bytesRemaining = C.LENGTH_UNSET.toLong()
-
-            override fun open(dataSpec: DataSpec): Long {
-                uri = dataSpec.uri
-                transferInitializing(dataSpec)
-                val bootstrap = resource.sabrVideoBootstrap ?: return 0L
-                input =
-                    SabrInputStream(
-                        mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
-                        streamFactory = { initial, position ->
-                            SabrVideoStream(
-                                httpClient = httpClient,
-                                bootstrap = bootstrap,
-                                playbackPositionMs = position,
-                                initialPlayerTimeMs = initial,
-                                logger = MetrolistInnerTubeLogger,
-                            ).chunks()
-                        },
-                    ).also(onSourceOpened)
-                val source = checkNotNull(input)
-                source.seekToMediaPosition(dataSpec.position)
-                val available = source.mediaSize?.minus(dataSpec.position)?.coerceAtLeast(0L)
-                bytesRemaining =
-                    when {
-                        dataSpec.length != C.LENGTH_UNSET.toLong() -> available?.let { minOf(it, dataSpec.length) } ?: dataSpec.length
-                        available != null -> available
-                        else -> C.LENGTH_UNSET.toLong()
-                    }
-                opened = true
-                transferStarted(dataSpec)
-                return bytesRemaining
-            }
-
-            override fun read(
-                buffer: ByteArray,
-                offset: Int,
-                length: Int,
-            ): Int {
-                if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
-                val requested =
-                    if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
-                val count = input?.read(buffer, offset, requested) ?: C.RESULT_END_OF_INPUT
-                if (count <= 0) return C.RESULT_END_OF_INPUT
-                if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= count
-                bytesTransferred(count)
-                return count
-            }
-
-            override fun close() {
-                input?.close()
-                input = null
-                if (opened) {
-                    opened = false
-                    transferEnded()
-                }
-            }
-
-            override fun getUri() = uri
-        }
 }
