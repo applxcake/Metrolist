@@ -141,10 +141,10 @@ class MediaSessionPlayer(
         val loaded =
             if (resource.hasSabrVideo) {
                 musicPlayer.createSabrVideoSource(resource)?.let { source ->
-                    player.load(source) { musicPlayer.currentPosition.value }
+                    player.load(source) { musicPlayer.getRealtimePositionMs() }
                 } ?: false
             } else {
-                player.load(url, resource.headers) { musicPlayer.currentPosition.value }
+                player.load(url, resource.headers) { musicPlayer.getRealtimePositionMs() }
             }
         if (videoPlayer === player && loaded) {
             player.play(startPaused = !musicPlayer.isPlaying.value)

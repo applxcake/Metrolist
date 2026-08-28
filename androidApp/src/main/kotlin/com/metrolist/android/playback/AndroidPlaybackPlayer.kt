@@ -80,6 +80,8 @@ interface AndroidPlaybackPlayer {
 
     fun getAudioSessionId(): Int
 
+    fun getRealtimePositionMs(): Long
+
     fun release()
 
     fun retryPendingQueuePlayback(): Boolean

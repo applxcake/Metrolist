@@ -293,6 +293,8 @@ class ExoPlaybackPlayer(
 
     override fun getAudioSessionId() = exo.audioSessionId
 
+    override fun getRealtimePositionMs(): Long = exo.currentPosition.coerceAtLeast(0L)
+
     override fun release() {
         progressJob?.cancel()
         val stoppedInstance = currentInstance

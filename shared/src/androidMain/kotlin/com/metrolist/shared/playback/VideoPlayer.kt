@@ -14,8 +14,12 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +27,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 actual typealias VideoFrame = Any
 
 /**
  * A native Android video player implementation using Media3 ExoPlayer.
  * This provides hardware acceleration and full quality support (1080p, 4K).
- * It synchronizes to the provided master clock (usually the FFmpeg audio clock).
+ * It synchronizes to the provided master clock (usually the primary audio clock).
  */
 @UnstableApi
 @Suppress("UNUSED_PARAMETER")
@@ -78,6 +83,8 @@ actual class VideoPlayer actual constructor(
                 DefaultHttpDataSource
                     .Factory()
                     .setDefaultRequestProperties(headers)
+                    .setConnectTimeoutMs(8_000)
+                    .setReadTimeoutMs(15_000)
                     .setAllowCrossProtocolRedirects(true),
             mediaItem = MediaItem.fromUri(url),
             source = null,
@@ -112,14 +119,44 @@ actual class VideoPlayer actual constructor(
 
         return try {
             val mediaSourceFactory = DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory)
+            val renderersFactory =
+                DefaultRenderersFactory(context)
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+                    .setEnableDecoderFallback(true)
+                    .setMediaCodecSelector(MediaCodecSelector.DEFAULT)
+            val trackSelector =
+                DefaultTrackSelector(context).apply {
+                    parameters =
+                        buildUponParameters()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
+                            .build()
+                }
+            val loadControl =
+                DefaultLoadControl
+                    .Builder()
+                    .setBufferDurationsMs(
+                        2_500,
+                        15_000,
+                        500,
+                        1_000,
+                    ).setPrioritizeTimeOverSizeThresholds(true)
+                    .setBackBuffer(
+                        2_000,
+                        true,
+                    ).build()
+
             exoPlayer =
                 ExoPlayer
-                    .Builder(context)
+                    .Builder(context, renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
+                    .setTrackSelector(trackSelector)
+                    .setLoadControl(loadControl)
                     .build()
                     .apply {
                         setMediaItem(mediaItem)
-                        volume = 0f // We use the shared FFmpeg engine for audio
+                        volume = 0f // Audio is handled by the primary playback engine
                         repeatMode = if (looping) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
 
                         addListener(
@@ -224,46 +261,76 @@ actual class VideoPlayer actual constructor(
         syncJob?.cancel()
         syncJob =
             scope.launch {
+                var currentAppliedSpeed = 1.0f
                 while (isActive) {
                     val player = exoPlayer ?: break
                     val masterClock = positionProvider()
                     seekableSource?.updatePlaybackPosition(masterClock)
                     val nowNanos = System.nanoTime()
+
                     if (
                         player.playbackState == Player.STATE_BUFFERING ||
+                        player.playbackState == Player.STATE_IDLE ||
                         nowNanos < syncSuppressedUntilNanos
                     ) {
-                        delay(100)
+                        delay(150)
                         continue
                     }
-                    if (!player.isPlaying && !player.playWhenReady && player.playbackState != Player.STATE_BUFFERING) {
-                        delay(100)
+                    if (!player.isPlaying && !player.playWhenReady) {
+                        if (currentAppliedSpeed != 1.0f) {
+                            currentAppliedSpeed = 1.0f
+                            player.setPlaybackSpeed(1.0f)
+                        }
+                        delay(150)
                         continue
                     }
 
                     val videoClock = player.currentPosition
                     val diff = masterClock - videoClock
+                    val absDiff = abs(diff)
 
                     // If video was paused by user, allow slight drift without seeking on resume
-                    if (isPausedByUser && Math.abs(diff) < 5000) {
-                        player.setPlaybackSpeed(1.0f)
+                    if (isPausedByUser && absDiff < 5000) {
+                        if (currentAppliedSpeed != 1.0f) {
+                            currentAppliedSpeed = 1.0f
+                            player.setPlaybackSpeed(1.0f)
+                        }
                     } else {
-                        // If drift is significant, seek. If minor, adjust playback speed.
                         when {
-                            Math.abs(diff) > 2000 -> {
+                            absDiff > 2500 -> {
+                                // Large drift (e.g. major stall or sleep wake): hard seek to audio position
                                 player.seekTo(masterClock)
-                                player.setPlaybackSpeed(1.0f)
+                                if (currentAppliedSpeed != 1.0f) {
+                                    currentAppliedSpeed = 1.0f
+                                    player.setPlaybackSpeed(1.0f)
+                                }
                                 syncSuppressedUntilNanos = nowNanos + SYNC_AFTER_SEEK_DELAY_NANOS
                             }
 
-                            Math.abs(diff) > 50 -> {
-                                // Fine sync via speed adjustment (5% increments)
-                                val speed = if (diff > 0) 1.05f else 0.95f
-                                player.setPlaybackSpeed(speed)
+                            absDiff <= 120 -> {
+                                // Within comfortable deadband: perfect sync, keep 1.0x
+                                if (currentAppliedSpeed != 1.0f) {
+                                    currentAppliedSpeed = 1.0f
+                                    player.setPlaybackSpeed(1.0f)
+                                }
+                            }
+
+                            absDiff <= 600 -> {
+                                // Mild drift: apply subtle speed adjustment (+/- 3%)
+                                val targetSpeed = if (diff > 0) 1.03f else 0.97f
+                                if (currentAppliedSpeed != targetSpeed) {
+                                    currentAppliedSpeed = targetSpeed
+                                    player.setPlaybackSpeed(targetSpeed)
+                                }
                             }
 
                             else -> {
-                                player.setPlaybackSpeed(1.0f)
+                                // Moderate drift: apply moderate speed adjustment (+/- 7%)
+                                val targetSpeed = if (diff > 0) 1.07f else 0.93f
+                                if (currentAppliedSpeed != targetSpeed) {
+                                    currentAppliedSpeed = targetSpeed
+                                    player.setPlaybackSpeed(targetSpeed)
+                                }
                             }
                         }
                     }

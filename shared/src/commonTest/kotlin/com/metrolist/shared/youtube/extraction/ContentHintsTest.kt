@@ -37,10 +37,13 @@ class ContentHintsTest {
     fun automaticVideoHeightUsesBandwidthAndNetworkScope() {
         PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "wifi", connected = true))
         PlaybackBandwidthMeter.reset(20_000_000L)
-        assertEquals(2160, automaticVideoMaxHeight())
-
-        PlaybackBandwidthMeter.reset(6_000_000L)
         assertEquals(1080, automaticVideoMaxHeight())
+
+        PlaybackBandwidthMeter.reset(8_000_000L)
+        assertEquals(1080, automaticVideoMaxHeight())
+
+        PlaybackBandwidthMeter.reset(3_000_000L)
+        assertEquals(720, automaticVideoMaxHeight())
 
         PlaybackBandwidthMeter.reset(1_000_000L)
         assertEquals(480, automaticVideoMaxHeight())

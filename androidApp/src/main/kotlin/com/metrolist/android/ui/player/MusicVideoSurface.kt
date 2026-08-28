@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,6 +70,17 @@ fun MusicVideoSurface(
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val currentOnPlayerError by rememberUpdatedState(onPlayerError)
     val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
+    val outlineProvider =
+        remember(cornerRadius, density) {
+            RoundedCornerOutlineProvider(with(density) { cornerRadius.toPx() })
+        }
+    val targetResizeMode =
+        if (fillContainer) {
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        } else {
+            AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
     val videoAlpha by animateFloatAsState(
         targetValue = if (hasFrame) 1f else 0f,
         animationSpec = tween(durationMillis = 220),
@@ -152,19 +164,18 @@ fun MusicVideoSurface(
                     .also { playerView = it }
             },
             update = { view ->
-                view.resizeMode =
-                    if (fillContainer) {
-                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    } else {
-                        AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    }
-                view.outlineProvider = RoundedCornerOutlineProvider(cornerRadius.value * view.resources.displayMetrics.density)
+                if (view.resizeMode != targetResizeMode) {
+                    view.resizeMode = targetResizeMode
+                }
+                if (view.outlineProvider !== outlineProvider) {
+                    view.outlineProvider = outlineProvider
+                    view.clipToOutline = true
+                    view.invalidateOutline()
+                }
                 val visiblePlayer = player.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
                 if (view.player !== visiblePlayer) {
                     view.player = visiblePlayer
                 }
-                view.clipToOutline = true
-                view.invalidateOutline()
             },
             onRelease = { view ->
                 view.player = null

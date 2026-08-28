@@ -55,9 +55,7 @@ internal fun automaticVideoMaxHeight(): Int {
     val bandwidthBps = PlaybackBandwidthMeter.estimatedBandwidthBps
     val bandwidthCap =
         when {
-            bandwidthBps >= 15_000_000L -> 2160
-            bandwidthBps >= 8_000_000L -> 1440
-            bandwidthBps >= 4_000_000L -> 1080
+            bandwidthBps >= 8_000_000L -> 1080
             bandwidthBps >= 2_000_000L -> 720
             else -> 480
         }
