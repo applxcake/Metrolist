@@ -4,7 +4,7 @@
 <!-- Do not add new features here -->
 <!-- Try to re-use strings here, but be careful on its usage e.g. verb vs noun -->
 <!-- "InnerTune" is replaced with "Metrolist" -->
-<!-- Translators: Do not modify this file for translations; use Metrolist's Weblate project instead. -->
+<!-- Translators: Do not modify this file for translations; use Metrolist’s Weblate project instead. -->
 
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
@@ -104,7 +104,7 @@
     <string name="remove_download">Remove download</string>
     <string name="add_to_playlist">Add to playlist</string>
     <string name="view_artist">View artist</string>
-    <string name="view_song_info">View the song\'s information</string>
+    <string name="view_song_info">View the song’s information</string>
     <string name="view_album">View album</string>
     <string name="refetch">Refetch</string>
     <string name="share">Share</string>
@@ -263,7 +263,7 @@
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">High</string>
     <string name="audio_quality_low">Low</string>
-    <!-- Translators: Name of the player's upcoming-track queue. -->
+    <!-- Translators: Name of the player’s upcoming-track queue. -->
     <string name="queue">Queue</string>
     <string name="persistent_queue">Persistent queue</string>
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
@@ -503,7 +503,7 @@
     <string name="theme_palette_fruit_salad">Fruit salad</string>
     <string name="theme_palette_monochrome">Monochrome</string>
     <string name="theme_palette_neutral">Neutral</string>
-    <!-- Translators: Name of the app's original icon in the icon picker. -->
+    <!-- Translators: Name of the app’s original icon in the icon picker. -->
     <string name="app_icon_original">Original</string>
     <string name="app_icon_arctic_haze">Arctic Haze</string>
     <string name="app_icon_lavender_leap">Lavender Leap</string>
@@ -1328,7 +1328,7 @@
     <string name="song_mix_title">%1$s Mix</string>
     <string name="song_recognition">Song recognition</string>
     <string name="recognition">Recognition</string>
-    <!-- Translators: Accessibility description for a song's saved-library state. -->
+    <!-- Translators: Accessibility description for a song’s saved-library state. -->
     <string name="song_saved_to_library_description">Saved to your library</string>
     <string name="song_updated">Song updated</string>
     <string name="sort_value">Sort: %1$s</string>
@@ -2140,7 +2140,7 @@
     <string name="auto_approve_suggestions">Auto-approve song suggestions</string>
     <string name="auto_approve_suggestions_desc">Automatically add suggested tracks to the queue</string>
     <string name="sync_host_volume">Sync host volume</string>
-    <string name="sync_host_volume_desc">Guests match the host\'s volume level when the host syncs volume</string>
+    <string name="sync_host_volume_desc">Guests match the host’s volume level when the host syncs volume</string>
     <string name="shared_room_code">Shared room code</string>
     <string name="auto_join_paired">Auto-join paired room</string>
     <string name="auto_join_paired_desc">Join the saved room code on startup when a username is set.</string>
@@ -2498,7 +2498,7 @@
     <string name="cached_songs_empty">No cached songs</string>
     <string name="cached_songs_empty_hint">Songs cached as a side effect of playback will appear here.</string>
     <string name="uploaded_songs_title">Uploaded Songs</string>
-    <string name="uploaded_songs_subtitle">Songs you\'ve uploaded to YouTube Music</string>
+    <string name="uploaded_songs_subtitle">Songs you’ve uploaded to YouTube Music</string>
     <string name="uploaded_songs_empty">No uploaded songs</string>
     <string name="uploaded_songs_empty_hint">Songs you upload to YouTube Music will appear here.</string>
     <string name="upload_action">Upload</string>
