@@ -11,6 +11,9 @@ gradle/gradle-daemon-jvm.properties
 *.iws
 *.bak
 
+# Zed
+.zed/
+
 # Android
 local.properties
 .externalNativeBuild
