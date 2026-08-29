@@ -2246,6 +2246,7 @@
     <string name="refresh_home">Refresh Home</string>
     <string name="search_ellipsis">Search...</string>
     <string name="close_fullscreen_player">Close fullscreen player</string>
+    <string name="exit_expanded_mode">Exit expanded mode</string>
     <string name="close_queue">Close queue</string>
     <string name="no_recommendations">No recommendations</string>
     <string name="close_search">Close search</string>
