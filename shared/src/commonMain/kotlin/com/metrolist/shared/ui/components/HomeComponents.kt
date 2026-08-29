@@ -68,6 +68,7 @@ fun SectionTitle(
     thumbnailUrl: String? = null,
     isArtistEndpoint: Boolean = false,
     seeAllLabel: String? = null,
+    showSeeAllLabel: Boolean = true,
     shuffleLabel: String? = null,
     playAllLabel: String? = null,
     onClick: (() -> Unit)? = null,
@@ -127,7 +128,7 @@ fun SectionTitle(
 
         if (onClick != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (seeAllLabel != null) {
+                if (showSeeAllLabel && seeAllLabel != null) {
                     Text(
                         text = seeAllLabel,
                         style = MaterialTheme.typography.labelLarge,

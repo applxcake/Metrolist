@@ -62,7 +62,6 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
-import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import org.jetbrains.compose.resources.stringResource
@@ -72,7 +71,6 @@ fun AlbumScreen(
     albumId: String,
     colorScheme: ColorScheme,
 ) {
-    val navigator = LocalNavigator.current
     LaunchedEffect(albumId) {
         AlbumLikeState.syncAlbumLikedState(albumId)
     }
@@ -110,7 +108,6 @@ fun AlbumScreen(
                 menuSong = it
                 songMenu.open()
             },
-            onBackClick = { navigator.goBack() },
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,

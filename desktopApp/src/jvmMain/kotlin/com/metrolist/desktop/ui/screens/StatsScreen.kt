@@ -21,53 +21,21 @@ import com.metrolist.desktop.utils.ArtistStat
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.albums
-import com.metrolist.shared.generated.resources.artists
-import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.listening_times
-import com.metrolist.shared.generated.resources.n_album
-import com.metrolist.shared.generated.resources.n_artist
-import com.metrolist.shared.generated.resources.n_month
-import com.metrolist.shared.generated.resources.n_week
-import com.metrolist.shared.generated.resources.n_year
-import com.metrolist.shared.generated.resources.statistics
-import com.metrolist.shared.generated.resources.statistics_activity
-import com.metrolist.shared.generated.resources.statistics_detailed
-import com.metrolist.shared.generated.resources.statistics_duration_hours_minutes
-import com.metrolist.shared.generated.resources.statistics_duration_minutes
-import com.metrolist.shared.generated.resources.statistics_hour_eleven_pm
-import com.metrolist.shared.generated.resources.statistics_hour_midnight
-import com.metrolist.shared.generated.resources.statistics_hour_noon
-import com.metrolist.shared.generated.resources.statistics_lifetime
-import com.metrolist.shared.generated.resources.statistics_listening_habits
-import com.metrolist.shared.generated.resources.statistics_no_data
-import com.metrolist.shared.generated.resources.statistics_overview
-import com.metrolist.shared.generated.resources.statistics_period_summary
-import com.metrolist.shared.generated.resources.statistics_refresh
-import com.metrolist.shared.generated.resources.statistics_time
-import com.metrolist.shared.generated.resources.statistics_tracks
-import com.metrolist.shared.generated.resources.statistics_weekday_friday_short
-import com.metrolist.shared.generated.resources.statistics_weekday_monday_short
-import com.metrolist.shared.generated.resources.statistics_weekday_wednesday_short
-import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
-import com.metrolist.shared.ui.screens.StatisticsScreenText
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import java.time.ZonedDateTime
 
 @Composable
@@ -83,7 +51,6 @@ fun StatsScreen() {
     var hourlyStats by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
     val artistThumbnails = remember { mutableStateMapOf<String, String?>() }
-    val statisticsText = desktopStatisticsText()
 
     LaunchedEffect(period, refreshKey) {
         isLoading = true
@@ -128,7 +95,6 @@ fun StatsScreen() {
     }
 
     StatisticsScreen(
-        text = statisticsText,
         state =
             StatisticsUiState(
                 period = period,
@@ -232,64 +198,6 @@ fun StatsScreen() {
                     }
                 }
             }
-        },
-    )
-}
-
-@Composable
-private fun desktopStatisticsText(): StatisticsScreenText {
-    val durationHoursMinutesTemplate = stringResource(Res.string.statistics_duration_hours_minutes)
-    val durationMinutesTemplate = stringResource(Res.string.statistics_duration_minutes)
-    val periodSummaryTemplate = stringResource(Res.string.statistics_period_summary)
-
-    return StatisticsScreenText(
-        title = stringResource(Res.string.statistics),
-        back = stringResource(Res.string.back),
-        refresh = stringResource(Res.string.statistics_refresh),
-        overview = stringResource(Res.string.statistics_overview),
-        detailed = stringResource(Res.string.statistics_detailed),
-        activity = stringResource(Res.string.statistics_activity),
-        listeningHabits = stringResource(Res.string.statistics_listening_habits),
-        tracks = stringResource(Res.string.tracks),
-        time = stringResource(Res.string.statistics_time),
-        artists = stringResource(Res.string.artists),
-        albums = stringResource(Res.string.albums),
-        noData = stringResource(Res.string.statistics_no_data),
-        periodLabels =
-            mapOf(
-                StatisticsPeriod.WEEK to pluralStringResource(Res.plurals.n_week, 1, 1),
-                StatisticsPeriod.MONTH to pluralStringResource(Res.plurals.n_month, 1, 1),
-                StatisticsPeriod.THREE_MONTHS to pluralStringResource(Res.plurals.n_month, 3, 3),
-                StatisticsPeriod.SIX_MONTHS to pluralStringResource(Res.plurals.n_month, 6, 6),
-                StatisticsPeriod.YEAR to pluralStringResource(Res.plurals.n_year, 1, 1),
-                StatisticsPeriod.ALL to stringResource(Res.string.statistics_lifetime),
-            ),
-        mondayShort = stringResource(Res.string.statistics_weekday_monday_short),
-        wednesdayShort = stringResource(Res.string.statistics_weekday_wednesday_short),
-        fridayShort = stringResource(Res.string.statistics_weekday_friday_short),
-        midnight = stringResource(Res.string.statistics_hour_midnight),
-        noon = stringResource(Res.string.statistics_hour_noon),
-        elevenPm = stringResource(Res.string.statistics_hour_eleven_pm),
-        formatDuration = { milliseconds ->
-            val hours = milliseconds / 3_600_000
-            val minutes = (milliseconds % 3_600_000) / 60_000
-            if (hours > 0) {
-                String.format(durationHoursMinutesTemplate, hours, minutes)
-            } else {
-                String.format(durationMinutesTemplate, minutes)
-            }
-        },
-        formatTrackCount = { count ->
-            runBlocking { getPluralString(Res.plurals.statistics_tracks, count, count) }
-        },
-        formatAlbumCount = { count ->
-            runBlocking { getPluralString(Res.plurals.n_album, count, count) }
-        },
-        formatArtistCount = { count ->
-            runBlocking { getPluralString(Res.plurals.n_artist, count, count) }
-        },
-        formatPeriodSummary = { period, tracks, duration ->
-            String.format(periodSummaryTemplate, period, tracks, duration)
         },
     )
 }

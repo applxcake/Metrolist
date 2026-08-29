@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +50,8 @@ fun PlaylistHeader(
     songCountLabel: String,
     fallbackIcon: ImageVector? = null,
     isMedium: Boolean = false,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
 ) {
     when {
         isWide -> {
@@ -60,6 +63,8 @@ fun PlaylistHeader(
                 shuffleLabel = shuffleLabel,
                 songCountLabel = songCountLabel,
                 fallbackIcon = fallbackIcon,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
             )
         }
 
@@ -72,6 +77,8 @@ fun PlaylistHeader(
                 shuffleLabel = shuffleLabel,
                 songCountLabel = songCountLabel,
                 fallbackIcon = fallbackIcon,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
             )
         }
 
@@ -82,6 +89,9 @@ fun PlaylistHeader(
                 onShuffle = onShuffle,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
+                fallbackIcon = fallbackIcon,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
             )
         }
     }
@@ -96,6 +106,8 @@ fun PlaylistHeaderMedium(
     shuffleLabel: String,
     songCountLabel: String,
     fallbackIcon: ImageVector?,
+    isFavorite: Boolean,
+    onFavorite: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -167,6 +179,8 @@ fun PlaylistHeaderMedium(
                 shuffleLabel = shuffleLabel,
                 buttonHeight = 40.dp,
                 wrapContent = true,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
             )
         }
     }
@@ -179,10 +193,38 @@ private fun PlaylistHeaderCompact(
     onShuffle: () -> Unit,
     playLabel: String,
     shuffleLabel: String,
+    fallbackIcon: ImageVector?,
+    isFavorite: Boolean,
+    onFavorite: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
     ) {
+        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        fallbackIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(96.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        } else if (!playlist?.thumbnail.isNullOrBlank()) {
+            AsyncImage(
+                url = playlist.thumbnail,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+
         Text(
             text = playlist?.title ?: "",
             style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
@@ -198,6 +240,8 @@ private fun PlaylistHeaderCompact(
             onShuffle = onShuffle,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
         )
     }
 }
@@ -211,6 +255,8 @@ private fun PlaylistHeaderWide(
     shuffleLabel: String,
     songCountLabel: String,
     fallbackIcon: ImageVector?,
+    isFavorite: Boolean,
+    onFavorite: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -218,7 +264,7 @@ private fun PlaylistHeaderWide(
     ) {
         if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
-                modifier = Modifier.size(300.dp),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -234,7 +280,7 @@ private fun PlaylistHeaderWide(
         } else {
             AsyncImage(
                 url = playlist?.thumbnail,
-                modifier = Modifier.size(300.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -245,8 +291,7 @@ private fun PlaylistHeaderWide(
             text = playlist?.title ?: "",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -277,6 +322,8 @@ private fun PlaylistHeaderWide(
             onShuffle = onShuffle,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
         )
     }
 }
@@ -289,6 +336,8 @@ private fun PlaylistActions(
     shuffleLabel: String,
     buttonHeight: Dp = 48.dp,
     wrapContent: Boolean = false,
+    isFavorite: Boolean,
+    onFavorite: (() -> Unit)?,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -346,6 +395,18 @@ private fun PlaylistActions(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+
+        if (onFavorite != null) {
+            FilledTonalIconButton(
+                onClick = onFavorite,
+                modifier = Modifier.size(buttonHeight),
+            ) {
+                Icon(
+                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                    contentDescription = null,
+                )
+            }
         }
     }
 }

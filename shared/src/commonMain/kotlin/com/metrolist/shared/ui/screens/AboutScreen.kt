@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
@@ -70,7 +72,8 @@ fun AboutScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = colorScheme.surface,
+        containerColor = if (onNavigateBack == null) Color.Transparent else colorScheme.surface,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             if (onNavigateBack != null) {
                 LargeTopAppBar(
@@ -109,7 +112,7 @@ fun AboutScreen(
             modifier = Modifier.padding(paddingValues),
             colorScheme = colorScheme,
             contentPadding = contentPadding,
-            showTitle = onNavigateBack == null,
+            showTitle = false,
             debugLabel = if (BuildConfig.DEBUG) stringResource(Res.string.build_type_debug) else null,
             onLogoClick = {
                 if (!devtoolsUnlocked && ++logoClickCount >= 3) {

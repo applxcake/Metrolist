@@ -156,6 +156,8 @@ fun SongListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     leadingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
+    showThumbnail: Boolean = false,
+    showAlbum: Boolean = true,
 ) {
     Row(
         modifier =
@@ -197,7 +199,7 @@ fun SongListItem(
             Spacer(Modifier.width(8.dp))
         }
 
-        if (song.thumbnail != null && (leadingContent != null || (index == null && !isCurrent))) {
+        if (song.thumbnail != null && (showThumbnail || leadingContent != null || (index == null && !isCurrent))) {
             Box(
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
@@ -233,7 +235,7 @@ fun SongListItem(
                     clickable = clickableMetadata,
                 )
 
-                if (song.album != null) {
+                if (showAlbum && song.album != null) {
                     Text(text = " • ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MetadataLink(
                         text = song.album.name,

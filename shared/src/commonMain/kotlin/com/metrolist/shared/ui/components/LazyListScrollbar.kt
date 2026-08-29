@@ -1,0 +1,90 @@
+package com.metrolist.shared.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun LazyListScrollbar(
+    state: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val minThumbLength = with(LocalDensity.current) { 32.dp.toPx() }
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val thumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+
+    Canvas(
+        modifier =
+            modifier
+                .width(16.dp)
+                .fillMaxHeight()
+                .pointerInput(state) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        scrollbarMetrics(state, size.height.toFloat(), minThumbLength)?.let { metrics ->
+                            val scrollTrackLength = metrics.trackLength - metrics.thumbLength
+                            if (scrollTrackLength > 0f) {
+                                state.dispatchRawDelta(dragAmount.y * metrics.maxScroll / scrollTrackLength)
+                            }
+                        }
+                    }
+                },
+    ) {
+        scrollbarMetrics(state, size.height, minThumbLength)?.let { metrics ->
+            val barWidth = 4.dp.toPx()
+            val barX = (size.width - barWidth) / 2f
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(barX, 0f),
+                size = Size(barWidth, size.height),
+                cornerRadius = CornerRadius(barWidth / 2f),
+            )
+            drawRoundRect(
+                color = thumbColor,
+                topLeft = Offset(barX, metrics.thumbOffset),
+                size = Size(barWidth, metrics.thumbLength),
+                cornerRadius = CornerRadius(barWidth / 2f),
+            )
+        }
+    }
+}
+
+private data class ScrollbarMetrics(
+    val thumbOffset: Float,
+    val thumbLength: Float,
+    val trackLength: Float,
+    val maxScroll: Float,
+)
+
+private fun scrollbarMetrics(
+    state: LazyListState,
+    trackLength: Float,
+    minThumbLength: Float,
+): ScrollbarMetrics? {
+    val indicator = state.scrollIndicatorState ?: return null
+    if (indicator.contentSize <= indicator.viewportSize || trackLength <= 0f) return null
+
+    val maxScroll = (indicator.contentSize - indicator.viewportSize).toFloat()
+    val thumbLength =
+        (trackLength * indicator.viewportSize / indicator.contentSize)
+            .coerceIn(minThumbLength.coerceAtMost(trackLength), trackLength)
+    val scrollTrackLength = trackLength - thumbLength
+
+    return ScrollbarMetrics(
+        thumbOffset = indicator.scrollOffset.coerceIn(0, maxScroll.toInt()) / maxScroll * scrollTrackLength,
+        thumbLength = thumbLength,
+        trackLength = trackLength,
+        maxScroll = maxScroll,
+    )
+}

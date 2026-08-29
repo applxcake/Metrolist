@@ -1,0 +1,42 @@
+package com.metrolist.shared.model
+
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+data class HistoryEntryUi(
+    val id: String,
+    val songId: String,
+    val title: String,
+    val artists: String,
+    val album: String?,
+    val thumbnailUrl: String?,
+    val playedAt: Long,
+    val remoteFeedbackToken: String?,
+)
+
+enum class HistoryDateBucket {
+    TODAY,
+    YESTERDAY,
+    THIS_WEEK,
+    LAST_WEEK,
+    MONTH,
+}
+
+fun historyDateBucket(
+    playedAt: Long,
+    nowMs: Long,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): HistoryDateBucket {
+    val date = Instant.fromEpochMilliseconds(playedAt).toLocalDateTime(timeZone).date
+    val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(timeZone).date
+    return when {
+        date == today -> HistoryDateBucket.TODAY
+        date == today.minus(DatePeriod(days = 1)) -> HistoryDateBucket.YESTERDAY
+        date > today.minus(DatePeriod(days = 7)) -> HistoryDateBucket.THIS_WEEK
+        date > today.minus(DatePeriod(days = 14)) -> HistoryDateBucket.LAST_WEEK
+        else -> HistoryDateBucket.MONTH
+    }
+}

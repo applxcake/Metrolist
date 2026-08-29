@@ -66,7 +66,6 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
-import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -74,13 +73,15 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
-    val navigator = LocalNavigator.current
     if (PlaylistAlbumState.isPlaylistLoading) {
         LoadingScreen()
         return
     }
 
-    val playlistInfo = PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem
+    val playlistInfo =
+        (PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem)?.let {
+            if (it.thumbnail.isNullOrBlank()) it.copy(thumbnail = PlaylistAlbumState.pendingPlaylistThumbnail) else it
+        }
     val songs = PlaylistAlbumState.playlistData.playlistSongs()
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
     var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
@@ -112,6 +113,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
+            isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
+            onFavorite = PlaylistAlbumState::toggleSelectedPlaylistBookmark,
             onTrackClick = { song, index ->
                 if (selectionMode) {
                     val key = occurrenceKey(song)
@@ -124,7 +127,6 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 menuSong = it
                 playlistMenu.open()
             },
-            onBackClick = { navigator.goBack() },
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
@@ -150,7 +152,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         selectedKeys = emptySet()
                         reorderMode = it
                     },
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
             },
             selectionControls = {

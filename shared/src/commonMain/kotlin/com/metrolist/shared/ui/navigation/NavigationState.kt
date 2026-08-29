@@ -56,7 +56,6 @@ internal val navigationSavedStateConfiguration =
                     subclass(Screen.SwitchChannel::class, Screen.SwitchChannel.serializer())
                     subclass(Screen.Album::class, Screen.Album.serializer())
                     subclass(Screen.Artist::class, Screen.Artist.serializer())
-                    subclass(Screen.AboutArtist::class, Screen.AboutArtist.serializer())
                     subclass(Screen.Playlist::class, Screen.Playlist.serializer())
                     subclass(Screen.Podcast::class, Screen.Podcast.serializer())
                     subclass(Screen.HomeSection::class, Screen.HomeSection.serializer())

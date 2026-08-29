@@ -32,7 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.AlbumHeader
-import com.metrolist.shared.ui.components.ExpandableText
+import com.metrolist.shared.ui.components.GroupedListItem
+import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -96,7 +97,7 @@ fun AlbumContent(
                 ) {
                     // Left Panel: Header
                     Column(
-                        modifier = Modifier.width(300.dp),
+                        modifier = Modifier.width(360.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
                         if (onBackClick != null) {
@@ -123,26 +124,139 @@ fun AlbumContent(
                             isFavorite = isFavorite,
                             playLabel = text.play,
                             shuffleLabel = text.shuffle,
+                            description = description,
+                            showMoreLabel = text.showMore,
+                            showLessLabel = text.showLess,
                         )
+                    }
 
-                        if (!description.isNullOrBlank()) {
-                            Spacer(Modifier.height(16.dp))
-                            ExpandableText(
-                                text = description,
-                                showMoreText = text.showMore,
-                                showLessText = text.showLess,
+                    // Right Panel: List
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 32.dp),
+                        ) {
+                            itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                                trackContainer(song) {
+                                    GroupedListItem(index = index, count = songs.size) {
+                                        SongListItem(
+                                            song = song,
+                                            index = index,
+                                            isCurrent = song.id == currentSongId,
+                                            isPlaying = isPlaying,
+                                            onClick = { onTrackClick(song, index) },
+                                            onShowMenu = { onTrackMenuClick(song) },
+                                            onArtistClick = onArtistClick,
+                                            showThumbnail = false,
+                                            showAlbum = false,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (otherVersions.isNotEmpty()) {
+                                item(key = "other_versions_title") {
+                                    Text(
+                                        text = text.otherVersions,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(16.dp),
+                                    )
+                                }
+
+                                item(key = "other_versions_list") {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        items(otherVersions, key = { it.id }) { other ->
+                                            OtherVersionItem(
+                                                album = other,
+                                                onClick = { onAlbumClick(other.id) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LazyListScrollbar(
+                            state = listState,
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    }
+                }
+            }
+        } else {
+            // Mobile Layout: Single Column
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val itemModifier =
+                        Modifier
+                            .widthIn(max = 1400.dp)
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal =
+                                    when {
+                                        isMedium -> 16.dp
+                                        else -> 0.dp
+                                    },
+                            )
+
+                    if (onBackClick != null) {
+                        item(key = "back_button") {
+                            Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
+                                FilledTonalIconButton(onClick = onBackClick) {
+                                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                }
+                            }
+                        }
+                    }
+
+                    if (header != null) {
+                        item(key = "custom_header") {
+                            Box(itemModifier) {
+                                header()
+                            }
+                        }
+                    }
+
+                    item(key = "header") {
+                        Box(itemModifier) {
+                            AlbumHeader(
+                                album = album,
+                                songs = songs,
+                                isWide = false,
+                                onArtistClick = onArtistClick,
+                                onPlayAll = onPlayAll,
+                                onShuffle = onShuffle,
+                                onFavorite = onFavorite,
+                                isFavorite = isFavorite,
+                                playLabel = text.play,
+                                shuffleLabel = text.shuffle,
+                                description = description,
+                                showMoreLabel = text.showMore,
+                                showLessLabel = text.showLess,
+                                isMedium = isMedium,
                             )
                         }
                     }
 
-                    // Right Panel: List
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 32.dp),
-                    ) {
-                        itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
-                            trackContainer(song) {
+                    itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                        trackContainer(song) {
+                            GroupedListItem(
+                                index = index,
+                                count = songs.size,
+                                modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
+                            ) {
                                 SongListItem(
                                     song = song,
                                     index = index,
@@ -151,12 +265,16 @@ fun AlbumContent(
                                     onClick = { onTrackClick(song, index) },
                                     onShowMenu = { onTrackMenuClick(song) },
                                     onArtistClick = onArtistClick,
+                                    showThumbnail = false,
+                                    showAlbum = false,
                                 )
                             }
                         }
+                    }
 
-                        if (otherVersions.isNotEmpty()) {
-                            item(key = "other_versions_title") {
+                    if (otherVersions.isNotEmpty()) {
+                        item(key = "other_versions_title") {
+                            Box(itemModifier) {
                                 Text(
                                     text = text.otherVersions,
                                     style = MaterialTheme.typography.titleLarge,
@@ -164,8 +282,10 @@ fun AlbumContent(
                                     modifier = Modifier.padding(16.dp),
                                 )
                             }
+                        }
 
-                            item(key = "other_versions_list") {
+                        item(key = "other_versions_list") {
+                            Box(itemModifier) {
                                 LazyRow(
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -181,126 +301,15 @@ fun AlbumContent(
                             }
                         }
                     }
-                }
-            }
-        } else {
-            // Mobile Layout: Single Column
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = contentPadding,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val itemModifier =
-                    Modifier
-                        .widthIn(max = 1400.dp)
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal =
-                                when {
-                                    isMedium -> 16.dp
-                                    else -> 0.dp
-                                },
-                        )
 
-                if (onBackClick != null) {
-                    item(key = "back_button") {
-                        Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
-                            FilledTonalIconButton(onClick = onBackClick) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                            }
-                        }
+                    item {
+                        Spacer(Modifier.height(32.dp))
                     }
                 }
-
-                if (header != null) {
-                    item(key = "custom_header") {
-                        Box(itemModifier) {
-                            header()
-                        }
-                    }
-                }
-
-                item(key = "header") {
-                    Box(itemModifier) {
-                        AlbumHeader(
-                            album = album,
-                            songs = songs,
-                            isWide = false,
-                            onArtistClick = onArtistClick,
-                            onPlayAll = onPlayAll,
-                            onShuffle = onShuffle,
-                            onFavorite = onFavorite,
-                            isFavorite = isFavorite,
-                            playLabel = text.play,
-                            shuffleLabel = text.shuffle,
-                            isMedium = isMedium,
-                        )
-                    }
-                }
-
-                if (!description.isNullOrBlank()) {
-                    item(key = "description") {
-                        Box(itemModifier) {
-                            ExpandableText(
-                                text = description,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                showMoreText = text.showMore,
-                                showLessText = text.showLess,
-                            )
-                        }
-                    }
-                }
-
-                itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
-                    Box(itemModifier) {
-                        trackContainer(song) {
-                            SongListItem(
-                                song = song,
-                                index = index,
-                                isCurrent = song.id == currentSongId,
-                                isPlaying = isPlaying,
-                                onClick = { onTrackClick(song, index) },
-                                onShowMenu = { onTrackMenuClick(song) },
-                                onArtistClick = onArtistClick,
-                            )
-                        }
-                    }
-                }
-
-                if (otherVersions.isNotEmpty()) {
-                    item(key = "other_versions_title") {
-                        Box(itemModifier) {
-                            Text(
-                                text = text.otherVersions,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                    }
-
-                    item(key = "other_versions_list") {
-                        Box(itemModifier) {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                items(otherVersions, key = { it.id }) { other ->
-                                    OtherVersionItem(
-                                        album = other,
-                                        onClick = { onAlbumClick(other.id) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Spacer(Modifier.height(32.dp))
-                }
+                LazyListScrollbar(
+                    state = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
             }
         }
     }

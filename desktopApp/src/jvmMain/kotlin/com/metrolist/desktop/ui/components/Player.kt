@@ -1070,32 +1070,15 @@ fun StandardBottomPlayer(
         val width = maxWidth
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Progress bar at top with time displays on either side
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
             ) {
-                // Current position time
                 val displayPosition =
-                    if (isDragging ||
-                        pendingSeekTargetMs != null
-                    ) {
+                    if (isDragging || pendingSeekTargetMs != null) {
                         (sliderValue * playerDuration).toLong()
                     } else {
                         smoothPosition
                     }
-                Text(
-                    formatTime(displayPosition),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(42.dp),
-                )
-
-                // Slider in the middle
                 PlayerSlider(
                     value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
                     onValueChange = {
@@ -1115,19 +1098,25 @@ fun StandardBottomPlayer(
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     isFocused = false,
                     bufferedValue = bufferedProgress,
                 )
-
-                // Duration time - right aligned
-                Text(
-                    formatTime(playerDuration),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(42.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        formatTime(displayPosition),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        formatTime(playerDuration),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             // Build artists list
@@ -1191,6 +1180,10 @@ fun StandardBottomPlayer(
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                if (PlayerState.currentTrack?.isExplicit == true) {
+                                    ExplicitBadge()
+                                    Spacer(Modifier.width(4.dp))
+                                }
                                 artists.forEachIndexed { idx, artist ->
                                     Text(
                                         text = artist.name,
@@ -1370,6 +1363,10 @@ fun StandardBottomPlayer(
                                         ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    if (PlayerState.currentTrack?.isExplicit == true) {
+                                        ExplicitBadge()
+                                        Spacer(Modifier.width(4.dp))
+                                    }
                                     artists.forEachIndexed { idx, artist ->
                                         Text(
                                             text = artist.name,

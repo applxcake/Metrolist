@@ -56,6 +56,7 @@ fun ItemStatusBadges(
         is AlbumItem -> {
             if (item.isNew || item.isExplicit) {
                 Row(
+                    modifier = Modifier.padding(end = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -104,6 +105,7 @@ fun SongStatusBadges(
     if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew) return
 
     Row(
+        modifier = Modifier.padding(end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

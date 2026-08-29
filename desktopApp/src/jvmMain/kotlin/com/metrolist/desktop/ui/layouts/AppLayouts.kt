@@ -321,16 +321,16 @@ private fun WindowScope.AdaptiveDesktopLayout(
                     route = route,
                 )
 
-                if (!playerInTopBar && PlayerState.currentTrack != null && !PlayerState.isExpanded) {
-                    StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
-                }
-
                 AddToPlaylistDialog()
 
                 if (UiState.showSettings) {
                     SettingsOverlay(colorScheme)
                 }
             }
+        }
+
+        if (!playerInTopBar && PlayerState.currentTrack != null && !PlayerState.isExpanded) {
+            StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
         }
     }
 }

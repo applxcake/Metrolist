@@ -1,0 +1,543 @@
+package com.metrolist.shared.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.collection_sort_newest
+import com.metrolist.shared.generated.resources.collection_sort_oldest
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_selected_count
+import com.metrolist.shared.generated.resources.deselect_all
+import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.history
+import com.metrolist.shared.generated.resources.history_also_delete_from_youtube
+import com.metrolist.shared.generated.resources.history_days_ago
+import com.metrolist.shared.generated.resources.history_delete_item_title
+import com.metrolist.shared.generated.resources.history_delete_items_title
+import com.metrolist.shared.generated.resources.history_deleting_message
+import com.metrolist.shared.generated.resources.history_deleting_title
+import com.metrolist.shared.generated.resources.history_empty
+import com.metrolist.shared.generated.resources.history_hours_ago
+import com.metrolist.shared.generated.resources.history_just_now
+import com.metrolist.shared.generated.resources.history_minutes_ago
+import com.metrolist.shared.generated.resources.history_no_search_results
+import com.metrolist.shared.generated.resources.history_refresh
+import com.metrolist.shared.generated.resources.history_remote_delete_unavailable
+import com.metrolist.shared.generated.resources.history_remove_item_message
+import com.metrolist.shared.generated.resources.history_sort_listening_time
+import com.metrolist.shared.generated.resources.last_week
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.required
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.search_history
+import com.metrolist.shared.generated.resources.select
+import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.this_week
+import com.metrolist.shared.generated.resources.title
+import com.metrolist.shared.generated.resources.today
+import com.metrolist.shared.generated.resources.unselect
+import com.metrolist.shared.generated.resources.yesterday
+import com.metrolist.shared.model.HistoryDateBucket
+import com.metrolist.shared.model.HistoryEntryUi
+import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.historyDateBucket
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryEntryRow
+import com.metrolist.shared.ui.components.HistoryFilterBar
+import com.metrolist.shared.ui.components.HistoryFilterBarText
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.MdSpacing
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryContent(
+    entries: List<HistoryEntryUi>,
+    displayedEntries: List<HistoryEntryUi>,
+    query: String,
+    sortMode: HistorySortMode,
+    selectedIds: Set<String>,
+    isLoading: Boolean,
+    isDeleting: Boolean,
+    error: String?,
+    canDeleteRemote: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSortChange: (HistorySortMode) -> Unit,
+    onRefresh: () -> Unit,
+    onPlay: (HistoryEntryUi) -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onSelectAll: (Set<String>) -> Unit,
+    onUpdate: (HistoryEntryUi, String, String, String?) -> Unit,
+    onDelete: (HistoryEntryUi, Boolean) -> Unit,
+    onDeleteSelected: (Set<String>, Boolean) -> Unit,
+    formatMonth: (Long) -> String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
+    var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
+    var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
+    var showBulkDelete by remember { mutableStateOf(false) }
+    var isSelectMode by remember { mutableStateOf(false) }
+    var nowMs by remember { mutableStateOf(currentTimeMillis()) }
+    val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMs = currentTimeMillis()
+        }
+    }
+
+    val bucketLabels =
+        mapOf(
+            HistoryDateBucket.TODAY to stringResource(Res.string.today),
+            HistoryDateBucket.YESTERDAY to stringResource(Res.string.yesterday),
+            HistoryDateBucket.THIS_WEEK to stringResource(Res.string.this_week),
+            HistoryDateBucket.LAST_WEEK to stringResource(Res.string.last_week),
+        )
+    val grouped =
+        if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
+            groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth)
+        } else {
+            linkedMapOf("" to displayedEntries)
+        }
+
+    Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(Res.string.history),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        PullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f),
+        ) {
+            when {
+                error != null && entries.isEmpty() -> {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                        Button(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
+                    }
+                }
+
+                isLoading && entries.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(Res.string.loading),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                entries.isEmpty() -> {
+                    EmptyHistory(onRefresh)
+                }
+
+                else -> {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        val isWide = maxWidth >= 600.dp
+                        LazyColumn(
+                            modifier = if (isWide) Modifier.widthIn(max = 840.dp) else Modifier.fillMaxWidth(),
+                            contentPadding =
+                                PaddingValues(
+                                    start = if (isWide) 0.dp else MdSpacing.sm,
+                                    top = MdSpacing.xs,
+                                    end = if (isWide) 0.dp else MdSpacing.sm,
+                                    bottom = contentPadding.calculateBottomPadding() + MdSpacing.sm,
+                                ),
+                        ) {
+                            item(key = "history_controls") {
+                                val deleteLabel = stringResource(Res.string.delete_selected_count, selectedIds.size)
+                                HistoryFilterBar(
+                                    text =
+                                        HistoryFilterBarText(
+                                            searchLabel = stringResource(Res.string.search_history),
+                                            sortLabels =
+                                                HistorySortMode.entries.associateWith {
+                                                    stringResource(
+                                                        when (it) {
+                                                            HistorySortMode.NEWEST -> Res.string.collection_sort_newest
+                                                            HistorySortMode.OLDEST -> Res.string.collection_sort_oldest
+                                                            HistorySortMode.TITLE -> Res.string.title
+                                                            HistorySortMode.ARTIST -> Res.string.artist
+                                                            HistorySortMode.PLAY_TIME -> Res.string.history_sort_listening_time
+                                                        },
+                                                    )
+                                                },
+                                            sortOptions = stringResource(Res.string.sort_options),
+                                            select = stringResource(Res.string.select),
+                                            unselect = stringResource(Res.string.unselect),
+                                            selectAll = stringResource(Res.string.select_all),
+                                            deselectAll = stringResource(Res.string.deselect_all),
+                                            delete = { deleteLabel },
+                                        ),
+                                    query = query,
+                                    onQueryChange = onQueryChange,
+                                    sort = sortMode,
+                                    onSortChange = onSortChange,
+                                    isSelectMode = isSelectMode,
+                                    onSelectModeChange = {
+                                        isSelectMode = it
+                                        if (!it && selectedIds.isNotEmpty()) onSelectAll(emptySet())
+                                    },
+                                    selectedCount = selectedIds.size,
+                                    selectAllEnabled = displayedIds.isNotEmpty(),
+                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                                    onSelectAll = {
+                                        onSelectAll(
+                                            if (displayedIds.all(selectedIds::contains)) emptySet() else displayedIds,
+                                        )
+                                    },
+                                    onDeleteSelected = { showBulkDelete = true },
+                                )
+                                if (displayedEntries.isEmpty()) {
+                                    Text(
+                                        stringResource(Res.string.history_no_search_results),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(MdSpacing.xs),
+                                    )
+                                }
+                            }
+                            grouped.forEach { (header, sectionEntries) ->
+                                if (header.isNotEmpty()) {
+                                    item(key = "header_$header") {
+                                        Text(
+                                            header,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(top = MdSpacing.sm, bottom = MdSpacing.xxs),
+                                        )
+                                    }
+                                }
+                                items(sectionEntries, key = { "${it.id}_${it.playedAt}" }) { entry ->
+                                    HistoryEntryRow(
+                                        title = entry.title,
+                                        artists = entry.artists,
+                                        album = entry.album,
+                                        thumbnailUrl = entry.thumbnailUrl,
+                                        relativeTimeText = historyRelativeTime(entry.playedAt, nowMs),
+                                        isSelected = entry.id in selectedIds,
+                                        isSelectMode = isSelectMode,
+                                        onPlay = { onPlay(entry) },
+                                        onToggleSelection = { onToggleSelection(entry.id) },
+                                        onEdit = { editingEntry = entry },
+                                        onDelete = { deletingEntry = entry },
+                                        editText = stringResource(Res.string.edit),
+                                        deleteText = stringResource(Res.string.delete),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            editingEntry?.let { entry ->
+                EditHistoryDialog(
+                    entry = entry,
+                    onDismiss = { editingEntry = null },
+                    onSave = { title, artists, album ->
+                        onUpdate(entry, title, artists, album)
+                        editingEntry = null
+                    },
+                )
+            }
+            deletingEntry?.let { entry ->
+                DeleteHistoryDialog(
+                    entry = entry,
+                    canDeleteRemote = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
+                    onDismiss = { deletingEntry = null },
+                    onDelete = {
+                        deletingEntry = null
+                        onDelete(entry, it)
+                    },
+                )
+            }
+            if (showBulkDelete) {
+                BulkDeleteHistoryDialog(
+                    count = selectedIds.size,
+                    canDeleteRemote = canDeleteRemote && entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
+                    onDismiss = { showBulkDelete = false },
+                    onDelete = {
+                        showBulkDelete = false
+                        onDeleteSelected(selectedIds, it)
+                    },
+                )
+            }
+            if (isDeleting) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text(stringResource(Res.string.history_deleting_title)) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ContainedLoadingIndicator(Modifier.size(MdSpacing.lg))
+                            Spacer(Modifier.width(MdSpacing.sm))
+                            Text(stringResource(Res.string.history_deleting_message))
+                        }
+                    },
+                    confirmButton = {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistory(onRefresh: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            MetrolistIcons.Outlined.History,
+            null,
+            modifier = Modifier.size(MdSpacing.xl),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+        )
+        Spacer(Modifier.height(MdSpacing.sm))
+        Text(
+            stringResource(Res.string.history_empty),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(MdSpacing.xs))
+        FilledTonalIconButton(onClick = onRefresh) {
+            Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
+        }
+    }
+}
+
+@Composable
+private fun EditHistoryDialog(
+    entry: HistoryEntryUi,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?) -> Unit,
+) {
+    var title by remember { mutableStateOf(entry.title) }
+    var artists by remember { mutableStateOf(entry.artists) }
+    var album by remember { mutableStateOf(entry.album.orEmpty()) }
+    var showValidationErrors by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.edit)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(Res.string.title)) },
+                    isError = showValidationErrors && title.isBlank(),
+                    supportingText = if (showValidationErrors && title.isBlank()) ({ Text(stringResource(Res.string.required)) }) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = artists,
+                    onValueChange = { artists = it },
+                    label = { Text(stringResource(Res.string.artists)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text(stringResource(Res.string.album)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (title.isBlank()) {
+                    showValidationErrors = true
+                } else {
+                    onSave(title.trim(), artists.trim(), album.trim().takeIf(String::isNotBlank))
+                }
+            }) { Text(stringResource(Res.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun DeleteHistoryDialog(
+    entry: HistoryEntryUi,
+    canDeleteRemote: Boolean,
+    onDismiss: () -> Unit,
+    onDelete: (Boolean) -> Unit,
+) {
+    var alsoRemote by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.history_delete_item_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                Text(stringResource(Res.string.history_remove_item_message, entry.title))
+                RemoteDeleteOption(canDeleteRemote, alsoRemote) { alsoRemote = it }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDelete(alsoRemote) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(Res.string.delete)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun BulkDeleteHistoryDialog(
+    count: Int,
+    canDeleteRemote: Boolean,
+    onDismiss: () -> Unit,
+    onDelete: (Boolean) -> Unit,
+) {
+    var alsoRemote by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(Res.plurals.history_delete_items_title, count, count)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                Text(stringResource(Res.string.action_cannot_be_undone))
+                RemoteDeleteOption(canDeleteRemote, alsoRemote) { alsoRemote = it }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDelete(alsoRemote) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(Res.string.delete)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun RemoteDeleteOption(
+    canDeleteRemote: Boolean,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    if (canDeleteRemote) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked, onCheckedChange)
+            Spacer(Modifier.width(MdSpacing.xxs))
+            Text(stringResource(Res.string.history_also_delete_from_youtube))
+        }
+    } else {
+        Text(
+            stringResource(Res.string.history_remote_delete_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun groupHistory(
+    entries: List<HistoryEntryUi>,
+    nowMs: Long,
+    bucketLabels: Map<HistoryDateBucket, String>,
+    formatMonth: (Long) -> String,
+): Map<String, List<HistoryEntryUi>> {
+    val groups = LinkedHashMap<String, MutableList<HistoryEntryUi>>()
+    entries.forEach { entry ->
+        val bucket = historyDateBucket(entry.playedAt, nowMs)
+        val title = if (bucket == HistoryDateBucket.MONTH) formatMonth(entry.playedAt) else bucketLabels.getValue(bucket)
+        groups.getOrPut(title) { mutableListOf() }.add(entry)
+    }
+    return groups
+}
+
+@Composable
+private fun historyRelativeTime(
+    playedAt: Long,
+    nowMs: Long,
+): String {
+    val diff = (nowMs - playedAt).coerceAtLeast(0)
+    return when {
+        diff < 60_000 -> {
+            stringResource(Res.string.history_just_now)
+        }
+
+        diff < 3_600_000 -> {
+            val minutes = (diff / 60_000).toInt()
+            pluralStringResource(Res.plurals.history_minutes_ago, minutes, minutes)
+        }
+
+        diff < 86_400_000 -> {
+            val hours = (diff / 3_600_000).toInt()
+            pluralStringResource(Res.plurals.history_hours_ago, hours, hours)
+        }
+
+        else -> {
+            val days = (diff / 86_400_000).toInt()
+            pluralStringResource(Res.plurals.history_days_ago, days, days)
+        }
+    }
+}
+
+private fun currentTimeMillis(): Long =
+    kotlin.time.Clock.System
+        .now()
+        .toEpochMilliseconds()

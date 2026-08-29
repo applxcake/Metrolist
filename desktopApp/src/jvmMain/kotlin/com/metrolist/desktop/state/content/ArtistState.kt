@@ -37,7 +37,6 @@ object ArtistState {
     private const val MAX_PHOTOS_PER_ARTIST = 20
 
     private var artistLoadJob: Job? = null
-    private var artistSectionLoadJob: Job? = null
     private var artistPhotosLoadJob: Job? = null
 
     // Custom banner storage — backed by Settings so it survives restarts
@@ -85,6 +84,8 @@ object ArtistState {
 
     // Artist photos and source preference
     var artistPhotos by mutableStateOf<List<ArtistPhoto>>(emptyList())
+    var artistGenres by mutableStateOf<List<String>>(emptyList())
+    var artistLastFmListeners by mutableStateOf<String?>(null)
     var isArtistPhotosLoading by mutableStateOf(false)
 
     // Persisted artist source preferences
@@ -127,48 +128,8 @@ object ArtistState {
         }
     }
 
-    // Artist section "See all" view
-    var artistSectionTitle by mutableStateOf<String?>(null)
-    var artistSectionItems by mutableStateOf<List<YTItem>>(emptyList())
-    private var unfilteredArtistSectionItems: List<YTItem> = emptyList()
-    var isArtistSectionLoading by mutableStateOf(false)
-
-    fun fetchArtistSection(
-        sectionTitle: String,
-        browseId: String,
-        params: String?,
-    ) {
-        artistSectionTitle = sectionTitle
-        artistSectionItems = emptyList()
-        isArtistSectionLoading = true
-        val requestKey = Triple(sectionTitle, browseId, params)
-        artistSectionLoadJob?.cancel()
-        artistSectionLoadJob =
-            AppState.scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getBrowseItems(browseId, params) }
-                    if (requestKey == Triple(artistSectionTitle, browseId, params)) {
-                        unfilteredArtistSectionItems = result
-                        artistSectionItems = BlockedContent.filterItems(unfilteredArtistSectionItems)
-                    }
-                } finally {
-                    if (requestKey == Triple(artistSectionTitle, browseId, params)) isArtistSectionLoading = false
-                }
-            }
-    }
-
-    fun clearArtistSection() {
-        artistSectionLoadJob?.cancel()
-        artistSectionLoadJob = null
-        artistSectionTitle = null
-        unfilteredArtistSectionItems = emptyList()
-        artistSectionItems = emptyList()
-        isArtistSectionLoading = false
-    }
-
     private fun applyBlockedContentFilter() {
         artistData = BlockedContent.filterItemSections(unfilteredArtistData)
-        artistSectionItems = BlockedContent.filterItems(unfilteredArtistSectionItems)
     }
 
     fun fetchArtistData(
@@ -184,6 +145,8 @@ object ArtistState {
         isArtistLoading = true
         artistIsSubscribed = false
         artistPhotos = emptyList()
+        artistGenres = emptyList()
+        artistLastFmListeners = null
         // Restore persisted Last.fm photo for this artist (don't reset to null)
         selectedLastFmPhotoUrl = artistLastFmPhotos[id]
         // Immediately warm banner cache so the correct image shows before network finishes
@@ -206,9 +169,7 @@ object ArtistState {
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                     artistIsSubscribed = header?.isSubscribed ?: false
 
-                    if (Settings.shared.showArtistPhotos) {
-                        header?.title?.let { name -> fetchArtistPhotos(name, header.id) }
-                    }
+                    header?.title?.let { name -> fetchArtistPhotos(name, header.id) }
                 } catch (_: Exception) {
                 } finally {
                     if (selectedArtistId == id) isArtistLoading = false
@@ -226,17 +187,17 @@ object ArtistState {
         name: String,
         artistId: String? = null,
     ) {
-        if (!Settings.shared.showArtistPhotos) return
+        val loadPhotos = Settings.shared.showArtistPhotos
         val cacheKey = artistId ?: name
-        val cached = artistPhotosMemoryCache[cacheKey]
-        if (cached != null && cached.isNotEmpty()) {
+        val cached = artistPhotosMemoryCache[cacheKey].takeIf { loadPhotos }
+        if (!cached.isNullOrEmpty()) {
             artistPhotos = cached
             isArtistPhotosLoading = false
             if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
                 selectedLastFmPhotoUrl = cached.firstOrNull { it.source == "Last.fm" }?.url
             }
         } else {
-            isArtistPhotosLoading = true
+            isArtistPhotosLoading = loadPhotos
         }
 
         artistPhotosLoadJob?.cancel()
@@ -244,9 +205,12 @@ object ArtistState {
             AppState.scope.launch(Dispatchers.IO) {
                 try {
                     val photos = mutableListOf<ArtistPhoto>()
+                    val info = LastFM.getArtistInfo(GlobalInnerTube.client, name)
+                    val scraped = if (info == null) LastFM.scrapeArtistPage(GlobalInnerTube.client, name) else null
+                    val audience = LastFM.parseArtistAudience(info, scraped)
 
                     // Fetch from Last.fm — deduplicate by URL to prevent the same image appearing twice
-                    val lastfmPhotos = LastFM.getArtistPhotos(GlobalInnerTube.client, name)
+                    val lastfmPhotos = if (loadPhotos) LastFM.getArtistPhotos(GlobalInnerTube.client, name) else emptyList()
                     lastfmPhotos.filter { it.isNotBlank() }.distinct().take(MAX_PHOTOS_PER_ARTIST).forEach {
                         photos.add(ArtistPhoto(it, "Last.fm"))
                     }
@@ -257,6 +221,8 @@ object ArtistState {
                             artistPhotosMemoryCache[cacheKey] = photos
                         }
                         artistPhotos = photos
+                        artistGenres = audience.genres
+                        artistLastFmListeners = audience.listeners
                         // Auto-select the first Last.fm photo when the banner source is LASTFM.
                         if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
                             selectedLastFmPhotoUrl = photos.firstOrNull { it.source == "Last.fm" }?.url

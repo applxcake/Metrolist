@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -23,7 +24,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.koin.core.context.GlobalContext
+import kotlin.time.Clock
 
 object PlaylistAlbumState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
@@ -35,6 +39,8 @@ object PlaylistAlbumState {
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredPlaylistData: Map<String, List<YTItem>> = emptyMap()
     var playlistTrackCount by mutableStateOf(0)
+        private set
+    var isPlaylistBookmarked by mutableStateOf(false)
         private set
     var isPlaylistLoading by mutableStateOf(false)
     var pendingPlaylistThumbnail by mutableStateOf<String?>(null)
@@ -73,6 +79,7 @@ object PlaylistAlbumState {
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
         pendingPlaylistThumbnail = thumbnailHint
+        isPlaylistBookmarked = false
         isPlaylistLoading = true
         playlistLoadJob?.cancel()
         playlistLoadJob =
@@ -83,25 +90,30 @@ object PlaylistAlbumState {
                             GlobalYouTubeRepository.instance.getPlaylist(id)
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
-                    if (playlist != null) {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                database.dao().findPlaylistEntity(id)?.let { entity ->
-                                    database.dao().update(
-                                        entity.copy(
-                                            name = playlist.title,
-                                            description = playlist.description,
-                                            thumbnailUrl = playlist.thumbnail ?: entity.thumbnailUrl,
-                                            isEditable = playlist.isEditable,
-                                        ),
-                                    )
+                    val isBookmarked =
+                        if (playlist == null) {
+                            false
+                        } else {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val entity = database.dao().findPlaylistEntity(id)
+                                    entity?.let {
+                                        database.dao().update(
+                                            it.copy(
+                                                name = playlist.title,
+                                                description = playlist.description,
+                                                thumbnailUrl = playlist.thumbnail ?: it.thumbnailUrl,
+                                                isEditable = playlist.isEditable,
+                                            ),
+                                        )
+                                    }
+                                    entity?.bookmarkedAt != null
                                 }
-                            }
-                        } catch (_: Exception) {
+                            }.getOrDefault(false)
                         }
-                    }
                     if (selectedPlaylistId == id) {
                         playlistTrackCount = unfilteredResult.playlistSongs().size
+                        isPlaylistBookmarked = isBookmarked
                         unfilteredPlaylistData = unfilteredResult
                         playlistData = unfilteredPlaylistData.withoutBlockedContent()
                     }
@@ -110,6 +122,51 @@ object PlaylistAlbumState {
                     if (selectedPlaylistId == id) isPlaylistLoading = false
                 }
             }
+    }
+
+    fun toggleSelectedPlaylistBookmark() {
+        val id = selectedPlaylistId ?: return
+        val playlist = playlistData["header"]?.firstOrNull() as? PlaylistItem ?: return
+        val bookmarked = !isPlaylistBookmarked
+        isPlaylistBookmarked = bookmarked
+        AppState.scope.launch {
+            val succeeded =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val dao = database.dao()
+                        val existing = dao.findPlaylistEntity(id)
+                        val bookmarkedAt =
+                            if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
+                        dao.upsert(
+                            existing?.copy(
+                                name = playlist.title,
+                                browseId = existing.browseId ?: id.removePrefix("VL"),
+                                thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
+                                remoteSongCount = playlistTrackCount,
+                                playEndpointParams = playlist.playEndpointParams,
+                                radioEndpointParams = playlist.radioEndpointParams,
+                                isEditable = playlist.isEditable,
+                                description = playlist.description,
+                                bookmarkedAt = bookmarkedAt,
+                            ) ?: PlaylistEntity(
+                                name = playlist.title,
+                                browseId = id.removePrefix("VL"),
+                                isEditable = playlist.isEditable,
+                                bookmarkedAt = bookmarkedAt,
+                                remoteSongCount = playlistTrackCount,
+                                playEndpointParams = playlist.playEndpointParams,
+                                thumbnailUrl = playlist.thumbnail,
+                                radioEndpointParams = playlist.radioEndpointParams,
+                                isAutoSync = true,
+                                description = playlist.description,
+                            ),
+                        )
+                    }.isSuccess
+                }
+            if (!succeeded && selectedPlaylistId == id) {
+                isPlaylistBookmarked = !bookmarked
+            }
+        }
     }
 
     fun fetchAlbumData(

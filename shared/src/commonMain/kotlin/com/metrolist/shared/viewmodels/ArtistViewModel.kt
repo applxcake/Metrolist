@@ -37,8 +37,11 @@ class ArtistViewModel(
         loadArtist()
     }
 
-    fun loadArtist() {
-        if (artistId == null) return
+    fun loadArtist(onComplete: () -> Unit = {}) {
+        if (artistId == null) {
+            onComplete()
+            return
+        }
 
         scope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -56,10 +59,12 @@ class ArtistViewModel(
                 }
                 val artistName = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()?.title
                 if (artistName != null) {
-                    fetchLastFmPhoto(artistName)
+                    fetchLastFmMetadata(artistName)
                 }
             } catch (t: Throwable) {
-                _uiState.update { it.copy(errorMessage = t.message ?: "Unknown error", isLoading = false) }
+                _uiState.update { it.copy(errorMessage = t.message, isLoading = false) }
+            } finally {
+                onComplete()
             }
         }
     }
@@ -77,13 +82,7 @@ class ArtistViewModel(
         }
     }
 
-    fun refresh(onComplete: () -> Unit) {
-        try {
-            loadArtist()
-        } finally {
-            onComplete()
-        }
-    }
+    fun refresh(onComplete: () -> Unit) = loadArtist(onComplete)
 
     private fun applyBlockedContentFilter() {
         _uiState.update { state ->
@@ -95,24 +94,46 @@ class ArtistViewModel(
         }
     }
 
-    private fun fetchLastFmPhoto(artistName: String) {
+    private fun fetchLastFmMetadata(artistName: String) {
         scope.launch(Dispatchers.Default) {
             try {
                 val info = LastFM.getArtistInfo(GlobalInnerTube.client, artistName)
-                val images = info?.get("image")?.jsonArray
                 val rawUrls =
-                    images
-                        ?.mapNotNull { element ->
-                            element.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
-                        } ?: emptyList()
+                    info
+                        ?.get("image")
+                        ?.jsonArray
+                        ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
+                        .orEmpty()
                 val largeImage =
                     rawUrls
-                        .filter { url ->
-                            url.isNotBlank() && !url.contains(LASTFM_PLACEHOLDER_HASH)
-                        }.lastOrNull()
-                        ?.let { toFullResolution(it) }
-                if (!largeImage.isNullOrBlank()) {
-                    _uiState.update { it.copy(lastFmPhotoUrl = largeImage) }
+                        .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
+                        .lastOrNull()
+                        ?.let(::toFullResolution)
+                val bio =
+                    info
+                        ?.get("bio")
+                        ?.jsonObject
+                        ?.get("summary")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.replace(Regex("<[^>]+>"), "")
+                        ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
+                        ?.trim()
+                        ?.ifBlank { null }
+                val scraped =
+                    if (largeImage == null || bio == null) {
+                        runCatching { LastFM.scrapeArtistPage(GlobalInnerTube.client, artistName) }.getOrNull()
+                    } else {
+                        null
+                    }
+                val audience = LastFM.parseArtistAudience(info, scraped)
+                _uiState.update {
+                    it.copy(
+                        lastFmPhotoUrl = largeImage ?: scraped?.galleryPhotos?.firstOrNull() ?: it.lastFmPhotoUrl,
+                        lastFmBio = bio ?: scraped?.bio ?: it.lastFmBio,
+                        lastFmTags = audience.genres,
+                        lastFmListeners = audience.listeners ?: it.lastFmListeners,
+                    )
                 }
             } catch (_: Exception) {
             }
@@ -127,5 +148,8 @@ class ArtistViewModel(
         val isLoading: Boolean = false,
         val errorMessage: String? = null,
         val lastFmPhotoUrl: String? = null,
+        val lastFmBio: String? = null,
+        val lastFmTags: List<String> = emptyList(),
+        val lastFmListeners: String? = null,
     )
 }

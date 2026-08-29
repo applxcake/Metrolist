@@ -6,7 +6,6 @@
 package com.metrolist.android.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,8 +76,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -88,8 +86,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,14 +117,13 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 
 private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 
@@ -140,7 +135,6 @@ fun MiniPlayer(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
-    bottomOffset: Dp = 0.dp,
     cardFocusRequester: FocusRequester? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -166,19 +160,27 @@ fun MiniPlayer(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
-    val offsetXAnimatable = remember { Animatable(0f) }
-    val offsetYAnimatable = remember { Animatable(0f) }
+    val dragOffset = remember { mutableStateOf(Offset.Zero) }
+    var offsetResetJob by remember { mutableStateOf<Job?>(null) }
+    val animationSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow) }
 
-    val animationSpec =
-        remember {
-            spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
-        }
+    fun resetDragOffset() {
+        offsetResetJob?.cancel()
+        val startOffset = dragOffset.value
+        offsetResetJob =
+            coroutineScope.launch {
+                Animatable(0f).animateTo(1f, animationSpec) {
+                    dragOffset.value = startOffset * (1f - value)
+                }
+                dragOffset.value = Offset.Zero
+            }
+    }
 
     // 73% → 1.0x (current behaviour), 100% → 0.73x (easier), 0% → 1.73x (harder).
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
     val swipeThreshold = 100f * sensitivityFactor
-    val verticalThresholdPx = with(density) { (48.dp * sensitivityFactor).toPx() }
-    val dismissDistancePx = with(density) { bottomOffset.toPx() }.coerceAtLeast(1f)
+    val verticalThresholdPx = with(density) { (64.dp * sensitivityFactor).toPx() }
+    val dismissDistancePx = verticalThresholdPx * 2f
 
     val arcAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.5f,
@@ -194,16 +196,21 @@ fun MiniPlayer(
                 .padding(horizontal = 12.dp)
                 .miniPlayerGestures(
                     layoutDirection = layoutDirection,
-                    coroutineScope = coroutineScope,
                     hapticManager = hapticManager,
-                    offsetXAnimatable = offsetXAnimatable,
-                    offsetYAnimatable = offsetYAnimatable,
-                    animationSpec = animationSpec,
+                    dragOffset = dragOffset,
+                    onDragStart = {
+                        offsetResetJob?.cancel()
+                        dragOffset.value = Offset.Zero
+                    },
+                    onResetDragOffset = ::resetDragOffset,
                     swipeThreshold = swipeThreshold,
                     verticalThresholdPx = verticalThresholdPx,
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
-                    bottomSheetState = bottomSheetState,
+                    onExpand = {
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onExpand()
+                    },
                     onDismiss = onDismiss,
                     onSkipNext = { playerConnection.skipToNext() },
                     onSkipPrevious = { playerConnection.skipToPrevious() },
@@ -217,8 +224,7 @@ fun MiniPlayer(
             progress = progress,
             bufferedProgress = bufferedProgress,
             arcAlpha = arcAlpha,
-            offsetXAnimatable = offsetXAnimatable,
-            offsetYAnimatable = offsetYAnimatable,
+            dragOffset = dragOffset,
             dismissDistancePx = dismissDistancePx,
             reduceVisualEffects = reduceVisualEffects,
             onExpand = {
@@ -253,146 +259,113 @@ fun MiniPlayer(
     }
 }
 
+internal enum class MiniPlayerVerticalDragAction {
+    EXPAND,
+    DISMISS,
+    RESET,
+}
+
+internal fun resolveMiniPlayerVerticalDrag(
+    distanceY: Float,
+    threshold: Float,
+    canDismiss: Boolean,
+): MiniPlayerVerticalDragAction =
+    when {
+        distanceY <= -threshold -> MiniPlayerVerticalDragAction.EXPAND
+        distanceY >= threshold && canDismiss -> MiniPlayerVerticalDragAction.DISMISS
+        else -> MiniPlayerVerticalDragAction.RESET
+    }
+
 private fun Modifier.miniPlayerGestures(
     layoutDirection: LayoutDirection,
-    coroutineScope: CoroutineScope,
     hapticManager: HapticFeedbackManager,
-    offsetXAnimatable: Animatable<Float, *>,
-    offsetYAnimatable: Animatable<Float, *>,
-    animationSpec: AnimationSpec<Float>,
+    dragOffset: MutableState<Offset>,
+    onDragStart: () -> Unit,
+    onResetDragOffset: () -> Unit,
     swipeThreshold: Float,
     verticalThresholdPx: Float,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
-    bottomSheetState: BottomSheetState?,
+    onExpand: () -> Unit,
     onDismiss: (() -> Unit)?,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-) = pointerInput(Unit) {
+) = pointerInput(layoutDirection, swipeThreshold, verticalThresholdPx, canSkipNext, canSkipPrevious, onDismiss != null) {
     var accumulatedX = 0f
     var accumulatedY = 0f
     var directionLocked = 0
-    var dismissTriggered = false
-    val touchSlopPx = 8f
-    val velocityTracker = VelocityTracker()
 
     detectDragGestures(
         onDragStart = {
             accumulatedX = 0f
             accumulatedY = 0f
             directionLocked = 0
-            dismissTriggered = false
-            velocityTracker.resetTracking()
+            onDragStart()
         },
         onDrag = { change, dragAmount ->
-            velocityTracker.addPointerInputChange(change)
-
             accumulatedX += dragAmount.x
             accumulatedY += dragAmount.y
 
             if (directionLocked == 0) {
-                if (abs(accumulatedY) > touchSlopPx || abs(accumulatedX) > touchSlopPx) {
-                    directionLocked = if (abs(accumulatedY) > abs(accumulatedX)) 1 else 2
-                }
+                directionLocked = if (abs(accumulatedY) > abs(accumulatedX)) 1 else 2
             }
 
-            if (directionLocked == 1) {
-                if (accumulatedY > 0f) {
-                    coroutineScope.launch {
-                        offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
-                    }
-                    if (!dismissTriggered && accumulatedY > verticalThresholdPx && onDismiss != null) {
-                        dismissTriggered = true
-                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
-                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                        onDismiss()
-                    }
+            dragOffset.value =
+                if (directionLocked == 1) {
+                    Offset(0f, accumulatedY)
                 } else {
-                    bottomSheetState?.dispatchRawDelta(dragAmount.y)
+                    Offset(if (layoutDirection == LayoutDirection.Rtl) -accumulatedX else accumulatedX, 0f)
                 }
-            } else {
-                val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
-                coroutineScope.launch {
-                    offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                }
-            }
-
             change.consume()
         },
         onDragCancel = {
             directionLocked = 0
-            if (!dismissTriggered) {
-                coroutineScope.launch {
-                    offsetXAnimatable.animateTo(0f, animationSpec)
-                    offsetYAnimatable.animateTo(0f, animationSpec)
-                }
-            }
+            onResetDragOffset()
         },
         onDragEnd = {
-            val velocity = -velocityTracker.calculateVelocity().y
-            velocityTracker.resetTracking()
+            if (directionLocked == 1) {
+                when (resolveMiniPlayerVerticalDrag(accumulatedY, verticalThresholdPx, onDismiss != null)) {
+                    MiniPlayerVerticalDragAction.EXPAND -> {
+                        onResetDragOffset()
+                        onExpand()
+                    }
 
-            if (directionLocked == 1 && !dismissTriggered) {
-                onVerticalDragEnd(
-                    accumulatedY = accumulatedY,
-                    velocity = velocity,
-                    offsetYAnimatable = offsetYAnimatable,
-                    animationSpec = animationSpec,
-                    coroutineScope = coroutineScope,
-                    bottomSheetState = bottomSheetState,
-                )
-            } else if (!dismissTriggered) {
+                    MiniPlayerVerticalDragAction.DISMISS -> {
+                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
+                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                        onDismiss?.invoke()
+                    }
+
+                    MiniPlayerVerticalDragAction.RESET -> {
+                        onResetDragOffset()
+                    }
+                }
+            } else {
                 onHorizontalDragEnd(
-                    offsetXAnimatable = offsetXAnimatable,
-                    animationSpec = animationSpec,
+                    currentOffset = dragOffset.value.x,
                     swipeThreshold = swipeThreshold,
-                    coroutineScope = coroutineScope,
                     hapticManager = hapticManager,
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
                     onSkipNext = onSkipNext,
                     onSkipPrevious = onSkipPrevious,
                 )
+                onResetDragOffset()
             }
-
             directionLocked = 0
         },
     )
 }
 
-private fun onVerticalDragEnd(
-    accumulatedY: Float,
-    velocity: Float,
-    offsetYAnimatable: Animatable<Float, *>,
-    animationSpec: AnimationSpec<Float>,
-    coroutineScope: CoroutineScope,
-    bottomSheetState: BottomSheetState?,
-) {
-    if (accumulatedY < 0f && bottomSheetState != null) {
-        bottomSheetState.performFling(velocity, null)
-        coroutineScope.launch {
-            offsetYAnimatable.animateTo(0f, animationSpec)
-        }
-    } else {
-        coroutineScope.launch {
-            offsetYAnimatable.animateTo(0f, animationSpec)
-        }
-    }
-}
-
 private fun onHorizontalDragEnd(
-    offsetXAnimatable: Animatable<Float, *>,
-    animationSpec: AnimationSpec<Float>,
+    currentOffset: Float,
     swipeThreshold: Float,
-    coroutineScope: CoroutineScope,
     hapticManager: HapticFeedbackManager,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
 ) {
-    val currentOffset = offsetXAnimatable.value
-
     if (currentOffset.absoluteValue > swipeThreshold) {
         if (currentOffset > 0 && canSkipPrevious) {
             Timber.tag("Haptics").d("Trigger MiniPlayer swipe previous")
@@ -403,10 +376,6 @@ private fun onHorizontalDragEnd(
             hapticManager.performHapticFeedback(HapticType.MEDIUM)
             onSkipNext()
         }
-    }
-
-    coroutineScope.launch {
-        offsetXAnimatable.animateTo(0f, animationSpec)
     }
 }
 
@@ -420,8 +389,7 @@ internal fun MiniPlayerCard(
     progress: Float,
     bufferedProgress: Float = 0f,
     arcAlpha: Float,
-    offsetXAnimatable: Animatable<Float, *>,
-    offsetYAnimatable: Animatable<Float, *>,
+    dragOffset: State<Offset>,
     dismissDistancePx: Float,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
@@ -508,9 +476,10 @@ internal fun MiniPlayerCard(
             Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
                 .graphicsLayer {
-                    alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
+                    translationX = dragOffset.value.x
+                    translationY = dragOffset.value.y
+                    alpha = (1f - (dragOffset.value.y / dismissDistancePx)).coerceIn(0f, 1f)
                     scaleX = animatedScale
                     scaleY = animatedScale
                 }.clip(RoundedCornerShape(cornerRadius))

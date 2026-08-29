@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.MessageDigest
@@ -597,6 +598,35 @@ object LastFM {
         val avatarUrl: String? = null,
         val galleryPhotos: List<String> = emptyList(),
     )
+
+    data class ArtistAudience(
+        val genres: List<String> = emptyList(),
+        val listeners: String? = null,
+    )
+
+    fun parseArtistAudience(
+        info: JsonObject?,
+        scraped: ScrapedArtistPage? = null,
+    ): ArtistAudience =
+        ArtistAudience(
+            genres =
+                info
+                    ?.get("tags")
+                    ?.jsonObject
+                    ?.get("tag")
+                    ?.jsonArray
+                    ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+                    .orEmpty()
+                    .ifEmpty { scraped?.tags.orEmpty() },
+            listeners =
+                info
+                    ?.get("stats")
+                    ?.jsonObject
+                    ?.get("listeners")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: scraped?.listeners,
+        )
 
     suspend fun scrapeArtistPage(
         httpClient: HttpClient,

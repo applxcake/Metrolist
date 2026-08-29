@@ -1,129 +1,44 @@
 @file:OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.metrolist.android.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshState
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
-import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.tv.RequestTvFocus
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
-import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.ExpandableText
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.ArtistContent
-import com.metrolist.shared.ui.screens.ArtistContentText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import com.metrolist.shared.ui.screens.ArtistScreenLayout
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-@Composable
-private fun getArtistContentText(): ArtistContentText =
-    ArtistContentText(
-        subscribers = "subscribers",
-        monthlyListeners = "monthly listeners",
-        latestRelease = stringResource(R.string.artist_latest_release),
-        topTracks = stringResource(R.string.statistics_top_tracks),
-        albums = stringResource(R.string.albums),
-        singles = stringResource(R.string.singles),
-        playlists = stringResource(R.string.playlists),
-        similarArtists = stringResource(R.string.similar_artists),
-        about = stringResource(R.string.about),
-        shuffle = stringResource(R.string.shuffle),
-        playAll = stringResource(R.string.play),
-        fansAlsoLike = "Fans also like",
-    )
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistScreen(
     artistId: String,
@@ -137,22 +52,21 @@ fun ArtistScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-    onNavigateToAboutArtist: (String, String) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    var isRefreshing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val resources = LocalResources.current
-    val isTv = LocalIsTv.current
-    val lazyListState = rememberLazyListState()
-    val pullToRefreshState = rememberPullToRefreshState()
     val info by viewModel.artistInfo
     val sections by viewModel.sections
     val sectionBrowseIds by viewModel.sectionBrowseIds
+    val lastFmBio by viewModel.lastFmBio
+    val lastFmPhotoUrl by viewModel.lastFmPhotoUrl
+    val lastFmTags by viewModel.lastFmTags
+    val lastFmListeners by viewModel.lastFmListeners
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
-    var showArtistMenu by remember { mutableStateOf(false) }
+    var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
     val artistSongs =
         remember(sections) {
             sections.values
@@ -161,248 +75,90 @@ fun ArtistScreen(
                 .distinctBy { it.id }
         }
 
-    // Fetch Last.fm data directly for the About card (image + bio fallback)
-    var lastFmPhotoUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastFmBio by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(info?.title) {
-        val artistName = info?.title ?: return@LaunchedEffect
-        withContext(Dispatchers.Default) {
-            try {
-                val client = GlobalInnerTube.client
+    fun refresh() = viewModel.refresh {}
 
-                // Try getArtistInfo first (gives photo + bio)
-                val artistInfo = LastFM.getArtistInfo(client, artistName)
+    BackHandler(onBack = onBackClick)
 
-                if (artistInfo != null) {
-                    // Extract photo from API
-                    val images = artistInfo["image"]?.jsonArray
-                    val rawImageUrls =
-                        images
-                            ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
-                            ?: emptyList()
-                    val photo =
-                        rawImageUrls
-                            .filter { it.isNotBlank() && !it.contains("2a96cbd8b46e442fc41c2b86b821562f") }
-                            .lastOrNull()
-                            ?.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
-
-                    // Extract bio, strip HTML tags
-                    val bioSummary =
-                        artistInfo["bio"]
-                            ?.jsonObject
-                            ?.get("summary")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    val strippedBio =
-                        bioSummary
-                            ?.replace(Regex("<[^>]+>"), "")
-                            ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
-                            ?.trim()
-                            ?.ifBlank { null }
-
-                    withContext(Dispatchers.Main) {
-                        if (photo != null) lastFmPhotoUrl = photo
-                        if (strippedBio != null) lastFmBio = strippedBio
+    Box(Modifier.fillMaxSize()) {
+        ArtistScreenLayout(
+            isLoading = viewModel.isLoading.value,
+            hasContent = info != null,
+            errorMessage = viewModel.errorMessage.value,
+            onRefresh = ::refresh,
+            onBackClick = onBackClick,
+        ) {
+            val artist = info ?: return@ArtistScreenLayout
+            val displayArtist =
+                artist.copy(
+                    monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: lastFmListeners,
+                )
+            ArtistContent(
+                artist = displayArtist,
+                sections = sections,
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        { onNavigateToAlbum(it, emptyList()) },
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope,
+                    )
+                },
+                onItemLongClick = { if (it is SongItem) selectedMenuSong = it },
+                onViewAllClick = { title ->
+                    sectionBrowseIds[title]?.let { (browseId, params) ->
+                        browseId?.let { onNavigateToBrowse(it, params, title) }
                     }
-                }
-
-                // If no photo or bio from API, fall back to scraping the artist page
-                if (lastFmPhotoUrl == null || lastFmBio == null) {
-                    val scraped =
-                        try {
-                            LastFM.scrapeArtistPage(client, artistName)
-                        } catch (_: Exception) {
-                            LastFM.ScrapedArtistPage()
-                        }
-                    withContext(Dispatchers.Main) {
-                        if (lastFmPhotoUrl == null) {
-                            val scrapedPhoto = scraped.galleryPhotos.firstOrNull()
-                            if (scrapedPhoto != null) {
-                                lastFmPhotoUrl = scrapedPhoto
+                },
+                onPlayItem = { item ->
+                    if (item is AlbumItem) {
+                        scope.launch {
+                            GlobalYouTubeRepository.instance.getAlbum(item.id)?.songs?.takeIf { it.isNotEmpty() }?.let {
+                                playerConnection?.playQueue(it, 0, item.title)
                             }
                         }
-                        val bio = scraped.bio
-                        if (lastFmBio == null && bio != null) {
-                            lastFmBio = bio
+                    }
+                },
+                onBackClick = onBackClick,
+                onMenuClick = {},
+                onShareClick = {
+                    val chooser =
+                        Intent
+                            .createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/channel/$artistId")
+                                },
+                                resources.getString(R.string.share_artist),
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    context.startActivitySafely(chooser)
+                },
+                onShuffleClick = {
+                    if (artistSongs.isNotEmpty()) playerConnection?.playQueue(artistSongs.shuffled(), 0, artist.title)
+                },
+                onMixClick = {
+                    scope.launch {
+                        GlobalYouTubeRepository.instance.startArtistRadio(artist.id).takeIf { it.isNotEmpty() }?.let {
+                            playerConnection?.playQueue(it, 0, artist.title)
                         }
                     }
-                }
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    BackHandler {
-        onBackClick()
-    }
-
-    val transparentAppBar by remember {
-        derivedStateOf {
-            // Adjust threshold: scroll past banner (380dp) + headline title
-            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 650
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        when {
-            viewModel.isLoading.value -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ContainedLoadingIndicator()
-                }
-            }
-
-            !viewModel.isLoading.value && viewModel.errorMessage.value.isNullOrBlank() -> {
-                PullToRefreshBox(
-                    isRefreshing = isRefreshing,
-                    onRefresh = {
-                        isRefreshing = true
-                        viewModel.refresh { isRefreshing = false }
-                    },
-                    state = pullToRefreshState,
-                    indicator = {
-                        PullToRefreshDefaults.LoadingIndicator(
-                            state = pullToRefreshState,
-                            isRefreshing = isRefreshing,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    info?.let { artistInfo ->
-                        ArtistContent(
-                            artist = artistInfo,
-                            sections = sections,
-                            text = getArtistContentText(),
-                            onItemClick = { item ->
-                                handleItemClick(
-                                    item,
-                                    { albumId -> onNavigateToAlbum(albumId, emptyList()) },
-                                    onNavigateToArtist,
-                                    onNavigateToPlaylist,
-                                    onNavigateToPodcast,
-                                    playerConnection,
-                                    scope,
-                                )
-                            },
-                            onItemLongClick = { item ->
-                                if (item is SongItem) {
-                                    selectedMenuSong = item
-                                }
-                            },
-                            onViewAllClick = { title ->
-                                sectionBrowseIds[title]?.let { (browseId, params) ->
-                                    browseId?.let { onNavigateToBrowse(it, params, title) }
-                                }
-                            },
-                            listState = lazyListState,
-                            contentPadding =
-                                androidx.compose.foundation.layout
-                                    .PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
-                            showArtistHeader = false,
-                            header = {
-                                Column {
-                                    ArtistBanner(
-                                        info = artistInfo,
-                                        lazyListState = lazyListState,
-                                        pullToRefreshState = pullToRefreshState,
-                                    )
-                                    Surface(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .offset(y = (-20).dp),
-                                        shape =
-                                            RoundedCornerShape(
-                                                topStart = 20.dp,
-                                                topEnd = 20.dp,
-                                                bottomStart = 0.dp,
-                                                bottomEnd = 0.dp,
-                                            ),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(top = 16.dp),
-                                        ) {
-                                            ArtistHeaderInfo(artistInfo, viewModel)
-                                        }
-                                    }
-                                }
-                            },
-                            footer = {
-                                ArtistAboutSection(
-                                    info = artistInfo,
-                                    lastFmPhotoUrl = lastFmPhotoUrl,
-                                    lastFmBio = lastFmBio,
-                                    onAboutClick = { onNavigateToAboutArtist(artistInfo.id, artistInfo.title) },
-                                )
-                                Spacer(Modifier.height(24.dp))
-                            },
-                        )
-                    }
-                }
-            }
-
-            !viewModel.errorMessage.value.isNullOrBlank() -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(R.string.error_occurred))
-                    ErrorBox(viewModel.errorMessage.value ?: stringResource(R.string.error_unknown))
-                }
-            }
-        }
-
-        ArtistTopBar(
-            title = info?.title ?: "",
-            transparent = transparentAppBar,
-            onBackClick = onBackClick,
-            onShareClick = {
-                showArtistMenu = true
-            },
-            onRefreshClick =
-                if (isTv) {
-                    {
-                        isRefreshing = true
-                        viewModel.refresh { isRefreshing = false }
-                    }
-                } else {
-                    null
                 },
-        )
-
-        if (showArtistMenu && info != null) {
-            ArtistMenu(
-                artist = info!!,
-                onDismiss = { showArtistMenu = false },
-                onPlay =
-                    artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
-                        { playerConnection?.playQueue(songs, 0, info!!.title) }
-                    },
-                onShuffle =
-                    artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
-                        { playerConnection?.playQueue(songs.shuffled(), 0, info!!.title) }
-                    },
-                onShare = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText(resources.getString(R.string.artist_link), "https://music.youtube.com/channel/$artistId"),
-                    )
-                    Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
+                onRefreshClick = if (LocalIsTv.current) ::refresh else null,
+                viewAllSectionTitles = sectionBrowseIds.filterValues { it.first != null }.keys,
+                isSubscribed = isSubscribed,
+                showSubscribe = true,
+                onSubscribeClick = {
+                    isSubscribed = !isSubscribed
+                    viewModel.subscribe(artist.id, isSubscribed)
                 },
-                onPlayNext =
-                    artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
-                        { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } }
-                    },
-                onAddToQueue =
-                    artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
-                        { songs.forEach { playerConnection?.addToQueue(it) } }
-                    },
+                showMonthlyListeners = Settings.shared.showMonthlyListeners,
+                showSubscriberCount = Settings.shared.showArtistSubscriberCount,
+                description = artist.description?.takeIf(String::isNotBlank) ?: lastFmBio,
+                aboutImageUrl = lastFmPhotoUrl ?: artist.banner ?: artist.thumbnail,
+                genres = lastFmTags,
+                contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
             )
         }
 
@@ -411,17 +167,19 @@ fun ArtistScreen(
                 song = song,
                 isLiked = SongLikeState.isLiked(song.id),
                 onDismiss = { selectedMenuSong = null },
-                onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                onPlayNext = { playerConnection?.addToQueue(song, true) },
                 onAddToQueue = { playerConnection?.addToQueue(song) },
                 onLike = { SongLikeState.toggleLike(song) },
                 onShare = {
-                    val shareIntent =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                        }
-                    val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val chooser =
+                        Intent
+                            .createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                                },
+                                resources.getString(R.string.share_song),
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                     context.startActivitySafely(chooser)
                 },
                 onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList()) } },
@@ -432,311 +190,6 @@ fun ArtistScreen(
                         ?.let(onNavigateToArtist)
                 },
             )
-        }
-    }
-}
-
-@Composable
-private fun ArtistBanner(
-    info: ArtistItem?,
-    lazyListState: LazyListState,
-    pullToRefreshState: PullToRefreshState? = null,
-) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(380.dp)
-                .clipToBounds(),
-    ) {
-        AsyncImage(
-            url = (info?.banner ?: info?.thumbnail)?.resize() ?: "",
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scrollOffset =
-                            if (lazyListState.firstVisibleItemIndex == 0) {
-                                lazyListState.firstVisibleItemScrollOffset.toFloat()
-                            } else {
-                                0f
-                            }
-                        translationY = scrollOffset * 0.65f
-
-                        val pullFraction = pullToRefreshState?.distanceFraction ?: 0f
-                        if (pullFraction > 0f) {
-                            val scale = 1f + (pullFraction * 0.15f).coerceAtMost(0.3f)
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                    },
-            contentScale = ContentScale.Crop,
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors =
-                                listOf(
-                                    Color.Black.copy(alpha = 0.3f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.4f),
-                                ),
-                        ),
-                    ),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ArtistTopBar(
-    title: String,
-    transparent: Boolean,
-    onBackClick: () -> Unit,
-    onShareClick: () -> Unit,
-    onRefreshClick: (() -> Unit)?,
-) {
-    val backFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(backFocusRequester)
-
-    TopAppBar(
-        title = {
-            if (!transparent) {
-                Text(
-                    text = title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
-        },
-        navigationIcon = {
-            IconButton(
-                onClick = onBackClick,
-                modifier =
-                    Modifier
-                        .padding(start = 8.dp)
-                        .size(48.dp)
-                        .focusRequester(backFocusRequester)
-                        .testTag("artist_back")
-                        .tvFocusHighlight(CircleShape, scale = 1.08f),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(40.dp)
-                            .background(
-                                if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
-                                CircleShape,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        },
-        actions = {
-            if (onRefreshClick != null) {
-                IconButton(
-                    onClick = onRefreshClick,
-                    modifier = Modifier.tvFocusHighlight(CircleShape, scale = 1.08f),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.artist_refresh),
-                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            IconButton(
-                onClick = onShareClick,
-                modifier =
-                    Modifier
-                        .padding(end = 8.dp)
-                        .size(48.dp)
-                        .tvFocusHighlight(CircleShape, scale = 1.08f),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(40.dp)
-                            .background(
-                                if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
-                                CircleShape,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.artist_menu),
-                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = if (transparent) Color.Transparent else MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-    )
-}
-
-@Composable
-private fun ArtistHeaderInfo(
-    info: ArtistItem?,
-    viewModel: ArtistViewModel,
-) {
-    var isSubscribed by remember(info) {
-        mutableStateOf(info?.isSubscribed == true)
-    }
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-    ) {
-        Text(
-            text = info?.title ?: stringResource(R.string.unknown),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        val monthlyListeners = info?.monthlyListeners
-        if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = monthlyListeners,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilledTonalButton(
-                onClick = {
-                    val id = info?.id ?: return@FilledTonalButton
-                    val subscribe = !isSubscribed
-                    viewModel.subscribe(id, subscribe)
-                    isSubscribed = subscribe
-                },
-                modifier =
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { selected = isSubscribed },
-                shape = RoundedCornerShape(100.dp),
-            ) {
-                Text(
-                    text = stringResource(if (isSubscribed) R.string.subscribed else R.string.subscribe),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (Settings.shared.showArtistSubscriberCount && !info?.subscribers.isNullOrBlank()) {
-                Text(
-                    text = info.subscribers.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun ArtistAboutSection(
-    info: ArtistItem,
-    lastFmPhotoUrl: String?,
-    lastFmBio: String?,
-    onAboutClick: () -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.about),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.clickable(onClick = onAboutClick)) {
-                // Large hero image
-                val imageUrl = info.banner ?: info.thumbnail ?: lastFmPhotoUrl
-                if (!imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        url = imageUrl,
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(250.dp),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = info.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    val monthlyListeners = info.monthlyListeners
-                    if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = monthlyListeners,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    // Use YT description, fall back to Last.fm bio
-                    val description = info.description?.takeIf { it.isNotBlank() } ?: lastFmBio
-                    if (!description.isNullOrBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        ExpandableText(
-                            text = description,
-                            collapsedMaxLines = 4,
-                            showMoreText = stringResource(R.string.show_more),
-                            showLessText = stringResource(R.string.show_less),
-                        )
-                    }
-                }
-            }
         }
     }
 }

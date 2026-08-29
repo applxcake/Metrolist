@@ -33,6 +33,15 @@ class ArtistViewModel(
     private val _lastFmPhotoUrl = mutableStateOf<String?>(null)
     val lastFmPhotoUrl: State<String?> = _lastFmPhotoUrl
 
+    private val _lastFmBio = mutableStateOf<String?>(null)
+    val lastFmBio: State<String?> = _lastFmBio
+
+    private val _lastFmTags = mutableStateOf<List<String>>(emptyList())
+    val lastFmTags: State<List<String>> = _lastFmTags
+
+    private val _lastFmListeners = mutableStateOf<String?>(null)
+    val lastFmListeners: State<String?> = _lastFmListeners
+
     init {
         viewModelScope.launch {
             sharedViewModel.uiState.collectLatest { state ->
@@ -42,6 +51,9 @@ class ArtistViewModel(
                 _isLoading.value = state.isLoading
                 _errorMessage.value = state.errorMessage
                 _lastFmPhotoUrl.value = state.lastFmPhotoUrl
+                _lastFmBio.value = state.lastFmBio
+                _lastFmTags.value = state.lastFmTags
+                _lastFmListeners.value = state.lastFmListeners
             }
         }
     }

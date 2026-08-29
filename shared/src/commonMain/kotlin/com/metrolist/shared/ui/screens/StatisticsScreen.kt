@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +38,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +64,38 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.albums
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.n_album
+import com.metrolist.shared.generated.resources.n_artist
+import com.metrolist.shared.generated.resources.n_month
+import com.metrolist.shared.generated.resources.n_week
+import com.metrolist.shared.generated.resources.n_year
+import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.statistics_activity
+import com.metrolist.shared.generated.resources.statistics_detailed
+import com.metrolist.shared.generated.resources.statistics_duration_hours_minutes
+import com.metrolist.shared.generated.resources.statistics_duration_minutes
+import com.metrolist.shared.generated.resources.statistics_hour_eleven_pm
+import com.metrolist.shared.generated.resources.statistics_hour_midnight
+import com.metrolist.shared.generated.resources.statistics_hour_noon
+import com.metrolist.shared.generated.resources.statistics_lifetime
+import com.metrolist.shared.generated.resources.statistics_listening_habits
+import com.metrolist.shared.generated.resources.statistics_no_data
+import com.metrolist.shared.generated.resources.statistics_overview
+import com.metrolist.shared.generated.resources.statistics_period_summary
+import com.metrolist.shared.generated.resources.statistics_refresh
+import com.metrolist.shared.generated.resources.statistics_time
+import com.metrolist.shared.generated.resources.statistics_top_albums
+import com.metrolist.shared.generated.resources.statistics_top_artists
+import com.metrolist.shared.generated.resources.statistics_top_tracks
+import com.metrolist.shared.generated.resources.statistics_tracks
+import com.metrolist.shared.generated.resources.statistics_weekday_friday_short
+import com.metrolist.shared.generated.resources.statistics_weekday_monday_short
+import com.metrolist.shared.generated.resources.statistics_weekday_wednesday_short
+import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -66,6 +104,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.time.Clock
@@ -79,32 +119,11 @@ enum class StatisticsPeriod {
     ALL,
 }
 
-data class StatisticsScreenText(
-    val title: String,
-    val back: String,
-    val refresh: String,
-    val overview: String,
-    val detailed: String,
-    val activity: String,
-    val listeningHabits: String,
-    val tracks: String,
-    val time: String,
-    val artists: String,
-    val albums: String,
-    val noData: String,
-    val periodLabels: Map<StatisticsPeriod, String>,
-    val mondayShort: String,
-    val wednesdayShort: String,
-    val fridayShort: String,
-    val midnight: String,
-    val noon: String,
-    val elevenPm: String,
-    val formatDuration: (Long) -> String,
-    val formatTrackCount: (Int) -> String,
-    val formatAlbumCount: (Int) -> String,
-    val formatArtistCount: (Int) -> String,
-    val formatPeriodSummary: (String, String, String) -> String,
-)
+enum class StatisticsDetail {
+    TRACKS,
+    ALBUMS,
+    ARTISTS,
+}
 
 data class StatisticsItem(
     val id: String,
@@ -130,10 +149,9 @@ data class StatisticsUiState(
 
 @Composable
 fun StatisticsScreen(
-    text: StatisticsScreenText,
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
-    onRefresh: () -> Unit,
+    onRefresh: (() -> Unit)?,
     onItemClick: (StatisticsItem) -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -149,17 +167,25 @@ fun StatisticsScreen(
             ) {
                 if (onNavigateBack != null) {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = text.back)
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
+                        )
                     }
                 }
                 Text(
-                    text.title,
+                    stringResource(Res.string.statistics),
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                IconButton(onClick = onRefresh, enabled = !state.isLoading) {
-                    Icon(MetrolistIcons.Outlined.Refresh, contentDescription = text.refresh)
+                if (onRefresh != null) {
+                    IconButton(onClick = onRefresh, enabled = !state.isLoading) {
+                        Icon(
+                            MetrolistIcons.Outlined.Refresh,
+                            contentDescription = stringResource(Res.string.statistics_refresh),
+                        )
+                    }
                 }
             }
         }
@@ -170,10 +196,9 @@ fun StatisticsScreen(
                 LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
             } else if (useSplitLayout) {
                 Row(Modifier.fillMaxSize()) {
-                    OverviewPane(text, state, Modifier.weight(1f).fillMaxHeight())
+                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight())
                     VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                     DetailedPane(
-                        text = text,
                         state = state,
                         onPeriodSelected = onPeriodSelected,
                         onItemClick = onItemClick,
@@ -183,7 +208,10 @@ fun StatisticsScreen(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     PrimaryTabRow(selectedTabIndex = selectedTab) {
-                        listOf(text.overview, text.detailed).forEachIndexed { index, title ->
+                        listOf(
+                            stringResource(Res.string.statistics_overview),
+                            stringResource(Res.string.statistics_detailed),
+                        ).forEachIndexed { index, title ->
                             Tab(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
@@ -192,9 +220,9 @@ fun StatisticsScreen(
                         }
                     }
                     if (selectedTab == 0) {
-                        OverviewPane(text, state, Modifier.weight(1f))
+                        OverviewPane(state, Modifier.weight(1f))
                     } else {
-                        DetailedPane(text, state, onPeriodSelected, onItemClick, Modifier.weight(1f))
+                        DetailedPane(state, onPeriodSelected, onItemClick, Modifier.weight(1f))
                     }
                 }
             }
@@ -204,7 +232,6 @@ fun StatisticsScreen(
 
 @Composable
 private fun OverviewPane(
-    text: StatisticsScreenText,
     state: StatisticsUiState,
     modifier: Modifier = Modifier,
 ) {
@@ -214,18 +241,18 @@ private fun OverviewPane(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            StatisticsCard(text.overview) {
-                SummaryGrid(text, state)
+            StatisticsCard(stringResource(Res.string.statistics_overview)) {
+                SummaryGrid(state)
             }
         }
         item {
-            StatisticsCard(text.activity) {
-                ActivityHeatmap(text, state.dailyStats)
+            StatisticsCard(stringResource(Res.string.statistics_activity)) {
+                ActivityHeatmap(state.dailyStats)
             }
         }
         item {
-            StatisticsCard(text.listeningHabits) {
-                HourlyActivityChart(text, state.hourlyStats)
+            StatisticsCard(stringResource(Res.string.statistics_listening_habits)) {
+                HourlyActivityChart(state.hourlyStats)
             }
         }
     }
@@ -233,7 +260,6 @@ private fun OverviewPane(
 
 @Composable
 private fun DetailedPane(
-    text: StatisticsScreenText,
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
     onItemClick: (StatisticsItem) -> Unit,
@@ -245,14 +271,15 @@ private fun DetailedPane(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            PeriodChips(text, state.period, onPeriodSelected)
+            PeriodChips(state.period, onPeriodSelected)
         }
         item {
             Text(
-                text.formatPeriodSummary(
-                    text.periodLabels.getValue(state.period),
-                    text.formatTrackCount(state.totalTracks),
-                    text.formatDuration(state.totalTimeMs),
+                stringResource(
+                    Res.string.statistics_period_summary,
+                    periodLabel(state.period),
+                    trackCount(state.totalTracks),
+                    statisticsDuration(state.totalTimeMs),
                 ),
                 modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
@@ -260,20 +287,19 @@ private fun DetailedPane(
             )
         }
         item {
-            StatisticsCarousel(text.formatTrackCount(state.totalTracks), state.tracks, onItemClick, text.noData)
+            StatisticsCarousel(trackCount(state.totalTracks), state.tracks, onItemClick)
         }
         item {
-            StatisticsCarousel(text.formatAlbumCount(state.albumCount), state.albums, onItemClick, text.noData)
+            StatisticsCarousel(albumCount(state.albumCount), state.albums, onItemClick)
         }
         item {
-            StatisticsCarousel(text.formatArtistCount(state.artistCount), state.artists, onItemClick, text.noData)
+            StatisticsCarousel(artistCount(state.artistCount), state.artists, onItemClick)
         }
     }
 }
 
 @Composable
 private fun PeriodChips(
-    text: StatisticsScreenText,
     selected: StatisticsPeriod,
     onSelected: (StatisticsPeriod) -> Unit,
 ) {
@@ -281,7 +307,7 @@ private fun PeriodChips(
         options = StatisticsPeriod.entries,
         selectedOption = selected,
         onSelectionChange = { it?.let(onSelected) },
-        label = { text.periodLabels.getValue(it) },
+        label = { periodLabel(it) },
         selectionRequired = true,
     )
 }
@@ -308,10 +334,7 @@ private fun StatisticsCard(
 }
 
 @Composable
-private fun SummaryGrid(
-    text: StatisticsScreenText,
-    state: StatisticsUiState,
-) {
+private fun SummaryGrid(state: StatisticsUiState) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(state.totalTracks, state.totalTimeMs, state.artistCount, state.albumCount) {
         anim.snapTo(0f)
@@ -329,12 +352,12 @@ private fun SummaryGrid(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard(text.tracks, animatedTracks.toString(), Modifier.weight(1f))
-            SummaryCard(text.time, text.formatDuration(animatedTimeMs), Modifier.weight(1f))
+            SummaryCard(stringResource(Res.string.tracks), animatedTracks.toString(), Modifier.weight(1f))
+            SummaryCard(stringResource(Res.string.statistics_time), statisticsDuration(animatedTimeMs), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard(text.artists, animatedArtists.toString(), Modifier.weight(1f))
-            SummaryCard(text.albums, animatedAlbums.toString(), Modifier.weight(1f))
+            SummaryCard(stringResource(Res.string.artists), animatedArtists.toString(), Modifier.weight(1f))
+            SummaryCard(stringResource(Res.string.albums), animatedAlbums.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -359,10 +382,7 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun ActivityHeatmap(
-    text: StatisticsScreenText,
-    dailyStats: Map<String, Int>,
-) {
+private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
     val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
@@ -377,16 +397,25 @@ private fun ActivityHeatmap(
     }
     val progress = anim.value
 
+    val activityDescription = "${stringResource(Res.string.statistics_activity)}: ${trackCount(dailyStats.values.sum())}"
     Row(
         Modifier
             .fillMaxWidth()
             .clearAndSetSemantics {
-                contentDescription = "${text.activity}: ${text.formatTrackCount(dailyStats.values.sum())}"
+                contentDescription = activityDescription
             },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(text.mondayShort, "", text.wednesdayShort, "", text.fridayShort, "", "").forEach { label ->
+            listOf(
+                stringResource(Res.string.statistics_weekday_monday_short),
+                "",
+                stringResource(Res.string.statistics_weekday_wednesday_short),
+                "",
+                stringResource(Res.string.statistics_weekday_friday_short),
+                "",
+                "",
+            ).forEach { label ->
                 Box(Modifier.size(width = 28.dp, height = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall)
                 }
@@ -445,10 +474,7 @@ private fun ActivityHeatmap(
 }
 
 @Composable
-private fun HourlyActivityChart(
-    text: StatisticsScreenText,
-    hourlyStats: Map<Int, Int>,
-) {
+private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
     val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
     val anim = remember { Animatable(0f) }
@@ -461,10 +487,12 @@ private fun HourlyActivityChart(
     }
     val progress = anim.value
 
+    val listeningDescription =
+        "${stringResource(Res.string.statistics_listening_habits)}: ${trackCount(hourlyStats.values.sum())}"
     Column(
         modifier =
             Modifier.clearAndSetSemantics {
-                contentDescription = "${text.listeningHabits}: ${text.formatTrackCount(hourlyStats.values.sum())}"
+                contentDescription = listeningDescription
             },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -506,19 +534,126 @@ private fun HourlyActivityChart(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text.midnight, style = MaterialTheme.typography.labelSmall)
-            Text(text.noon, style = MaterialTheme.typography.labelSmall)
-            Text(text.elevenPm, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(Res.string.statistics_hour_midnight), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(Res.string.statistics_hour_noon), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(Res.string.statistics_hour_eleven_pm), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
+
+@Composable
+fun StatisticsDetailScreen(
+    detail: StatisticsDetail,
+    items: List<StatisticsItem>,
+    onNavigateBack: () -> Unit,
+    onItemClick: (StatisticsItem) -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(
+                            when (detail) {
+                                StatisticsDetail.TRACKS -> Res.string.statistics_top_tracks
+                                StatisticsDetail.ALBUMS -> Res.string.statistics_top_albums
+                                StatisticsDetail.ARTISTS -> Res.string.statistics_top_artists
+                            },
+                        ),
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { scaffoldPadding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(140.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    end = 16.dp,
+                    bottom = scaffoldPadding.calculateBottomPadding() + contentPadding.calculateBottomPadding() + 16.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(items, key = { it.id }) { item ->
+                val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onItemClick(item) }
+                        .padding(4.dp),
+                ) {
+                    AsyncImage(
+                        url = item.thumbnailUrl,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
+                        shape = artworkShape,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                    Text(
+                        item.subtitle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun periodLabel(period: StatisticsPeriod): String =
+    when (period) {
+        StatisticsPeriod.WEEK -> pluralStringResource(Res.plurals.n_week, 1, 1)
+        StatisticsPeriod.MONTH -> pluralStringResource(Res.plurals.n_month, 1, 1)
+        StatisticsPeriod.THREE_MONTHS -> pluralStringResource(Res.plurals.n_month, 3, 3)
+        StatisticsPeriod.SIX_MONTHS -> pluralStringResource(Res.plurals.n_month, 6, 6)
+        StatisticsPeriod.YEAR -> pluralStringResource(Res.plurals.n_year, 1, 1)
+        StatisticsPeriod.ALL -> stringResource(Res.string.statistics_lifetime)
+    }
+
+@Composable
+private fun statisticsDuration(milliseconds: Long): String {
+    val hours = milliseconds / 3_600_000
+    val minutes = (milliseconds % 3_600_000) / 60_000
+    return if (hours > 0) {
+        stringResource(Res.string.statistics_duration_hours_minutes, hours, minutes)
+    } else {
+        stringResource(Res.string.statistics_duration_minutes, minutes)
+    }
+}
+
+@Composable
+private fun trackCount(count: Int): String = pluralStringResource(Res.plurals.statistics_tracks, count, count)
+
+@Composable
+private fun albumCount(count: Int): String = pluralStringResource(Res.plurals.n_album, count, count)
+
+@Composable
+private fun artistCount(count: Int): String = pluralStringResource(Res.plurals.n_artist, count, count)
 
 @Composable
 private fun StatisticsCarousel(
     title: String,
     items: List<StatisticsItem>,
     onItemClick: (StatisticsItem) -> Unit,
-    noDataText: String,
 ) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -530,7 +665,7 @@ private fun StatisticsCarousel(
         )
         if (items.isEmpty()) {
             Text(
-                noDataText,
+                stringResource(Res.string.statistics_no_data),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

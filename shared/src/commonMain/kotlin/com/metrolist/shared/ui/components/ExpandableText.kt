@@ -31,15 +31,20 @@ fun ExpandableText(
     text: String = "",
     modifier: Modifier = Modifier,
     collapsedMaxLines: Int = 3,
-    showMoreText: String = "Show more",
-    showLessText: String = "Show less",
+    showMoreText: String,
+    showLessText: String,
     linkColor: Color = MaterialTheme.colorScheme.primary,
     bodyColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     var hasOverflow by remember { mutableStateOf(false) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val uriHandler = LocalUriHandler.current
+    val toggleExpanded: () -> Unit = {
+        isExpanded = !isExpanded
+        onExpandedChange?.invoke(isExpanded)
+    }
 
     val runs = remember(text) { text.toLinkSegments() }
 
@@ -81,7 +86,7 @@ fun ExpandableText(
                                 return@detectTapGestures
                             }
                         if (hasOverflow) {
-                            isExpanded = !isExpanded
+                            toggleExpanded()
                         }
                     }
                 },
@@ -102,7 +107,7 @@ fun ExpandableText(
                 modifier =
                     Modifier
                         .padding(top = 4.dp)
-                        .clickable { isExpanded = !isExpanded },
+                        .clickable(onClick = toggleExpanded),
             )
         }
     }

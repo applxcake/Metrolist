@@ -17,17 +17,11 @@ class HistoryScreenState {
     var entries by mutableStateOf(PlayerState.historyEntries)
     var isLoading by mutableStateOf(true)
     var refreshKey by mutableStateOf(0)
-    var editingEntry by mutableStateOf<HistoryEntry?>(null)
-    var deletingEntry by mutableStateOf<HistoryEntry?>(null)
     var isDeleting by mutableStateOf(false)
     var query by mutableStateOf("")
     var debouncedQuery by mutableStateOf("")
     var sortMode by mutableStateOf(HistorySortMode.NEWEST)
-    var isSelectMode by mutableStateOf(false)
     var selectedIds by mutableStateOf(emptySet<Long>())
-    var showBulkDelete by mutableStateOf(false)
-    var groupRefreshKey by mutableStateOf(0)
-    var nowMs by mutableStateOf(System.currentTimeMillis())
 
     fun loadHistory(scope: CoroutineScope) {
         scope.launch {
@@ -49,7 +43,6 @@ class HistoryScreenState {
         alsoRemote: Boolean,
         scope: CoroutineScope,
     ) {
-        deletingEntry = null
         isDeleting = true
         scope.launch(Dispatchers.IO) {
             try {
@@ -70,7 +63,6 @@ class HistoryScreenState {
         alsoRemote: Boolean,
         scope: CoroutineScope,
     ) {
-        showBulkDelete = false
         isDeleting = true
         scope.launch(Dispatchers.IO) {
             try {
@@ -94,7 +86,6 @@ class HistoryScreenState {
         album: String?,
         scope: CoroutineScope,
     ) {
-        editingEntry = null
         scope.launch(Dispatchers.IO) {
             HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
             val fresh = HistoryRepository.getRecentHistory(500)
