@@ -164,5 +164,32 @@ class YouTubeItemParserTest {
         assertEquals(MUSIC_VIDEO_TYPE_OMV, song.musicVideoType)
     }
 
+    @Test
+    fun doesNotAssignAlbumBrowseIdToAmbiguousArtist() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Artist Name", "navigationEndpoint": {"browseEndpoint": {"browseId": "artist-id"}}},
+                      {"text": " • "},
+                      {"text": "Album Name", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_album"}}}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("Artist Name", song.artists.single().name)
+        assertEquals("artist-id", song.artists.single().id)
+        assertEquals("Album Name", song.album?.name)
+        assertEquals("MPREb_album", song.album?.id)
+    }
+
     private fun renderer(json: String) = Json.parseToJsonElement(json.trimIndent()).jsonObject
 }

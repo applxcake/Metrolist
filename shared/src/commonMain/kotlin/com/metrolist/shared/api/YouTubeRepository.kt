@@ -2636,22 +2636,46 @@ class YouTubeRepository(
                                 ?.get("browseId")
                                 ?.jsonPrimitive
                                 ?.contentOrNull
-                        parsedArtists.add(Pair(id, name ?: ""))
+                        if (name != null &&
+                            (id == null || id.startsWith("UC") || id.startsWith("FEmusic_library_privately_owned_artist"))
+                        ) {
+                            parsedArtists.add(Pair(id, name))
+                        }
                     }
                 }
-            } else if (subtitleRuns != null && subtitleRuns.size >= 3) {
-                val runObj = subtitleRuns[2].jsonObject
-                val name = runObj["text"]?.jsonPrimitive?.contentOrNull
-                val id =
-                    runObj["navigationEndpoint"]
-                        ?.jsonObject
-                        ?.get(
-                            "browseEndpoint",
-                        )?.jsonObject
-                        ?.get("browseId")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                parsedArtists.add(Pair(id, name ?: ""))
+            } else if (subtitleRuns != null) {
+                val artistRun =
+                    subtitleRuns.firstOrNull { run ->
+                        val runObj = run.jsonObject
+                        val id =
+                            runObj["navigationEndpoint"]
+                                ?.jsonObject
+                                ?.get(
+                                    "browseEndpoint",
+                                )?.jsonObject
+                                ?.get("browseId")
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                        id?.startsWith("UC") == true || id?.startsWith("FEmusic_library_privately_owned_artist") == true
+                    } ?: subtitleRuns.getOrNull(2)
+
+                if (artistRun != null) {
+                    val runObj = artistRun.jsonObject
+                    val name = runObj["text"]?.jsonPrimitive?.contentOrNull
+                    val id =
+                        runObj["navigationEndpoint"]
+                            ?.jsonObject
+                            ?.get(
+                                "browseEndpoint",
+                            )?.jsonObject
+                            ?.get("browseId")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    if (name != null) {
+                        val validId = id?.takeIf { it.startsWith("UC") || it.startsWith("FEmusic_library_privately_owned_artist") }
+                        parsedArtists.add(Pair(validId, name))
+                    }
+                }
             }
 
             for ((id, name) in parsedArtists) {

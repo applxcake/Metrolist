@@ -432,19 +432,35 @@ internal object YouTubeItemParser {
             unlinked.filterNot {
                 it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true
             }
-        val usedAmbiguousArtist = artists.isEmpty() && ambiguousLinks.isNotEmpty() && (ambiguousLinks.size > 1 || names.isEmpty())
-        val usedUnlinkedArtist = artists.isEmpty() && !usedAmbiguousArtist && names.isNotEmpty()
-        if (usedAmbiguousArtist) {
-            ambiguousLinks.firstOrNull()?.let { (id, name) -> artists += ArtistTiny(id, name) }
-        } else if (usedUnlinkedArtist) {
-            artists += ArtistTiny(null, names[0])
+
+        if (artists.isEmpty()) {
+            if (ambiguousLinks.isNotEmpty() && names.isEmpty()) {
+                val candidate =
+                    ambiguousLinks.firstOrNull { (id, _) -> id.startsWith("UC") || id.startsWith("FEmusic_library_privately_owned_artist") }
+                        ?: ambiguousLinks[0]
+                val artistId = candidate.first.takeUnless { it.isAlbumBrowseId() }
+                artists += ArtistTiny(artistId, candidate.second)
+            } else if (names.isNotEmpty()) {
+                artists += ArtistTiny(null, names[0])
+            }
         }
+
         if (album == null) {
-            val albumIndex = if (usedAmbiguousArtist) 1 else 0
-            album = ambiguousLinks.getOrNull(albumIndex)?.let { (id, title) -> AlbumTiny(id, title) }
+            val usedAmbiguousForArtist = artists.any { it.name == ambiguousLinks.firstOrNull()?.second }
+            val albumCandidate =
+                if (usedAmbiguousForArtist) {
+                    ambiguousLinks.getOrNull(1)
+                } else {
+                    ambiguousLinks.firstOrNull()
+                }
+            if (albumCandidate != null) {
+                album = AlbumTiny(albumCandidate.first, albumCandidate.second)
+            } else {
+                val unlinkedAlbumIndex = if (names.isNotEmpty() && artists.any { it.name == names[0] }) 1 else 0
+                names.getOrNull(unlinkedAlbumIndex)?.let { album = AlbumTiny(null, it) }
+            }
         }
-        if (artists.isEmpty() && names.isNotEmpty()) artists += ArtistTiny(null, names[0])
-        if (album == null) album = names.getOrNull(if (usedUnlinkedArtist) 1 else 0)?.let { AlbumTiny(null, it) }
+
         return Metadata(artists, album, duration, playCountText, type)
     }
 

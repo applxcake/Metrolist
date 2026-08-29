@@ -572,7 +572,7 @@ private fun downloadAction(
 ): PlayerMenuAction? =
     onDownload?.let {
         when (state) {
-            MediaDownloadState.NOT_DOWNLOADED ->
+            MediaDownloadState.NOT_DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.Download,
                     stringResource(Res.string.action_download),
@@ -580,15 +580,17 @@ private fun downloadAction(
                     it,
                     stringResource(Res.string.download_desc),
                 )
+            }
 
-            MediaDownloadState.DOWNLOADING ->
+            MediaDownloadState.DOWNLOADING -> {
                 PlayerMenuAction(
                     MetrolistIcons.Outlined.Download,
                     stringResource(Res.string.downloading_percent, progress.coerceIn(0, 100)),
                     enabled = false,
                 ) {}
+            }
 
-            MediaDownloadState.DOWNLOADED ->
+            MediaDownloadState.DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.OfflinePin,
                     stringResource(Res.string.remove_download),
@@ -596,6 +598,7 @@ private fun downloadAction(
                     it,
                     stringResource(if (isPodcast) Res.string.delete_downloaded_episodes else Res.string.delete_downloaded_audio),
                 )
+            }
         }
     }
 

@@ -42,9 +42,49 @@ internal val navigationSavedStateConfiguration =
             SerializersModule {
                 polymorphic(NavKey::class) {
                     subclass(Screen::class, screenSerializer)
+                    subclass(Screen.Home::class, Screen.Home.serializer())
+                    subclass(Screen.Library::class, Screen.Library.serializer())
+                    subclass(Screen.Search::class, Screen.Search.serializer())
+                    subclass(Screen.EasterEgg::class, Screen.EasterEgg.serializer())
+                    subclass(Screen.Settings::class, Screen.Settings.serializer())
+                    subclass(Screen.Statistics::class, Screen.Statistics.serializer())
+                    subclass(Screen.StatisticsDetail::class, Screen.StatisticsDetail.serializer())
+                    subclass(Screen.Recognition::class, Screen.Recognition.serializer())
+                    subclass(Screen.RecognitionHistory::class, Screen.RecognitionHistory.serializer())
+                    subclass(Screen.Login::class, Screen.Login.serializer())
+                    subclass(Screen.TokenLogin::class, Screen.TokenLogin.serializer())
+                    subclass(Screen.SwitchChannel::class, Screen.SwitchChannel.serializer())
+                    subclass(Screen.Album::class, Screen.Album.serializer())
+                    subclass(Screen.Artist::class, Screen.Artist.serializer())
+                    subclass(Screen.AboutArtist::class, Screen.AboutArtist.serializer())
+                    subclass(Screen.Playlist::class, Screen.Playlist.serializer())
+                    subclass(Screen.Podcast::class, Screen.Podcast.serializer())
+                    subclass(Screen.HomeSection::class, Screen.HomeSection.serializer())
+                    subclass(Screen.Browse::class, Screen.Browse.serializer())
+                    subclass(Screen.Integrations::class, Screen.Integrations.serializer())
+                    subclass(Screen.Discord::class, Screen.Discord.serializer())
+                    subclass(Screen.LastFm::class, Screen.LastFm.serializer())
+                    subclass(Screen.ListenBrainz::class, Screen.ListenBrainz.serializer())
+                    subclass(Screen.ListenTogether::class, Screen.ListenTogether.serializer())
+                    subclass(Screen.ListenTogetherSettings::class, Screen.ListenTogetherSettings.serializer())
+                    subclass(Screen.ListenTogetherServer::class, Screen.ListenTogetherServer.serializer())
+                    subclass(Screen.ListenTogetherBlockedUsers::class, Screen.ListenTogetherBlockedUsers.serializer())
+                    subclass(Screen.ListenTogetherLogs::class, Screen.ListenTogetherLogs.serializer())
+                    subclass(Screen.History::class, Screen.History.serializer())
+                    subclass(Screen.AndroidAuto::class, Screen.AndroidAuto.serializer())
+                    subclass(Screen.Storage::class, Screen.Storage.serializer())
+                    subclass(Screen.BackupRestore::class, Screen.BackupRestore.serializer())
+                    subclass(Screen.Updates::class, Screen.Updates.serializer())
+                    subclass(Screen.About::class, Screen.About.serializer())
+                    subclass(Screen.Devtools::class, Screen.Devtools.serializer())
+                    subclass(Screen.PlaybackBenchmark::class, Screen.PlaybackBenchmark.serializer())
+                    subclass(Screen.AutoPlaylist::class, Screen.AutoPlaylist.serializer())
                 }
                 polymorphicDefaultSerializer(NavKey::class) { route ->
                     if (route is Screen) screenAsNavKeySerializer else null
+                }
+                polymorphicDefaultDeserializer(NavKey::class) { _ ->
+                    screenAsNavKeySerializer
                 }
             }
     }
