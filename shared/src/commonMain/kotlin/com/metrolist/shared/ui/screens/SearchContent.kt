@@ -192,7 +192,7 @@ fun SearchContent(
     val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWide = maxWidth > 840.dp
+        val isWide = maxWidth >= 960.dp
 
         AnimatedContent(
             targetState = contentState,
@@ -544,7 +544,7 @@ private fun RecentSearchItemCard(
     onLongClick: () -> Unit,
     isWide: Boolean = false,
 ) {
-    val cardSize = if (isWide) 230.dp else 115.dp
+    val cardSize = if (isWide) 180.dp else 130.dp
     Column(
         modifier =
             Modifier

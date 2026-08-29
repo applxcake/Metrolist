@@ -90,7 +90,8 @@ fun ArtistContent(
     showArtistHeader: Boolean = true,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val isWide = maxWidth > 840.dp
+        val isWide = maxWidth >= 960.dp
+        val isMedium = maxWidth >= 600.dp && !isWide
 
         LazyColumn(
             state = listState,
@@ -108,6 +109,7 @@ fun ArtistContent(
                     ArtistHeader(
                         artist = artist,
                         isWide = isWide,
+                        isMedium = isMedium,
                         text = text,
                         onShuffleClick = onShuffleClick,
                         onMixClick = onMixClick,
@@ -122,6 +124,7 @@ fun ArtistContent(
                 onItemLongClick = onItemLongClick,
                 onViewAllClick = onViewAllClick,
                 isWide = isWide,
+                isMedium = isMedium,
             )
 
             if (footer != null) {
@@ -140,6 +143,7 @@ fun LazyListScope.renderArtistSections(
     onItemLongClick: (YTItem) -> Unit,
     onViewAllClick: (String) -> Unit,
     isWide: Boolean = false,
+    isMedium: Boolean = false,
 ) {
     sections.forEach { (title, items) ->
         if (items.isNotEmpty() && title != "header") {
@@ -148,10 +152,10 @@ fun LazyListScope.renderArtistSections(
                     Column(modifier = Modifier.widthIn(max = 1400.dp)) {
                         SectionTitle(
                             title = title,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
                             onClick = { onViewAllClick(title) },
                             seeAllLabel = text.viewAll,
-                            isWide = isWide,
+                            isWide = isWide || isMedium,
                         )
 
                         ArtistSectionContent(
@@ -160,9 +164,10 @@ fun LazyListScope.renderArtistSections(
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
                             isWide = isWide,
+                            isMedium = isMedium,
                         )
 
-                        Spacer(Modifier.height(if (isWide) 32.dp else 24.dp))
+                        Spacer(Modifier.height(if (isWide) 32.dp else 20.dp))
                     }
                 }
             }
@@ -174,15 +179,24 @@ fun LazyListScope.renderArtistSections(
 private fun ArtistHeader(
     artist: ArtistItem,
     isWide: Boolean,
+    isMedium: Boolean = false,
     text: ArtistContentText,
     onShuffleClick: () -> Unit = {},
     onMixClick: () -> Unit = {},
 ) {
+    val isSpacious = isWide || isMedium
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (isWide) 400.dp else 320.dp),
+                .heightIn(
+                    min =
+                        when {
+                            isWide -> 380.dp
+                            isMedium -> 280.dp
+                            else -> 220.dp
+                        },
+                ),
     ) {
         // Banner background
         if (artist.banner != null) {
@@ -210,38 +224,60 @@ private fun ArtistHeader(
         }
 
         // Content
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = 32.dp), contentAlignment = Alignment.BottomCenter) {
+        val bottomPadding =
+            when {
+                isWide -> 32.dp
+                else -> 20.dp
+            }
+        Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding), contentAlignment = Alignment.BottomCenter) {
             Column(
                 modifier =
                     Modifier
                         .widthIn(max = 1400.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = if (isWide) 48.dp else 16.dp),
-                horizontalAlignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally,
+                        .padding(
+                            horizontal =
+                                when {
+                                    isWide -> 48.dp
+                                    isMedium -> 28.dp
+                                    else -> 16.dp
+                                },
+                        ),
+                horizontalAlignment = if (isSpacious) Alignment.Start else Alignment.CenterHorizontally,
             ) {
                 if (!isWide || artist.banner == null) {
                     AsyncImage(
                         url = artist.thumbnail ?: "",
                         modifier =
                             Modifier
-                                .size(if (isWide) 200.dp else 160.dp)
-                                .clip(CircleShape),
+                                .size(
+                                    when {
+                                        isWide -> 180.dp
+                                        isMedium -> 120.dp
+                                        else -> 96.dp
+                                    },
+                                ).clip(CircleShape),
                         contentScale = ContentScale.Crop,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
 
                 Text(
                     text = artist.title,
-                    style = if (isWide) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall,
+                    style =
+                        when {
+                            isWide -> MaterialTheme.typography.displayMedium
+                            isMedium -> MaterialTheme.typography.headlineLarge
+                            else -> MaterialTheme.typography.headlineMedium
+                        },
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = if (isWide) TextAlign.Start else TextAlign.Center,
+                    textAlign = if (isSpacious) TextAlign.Start else TextAlign.Center,
                 )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (isWide) Arrangement.Start else Arrangement.Center,
+                    horizontalArrangement = if (isSpacious) Arrangement.Start else Arrangement.Center,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     artist.monthlyListeners?.let {
@@ -321,31 +357,55 @@ private fun ArtistSectionContent(
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     isWide: Boolean = false,
+    isMedium: Boolean = false,
 ) {
+    val isSpacious = isWide || isMedium
+    val sectionHorizontalPadding =
+        when {
+            isWide -> 24.dp
+            else -> 16.dp
+        }
     if (title.lowercase().contains("track") || title.lowercase().contains("song")) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = sectionHorizontalPadding)) {
             items.take(5).forEach { item ->
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
                     onShowMenu = { onItemLongClick(item) },
-                    clickableMetadata = isWide,
+                    clickableMetadata = isSpacious,
                 )
             }
         }
     } else {
+        val itemWidth =
+            when {
+                isWide -> 210.dp
+                isMedium -> 160.dp
+                else -> 140.dp
+            }
+        val imageSize =
+            when {
+                isWide -> 200.dp
+                isMedium -> 150.dp
+                else -> 130.dp
+            }
+        val rowSpacing =
+            when {
+                isWide -> 16.dp
+                else -> 12.dp
+            }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
+            contentPadding = PaddingValues(horizontal = sectionHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             items(items, key = { it.id }) { item ->
-                Box(Modifier.width(if (isWide) 230.dp else 150.dp)) {
+                Box(Modifier.width(itemWidth)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongClick = { onItemLongClick(item) },
-                        imageSize = if (isWide) 220.dp else 140.dp,
-                        clickableMetadata = isWide,
+                        imageSize = imageSize,
+                        clickableMetadata = isSpacious,
                     )
                 }
             }

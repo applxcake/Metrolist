@@ -35,6 +35,7 @@ import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 data class AlbumContentText(
     val play: String,
@@ -72,7 +73,8 @@ fun AlbumContent(
     trackContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val isWide = maxWidth > 840.dp
+        val isWide = maxWidth >= 960.dp
+        val isMedium = maxWidth >= 600.dp && !isWide
 
         if (isWide) {
             // Desktop Wide Layout: Centered 1400dp content
@@ -89,12 +91,12 @@ fun AlbumContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                            .padding(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header
                     Column(
-                        modifier = Modifier.width(350.dp),
+                        modifier = Modifier.width(300.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
                         if (onBackClick != null) {
@@ -102,7 +104,7 @@ fun AlbumContent(
                                 onClick = onBackClick,
                                 modifier = Modifier.padding(bottom = 16.dp),
                             ) {
-                                Icon(com.metrolist.shared.ui.icons.MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                             }
                         }
 
@@ -189,13 +191,23 @@ fun AlbumContent(
                 contentPadding = contentPadding,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val itemModifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth()
+                val itemModifier =
+                    Modifier
+                        .widthIn(max = 1400.dp)
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal =
+                                when {
+                                    isMedium -> 16.dp
+                                    else -> 0.dp
+                                },
+                        )
 
                 if (onBackClick != null) {
                     item(key = "back_button") {
                         Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
                             FilledTonalIconButton(onClick = onBackClick) {
-                                Icon(com.metrolist.shared.ui.icons.MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                             }
                         }
                     }
@@ -222,6 +234,7 @@ fun AlbumContent(
                             isFavorite = isFavorite,
                             playLabel = text.play,
                             shuffleLabel = text.shuffle,
+                            isMedium = isMedium,
                         )
                     }
                 }

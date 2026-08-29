@@ -67,6 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -176,7 +177,13 @@ fun WindowScope.CustomTitleBar(
 ) {
     var showAccountPanel by remember { mutableStateOf(false) }
 
-    val searchWidth = 420.dp
+    val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val isWindowTight = adaptiveInfo.windowSizeClass.minWidthDp < 960
+    val searchWidth =
+        when {
+            isWindowTight -> 280.dp
+            else -> 420.dp
+        }
 
     val useWaylandDrag = remember { OsUtil.isLinux && WaylandScale.isWayland() }
     val isMacOS = OsUtil.isMac
@@ -336,6 +343,11 @@ fun WindowScope.TopBarWithPlayer(
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
+    val adaptiveInfo =
+        androidx.compose.material3.adaptive
+            .currentWindowAdaptiveInfoV2()
+    val isWindowTight = adaptiveInfo.windowSizeClass.minWidthDp < 960
+
     val playPauseWeight by animateFloatAsState(
         targetValue =
             if (isPlayPausePressed) {
@@ -411,19 +423,21 @@ fun WindowScope.TopBarWithPlayer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            IconButton(
-                                onClick = { PlayerState.toggleShuffle() },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Shuffle,
-                                    contentDescription = stringResource(Res.string.shuffle),
-                                    tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
+                            if (!isWindowTight) {
+                                IconButton(
+                                    onClick = { PlayerState.toggleShuffle() },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.Shuffle,
+                                        contentDescription = stringResource(Res.string.shuffle),
+                                        tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
 
-                            Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(4.dp))
+                            }
 
                             FilledTonalButton(
                                 onClick = { PlayerState.skipPrevious() },
@@ -455,7 +469,7 @@ fun WindowScope.TopBarWithPlayer(
                                         containerColor = colorScheme.primary,
                                         contentColor = colorScheme.onPrimary,
                                     ),
-                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                contentPadding = PaddingValues(horizontal = if (isWindowTight) 8.dp else 16.dp),
                                 modifier = Modifier.height(36.dp).weight(playPauseWeight),
                             ) {
                                 Row(
@@ -467,13 +481,15 @@ fun WindowScope.TopBarWithPlayer(
                                         null,
                                         modifier = Modifier.size(18.dp),
                                     )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                    )
+                                    if (!isWindowTight) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
 
@@ -494,27 +510,29 @@ fun WindowScope.TopBarWithPlayer(
                                 Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), modifier = Modifier.size(18.dp))
                             }
 
-                            Spacer(Modifier.width(4.dp))
+                            if (!isWindowTight) {
+                                Spacer(Modifier.width(4.dp))
 
-                            IconButton(
-                                onClick = { PlayerState.cycleRepeatMode() },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    if (PlayerState.repeatMode == RepeatMode.ONE) {
-                                        MetrolistIcons.Outlined.RepeatOne
-                                    } else {
-                                        MetrolistIcons.Outlined.Repeat
-                                    },
-                                    contentDescription = stringResource(Res.string.repeat),
-                                    tint =
-                                        if (PlayerState.repeatMode != RepeatMode.OFF) {
-                                            colorScheme.primary
+                                IconButton(
+                                    onClick = { PlayerState.cycleRepeatMode() },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        if (PlayerState.repeatMode == RepeatMode.ONE) {
+                                            MetrolistIcons.Outlined.RepeatOne
                                         } else {
-                                            colorScheme.onSurfaceVariant
+                                            MetrolistIcons.Outlined.Repeat
                                         },
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                        contentDescription = stringResource(Res.string.repeat),
+                                        tint =
+                                            if (PlayerState.repeatMode != RepeatMode.OFF) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }

@@ -75,7 +75,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val isWide = maxWidth > 840.dp
+        val isWide = maxWidth >= 960.dp
         val horizontalPadding = if (isWide) (maxWidth - 1400.dp).coerceAtLeast(0.dp) / 2 else 0.dp
 
         if (pageData.sections.size == 1) {
@@ -114,7 +114,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 200.dp),
+                    columns = GridCells.Adaptive(minSize = 160.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding =
                         PaddingValues(

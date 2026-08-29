@@ -336,7 +336,7 @@ private fun ListenTogetherWelcomeScreen(
         modifier = Modifier.fillMaxSize().padding(MdSpacing.md),
         contentAlignment = Alignment.Center,
     ) {
-        val wide = maxWidth >= 840.dp
+        val wide = maxWidth >= 960.dp
 
         if (wide) {
             Row(

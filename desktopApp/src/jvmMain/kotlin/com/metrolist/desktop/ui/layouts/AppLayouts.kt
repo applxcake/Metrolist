@@ -302,7 +302,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 onMaximize = onMaximized,
                 selectedNavIndex = layoutState.selectedNavIndex,
                 onNavSelect = layoutState.onNavSelect,
-                hideSearch = adaptiveLayout.widthBreakpoint <= AdaptiveWidthBreakpoint.MEDIUM,
+                hideSearch = adaptiveLayout.widthBreakpoint < AdaptiveWidthBreakpoint.MEDIUM,
                 onRefresh = refreshActionFor(route),
             )
         }

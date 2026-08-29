@@ -111,7 +111,8 @@ fun HomeScreen(colorScheme: ColorScheme) {
     val text = homeContentText()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth > 840.dp
+        val isWide = maxWidth >= 960.dp
+        val isMedium = maxWidth >= 600.dp && !isWide
 
         HomeContent(
             uiState = uiState,
@@ -131,6 +132,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                             shelf = shelf,
                             onItemClick = { item -> openHomeItem(item, emptyList()) },
                             isWide = isWide,
+                            isMedium = isMedium,
                         )
                         true
                     }
@@ -148,6 +150,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                             onArtistClick = { artistId -> ArtistState.fetchArtistData(artistId) },
                             onAlbumClick = { albumId -> PlaylistAlbumState.fetchAlbumData(albumId) },
                             isWide = isWide,
+                            isMedium = isMedium,
                         )
                         true
                     }
@@ -157,7 +160,12 @@ fun HomeScreen(colorScheme: ColorScheme) {
                 if (uiState.chips.isNotEmpty()) {
                     item(key = "chips") {
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                            val chipsModifier =
+                                when {
+                                    isWide -> Modifier.widthIn(max = 1400.dp).fillMaxWidth()
+                                    else -> Modifier.fillMaxWidth()
+                                }
+                            Box(modifier = chipsModifier) {
                                 ChipsRow(
                                     chips = uiState.chips.map { it to it.title },
                                     currentValue = uiState.selectedChip,
@@ -179,25 +187,43 @@ private fun DesktopSpotifyShelf(
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     isWide: Boolean,
+    isMedium: Boolean = false,
 ) {
-    val horizontalPadding = if (isWide) 24.dp else 16.dp
-    val cardWidth = if (isWide) 180.dp else 150.dp
-    val imageSize = if (isWide) 180.dp else 150.dp
+    val horizontalPadding =
+        when {
+            isWide -> 24.dp
+            isMedium -> 20.dp
+            else -> 16.dp
+        }
+    val cardWidth =
+        when {
+            isWide -> 176.dp
+            isMedium -> 144.dp
+            else -> 128.dp
+        }
+    val imageSize = cardWidth
 
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
             title = shelf.title,
-            isWide = isWide,
+            isWide = isWide || isMedium,
             modifier = Modifier.padding(horizontal = horizontalPadding),
         )
         Spacer(Modifier.height(8.dp))
 
         when (shelf.style) {
             HomeShelfStyle.MOOD_AND_GENRES -> {
+                val rowsCount = if (isWide) 3 else 2
                 val verticalSpacing = if (isWide) 10.dp else 8.dp
+                val genreWidth =
+                    when {
+                        isWide -> 280.dp
+                        isMedium -> 210.dp
+                        else -> 160.dp
+                    }
                 LazyHorizontalGrid(
-                    rows = GridCells.Fixed(3),
-                    modifier = Modifier.fillMaxWidth().height(52.dp * 3 + verticalSpacing * 2),
+                    rows = GridCells.Fixed(rowsCount),
+                    modifier = Modifier.fillMaxWidth().height(52.dp * rowsCount + verticalSpacing * (rowsCount - 1)),
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(verticalSpacing),
@@ -207,7 +233,7 @@ private fun DesktopSpotifyShelf(
                             title = item.title,
                             onClick = { onItemClick(item) },
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.width(if (isWide) 300.dp else 180.dp),
+                            modifier = Modifier.width(genreWidth),
                         )
                     }
                 }
@@ -224,7 +250,7 @@ private fun DesktopSpotifyShelf(
                             onClick = { onItemClick(item) },
                             onArtistClick = onArtistClick,
                             onAlbumClick = onAlbumClick,
-                            clickableMetadata = isWide,
+                            clickableMetadata = isWide || isMedium,
                         )
                     }
                 }
@@ -234,7 +260,7 @@ private fun DesktopSpotifyShelf(
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
                 ) {
                     itemsIndexed(shelf.items, key = { index, item -> item.homeKey(index) }) { _, item ->
                         Box(Modifier.width(cardWidth)) {
@@ -244,7 +270,7 @@ private fun DesktopSpotifyShelf(
                                 onArtistClick = onArtistClick,
                                 onAlbumClick = onAlbumClick,
                                 imageSize = imageSize,
-                                clickableMetadata = isWide,
+                                clickableMetadata = isWide || isMedium,
                             )
                         }
                     }
@@ -259,12 +285,26 @@ private fun DesktopSpeedDialShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
     isWide: Boolean,
+    isMedium: Boolean = false,
 ) {
+    val horizontalPadding =
+        when {
+            isWide -> 24.dp
+            isMedium -> 20.dp
+            else -> 16.dp
+        }
+    val itemSize =
+        when {
+            isWide -> 160.dp
+            isMedium -> 126.dp
+            else -> 110.dp
+        }
+
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
             title = shelf.title,
-            isWide = isWide,
-            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+            isWide = isWide || isMedium,
+            modifier = Modifier.padding(horizontal = horizontalPadding),
         )
         Spacer(Modifier.height(8.dp))
         SpeedDialGrid(
@@ -273,8 +313,8 @@ private fun DesktopSpeedDialShelf(
             surprisePinned = shelf.speedDialSurprisePinned ?: false,
             onItemClick = onItemClick,
             isLandscape = true,
-            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
-            landscapeMaxItemSize = if (isWide) 170.dp else 136.dp,
+            modifier = Modifier.padding(horizontal = horizontalPadding),
+            landscapeMaxItemSize = itemSize,
             showSurprise = false,
         )
     }

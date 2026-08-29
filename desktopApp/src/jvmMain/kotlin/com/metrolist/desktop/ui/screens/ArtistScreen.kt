@@ -216,7 +216,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
         )
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val isWide = maxWidth > 840.dp
+            val isWide = maxWidth >= 960.dp
+            val isMedium = maxWidth >= 600.dp && !isWide
 
             LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize()) {
                 item {
@@ -224,8 +225,14 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 440.dp)
-                                .cursorContextMenu(artistMenu),
+                                .heightIn(
+                                    min =
+                                        when {
+                                            isWide -> 440.dp
+                                            isMedium -> 340.dp
+                                            else -> 280.dp
+                                        },
+                                ).cursorContextMenu(artistMenu),
                     ) {
                         val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
@@ -307,7 +314,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Spacer(Modifier.height(240.dp))
+                            Spacer(
+                                Modifier.height(
+                                    when {
+                                        isWide -> 240.dp
+                                        isMedium -> 140.dp
+                                        else -> 100.dp
+                                    },
+                                ),
+                            )
 
                             Column(
                                 modifier =
@@ -319,13 +334,29 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                                            .padding(
+                                                horizontal =
+                                                    when {
+                                                        isWide -> 32.dp
+                                                        else -> 20.dp
+                                                    },
+                                                vertical =
+                                                    when {
+                                                        isWide -> 24.dp
+                                                        else -> 16.dp
+                                                    },
+                                            ),
                                 ) {
                                     Text(
                                         text = artistInfo?.title ?: stringResource(Res.string.unknown_artist_fallback),
                                         style = MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 44.sp,
+                                        fontSize =
+                                            when {
+                                                isWide -> 44.sp
+                                                isMedium -> 32.sp
+                                                else -> 26.sp
+                                            },
                                         color = Color.White,
                                     )
 
@@ -339,8 +370,13 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                                     Spacer(Modifier.height(16.dp))
 
+                                    val buttonHorizontalPadding =
+                                        when {
+                                            isWide -> 20.dp
+                                            else -> 14.dp
+                                        }
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         // Shuffle Button
@@ -353,7 +389,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                     containerColor = colorScheme.primary,
                                                     contentColor = colorScheme.onPrimary,
                                                 ),
-                                            contentPadding = PaddingValues(horizontal = 20.dp),
+                                            contentPadding = PaddingValues(horizontal = buttonHorizontalPadding),
                                         ) {
                                             Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -369,7 +405,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                     containerColor = colorScheme.secondaryContainer,
                                                     contentColor = colorScheme.onSecondaryContainer,
                                                 ),
-                                            contentPadding = PaddingValues(horizontal = 20.dp),
+                                            contentPadding = PaddingValues(horizontal = buttonHorizontalPadding),
                                         ) {
                                             Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(8.dp))
@@ -386,7 +422,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                         containerColor = colorScheme.secondaryContainer,
                                                         contentColor = colorScheme.onSecondaryContainer,
                                                     ),
-                                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                                contentPadding = PaddingValues(horizontal = buttonHorizontalPadding),
                                             ) {
                                                 Text(
                                                     text = (
@@ -429,8 +465,14 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     Surface(
                                         modifier =
                                             Modifier
-                                                .padding(horizontal = 32.dp, vertical = 8.dp)
-                                                .fillMaxWidth(),
+                                                .padding(
+                                                    horizontal =
+                                                        when {
+                                                            isWide -> 32.dp
+                                                            else -> 20.dp
+                                                        },
+                                                    vertical = 8.dp,
+                                                ).fillMaxWidth(),
                                         shape = RoundedCornerShape(16.dp),
                                         color = colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
                                     ) {
@@ -674,8 +716,19 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     }
                                 } else {
                                     val focusScrollScope = rememberCoroutineScope()
+                                    val gridItemWidth =
+                                        when {
+                                            isWide -> 210.dp
+                                            isMedium -> 160.dp
+                                            else -> 140.dp
+                                        }
+                                    val rowSpacing =
+                                        when {
+                                            isWide -> 16.dp
+                                            else -> 12.dp
+                                        }
                                     LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(rowSpacing),
                                         contentPadding = PaddingValues(horizontal = 16.dp),
                                     ) {
                                         items(sectionItems) { item ->
@@ -684,7 +737,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 item,
                                                 colorScheme,
                                                 Modifier
-                                                    .width(230.dp)
+                                                    .width(gridItemWidth)
                                                     .bringIntoViewRequester(bringIntoViewRequester)
                                                     .onFocusChanged {
                                                         if (it.hasFocus) focusScrollScope.launch { bringIntoViewRequester.bringIntoView() }
@@ -847,39 +900,45 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
         }
         HorizontalDivider(color = colorScheme.surfaceVariant.copy(alpha = 0.5f))
 
-        if (loading) {
-            LoadingScreen()
-        } else if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(Res.string.no_items_found), color = colorScheme.onSurfaceVariant)
+        when {
+            loading -> {
+                LoadingScreen()
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(items) { item ->
-                    YTListItem(item, colorScheme) {
-                        when (item) {
-                            is SongItem -> {
-                                PlayerState.playTrack(item)
-                            }
 
-                            is ArtistItem -> {
-                                ArtistState.clearArtistSection()
-                                ArtistState.fetchArtistData(item.id)
-                            }
+            items.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(Res.string.no_items_found), color = colorScheme.onSurfaceVariant)
+                }
+            }
 
-                            is AlbumItem -> {
-                                PlaylistAlbumState.fetchAlbumData(item.id)
-                            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(items) { item ->
+                        YTListItem(item, colorScheme) {
+                            when (item) {
+                                is SongItem -> {
+                                    PlayerState.playTrack(item)
+                                }
 
-                            is PlaylistItem -> {
-                                PlaylistAlbumState.fetchPlaylistData(item.id)
-                            }
+                                is ArtistItem -> {
+                                    ArtistState.clearArtistSection()
+                                    ArtistState.fetchArtistData(item.id)
+                                }
 
-                            else -> {}
+                                is AlbumItem -> {
+                                    PlaylistAlbumState.fetchAlbumData(item.id)
+                                }
+
+                                is PlaylistItem -> {
+                                    PlaylistAlbumState.fetchPlaylistData(item.id)
+                                }
+
+                                else -> {}
+                            }
                         }
                     }
                 }

@@ -202,17 +202,17 @@ fun PersistentPlayerDrawer(
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
     val preferredWidth =
         if (widthClass < 600) {
+            300.dp
+        } else if (widthClass < 960) {
             320.dp
-        } else if (widthClass < 840) {
-            360.dp
         } else {
-            420.dp
+            400.dp
         }
     val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val targetDrawerWidth =
         if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-            availableWidth.coerceAtLeast(320.dp)
+            300.dp
         } else {
             minOf(preferredWidth, if (lyricsRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
         }
@@ -301,17 +301,17 @@ fun LyricsDrawer(
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
     val preferredWidth =
         if (widthClass < 600) {
-            340.dp
-        } else if (widthClass < 840) {
-            380.dp
+            300.dp
+        } else if (widthClass < 960) {
+            320.dp
         } else {
-            460.dp
+            420.dp
         }
     val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val targetDrawerWidth =
         if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-            availableWidth.coerceAtLeast(340.dp)
+            300.dp
         } else {
             minOf(preferredWidth, if (queueRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
         }
@@ -1136,19 +1136,27 @@ fun StandardBottomPlayer(
 
             // Adaptive breakpoints
             val isCompact = width < 600.dp
-            val isMedium = width >= 600.dp && width < 840.dp
-            val isExpanded = width >= 840.dp && width < 1200.dp
-            val isLargeOrExtraLarge = width >= 1200.dp
+            val isMedium = width >= 600.dp && width < 960.dp
+            val isExpanded = width >= 960.dp && width < 1280.dp
+            val isLargeOrExtraLarge = width >= 1280.dp
+            val isWide = isExpanded || isLargeOrExtraLarge
 
-            val showAllActions = isExpanded || isLargeOrExtraLarge
-            val showLikeShare = width >= 840.dp
-            val showTimeLabels = isExpanded || isLargeOrExtraLarge
-            val controlsButtonHeight = if (isCompact) 40.dp else 52.dp
+            val showAllActions = isWide
+            val showLikeShare = isWide
+            val showTimeLabels = isLargeOrExtraLarge
+            val controlsButtonHeight =
+                if (isCompact) {
+                    40.dp
+                } else if (isMedium) {
+                    44.dp
+                } else {
+                    52.dp
+                }
 
             if (isCompact) {
                 // COMPACT MOBILE-LIKE LAYOUT: 2 columns
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 24.dp),
+                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // LEFT: Song Info
@@ -1158,7 +1166,7 @@ fun StandardBottomPlayer(
                     ) {
                         AsyncImage(
                             url = PlayerState.currentArtworkUrl ?: "",
-                            modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
+                            modifier = Modifier.songThumbSize(PlayerState.currentTrack, 44.dp).clip(RoundedCornerShape(8.dp)),
                             extractColor = true,
                             contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                         )
@@ -1315,10 +1323,12 @@ fun StandardBottomPlayer(
                 }
             } else {
                 val swapControls = PlayerState.swapPlayerControls
+                val horizontalPadding = if (isWide) 24.dp else 16.dp
+                val sectionGap = if (isWide) 16.dp else 8.dp
 
                 // STANDARD THREE COLUMN LAYOUT
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 24.dp),
+                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = horizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val songInfoSection: @Composable (Modifier, Boolean) -> Unit = { sectionModifier, isCentered ->
@@ -1386,23 +1396,24 @@ fun StandardBottomPlayer(
                                 }
                             }
 
-                            // Flexible space between title info and action buttons
-                            Spacer(Modifier.width(16.dp))
+                            if (showLikeShare) {
+                                Spacer(Modifier.width(12.dp))
 
-                            // LikeShare - vertically centered alongside title AND artists
-                            PlayerLikeShareButtons(
-                                isLiked = isLiked,
-                                onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                                onShareClick = {
-                                    PlayerState.currentTrack?.let { track ->
-                                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                    }
-                                },
-                                groupHeight = 36.dp,
-                                iconSize = 18.dp,
-                            )
+                                // LikeShare - vertically centered alongside title AND artists
+                                PlayerLikeShareButtons(
+                                    isLiked = isLiked,
+                                    onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                                    onShareClick = {
+                                        PlayerState.currentTrack?.let { track ->
+                                            AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                        }
+                                    },
+                                    groupHeight = 36.dp,
+                                    iconSize = 18.dp,
+                                )
+                            }
 
-                            if (!isCentered && width >= 1000.dp) {
+                            if (!isCentered && width >= 1100.dp) {
                                 Box(
                                     modifier = Modifier.weight(1f),
                                     contentAlignment = Alignment.CenterStart,
@@ -1430,7 +1441,14 @@ fun StandardBottomPlayer(
                                 onSkipPrevious = { PlayerState.skipPrevious() },
                                 onTogglePlay = { PlayerState.togglePlay() },
                                 onSkipNext = { PlayerState.skipNext() },
-                                modifier = Modifier.widthIn(max = 280.dp),
+                                modifier =
+                                    Modifier.widthIn(
+                                        max =
+                                            when {
+                                                isMedium -> 220.dp
+                                                else -> 280.dp
+                                            },
+                                    ),
                                 buttonHeight = controlsButtonHeight,
                                 showLabels = showTimeLabels,
                                 useRoundedRect = Settings.shared.useRoundedRectPlayButton,
@@ -1438,21 +1456,33 @@ fun StandardBottomPlayer(
                         }
                     }
 
+                    val songInfoWeight =
+                        when {
+                            isMedium -> 1.2f
+                            else -> 1f
+                        }
+                    val controlsWeight =
+                        when {
+                            isMedium -> 1.1f
+                            else -> 1f
+                        }
+                    val actionsWeight = 1f
+
                     if (swapControls) {
-                        controlsSection(Modifier.weight(1f))
-                        Spacer(Modifier.width(20.dp))
-                        songInfoSection(Modifier.weight(1f), true)
-                        Spacer(Modifier.width(20.dp))
+                        controlsSection(Modifier.weight(controlsWeight))
+                        Spacer(Modifier.width(sectionGap))
+                        songInfoSection(Modifier.weight(songInfoWeight), true)
+                        Spacer(Modifier.width(sectionGap))
                     } else {
-                        songInfoSection(Modifier.weight(1f), false)
-                        Spacer(Modifier.width(20.dp))
-                        controlsSection(Modifier.weight(1f))
-                        Spacer(Modifier.width(20.dp))
+                        songInfoSection(Modifier.weight(songInfoWeight), false)
+                        Spacer(Modifier.width(sectionGap))
+                        controlsSection(Modifier.weight(controlsWeight))
+                        Spacer(Modifier.width(sectionGap))
                     }
 
                     // RIGHT: Actions (balanced weight to center controls)
                     Row(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(actionsWeight).fillMaxHeight(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End,
                     ) {
