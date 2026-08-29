@@ -168,6 +168,11 @@ private fun handleShortcut(
                 true
             }
 
+            PlayerState.isFullscreen -> {
+                toggleWindowFullscreen()
+                true
+            }
+
             PlayerState.isExpanded -> {
                 PlayerState.isExpanded = false
                 true
@@ -264,15 +269,17 @@ private fun handleShortcut(
             true
         }
 
-        keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
-            if (UiState.showVideoFullscreen) {
-                UiState.showVideoFullscreen = false
-                PlayerState.isExpanded = false
-            } else if (UiState.showVideoViewer && (PlayerState.isVideoActive || PlayerState.isVideoAvailable)) {
-                UiState.showVideoFullscreen = true
+        keyCodeMatches(keyCode, Key.T, AwtKeyEvent.VK_T) -> {
+            if (UiState.showVideoViewer && (PlayerState.isVideoActive || PlayerState.isVideoAvailable)) {
+                UiState.showVideoFullscreen = PlayerState.isExpanded
             } else {
-                toggleWindowFullscreen()
+                PlayerState.toggleExpandedMode()
             }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
+            toggleWindowFullscreen()
             true
         }
 

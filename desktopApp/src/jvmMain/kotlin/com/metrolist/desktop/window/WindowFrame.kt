@@ -34,8 +34,8 @@ fun FrameWindowScope.WindowFrame(
     ) -> Unit,
 ) {
     if (!OsUtil.isWindows || !isWindows10OrLater()) {
-        LaunchedEffect(PlayerState.isExpanded, lastNormalPlacement) {
-            if (PlayerState.isExpanded && PlayerState.currentTrack != null) {
+        LaunchedEffect(PlayerState.isFullscreen, lastNormalPlacement) {
+            if (PlayerState.isFullscreen) {
                 state.placement = WindowPlacement.Fullscreen
             } else if (state.placement == WindowPlacement.Fullscreen) {
                 state.placement = lastNormalPlacement
@@ -44,12 +44,11 @@ fun FrameWindowScope.WindowFrame(
     }
 
     fun toggleFullscreen() {
-        if (!PlayerState.isExpanded) {
-            if (PlayerState.currentTrack == null) return
-            PlayerState.enterExpanded()
+        if (PlayerState.currentTrack == null) return
+        PlayerState.isFullscreen = !PlayerState.isFullscreen
+        if (PlayerState.isFullscreen) {
             state.placement = WindowPlacement.Fullscreen
         } else {
-            PlayerState.exitExpanded()
             if (state.placement == WindowPlacement.Fullscreen) {
                 state.placement = lastNormalPlacement
             }

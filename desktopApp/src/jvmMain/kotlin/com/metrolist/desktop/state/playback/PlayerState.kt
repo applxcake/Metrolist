@@ -764,10 +764,6 @@ object PlayerState {
     private fun isCurrentPlaybackTransitionSafeForVideo(): Boolean =
         videoPlaybackJob?.isActive == true && currentTrack?.id == player.currentSong.value?.id
 
-    fun toggleFullscreen() {
-        if (UiState.isPlayerExpanded || isExpanded) exitExpanded() else enterExpanded()
-    }
-
     fun toggleExpandedMode() {
         if (isExpanded) exitExpanded() else enterExpanded()
     }

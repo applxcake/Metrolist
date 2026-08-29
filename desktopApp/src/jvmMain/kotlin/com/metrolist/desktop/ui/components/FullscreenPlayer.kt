@@ -70,6 +70,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.close_queue
+import com.metrolist.shared.generated.resources.exit_expanded_mode
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.no_recommendations
 import com.metrolist.shared.generated.resources.queue
@@ -114,14 +115,7 @@ fun FullscreenPlayerView(
                     indication = null,
                     onClick = {},
                 ).focusRequester(fullscreenFocusRequester)
-                .onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                        toggleFullscreen()
-                        true
-                    } else {
-                        false
-                    }
-                }.focusable(),
+                .focusable(),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxW = maxWidth
@@ -177,12 +171,38 @@ fun FullscreenPlayerView(
                 }
             }
 
+            val backButton = @Composable {
+                if (isWide) {
+                    IconButton(
+                        onClick = {
+                            PlayerState.toggleExpandedMode()
+                        },
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(24.dp)
+                                .size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.exit_expanded_mode),
+                            tint = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+
             when (playerBackgroundStyle) {
                 PlayerBackgroundStyle.GRADIENT -> {
                     GradientBackground(seedColor) {
                         content()
                         if (!OsUtil.isWindows) {
-                            closeButton()
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
                 }
@@ -191,7 +211,11 @@ fun FullscreenPlayerView(
                     AnimatedGradientBackground(seedColor) {
                         content()
                         if (!OsUtil.isWindows) {
-                            closeButton()
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
                 }
@@ -209,7 +233,11 @@ fun FullscreenPlayerView(
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                     content()
                     if (!OsUtil.isWindows) {
-                        closeButton()
+                        if (PlayerState.isFullscreen) {
+                            closeButton()
+                        } else {
+                            backButton()
+                        }
                     }
                 }
 
@@ -217,14 +245,22 @@ fun FullscreenPlayerView(
                     LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
                     content()
                     if (!OsUtil.isWindows) {
-                        closeButton()
+                        if (PlayerState.isFullscreen) {
+                            closeButton()
+                        } else {
+                            backButton()
+                        }
                     }
                 }
 
                 PlayerBackgroundStyle.SOLID -> {
                     content()
                     if (!OsUtil.isWindows) {
-                        closeButton()
+                        if (PlayerState.isFullscreen) {
+                            closeButton()
+                        } else {
+                            backButton()
+                        }
                     }
                 }
             }

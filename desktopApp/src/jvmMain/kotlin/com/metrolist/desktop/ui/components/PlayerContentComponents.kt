@@ -243,7 +243,7 @@ fun PlayerCoreContent(
                         volume = PlayerState.volume,
                         onVolumeChange = { PlayerState.setVolumeLevel(it) },
                         onFullscreenClick = { toggleWindowFullscreen() },
-                        isFullscreen = PlayerState.isExpanded,
+                        isFullscreen = PlayerState.isFullscreen,
                         onShuffleClick = { PlayerState.toggleShuffle() },
                         isShuffled = PlayerState.shuffleEnabled,
                         onRepeatClick = {
