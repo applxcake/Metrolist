@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,6 +83,7 @@ fun SpeedDialGrid(
     landscapeMaxItemSize: Dp = 136.dp,
     gridState: LazyGridState? = null,
     showSurprise: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val showSurprise = showSurprise && shouldShowSpeedDialSurprise(items.size, surprisePinned)
     val surpriseIndex = if (showSurprise) minOf(8, items.size) else -1
@@ -101,6 +103,7 @@ fun SpeedDialGrid(
                     .fillMaxWidth()
                     .height(gridHeight)
                     .focusGroup(),
+            contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(itemGap),
             verticalArrangement = Arrangement.spacedBy(itemGap),
         ) {

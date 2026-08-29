@@ -307,6 +307,7 @@ private fun HomeSpeedDialShelf(
     isLandscape: Boolean = false,
     isWide: Boolean = false,
 ) {
+    val horizontalPadding = if (isWide) 24.dp else 16.dp
     SpeedDialGrid(
         items = shelf.items,
         pinnedIds = shelf.speedDialPinnedIds ?: emptyList(),
@@ -315,7 +316,8 @@ private fun HomeSpeedDialShelf(
         onShowSpeedDialMenu = onShowSpeedDialMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
         isLandscape = isLandscape,
-        modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+        modifier = if (isLandscape) Modifier else Modifier.padding(horizontal = horizontalPadding),
+        contentPadding = if (isLandscape) PaddingValues(horizontal = horizontalPadding) else PaddingValues(0.dp),
         landscapeMaxItemSize = if (isWide) 170.dp else 136.dp,
     )
 }

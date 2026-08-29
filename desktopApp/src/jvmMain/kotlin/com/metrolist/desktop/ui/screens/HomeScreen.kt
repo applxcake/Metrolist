@@ -293,12 +293,6 @@ private fun DesktopSpeedDialShelf(
             isMedium -> 20.dp
             else -> 16.dp
         }
-    val itemSize =
-        when {
-            isWide -> 160.dp
-            isMedium -> 126.dp
-            else -> 110.dp
-        }
 
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
@@ -307,16 +301,34 @@ private fun DesktopSpeedDialShelf(
             modifier = Modifier.padding(horizontal = horizontalPadding),
         )
         Spacer(Modifier.height(8.dp))
-        SpeedDialGrid(
-            items = shelf.items,
-            pinnedIds = shelf.speedDialPinnedIds ?: emptyList(),
-            surprisePinned = shelf.speedDialSurprisePinned ?: false,
-            onItemClick = onItemClick,
-            isLandscape = true,
-            modifier = Modifier.padding(horizontal = horizontalPadding),
-            landscapeMaxItemSize = itemSize,
-            showSurprise = false,
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val availableWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(0.dp)
+            val gap = 6.dp
+            val baseItemSize =
+                when {
+                    isWide -> 160.dp
+                    isMedium -> 126.dp
+                    else -> 110.dp
+                }
+            val columns = ((availableWidth + gap) / (baseItemSize + gap)).toInt().coerceIn(3, 9)
+            val dynamicItemSize =
+                if (columns > 0) {
+                    (availableWidth - gap * (columns - 1)) / columns
+                } else {
+                    baseItemSize
+                }
+
+            SpeedDialGrid(
+                items = shelf.items,
+                pinnedIds = shelf.speedDialPinnedIds ?: emptyList(),
+                surprisePinned = shelf.speedDialSurprisePinned ?: false,
+                onItemClick = onItemClick,
+                isLandscape = true,
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+                landscapeMaxItemSize = dynamicItemSize,
+                showSurprise = false,
+            )
+        }
     }
 }
 
