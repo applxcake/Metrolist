@@ -23,7 +23,7 @@ object UiState {
     var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
     var isNativeFullscreen by mutableStateOf(false)
-    var isPlayerFullscreen by mutableStateOf(false)
+    var isPlayerExpanded by mutableStateOf(false)
 
     // Tracks whether the window was maximized before entering fullscreen so we can restore it
     var wasMaximizedBeforeFullscreen by mutableStateOf(false)

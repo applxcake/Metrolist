@@ -141,7 +141,7 @@ object LayoutUtils {
     }
 
     fun syncContentState(route: Screen) {
-        PlayerState.exitFullscreen()
+        PlayerState.exitExpanded()
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
         UiState.showSettings = false

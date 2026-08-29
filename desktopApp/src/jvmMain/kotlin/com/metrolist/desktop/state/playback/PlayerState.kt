@@ -248,6 +248,7 @@ object PlayerState {
     private var gaplessPreloadResource: PlaybackResource? = null
     private var gaplessPreloadExpectedInstanceId = 0L
     var isExpanded by mutableStateOf(false)
+    var isFullscreen by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
     var isSubtitleActive by mutableStateOf(false)
@@ -764,16 +765,20 @@ object PlayerState {
         videoPlaybackJob?.isActive == true && currentTrack?.id == player.currentSong.value?.id
 
     fun toggleFullscreen() {
-        if (UiState.isPlayerFullscreen || isExpanded) exitFullscreen() else enterFullscreen()
+        if (UiState.isPlayerExpanded || isExpanded) exitExpanded() else enterExpanded()
     }
 
-    fun enterFullscreen() {
+    fun toggleExpandedMode() {
+        if (isExpanded) exitExpanded() else enterExpanded()
+    }
+
+    fun enterExpanded() {
         isExpanded = true
-        UiState.isPlayerFullscreen = true
+        UiState.isPlayerExpanded = true
     }
 
-    fun exitFullscreen() {
-        UiState.isPlayerFullscreen = false
+    fun exitExpanded() {
+        UiState.isPlayerExpanded = false
         isExpanded = false
     }
 

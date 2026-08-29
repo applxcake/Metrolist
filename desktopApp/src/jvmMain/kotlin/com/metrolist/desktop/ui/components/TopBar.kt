@@ -646,13 +646,13 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Icon(
                                     imageVector =
-                                        if (UiState.isPlayerFullscreen) {
+                                        if (UiState.isPlayerExpanded) {
                                             MetrolistIcons.Outlined.FullscreenExit
                                         } else {
                                             MetrolistIcons.Outlined.Fullscreen
                                         },
                                     contentDescription =
-                                        if (UiState.isPlayerFullscreen) {
+                                        if (UiState.isPlayerExpanded) {
                                             stringResource(
                                                 Res.string.exit_fullscreen,
                                             )
@@ -975,7 +975,7 @@ fun M3ExpressiveSearchBar(
 
                                 Key.Enter -> {
                                     if (isSearchFocused) {
-                                        PlayerState.exitFullscreen()
+                                        PlayerState.exitExpanded()
                                         val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
                                         if (targetQuery.isNotBlank()) {
                                             if (SearchState.search(targetQuery)) onSearchChange("")
@@ -1011,7 +1011,7 @@ fun M3ExpressiveSearchBar(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions =
                 KeyboardActions(onSearch = {
-                    PlayerState.exitFullscreen()
+                    PlayerState.exitExpanded()
                     if (SearchState.search(searchText)) onSearchChange("")
                     focusManager.clearFocus()
                 }),
@@ -1103,7 +1103,7 @@ fun M3ExpressiveSearchBar(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(bg)
                                     .clickable {
-                                        PlayerState.exitFullscreen()
+                                        PlayerState.exitExpanded()
                                         onSearchChange(query)
                                         if (SearchState.search(query)) onSearchChange("")
                                         isSearchFocused = false

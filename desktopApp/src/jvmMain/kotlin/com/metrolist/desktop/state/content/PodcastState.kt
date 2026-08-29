@@ -27,7 +27,7 @@ object PodcastState {
         addToHistory: Boolean = true,
     ) {
         if (addToHistory) DesktopNavigation.navigate(Screen.Podcast(podcastId))
-        PlayerState.exitFullscreen()
+        PlayerState.exitExpanded()
         selectedPodcastId = podcastId
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistId = null

@@ -87,7 +87,7 @@ fun AccountMenu(
             UiState.showSignIn = true
             UiState.showSwitchChannel = false
             UiState.showSettings = false
-            PlayerState.exitFullscreen()
+            PlayerState.exitExpanded()
         },
         onTokenLogin = { UiState.showTokenLogin = true },
         onSwitchChannel = { UiState.showSwitchChannel = true },
@@ -98,13 +98,13 @@ fun AccountMenu(
             UiState.showSettings = false
             UiState.showSignIn = false
             UiState.showSwitchChannel = false
-            PlayerState.exitFullscreen()
+            PlayerState.exitExpanded()
         },
         onNavigateToSettings = {
             UiState.showSettings = true
             UiState.showSignIn = false
             UiState.showSwitchChannel = false
-            PlayerState.exitFullscreen()
+            PlayerState.exitExpanded()
         },
         onLogout = performLogout,
         isLoggingOut = isLoggingOut,

@@ -46,10 +46,10 @@ fun FrameWindowScope.WindowFrame(
     fun toggleFullscreen() {
         if (!PlayerState.isExpanded) {
             if (PlayerState.currentTrack == null) return
-            PlayerState.enterFullscreen()
+            PlayerState.enterExpanded()
             state.placement = WindowPlacement.Fullscreen
         } else {
-            PlayerState.exitFullscreen()
+            PlayerState.exitExpanded()
             if (state.placement == WindowPlacement.Fullscreen) {
                 state.placement = lastNormalPlacement
             }

@@ -143,7 +143,7 @@ fun FloatingSearchOverlay(
         if (selectedIndex in querySuggestions.indices) {
             val (finalQuery, _) = querySuggestions[selectedIndex]
             if (finalQuery.isNotBlank()) {
-                if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                if (PlayerState.isExpanded) PlayerState.exitExpanded()
                 SearchState.search(finalQuery)
                 animateDismiss()
             }
@@ -155,27 +155,27 @@ fun FloatingSearchOverlay(
                 }
 
                 is BrowseItem -> {
-                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                     BrowseState.fetchBrowseData(item.id, item.params, item.title)
                 }
 
                 is PodcastItem -> {
-                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                     BrowseState.fetchBrowseData(item.id, null, item.title)
                 }
 
                 is ArtistItem -> {
-                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                     ArtistState.fetchArtistData(item.id)
                 }
 
                 is PlaylistItem -> {
-                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                     PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                 }
 
                 is AlbumItem -> {
-                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                     PlaylistAlbumState.fetchAlbumData(item.id)
                 }
 
@@ -184,7 +184,7 @@ fun FloatingSearchOverlay(
             animateDismiss()
         } else {
             if (query.isNotBlank()) {
-                if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                if (PlayerState.isExpanded) PlayerState.exitExpanded()
                 SearchState.search(query)
                 animateDismiss()
             }
@@ -398,7 +398,7 @@ fun FloatingSearchOverlay(
                                                 selected = isSelected
                                                 role = Role.RadioButton
                                             }.clickable {
-                                                if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                 SearchState.search(entry)
                                                 animateDismiss()
                                             }.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -465,27 +465,27 @@ fun FloatingSearchOverlay(
                                                 }
 
                                                 is BrowseItem -> {
-                                                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                     BrowseState.fetchBrowseData(item.id, item.params, item.title)
                                                 }
 
                                                 is PodcastItem -> {
-                                                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                     BrowseState.fetchBrowseData(item.id, null, item.title)
                                                 }
 
                                                 is ArtistItem -> {
-                                                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                     ArtistState.fetchArtistData(item.id)
                                                 }
 
                                                 is PlaylistItem -> {
-                                                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                     PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                                                 }
 
                                                 is AlbumItem -> {
-                                                    if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+                                                    if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                     PlaylistAlbumState.fetchAlbumData(item.id)
                                                 }
 

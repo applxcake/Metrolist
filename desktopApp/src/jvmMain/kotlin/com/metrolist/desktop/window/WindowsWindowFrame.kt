@@ -381,7 +381,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
         if (!PlayerState.isExpanded) {
-            PlayerState.enterFullscreen()
+            PlayerState.enterExpanded()
             procedure.isFullscreen = true
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
@@ -404,7 +404,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
             )
         } else {
-            PlayerState.exitFullscreen()
+            PlayerState.exitExpanded()
             procedure.isFullscreen = false
 
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
@@ -443,7 +443,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             {},
             ::windowsToggleFullscreen,
         )
-        if (PlayerState.player.currentSong.value != null && UiState.isPlayerFullscreen) {
+        if (PlayerState.player.currentSong.value != null && UiState.isPlayerExpanded) {
             CaptionButton(
                 onClick = {
                     windowsToggleFullscreen()
