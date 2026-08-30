@@ -19,7 +19,7 @@ class NavigationStateTest {
         val backStack =
             NavBackStack<NavKey>(
                 Screen.Home,
-                Screen.AboutArtist("artist", "Artist"),
+                Screen.Artist("artist"),
                 Screen.Playlist("playlist", thumbnailHint = "thumbnail"),
             )
 

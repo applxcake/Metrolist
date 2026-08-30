@@ -7,8 +7,8 @@ class ArtworkUrlTest {
     @Test
     fun rewritesGoogleArtworkSizeAndCapsLargeRequests() {
         assertEquals(
-            "https://lh3.googleusercontent.com/image=s1200-l90-rj",
-            sizedArtworkUrl("https://lh3.googleusercontent.com/image=w4096-h4096-l90-rj", 2400),
+            "https://lh3.googleusercontent.com/image=s2400-l90-rj",
+            sizedArtworkUrl("https://lh3.googleusercontent.com/image=w4096-h4096-l90-rj", 4000),
         )
     }
 
@@ -38,10 +38,14 @@ class ArtworkUrlTest {
     }
 
     @Test
-    fun canonicalArtworkUsesOneBestGoogleResolution() {
+    fun canonicalArtworkUsesAtLeastTheStandardResolution() {
         val expected = "https://yt3.googleusercontent.com/image=s1200-l90-rj"
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s100-l90-rj"))
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s544-l90-rj"))
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=w1200-h1200-l90-rj"))
+        assertEquals(
+            "https://yt3.googleusercontent.com/image=s2400-l90-rj",
+            canonicalArtworkUrl(highResolutionArtworkUrl("https://yt3.googleusercontent.com/image=s100-l90-rj")),
+        )
     }
 }

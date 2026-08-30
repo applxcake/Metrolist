@@ -27,7 +27,7 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.screens.AlbumScreen
-import com.metrolist.desktop.ui.screens.ArtistScreen
+import com.metrolist.desktop.ui.screens.ArtistScreenHost
 import com.metrolist.desktop.ui.screens.BrowseScreen
 import com.metrolist.desktop.ui.screens.HistoryScreen
 import com.metrolist.desktop.ui.screens.HomeScreen
@@ -63,7 +63,7 @@ fun AppContentHost(
             ) { destination ->
                 when (destination) {
                     is Screen.Artist -> {
-                        if (ArtistState.selectedArtistId == destination.id) ArtistScreen(colorScheme) else LoadingScreen()
+                        if (ArtistState.selectedArtistId == destination.id) ArtistScreenHost() else LoadingScreen()
                     }
 
                     is Screen.Playlist -> {

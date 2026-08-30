@@ -66,12 +66,6 @@ sealed class Screen : NavKey {
     ) : Screen()
 
     @Serializable
-    data class AboutArtist(
-        val id: String,
-        val name: String,
-    ) : Screen()
-
-    @Serializable
     data class Playlist(
         val id: String,
         val galleryEnabled: Boolean = false,

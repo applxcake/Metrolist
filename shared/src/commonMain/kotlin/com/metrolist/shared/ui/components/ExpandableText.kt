@@ -31,13 +31,14 @@ fun ExpandableText(
     text: String = "",
     modifier: Modifier = Modifier,
     collapsedMaxLines: Int = 3,
+    initiallyExpanded: Boolean = false,
     showMoreText: String,
     showLessText: String,
     linkColor: Color = MaterialTheme.colorScheme.primary,
     bodyColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
-    var isExpanded by remember { mutableStateOf(false) }
+    var isExpanded by remember(initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     var hasOverflow by remember { mutableStateOf(false) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val uriHandler = LocalUriHandler.current
