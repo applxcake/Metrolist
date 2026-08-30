@@ -49,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -57,8 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SpeedDialGrid(
     items: List<YTItem>,
@@ -111,17 +108,14 @@ fun SpeedDialGrid(
                     .fillMaxWidth()
                     .height(gridHeight)
                     .focusGroup()
-                    /*.onPointerEvent(PointerEventType.Scroll) {
-                        coroutineScope.launch {
-                            gridState?.scrollBy(it.changes.first().scrollDelta.y)
-                        }
-                    }*/.draggable(
+                    .draggable(
                         orientation = Orientation.Horizontal,
-                        state = rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                gridState.scrollBy(-delta)
-                            }
-                        },
+                        state =
+                            rememberDraggableState { delta ->
+                                coroutineScope.launch {
+                                    gridState.scrollBy(-delta)
+                                }
+                            },
                     ),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(itemGap),

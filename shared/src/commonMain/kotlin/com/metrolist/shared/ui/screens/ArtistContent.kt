@@ -71,13 +71,11 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.artist_actions
-import com.metrolist.shared.generated.resources.artist_monthly_audience
 import com.metrolist.shared.generated.resources.artist_photos_title
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
-import com.metrolist.shared.generated.resources.genres
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.recently_selected
@@ -89,8 +87,6 @@ import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribed
-import com.metrolist.shared.generated.resources.subscribers
-import com.metrolist.shared.generated.resources.total_views
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPhoto
@@ -178,7 +174,7 @@ fun ArtistContent(
     showSubscriberCount: Boolean = true,
     description: String? = artist.description,
     aboutImageUrl: String? = artist.banner ?: artist.thumbnail,
-    genres: List<String> = emptyList(),
+    onAboutClick: (() -> Unit)? = null,
     photos: List<ArtistPhoto> = emptyList(),
     selectedPhotoUrl: String? = null,
     onPhotoClick: (ArtistPhoto) -> Unit = {},
@@ -245,20 +241,14 @@ fun ArtistContent(
                 }
             }
 
-            if (
-                !description.isNullOrBlank() ||
-                !artist.monthlyListeners.isNullOrBlank() ||
-                !artist.subscribers.isNullOrBlank() ||
-                !artist.viewCount.isNullOrBlank() ||
-                genres.isNotEmpty()
-            ) {
+            if (onAboutClick != null || !description.isNullOrBlank() || !aboutImageUrl.isNullOrBlank()) {
                 item(key = "artist_about") {
                     ArtistAbout(
                         artist = artist,
                         description = description,
                         imageUrl = aboutImageUrl,
-                        genres = genres,
                         isWide = isWide,
+                        onClick = onAboutClick,
                     )
                 }
             }
@@ -753,8 +743,8 @@ private fun ArtistAbout(
     artist: ArtistItem,
     description: String?,
     imageUrl: String?,
-    genres: List<String>,
     isWide: Boolean,
+    onClick: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth().widthIn(max = 1400.dp).padding(horizontal = 16.dp)) {
         Text(
@@ -764,11 +754,7 @@ private fun ArtistAbout(
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(12.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
+        val content: @Composable () -> Unit = {
             if (isWide) {
                 Row(
                     modifier = Modifier.height(IntrinsicSize.Min),
@@ -781,16 +767,42 @@ private fun ArtistAbout(
                             contentScale = ContentScale.Crop,
                         )
                     }
-                    ArtistAboutText(artist, description, genres, Modifier.weight(1f).padding(24.dp))
+                    ArtistAboutText(
+                        artist = artist,
+                        description = description,
+                        expandDescription = onClick == null,
+                        modifier = Modifier.weight(1f).padding(24.dp),
+                    )
                 }
             } else {
                 Column {
                     if (!imageUrl.isNullOrBlank()) {
                         AsyncImage(imageUrl, modifier = Modifier.fillMaxWidth().height(250.dp), contentScale = ContentScale.Crop)
                     }
-                    ArtistAboutText(artist, description, genres, Modifier.padding(16.dp))
+                    ArtistAboutText(
+                        artist = artist,
+                        description = description,
+                        expandDescription = onClick == null,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
+        }
+        if (onClick == null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                content = content,
+            )
+        } else {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                content = content,
+            )
         }
     }
 }
@@ -799,27 +811,9 @@ private fun ArtistAbout(
 private fun ArtistAboutText(
     artist: ArtistItem,
     description: String?,
-    genres: List<String>,
+    expandDescription: Boolean,
     modifier: Modifier,
 ) {
-    val descriptionBringIntoViewRequester = remember { BringIntoViewRequester() }
-    var descriptionExpanded by remember { mutableStateOf(false) }
-    var descriptionHeight by remember { mutableIntStateOf(0) }
-    LaunchedEffect(descriptionExpanded, descriptionHeight) {
-        if (descriptionExpanded) descriptionBringIntoViewRequester.bringIntoView()
-    }
-    val metrics =
-        listOfNotNull(
-            artist.monthlyListeners?.takeIf(String::isNotBlank)?.let {
-                it to stringResource(Res.string.artist_monthly_audience)
-            },
-            artist.subscribers?.takeIf(String::isNotBlank)?.let {
-                it to stringResource(Res.string.subscribers)
-            },
-            artist.viewCount?.takeIf(String::isNotBlank)?.let {
-                it to stringResource(Res.string.total_views)
-            },
-        )
     Column(modifier) {
         Text(
             artist.title,
@@ -827,57 +821,35 @@ private fun ArtistAboutText(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
-        if (metrics.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                metrics.forEach { (value, label) ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                        Text(
-                            text = if (value.any(Char::isWhitespace)) value else "$value $label",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-        }
-        if (genres.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(Res.string.genres), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                genres.distinct().forEach { genre ->
-                    Surface(shape = RoundedCornerShape(100.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text(
-                            genre,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-        }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(16.dp))
-            ExpandableText(
-                text = description,
-                modifier =
-                    Modifier
-                        .bringIntoViewRequester(descriptionBringIntoViewRequester)
-                        .onSizeChanged { descriptionHeight = it.height },
-                collapsedMaxLines = 4,
-                showMoreText = stringResource(Res.string.show_more),
-                showLessText = stringResource(Res.string.show_less),
-                onExpandedChange = { descriptionExpanded = it },
-            )
+            if (expandDescription) {
+                val descriptionBringIntoViewRequester = remember { BringIntoViewRequester() }
+                var descriptionExpanded by remember { mutableStateOf(false) }
+                var descriptionHeight by remember { mutableIntStateOf(0) }
+                LaunchedEffect(descriptionExpanded, descriptionHeight) {
+                    if (descriptionExpanded) descriptionBringIntoViewRequester.bringIntoView()
+                }
+                ExpandableText(
+                    text = description,
+                    modifier =
+                        Modifier
+                            .bringIntoViewRequester(descriptionBringIntoViewRequester)
+                            .onSizeChanged { descriptionHeight = it.height },
+                    collapsedMaxLines = 4,
+                    showMoreText = stringResource(Res.string.show_more),
+                    showLessText = stringResource(Res.string.show_less),
+                    onExpandedChange = { descriptionExpanded = it },
+                )
+            } else {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

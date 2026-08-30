@@ -551,7 +551,7 @@ object LastFM {
             if (photoUrls.isEmpty()) {
                 val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
                 Regex(
-                    """<div[^>]*class="[^"]*header-metadata[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
+                    """<div[^>]*class="[^"]*header-metadata[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
                     RegexOption.DOT_MATCHES_ALL,
                 ).findAll(html).forEach { match ->
                     photoUrls = photoUrls + match.groupValues[1].replace(fullResUrl, "i/u/ar0/")
@@ -565,13 +565,13 @@ object LastFM {
             emptyList()
         }
 
-    private fun extractGalleryPhotos(html: String): List<String> {
+    internal fun extractGalleryPhotos(html: String): List<String> {
         val photoUrls = mutableListOf<String>()
         val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
 
         // Target image-list-item gallery sections with original full resolution (ar0)
         Regex(
-            """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
+            """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
             RegexOption.DOT_MATCHES_ALL,
         ).findAll(html).forEach { match ->
             photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/ar0/"))
@@ -579,7 +579,7 @@ object LastFM {
 
         // Fallback: any Last.fm image URLs
         if (photoUrls.isEmpty()) {
-            Regex("""https://lastfm\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(jpg|png|webp|jpeg)""")
+            Regex("""https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(jpg|png|webp|jpeg)""")
                 .findAll(html)
                 .take(5)
                 .forEach { match ->
