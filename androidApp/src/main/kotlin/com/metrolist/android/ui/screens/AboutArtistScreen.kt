@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,7 +89,13 @@ fun AboutArtistScreen(
 
     val info by artistViewModel.artistInfo
     val uiState by aboutViewModel.uiState.collectAsState()
-    val galleryState = rememberLazyListState()
+    val galleryState =
+        rememberCarouselState {
+            uiState.lastFmData
+                ?.photos
+                .orEmpty()
+                .size
+        }
     val context = LocalContext.current
     val imageLoader: ImageLoader = koinInject()
     val galleryImageSize = with(LocalDensity.current) { 220.dp.roundToPx() }
@@ -191,19 +197,17 @@ fun AboutArtistScreen(
                     if (photos.size <= 1) return@LaunchedEffect
                     val prefetched = mutableSetOf<String>()
                     snapshotFlow {
-                        val startIndex =
-                            (
-                                galleryState.layoutInfo.visibleItemsInfo
-                                    .lastOrNull()
-                                    ?.index ?: -1
-                            ) + 1
+                        val startIndex = galleryState.currentItem + 1
                         startIndex to photos.drop(startIndex).take(GALLERY_PREFETCH_COUNT)
                     }.distinctUntilChanged()
                         .collectLatest { (startIndex, urls) ->
                             val newUrls = urls.filter(prefetched::add)
-                            if (newUrls.isNotEmpty()) {
-                                Timber.d("AboutArtist: preloading photos start=%d count=%d", startIndex, newUrls.size)
-                            }
+                            Timber.d(
+                                "AboutArtist: carousel item=%d preloading start=%d count=%d",
+                                startIndex - 1,
+                                startIndex,
+                                newUrls.size,
+                            )
                             newUrls.forEach { url ->
                                 imageLoader.enqueue(
                                     ImageRequest
@@ -248,28 +252,28 @@ fun AboutArtistScreen(
                                     contentScale = ContentScale.Crop,
                                 )
                             } else {
-                                // Multiple images: horizontal scrollable gallery
-                                LazyRow(
+                                HorizontalCenteredHeroCarousel(
                                     state = galleryState,
+                                    minSmallItemWidth = 32.dp,
+                                    maxSmallItemWidth = 32.dp,
                                     contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.padding(top = 8.dp),
-                                ) {
-                                    items(
-                                        items = photos,
-                                        key = { it },
-                                    ) { photoUrl ->
-                                        AsyncImage(
-                                            url = photoUrl,
-                                            contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .size(220.dp)
-                                                    .aspectRatio(1f)
-                                                    .clip(RoundedCornerShape(16.dp)),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    }
+                                    itemSpacing = 12.dp,
+                                    modifier =
+                                        Modifier
+                                            .padding(top = 8.dp)
+                                            .fillMaxWidth()
+                                            .height(220.dp),
+                                ) { index ->
+                                    AsyncImage(
+                                        url = photos[index],
+                                        contentDescription = null,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(220.dp)
+                                                .maskClip(RoundedCornerShape(16.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
                                 }
                             }
                         }
