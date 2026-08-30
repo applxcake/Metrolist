@@ -148,6 +148,67 @@ class MusicVideoResolverTest {
     }
 
     @Test
+    fun persistedCounterpartCacheSkipsLookupAndKeepsPositionMap() {
+        val settings = Settings(MapSettings())
+        val track = song("TRACK", "Title", "Artist")
+        val positionMap = CounterpartPositionMap(listOf(CounterpartSegment(0, 4_492, 10_000)))
+
+        runBlocking {
+            MusicVideoResolver(
+                counterpartLookup = { MusicVideoCounterpart(it.id, "MVID", "MUSIC_VIDEO_TYPE_OMV", positionMap) },
+                songLookup = { null },
+                settings = settings,
+            ).resolveMusicVideo(track)
+
+            var lookupCalls = 0
+            val cached =
+                MusicVideoResolver(
+                    search = { _, _ -> error("cached counterpart should not search") },
+                    counterpartLookup = {
+                        lookupCalls++
+                        null
+                    },
+                    songLookup = { null },
+                    settings = settings,
+                ).resolveMusicVideo(track)
+
+            assertTrue(cached is MusicVideoResult.Found)
+            assertEquals("MVID", cached.videoId)
+            assertEquals(positionMap, cached.positionMap)
+            assertEquals(0, lookupCalls)
+        }
+    }
+
+    @Test
+    fun persistedCounterpartsDoNotCollideForSameMetadata() {
+        val settings = Settings(MapSettings())
+        val firstTrack = song("TRACK_1", "Title", "Artist")
+        val secondTrack = song("TRACK_2", "Title", "Artist")
+
+        runBlocking {
+            MusicVideoResolver(
+                counterpartLookup = { MusicVideoCounterpart(it.id, "MVID_1", "MUSIC_VIDEO_TYPE_OMV", null) },
+                songLookup = { null },
+                settings = settings,
+            ).resolveMusicVideo(firstTrack)
+
+            var lookupCalls = 0
+            val result =
+                MusicVideoResolver(
+                    counterpartLookup = {
+                        lookupCalls++
+                        MusicVideoCounterpart(it.id, "MVID_2", "MUSIC_VIDEO_TYPE_OMV", null)
+                    },
+                    songLookup = { null },
+                    settings = settings,
+                ).resolveMusicVideo(secondTrack)
+
+            assertEquals("MVID_2", (result as MusicVideoResult.Found).videoId)
+            assertEquals(1, lookupCalls)
+        }
+    }
+
+    @Test
     fun missingAuthoritativeCounterpartFallsBackToSearch() {
         val settings = Settings(MapSettings())
         val omv = song("MVID", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
@@ -475,7 +536,7 @@ class MusicVideoResolverTest {
             )
         val trackBA =
             SongItem(
-                id = "T2",
+                id = "T1",
                 title = "Collab Track",
                 thumbnail = null,
                 artists = listOf(ArtistTiny(null, "Artist B"), ArtistTiny(null, "Artist A")),
@@ -504,29 +565,34 @@ class MusicVideoResolverTest {
     @Test
     fun deduplicatesConcurrentLookupsForSameKey() {
         val settings = Settings(MapSettings())
-        val omv = song("MVID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
         val startGate = CompletableDeferred<Unit>()
         val releaseGate = CompletableDeferred<Unit>()
-        var searchCalls = 0
-        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
-            searchCalls++
-            startGate.complete(Unit)
-            releaseGate.await()
-            SearchResultPage(listOf(omv), null)
-        }
+        var counterpartCalls = 0
         val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
 
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
+            val resolver =
+                MusicVideoResolver(
+                    search = { _, _ -> error("authoritative result should skip search") },
+                    counterpartLookup = {
+                        counterpartCalls++
+                        startGate.complete(Unit)
+                        releaseGate.await()
+                        MusicVideoCounterpart(it.id, "MVID", "MUSIC_VIDEO_TYPE_OMV", null)
+                    },
+                    songLookup = { null },
+                    settings = settings,
+                )
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
             delay(50)
             releaseGate.complete(Unit)
-            assertEquals(MusicVideoResult.Found("MVID"), first.await())
-            assertEquals(MusicVideoResult.Found("MVID"), second.await())
+            val expected = MusicVideoResult.Found("MVID", source = CounterpartResolutionSource.AUTHORITATIVE)
+            assertEquals(expected, first.await())
+            assertEquals(expected, second.await())
         }
-        assertEquals(1, searchCalls)
+        assertEquals(1, counterpartCalls)
     }
 
     @Test
@@ -631,6 +697,56 @@ class MusicVideoResolverTest {
             val result = resolver.resolveMusicVideo(albumSongAudio)
             assertEquals("VIDEO_ID", (result as? MusicVideoResult.Found)?.videoId)
             assertEquals(CounterpartResolutionSource.ALBUM_RELEASE, (result as? MusicVideoResult.Found)?.source)
+        }
+    }
+
+    @Test
+    fun negativeSearchCacheStillChecksAndPersistsAlbumMatch() {
+        val settings = Settings(MapSettings())
+        val track =
+            SongItem(
+                id = "AUDIO_ID",
+                title = "Track Title",
+                thumbnail = null,
+                artists = listOf(ArtistTiny(null, "Artist Name")),
+                album = AlbumTiny("ALBUM_ID", "Album Title"),
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+            )
+        val video = track.copy(id = "VIDEO_ID", musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+        val albumPage =
+            AlbumPage(
+                album = AlbumItem("ALBUM_ID", "Album Title", null, listOf(ArtistTiny(null, "Artist Name")), "2022"),
+                songs = listOf(video),
+            )
+
+        runBlocking {
+            MusicVideoResolver(
+                search = { _, _ -> SearchResultPage(emptyList(), null) },
+                counterpartLookup = { null },
+                albumLookup = { null },
+                songLookup = { null },
+                settings = settings,
+            ).resolveMusicVideo(track)
+
+            val albumResult =
+                MusicVideoResolver(
+                    search = { _, _ -> error("album match should skip search") },
+                    counterpartLookup = { null },
+                    albumLookup = { albumPage },
+                    songLookup = { null },
+                    settings = settings,
+                ).resolveMusicVideo(track)
+            assertEquals("VIDEO_ID", (albumResult as MusicVideoResult.Found).videoId)
+
+            val persistedResult =
+                MusicVideoResolver(
+                    search = { _, _ -> error("persisted album match should skip search") },
+                    counterpartLookup = { error("persisted album match should skip lookup") },
+                    albumLookup = { error("persisted album match should skip album lookup") },
+                    songLookup = { null },
+                    settings = settings,
+                ).resolveMusicVideo(track)
+            assertEquals("VIDEO_ID", (persistedResult as MusicVideoResult.Found).videoId)
         }
     }
 

@@ -148,6 +148,7 @@ fun MiniPlayer(
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
+    val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
     if (currentSong == null) return
@@ -251,8 +252,8 @@ fun MiniPlayer(
             showVideo =
                 isVideoViewerVisible &&
                     Settings.shared.playVideosInMiniPlayer &&
-                    bottomSheetState?.isExpanded != true &&
-                    song.isVideoSong &&
+                    (bottomSheetState == null || bottomSheetState.isCollapsed) &&
+                    (isVideoModeActive || song.isVideoSong) &&
                     playbackResource?.hasVideo == true,
             focusRequester = cardFocusRequester,
         )

@@ -39,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -48,6 +49,9 @@ import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import timber.log.Timber
+
+private const val MUSIC_VIDEO_TAG = "MusicVideo"
 
 /**
  * Renders the video track of the shared playback [ExoPlayer] into a player artwork surface.
@@ -91,13 +95,34 @@ fun MusicVideoSurface(
     )
 
     DisposableEffect(player, lifecycleOwner) {
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "surface effect start player=%s mediaId=%s lifecycle=%s",
+            player.logId(),
+            player?.currentMediaItem?.mediaId,
+            lifecycleOwner.lifecycle.currentState,
+        )
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "surface first frame player=%s mediaId=%s positionMs=%d view=%s",
+                        player.logId(),
+                        player?.currentMediaItem?.mediaId,
+                        player?.currentPosition ?: 0L,
+                        playerView.logId(),
+                    )
                     hasFrame = true
                 }
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "surface video size player=%s mediaId=%s width=%d height=%d pixelRatio=%s",
+                        player.logId(),
+                        player?.currentMediaItem?.mediaId,
+                        videoSize.width,
+                        videoSize.height,
+                        videoSize.pixelWidthHeightRatio,
+                    )
                     videoAspectRatio = videoSize.aspectRatioOrNull()
                     if (videoSize.width > 0 && videoSize.height > 0) {
                         hasFrame = true
@@ -105,14 +130,28 @@ fun MusicVideoSurface(
                 }
 
                 override fun onMediaItemTransition(
-                    mediaItem: androidx.media3.common.MediaItem?,
+                    mediaItem: MediaItem?,
                     reason: Int,
                 ) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "surface media transition player=%s mediaId=%s reason=%d",
+                        player.logId(),
+                        mediaItem?.mediaId,
+                        reason,
+                    )
                     hasFrame = false
                     videoAspectRatio = null
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    Timber.tag(MUSIC_VIDEO_TAG).e(
+                        error,
+                        "surface player error player=%s mediaId=%s code=%d positionMs=%d",
+                        player.logId(),
+                        player?.currentMediaItem?.mediaId,
+                        error.errorCode,
+                        player?.currentPosition ?: 0L,
+                    )
                     currentOnPlayerError?.invoke(error)
                 }
             }
@@ -120,10 +159,22 @@ fun MusicVideoSurface(
             LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> {
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "surface lifecycle attach player=%s view=%s event=%s",
+                            player.logId(),
+                            playerView.logId(),
+                            event,
+                        )
                         playerView?.player = player
                     }
 
                     Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "surface lifecycle detach player=%s view=%s event=%s",
+                            player.logId(),
+                            playerView.logId(),
+                            event,
+                        )
                         playerView?.player = null
                     }
 
@@ -134,6 +185,12 @@ fun MusicVideoSurface(
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
 
         onDispose {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "surface effect dispose player=%s mediaId=%s view=%s",
+                player.logId(),
+                player?.currentMediaItem?.mediaId,
+                playerView.logId(),
+            )
             player?.removeListener(listener)
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             playerView?.player = null
@@ -163,7 +220,17 @@ fun MusicVideoSurface(
                     .from(context)
                     .inflate(targetLayoutId, null, false)
                     .let { it as PlayerView }
-                    .also { playerView = it }
+                    .also {
+                        playerView = it
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "PlayerView created view=%s player=%s layout=%s surfaceType=%s fill=%s",
+                            it.logId(),
+                            player.logId(),
+                            if (useSurfaceView) "fullscreen" else "embedded",
+                            if (useSurfaceView) "surface" else "texture",
+                            fillContainer,
+                        )
+                    }
             },
             update = { view ->
                 if (view.resizeMode != targetResizeMode) {
@@ -181,10 +248,23 @@ fun MusicVideoSurface(
                 }
                 val visiblePlayer = player.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
                 if (view.player !== visiblePlayer) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "PlayerView player changed view=%s oldPlayer=%s newPlayer=%s lifecycle=%s",
+                        view.logId(),
+                        view.player.logId(),
+                        visiblePlayer.logId(),
+                        lifecycleOwner.lifecycle.currentState,
+                    )
                     view.player = visiblePlayer
                 }
             },
             onRelease = { view ->
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "PlayerView released view=%s player=%s mediaId=%s",
+                    view.logId(),
+                    player.logId(),
+                    player.currentMediaItem?.mediaId,
+                )
                 view.player = null
                 if (playerView === view) playerView = null
             },
@@ -265,3 +345,6 @@ private fun VideoSize.aspectRatioOrNull(): Float? {
     if (width <= 0 || height <= 0) return null
     return ((width * pixelWidthHeightRatio) / height).takeIf { it.isFinite() && it > 0f }
 }
+
+private fun Any?.logId(): String =
+    this?.let { "${it::class.java.simpleName}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"

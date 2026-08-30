@@ -22,6 +22,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.util.EventLogger
+import com.metrolist.android.BuildConfig
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
@@ -39,7 +41,6 @@ import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
-import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
@@ -50,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -61,12 +63,34 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
+import kotlin.math.abs
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
+private const val MUSIC_VIDEO_TAG = "MusicVideo"
+private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
+private const val SWITCH_READY_BUFFER_MS = 1_000L
+private const val SWITCH_RETARGET_THRESHOLD_MS = 2_000L
+
+internal fun shouldRestartCurrentItem(
+    playbackPositionMs: Long,
+    currentQueueIndex: Int,
+): Boolean = playbackPositionMs >= RESTART_CURRENT_ITEM_THRESHOLD_MS || currentQueueIndex <= 0
+
+internal fun catchUpPlaybackPosition(
+    requestedPositionMs: Long,
+    sourcePositionAtPrepareMs: Long,
+    sourcePositionNowMs: Long,
+): Long = (requestedPositionMs + sourcePositionNowMs - sourcePositionAtPrepareMs).coerceAtLeast(0L)
+
+internal fun shouldRetargetWarmedReplacement(
+    targetPositionMs: Long,
+    previousTargetPositionMs: Long,
+): Boolean = abs(targetPositionMs - previousTargetPositionMs) > SWITCH_RETARGET_THRESHOLD_MS
 
 /** Media3 audio backend for Android. */
 @OptIn(ExperimentalSabrApi::class)
@@ -77,24 +101,28 @@ class ExoPlaybackPlayer(
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val playbackReporter = YouTubePlaybackReporter.create(scope, GlobalYouTubeRepository.instance)
     private val queue = MusicQueue()
-    private val loadControl =
-        DefaultLoadControl
-            .Builder()
-            .setBufferDurationsMs(
-                20_000,
-                60_000,
-                2_000,
-                5_000,
-            ).setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(
-                5_000,
-                true,
-            ).build()
-    private val exo =
+    private var exo = createPlayer()
+    private val eventLogger = EventLogger(MUSIC_VIDEO_TAG)
+    private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
+    private var preferredAudioDevice: AudioDeviceInfo? = null
+
+    private fun createPlayer() =
         ExoPlayer
             .Builder(this.context)
-            .setLoadControl(loadControl)
-            .setAudioAttributes(
+            .setLoadControl(
+                DefaultLoadControl
+                    .Builder()
+                    .setBufferDurationsMs(
+                        20_000,
+                        60_000,
+                        2_000,
+                        5_000,
+                    ).setPrioritizeTimeOverSizeThresholds(true)
+                    .setBackBuffer(
+                        5_000,
+                        true,
+                    ).build(),
+            ).setAudioAttributes(
                 AudioAttributes
                     .Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -103,6 +131,7 @@ class ExoPlaybackPlayer(
                 true,
             ).build()
             .apply { setHandleAudioBecomingNoisy(true) }
+
     private val instanceCounter = AtomicLong()
     private var eofInstance = 0L
     private var lastEofInstance = 0L
@@ -128,6 +157,7 @@ class ExoPlaybackPlayer(
     private val streamFailureState = MutableSharedFlow<PlaybackFailure>(extraBufferCapacity = 1)
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
     override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+    override val wantsPlayback: Boolean get() = exo.playWhenReady
     override val volume: StateFlow<Float> = _volume.asStateFlow()
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -146,34 +176,104 @@ class ExoPlaybackPlayer(
     override var videoEnabled = false
     override var videoFrameListener: ((Any) -> Unit)? = null
 
+    private val playbackListener =
+        object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _isPlaying.value = isPlaying
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "playing changed player=%s instance=%d videoId=%s hasVideo=%s playing=%s positionMs=%d",
+                    playerId(),
+                    currentInstance,
+                    currentResource?.videoId,
+                    currentResource?.hasVideo,
+                    isPlaying,
+                    exo.currentPosition.coerceAtLeast(0L),
+                )
+            }
+
+            override fun onEvents(
+                player: Player,
+                events: Player.Events,
+            ) {
+                updateProgressState(reportSample = false)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "state changed player=%s instance=%d videoId=%s state=%s playWhenReady=%s loading=%s positionMs=%d bufferedMs=%d",
+                    playerId(),
+                    currentInstance,
+                    currentResource?.videoId,
+                    playbackStateName(state),
+                    exo.playWhenReady,
+                    exo.isLoading,
+                    exo.currentPosition.coerceAtLeast(0L),
+                    exo.bufferedPosition.coerceAtLeast(0L),
+                )
+                if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
+                    lastEofInstance = currentInstance
+                    playbackReporter.onPlaybackEnded(currentInstance, exo.currentPosition.coerceAtLeast(0L))
+                    onEOFPlaybackInstanceState.tryEmit(currentInstance)
+                }
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "video size player=%s instance=%d videoId=%s width=%d height=%d pixelRatio=%s",
+                    playerId(),
+                    currentInstance,
+                    currentResource?.videoId,
+                    videoSize.width,
+                    videoSize.height,
+                    videoSize.pixelWidthHeightRatio,
+                )
+            }
+
+            override fun onRenderedFirstFrame() {
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "first frame player=%s instance=%d videoId=%s positionMs=%d surface=%s format=%s",
+                    playerId(),
+                    currentInstance,
+                    currentResource?.videoId,
+                    exo.currentPosition.coerceAtLeast(0L),
+                    surfaceName(activeVideoSurface),
+                    exo.videoFormat,
+                )
+            }
+
+            override fun onSurfaceSizeChanged(
+                width: Int,
+                height: Int,
+            ) {
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "surface size player=%s instance=%d width=%d height=%d surface=%s",
+                    playerId(),
+                    currentInstance,
+                    width,
+                    height,
+                    surfaceName(activeVideoSurface),
+                )
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Timber.tag(MUSIC_VIDEO_TAG).e(
+                    error,
+                    "player error player=%s instance=%d videoId=%s code=%d positionMs=%d hasVideo=%s",
+                    playerId(),
+                    currentInstance,
+                    currentResource?.videoId,
+                    error.errorCode,
+                    exo.currentPosition.coerceAtLeast(0L),
+                    currentResource?.hasVideo,
+                )
+                playbackReporter.onPlaybackInterrupted(currentInstance, exo.currentPosition.coerceAtLeast(0L))
+                reportPlaybackFailure(error)
+            }
+        }
+
     init {
-        exo.addListener(
-            object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    _isPlaying.value = isPlaying
-                }
-
-                override fun onEvents(
-                    player: Player,
-                    events: Player.Events,
-                ) {
-                    updateProgressState(reportSample = false)
-                }
-
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
-                        lastEofInstance = currentInstance
-                        playbackReporter.onPlaybackEnded(currentInstance, exo.currentPosition.coerceAtLeast(0L))
-                        onEOFPlaybackInstanceState.tryEmit(currentInstance)
-                    }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    playbackReporter.onPlaybackInterrupted(currentInstance, exo.currentPosition.coerceAtLeast(0L))
-                    reportPlaybackFailure(error)
-                }
-            },
-        )
+        attachPlayerListeners(exo)
+        Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
                 _isPlaying.collectLatest { isPlaying ->
@@ -208,10 +308,12 @@ class ExoPlaybackPlayer(
     }
 
     override fun pause() {
+        logCommand("pause")
         exo.pause()
     }
 
     override fun resume() {
+        logCommand("resume")
         exo.play()
     }
 
@@ -219,6 +321,14 @@ class ExoPlaybackPlayer(
         requestCounter++
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "stop player=%s instance=%d videoId=%s positionMs=%d hasVideo=%s",
+            playerId(),
+            stoppedInstance,
+            currentResource?.videoId,
+            stoppedPosition,
+            currentResource?.hasVideo,
+        )
         exo.stop()
         activeAudioSource?.close()
         activeAudioSource = null
@@ -241,6 +351,15 @@ class ExoPlaybackPlayer(
 
     override fun seekTo(position: Long) {
         val target = position.coerceAtLeast(0L)
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "seek player=%s instance=%d videoId=%s fromMs=%d toMs=%d hasVideo=%s",
+            playerId(),
+            currentInstance,
+            currentResource?.videoId,
+            exo.currentPosition.coerceAtLeast(0L),
+            target,
+            currentResource?.hasVideo,
+        )
         playbackReporter.onSeek(
             playbackInstanceId = currentInstance,
             fromPositionMs = exo.currentPosition.coerceAtLeast(0L),
@@ -249,6 +368,7 @@ class ExoPlaybackPlayer(
         )
         recoveryReportingFloor = null
         activeAudioSource?.updatePlaybackPosition(target)
+        activeVideoSource?.updatePlaybackPosition(target)
         exo.seekTo(target)
     }
 
@@ -296,7 +416,25 @@ class ExoPlaybackPlayer(
     }
 
     override fun skipToPrevious() {
-        request(queue.previous())
+        if (shouldRestartCurrentItem(exo.currentPosition, queue.currentIndex.value)) {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "previous restarts current item instance=%d videoId=%s positionMs=%d queueIndex=%d",
+                currentInstance,
+                currentResource?.videoId,
+                exo.currentPosition,
+                queue.currentIndex.value,
+            )
+            seekTo(0L)
+        } else {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "previous selects queue item instance=%d videoId=%s positionMs=%d queueIndex=%d",
+                currentInstance,
+                currentResource?.videoId,
+                exo.currentPosition,
+                queue.currentIndex.value,
+            )
+            request(queue.previous())
+        }
     }
 
     override fun skipToQueueItem(index: Int) {
@@ -313,7 +451,8 @@ class ExoPlaybackPlayer(
     }
 
     override fun setPreferredDevice(device: Any?) {
-        exo.setPreferredAudioDevice(device as? AudioDeviceInfo)
+        preferredAudioDevice = device as? AudioDeviceInfo
+        exo.setPreferredAudioDevice(preferredAudioDevice)
     }
 
     override fun getAudioSessionId() = exo.audioSessionId
@@ -325,6 +464,14 @@ class ExoPlaybackPlayer(
         progressJob?.cancel()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "release player=%s instance=%d videoId=%s positionMs=%d surface=%s",
+            playerId(),
+            stoppedInstance,
+            currentResource?.videoId,
+            stoppedPosition,
+            surfaceName(activeVideoSurface),
+        )
         currentInstance = 0L
         recoveryReportingFloor = null
         activeAudioSource?.close()
@@ -344,37 +491,63 @@ class ExoPlaybackPlayer(
     private var activeVideoSurface: Any? = null
 
     override fun setVideoSurface(surface: Any?) {
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "surface attach player=%s instance=%d videoId=%s old=%s new=%s",
+            playerId(),
+            currentInstance,
+            currentResource?.videoId,
+            surfaceName(activeVideoSurface),
+            surfaceName(surface),
+        )
         activeVideoSurface = surface
-        when (surface) {
-            is Surface -> exo.setVideoSurface(surface)
-            is SurfaceHolder -> exo.setVideoSurfaceHolder(surface)
-            is SurfaceView -> exo.setVideoSurfaceView(surface)
-            is TextureView -> exo.setVideoTextureView(surface)
-            else -> exo.clearVideoSurface()
-        }
+        applyVideoSurface(exo, surface)
     }
 
     override fun clearVideoSurface(surface: Any?) {
         if (surface == null || activeVideoSurface === surface) {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "surface clear player=%s instance=%d videoId=%s requested=%s active=%s",
+                playerId(),
+                currentInstance,
+                currentResource?.videoId,
+                surfaceName(surface),
+                surfaceName(activeVideoSurface),
+            )
             activeVideoSurface = null
-            when (surface) {
-                is Surface -> exo.clearVideoSurface(surface)
-                is SurfaceHolder -> exo.clearVideoSurfaceHolder(surface)
-                is SurfaceView -> exo.clearVideoSurfaceView(surface)
-                is TextureView -> exo.clearVideoTextureView(surface)
-                else -> exo.clearVideoSurface()
-            }
+            removeVideoSurface(exo, surface)
+        } else {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "surface clear ignored player=%s instance=%d requested=%s active=%s",
+                playerId(),
+                currentInstance,
+                surfaceName(surface),
+                surfaceName(activeVideoSurface),
+            )
         }
     }
 
     override fun getVideoSize(): VideoSize = exo.videoSize
 
     override fun addPlayerListener(listener: Player.Listener) {
+        forwardedPlayerListeners += listener
         exo.addListener(listener)
     }
 
     override fun removePlayerListener(listener: Player.Listener) {
+        forwardedPlayerListeners -= listener
         exo.removeListener(listener)
+    }
+
+    private fun attachPlayerListeners(player: ExoPlayer) {
+        player.addListener(playbackListener)
+        forwardedPlayerListeners.forEach(player::addListener)
+        if (BuildConfig.DEBUG) player.addAnalyticsListener(eventLogger)
+    }
+
+    private fun detachPlayerListeners(player: ExoPlayer) {
+        player.removeListener(playbackListener)
+        forwardedPlayerListeners.forEach(player::removeListener)
+        if (BuildConfig.DEBUG) player.removeAnalyticsListener(eventLogger)
     }
 
     override fun retryPendingQueuePlayback(): Boolean {
@@ -434,7 +607,7 @@ class ExoPlaybackPlayer(
             val refreshed =
                 resolver.refresh(
                     resource.videoId,
-                    song.toContentHints().copy(wantVideo = wantVideo),
+                    song.toAndroidContentHints(wantVideo = wantVideo),
                     sourceSong = song,
                 )
             if (currentInstance != instance || currentSongValue?.id != song.id || currentResource !== resource) {
@@ -479,8 +652,19 @@ class ExoPlaybackPlayer(
         onPrepareFailure: (Throwable?) -> Unit,
         recoveryPlaybackInstanceId: Long?,
         replaceCurrentQueueItem: Boolean,
+        positionMsProvider: (() -> Long)?,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "prepare requested player=%s videoId=%s positionMs=%d resume=%s recoveryInstance=%s replaceQueueItem=%s %s",
+                playerId(),
+                resource.videoId,
+                positionMs,
+                resumePlayback,
+                recoveryPlaybackInstanceId,
+                replaceCurrentQueueItem,
+                resourceSummary(resource),
+            )
             val preparedResource =
                 if (recoveryPlaybackInstanceId == null) {
                     resource
@@ -489,6 +673,13 @@ class ExoPlaybackPlayer(
                         recoveryPlaybackInstanceId != currentInstance ||
                         currentResource?.videoId != resource.videoId
                     ) {
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "prepare rejected stale recovery requestedInstance=%s currentInstance=%d requestedVideoId=%s currentVideoId=%s",
+                            recoveryPlaybackInstanceId,
+                            currentInstance,
+                            resource.videoId,
+                            currentResource?.videoId,
+                        )
                         return@withContext false
                     }
                     currentResource
@@ -497,95 +688,224 @@ class ExoPlaybackPlayer(
                         ?.let(resource::withClientPlaybackNonce)
                         ?: resource
                 }
-            if (recoveryPlaybackInstanceId != null) {
-                val candidateSources = mutableListOf<SeekableMediaSource>()
-                val candidate =
-                    buildSource(
-                        resource = preparedResource,
-                        onSabrSourceOpened = { candidateSources += it },
-                        onSabrVideoSourceOpened = { candidateSources += it },
-                    )
-                val preparation =
-                    try {
-                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS) { awaitReady(candidate) }
-                            ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
-                    } finally {
-                        candidateSources.forEach { runCatching { it.close() } }
-                    }
-                if (preparation is MediaPreparationResult.Failed) {
-                    onPrepareFailure(preparation.error)
-                    return@withContext false
-                }
-            }
-            if (
-                !shouldCommit() ||
-                (
-                    recoveryPlaybackInstanceId != null &&
-                        (
-                            recoveryPlaybackInstanceId != currentInstance ||
-                                currentResource?.videoId != preparedResource.videoId
-                        )
+            if (!shouldCommit()) {
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "prepare discarded before commit videoId=%s currentInstance=%d recoveryInstance=%s",
+                    preparedResource.videoId,
+                    currentInstance,
+                    recoveryPlaybackInstanceId,
                 )
-            ) {
                 return@withContext false
             }
-            closeActiveVideoSource()
+
+            val previousPlayer = exo
             val previousAudioSource = activeAudioSource
             val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
-            val previousPosition = exo.currentPosition.coerceAtLeast(0L)
-            activeAudioSource = null
-            activeVideoSource = null
-            exo.setMediaSource(
+            val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
+            val prepareInBackground = previousInstance > 0L
+            val initialTargetPosition = positionMs.coerceAtLeast(0L)
+
+            fun currentTargetPosition(): Long =
+                positionMsProvider?.invoke()?.coerceAtLeast(0L)
+                    ?: catchUpPlaybackPosition(
+                        initialTargetPosition,
+                        previousPosition,
+                        previousPlayer.currentPosition,
+                    )
+            var nextAudioSource: SeekableMediaSource? = null
+            var nextVideoSource: SeekableMediaSource? = null
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "media source building videoId=%s hasVideo=%s directVideo=%s sabrVideo=%s background=%s",
+                preparedResource.videoId,
+                preparedResource.hasVideo,
+                preparedResource.hasDirectVideo,
+                preparedResource.hasSabrVideo,
+                prepareInBackground,
+            )
+            val mediaSource =
                 buildSource(
                     resource = preparedResource,
-                    onSabrSourceOpened = { source -> activeAudioSource = source },
-                    onSabrVideoSourceOpened = { source -> activeVideoSource = source },
-                ),
-            )
-            previousAudioSource?.close()
-            previousVideoSource?.close()
-            exo.prepare()
-            val targetPosition = positionMs.coerceAtLeast(0L)
-            activeAudioSource?.updatePlaybackPosition(targetPosition)
-            activeVideoSource?.updatePlaybackPosition(targetPosition)
-            exo.seekTo(targetPosition)
-            exo.playWhenReady = resumePlayback
-            currentSongValue = song
-            _currentSong.value = song
-            currentResource = preparedResource
-            _currentPlaybackResource.value = preparedResource
-            _loadError.value = null
-            currentInstance = instanceCounter.incrementAndGet()
-            if (recoveryPlaybackInstanceId != null) {
-                recoveryReportingFloor = RecoveryReportingFloor(currentInstance, targetPosition)
-                playbackReporter.onPlaybackRecovered(
-                    previousPlaybackInstanceId = recoveryPlaybackInstanceId,
-                    playbackInstanceId = currentInstance,
-                    positionMs = targetPosition,
-                    format = preparedResource.itag,
+                    onSabrSourceOpened = { source -> nextAudioSource = source },
+                    onSabrVideoSourceOpened = { source -> nextVideoSource = source },
                 )
-            } else {
-                recoveryReportingFloor = null
-                if (previousInstance > 0L) playbackReporter.onPlaybackStopped(previousInstance, previousPosition)
-            }
-            eofInstance = currentInstance
-            lastEofInstance = 0L
-            if (replaceCurrentQueueItem) queue.replaceCurrent(song)
-            true
-        }
+            nextAudioSource?.updatePlaybackPosition(initialTargetPosition)
+            nextVideoSource?.updatePlaybackPosition(initialTargetPosition)
 
-    private suspend fun awaitReady(source: MediaSource): MediaPreparationResult {
-        val candidate = ExoPlayer.Builder(context).build()
-        return try {
-            awaitPlayerReady(candidate) {
-                candidate.setMediaSource(source)
-                candidate.prepare()
+            val candidate = if (prepareInBackground) createPlayer() else previousPlayer
+            var sourceCommitted = false
+            try {
+                if (prepareInBackground) {
+                    candidate.volume = 0f
+                    candidate.setPlaybackSpeed(_playbackSpeed.value)
+                    candidate.setPreferredAudioDevice(preferredAudioDevice)
+                    previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
+                    val preparation =
+                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS) {
+                            when (
+                                val ready =
+                                    awaitPlayerReady(candidate) {
+                                        candidate.setMediaSource(mediaSource, initialTargetPosition)
+                                        candidate.prepare()
+                                    }
+                            ) {
+                                is MediaPreparationResult.Failed -> {
+                                    ready
+                                }
+
+                                MediaPreparationResult.Ready -> {
+                                    var previousTargetPosition = currentTargetPosition()
+                                    while (shouldCommit() && exo === previousPlayer) {
+                                        val liveTargetPosition = currentTargetPosition()
+                                        if (
+                                            shouldRetargetWarmedReplacement(
+                                                targetPositionMs = liveTargetPosition,
+                                                previousTargetPositionMs = previousTargetPosition,
+                                            )
+                                        ) {
+                                            Timber.tag(MUSIC_VIDEO_TAG).d(
+                                                "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
+                                                preparedResource.videoId,
+                                                previousTargetPosition,
+                                                liveTargetPosition,
+                                                candidate.bufferedPosition,
+                                            )
+                                            nextAudioSource?.updatePlaybackPosition(liveTargetPosition)
+                                            nextVideoSource?.updatePlaybackPosition(liveTargetPosition)
+                                            candidate.seekTo(liveTargetPosition)
+                                        }
+                                        previousTargetPosition = liveTargetPosition
+                                        candidate.playerError?.let {
+                                            return@withTimeoutOrNull MediaPreparationResult.Failed(it)
+                                        }
+                                        if (
+                                            candidate.playbackState == Player.STATE_READY &&
+                                            hasSwitchBuffer(
+                                                bufferedPositionMs = candidate.bufferedPosition,
+                                                targetPositionMs = liveTargetPosition,
+                                                durationMs = candidate.duration,
+                                            )
+                                        ) {
+                                            break
+                                        }
+                                        delay(50L)
+                                    }
+                                    MediaPreparationResult.Ready
+                                }
+                            }
+                        } ?: MediaPreparationResult.Failed(IOException("Media3 replacement preparation timed out"))
+                    if (preparation is MediaPreparationResult.Failed) {
+                        Timber.tag(MUSIC_VIDEO_TAG).w(
+                            preparation.error,
+                            "replacement prepare failed videoId=%s",
+                            preparedResource.videoId,
+                        )
+                        onPrepareFailure(preparation.error)
+                        return@withContext false
+                    }
+                }
+
+                if (
+                    !shouldCommit() ||
+                    exo !== previousPlayer ||
+                    (
+                        recoveryPlaybackInstanceId != null &&
+                            (
+                                recoveryPlaybackInstanceId != currentInstance ||
+                                    currentResource?.videoId != preparedResource.videoId
+                            )
+                    )
+                ) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "prepare discarded after warmup videoId=%s currentInstance=%d recoveryInstance=%s",
+                        preparedResource.videoId,
+                        currentInstance,
+                        recoveryPlaybackInstanceId,
+                    )
+                    return@withContext false
+                }
+
+                val targetPosition =
+                    if (prepareInBackground) {
+                        currentTargetPosition()
+                    } else {
+                        initialTargetPosition
+                    }
+                val continuePlaying = if (prepareInBackground) previousPlayer.playWhenReady else resumePlayback
+                val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
+
+                if (prepareInBackground) {
+                    candidate.setPlaybackSpeed(_playbackSpeed.value)
+                    candidate.setPreferredAudioDevice(preferredAudioDevice)
+                    nextAudioSource?.updatePlaybackPosition(targetPosition)
+                    nextVideoSource?.updatePlaybackPosition(targetPosition)
+                    candidate.seekTo(targetPosition)
+                    candidate.volume = _volume.value
+                    val surface = activeVideoSurface
+                    removeVideoSurface(previousPlayer, surface)
+                    detachPlayerListeners(previousPlayer)
+                    exo = candidate
+                    activeAudioSource = nextAudioSource
+                    activeVideoSource = nextVideoSource
+                    sourceCommitted = true
+                    attachPlayerListeners(candidate)
+                    applyVideoSurface(candidate, surface)
+                    previousPlayer.release()
+                } else {
+                    candidate.setMediaSource(mediaSource, targetPosition)
+                    candidate.prepare()
+                    activeAudioSource = nextAudioSource
+                    activeVideoSource = nextVideoSource
+                    sourceCommitted = true
+                }
+                previousAudioSource?.close()
+                previousVideoSource?.close()
+                candidate.playWhenReady = continuePlaying
+                currentSongValue = song
+                _currentSong.value = song
+                currentResource = preparedResource
+                _currentPlaybackResource.value = preparedResource
+                _loadError.value = null
+                currentInstance = instanceCounter.incrementAndGet()
+                if (recoveryPlaybackInstanceId != null) {
+                    recoveryReportingFloor = RecoveryReportingFloor(currentInstance, targetPosition)
+                    playbackReporter.onPlaybackRecovered(
+                        previousPlaybackInstanceId = recoveryPlaybackInstanceId,
+                        playbackInstanceId = currentInstance,
+                        positionMs = targetPosition,
+                        format = preparedResource.itag,
+                    )
+                } else {
+                    recoveryReportingFloor = null
+                    if (previousInstance > 0L) playbackReporter.onPlaybackStopped(previousInstance, previousStopPosition)
+                }
+                eofInstance = currentInstance
+                lastEofInstance = 0L
+                if (replaceCurrentQueueItem) queue.replaceCurrent(song)
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "prepare committed player=%s instance=%d videoId=%s positionMs=%d resume=%s background=%s audioSource=%s videoSource=%s",
+                    playerId(),
+                    currentInstance,
+                    preparedResource.videoId,
+                    targetPosition,
+                    continuePlaying,
+                    prepareInBackground,
+                    if (activeAudioSource == null) "direct" else "sabr",
+                    when {
+                        !preparedResource.hasVideo -> "none"
+                        activeVideoSource != null -> "sabr"
+                        else -> "direct"
+                    },
+                )
+                true
+            } finally {
+                if (candidate !== exo) candidate.release()
+                if (!sourceCommitted) {
+                    nextAudioSource?.close()
+                    nextVideoSource?.close()
+                }
             }
-        } finally {
-            candidate.release()
         }
-    }
 
     private fun buildSource(
         resource: PlaybackResource,
@@ -668,6 +988,14 @@ class ExoPlaybackPlayer(
     }
 
     private fun closeActiveVideoSource() {
+        if (activeVideoSource != null) {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "SABR video source close instance=%d videoId=%s positionMs=%d",
+                currentInstance,
+                currentResource?.videoId,
+                _currentPosition.value,
+            )
+        }
         activeVideoSource?.close()
         activeVideoSource = null
     }
@@ -692,6 +1020,15 @@ class ExoPlaybackPlayer(
             (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
                 ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
         _loadError.value = "Media3 playback failed"
+        Timber.tag(MUSIC_VIDEO_TAG).e(
+            error,
+            "failure classified instance=%d videoId=%s category=%s mediaSourceFailure=%s hasVideo=%s",
+            currentInstance,
+            currentResource?.videoId,
+            category,
+            mediaSourceFailure,
+            currentResource?.hasVideo,
+        )
         streamFailureState.tryEmit(
             PlaybackFailure(
                 stage = "audio_stream",
@@ -707,6 +1044,20 @@ class ExoPlaybackPlayer(
             ),
         )
     }
+
+    private fun logCommand(command: String) {
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "command=%s player=%s instance=%d videoId=%s positionMs=%d hasVideo=%s",
+            command,
+            playerId(),
+            currentInstance,
+            currentResource?.videoId,
+            exo.currentPosition.coerceAtLeast(0L),
+            currentResource?.hasVideo,
+        )
+    }
+
+    private fun playerId(): String = Integer.toHexString(System.identityHashCode(exo))
 }
 
 internal class ExoPlaybackBenchmarkPlayer(
@@ -928,6 +1279,16 @@ private fun buildMediaSource(
 ): MediaSource {
     val audioSource = buildAudioMediaSource(context, resource, httpClient, onResponseStatus, onSabrSourceOpened)
     val videoSource = buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onSabrVideoSourceOpened)
+    Timber.tag(MUSIC_VIDEO_TAG).d(
+        "media source built videoId=%s merged=%s audioMime=%s videoMime=%s videoItag=%s size=%sx%s",
+        resource.videoId,
+        videoSource != null,
+        resource.mimeType,
+        resource.videoMimeType,
+        resource.videoItag,
+        resource.videoWidth,
+        resource.videoHeight,
+    )
 
     return if (videoSource != null) {
         MergingMediaSource(true, true, audioSource, videoSource)
@@ -935,6 +1296,60 @@ private fun buildMediaSource(
         audioSource
     }
 }
+
+private fun playbackStateName(state: Int): String =
+    when (state) {
+        Player.STATE_IDLE -> "idle"
+        Player.STATE_BUFFERING -> "buffering"
+        Player.STATE_READY -> "ready"
+        Player.STATE_ENDED -> "ended"
+        else -> "unknown($state)"
+    }
+
+private fun hasSwitchBuffer(
+    bufferedPositionMs: Long,
+    targetPositionMs: Long,
+    durationMs: Long,
+): Boolean =
+    bufferedPositionMs - targetPositionMs >= SWITCH_READY_BUFFER_MS ||
+        (durationMs >= 0L && bufferedPositionMs >= durationMs)
+
+private fun applyVideoSurface(
+    player: ExoPlayer,
+    surface: Any?,
+) {
+    when (surface) {
+        is Surface -> player.setVideoSurface(surface)
+        is SurfaceHolder -> player.setVideoSurfaceHolder(surface)
+        is SurfaceView -> player.setVideoSurfaceView(surface)
+        is TextureView -> player.setVideoTextureView(surface)
+        else -> player.clearVideoSurface()
+    }
+}
+
+private fun removeVideoSurface(
+    player: ExoPlayer,
+    surface: Any?,
+) {
+    when (surface) {
+        is Surface -> player.clearVideoSurface(surface)
+        is SurfaceHolder -> player.clearVideoSurfaceHolder(surface)
+        is SurfaceView -> player.clearVideoSurfaceView(surface)
+        is TextureView -> player.clearVideoTextureView(surface)
+        else -> player.clearVideoSurface()
+    }
+}
+
+private fun surfaceName(surface: Any?): String =
+    surface?.let { "${it::class.java.simpleName}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"
+
+private fun resourceSummary(resource: PlaybackResource): String =
+    "client=${resource.clientName} profile=${resource.profileId} musicVideoId=${resource.musicVideoId} " +
+        "audioItag=${resource.itag} audioMime=${resource.mimeType} audioCodec=${resource.codecs} audioBitrate=${resource.bitrate} " +
+        "hasVideo=${resource.hasVideo} directVideo=${resource.hasDirectVideo} sabrVideo=${resource.hasSabrVideo} " +
+        "videoItag=${resource.videoItag} videoMime=${resource.videoMimeType} videoCodec=${resource.videoCodecs} " +
+        "videoSize=${resource.videoWidth}x${resource.videoHeight} videoBitrate=${resource.videoBitrate} " +
+        "availableHeights=${resource.availableVideoHeights}"
 
 private class SeekableMediaDataSource(
     private val source: SeekableMediaSource,

@@ -24,8 +24,8 @@ import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
-import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AlbumTiny
@@ -65,7 +65,7 @@ class PlayerViewModel(
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
     private val animatedArtworkService: AnimatedArtworkService,
-    private val musicVideoResolver: CounterpartResolution,
+    private val musicVideoResolver: MusicVideoResolver,
 ) : AndroidViewModel(application) {
     private val context: Application
         get() = getApplication()

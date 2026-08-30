@@ -111,8 +111,6 @@ internal fun PlayerBottomControls(
     val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
     val isVideoModeActive by playerConnection?.isVideoModeActive?.collectAsState()
         ?: remember { mutableStateOf(false) }
-    val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
-        ?: remember { mutableStateOf(true) }
     val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val castState by playerConnection?.castState?.collectAsState() ?: remember { mutableStateOf(CastState()) }
     val context = LocalContext.current
@@ -216,17 +214,11 @@ internal fun PlayerBottomControls(
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                 onVideoClick =
                     if (showVideoButton) {
-                        {
-                            if (currentSong?.isVideoSong == true) {
-                                playerConnection?.toggleVideoViewer()
-                            } else {
-                                playerConnection?.toggleVideoMode()
-                            }
-                        }
+                        { playerConnection?.toggleVideoMode() }
                     } else {
                         null
                     },
-                isVideoActive = if (currentSong?.isVideoSong == true) isVideoViewerVisible else isVideoModeActive,
+                isVideoActive = isVideoModeActive,
                 onFullscreenClick = onFullscreenClick,
                 isFullscreen = isFullscreen,
                 onCastClick =

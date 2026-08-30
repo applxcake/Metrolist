@@ -63,7 +63,7 @@ class MediaSessionPlayer(
                 listeners.forEach {
                     it.onIsPlayingChanged(isPlaying)
                     it.onPlaybackStateChanged(state)
-                    it.onPlayWhenReadyChanged(isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                    it.onPlayWhenReadyChanged(musicPlayer.wantsPlayback, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 }
             }
         }
@@ -134,7 +134,7 @@ class MediaSessionPlayer(
         if (playWhenReady) musicPlayer.resume() else musicPlayer.pause()
     }
 
-    override fun getPlayWhenReady(): Boolean = musicPlayer.isPlaying.value
+    override fun getPlayWhenReady(): Boolean = musicPlayer.wantsPlayback
 
     override fun setRepeatMode(repeatMode: Int) { }
 

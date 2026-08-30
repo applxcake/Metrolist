@@ -18,7 +18,6 @@ import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
-import com.metrolist.shared.api.musicvideo.CounterpartResolution
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -85,7 +84,7 @@ val viewModelsModule =
                 get(),
                 get(),
                 get(),
-                CounterpartResolution,
+                get(),
             )
         }
     }

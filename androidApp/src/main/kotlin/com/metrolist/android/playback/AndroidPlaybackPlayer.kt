@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface AndroidPlaybackPlayer {
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>
+    val wantsPlayback: Boolean
     val volume: StateFlow<Float>
     val playbackSpeed: StateFlow<Float>
     val currentPosition: StateFlow<Long>
@@ -113,6 +114,7 @@ interface AndroidPlaybackPlayer {
         onPrepareFailure: (Throwable?) -> Unit = {},
         recoveryPlaybackInstanceId: Long? = null,
         replaceCurrentQueueItem: Boolean = false,
+        positionMsProvider: (() -> Long)? = null,
     ): Boolean
 
     fun prepareNextTrack(

@@ -104,60 +104,68 @@ class MusicVideoResolver(
         loadCacheFromDisk()
     }
 
-    private sealed interface InFlightAction {
-        data class Await(
-            val deferred: CompletableDeferred<MusicVideoResult>,
-        ) : InFlightAction
-
-        data class Execute(
-            val deferred: CompletableDeferred<MusicVideoResult>,
-        ) : InFlightAction
-    }
-
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
         if (!song.canSwitchToMusicVideo) return MusicVideoResult.NotFound
+        val request = CompletableDeferred<MusicVideoResult>()
+        val inFlightRequest =
+            cacheMutex.withLock {
+                inFlight.getOrPut(song.id) { request }
+            }
+        if (inFlightRequest !== request) {
+            YtLogger.d(TAG, "media link lookup joining in-flight request")
+            return inFlightRequest.await()
+        }
+        return try {
+            resolveMusicVideoUncoalesced(song).also(request::complete)
+        } catch (e: CancellationException) {
+            request.completeExceptionally(e)
+            throw e
+        } catch (e: Exception) {
+            YtLogger.w(TAG, "media link lookup failed type=${e::class.simpleName ?: "unknown"}")
+            request.complete(MusicVideoResult.Error)
+            MusicVideoResult.Error
+        } finally {
+            cacheMutex.withLock {
+                if (inFlight[song.id] === request) inFlight.remove(song.id)
+            }
+        }
+    }
+
+    private suspend fun resolveMusicVideoUncoalesced(song: SongItem): MusicVideoResult {
         YtLogger.d(TAG, "resolveMusicVideo start")
+        val cachedResult = cachedMusicVideoResult(song)
+        if (cachedResult is MusicVideoResult.Found) return cachedResult
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (counterpart.targetVideoId != song.id && acceptsMusicVideoType(type)) {
-                cacheMutex.withLock {
-                    cache[buildCacheKey(song, true)] =
-                        CacheEntry(
-                            videoId = counterpart.targetVideoId,
-                            cachedAtMs = clock.nowMs(),
-                            positionMap = counterpart.positionMap,
-                        )
-                    evictExpiredAndOversizedLocked()
-                }
-                return MusicVideoResult.Found(
-                    videoId = counterpart.targetVideoId,
-                    positionMap = counterpart.positionMap,
-                    source = CounterpartResolutionSource.AUTHORITATIVE,
-                )
+                val result =
+                    MusicVideoResult.Found(
+                        videoId = counterpart.targetVideoId,
+                        positionMap = counterpart.positionMap,
+                        source = CounterpartResolutionSource.AUTHORITATIVE,
+                    )
+                cacheResult(song, result)
+                return result
             }
         }
-
         // Try album tracklist lookup if the song belongs to an album/single release
         val albumId = song.album?.id ?: songLookup(song.id)?.album?.id
         if (albumId != null) {
             lookupAlbumVideo(song, albumId)?.takeIf { it != song.id }?.let { mvId ->
-                cacheMutex.withLock {
-                    cache[buildCacheKey(song, true)] =
-                        CacheEntry(
-                            videoId = mvId,
-                            cachedAtMs = clock.nowMs(),
-                            positionMap = null,
-                        )
-                    evictExpiredAndOversizedLocked()
-                }
-                return MusicVideoResult.Found(
-                    videoId = mvId,
-                    source = CounterpartResolutionSource.ALBUM_RELEASE,
-                )
+                val result =
+                    MusicVideoResult.Found(
+                        videoId = mvId,
+                        source = CounterpartResolutionSource.ALBUM_RELEASE,
+                    )
+                cacheResult(song, result)
+                return result
             }
         }
+        cachedResult?.let { return it }
 
-        return resolveVideoBySearch(song)
+        val result = runLookup(song)
+        cacheResult(song, result)
+        return result
     }
 
     private suspend fun lookupAlbumVideo(
@@ -211,61 +219,6 @@ class MusicVideoResolver(
         return null
     }
 
-    private suspend fun resolveVideoBySearch(item: SongItem): MusicVideoResult {
-        val cacheKey = buildCacheKey(item, isVideoLookup = true)
-        val cached = cacheMutex.withLock { cache[cacheKey]?.takeIf { !isExpired(it) } }
-        if (cached != null) {
-            YtLogger.d(TAG, "media link lookup cache hit")
-            return if (cached.videoId != null) MusicVideoResult.Found(cached.videoId) else MusicVideoResult.NotFound
-        }
-
-        val action =
-            cacheMutex.withLock {
-                val existing = inFlight[cacheKey]
-                if (existing != null) return@withLock InFlightAction.Await(existing)
-                val deferred = CompletableDeferred<MusicVideoResult>()
-                inFlight[cacheKey] = deferred
-                InFlightAction.Execute(deferred)
-            }
-        val deferred =
-            when (action) {
-                is InFlightAction.Await -> {
-                    YtLogger.d(TAG, "media link lookup joining in-flight request")
-                    return action.deferred.await()
-                }
-
-                is InFlightAction.Execute -> {
-                    action.deferred
-                }
-            }
-        try {
-            val result = runLookup(item)
-            cacheMutex.withLock {
-                inFlight.remove(cacheKey)
-                if (result !is MusicVideoResult.Error) {
-                    cache[cacheKey] =
-                        CacheEntry(
-                            videoId = (result as? MusicVideoResult.Found)?.videoId,
-                            cachedAtMs = clock.nowMs(),
-                        )
-                    evictExpiredAndOversizedLocked()
-                }
-            }
-            if (result !is MusicVideoResult.Error) saveCacheToDisk()
-            deferred.complete(result)
-            return result
-        } catch (e: CancellationException) {
-            cacheMutex.withLock { inFlight.remove(cacheKey) }
-            deferred.completeExceptionally(e)
-            throw e
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "media link lookup failed type=${e::class.simpleName ?: "unknown"}")
-            cacheMutex.withLock { inFlight.remove(cacheKey) }
-            deferred.complete(MusicVideoResult.Error)
-            return MusicVideoResult.Error
-        }
-    }
-
     suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
         if (!video.canSwitchToAudioTrack) return MusicTrackResult.NotFound
         lookupAuthoritative(video)?.let { counterpart ->
@@ -303,14 +256,10 @@ class MusicVideoResolver(
     }
 
     suspend fun evictMapping(song: SongItem) {
-        val videoKey = buildCacheKey(song, true)
-        val songKey = buildCacheKey(song, false)
         cacheMutex.withLock {
-            cache.remove(videoKey)
-            cache.remove(songKey)
+            cache.remove(buildCacheKey(song))
             authoritativeCache.remove(song.id)
-            inFlight.remove(videoKey)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
-            inFlight.remove(songKey)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
+            inFlight.remove(song.id)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
         }
         saveCacheToDisk()
     }
@@ -318,6 +267,7 @@ class MusicVideoResolver(
     suspend fun evictMappingById(id: String) {
         cacheMutex.withLock {
             authoritativeCache.remove(id)
+            inFlight.remove(id)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
             val iterator = cache.entries.iterator()
             while (iterator.hasNext()) {
                 val entry = iterator.next()
@@ -397,6 +347,32 @@ class MusicVideoResolver(
             }
         if (counterpart != null) cacheMutex.withLock { authoritativeCache[item.id] = counterpart }
         return counterpart
+    }
+
+    private suspend fun cacheResult(
+        item: SongItem,
+        result: MusicVideoResult,
+    ) {
+        if (result is MusicVideoResult.Error) return
+        val found = result as? MusicVideoResult.Found
+        cacheMutex.withLock {
+            cache[buildCacheKey(item)] =
+                CacheEntry(
+                    videoId = found?.videoId,
+                    cachedAtMs = clock.nowMs(),
+                    positionMap = found?.positionMap,
+                )
+            evictExpiredAndOversizedLocked()
+        }
+        saveCacheToDisk()
+    }
+
+    private suspend fun cachedMusicVideoResult(item: SongItem): MusicVideoResult? {
+        val cached =
+            cacheMutex.withLock { cache[buildCacheKey(item)]?.takeIf { !isExpired(it) } }
+                ?: return null
+        YtLogger.d(TAG, "media link lookup cache hit")
+        return cached.videoId?.let { MusicVideoResult.Found(it, cached.positionMap) } ?: MusicVideoResult.NotFound
     }
 
     private fun isExpired(entry: CacheEntry): Boolean {
@@ -494,18 +470,14 @@ class MusicVideoResolver(
         return if (includeOfficial) "$base official video" else base
     }
 
-    private fun buildCacheKey(
-        item: SongItem,
-        isVideoLookup: Boolean,
-    ): String {
+    private fun buildCacheKey(item: SongItem): String {
         val artists =
             item.artists
                 .map { MusicVideoMatcher.normalizeName(it.name) }
                 .filter { it.isNotBlank() }
                 .sorted()
         val artistPart = if (artists.isEmpty()) "" else artists.joinToString(",")
-        val prefix = if (isVideoLookup) "v:" else "s:"
-        return "$prefix$artistPart|${MusicVideoMatcher.normalizeTitle(item.title)}"
+        return "v:${item.id}|$artistPart|${MusicVideoMatcher.normalizeTitle(item.title)}"
     }
 
     private fun buildTrackSearchQuery(video: SongItem): String {
@@ -521,6 +493,6 @@ class MusicVideoResolver(
         private const val CACHE_NEGATIVE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val CACHE_MAX_ENTRIES = 200
         private const val CACHE_SCHEMA_KEY = "_schema"
-        private const val CACHE_SCHEMA_VERSION = "2"
+        private const val CACHE_SCHEMA_VERSION = "3"
     }
 }

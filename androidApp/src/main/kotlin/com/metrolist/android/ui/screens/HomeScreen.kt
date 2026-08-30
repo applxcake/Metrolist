@@ -91,6 +91,7 @@ import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
@@ -137,6 +138,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
+    val musicVideoResolver: MusicVideoResolver = koinInject()
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
@@ -454,7 +456,7 @@ fun HomeScreen(
                     onShowInfo = { detailsSong = song },
                     onRefetch = {
                         scope.launch {
-                            val refreshed = refetchSongMetadata(database, song)
+                            val refreshed = refetchSongMetadata(database, musicVideoResolver, song)
                             Toast
                                 .makeText(
                                     context,

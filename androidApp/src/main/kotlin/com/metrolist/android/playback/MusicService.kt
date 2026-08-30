@@ -61,11 +61,11 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
-import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -118,11 +118,30 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
+private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
     nextVideoId: String?,
 ): Boolean = playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS && nextVideoId != null
+
+internal fun androidVideoMaxHeight(
+    quality: MusicVideoQuality,
+    resolvedMaxHeight: Int?,
+): Int? =
+    if (quality == MusicVideoQuality.AUTO) {
+        resolvedMaxHeight?.coerceAtMost(ANDROID_AUTO_VIDEO_MAX_HEIGHT)
+    } else {
+        resolvedMaxHeight
+    }
+
+internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
+    toContentHints().let { hints ->
+        hints.copy(
+            wantVideo = wantVideo,
+            maxVideoHeight = androidVideoMaxHeight(Settings.shared.musicVideoQuality, hints.maxVideoHeight),
+        )
+    }
 
 @UnstableApi
 class MusicService :
@@ -130,6 +149,7 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
+        private const val MUSIC_VIDEO_TAG = "MusicVideo"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
@@ -337,8 +357,7 @@ class MusicService :
             runCatching {
                 streamResolver.resolve(
                     song.id,
-                    song.toContentHints().copy(
-                        wantVideo = false,
+                    song.toAndroidContentHints(wantVideo = false).copy(
                         playbackClientOverrideId = null,
                         sabrFirst = false,
                     ),
@@ -456,6 +475,13 @@ class MusicService :
                 if (song != null && Settings.shared.enableDiscordIntegration) {
                     syncDiscordState()
                 }
+                if (song?.canSwitchToMusicVideo == true) {
+                    player.isPlaying.first { it }
+                    if (player.currentSong.value?.id == song.id) {
+                        Timber.tag(MUSIC_VIDEO_TAG).d("resource prefetch start videoId=%s", song.id)
+                        fetchPlaybackResource(song, wantVideo = true)
+                    }
+                }
             }
         }
 
@@ -515,7 +541,7 @@ class MusicService :
                     withContext(Dispatchers.IO) {
                         streamResolver.reportPlaybackSuccess(
                             profileId = resource.profileId,
-                            hints = song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible),
+                            hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible),
                         )
                     }
                 }
@@ -596,7 +622,7 @@ class MusicService :
             streamRecoveryBudget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
         }
 
-        val hints = song.toContentHints().copy(wantVideo = Settings.shared.videoViewerVisible)
+        val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
         var failedResource = player.currentPlaybackResource.value
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var failureCategory =
@@ -750,7 +776,7 @@ class MusicService :
             castManager.disconnect()
         }
         val wantVideo = request.song.isVideoSong
-        val hints = request.song.toContentHints().copy(wantVideo = wantVideo)
+        val hints = request.song.toAndroidContentHints(wantVideo = wantVideo)
         var errorReason: String? = null
         val started =
             withQueueLoading(isPlaybackLoading = true) {
@@ -880,7 +906,7 @@ class MusicService :
         super.onStartCommand(intent, flags, startId)
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
             when (intent.action) {
-                MusicWidgetReceiver.ACTION_PLAY_PAUSE -> if (player.isPlaying.value) player.pause() else player.resume()
+                MusicWidgetReceiver.ACTION_PLAY_PAUSE -> if (player.wantsPlayback) player.pause() else player.resume()
                 MusicWidgetReceiver.ACTION_LIKE -> toggleFavorite()
                 MusicWidgetReceiver.ACTION_NEXT -> player.skipToNext()
                 MusicWidgetReceiver.ACTION_PREVIOUS -> player.skipToPrevious()
@@ -1377,21 +1403,20 @@ class MusicService :
         if (_isVideoModeActive.value) requestVideoMode(wantVideo = true)
     }
 
-    fun toggleVideoViewer() {
-        val showViewer = !_isVideoViewerVisible.value
-        if (showViewer && player.currentPlaybackResource.value?.hasVideo != true) {
-            if (!_isVideoModeResolving.value) requestVideoMode(wantVideo = true)
-        } else {
-            setVideoViewerVisible(showViewer)
-        }
-    }
-
     private fun requestVideoMode(wantVideo: Boolean) {
         val sourceSong = player.currentSong.value ?: return
+        val wasVideoModeActive = _isVideoModeActive.value
         if (
             sourceSong.id.startsWith("local_") ||
             sourceSong.isPodcast
         ) {
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "mode request ignored videoId=%s wantVideo=%s local=%s podcast=%s",
+                sourceSong.id,
+                wantVideo,
+                sourceSong.id.startsWith("local_"),
+                sourceSong.isPodcast,
+            )
             return
         }
         val target =
@@ -1405,7 +1430,18 @@ class MusicService :
 
         videoModeJob?.cancel()
         _isVideoModeResolving.value = true
-        Timber.tag(TAG).d("Video mode request enabled=$wantVideo videoId=${sourceSong.id}")
+        Timber.tag(MUSIC_VIDEO_TAG).d(
+            "mode request generation=%d sourceVideoId=%s wantVideo=%s sourceIsVideo=%s instance=%d queueRequest=%d positionMs=%d playing=%s playWhenReady=%s",
+            generation,
+            sourceSong.id,
+            wantVideo,
+            sourceSong.isVideoSong,
+            target.playbackInstanceId,
+            target.queueRequestId,
+            player.getRealtimePositionMs(),
+            player.isPlaying.value,
+            player.wantsPlayback,
+        )
         videoModeJob =
             serviceScope.launch {
                 try {
@@ -1414,15 +1450,22 @@ class MusicService :
                     if (wantVideo && !sourceSong.isVideoSong) {
                         when (val result = musicVideoResolver.resolveMusicVideo(sourceSong)) {
                             is MusicVideoResult.Found -> {
-                                playbackSong =
-                                    sourceSong.copy(
-                                        id = result.videoId,
-                                        musicVideoType = MUSIC_VIDEO_TYPE_OMV,
-                                    )
+                                Timber.tag(MUSIC_VIDEO_TAG).d(
+                                    "counterpart video found generation=%d sourceVideoId=%s targetVideoId=%s mappedPosition=%s",
+                                    generation,
+                                    sourceSong.id,
+                                    result.videoId,
+                                    result.positionMap != null,
+                                )
                                 positionMap = result.positionMap
                             }
 
                             MusicVideoResult.NotFound -> {
+                                Timber.tag(MUSIC_VIDEO_TAG).w(
+                                    "counterpart video not found generation=%d sourceVideoId=%s",
+                                    generation,
+                                    sourceSong.id,
+                                )
                                 if (isCurrentVideoModeTarget(target, generation)) {
                                     showPlaybackErrorToast(getString(R.string.music_video_not_found))
                                 }
@@ -1430,20 +1473,38 @@ class MusicService :
                             }
 
                             MusicVideoResult.Error -> {
+                                Timber.tag(MUSIC_VIDEO_TAG).w(
+                                    "counterpart video lookup failed generation=%d sourceVideoId=%s",
+                                    generation,
+                                    sourceSong.id,
+                                )
                                 if (isCurrentVideoModeTarget(target, generation)) {
                                     showPlaybackErrorToast(getString(R.string.music_video_unavailable))
                                 }
                                 return@launch
                             }
                         }
-                    } else if (sourceSong.isVideoSong) {
+                    } else if (!wantVideo && sourceSong.isVideoSong) {
                         when (val result = musicVideoResolver.resolveMusicTrack(sourceSong)) {
                             is MusicTrackResult.Found -> {
+                                Timber.tag(MUSIC_VIDEO_TAG).d(
+                                    "counterpart track found generation=%d sourceVideoId=%s targetVideoId=%s mappedPosition=%s",
+                                    generation,
+                                    sourceSong.id,
+                                    result.song.id,
+                                    result.positionMap != null,
+                                )
                                 playbackSong = result.song
                                 positionMap = result.positionMap
                             }
 
                             MusicTrackResult.NotFound, MusicTrackResult.Error -> {
+                                Timber.tag(MUSIC_VIDEO_TAG).w(
+                                    "counterpart track unavailable generation=%d sourceVideoId=%s result=%s",
+                                    generation,
+                                    sourceSong.id,
+                                    result::class.simpleName,
+                                )
                                 if (isCurrentVideoModeTarget(target, generation)) {
                                     showPlaybackErrorToast(getString(R.string.music_track_unavailable))
                                 }
@@ -1458,9 +1519,25 @@ class MusicService :
                         withQueueLoading(isPlaybackLoading = true) {
                             fetchPlaybackResource(playbackSong, wantVideo = wantVideo)
                         }
-                    if (!isCurrentVideoModeTarget(target, generation)) return@launch
+                    if (!isCurrentVideoModeTarget(target, generation)) {
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "mode result discarded generation=%d targetVideoId=%s reason=stale_target",
+                            generation,
+                            playbackSong.id,
+                        )
+                        return@launch
+                    }
                     val resource = result.resource
                     if (resource == null || (wantVideo && !resource.hasVideo)) {
+                        Timber.tag(MUSIC_VIDEO_TAG).w(
+                            "mode resource unusable generation=%d targetVideoId=%s wantVideo=%s resourcePresent=%s hasVideo=%s error=%s",
+                            generation,
+                            playbackSong.id,
+                            wantVideo,
+                            resource != null,
+                            resource?.hasVideo,
+                            result.errorReason,
+                        )
                         showPlaybackErrorToast(
                             getString(
                                 if (wantVideo) {
@@ -1472,32 +1549,85 @@ class MusicService :
                         )
                         return@launch
                     }
-                    val currentPositionMs = player.currentPosition.value
-                    val positionMs = positionMap?.mapPosition(currentPositionMs) ?: currentPositionMs
-                    val resumePlayback = player.isPlaying.value
+                    val transitionPositionMap = positionMap.takeUnless { wantVideo && wasVideoModeActive }
+
+                    fun targetPositionFor(sourcePositionMs: Long): Long {
+                        val mappedPositionMs = transitionPositionMap?.mapPosition(sourcePositionMs) ?: sourcePositionMs
+                        return if (wantVideo) {
+                            mappedPositionMs.coerceAtLeast(0L)
+                        } else {
+                            clampToDuration(playbackSong, mappedPositionMs)
+                        }
+                    }
+                    val currentPositionMs = player.getRealtimePositionMs()
+                    val positionMs = transitionPositionMap?.mapPosition(currentPositionMs) ?: currentPositionMs
+                    val resumePlayback = player.wantsPlayback
                     videoModeSongId = playbackSong.id
+                    val targetPositionMs = targetPositionFor(currentPositionMs)
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "mode prepare generation=%d targetVideoId=%s fromPositionMs=%d mappedPositionMs=%d targetPositionMs=%d resume=%s replaceQueueItem=%s",
+                        generation,
+                        playbackSong.id,
+                        currentPositionMs,
+                        positionMs,
+                        targetPositionMs,
+                        resumePlayback,
+                        playbackSong.id != sourceSong.id,
+                    )
 
                     val committed =
                         player.prepareAndPlay(
                             song = playbackSong,
                             resource = resource,
-                            positionMs = clampToDuration(playbackSong, positionMs),
+                            positionMs = targetPositionMs,
                             resumePlayback = resumePlayback,
                             shouldCommit = { isCurrentVideoModeTarget(target, generation) },
                             replaceCurrentQueueItem = playbackSong.id != sourceSong.id,
+                            positionMsProvider = { targetPositionFor(player.getRealtimePositionMs()) },
                         )
-                    if (!committed) return@launch
+                    if (!committed) {
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "mode prepare not committed generation=%d targetVideoId=%s",
+                            generation,
+                            playbackSong.id,
+                        )
+                        return@launch
+                    }
 
                     videoModeSongId = playbackSong.id
-                    videoModePositionMap = positionMap.takeIf { wantVideo }
+                    videoModePositionMap =
+                        when {
+                            !wantVideo -> null
+                            wasVideoModeActive -> videoModePositionMap
+                            else -> positionMap
+                        }
                     _isVideoModeActive.value = wantVideo
                     setVideoViewerVisible(wantVideo)
-                    Timber.tag(TAG).d("Video mode changed enabled=$wantVideo videoId=${playbackSong.id}")
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "mode committed generation=%d videoId=%s enabled=%s viewerVisible=%s instance=%d",
+                        generation,
+                        playbackSong.id,
+                        wantVideo,
+                        _isVideoViewerVisible.value,
+                        player.currentPlaybackInstanceId,
+                    )
                 } catch (error: CancellationException) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "mode cancelled generation=%d sourceVideoId=%s wantVideo=%s",
+                        generation,
+                        sourceSong.id,
+                        wantVideo,
+                    )
                     throw error
                 } catch (error: Exception) {
                     if (isCurrentVideoModeTarget(target, generation)) {
-                        Timber.tag(TAG).w(error, "Video mode transition failed for videoId=${sourceSong.id}")
+                        Timber.tag(MUSIC_VIDEO_TAG).w(
+                            error,
+                            "mode failed generation=%d sourceVideoId=%s wantVideo=%s",
+                            generation,
+                            sourceSong.id,
+                            wantVideo,
+                        )
                         showPlaybackErrorToast(
                             getString(
                                 if (wantVideo) {
@@ -1510,6 +1640,12 @@ class MusicService :
                     }
                 } finally {
                     if (generation == videoModeGeneration) _isVideoModeResolving.value = false
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "mode finished generation=%d currentGeneration=%d resolving=%s",
+                        generation,
+                        videoModeGeneration,
+                        _isVideoModeResolving.value,
+                    )
                 }
             }
     }
@@ -1572,32 +1708,69 @@ class MusicService :
         wantVideo: Boolean = song.isVideoSong,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
+            val hints = song.toAndroidContentHints(wantVideo = wantVideo)
+            Timber.tag(MUSIC_VIDEO_TAG).d(
+                "resource resolve start videoId=%s wantVideo=%s songIsVideo=%s quality=%s maxVideoHeight=%s",
+                song.id,
+                wantVideo,
+                song.isVideoSong,
+                Settings.shared.musicVideoQuality,
+                hints.maxVideoHeight,
+            )
             try {
                 val resource =
                     streamResolver.resolve(
                         song.id,
-                        song.toContentHints().copy(wantVideo = wantVideo),
+                        hints,
                         AudioQuality.AUTO,
                         sourceSong = song,
                     )
+                Timber.tag(MUSIC_VIDEO_TAG).d(
+                    "resource resolve success videoId=%s wantVideo=%s client=%s profile=%s hasVideo=%s directVideo=%s sabrVideo=%s audioItag=%s videoItag=%s videoMime=%s videoCodec=%s videoSize=%sx%s availableHeights=%s",
+                    song.id,
+                    wantVideo,
+                    resource.clientName,
+                    resource.profileId,
+                    resource.hasVideo,
+                    resource.hasDirectVideo,
+                    resource.hasSabrVideo,
+                    resource.itag,
+                    resource.videoItag,
+                    resource.videoMimeType,
+                    resource.videoCodecs,
+                    resource.videoWidth,
+                    resource.videoHeight,
+                    resource.availableVideoHeights,
+                )
                 PlaybackFetchResult(resource = resource)
             } catch (e: CancellationException) {
+                Timber.tag(MUSIC_VIDEO_TAG).d("resource resolve cancelled videoId=%s wantVideo=%s", song.id, wantVideo)
                 throw e
             } catch (e: Exception) {
+                Timber.tag(MUSIC_VIDEO_TAG).w(e, "resource resolve failed videoId=%s wantVideo=%s", song.id, wantVideo)
                 if (wantVideo) {
                     try {
+                        Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback start videoId=%s", song.id)
                         val audioResource =
                             streamResolver.resolve(
                                 song.id,
-                                song.toContentHints().copy(wantVideo = false),
+                                song.toAndroidContentHints(wantVideo = false),
                                 AudioQuality.AUTO,
                                 sourceSong = song,
                             )
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "resource audio fallback success videoId=%s client=%s profile=%s audioItag=%s",
+                            song.id,
+                            audioResource.clientName,
+                            audioResource.profileId,
+                            audioResource.itag,
+                        )
                         return@withContext PlaybackFetchResult(resource = audioResource)
                     } catch (e2: CancellationException) {
+                        Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback cancelled videoId=%s", song.id)
                         throw e2
-                    } catch (_: Exception) {
-                        // ignore and return original failure
+                    } catch (fallbackError: Exception) {
+                        Timber.tag(MUSIC_VIDEO_TAG).w(fallbackError, "resource audio fallback failed videoId=%s", song.id)
                     }
                 }
                 PlaybackFetchResult(failure = e, errorReason = e.message)

@@ -302,7 +302,7 @@ class PlayerConnection(
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.toggleCastPlayback()
-        } else if (service.player.isPlaying.value) {
+        } else if (service.player.wantsPlayback) {
             service.player.pause()
         } else {
             service.player.resume()
@@ -428,10 +428,6 @@ class PlayerConnection(
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
 
     fun clearEffectiveArtworkUrl() {
-    }
-
-    fun toggleVideoViewer() {
-        musicService?.toggleVideoViewer()
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
