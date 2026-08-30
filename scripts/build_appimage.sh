@@ -15,7 +15,6 @@ if [[ -f "$appimagetool" ]] && ! printf '%s  %s\n' "$appimagetool_sha256" "$appi
     rm -f "$appimagetool"
 fi
 
-# Download appimagetool if missing
 if [[ ! -f "$appimagetool" ]]; then
     echo "Downloading appimagetool..."
     mkdir -p "$tools_dir"

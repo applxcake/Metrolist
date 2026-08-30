@@ -43,7 +43,6 @@ die() { echo "[!] $*" >&2; exit 1; }
 warn() { echo "[w] $*" >&2; }
 info() { echo "[*] $*"; }
 
-# ── Dependency checks ──────────────────────────────────────────────
 
 check_deps() {
     local missing=()
@@ -55,7 +54,6 @@ check_deps() {
     fi
 }
 
-# ── PID discovery ──────────────────────────────────────────────────
 
 launch_gradle() {
     if [[ ! -f "$PROJECT_ROOT/gradlew" ]]; then
@@ -63,7 +61,7 @@ launch_gradle() {
     fi
     local gradle_out="$SESSION_DIR/gradle.log"
     local existing_pids
-    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ' || true)"
+    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ')"
     info "Starting memory-bounded Gradle run (log → $gradle_out)"
     (
         cd "$PROJECT_ROOT"
@@ -79,7 +77,7 @@ launch_gradle() {
     info "Gradle PID $GRADLE_RUN_PID, waiting for JVM..."
     for i in $(seq 1 120); do
         local candidate
-        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null || true); do
+        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null); do
             if [[ " $existing_pids " != *" $candidate "* ]]; then
                 PID="$candidate"
                 info "JVM PID $PID"
@@ -97,14 +95,14 @@ launch_appimage() {
         die "Not a valid AppImage/executable: $target"
     fi
     local existing_pids
-    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ' || true)"
+    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ')"
     info "Launching AppImage: $target"
     "$target" &>/dev/null &
     APPIMAGE_RUN_PID=$!
     info "AppImage launched, waiting for JVM..."
     for i in $(seq 1 60); do
         local candidate
-        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null || true); do
+        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null); do
             if [[ " $existing_pids " != *" $candidate "* ]]; then
                 PID="$candidate"
                 info "JVM PID $PID"
@@ -122,7 +120,7 @@ verify_pid() {
         die "PID $pid not found (/proc/$pid does not exist)"
     fi
     local cmdline
-    cmdline=$(cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ' || true)
+    cmdline=$(cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')
     if [[ "$cmdline" != *"java"* && "$cmdline" != *"Metrolist"* && "$cmdline" != *"metrolist"* ]]; then
         warn "PID $pid does not appear to be a Metrolist/Java process"
         info "Continue anyway? [Y/n]"
@@ -131,7 +129,6 @@ verify_pid() {
     fi
 }
 
-# ── Session setup ──────────────────────────────────────────────────
 
 init_session() {
     local ts
@@ -157,7 +154,6 @@ write_session_meta() {
     } > "$LOG_FILE"
 }
 
-# ── Metrics collection ─────────────────────────────────────────────
 
 proc_status_val() {
     local key="$1"
@@ -177,12 +173,10 @@ capture_snapshot() {
     local snap_dir="$SESSION_DIR/snap-$(printf '%02d' "$snap_num")-$(echo "$label" | tr ' ' '-')"
     mkdir -p "$snap_dir"
 
-    # ── /proc/status ───────────────────────────────────────────
     local vmrss_kb=0 threads=0
     vmrss_kb=$(proc_status_val "VmRSS")
     threads=$(proc_status_val "Threads")
 
-    # ── smaps_rollup ───────────────────────────────────────────
     local private_dirty_kb=0
     if [[ -f "/proc/$PID/smaps_rollup" ]]; then
         while IFS=: read -r key val; do
@@ -195,11 +189,10 @@ capture_snapshot() {
         done < "/proc/$PID/smaps_rollup"
     fi
 
-    # ── jstat -gc ──────────────────────────────────────────────
     local young_kb=0 old_kb=0 metaspace_kb=0
     local gc_young=0 gc_full=0 gc_time=0
     local jstat_out
-    jstat_out=$(jstat -gc "$PID" 2>/dev/null | tail -1) || true
+    jstat_out=$(jstat -gc "$PID" 2>/dev/null | tail -1)
     if [[ -n "$jstat_out" ]]; then
         local -a cols
         read -ra cols <<< "$jstat_out"
@@ -211,10 +204,9 @@ capture_snapshot() {
         gc_time=$(awk "BEGIN {print int(${cols[13]:-0} * 1000)}" 2>/dev/null || echo 0)
     fi
 
-    # ── jcmd GC.heap_info (for heap used) ──────────────────────
     local heap_used_kb=0 heap_max_kb=0
     local jcmd_heap
-    jcmd_heap=$(jcmd "$PID" GC.heap_info 2>/dev/null) || true
+    jcmd_heap=$(jcmd "$PID" GC.heap_info 2>/dev/null)
     if [[ -n "$jcmd_heap" ]]; then
         heap_used_kb=$(echo "$jcmd_heap" | awk '
             /^ *garbage-first heap|^ *heap|^ *def new|^ *PSYoungGen|^ *concurrent mark-sweep/ {found=1}
@@ -229,10 +221,9 @@ capture_snapshot() {
         heap_used_kb=$(( young_kb + old_kb ))
     fi
 
-    # ── NMT ────────────────────────────────────────────────────
     local nmt_total_kb=0 nmt_ok=false
     local nmt_out
-    nmt_out=$(jcmd "$PID" VM.native_memory summary 2>/dev/null) || true
+    nmt_out=$(jcmd "$PID" VM.native_memory summary 2>/dev/null)
     if [[ -n "$nmt_out" ]]; then
         echo "$nmt_out" > "$snap_dir/nmt.txt"
         if echo "$nmt_out" | grep -q "not enabled"; then
@@ -247,30 +238,27 @@ capture_snapshot() {
     if [[ "$nmt_ok" == true ]]; then
         if [[ "$NMT_BASELINED" == true ]]; then
             local nmt_diff
-            nmt_diff=$(jcmd "$PID" VM.native_memory summary.diff 2>/dev/null) || true
+            nmt_diff=$(jcmd "$PID" VM.native_memory summary.diff 2>/dev/null)
             if [[ -n "$nmt_diff" ]]; then
                 echo "$nmt_diff" > "$snap_dir/nmt.diff"
             fi
         else
-            jcmd "$PID" VM.native_memory baseline 2>/dev/null || true
+            jcmd "$PID" VM.native_memory baseline 2>/dev/null
             NMT_BASELINED=true
         fi
     fi
 
-    # ── pmap sidecar ───────────────────────────────────────────
     pmap -x "$PID" > "$snap_dir/pmap.txt" 2>/dev/null || warn "pmap failed"
     if [[ ! -r "/proc/$PID/status" ]]; then
         warn "Target process exited during snapshot"
         return 1
     fi
 
-    # ── native estimate ────────────────────────────────────────
     local native_est_kb=0
     if [[ "$vmrss_kb" -gt "$heap_used_kb" ]]; then
         native_est_kb=$(( vmrss_kb - heap_used_kb ))
     fi
 
-    # ── write CSV row ──────────────────────────────────────────
     printf "%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n" \
         "$snap_num" "$label" "$ts" \
         "$vmrss_kb" "$heap_used_kb" "$heap_max_kb" \
@@ -278,7 +266,6 @@ capture_snapshot() {
         "$gc_young" "$gc_full" "$gc_time" \
         "$nmt_total_kb" "$private_dirty_kb" "$native_est_kb" "$threads" >> "$CSV_FILE"
 
-    # ── log entry ──────────────────────────────────────────────
     {
         echo "--- Snapshot $snap_num: $label ($ts) ---"
         echo "  VmRSS:        ${vmrss_kb} KB"
@@ -290,7 +277,6 @@ capture_snapshot() {
         echo "  Threads:      $threads"
     } >> "$LOG_FILE"
 
-    # ── terminal output ────────────────────────────────────────
     local rss_fmt h_fmt n_fmt
     rss_fmt=$(numfmt --to=iec "$(( vmrss_kb * 1024 ))" 2>/dev/null || echo "${vmrss_kb}K")
     h_fmt=$(numfmt --to=iec "$(( heap_used_kb * 1024 ))" 2>/dev/null || echo "${heap_used_kb}K")
@@ -298,7 +284,6 @@ capture_snapshot() {
     info "Snap #$snap_num [$label]: RSS=$rss_fmt  Heap=$h_fmt  OutsideHeap≈$n_fmt  Dirty=${private_dirty_kb}K"
 }
 
-# ── Summary & analysis ─────────────────────────────────────────────
 
 summary_table() {
     if [[ ! -f "$CSV_FILE" ]]; then return; fi
@@ -394,7 +379,6 @@ analyze_csv() {
     echo ""
 }
 
-# ── Cleanup ────────────────────────────────────────────────────────
 
 cleanup() {
     local exit_code=$?
@@ -405,21 +389,20 @@ cleanup() {
     info "Session: $SESSION_DIR/metromem.csv"
     if [[ -n "$GRADLE_RUN_PID" ]]; then
         info "Stopping Gradle (PID $GRADLE_RUN_PID)..."
-        kill "$GRADLE_RUN_PID" 2>/dev/null || true
+        kill "$GRADLE_RUN_PID" 2>/dev/null
         if [[ -n "$PID" ]]; then
-            kill "$PID" 2>/dev/null || true
+            kill "$PID" 2>/dev/null
         fi
     elif [[ -n "$APPIMAGE_RUN_PID" ]]; then
         info "Stopping AppImage (PID $APPIMAGE_RUN_PID)..."
-        kill "$APPIMAGE_RUN_PID" 2>/dev/null || true
+        kill "$APPIMAGE_RUN_PID" 2>/dev/null
         if [[ -n "$PID" && "$PID" != "$APPIMAGE_RUN_PID" ]]; then
-            kill "$PID" 2>/dev/null || true
+            kill "$PID" 2>/dev/null
         fi
     fi
     exit "$exit_code"
 }
 
-# ── Interactive loop ───────────────────────────────────────────────
 
 run_interactive() {
     echo ""
@@ -472,7 +455,6 @@ run_interactive() {
     done
 }
 
-# ── Watch loop ─────────────────────────────────────────────────────
 
 run_watch() {
     local interval="$1"
@@ -529,7 +511,6 @@ fi
 
 check_deps
 
-# Create session directory first
 SESSION_DIR="$OUTPUT_BASE/metromem-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$SESSION_DIR"
 CSV_FILE="$SESSION_DIR/metromem.csv"
@@ -538,7 +519,6 @@ printf "snap,label,timestamp,vmrss_kb,heap_used_kb,heap_max_kb,young_used_kb,old
 info "Logging to: $SESSION_DIR"
 trap cleanup EXIT INT TERM
 
-# Resolve PID
 if [[ -n "$PID_ARG" ]]; then
     PID="$PID_ARG"
     verify_pid "$PID"
@@ -554,18 +534,15 @@ fi
 
 write_session_meta
 
-# Verify proc
 if [[ ! -r "/proc/$PID/status" ]]; then
     die "Cannot read /proc/$PID/status (permission)"
 fi
 
-# Check NMT
-nmt_test=$(jcmd "$PID" VM.native_memory summary 2>/dev/null) || true
+nmt_test=$(jcmd "$PID" VM.native_memory summary 2>/dev/null)
 if echo "$nmt_test" | grep -q "not enabled"; then
     info "Note: NMT disabled -- rebuild with -XX:NativeMemoryTracking=summary for per-category breakdown"
 fi
 
-# Enter
 if [[ "$WATCH_SECS" -gt 0 ]]; then
     run_watch "$WATCH_SECS"
 else

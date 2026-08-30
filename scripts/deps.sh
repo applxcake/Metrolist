@@ -53,7 +53,7 @@ if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
     fi
 fi
 
-yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
     "platform-tools" \
     "build-tools;35.0.0" \

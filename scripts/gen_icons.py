@@ -83,7 +83,6 @@ def make_icon(canvas: int) -> "Image.Image":
     return bg
 
 
-# ── per-platform generators ────────────────────────────────────────────────
 
 def write_linux_png():
     img = make_icon(512)
@@ -133,7 +132,6 @@ def write_macos_icns():
         print(f"  logo.icns -> {out}")
 
 
-# ── entry point ────────────────────────────────────────────────────────────
 
 def main():
     try:
