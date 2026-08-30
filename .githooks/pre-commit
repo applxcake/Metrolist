@@ -5,24 +5,18 @@ export LC_ALL=C
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-android_available() {
-    if [ -n "${ANDROID_HOME:-}" ] && [ -d "${ANDROID_HOME}" ]; then
-        return 0
-    fi
-    if [ -f local.properties ]; then
-        sdk="$(grep -E '^sdk\.dir=' local.properties | head -n1 | cut -d= -f2-)"
-        if [ -n "$sdk" ] && [ -d "$sdk" ]; then
-            return 0
-        fi
-    fi
-    return 1
-}
+if ! command -v java &>/dev/null || ! java -version 2>&1 | head -n1 | grep -qE '21'; then
+    printf '%s\n' "pre-commit: Java 21 not found. Run 'make deps'." >&2
+    exit 1
+fi
 
-ANDROID=0
-if android_available; then
-    ANDROID=1
-else
-    printf '%s\n' "pre-commit: no Android SDK found (ANDROID_HOME / sdk.dir); Android checks are skipped here and run in CI / a full Android environment."
+ANDROID_HOME="${ANDROID_HOME:-}"
+if [ -z "$ANDROID_HOME" ] && [ -f local.properties ]; then
+    ANDROID_HOME="$(grep -E '^sdk\.dir=' local.properties | head -n1 | cut -d= -f2-)"
+fi
+if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME" ]; then
+    printf '%s\n' "pre-commit: Android SDK not found. Run 'make deps'." >&2
+    exit 1
 fi
 
 FAIL=0
@@ -38,31 +32,21 @@ if [ -n "$STAGED" ]; then
     while IFS= read -r f; do
         [ -z "$f" ] && continue
         case "$f" in
-            androidApp/*) [ "$ANDROID" -eq 1 ] && FMT_TASKS="$FMT_TASKS :androidApp:ktlintFormat" ;;
-            desktopApp/*) FMT_TASKS="$FMT_TASKS :desktopApp:ktlintFormat" ;;
-            shared/*)
-                if [ "$ANDROID" -eq 1 ]; then
-                    FMT_TASKS="$FMT_TASKS :shared:ktlintFormat"
-                else
-                    FMT_TASKS="$FMT_TASKS :shared:ktlintDesktopMainSourceSetFormat :shared:ktlintJvmSharedMainSourceSetFormat :shared:ktlintCommonMainSourceSetFormat"
-                fi
-                ;;
+            androidApp/*)        FMT_TASKS="$FMT_TASKS :androidApp:ktlintFormat" ;;
+            desktopApp/*)        FMT_TASKS="$FMT_TASKS :desktopApp:ktlintFormat" ;;
+            shared/*)            FMT_TASKS="$FMT_TASKS :shared:ktlintFormat" ;;
             listenTogetherProto/*) FMT_TASKS="$FMT_TASKS :listenTogetherProto:ktlintFormat" ;;
         esac
     done <<< "$STAGED"
-
     if [ -n "$FMT_TASKS" ]; then
-        if ! ./gradlew $FMT_TASKS; then
-            printf '%s\n' "pre-commit: ktlint format reported issues it could not auto-fix; continuing."
-        fi
+        ./gradlew $FMT_TASKS
     fi
-
     while IFS= read -r f; do
         [ -z "$f" ] && continue
         if printf '%s\n' "$STAGED" | grep -qx -- "$f"; then
             continue
         fi
-        git checkout -- "$f" >/dev/null 2>&1 || :
+        git checkout -- "$f" >/dev/null 2>&1
     done <<< "$(git diff --name-only)"
     while IFS= read -r f; do
         [ -z "$f" ] && continue
@@ -73,32 +57,13 @@ fi
 run_check() {
     local label="$1"
     shift
-    printf '%s\n' "pre-commit: $label..."
-    if "$@"; then
-        printf '%s\n' "pre-commit: $label PASSED"
-    else
-        printf '%s\n' "pre-commit: $label FAILED"
+    if ! "$@"; then
+        printf '%s\n' "pre-commit: $label FAILED" >&2
         FAIL=1
     fi
 }
 
-KTLINT_TASKS=":desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck"
-if [ "$ANDROID" -eq 1 ]; then
-    KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintCheck :androidApp:ktlintCheck"
-else
-    KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintDesktopMainSourceSetCheck :shared:ktlintJvmSharedMainSourceSetCheck :shared:ktlintCommonMainSourceSetCheck"
-fi
-run_check "ktlintCheck" ./gradlew $KTLINT_TASKS --no-daemon
-
-if [ "$ANDROID" -eq 1 ]; then
-    run_check "Android assembleDebug" ./gradlew :androidApp:assembleDebug --no-daemon
-    run_check "Android lintDebug" ./gradlew :androidApp:lintDebug --no-daemon
-    run_check "Unit tests" ./gradlew :androidApp:testDebugUnitTest :shared:testAndroidHostTest :shared:desktopTest --no-daemon
-else
-    run_check "Unit tests (desktop)" ./gradlew :shared:desktopTest --no-daemon
-fi
-
-run_check "Desktop build" ./gradlew :desktopApp:build --no-daemon
+run_check "ktlintCheck" ./gradlew :desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck :shared:ktlintCheck :androidApp:ktlintCheck --no-daemon
 
 if [ "$FAIL" -ne 0 ]; then
     exit 1

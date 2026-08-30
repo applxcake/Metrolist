@@ -12,7 +12,8 @@ FLATPAK_REPO_DIR ?= build/flatpak-repo
 .PHONY: help
 help:
 	@echo "Available targets:"
-	@echo "  build                 Build desktop app"
+	@echo "  deps                 Install Java 21 (SDKMAN) and Android SDK"
+	@echo "  build                Build desktop app"
 	@echo "  build-clean           Clean and build desktop app"
 	@echo "  run                   Run desktop app"
 	@echo "  run-clean             Clean and run desktop app"
@@ -36,6 +37,10 @@ help:
 	@echo "  format                Format Kotlin files with ktlint"
 	@echo "  clean                 Clean Gradle build artifacts"
 	@echo "  clean-all             Clean Gradle, AppImage dist, and Flatpak caches"
+
+.PHONY: deps
+deps:
+	./scripts/deps.sh
 
 .PHONY: build build-clean run run-clean dist dist-clean
 build:
