@@ -8,6 +8,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +98,7 @@ class ArtistViewModel(
 
     private fun fetchLastFmMetadata(artistName: String) {
         scope.launch(Dispatchers.Default) {
+            Logger.d(TAG, "metadata load start artistId=$artistId")
             try {
                 val info = LastFM.getArtistInfo(GlobalInnerTube.client, artistName)
                 val rawUrls =
@@ -135,7 +138,14 @@ class ArtistViewModel(
                         lastFmListeners = audience.listeners ?: it.lastFmListeners,
                     )
                 }
-            } catch (_: Exception) {
+                Logger.d(
+                    TAG,
+                    "metadata load complete artistId=$artistId hasBio=${bio != null || scraped?.bio != null} genres=${audience.genres.size}",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "metadata load failed artistId=$artistId type=${e::class.simpleName ?: "unknown"}", e)
             }
         }
     }
@@ -152,4 +162,8 @@ class ArtistViewModel(
         val lastFmTags: List<String> = emptyList(),
         val lastFmListeners: String? = null,
     )
+
+    private companion object {
+        const val TAG = "ArtistViewModel"
+    }
 }

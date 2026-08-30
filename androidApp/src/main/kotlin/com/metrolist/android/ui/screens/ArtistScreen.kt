@@ -52,6 +52,7 @@ fun ArtistScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToAboutArtist: (String, String) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -63,7 +64,6 @@ fun ArtistScreen(
     val sectionBrowseIds by viewModel.sectionBrowseIds
     val lastFmBio by viewModel.lastFmBio
     val lastFmPhotoUrl by viewModel.lastFmPhotoUrl
-    val lastFmTags by viewModel.lastFmTags
     val lastFmListeners by viewModel.lastFmListeners
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
@@ -157,7 +157,7 @@ fun ArtistScreen(
                 showSubscriberCount = Settings.shared.showArtistSubscriberCount,
                 description = artist.description?.takeIf(String::isNotBlank) ?: lastFmBio,
                 aboutImageUrl = lastFmPhotoUrl ?: artist.banner ?: artist.thumbnail,
-                genres = lastFmTags,
+                onAboutClick = { onNavigateToAboutArtist(artist.id, artist.title) },
                 contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
             )
         }

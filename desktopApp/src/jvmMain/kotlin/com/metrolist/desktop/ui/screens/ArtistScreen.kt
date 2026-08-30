@@ -105,7 +105,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 onSubscribeClick = ArtistState::toggleArtistSubscription,
                 showMonthlyListeners = Settings.shared.showMonthlyListeners,
                 showSubscriberCount = Settings.shared.showArtistSubscriberCount,
-                genres = ArtistState.artistGenres,
                 photos = if (Settings.shared.showArtistPhotos) ArtistState.artistPhotos else emptyList(),
                 selectedPhotoUrl = ArtistState.selectedLastFmPhotoUrl,
                 onPhotoClick = { if (it.source == "Last.fm") ArtistState.selectLastFmPhoto(it.url) },
