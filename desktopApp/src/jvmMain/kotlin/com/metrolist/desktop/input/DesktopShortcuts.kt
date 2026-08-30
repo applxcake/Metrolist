@@ -162,14 +162,14 @@ private fun handleShortcut(
                 true
             }
 
-            UiState.showVideoFullscreen -> {
-                UiState.showVideoFullscreen = false
-                PlayerState.isExpanded = false
+            PlayerState.isFullscreen -> {
+                toggleWindowFullscreen()
                 true
             }
 
-            PlayerState.isFullscreen -> {
-                toggleWindowFullscreen()
+            UiState.showVideoFullscreen -> {
+                UiState.showVideoFullscreen = false
+                PlayerState.isExpanded = false
                 true
             }
 
@@ -254,31 +254,28 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.V, AwtKeyEvent.VK_V) -> {
-            if (UiState.showVideoFullscreen) {
-                UiState.showVideoFullscreen = false
-                PlayerState.isExpanded = false
-            } else if (PlayerState.isExpanded) {
-                PlayerState.isExpanded = false
-                UiState.showVideoFullscreen = true
-                if (!PlayerState.isVideoActive) {
-                    PlayerState.requestVideoMode()
-                }
+            if (PlayerState.isVideoActive) {
+                PlayerState.closeVideoViewer()
             } else {
                 PlayerState.requestVideoMode()
+                UiState.showVideoFullscreen = PlayerState.isExpanded
             }
             true
         }
 
         keyCodeMatches(keyCode, Key.T, AwtKeyEvent.VK_T) -> {
+            PlayerState.toggleExpandedMode()
             if (UiState.showVideoViewer && (PlayerState.isVideoActive || PlayerState.isVideoAvailable)) {
                 UiState.showVideoFullscreen = PlayerState.isExpanded
-            } else {
-                PlayerState.toggleExpandedMode()
             }
             true
         }
 
         keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
+            if (UiState.showVideoViewer && (PlayerState.isVideoActive || PlayerState.isVideoAvailable)) {
+                if (!PlayerState.isFullscreen) PlayerState.enterExpanded()
+                UiState.showVideoFullscreen = PlayerState.isExpanded
+            }
             toggleWindowFullscreen()
             true
         }

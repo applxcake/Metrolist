@@ -1155,7 +1155,13 @@ fun StandardBottomPlayer(
                     ) {
                         AsyncImage(
                             url = PlayerState.currentArtworkUrl ?: "",
-                            modifier = Modifier.songThumbSize(PlayerState.currentTrack, 44.dp).clip(RoundedCornerShape(8.dp)),
+                            modifier = Modifier
+                                .songThumbSize(PlayerState.currentTrack, 44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                ) { PlayerState.enterExpanded() },
                             extractColor = true,
                             contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                         )
@@ -1168,7 +1174,16 @@ fun StandardBottomPlayer(
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 color = colorScheme.onSurface,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                                modifier = Modifier
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 10000,
+                                        velocity = 30.dp
+                                    )
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) { PlayerState.enterExpanded() }
                             )
 
                             Row(
@@ -1332,7 +1347,13 @@ fun StandardBottomPlayer(
                         ) {
                             AsyncImage(
                                 url = PlayerState.currentArtworkUrl ?: "",
-                                modifier = Modifier.songThumbSize(PlayerState.currentTrack, 48.dp).clip(RoundedCornerShape(8.dp)),
+                                modifier = Modifier
+                                    .songThumbSize(PlayerState.currentTrack, 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) { PlayerState.enterExpanded() },
                                 extractColor = true,
                                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                             )
@@ -1346,12 +1367,16 @@ fun StandardBottomPlayer(
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     color = colorScheme.onSurface,
-                                    modifier =
-                                        Modifier.basicMarquee(
+                                    modifier = Modifier
+                                        .basicMarquee(
                                             iterations = Int.MAX_VALUE,
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
-                                        ),
+                                        )
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) { PlayerState.enterExpanded() },
                                 )
 
                                 Row(
@@ -1499,7 +1524,7 @@ fun StandardBottomPlayer(
                             onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
-                            isFullscreen = PlayerState.isExpanded,
+                            isFullscreen = PlayerState.isFullscreen,
                             onShuffleClick = { PlayerState.toggleShuffle() },
                             isShuffled = PlayerState.shuffleEnabled,
                             onRepeatClick = {

@@ -14,11 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -39,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,15 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -119,7 +113,10 @@ import java.awt.Toolkit
 import java.awt.image.BufferedImage
 
 @Composable
-fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) {
+fun VideoFullscreenOverlay(
+    colorScheme: ColorScheme,
+    toggleWindowFullscreen: () -> Unit
+) {
     val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
     val showQueue = UiState.showVideoFullscreenQueue
     val showLyrics = UiState.showVideoFullscreenLyrics
@@ -156,6 +153,7 @@ fun VideoFullscreenOverlay(colorScheme: androidx.compose.material3.ColorScheme) 
                     },
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
+                    toggleWindowFullscreen = toggleWindowFullscreen,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
 
@@ -357,6 +355,7 @@ private fun VideoPlayerArea(
     onLyricsClick: () -> Unit,
     subtitleOffset: IntOffset,
     onSubtitleOffsetChange: (IntOffset) -> Unit,
+    toggleWindowFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isControlsVisible by remember { mutableStateOf(true) }
@@ -500,29 +499,56 @@ private fun VideoPlayerArea(
             }
         }
 
-        // Top-left Close button overlay
-        AnimatedVisibility(
-            visible = areControlsVisible,
-            modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(200)),
-        ) {
-            IconButton(
-                onClick = {
-                    UiState.showVideoFullscreen = false
-                    PlayerState.isExpanded = false
-                },
-                modifier =
-                    Modifier
-                        .hoverable(topControlsInteractionSource)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                        .size(40.dp),
+        if (PlayerState.isFullscreen) {
+            // Top-right Close button overlay
+            AnimatedVisibility(
+                visible = areControlsVisible,
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(200)),
             ) {
-                Icon(
-                    imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.close_video_fullscreen),
-                    tint = Color.White,
-                )
+                IconButton(
+                    onClick = {
+                        toggleWindowFullscreen()
+                    },
+                    modifier =
+                        Modifier
+                            .hoverable(topControlsInteractionSource)
+                            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                            .size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Default.Close,
+                        contentDescription = stringResource(Res.string.close_video_fullscreen),
+                        tint = Color.White,
+                    )
+                }
+            }
+        } else {
+            // Top-left Close button overlay
+            AnimatedVisibility(
+                visible = areControlsVisible,
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(200)),
+            ) {
+                IconButton(
+                    onClick = {
+                        UiState.showVideoFullscreen = false
+                        PlayerState.isExpanded = false
+                    },
+                    modifier =
+                        Modifier
+                            .hoverable(topControlsInteractionSource)
+                            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                            .size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(Res.string.close_video_fullscreen),
+                        tint = Color.White,
+                    )
+                }
             }
         }
 
@@ -548,6 +574,7 @@ private fun VideoPlayerArea(
                 onDraggingChange = { isDraggingSeekbar = it },
                 onUserInteract = resetInactivity,
                 modifier = Modifier.hoverable(bottomControlsInteractionSource),
+                toggleWindowFullscreen = toggleWindowFullscreen
             )
         }
     }
@@ -562,6 +589,7 @@ private fun FullscreenVideoControls(
     onLyricsClick: () -> Unit,
     onDraggingChange: (Boolean) -> Unit,
     onUserInteract: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isDragging by remember { mutableStateOf(false) }
@@ -770,10 +798,9 @@ private fun FullscreenVideoControls(
                         showMiniplayer = PlayerState.showMiniplayer,
                         onFullscreenClick = {
                             onUserInteract()
-                            UiState.showVideoFullscreen = false
-                            PlayerState.isExpanded = false
+                            toggleWindowFullscreen()
                         },
-                        isFullscreen = true,
+                        isFullscreen = PlayerState.isFullscreen,
                         onShuffleClick = {
                             onUserInteract()
                             PlayerState.toggleShuffle()
