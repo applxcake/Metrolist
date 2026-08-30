@@ -136,12 +136,8 @@ fun LyricsView(
         }
     }
 
-    // Hint GC when lyrics view leaves composition to free Skia native text resources
     DisposableEffect(Unit) {
-        onDispose {
-            MetrolistClock.gc()
-            onLyricsClosed()
-        }
+        onDispose(onLyricsClosed)
     }
 
     LaunchedEffect(isPlaying) {

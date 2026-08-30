@@ -58,15 +58,12 @@ import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
 import java.util.Locale
-import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.settings.Settings as SharedPreferences
 
 @Composable
@@ -245,23 +242,20 @@ fun SettingsScreen(
     var isCalculatingCacheSize by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        while (isActive) {
-            isCalculatingCacheSize = true
-            val exoplayerDir = context.filesDir.resolve("exoplayer")
-            val coilDir = context.cacheDir.resolve("coil")
-            val songCacheSize =
-                withContext(Dispatchers.IO) {
-                    audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
-                }
-            val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-            val imageCacheSize =
-                withContext(Dispatchers.IO) {
-                    context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
-                }
-            totalCacheSize = songCacheSize + imageCacheSize + downloadSize
-            isCalculatingCacheSize = false
-            delay(1000.milliseconds)
-        }
+        isCalculatingCacheSize = true
+        val exoplayerDir = context.filesDir.resolve("exoplayer")
+        val coilDir = context.cacheDir.resolve("coil")
+        val songCacheSize =
+            withContext(Dispatchers.IO) {
+                audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+            }
+        val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
+        val imageCacheSize =
+            withContext(Dispatchers.IO) {
+                context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
+            }
+        totalCacheSize = songCacheSize + imageCacheSize + downloadSize
+        isCalculatingCacheSize = false
     }
 
     val availablePages =

@@ -15,11 +15,9 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
@@ -110,8 +108,8 @@ class PlayerConnection(
     val videoPlayer: androidx.media3.common.Player?
         get() = musicService?.media3Player
 
-    private val _audioSessionId = MutableStateFlow(0)
-    val audioSessionId: StateFlow<Int> = _audioSessionId.asStateFlow()
+    val audioSessionId: Int
+        get() = musicService?.player?.getAudioSessionId() ?: 0
 
     val canSkipPrevious = MutableStateFlow(true)
     val canSkipNext = MutableStateFlow(true)
@@ -249,19 +247,7 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            while (isActive) {
-                val service = musicService
-                if (service != null) {
-                    _sleepTimerState.value = service.sleepTimerController.state.value
-                }
-                delay(500)
-            }
-        }
-        scope.launch {
-            while (isActive) {
-                _audioSessionId.value = musicService?.player?.getAudioSessionId() ?: 0
-                delay(1000)
-            }
+            service.sleepTimerController.state.collect { _sleepTimerState.value = it }
         }
     }
 

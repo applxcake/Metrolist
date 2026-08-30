@@ -237,8 +237,6 @@ fun PlayerScreen(
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, currentSong?.id)
 
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
@@ -622,6 +620,7 @@ fun PlayerScreen(
                     reduceVisualEffects = reduceVisualEffects,
                     isLandscape = useLandscapeLayout,
                     animatedCoverUrl = currentSong.displayAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                    animate = isPlaying,
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null && !showVideoSurface) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
@@ -712,6 +711,7 @@ fun PlayerScreen(
                     modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
                     reduceVisualEffects = reduceVisualEffects,
                     isLyricsVisible = uiState.isLyricsVisible,
+                    animate = isPlaying,
                 )
             }
 
@@ -723,7 +723,7 @@ fun PlayerScreen(
                 val stops =
                     rememberAnimatedGradientStops(
                         gradientColorStops = gradientColorStops,
-                        animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                        animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && isPlaying && !reduceVisualEffects,
                     )
                 Box(
                     Modifier
@@ -741,6 +741,7 @@ fun PlayerScreen(
                 gradientColorStops = gradientColorStops,
                 alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
                 reduceVisualEffects = reduceVisualEffects,
+                animate = isPlaying,
             )
 
             // Main player content
@@ -1002,9 +1003,10 @@ fun PlayerScreen(
                                         }
 
                                         ActiveLyricsLine(
+                                            viewModel = viewModel,
                                             lyrics = uiState.lyrics,
                                             currentLineIndex = uiState.currentLyricLine,
-                                            currentPosition = smoothPosition,
+                                            songId = currentSong?.id,
                                             timingOffsetMs = uiState.lyricsOffsetMs,
                                             isPlaying = isPlaying,
                                             textColor = textBackgroundColor,
@@ -2306,16 +2308,18 @@ internal fun LyricsViewWithPosition(
 
 @Composable
 private fun ActiveLyricsLine(
+    viewModel: PlayerViewModel,
     lyrics: List<com.metrolist.shared.model.LyricsEntry>,
     currentLineIndex: Int,
-    currentPosition: Long,
+    songId: String?,
     timingOffsetMs: Int,
     isPlaying: Boolean,
     textColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val showLyrics = Settings.shared.showLyricsOnPlayer
-    val lyricsPosition = currentPosition - timingOffsetMs
+    val currentPosition by viewModel.currentPosition.collectAsState()
+    val lyricsPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, songId) - timingOffsetMs
 
     // Logic to determine visibility based on gaps (matching LyricsView indicator behavior)
     val currentLine = if (showLyrics) lyrics.getOrNull(currentLineIndex) else null
@@ -2483,7 +2487,9 @@ private fun LyricsPlayerBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     reduceVisualEffects: Boolean,
+    animate: Boolean,
 ) {
+    if (alpha <= 0f) return
     when (playerBackground) {
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
             if (thumbnailUrl != null) {
@@ -2509,7 +2515,7 @@ private fun LyricsPlayerBackground(
             val stops =
                 rememberAnimatedGradientStops(
                     gradientColorStops = gradientColorStops,
-                    animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                    animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && animate && !reduceVisualEffects,
                 )
             Box(
                 modifier =
@@ -2543,6 +2549,7 @@ private fun LyricsPlayerBackground(
                     modifier = Modifier.fillMaxSize().alpha(alpha),
                     reduceVisualEffects = reduceVisualEffects,
                     isLyricsVisible = true,
+                    animate = animate,
                 )
             } else {
                 Box(
@@ -2607,6 +2614,7 @@ private fun FullscreenThumbnailBackground(
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
     animatedCoverUrl: String? = null,
+    animate: Boolean,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -2616,6 +2624,7 @@ private fun FullscreenThumbnailBackground(
             gradientColorStops = gradientColorStops,
             alpha = alpha,
             reduceVisualEffects = reduceVisualEffects,
+            animate = animate,
         )
         return
     }
@@ -2684,6 +2693,7 @@ private fun FullscreenThumbnailBackground(
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     reduceVisualEffects = reduceVisualEffects,
+                    animate = animate,
                 )
             }
 
@@ -2803,6 +2813,7 @@ private fun LandscapeFullscreenThumbnailBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     reduceVisualEffects: Boolean,
+    animate: Boolean,
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
@@ -2825,6 +2836,7 @@ private fun LandscapeFullscreenThumbnailBackground(
                 artworkUrl = thumbnailUrl,
                 modifier = Modifier.fillMaxSize(),
                 reduceVisualEffects = reduceVisualEffects,
+                animate = animate,
             )
         }
 

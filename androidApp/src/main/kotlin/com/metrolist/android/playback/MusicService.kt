@@ -36,6 +36,7 @@ import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
+import com.metrolist.android.models.playbackPersistenceJson
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
@@ -94,6 +95,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +108,6 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
@@ -116,6 +117,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
+private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
@@ -219,11 +221,7 @@ class MusicService :
     private var listeningAccumulatedMs: Long = 0L
     private var listeningIsPlaying: Boolean = false
 
-    private val persistenceJson =
-        Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
+    private val playbackPersistenceRequests = Channel<PersistPlayerState>(Channel.CONFLATED)
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -272,7 +270,6 @@ class MusicService :
         startPlaybackPersistence()
         startWidgetUpdates()
         observeSettingsChanges()
-        startDiscordSync()
 
         Timber.tag(TAG).d("MusicService created backend=Media3")
     }
@@ -378,10 +375,13 @@ class MusicService :
         serviceScope.launch {
             snapshotFlow { Settings.shared.enableDiscordIntegration }
                 .collectLatest { enabled ->
-                    if (enabled) {
-                        syncDiscordState()
-                    } else {
+                    if (!enabled) {
                         DiscordRpcManager.clear()
+                        return@collectLatest
+                    }
+                    while (isActive) {
+                        syncDiscordState()
+                        delay(30_000)
                     }
                 }
         }
@@ -920,10 +920,19 @@ class MusicService :
     }
 
     private fun startPlaybackPersistence() {
+        serviceScope.launch(Dispatchers.IO) {
+            for (state in playbackPersistenceRequests) {
+                Settings.shared.persistentPlaybackState =
+                    playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+            }
+        }
         serviceScope.launch {
-            while (isActive) {
-                delay(5000)
+            player.isPlaying.collectLatest { isPlaying ->
                 savePlaybackState()
+                while (isPlaying) {
+                    delay(PLAYBACK_PERSISTENCE_INTERVAL_MS)
+                    savePlaybackState()
+                }
             }
         }
     }
@@ -957,7 +966,7 @@ class MusicService :
                 radioQueuePlaylistId = radioQueuePlaylistId,
                 radioQueueParams = radioQueueParams,
             )
-        Settings.shared.persistentPlaybackState = persistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+        playbackPersistenceRequests.trySend(state)
     }
 
     private fun restorePersistedPlayback() {
@@ -966,7 +975,10 @@ class MusicService :
         val expectedQueueSessionId = queueSessionId
         serviceScope.launch {
             try {
-                val state = persistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
+                val state =
+                    withContext(Dispatchers.Default) {
+                        playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
+                    }
                 synchronized(queueSessionLock) {
                     if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized
                     val restoredSeed =
@@ -1831,15 +1843,6 @@ class MusicService :
                 )
                 MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
             }
-    }
-
-    private fun startDiscordSync() {
-        serviceScope.launch {
-            while (isActive) {
-                if (Settings.shared.enableDiscordIntegration) syncDiscordState()
-                delay(30_000)
-            }
-        }
     }
 
     private fun syncDiscordState() {

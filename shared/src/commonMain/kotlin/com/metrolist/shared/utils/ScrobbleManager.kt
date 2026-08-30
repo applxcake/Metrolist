@@ -109,14 +109,15 @@ class ScrobbleManager internal constructor(
 
     private fun startTicker() {
         scrobbleJob?.cancel()
+        scrobbleJob = null
+        val song = currentSong ?: return
+        val remainingMs = (scrobbleThresholdMs(song) ?: return) - totalPlayedMs
+        if (currentAccounts().isEmpty()) return
         scrobbleJob =
             scope.launch {
-                while (true) {
-                    delay(1000.milliseconds)
-                    updatePlayedTime()
-                    checkScrobble()
-                    if (isScrobbled) break
-                }
+                delay(remainingMs.coerceAtLeast(0L).milliseconds)
+                updatePlayedTime()
+                checkScrobble()
             }
     }
 
@@ -130,14 +131,16 @@ class ScrobbleManager internal constructor(
     private fun checkScrobble() {
         val song = currentSong ?: return
         if (isScrobbled) return
-        val duration = song.duration ?: 0L
-        if (duration < minSongDuration) return
-        val thresholdMs =
-            min(
-                (duration * 1000 * scrobbleDelayPercent).toLong(),
-                scrobbleDelaySeconds * 1000L,
-            )
+        val thresholdMs = scrobbleThresholdMs(song) ?: return
         if (totalPlayedMs >= thresholdMs) scrobbleSong(song)
+    }
+
+    private fun scrobbleThresholdMs(song: SongItem): Long? {
+        val duration = song.duration?.takeIf { it >= minSongDuration } ?: return null
+        return min(
+            (duration * 1000 * scrobbleDelayPercent).toLong(),
+            scrobbleDelaySeconds * 1000L,
+        )
     }
 
     private fun scrobbleSong(song: SongItem) {
@@ -397,4 +400,5 @@ class ScrobbleManager internal constructor(
 
     internal val playedMsForTest get() = totalPlayedMs
     internal val startedAtForTest get() = songStartedAtTimestamp
+    internal val hasActiveTickerForTest get() = scrobbleJob?.isActive == true
 }

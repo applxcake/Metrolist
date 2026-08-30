@@ -12,6 +12,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
 class ScrobbleManagerTest {
@@ -37,6 +38,17 @@ class ScrobbleManagerTest {
         manager.onSongStop()
 
         assertEquals(10_000L, manager.playedMsForTest)
+        scope.cancel()
+    }
+
+    @Test
+    fun playbackWithoutScrobbleAccountStartsNoTicker() {
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val manager = ScrobbleManager(scope, { 1_000L }, startRetryLoop = false)
+
+        manager.onSongStart(song())
+
+        assertFalse(manager.hasActiveTickerForTest)
         scope.cancel()
     }
 

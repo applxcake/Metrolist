@@ -55,7 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -153,6 +153,13 @@ class ExoPlaybackPlayer(
                     _isPlaying.value = isPlaying
                 }
 
+                override fun onEvents(
+                    player: Player,
+                    events: Player.Events,
+                ) {
+                    updateProgressState(reportSample = false)
+                }
+
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
                         lastEofInstance = currentInstance
@@ -169,24 +176,12 @@ class ExoPlaybackPlayer(
         )
         progressJob =
             scope.launch {
-                while (isActive) {
-                    val position = exo.currentPosition.coerceAtLeast(0L)
-                    val buffered = exo.bufferedPosition.coerceAtLeast(0L)
-                    _currentPosition.value = position
-                    _bufferedPosition.value = buffered
-                    _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
-                    reportingPositionForSample(currentInstance, position)?.let { reportingPosition ->
-                        playbackReporter.onPlaybackSample(
-                            playbackInstanceId = currentInstance,
-                            resource = currentResource,
-                            positionMs = reportingPosition,
-                            isRendering = exo.isPlaying,
-                            wantsPlayback = exo.playWhenReady,
-                            playbackSpeed = _playbackSpeed.value,
-                        )
+                _isPlaying.collectLatest { isPlaying ->
+                    updateProgressState(reportSample = true)
+                    while (isPlaying) {
+                        kotlinx.coroutines.delay(100L)
+                        updateProgressState(reportSample = true)
                     }
-                    updateSourcePosition()
-                    kotlinx.coroutines.delay(100L)
                 }
             }
     }
@@ -631,6 +626,26 @@ class ExoPlaybackPlayer(
         song: SongItem,
         url: String,
     ) = PlaybackResource(song.id, url, emptyMap(), null, null)
+
+    private fun updateProgressState(reportSample: Boolean) {
+        val position = exo.currentPosition.coerceAtLeast(0L)
+        _currentPosition.value = position
+        _bufferedPosition.value = exo.bufferedPosition.coerceAtLeast(0L)
+        _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
+        if (reportSample) {
+            reportingPositionForSample(currentInstance, position)?.let { reportingPosition ->
+                playbackReporter.onPlaybackSample(
+                    playbackInstanceId = currentInstance,
+                    resource = currentResource,
+                    positionMs = reportingPosition,
+                    isRendering = exo.isPlaying,
+                    wantsPlayback = exo.playWhenReady,
+                    playbackSpeed = _playbackSpeed.value,
+                )
+            }
+        }
+        updateSourcePosition()
+    }
 
     private fun reportingPositionForSample(
         playbackInstanceId: Long,

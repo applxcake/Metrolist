@@ -53,6 +53,7 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
+    animate: Boolean = true,
 ) {
     val isHighDpi = LocalDensity.current.density >= 2.625f
     val scaleFactor =
@@ -100,24 +101,28 @@ fun LiquidBackground(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "LiquidRotations")
-
+    val infiniteTransition =
+        if (animate && !reduceVisualEffects) {
+            rememberInfiniteTransition(label = "LiquidRotations")
+        } else {
+            null
+        }
     val rotM =
-        infiniteTransition.animateFloat(
+        infiniteTransition?.animateFloat(
             initialValue = 0f,
             targetValue = -360f,
             animationSpec = infiniteRepeatable(tween(130_000, easing = LinearEasing)),
             label = "rotM",
         )
     val rotN =
-        infiniteTransition.animateFloat(
+        infiniteTransition?.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
             label = "rotN",
         )
     val rotO =
-        infiniteTransition.animateFloat(
+        infiniteTransition?.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(70_000, easing = LinearEasing)),
@@ -189,9 +194,9 @@ fun LiquidBackground(
                         val offsetY = -(maxDim - h) / 2f
                         val pivot = maxDim / 2f
 
-                        val curRotM = rotM.value
-                        val curRotN = rotN.value
-                        val curRotO = rotO.value
+                        val curRotM = rotM?.value ?: 0f
+                        val curRotN = rotN?.value ?: 0f
+                        val curRotO = rotO?.value ?: 0f
 
                         withTransform({
                             translate(left = offsetX, top = offsetY)

@@ -112,7 +112,6 @@ import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopSingleInstance
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MacMediaManager
-import com.metrolist.desktop.utils.MemoryMonitor
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -536,7 +535,6 @@ private fun shutdownApp(onComplete: () -> Unit) {
             }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
-            runCatching { MemoryMonitor.shutdown() }
             runCatching { Sentry.close() }
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
@@ -622,7 +620,6 @@ fun main() {
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
-    MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
 
     // Content region and language are resolved and applied by applyContentRegion below.

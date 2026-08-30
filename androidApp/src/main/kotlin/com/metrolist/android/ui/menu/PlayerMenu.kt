@@ -124,7 +124,6 @@ fun PlayerMenu(
         ?: remember { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
-    val audioSessionId by playerConnection?.audioSessionId?.collectAsState() ?: remember { mutableIntStateOf(0) }
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
 
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
@@ -575,7 +574,7 @@ fun PlayerMenu(
                                     onClick = {
                                         val intent =
                                             Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                                                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                                                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, playerConnection?.audioSessionId ?: 0)
                                                 putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
                                                 putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
                                             }

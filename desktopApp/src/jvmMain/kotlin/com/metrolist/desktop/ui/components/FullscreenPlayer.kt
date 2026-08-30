@@ -208,7 +208,7 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                    AnimatedGradientBackground(seedColor) {
+                    AnimatedGradientBackground(seedColor, animate = isPlaying) {
                         content()
                         if (!OsUtil.isWindows) {
                             if (PlayerState.isFullscreen) {
@@ -242,7 +242,7 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.LIQUID -> {
-                    LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
+                    LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl, animate = isPlaying)
                     content()
                     if (!OsUtil.isWindows) {
                         if (PlayerState.isFullscreen) {
@@ -488,13 +488,14 @@ private fun GradientBackground(
 @Composable
 private fun AnimatedGradientBackground(
     seedColor: Color,
+    animate: Boolean,
     content: @Composable () -> Unit,
 ) {
     val colors = remember(seedColor) { getGradientColors(seedColor) }
     if (colors.isNotEmpty()) {
-        val transition = rememberInfiniteTransition(label = "animatedGradient")
+        val transition = if (animate) rememberInfiniteTransition(label = "animatedGradient") else null
         val phase =
-            transition.animateFloat(
+            transition?.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec =
@@ -508,7 +509,7 @@ private fun AnimatedGradientBackground(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val p = phase.value
+                    val p = phase?.value ?: 0f
                     val c0 = colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + p * 0.5f)
                     val c1 = colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + p * 0.3f)
                     val c2 = colors.getOrElse(2) { Color.Black }

@@ -5,10 +5,6 @@
 
 package com.metrolist.android.ui.player
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +15,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -38,18 +33,6 @@ import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import timber.log.Timber
-import kotlin.math.abs
-
-private const val SEEK_ANIMATION_THRESHOLD = 0.01f
-private const val SEEK_ANIMATION_MIN_MILLIS = 140
-private const val SEEK_ANIMATION_MAX_MILLIS = 340
-private const val SEEK_ANIMATION_DURATION_PER_FRACTION = 420f
-private val SEEK_EASING: Easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
-
-internal fun seekAnimationDuration(progressDelta: Float): Int =
-    (SEEK_ANIMATION_MIN_MILLIS + progressDelta * SEEK_ANIMATION_DURATION_PER_FRACTION)
-        .toInt()
-        .coerceIn(SEEK_ANIMATION_MIN_MILLIS, SEEK_ANIMATION_MAX_MILLIS)
 
 @Composable
 internal fun PlayerProgressSlider(
@@ -65,32 +48,8 @@ internal fun PlayerProgressSlider(
     val bufferedProgress by viewModel.bufferedProgress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
-    var displayedProgress by remember { mutableFloatStateOf(0f) }
     val hapticManager = rememberHapticManager()
-
-    // Animatable.value isn't observable in composition, so we mirror it into
-    // displayedProgress each frame to actually drive the Slider.
-    val animatedProgress = remember { Animatable(0f) }
-
-    LaunchedEffect(progress) {
-        if (isDraggingSlider) return@LaunchedEffect
-        if (abs(progress - sliderValue) <= SEEK_ANIMATION_THRESHOLD) {
-            animatedProgress.snapTo(progress)
-            displayedProgress = progress
-            return@LaunchedEffect
-        }
-        val delta = abs(progress - animatedProgress.value)
-        if (delta > SEEK_ANIMATION_THRESHOLD) {
-            animatedProgress.animateTo(progress, tween(seekAnimationDuration(delta), easing = SEEK_EASING)) {
-                displayedProgress = animatedProgress.value
-            }
-        } else {
-            animatedProgress.snapTo(progress)
-            displayedProgress = progress
-        }
-    }
-
-    val sliderDisplayValue = if (isDraggingSlider) sliderValue else displayedProgress
+    val sliderDisplayValue = if (isDraggingSlider) sliderValue else progress
 
     val requestedSliderStyle = Settings.shared.sliderStyle
     val sliderStyle =
@@ -124,13 +83,6 @@ internal fun PlayerProgressSlider(
             hapticManager.performHapticFeedback(HapticType.SELECTION)
             viewModel.seekTo(sliderValue)
             isDraggingSlider = false
-        }
-    }
-
-    LaunchedEffect(isDraggingSlider) {
-        if (!isDraggingSlider) {
-            animatedProgress.snapTo(sliderValue)
-            displayedProgress = sliderValue
         }
     }
 

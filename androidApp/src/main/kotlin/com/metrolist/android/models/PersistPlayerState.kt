@@ -7,6 +7,13 @@ package com.metrolist.android.models
 
 import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+internal val playbackPersistenceJson =
+    Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
 
 @Serializable
 data class PersistRadioQueueChip(
@@ -28,7 +35,6 @@ data class PersistPlayerState(
     val playbackState: Int,
     val queueTitle: String? = null,
     val queueSongs: List<SongItem> = emptyList(),
-    val timestamp: Long = System.currentTimeMillis(),
     val radioQueueSeedSongId: String? = null,
     val radioQueueFinite: Boolean? = null,
     val radioQueue: Boolean = false,
