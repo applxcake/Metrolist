@@ -108,6 +108,7 @@ fun AccountMenu(
         },
         onLogout = performLogout,
         isLoggingOut = isLoggingOut,
+        menuMaxWidth = 432.dp,
         afterMenuContent = {
             logoutError?.let { error ->
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.errorContainer) {

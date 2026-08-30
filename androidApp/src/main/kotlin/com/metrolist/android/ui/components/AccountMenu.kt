@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
@@ -43,7 +44,8 @@ fun AccountMenu(
             onLogout()
             onSuccess()
         },
-        alignToAnchorEnd = true,
+        modal = true,
+        menuMaxWidth = Dp.Infinity,
         focusModifier = { shape -> Modifier.tvFocusHighlight(shape) },
     )
 }

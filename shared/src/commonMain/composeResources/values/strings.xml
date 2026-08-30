@@ -1864,6 +1864,7 @@
     <string name="stats_title">Stats</string>
     <string name="action_import">Import</string>
     <string name="account_user_icon">User</string>
+    <string name="account_menu_title" translatable="false">Metrolist-KMP (%1$s)</string>
     <string name="account_not_signed_in">Not signed in</string>
     <string name="account_logging_out">Logging out&#8230;</string>
     <string name="account_logout_confirm">Are you sure you want to log out?</string>
