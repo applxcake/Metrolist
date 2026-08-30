@@ -82,7 +82,7 @@ object LyricsState {
                 .onFailure {
                     Logger.w("LyricsRetimer", "Music video resolution failed for songId=${song.id}: ${it::class.simpleName}")
                 }.getOrNull()
-        if (resolved is MusicVideoResult.Found) {
+        if (resolved is MusicVideoResult.Found && resolved.videoId != song.id) {
             Logger.i(
                 "LyricsRetimer",
                 "Resolved counterpart music video: mvId=${resolved.videoId}, hasPositionMap=${resolved.positionMap != null}, source=${resolved.source}",

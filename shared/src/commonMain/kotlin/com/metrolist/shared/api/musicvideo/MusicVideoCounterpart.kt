@@ -67,10 +67,12 @@ fun parseMusicVideoCounterpart(
             val counterpartId = counterpart.rendererVideoId("counterpartRenderer") ?: continue
             val forward = sourceVideoId == primaryId
             if (!forward && sourceVideoId != counterpartId) continue
+            val targetId = if (forward) counterpartId else primaryId
+            if (targetId == sourceVideoId) continue
             val segments = counterpart.parseSegments(forward)
             return MusicVideoCounterpart(
                 sourceVideoId = sourceVideoId,
-                targetVideoId = if (forward) counterpartId else primaryId,
+                targetVideoId = targetId,
                 targetMusicVideoType = if (forward) counterpart.findMusicVideoType() else null,
                 positionMap = segments.takeIf { it.isNotEmpty() }?.let(::CounterpartPositionMap),
             )

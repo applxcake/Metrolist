@@ -119,7 +119,7 @@ class MusicVideoResolver(
         YtLogger.d(TAG, "resolveMusicVideo start")
         lookupAuthoritative(song)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
-            if (acceptsMusicVideoType(type)) {
+            if (counterpart.targetVideoId != song.id && acceptsMusicVideoType(type)) {
                 cacheMutex.withLock {
                     cache[buildCacheKey(song, true)] =
                         CacheEntry(
@@ -140,7 +140,7 @@ class MusicVideoResolver(
         // Try album tracklist lookup if the song belongs to an album/single release
         val albumId = song.album?.id ?: songLookup(song.id)?.album?.id
         if (albumId != null) {
-            lookupAlbumVideo(song, albumId)?.let { mvId ->
+            lookupAlbumVideo(song, albumId)?.takeIf { it != song.id }?.let { mvId ->
                 cacheMutex.withLock {
                     cache[buildCacheKey(song, true)] =
                         CacheEntry(
@@ -182,13 +182,16 @@ class MusicVideoResolver(
         val match =
             if (albumPage.songs.size == 1) {
                 val single = albumPage.songs.first()
-                if (single.musicVideoType?.contains("OMV", ignoreCase = true) == true || single.isVideoSong) {
+                if (single.id != song.id &&
+                    (single.musicVideoType?.contains("OMV", ignoreCase = true) == true || single.isVideoSong)
+                ) {
                     single
                 } else {
                     null
                 }
             } else {
                 albumPage.songs.firstOrNull { albumSong ->
+                    if (albumSong.id == song.id) return@firstOrNull false
                     val isVideo =
                         albumSong.musicVideoType?.contains("OMV", ignoreCase = true) == true ||
                             albumSong.isVideoSong
@@ -201,10 +204,11 @@ class MusicVideoResolver(
                 }
             }
 
-        if (match != null) {
+        if (match != null && match.id != song.id) {
             YtLogger.d(TAG, "resolved official music video from album release")
+            return match.id
         }
-        return match?.id
+        return null
     }
 
     private suspend fun resolveVideoBySearch(item: SongItem): MusicVideoResult {
@@ -266,7 +270,7 @@ class MusicVideoResolver(
         if (!video.canSwitchToAudioTrack) return MusicTrackResult.NotFound
         lookupAuthoritative(video)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
-            if (acceptsMusicTrackType(type)) {
+            if (counterpart.targetVideoId != video.id && acceptsMusicTrackType(type)) {
                 val song =
                     try {
                         songLookup(counterpart.targetVideoId)
@@ -276,7 +280,7 @@ class MusicVideoResolver(
                         YtLogger.w(TAG, "counterpart track metadata failed type=${e::class.simpleName ?: "unknown"}")
                         null
                     }
-                if (song != null) {
+                if (song != null && song.id != video.id) {
                     return MusicTrackResult.Found(
                         song = song,
                         positionMap = counterpart.positionMap,
@@ -295,7 +299,7 @@ class MusicVideoResolver(
                 return MusicTrackResult.Error
             }
         val match = MusicVideoMatcher.findBestTrackMatch(video, page.items)
-        return if (match != null) MusicTrackResult.Found(match) else MusicTrackResult.NotFound
+        return if (match != null && match.id != video.id) MusicTrackResult.Found(match) else MusicTrackResult.NotFound
     }
 
     suspend fun evictMapping(song: SongItem) {
