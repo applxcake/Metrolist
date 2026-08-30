@@ -253,6 +253,7 @@ fun MetrolistApp(
     LaunchedEffect(authManager) {
         authManager.restorePersistedSession()
         authManager.restoreSession()
+        withContext(Dispatchers.Default) { GlobalYouTubeRepository.streamResolver?.prewarm() }
     }
 
     LaunchedEffect(Unit) {

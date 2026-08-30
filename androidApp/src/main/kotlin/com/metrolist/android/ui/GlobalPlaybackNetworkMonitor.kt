@@ -69,21 +69,12 @@ class GlobalPlaybackNetworkMonitor(
                 "offline"
             } else {
                 val linkProperties = connectivityManager.getLinkProperties(network)
+                // Capabilities and routes contain volatile estimates; hashing them causes false network changes.
                 val fingerprint =
                     buildString {
                         append(network.networkHandle)
                         append('|')
-                        append(
-                            capabilities,
-                        )
-                        append('|')
                         append(connectivityManager.isActiveNetworkMetered)
-                        append('|')
-                        append(linkProperties?.interfaceName)
-                        append('|')
-                        append(linkProperties?.dnsServers?.joinToString())
-                        append('|')
-                        append(linkProperties?.routes?.joinToString())
                         append('|')
                         append(linkProperties?.httpProxy)
                     }

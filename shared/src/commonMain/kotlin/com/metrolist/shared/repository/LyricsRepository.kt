@@ -307,7 +307,16 @@ class LyricsRepository(
         forceAiTranslation: Boolean = false,
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
-        val nonEmpty = entries.mapIndexedNotNull { index, entry -> if (entry.text.isNotBlank() || !entry.words.isNullOrEmpty()) index to entry else null }
+        val nonEmpty =
+            entries.mapIndexedNotNull { index, entry ->
+                if (entry.text.isNotBlank() ||
+                    !entry.words.isNullOrEmpty()
+                ) {
+                    index to entry
+                } else {
+                    null
+                }
+            }
         if (nonEmpty.isEmpty()) return entries
 
         var enriched = entries

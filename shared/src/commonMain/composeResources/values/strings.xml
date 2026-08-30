@@ -206,6 +206,7 @@
     <string name="devtools_playback_benchmark_results" translatable="false">Results</string>
     <string name="devtools_playback_benchmark_results_summary" translatable="false">%1$d of %2$d cases passed every assertion.</string>
     <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false">Anonymous session · %1$d of %2$d cases passed every assertion.</string>
+    <string name="devtools_playback_benchmark_metrics" translatable="false">resolve %1$s · first media %2$s · ready +%3$s · playback %4$s\n%5$s / %6$s · %7$s · PO=%8$s · auth watch=%9$s · attempts=%10$d · hops=%11$d</string>
     <string name="devtools_playback_benchmark_passed" translatable="false">Passed every assertion</string>
     <string name="devtools_playback_benchmark_failed_assertions" translatable="false">Failed: %1$s</string>
     <string name="devtools_playback_benchmark_case_normal" translatable="false">Normal</string>

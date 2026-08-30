@@ -17,6 +17,7 @@ data class PlaybackBenchmarkConfig(
     val samples: List<PlaybackBenchmarkSample>,
     val selectedProfiles: List<PlaybackClientOption>,
     val anonymousSession: Boolean = false,
+    val includeAutomaticSelection: Boolean = true,
     val playbackWindowPerCaseMs: Long = 90_000L,
     val seekOffsetMs: Long = 5_000L,
     val seekSettleTimeoutMs: Long = 10_000L,
@@ -28,7 +29,9 @@ data class PlaybackBenchmarkConfig(
         ) {
             "The benchmark requires at least one normal, explicit, and kids sample"
         }
-        require(selectedProfiles.isNotEmpty()) { "At least one playback profile is required" }
+        require(includeAutomaticSelection || selectedProfiles.isNotEmpty()) {
+            "Automatic selection or at least one playback profile is required"
+        }
         require(playbackWindowPerCaseMs >= 90_000L) { "Each benchmark case must play for at least 90 seconds" }
         require(seekOffsetMs > 0L)
         require(seekSettleTimeoutMs > 0L)
@@ -87,6 +90,17 @@ data class PlaybackBenchmarkCaseResult(
     val mediaStatuses: List<Int> = emptyList(),
     val failureCategory: String? = null,
     val failureType: String? = null,
+    val selectedClientName: String? = null,
+    val selectedProfileId: String? = null,
+    val transport: String? = null,
+    val usedPoToken: Boolean = false,
+    val usedAuthenticatedWatchPage: Boolean = false,
+    val playerResponseAttempts: Int = 0,
+    val fallbackHops: Int = 0,
+    val resolutionMs: Long? = null,
+    val preparationMs: Long? = null,
+    val firstMediaResponseMs: Long? = null,
+    val timeToPlaybackStartMs: Long? = null,
 )
 
 data class PlaybackBenchmarkReport(

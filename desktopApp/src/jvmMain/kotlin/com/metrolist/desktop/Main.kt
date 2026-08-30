@@ -638,15 +638,6 @@ fun main() {
         )
     }
 
-    applicationScope.launch(Dispatchers.Default) {
-        runCatching {
-            GlobalContext
-                .get()
-                .get<StreamResolver>()
-                .prewarm()
-        }.onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
-    }
-
     LastFM.initialize(
         apiKey = BuildConfig.LASTFM_API_KEY,
         secret = BuildConfig.LASTFM_SECRET,
@@ -711,6 +702,15 @@ fun main() {
         }
 
     AuthState.loadSession()
+
+    applicationScope.launch(Dispatchers.Default) {
+        runCatching {
+            GlobalContext
+                .get()
+                .get<StreamResolver>()
+                .prewarm()
+        }.onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
+    }
 
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true

@@ -502,23 +502,25 @@ class ExoPlaybackPlayer(
                         ?.let(resource::withClientPlaybackNonce)
                         ?: resource
                 }
-            val candidateSources = mutableListOf<SeekableMediaSource>()
-            val candidate =
-                buildSource(
-                    resource = preparedResource,
-                    onSabrSourceOpened = { candidateSources += it },
-                    onSabrVideoSourceOpened = { candidateSources += it },
-                )
-            val preparation =
-                try {
-                    withTimeoutOrNull(PREPARATION_TIMEOUT_MS) { awaitReady(candidate) }
-                        ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
-                } finally {
-                    candidateSources.forEach { runCatching { it.close() } }
+            if (recoveryPlaybackInstanceId != null) {
+                val candidateSources = mutableListOf<SeekableMediaSource>()
+                val candidate =
+                    buildSource(
+                        resource = preparedResource,
+                        onSabrSourceOpened = { candidateSources += it },
+                        onSabrVideoSourceOpened = { candidateSources += it },
+                    )
+                val preparation =
+                    try {
+                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS) { awaitReady(candidate) }
+                            ?: MediaPreparationResult.Failed(IOException("Media3 audio preparation timed out"))
+                    } finally {
+                        candidateSources.forEach { runCatching { it.close() } }
+                    }
+                if (preparation is MediaPreparationResult.Failed) {
+                    onPrepareFailure(preparation.error)
+                    return@withContext false
                 }
-            if (preparation is MediaPreparationResult.Failed) {
-                onPrepareFailure(preparation.error)
-                return@withContext false
             }
             if (
                 !shouldCommit() ||

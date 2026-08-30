@@ -24,12 +24,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
 data class PlaybackBenchmarkEnvironment(
     val httpClient: HttpClient,
-    val resolverFor: (PlaybackClientOption) -> StreamResolver,
+    val resolverFor: () -> StreamResolver,
     val playerFactory: () -> PlaybackBenchmarkPlayer,
     val youtubeRepository: YouTubeRepository? = null,
 )
@@ -45,22 +47,33 @@ class PlaybackBenchmarkRunner(
     suspend fun run(config: PlaybackBenchmarkConfig): PlaybackBenchmarkReport =
         withContext(Dispatchers.Default) {
             val results = mutableListOf<PlaybackBenchmarkCaseResult>()
-            val totalCases = config.selectedProfiles.size * config.samples.size
+            val profiles =
+                buildList<PlaybackClientOption?> {
+                    if (config.includeAutomaticSelection) add(null)
+                    addAll(config.selectedProfiles)
+                }
+            val totalCases = profiles.size * config.samples.size
             val windowPerCase = config.playbackWindowPerCaseMs
             _progress.value = PlaybackBenchmarkProgress(totalCases = totalCases, running = true)
             val environment = environmentFor(config.anonymousSession)
 
             try {
-                for (profile in config.selectedProfiles) {
+                for (profile in profiles) {
                     for (sample in config.samples) {
                         coroutineContext.ensureActive()
-                        _progress.value = _progress.value.copy(activeProfileId = profile.id, activeCase = sample.case)
+                        val requestedProfileId = profile?.id ?: AUTOMATIC_PROFILE_ID
+                        _progress.value = _progress.value.copy(activeProfileId = requestedProfileId, activeCase = sample.case)
                         val result = runCase(profile, sample, windowPerCase, config, environment)
                         results += result
                         onCaseCompleted(result)
                         YtLogger.d(
                             TAG,
                             "result profile=${result.profileId} case=${result.case.name} status=${result.status.name} " +
+                                "selected=${result.selectedClientName}/${result.selectedProfileId} transport=${result.transport} " +
+                                "poToken=${result.usedPoToken} attempts=${result.playerResponseAttempts} " +
+                                "hops=${result.fallbackHops} resolve=${result.resolutionMs}ms " +
+                                "prepare=${result.preparationMs}ms firstMedia=${result.firstMediaResponseMs}ms " +
+                                "playbackStart=${result.timeToPlaybackStartMs}ms " +
                                 "failureCategory=${result.failureCategory ?: "none"} " +
                                 "failureType=${result.failureType ?: "none"} mediaStatuses=${result.mediaStatuses} " +
                                 "assertions=${result.assertions}",
@@ -77,19 +90,21 @@ class PlaybackBenchmarkRunner(
         }
 
     private suspend fun runCase(
-        profile: PlaybackClientOption,
+        profile: PlaybackClientOption?,
         sample: PlaybackBenchmarkSample,
         windowMs: Long,
         config: PlaybackBenchmarkConfig,
         environment: PlaybackBenchmarkEnvironment,
     ): PlaybackBenchmarkCaseResult {
+        val caseStartedNanos = System.nanoTime()
+        val requestedProfileId = profile?.id ?: AUTOMATIC_PROFILE_ID
         var nonce = generateClientPlaybackNonce()
-        val resolver = environment.resolverFor(profile)
+        val resolver = environment.resolverFor()
         val hints =
             ContentHints(
                 isExplicit = sample.case == PlaybackBenchmarkCase.EXPLICIT,
                 isKidsContent = sample.case == PlaybackBenchmarkCase.KIDS,
-                playbackClientOverrideId = profile.id,
+                playbackClientOverrideId = profile?.id,
             )
         var resource: PlaybackResource? = null
         var player: PlaybackBenchmarkPlayer? = null
@@ -108,7 +123,17 @@ class PlaybackBenchmarkRunner(
         var requestedProfileUsed = false
         var stable = false
         var seeksSettled = false
-        val mediaStatuses = mutableListOf<Int>()
+        var selectedClientName: String? = null
+        var selectedProfileId: String? = null
+        var transport: String? = null
+        var usedPoToken = false
+        var usedAuthenticatedWatchPage = false
+        var playerResponseAttempts = 0
+        var resolutionMs: Long? = null
+        var preparationMs: Long? = null
+        val firstMediaResponseElapsedMs = AtomicLong(-1L)
+        var timeToPlaybackStartMs: Long? = null
+        val mediaStatuses = CopyOnWriteArrayList<Int>()
         val attemptedProfileIds = mutableListOf<String>()
         val watchtimeRecorder = BenchmarkWatchtimeRecorder(watchtimeSink)
         val playbackStatsRecorder = BenchmarkPlaybackStatsRecorder()
@@ -116,16 +141,32 @@ class PlaybackBenchmarkRunner(
 
         return try {
             resource = resolver.resolve(sample.videoId, hints)
+            resolutionMs = elapsedMs(caseStartedNanos)
             val resolvedResource = requireNotNull(resource)
             nonce = resolvedResource.playbackTracking?.clientPlaybackNonce ?: nonce
             val diagnostics = resolvedResource.streamDiagnostics
             val requestedAttempts = diagnostics?.attempts.orEmpty().filterNot { it.outcome.startsWith("selection:") }
             attemptedProfileIds += requestedAttempts.mapNotNull { it.profileId }
-            requestedProfileUsed = PlaybackClientCatalog.manifestIdFromProfileId(resolvedResource.profileId) == profile.id
-            oneAttempt = requestedAttempts.size == 1 && requestedAttempts.singleOrNull()?.let {
-                PlaybackClientCatalog.manifestIdFromProfileId(it.profileId) == profile.id &&
-                    it.clientName == resolvedResource.clientName && requestedProfileUsed
-            } == true
+            selectedClientName = resolvedResource.clientName
+            selectedProfileId = resolvedResource.profileId
+            transport =
+                when {
+                    resolvedResource.isSabr -> "SABR"
+                    resolvedResource.url.contains(".m3u8", ignoreCase = true) -> "HLS"
+                    else -> "DIRECT"
+                }
+            usedPoToken = resolvedResource.profileId.endsWith("__po")
+            usedAuthenticatedWatchPage = diagnostics?.usedAuthenticatedWatchPage == true
+            playerResponseAttempts = requestedAttempts.size
+            requestedProfileUsed =
+                profile == null || PlaybackClientCatalog.manifestIdFromProfileId(resolvedResource.profileId) == profile.id
+            val forcedAttemptMatched =
+                requestedAttempts.size == 1 &&
+                    requestedAttempts.singleOrNull()?.let {
+                        PlaybackClientCatalog.manifestIdFromProfileId(it.profileId) == profile?.id &&
+                            it.clientName == resolvedResource.clientName && requestedProfileUsed
+                    } == true
+            oneAttempt = profile == null || forcedAttemptMatched
             usable = resolvedResource.url.isNotBlank() && resolvedResource.videoId == sample.videoId
             val firstDuration = resolvedResource.sabrBootstrap?.durationMs ?: 0L
             val benchmarkPlayer = environment.playerFactory()
@@ -139,11 +180,20 @@ class PlaybackBenchmarkRunner(
                         onPingResult = playbackStatsRecorder::record,
                     )
             }
-            if (!benchmarkPlayer.prepare(resolvedResource, environment.httpClient, mediaStatuses::add)) {
+            val preparationStartedNanos = System.nanoTime()
+            val prepared =
+                benchmarkPlayer.prepare(resolvedResource, environment.httpClient) { status ->
+                    mediaStatuses += status
+                    firstMediaResponseElapsedMs.compareAndSet(-1L, elapsedMs(caseStartedNanos))
+                }
+            preparationMs = elapsedMs(preparationStartedNanos)
+            if (!prepared) {
                 noFailure = false
             } else {
                 duration = benchmarkPlayer.duration().takeIf { it > 0L } ?: firstDuration.takeIf { it > 0L }
                 benchmarkPlayer.play()
+                timeToPlaybackStartMs = awaitPlaybackStart(benchmarkPlayer, caseStartedNanos)
+                if (timeToPlaybackStartMs == null) noFailure = false
                 startedAt = benchmarkPlayer.currentPosition()
                 watchtimeSegments.onPlay(startedAt)
                 val initialPlaybackMs = minOf(windowMs, INITIAL_PLAYBACK_WINDOW_MS)
@@ -228,24 +278,33 @@ class PlaybackBenchmarkRunner(
                     if (reporter != null) playbackStatsRecorder.successfulStarts == 1 else true,
                 )
             PlaybackBenchmarkCaseResult(
-                profile.id,
-                sample.case,
-                sample.videoId,
-                nonce,
-                if (assertions.passed) {
-                    PlaybackBenchmarkStatus.PASSED
-                } else {
-                    PlaybackBenchmarkStatus.FAILED
-                },
-                assertions,
-                duration,
-                advanced,
-                forwardSeek,
-                backwardSeek,
-                if (reporter != null) playbackStatsRecorder.totalRecordedMs else watchtimeRecorder.totalRecordedMs,
-                if (reporter != null) playbackStatsRecorder.finalRecorded else watchtimeRecorder.finalRecorded,
-                attemptedProfileIds,
-                mediaStatuses.distinct(),
+                profileId = requestedProfileId,
+                case = sample.case,
+                sampleId = sample.videoId,
+                nonce = nonce,
+                status = if (assertions.passed) PlaybackBenchmarkStatus.PASSED else PlaybackBenchmarkStatus.FAILED,
+                assertions = assertions,
+                durationMs = duration,
+                advancedMs = advanced,
+                forwardSeekMs = forwardSeek,
+                backwardSeekMs = backwardSeek,
+                recordedWatchtimeMs =
+                    if (reporter != null) playbackStatsRecorder.totalRecordedMs else watchtimeRecorder.totalRecordedMs,
+                finalRecorded =
+                    if (reporter != null) playbackStatsRecorder.finalRecorded else watchtimeRecorder.finalRecorded,
+                attemptedProfileIds = attemptedProfileIds,
+                mediaStatuses = mediaStatuses.distinct(),
+                selectedClientName = selectedClientName,
+                selectedProfileId = selectedProfileId,
+                transport = transport,
+                usedPoToken = usedPoToken,
+                usedAuthenticatedWatchPage = usedAuthenticatedWatchPage,
+                playerResponseAttempts = playerResponseAttempts,
+                fallbackHops = (playerResponseAttempts - 1).coerceAtLeast(0),
+                resolutionMs = resolutionMs,
+                preparationMs = preparationMs,
+                firstMediaResponseMs = firstMediaResponseElapsedMs.get().takeIf { it >= 0L },
+                timeToPlaybackStartMs = timeToPlaybackStartMs,
             )
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -257,41 +316,70 @@ class PlaybackBenchmarkRunner(
             } else {
                 watchtimeRecorder.recordFinal(nonce)
             }
-            val diagnostics = (error as? StreamResolveException)?.diagnostics
+            val diagnostics = (error as? StreamResolveException)?.diagnostics ?: resource?.streamDiagnostics
             val requestedAttempts = diagnostics?.attempts.orEmpty().filterNot { it.outcome.startsWith("selection:") }
-            attemptedProfileIds += requestedAttempts.mapNotNull { it.profileId }
-            oneAttempt =
+            attemptedProfileIds += requestedAttempts.mapNotNull { it.profileId }.filterNot(attemptedProfileIds::contains)
+            playerResponseAttempts = maxOf(playerResponseAttempts, requestedAttempts.size)
+            usedAuthenticatedWatchPage = usedAuthenticatedWatchPage || diagnostics?.usedAuthenticatedWatchPage == true
+            val forcedAttemptMatched =
                 requestedAttempts.size == 1 &&
-                PlaybackClientCatalog.manifestIdFromProfileId(requestedAttempts.singleOrNull()?.profileId) == profile.id
+                    PlaybackClientCatalog.manifestIdFromProfileId(requestedAttempts.singleOrNull()?.profileId) == profile?.id
+            oneAttempt = profile == null || forcedAttemptMatched
+            if (resolutionMs == null) resolutionMs = elapsedMs(caseStartedNanos)
             PlaybackBenchmarkCaseResult(
-                profile.id,
-                sample.case,
-                sample.videoId,
-                nonce,
-                PlaybackBenchmarkStatus.FAILED,
-                PlaybackBenchmarkAssertions(
-                    oneAttempt,
-                    requestedProfileUsed,
-                    usable,
-                    noHttp4xx && noFailure,
-                    stable,
-                    advanced >= windowMs - PLAYBACK_ADVANCE_TOLERANCE_MS,
-                    seeksSettled,
-                    if (reporter != null) playbackStatsRecorder.nonces == setOf(nonce) else watchtimeRecorder.nonces == setOf(nonce),
-                    if (reporter != null) playbackStatsRecorder.nonOverlapping else watchtimeRecorder.nonOverlapping,
-                    if (reporter != null) playbackStatsRecorder.finalRecorded else watchtimeRecorder.finalRecorded,
-                    if (reporter != null) playbackStatsRecorder.successfulStarts == 1 else false,
-                ),
+                profileId = requestedProfileId,
+                case = sample.case,
+                sampleId = sample.videoId,
+                nonce = nonce,
+                status = PlaybackBenchmarkStatus.FAILED,
+                assertions =
+                    PlaybackBenchmarkAssertions(
+                        oneAttempt,
+                        requestedProfileUsed,
+                        usable,
+                        noHttp4xx && noFailure,
+                        stable,
+                        advanced >= windowMs - PLAYBACK_ADVANCE_TOLERANCE_MS,
+                        seeksSettled,
+                        if (reporter != null) playbackStatsRecorder.nonces == setOf(nonce) else watchtimeRecorder.nonces == setOf(nonce),
+                        if (reporter != null) playbackStatsRecorder.nonOverlapping else watchtimeRecorder.nonOverlapping,
+                        if (reporter != null) playbackStatsRecorder.finalRecorded else watchtimeRecorder.finalRecorded,
+                        if (reporter != null) playbackStatsRecorder.successfulStarts == 1 else false,
+                    ),
                 attemptedProfileIds = attemptedProfileIds,
                 mediaStatuses = mediaStatuses.distinct(),
                 failureCategory = PlaybackFailureClassifier.fromThrowable(error).name,
                 failureType = error::class.simpleName,
+                selectedClientName = selectedClientName,
+                selectedProfileId = selectedProfileId,
+                transport = transport,
+                usedPoToken = usedPoToken,
+                usedAuthenticatedWatchPage = usedAuthenticatedWatchPage,
+                playerResponseAttempts = playerResponseAttempts,
+                fallbackHops = (playerResponseAttempts - 1).coerceAtLeast(0),
+                resolutionMs = resolutionMs,
+                preparationMs = preparationMs,
+                firstMediaResponseMs = firstMediaResponseElapsedMs.get().takeIf { it >= 0L },
+                timeToPlaybackStartMs = timeToPlaybackStartMs,
             )
         } finally {
             reporterScope?.cancel()
             player?.close()
             resolver.close()
         }
+    }
+
+    private suspend fun awaitPlaybackStart(
+        player: PlaybackBenchmarkPlayer,
+        caseStartedNanos: Long,
+    ): Long? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAYBACK_START_TIMEOUT_MS)
+        while (System.nanoTime() < deadline && player.failure == null) {
+            coroutineContext.ensureActive()
+            if (player.isPlaying()) return elapsedMs(caseStartedNanos)
+            kotlinx.coroutines.delay(25L)
+        }
+        return null
     }
 
     private suspend fun awaitPosition(
@@ -343,8 +431,12 @@ class PlaybackBenchmarkRunner(
         return advancedMs
     }
 
+    private fun elapsedMs(startedNanos: Long): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos).coerceAtLeast(0L)
+
     private companion object {
         const val TAG = "PlaybackBenchmark"
+        const val AUTOMATIC_PROFILE_ID = "AUTO"
+        const val PLAYBACK_START_TIMEOUT_MS = 10_000L
         const val INITIAL_PLAYBACK_WINDOW_MS = 45_000L
         const val POST_FORWARD_PLAYBACK_MS = 20_000L
         const val PLAYBACK_ADVANCE_TOLERANCE_MS = 5_000L

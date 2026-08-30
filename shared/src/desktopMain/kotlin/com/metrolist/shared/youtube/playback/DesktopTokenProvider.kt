@@ -27,6 +27,8 @@ import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -70,6 +72,7 @@ class DesktopTokenProvider internal constructor(
         private const val MAX_SIDECAR_DOWNLOAD_BYTES = 64L * 1024L * 1024L
         private const val MAX_SIDECAR_RESPONSE_BYTES = 1 * 1024 * 1024
         private const val PROCESS_STOP_TIMEOUT_SECONDS = 1L
+        private const val TOKEN_CACHE_TTL_MS = 10L * 60L * 1000L
         private val POT_RESPONSE_JSON = Json { ignoreUnknownKeys = true }
     }
 
@@ -105,6 +108,10 @@ class DesktopTokenProvider internal constructor(
     private var minterVisitorData: String? = null
     private var minterCookie: String? = null
     private var playerRequestToken: String? = null
+    private var sidecarPlayerRequestToken: String? = null
+    private var sidecarPlayerVisitorData: String? = null
+    private var sidecarPlayerCookie: String? = null
+    private var sidecarPlayerExpiresAtMs = 0L
 
     override suspend fun getPoToken(
         videoId: String,
@@ -135,9 +142,26 @@ class DesktopTokenProvider internal constructor(
                         }
                     }
                     if (!ensureServerRunning()) return@withLock null
-                    val playerToken = requestToken(visitorData)
-                    val streamingToken = requestToken(videoId)
+                    val cachedPlayerToken =
+                        sidecarPlayerRequestToken
+                            ?.takeIf {
+                                sidecarPlayerVisitorData == visitorData &&
+                                    sidecarPlayerCookie == cookie &&
+                                    System.currentTimeMillis() < sidecarPlayerExpiresAtMs
+                            }?.let { PotResponse(it, visitorData) }
+                    val (playerToken, streamingToken) =
+                        coroutineScope {
+                            val playerRequest = if (cachedPlayerToken == null) async { requestToken(visitorData) } else null
+                            val streamingRequest = async { requestToken(videoId) }
+                            (cachedPlayerToken ?: checkNotNull(playerRequest).await()) to streamingRequest.await()
+                        }
                     if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) return@withLock null
+                    if (cachedPlayerToken == null) {
+                        sidecarPlayerRequestToken = playerToken.poToken
+                        sidecarPlayerVisitorData = visitorData
+                        sidecarPlayerCookie = cookie
+                        sidecarPlayerExpiresAtMs = System.currentTimeMillis() + TOKEN_CACHE_TTL_MS
+                    }
                     YtLogger.d(
                         TAG,
                         "getPoToken target=visitor+video elapsed=${Clock.System
@@ -198,6 +222,7 @@ class DesktopTokenProvider internal constructor(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 resetPageBoundMinter()
+                resetSidecarTokenCache()
                 shutdown()
             }
         }
@@ -206,6 +231,7 @@ class DesktopTokenProvider internal constructor(
     override suspend fun invalidateAttestation() {
         mutex.withLock {
             resetPageBoundMinter()
+            resetSidecarTokenCache()
             pageBoundRuntime?.reset()
         }
     }
@@ -232,6 +258,13 @@ class DesktopTokenProvider internal constructor(
         minterVisitorData = null
         minterCookie = null
         playerRequestToken = null
+    }
+
+    private fun resetSidecarTokenCache() {
+        sidecarPlayerRequestToken = null
+        sidecarPlayerVisitorData = null
+        sidecarPlayerCookie = null
+        sidecarPlayerExpiresAtMs = 0L
     }
 
     private suspend fun ensureServerRunning(): Boolean {

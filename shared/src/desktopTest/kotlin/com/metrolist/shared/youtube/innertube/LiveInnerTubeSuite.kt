@@ -50,7 +50,10 @@ internal object LiveInnerTubeSuite {
     private const val TOKEN_PROPERTY = "innerTubeTokenBase64"
     private const val TOKEN_ENV = "INNERTUBE_TOKEN_BASE64"
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
+    private const val TOKEN_FILE_PROPERTY = "innerTubeTokenFile"
+    private const val TOKEN_FILE_ENV = "INNERTUBE_TOKEN_FILE"
     private const val TOKEN_FILE = "innertube_cookie.txt"
+    private const val MAX_TOKEN_FILE_BYTES = 1L * 1024L * 1024L
     private const val SIGNED_OUT_FLAG = "innerTubeSignedOut"
     private const val SIGNED_OUT_ENV = "INNERTUBE_SIGNED_OUT"
     private const val MIN_STREAM_DELAY_SECONDS = 10L
@@ -114,12 +117,10 @@ internal object LiveInnerTubeSuite {
         val cipherAudioCount: Int,
         val processedAudioUrlCount: Int,
         val finalStreamHttpStatus: Int? = null,
-        val videoTitle: String?,
         val iteration: Int? = null,
         val requestError: String? = null,
         val decodeError: String? = null,
         val finalStreamError: String? = null,
-        val bodyPrefix: String? = null,
     ) {
         val targetLabel: String =
             buildString {
@@ -138,11 +139,11 @@ internal object LiveInnerTubeSuite {
                 }
 
                 httpStatus !in 200..299 -> {
-                    "$targetLabel: HTTP $httpStatus ${bodyPrefix.orEmpty()}"
+                    "$targetLabel: HTTP $httpStatus"
                 }
 
                 decodeError != null -> {
-                    "$targetLabel: failed to decode PlayerResponse: $decodeError ${bodyPrefix.orEmpty()}"
+                    "$targetLabel: failed to decode PlayerResponse: $decodeError"
                 }
 
                 playabilityStatus != "OK" -> {
@@ -549,9 +550,8 @@ internal object LiveInnerTubeSuite {
                             directAudioUrlCount = 0,
                             cipherAudioCount = 0,
                             processedAudioUrlCount = 0,
-                            videoTitle = null,
                             iteration = iteration,
-                            requestError = error.message ?: error::class.simpleName,
+                            requestError = error::class.simpleName,
                         )
                     logProbeResult(result)
                     return@withTimeout result
@@ -573,9 +573,7 @@ internal object LiveInnerTubeSuite {
                         directAudioUrlCount = 0,
                         cipherAudioCount = 0,
                         processedAudioUrlCount = 0,
-                        videoTitle = null,
                         iteration = iteration,
-                        bodyPrefix = body.take(180),
                     )
                 logProbeResult(result)
                 return@withTimeout result
@@ -596,10 +594,8 @@ internal object LiveInnerTubeSuite {
                             directAudioUrlCount = 0,
                             cipherAudioCount = 0,
                             processedAudioUrlCount = 0,
-                            videoTitle = null,
                             iteration = iteration,
-                            decodeError = error.message ?: error::class.simpleName,
-                            bodyPrefix = body.take(180),
+                            decodeError = error::class.simpleName,
                         )
                     logProbeResult(result)
                     return@withTimeout result
@@ -635,7 +631,6 @@ internal object LiveInnerTubeSuite {
                     cipherAudioCount = audioFormats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() },
                     processedAudioUrlCount = processedAudioUrlCount,
                     finalStreamHttpStatus = finalProbe.httpStatus,
-                    videoTitle = response.videoDetails?.title,
                     iteration = iteration,
                     finalStreamError = finalProbe.error,
                 )
@@ -662,9 +657,8 @@ internal object LiveInnerTubeSuite {
             directAudioUrlCount = 0,
             cipherAudioCount = 0,
             processedAudioUrlCount = 0,
-            videoTitle = null,
             iteration = iteration,
-            requestError = error.message ?: error::class.simpleName,
+            requestError = error::class.simpleName,
         ).also(::logProbeResult)
 
     fun log(message: String) {
@@ -713,9 +707,9 @@ internal object LiveInnerTubeSuite {
     fun probeTable(results: List<PlayerProbeResult>): String =
         buildString {
             appendLine(
-                "| Type | Stream | Video | Client | Iteration | HTTP | Status | Audio | Direct | Cipher | Final URLs | GVS | Time | Title | Failure |",
+                "| Type | Stream | Video | Client | Iteration | HTTP | Status | Audio | Direct | Cipher | Final URLs | GVS | Time | Failure |",
             )
-            appendLine("|---|---:|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---|")
+            appendLine("|---|---:|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---|")
             results.forEach { result ->
                 appendLine(
                     "| ${result.stream.typeName} | ${result.stream.ordinal} | ${result.stream.videoId} | ${result.case.propertyName} | " +
@@ -723,7 +717,7 @@ internal object LiveInnerTubeSuite {
                         "${result.playabilityStatus ?: result.decodeError ?: result.requestError.orEmpty()} | " +
                         "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | " +
                         "${result.processedAudioUrlCount} | ${result.finalStreamHttpStatus ?: 0} | ${result.elapsedMs}ms | " +
-                        "${escapeTableCell(result.videoTitle.orEmpty())} | ${escapeTableCell(result.validationFailure().orEmpty())} |",
+                        "${escapeTableCell(result.validationFailure().orEmpty())} |",
                 )
             }
         }
@@ -857,7 +851,7 @@ internal object LiveInnerTubeSuite {
             FinalStreamProbe(httpStatus = lastStatus, error = null)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            FinalStreamProbe(httpStatus = null, error = error.message ?: error::class.simpleName)
+            FinalStreamProbe(httpStatus = null, error = error::class.simpleName)
         }
     }
 
@@ -967,8 +961,12 @@ internal object LiveInnerTubeSuite {
     }
 
     private fun readLocalTokenFile(): String? =
-        listOf(File(TOKEN_FILE), File("../$TOKEN_FILE"))
-            .firstOrNull { it.exists() && it.isFile }
+        listOfNotNull(
+            firstNonBlank(System.getProperty(TOKEN_FILE_PROPERTY), System.getenv(TOKEN_FILE_ENV))?.let(::File),
+            File(TOKEN_FILE),
+            File("../$TOKEN_FILE"),
+            File("../innertubex/$TOKEN_FILE"),
+        ).firstOrNull { it.isFile && it.length() in 1..MAX_TOKEN_FILE_BYTES }
             ?.readText()
             ?.takeIf { it.isNotBlank() }
 

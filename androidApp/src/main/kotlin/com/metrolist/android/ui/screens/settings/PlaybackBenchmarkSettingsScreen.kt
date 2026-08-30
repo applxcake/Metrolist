@@ -67,7 +67,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
         )
     val progress by viewModel.progress.collectAsState()
     val report by viewModel.report.collectAsState()
-    val benchmarkCaseCount = selectedIds.size * BENCHMARK_SAMPLES.size
+    val benchmarkCaseCount = (selectedIds.size + 1) * BENCHMARK_SAMPLES.size
     val updateSelection: (Set<String>) -> Unit = { selection ->
         val orderedSelection = options.filter { it.id in selection }.mapTo(linkedSetOf()) { it.id }
         selectedIds = orderedSelection
@@ -207,7 +207,6 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                                     progress.totalCases,
                                 )
                             },
-                        enabled = progress.running || selectedIds.isNotEmpty(),
                         onClick = {
                             if (progress.running) {
                                 viewModel.cancel()
@@ -245,15 +244,31 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             ) {
                 benchmarkReport.results.forEachIndexed { index, result ->
                     val failedAssertions = result.assertions.failedLabels()
+                    val metrics =
+                        stringResource(
+                            R.string.devtools_playback_benchmark_metrics,
+                            result.resolutionMs.formatMilliseconds(),
+                            result.firstMediaResponseMs.formatMilliseconds(),
+                            result.preparationMs.formatMilliseconds(),
+                            result.timeToPlaybackStartMs.formatMilliseconds(),
+                            result.selectedClientName ?: "n/a",
+                            result.selectedProfileId ?: "n/a",
+                            result.transport ?: "n/a",
+                            result.usedPoToken,
+                            result.usedAuthenticatedWatchPage,
+                            result.playerResponseAttempts,
+                            result.fallbackHops,
+                        )
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
                                 title = "${result.profileId} · ${result.case.displayName()} · ${result.sampleId}",
                                 description =
-                                    if (failedAssertions.isEmpty()) {
-                                        stringResource(R.string.devtools_playback_benchmark_passed)
-                                    } else {
-                                        buildString {
+                                    buildString {
+                                        append(metrics).append('\n')
+                                        if (failedAssertions.isEmpty()) {
+                                            append(stringResource(R.string.devtools_playback_benchmark_passed))
+                                        } else {
                                             append(
                                                 stringResource(
                                                     R.string.devtools_playback_benchmark_failed_assertions,
@@ -359,5 +374,7 @@ private val BENCHMARK_SAMPLES =
         PlaybackBenchmarkSample("1-iKwZKc7Ok", PlaybackBenchmarkCase.KIDS),
         PlaybackBenchmarkSample("XqZsoesa55w", PlaybackBenchmarkCase.KIDS),
     )
+
+private fun Long?.formatMilliseconds(): String = this?.let { "${it}ms" } ?: "n/a"
 
 private const val BENCHMARK_CASE_MINIMUM_SECONDS = 96

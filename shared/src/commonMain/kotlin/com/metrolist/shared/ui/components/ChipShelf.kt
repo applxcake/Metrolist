@@ -56,15 +56,15 @@ fun <T> ChipShelf(
                 .horizontalScroll(scrollState)
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        coroutineScope.launch {
-                            scrollState.scrollBy(-delta)
-                        }
-                    },
-                )
-                .padding(contentPadding),
+                    state =
+                        rememberDraggableState { delta ->
+                            coroutineScope.launch {
+                                scrollState.scrollBy(-delta)
+                            }
+                        },
+                ).padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         allLabel?.let { text ->
             ShelfChip(
