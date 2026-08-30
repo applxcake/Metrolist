@@ -460,18 +460,19 @@ object LyricsRomanizer {
     ): Pair<String, List<WordTimestamp>>? =
         withContext(Dispatchers.Default) {
             if (words.isEmpty()) return@withContext null
-            val detectionText = if (cyrillicByLine) line else fullText
-            val lineRoman = romanize(fullText, line, enabledLanguages, cyrillicByLine) ?: return@withContext null
+            val lineToProcess = words.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim().ifBlank { line }
+            val detectionText = if (cyrillicByLine) lineToProcess else fullText
+            val lineRoman = romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
-            val hasKana = line.any { it in '\u3040'..'\u30ff' }
-            val hasCjk = line.any { it in '\u3400'..'\u9fff' }
+            val hasKana = lineToProcess.any { it in '\u3040'..'\u30ff' }
+            val hasCjk = lineToProcess.any { it in '\u3400'..'\u9fff' }
             val isJapanese = "Japanese" in enabledLanguages && (hasKana || (hasCjk && "Chinese" !in enabledLanguages))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
-            val isKorean = "Korean" in enabledLanguages && line.any { it in '\uac00'..'\ud7a3' }
-            val isArabic = "Arabic" in enabledLanguages && line.any { it in '\u0600'..'\u06ff' }
-            val isHindi = "Hindi" in enabledLanguages && line.any { it in '\u0900'..'\u097f' }
-            val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
-            val isThai = "Thai" in enabledLanguages && line.any { it in '\u0e00'..'\u0e7f' }
+            val isKorean = "Korean" in enabledLanguages && lineToProcess.any { it in '\uac00'..'\ud7a3' }
+            val isArabic = "Arabic" in enabledLanguages && lineToProcess.any { it in '\u0600'..'\u06ff' }
+            val isHindi = "Hindi" in enabledLanguages && lineToProcess.any { it in '\u0900'..'\u097f' }
+            val isPunjabi = "Punjabi" in enabledLanguages && lineToProcess.any { it in '\u0a00'..'\u0a7f' }
+            val isThai = "Thai" in enabledLanguages && lineToProcess.any { it in '\u0e00'..'\u0e7f' }
             val isCyrillic = enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' }
 
             fun romanizeWord(text: String): String =

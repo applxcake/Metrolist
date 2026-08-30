@@ -307,36 +307,17 @@ class LyricsRepository(
         forceAiTranslation: Boolean = false,
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
-        val nonEmpty = entries.mapIndexedNotNull { index, entry -> if (entry.text.isNotBlank()) index to entry else null }
+        val nonEmpty = entries.mapIndexedNotNull { index, entry -> if (entry.text.isNotBlank() || !entry.words.isNullOrEmpty()) index to entry else null }
         if (nonEmpty.isEmpty()) return entries
 
         var enriched = entries
         val sourceLines =
             nonEmpty.map { (_, entry) ->
-                val words = entry.words
-                if (words.isNullOrEmpty()) {
-                    entry.text
-                } else {
-                    val mainText =
-                        words
-                            .filter { !it.isBackground }
-                            .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                            .trim()
-                    val bgText =
-                        words
-                            .filter { it.isBackground }
-                            .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                            .trim()
-                    val mainFirstStart = words.firstOrNull { !it.isBackground }?.startTime
-                    val bgFirstStart = words.firstOrNull { it.isBackground }?.startTime
-                    val bgBeforeMain = bgFirstStart != null && mainFirstStart != null && bgFirstStart < mainFirstStart
-                    when {
-                        bgText.isBlank() -> mainText.ifBlank { entry.text }
-                        mainText.isBlank() -> bgText
-                        bgBeforeMain -> "$bgText $mainText"
-                        else -> "$mainText $bgText"
-                    }
-                }
+                entry.words
+                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                    ?.trim()
+                    ?.ifBlank { entry.text }
+                    ?: entry.text
             }
         val targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage)
         val translationStyle = Settings.shared.lyricsAiTranslationMode
@@ -386,6 +367,12 @@ class LyricsRepository(
                                 } else {
                                     null
                                 }
+                            val mainRoman =
+                                wordRom
+                                    ?.filter { !it.isBackground }
+                                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                                    ?.trim()
+                                    ?.takeIf { it.isNotBlank() }
                             mutable[entryIndex] =
                                 entry.copy(
                                     translatedText = translated ?: entry.translatedText,
@@ -394,7 +381,8 @@ class LyricsRepository(
                                             entry.romanizedText
                                         } else {
                                             (
-                                                romanized
+                                                mainRoman
+                                                    ?: romanized
                                                     ?: entry.romanizedText
                                             )
                                         },
@@ -413,26 +401,33 @@ class LyricsRepository(
                     pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
                 }.toSet()
         if (Settings.shared.lyricsRomanizationEnabled && enabledLanguages.isNotEmpty()) {
-            val fullText = nonEmpty.joinToString("\n") { it.second.text }
+            val fullText = sourceLines.joinToString("\n")
             val romanized = enriched.toMutableList()
-            nonEmpty.forEach { (index, entry) ->
+            nonEmpty.forEachIndexed { i, (index, entry) ->
                 if (!romanized[index].romanizedText.isNullOrBlank()) {
                     // Preserve official provider transliteration
-                    return@forEach
+                    return@forEachIndexed
                 }
+                val lineToRomanize = sourceLines[i]
                 if (!entry.words.isNullOrEmpty()) {
                     val wordRoman =
                         LyricsRomanizer.romanizeWords(
                             fullText = fullText,
-                            line = entry.text,
+                            line = lineToRomanize,
                             words = entry.words,
                             enabledLanguages = enabledLanguages,
                             cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
                         )
                     if (wordRoman != null) {
+                        val mainRomanText =
+                            wordRoman.second
+                                .filter { !it.isBackground }
+                                .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                                .trim()
+                                .ifBlank { wordRoman.first }
                         romanized[index] =
                             romanized[index].copy(
-                                romanizedText = wordRoman.first,
+                                romanizedText = mainRomanText,
                                 romanizedWords = wordRoman.second,
                             )
                     }
@@ -440,7 +435,7 @@ class LyricsRepository(
                     val roman =
                         LyricsRomanizer.romanize(
                             fullText = fullText,
-                            line = entry.text,
+                            line = lineToRomanize,
                             enabledLanguages = enabledLanguages,
                             cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
                         )

@@ -115,7 +115,7 @@ import java.awt.image.BufferedImage
 @Composable
 fun VideoFullscreenOverlay(
     colorScheme: ColorScheme,
-    toggleWindowFullscreen: () -> Unit
+    toggleWindowFullscreen: () -> Unit,
 ) {
     val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
     val showQueue = UiState.showVideoFullscreenQueue
@@ -574,7 +574,7 @@ private fun VideoPlayerArea(
                 onDraggingChange = { isDraggingSeekbar = it },
                 onUserInteract = resetInactivity,
                 modifier = Modifier.hoverable(bottomControlsInteractionSource),
-                toggleWindowFullscreen = toggleWindowFullscreen
+                toggleWindowFullscreen = toggleWindowFullscreen,
             )
         }
     }
