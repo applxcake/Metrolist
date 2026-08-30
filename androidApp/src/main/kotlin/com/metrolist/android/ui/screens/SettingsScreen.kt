@@ -440,6 +440,10 @@ fun SettingsScreen(
                         SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                         SettingsPageId.BLOCKED_SONGS,
                         SettingsPageId.BLOCKED_ARTISTS,
+                        SettingsPageId.DISCORD,
+                        SettingsPageId.LAST_FM,
+                        SettingsPageId.LISTEN_BRAINZ,
+                        SettingsPageId.DEVICE_CONNECT,
                         -> {
                         }
                     }

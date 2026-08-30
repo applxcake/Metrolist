@@ -1,0 +1,241 @@
+package com.metrolist.shared.ui.listentogether
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsSubScreen(
+    title: String,
+    onNavigateBack: () -> Unit,
+    bottomInset: Dp = 0.dp,
+    floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
+                        )
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        floatingActionButton = {
+            Box(Modifier.padding(bottom = bottomInset)) {
+                floatingActionButton()
+            }
+        },
+    ) { paddingValues ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .focusGroup()
+                    .padding(top = 16.dp, bottom = 16.dp + bottomInset),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun SettingsSubScreenGroup(
+    title: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().focusGroup()) {
+        title?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+internal fun SettingsSubScreenGroup(
+    title: String? = null,
+    items: List<SettingsSubScreenItem>,
+) {
+    SettingsSubScreenGroup(title) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items.forEachIndexed { index, item ->
+                SettingsSubScreenItemRow(
+                    item = item,
+                    isFirst = index == 0,
+                    isLast = index == items.lastIndex,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SettingsSubScreenItemRow(
+    item: SettingsSubScreenItem,
+    isFirst: Boolean,
+    isLast: Boolean,
+) {
+    val shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) 20.dp else 5.dp,
+            topEnd = if (isFirst) 20.dp else 5.dp,
+            bottomStart = if (isLast) 20.dp else 5.dp,
+            bottomEnd = if (isLast) 20.dp else 5.dp,
+        )
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val backgroundColor by animateColorAsState(
+        if (isPressed || isFocused) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+    )
+    val actionModifier =
+        if (item.checked == null) {
+            Modifier.clickable(
+                interactionSource = interactionSource,
+                enabled = item.onClick != null,
+                onClick = { item.onClick?.invoke() },
+            )
+        } else {
+            Modifier.toggleable(
+                value = item.checked,
+                enabled = item.onClick != null,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+                onValueChange = { item.onClick?.invoke() },
+            )
+        }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .background(backgroundColor, shape)
+                .then(actionModifier)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            )
+            item.description?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item.trailingContent?.let {
+            Spacer(Modifier.width(8.dp))
+            it()
+        }
+    }
+}
+
+internal data class SettingsSubScreenItem(
+    val title: String,
+    val description: String? = null,
+    val trailingContent: (@Composable () -> Unit)? = null,
+    val checked: Boolean? = null,
+    val onClick: (() -> Unit)? = null,
+)
+
+@Composable
+internal fun SwitchSettingsItem(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+): SettingsSubScreenItem =
+    SettingsSubScreenItem(
+        title = title,
+        description = description,
+        trailingContent = {
+            ExpressiveSwitch(
+                checked = checked,
+                onCheckedChange = null,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        },
+        checked = checked,
+        onClick = { onCheckedChange(!checked) },
+    )

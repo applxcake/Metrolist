@@ -164,10 +164,6 @@ class ListenTogetherManager(
     val autoApproveSongSuggestions: StateFlow<Boolean> = _autoApproveSongSuggestions.asStateFlow()
     private val _syncHostVolume = MutableStateFlow(Settings.shared.listenTogetherSyncHostVolume)
     val syncHostVolume: StateFlow<Boolean> = _syncHostVolume.asStateFlow()
-    private val _pairedRoomCode = MutableStateFlow(Settings.shared.listenTogetherPairedRoomCode)
-    val pairedRoomCode: StateFlow<String> = _pairedRoomCode.asStateFlow()
-    private val _autoJoinPairedRoom = MutableStateFlow(Settings.shared.listenTogetherAutoJoinPairedRoom)
-    val autoJoinPairedRoom: StateFlow<Boolean> = _autoJoinPairedRoom.asStateFlow()
     private val _logs = MutableStateFlow<List<ListenTogetherLogEntry>>(emptyList())
     val logs: StateFlow<List<ListenTogetherLogEntry>> = _logs.asStateFlow()
     private val _events = MutableSharedFlow<ListenTogetherEvent>(extraBufferCapacity = 32)
@@ -225,15 +221,7 @@ class ListenTogetherManager(
         startHostObserver()
         scope.launch {
             delay(500.milliseconds)
-            when {
-                _autoJoinPairedRoom.value && _pairedRoomCode.value.isNotBlank() && _username.value.isNotBlank() -> {
-                    joinRoom(_pairedRoomCode.value)
-                }
-
-                hasPersistedSession -> {
-                    connect()
-                }
-            }
+            if (hasPersistedSession) connect()
         }
     }
 
@@ -497,21 +485,6 @@ class ListenTogetherManager(
     fun unblockUser(username: String) {
         _blockedUsernames.value = ListenTogetherModeration.remove(username, _blockedUsernames.value)
         Settings.shared.listenTogetherBlockedUsers = persistSet(_blockedUsernames.value)
-    }
-
-    fun setPairedRoomCode(value: String) {
-        _pairedRoomCode.value = sanitizeRoomCode(value)
-        Settings.shared.listenTogetherPairedRoomCode = _pairedRoomCode.value
-    }
-
-    fun setAutoJoinPairedRoom(enabled: Boolean) {
-        _autoJoinPairedRoom.value = enabled
-        Settings.shared.listenTogetherAutoJoinPairedRoom = enabled
-    }
-
-    fun pairCurrentRoom() {
-        _roomState.value?.roomCode?.let(::setPairedRoomCode)
-        setAutoJoinPairedRoom(_roomState.value != null)
     }
 
     fun copyRoomCode(): String? = _roomState.value?.roomCode

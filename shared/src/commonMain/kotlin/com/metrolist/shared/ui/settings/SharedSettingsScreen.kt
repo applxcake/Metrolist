@@ -156,6 +156,10 @@ enum class SettingsPageId {
     ABOUT,
     DEVTOOLS,
     SUPPORTED_LINKS,
+    DISCORD,
+    LAST_FM,
+    LISTEN_BRAINZ,
+    DEVICE_CONNECT,
 }
 
 enum class SettingsChangeEffect {
@@ -191,6 +195,7 @@ data class SettingsHostAction(
 data class SharedSettingsHost(
     val platform: SettingsPlatform,
     val onClose: () -> Unit,
+    val title: String? = null,
     val bottomContentPadding: Dp = 0.dp,
     val storageSummary: String? = null,
     val updateSummary: String? = null,
@@ -501,7 +506,7 @@ class SettingsGroupRegistryBuilder internal constructor(
     internal fun build() = SettingsGroupRegistration(id, title, description, items.toList())
 }
 
-private class SettingsUiRegistryBuilder {
+internal class SettingsUiRegistryBuilder {
     private val pages = mutableListOf<SettingsPageRegistration>()
     private val rootGroups = mutableListOf<SettingsRootGroupRegistration>()
 
@@ -578,8 +583,19 @@ fun SharedSettingsScreen(
     host: SharedSettingsHost,
     modifier: Modifier = Modifier,
 ) {
+    SharedSettingsRegistryScreen(host, modifier) { settingsRevision ->
+        rememberMetrolistSettingsRegistry(host, settingsRevision)
+    }
+}
+
+@Composable
+internal fun SharedSettingsRegistryScreen(
+    host: SharedSettingsHost,
+    modifier: Modifier = Modifier,
+    registryFactory: @Composable (Int) -> SettingsUiRegistry,
+) {
     var settingsRevision by remember { mutableIntStateOf(0) }
-    val registry = rememberMetrolistSettingsRegistry(host, settingsRevision)
+    val registry = registryFactory(settingsRevision)
     var pageStack by rememberSaveable {
         mutableStateOf(host.initialPage?.let { listOf(it.name) }.orEmpty())
     }
@@ -2481,8 +2497,10 @@ private fun CompactSettingsHome(
         topBar = {
             LargeTopAppBar(
                 title = {
-                    if (host.platform == SettingsPlatform.ANDROID) {
-                        Text(stringResource(Res.string.settings))
+                    when {
+                        host.title != null -> Text(host.title)
+                        host.platform == SettingsPlatform.ANDROID -> Text(stringResource(Res.string.settings))
+                        else -> Unit
                     }
                 },
                 navigationIcon = {

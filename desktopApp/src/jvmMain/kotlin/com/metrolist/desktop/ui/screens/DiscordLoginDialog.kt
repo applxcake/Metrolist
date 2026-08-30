@@ -116,8 +116,7 @@ fun DiscordLoginDialog(
                                     expiresInSec = result.expiresInSec,
                                 )
                                 onComplete()
-                            } catch (e: Exception) {
-                                e.printStackTrace()
+                            } catch (_: Exception) {
                                 onDismissRequest()
                             }
                         }

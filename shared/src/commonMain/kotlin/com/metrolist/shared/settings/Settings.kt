@@ -69,6 +69,11 @@ import com.russhwolf.settings.Settings as KmpSettings
 class Settings(
     settings: KmpSettings,
 ) : BasePreferenceManager(settings) {
+    init {
+        settings.remove("listenTogetherPairedRoomCode")
+        settings.remove("listenTogetherAutoJoinPairedRoom")
+    }
+
     fun migrateLegacyV13AccountSettings() {
         if (lastFmUsername.isBlank()) {
             lastFmUsername = settings.getString("lastfmUsername", "")
@@ -347,8 +352,6 @@ class Settings(
     var listenTogetherAutoApproveSongSuggestions by preference(false)
     var listenTogetherSyncHostVolume by preference(true)
     var listenTogetherBlockedUsers by preference("")
-    var listenTogetherPairedRoomCode by preference("")
-    var listenTogetherAutoJoinPairedRoom by preference(false)
 
     // --- Device Connect (Spotify Connect-like, LAN P2P) ---
     var deviceConnectEnabled by preference(false)
@@ -631,6 +634,7 @@ class Settings(
                 "discordAccessToken",
                 "discordRefreshToken",
                 "listenTogetherDesktopSession",
+                // Keep removed pairing keys out of backups that may still contain legacy values.
                 "listenTogetherPairedRoomCode",
                 "listenTogetherAutoJoinPairedRoom",
                 "cachedAvailableUpdateJson",

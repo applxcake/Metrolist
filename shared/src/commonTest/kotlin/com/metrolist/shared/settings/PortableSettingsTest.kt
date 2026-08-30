@@ -13,6 +13,20 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun removedListenTogetherPairingSettingsAreDeleted() {
+        val backing =
+            FakeSettings().apply {
+                putString("listenTogetherPairedRoomCode", "ROOM")
+                putBoolean("listenTogetherAutoJoinPairedRoom", true)
+            }
+
+        Settings(backing)
+
+        assertFalse(backing.hasKey("listenTogetherPairedRoomCode"))
+        assertFalse(backing.hasKey("listenTogetherAutoJoinPairedRoom"))
+    }
+
+    @Test
     fun hiddenLibraryItemsRemainPortableUnderLegacySettingKey() {
         val settings = Settings(FakeSettings())
         settings.hiddenLibraryPlaylistsJson = "[{\"type\":\"album\",\"id\":\"album-id\",\"title\":\"Album\"}]"

@@ -1,0 +1,808 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+@file:OptIn(ExperimentalMaterial3Api::class)
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
+package com.metrolist.shared.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.listenbrainz.ListenBrainz
+import com.metrolist.shared.discord.DiscordActivity
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordAuthSession
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordErrorInfo
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.utils.MetrolistClock
+import com.metrolist.shared.utils.ScrobbleProvider
+import com.metrolist.shared.utils.ScrobbleSessions
+import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Platform seams for the integrations settings UI. */
+data class SharedIntegrationsHost(
+    val platform: SettingsPlatform,
+    val onClose: () -> Unit,
+    val bottomContentPadding: Dp = 0.dp,
+    val initialPage: SettingsPageId? = null,
+    val discordLoginInProgress: Boolean = false,
+    val playback: IntegrationPlaybackState? = null,
+    val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
+    val onDiscordSettingsChanged: () -> Unit = {},
+    val onOpenDeviceConnect: (() -> Unit)? = null,
+    val onOpenUrl: (String) -> Unit = {},
+    val onCopyText: (String, String) -> Unit = { _, _ -> },
+    val onMessage: (String) -> Unit = {},
+    val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
+)
+
+data class IntegrationPlaybackState(
+    val song: SongItem,
+    val artworkUrl: String? = null,
+    val artistArtworkUrl: String? = null,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val isPlaying: Boolean = false,
+)
+
+private enum class ScrobbleLoginProvider {
+    LAST_FM,
+    LISTEN_BRAINZ,
+}
+
+@Composable
+fun SharedIntegrationsScreen(
+    host: SharedIntegrationsHost,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
+    val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
+    val currentUser by DiscordRpcManager.currentUser.collectAsState()
+    val discordError by DiscordRpcManager.lastError.collectAsState()
+    var accountRevision by remember { mutableIntStateOf(0) }
+    var loginProvider by remember { mutableStateOf<ScrobbleLoginProvider?>(null) }
+
+    LaunchedEffect(currentUser) {
+        currentUser?.let { user ->
+            Settings.shared.discordUsername = user.username
+            Settings.shared.discordName = user.name
+            Settings.shared.discordAvatar = user.avatar.orEmpty()
+        }
+    }
+
+    val settingsHost =
+        SharedSettingsHost(
+            platform = host.platform,
+            onClose = host.onClose,
+            title = stringResource(Res.string.integrations),
+            bottomContentPadding = host.bottomContentPadding,
+            initialPage = host.initialPage,
+            onOpenPage = { page ->
+                if (page == SettingsPageId.DEVICE_CONNECT) host.onOpenDeviceConnect?.invoke()
+            },
+            showIconContainers = false,
+            backHandler = host.backHandler,
+        )
+
+    SharedSettingsRegistryScreen(
+        host = settingsHost,
+        modifier = modifier,
+    ) { settingsRevision ->
+        buildIntegrationsRegistry(
+            host = host,
+            revision = settingsRevision + accountRevision,
+            accessToken = accessToken,
+            connectionStatus = connectionStatus,
+            currentUser = currentUser,
+            discordError = discordError,
+            onOpenLogin = { loginProvider = it },
+            onAccountsChanged = { accountRevision++ },
+            onDisconnectScrobble = { provider ->
+                scope.launch {
+                    ScrobbleSessions.disconnect(provider)
+                    accountRevision++
+                }
+            },
+        )
+    }
+
+    loginProvider?.let { provider ->
+        ScrobbleLoginDialog(
+            provider = provider,
+            onDismiss = { loginProvider = null },
+            onConnected = {
+                loginProvider = null
+                accountRevision++
+            },
+        )
+    }
+}
+
+@Composable
+private fun buildIntegrationsRegistry(
+    host: SharedIntegrationsHost,
+    @Suppress("UNUSED_PARAMETER") revision: Int,
+    accessToken: String?,
+    connectionStatus: DiscordRpcManager.Status,
+    currentUser: DiscordUser?,
+    discordError: DiscordErrorInfo?,
+    onOpenLogin: (ScrobbleLoginProvider) -> Unit,
+    onAccountsChanged: () -> Unit,
+    onDisconnectScrobble: (ScrobbleProvider) -> Unit,
+): SettingsUiRegistry {
+    val settings = Settings.shared
+    val builder = SettingsUiRegistryBuilder()
+    val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
+    val discordLoggedIn = !accessToken.isNullOrBlank() || discordUsername.isNotBlank()
+    val lastFmAccount = ScrobbleSessions.current(ScrobbleProvider.LAST_FM)
+    val listenBrainzAccount = ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)
+    val discordStatus =
+        when {
+            host.discordLoginInProgress || connectionStatus == DiscordRpcManager.Status.Authorizing -> {
+                stringResource(Res.string.discord_status_authorizing)
+            }
+
+            connectionStatus == DiscordRpcManager.Status.Connected -> {
+                stringResource(Res.string.discord_status_authorized)
+            }
+
+            discordLoggedIn -> {
+                stringResource(Res.string.discord_disconnected)
+            }
+
+            else -> {
+                stringResource(Res.string.discord_status_not_initialized)
+            }
+        }
+    val activityTypes =
+        listOf(
+            SettingsChoice("0", stringResource(Res.string.discord_activity_playing)),
+            SettingsChoice("2", stringResource(Res.string.discord_activity_listening)),
+            SettingsChoice("3", stringResource(Res.string.discord_activity_watching)),
+            SettingsChoice("5", stringResource(Res.string.discord_activity_competing)),
+        )
+    val refreshSuccess = stringResource(Res.string.discord_refresh_success)
+    val refreshRateLimited = stringResource(Res.string.discord_refresh_rate_limited)
+    val refreshError = stringResource(Res.string.discord_refresh_error)
+
+    fun notifyDiscordChanged() {
+        DiscordRpcManager.notifySettingsChanged()
+        host.onDiscordSettingsChanged()
+    }
+
+    builder.page(
+        id = SettingsPageId.DISCORD,
+        title = stringResource(Res.string.brand_discord),
+        subtitle = discordUsername.takeIf(String::isNotBlank) ?: discordStatus,
+        icon = MetrolistIconsBrand.Discord,
+        tone = SettingsTone.ORANGE,
+    ) {
+        group("discordAccount", stringResource(Res.string.discord_account_section)) {
+            if (discordError != null) {
+                custom("discordError", stringResource(Res.string.error_title)) {
+                    DiscordErrorPanel(discordError, host)
+                }
+            }
+            if (discordLoggedIn) {
+                action(
+                    id = "discordLogout",
+                    title = discordUsername.ifBlank { stringResource(Res.string.discord_logged_in) },
+                    description = discordStatus,
+                    valueLabel = stringResource(Res.string.discord_logout),
+                    confirmationMessage = stringResource(Res.string.account_logout_confirm),
+                ) {
+                    DiscordRpcManager.logout()
+                    settings.discordUsername = ""
+                    settings.discordName = ""
+                    settings.discordAvatar = ""
+                    onAccountsChanged()
+                }
+            } else {
+                action(
+                    id = "discordLogin",
+                    title = stringResource(Res.string.action_login),
+                    description = stringResource(Res.string.discord_login_description),
+                    valueLabel = discordStatus,
+                    enabled = !host.discordLoginInProgress,
+                ) {
+                    runCatching { DiscordRpcManager.auth.createSession() }
+                        .onSuccess(host.onStartDiscordLogin)
+                        .onFailure { DiscordRpcManager.setError("discord_error_no_browser") }
+                }
+            }
+        }
+        group("discordPresence", stringResource(Res.string.discord_rich_presence)) {
+            switch(
+                id = "discordEnabled",
+                title = stringResource(Res.string.discord_enable_rich_presence),
+                checked = settings.enableDiscordIntegration,
+                enabled = discordLoggedIn,
+            ) {
+                settings.enableDiscordIntegration = it
+                notifyDiscordChanged()
+            }
+            host.playback?.let { playback ->
+                custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                    DiscordPresencePreview(
+                        activity = buildDiscordActivity(playback, settings),
+                        playback = playback,
+                        onOpenUrl = host.onOpenUrl,
+                    )
+                }
+            }
+            action(
+                id = "refreshPresence",
+                title = stringResource(Res.string.discord_refresh_rpc),
+                description = stringResource(Res.string.discord_refresh_rpc_description),
+                enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
+            ) {
+                val playback = host.playback
+                val result =
+                    if (playback == null) {
+                        DiscordRpcManager.RefreshResult.NotReady
+                    } else {
+                        DiscordRpcManager.refreshPresence(
+                            buildDiscordActivity(playback, settings),
+                            playback.song.id,
+                            playback.isPlaying,
+                        )
+                    }
+                host.onMessage(
+                    when (result) {
+                        DiscordRpcManager.RefreshResult.Success -> refreshSuccess
+
+                        DiscordRpcManager.RefreshResult.RateLimited -> refreshRateLimited
+
+                        DiscordRpcManager.RefreshResult.NotReady,
+                        DiscordRpcManager.RefreshResult.Error,
+                        -> refreshError
+                    },
+                )
+            }
+        }
+        group("discordAdvanced", stringResource(Res.string.basic_settings)) {
+            switch(
+                id = "discordAdvancedMode",
+                title = stringResource(Res.string.discord_advanced_mode),
+                checked = settings.discordAdvancedMode,
+            ) {
+                settings.discordAdvancedMode = it
+                notifyDiscordChanged()
+            }
+            if (settings.discordAdvancedMode) {
+                choice(
+                    id = "discordActivityType",
+                    title = stringResource(Res.string.discord_activity_type),
+                    valueLabel = activityTypes.firstOrNull { it.id == settings.discordActivityType }?.label,
+                    choices = activityTypes,
+                    selectedChoiceId = settings.discordActivityType,
+                ) {
+                    settings.discordActivityType = it
+                    notifyDiscordChanged()
+                }
+                text(
+                    id = "discordActivityName",
+                    title = stringResource(Res.string.discord_activity_name),
+                    value = settings.discordActivityName,
+                    placeholder = stringResource(Res.string.discord_listen_to_metrolist),
+                ) {
+                    settings.discordActivityName = it
+                    notifyDiscordChanged()
+                }
+                text(
+                    id = "discordStateTemplate",
+                    title = stringResource(Res.string.discord_state),
+                    description = stringResource(Res.string.discord_available_variables_body),
+                    value = settings.discordStateTemplate,
+                ) {
+                    settings.discordStateTemplate = it
+                    notifyDiscordChanged()
+                }
+                text(
+                    id = "discordDetailsTemplate",
+                    title = stringResource(Res.string.details),
+                    description = stringResource(Res.string.discord_available_variables_body),
+                    value = settings.discordDetailsTemplate,
+                ) {
+                    settings.discordDetailsTemplate = it
+                    notifyDiscordChanged()
+                }
+            }
+        }
+        if (settings.discordAdvancedMode) {
+            group("discordButton1", stringResource(Res.string.discord_button_1)) {
+                switch(
+                    id = "discordButton1Enabled",
+                    title = stringResource(Res.string.discord_button_1),
+                    checked = settings.discordButton1Enabled,
+                ) {
+                    settings.discordButton1Enabled = it
+                    notifyDiscordChanged()
+                }
+                if (settings.discordButton1Enabled) {
+                    text("discordButton1Text", stringResource(Res.string.discord_button1_label), value = settings.discordButton1Text) {
+                        settings.discordButton1Text = it
+                        notifyDiscordChanged()
+                    }
+                    text("discordButton1Url", stringResource(Res.string.discord_button1_url), value = settings.discordButton1Url) {
+                        settings.discordButton1Url = it
+                        notifyDiscordChanged()
+                    }
+                }
+            }
+            group("discordButton2", stringResource(Res.string.discord_button_2)) {
+                switch(
+                    id = "discordButton2Enabled",
+                    title = stringResource(Res.string.discord_button_2),
+                    checked = settings.discordButton2Enabled,
+                ) {
+                    settings.discordButton2Enabled = it
+                    notifyDiscordChanged()
+                }
+                if (settings.discordButton2Enabled) {
+                    text("discordButton2Text", stringResource(Res.string.discord_button2_label), value = settings.discordButton2Text) {
+                        settings.discordButton2Text = it
+                        notifyDiscordChanged()
+                    }
+                    text("discordButton2Url", stringResource(Res.string.discord_button2_url), value = settings.discordButton2Url) {
+                        settings.discordButton2Url = it
+                        notifyDiscordChanged()
+                    }
+                }
+            }
+        }
+    }
+
+    builder.page(
+        id = SettingsPageId.LAST_FM,
+        title = stringResource(Res.string.brand_lastfm),
+        subtitle =
+            lastFmAccount?.account?.let { stringResource(Res.string.lastfm_logged_in_as, it) }
+                ?: stringResource(Res.string.lastfm_not_logged_in),
+        icon = MetrolistIconsBrand.LastFm,
+        tone = SettingsTone.ROSE,
+    ) {
+        group("lastFmAccount", stringResource(Res.string.lastfm_account_section)) {
+            if (lastFmAccount == null) {
+                action(
+                    id = "lastFmLogin",
+                    title = stringResource(Res.string.lastfm_connect_account),
+                    description = stringResource(Res.string.lastfm_connect_description),
+                ) { onOpenLogin(ScrobbleLoginProvider.LAST_FM) }
+            } else {
+                action(
+                    id = "lastFmLogout",
+                    title = stringResource(Res.string.lastfm_logged_in_as, lastFmAccount.account),
+                    description = stringResource(Res.string.scrobble_tap_to_disconnect),
+                    valueLabel = stringResource(Res.string.logout),
+                    confirmationMessage = stringResource(Res.string.account_logout_confirm),
+                ) { onDisconnectScrobble(ScrobbleProvider.LAST_FM) }
+            }
+        }
+        if (lastFmAccount != null) {
+            group("lastFmScrobbling", stringResource(Res.string.scrobble_section)) {
+                switch(
+                    id = "lastFmEnabled",
+                    title = stringResource(Res.string.scrobble_enable),
+                    description = stringResource(Res.string.lastfm_enable_description),
+                    checked = settings.lastFmEnabled,
+                ) { settings.lastFmEnabled = it }
+                switch(
+                    id = "lastFmNowPlaying",
+                    title = stringResource(Res.string.scrobble_now_playing),
+                    description = stringResource(Res.string.lastfm_now_playing_description),
+                    checked = settings.lastFmUseNowPlaying,
+                    enabled = settings.lastFmEnabled,
+                ) { settings.lastFmUseNowPlaying = it }
+            }
+            group("lastFmHome", stringResource(Res.string.lastfm_home_title_short)) {
+                switch(
+                    id = "lastFmShowHome",
+                    title = stringResource(Res.string.lastfm_show_on_home),
+                    description = stringResource(Res.string.lastfm_show_on_home_description),
+                    checked = settings.lastFmShowOnHome,
+                ) { settings.lastFmShowOnHome = it }
+                switch(
+                    id = "lastFmShowFriends",
+                    title = stringResource(Res.string.lastfm_friends_title),
+                    description = stringResource(Res.string.lastfm_friends_description),
+                    checked = settings.lastFmShowFriends,
+                ) { settings.lastFmShowFriends = it }
+            }
+            group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
+                slider(
+                    id = "lastFmDelay",
+                    title = stringResource(Res.string.scrobble_delay),
+                    description = stringResource(Res.string.scrobble_delay_description),
+                    valueLabel = stringResource(Res.string.lastfm_scrobble_percentage, (settings.lastFmDelayPercent * 100).toInt()),
+                    value = settings.lastFmDelayPercent,
+                    range = 0.1f..1f,
+                    steps = 89,
+                    enabled = settings.lastFmEnabled,
+                    valueFormatter = { stringResource(Res.string.lastfm_scrobble_percentage, (it * 100).toInt()) },
+                ) { settings.lastFmDelayPercent = it }
+                slider(
+                    id = "lastFmMinDuration",
+                    title = stringResource(Res.string.scrobble_min_duration),
+                    description = stringResource(Res.string.scrobble_min_duration_description),
+                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
+                    value = settings.lastFmMinDuration.toFloat(),
+                    range = 10f..600f,
+                    steps = 589,
+                    enabled = settings.lastFmEnabled,
+                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+                ) { settings.lastFmMinDuration = it.toInt() }
+                slider(
+                    id = "lastFmMaxDelay",
+                    title = stringResource(Res.string.scrobble_max_delay),
+                    description = stringResource(Res.string.scrobble_max_delay_description),
+                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMaxDelay, settings.lastFmMaxDelay),
+                    value = settings.lastFmMaxDelay.toFloat(),
+                    range = 30f..600f,
+                    steps = 569,
+                    enabled = settings.lastFmEnabled,
+                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+                ) { settings.lastFmMaxDelay = it.toInt() }
+            }
+        }
+    }
+
+    builder.page(
+        id = SettingsPageId.LISTEN_BRAINZ,
+        title = stringResource(Res.string.brand_listenbrainz),
+        subtitle =
+            listenBrainzAccount?.account?.let { stringResource(Res.string.listenbrainz_connected_as, it) }
+                ?: stringResource(Res.string.listenbrainz_not_connected),
+        icon = MetrolistIcons.Outlined.MusicNote,
+        tone = SettingsTone.PURPLE,
+    ) {
+        group("listenBrainzAccount", stringResource(Res.string.account)) {
+            if (listenBrainzAccount == null) {
+                action(
+                    id = "listenBrainzLogin",
+                    title = stringResource(Res.string.listenbrainz_connect_token),
+                    description = stringResource(Res.string.listenbrainz_description),
+                ) { onOpenLogin(ScrobbleLoginProvider.LISTEN_BRAINZ) }
+            } else {
+                action(
+                    id = "listenBrainzLogout",
+                    title = stringResource(Res.string.listenbrainz_connected_as, listenBrainzAccount.account),
+                    description = stringResource(Res.string.scrobble_tap_to_disconnect),
+                    valueLabel = stringResource(Res.string.logout),
+                    confirmationMessage = stringResource(Res.string.account_logout_confirm),
+                ) { onDisconnectScrobble(ScrobbleProvider.LISTEN_BRAINZ) }
+            }
+        }
+        if (listenBrainzAccount != null) {
+            group("listenBrainzScrobbling", stringResource(Res.string.scrobble_section)) {
+                switch(
+                    id = "listenBrainzEnabled",
+                    title = stringResource(Res.string.scrobble_enable),
+                    description = stringResource(Res.string.listenbrainz_enable_description),
+                    checked = settings.listenBrainzEnabled,
+                ) { settings.listenBrainzEnabled = it }
+                switch(
+                    id = "listenBrainzNowPlaying",
+                    title = stringResource(Res.string.scrobble_now_playing),
+                    description = stringResource(Res.string.listenbrainz_now_playing_description),
+                    checked = settings.listenBrainzUseNowPlaying,
+                    enabled = settings.listenBrainzEnabled,
+                ) { settings.listenBrainzUseNowPlaying = it }
+            }
+        }
+    }
+
+    if (host.onOpenDeviceConnect != null) {
+        builder.customPage(
+            SettingsPageId.DEVICE_CONNECT,
+            stringResource(Res.string.device_connect_title),
+            stringResource(Res.string.device_connect_summary),
+            MetrolistIcons.Outlined.AccountTree,
+            SettingsTone.BLUE,
+        )
+    }
+    builder.rootGroup(
+        stringResource(Res.string.integrations),
+        *listOfNotNull(
+            SettingsPageId.DISCORD,
+            SettingsPageId.LAST_FM,
+            SettingsPageId.LISTEN_BRAINZ,
+            SettingsPageId.DEVICE_CONNECT.takeIf { host.onOpenDeviceConnect != null },
+        ).toTypedArray(),
+    )
+    return builder.build()
+}
+
+private fun buildDiscordActivity(
+    playback: IntegrationPlaybackState,
+    settings: Settings,
+): DiscordActivity {
+    val song = playback.song
+    val artist = song.artists.joinToString { it.name }.ifBlank { DiscordDefaults.UNKNOWN_ARTIST }
+    val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
+    val now = MetrolistClock.nowMs()
+    return DiscordActivityBuilder.build(
+        song = song,
+        artistName = artist,
+        albumName = song.album?.name,
+        artistThumbnail = playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail,
+        songTitle = song.title,
+        startTimestamp = if (playback.isPlaying) now - playback.positionMs else 0,
+        endTimestamp = if (playback.isPlaying && duration > 0) now + (duration - playback.positionMs).coerceAtLeast(0) else null,
+        advancedMode = settings.discordAdvancedMode,
+        activityType = settings.discordActivityType.toIntOrNull() ?: 2,
+        activityName = settings.discordActivityName,
+        stateTemplate = settings.discordStateTemplate,
+        detailsTemplate = settings.discordDetailsTemplate,
+        btn1Enabled = settings.discordButton1Enabled,
+        btn1Label = settings.discordButton1Text,
+        btn1Url = settings.discordButton1Url,
+        btn2Enabled = settings.discordButton2Enabled,
+        btn2Label = settings.discordButton2Text,
+        btn2Url = settings.discordButton2Url,
+    )
+}
+
+private fun Long?.orEmptyDuration(): Long = this ?: 0
+
+@Composable
+private fun DiscordErrorPanel(
+    error: DiscordErrorInfo,
+    host: SharedIntegrationsHost,
+) {
+    val message = discordErrorMessage(error.type)
+    val errorTitle = stringResource(Res.string.error_title)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(MetrolistIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(12.dp))
+            Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+            IconButton(onClick = DiscordRpcManager::clearLastError) {
+                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.dismiss))
+            }
+        }
+        TextButton(onClick = { host.onCopyText(errorTitle, message) }) {
+            Icon(MetrolistIcons.Outlined.ContentCopy, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.copy))
+        }
+    }
+}
+
+@Composable
+private fun discordErrorMessage(type: String): String =
+    stringResource(
+        when (type) {
+            "discord_error_denied" -> Res.string.discord_error_denied
+            "discord_error_connection_failed" -> Res.string.discord_error_connection_failed
+            "discord_error_no_browser" -> Res.string.discord_error_no_browser
+            "discord_error_token_exchange_failed" -> Res.string.discord_error_token_exchange_failed
+            "discord_error_token_refresh_failed" -> Res.string.discord_error_token_refresh_failed
+            "discord_error_invalid_scope" -> Res.string.discord_error_invalid_scope
+            "discord_error_timeout" -> Res.string.discord_error_timeout
+            "discord_error_missing_code" -> Res.string.discord_error_missing_code
+            else -> Res.string.discord_refresh_error
+        },
+    )
+
+@Composable
+private fun DiscordPresencePreview(
+    activity: DiscordActivity,
+    playback: IntegrationPlaybackState,
+    onOpenUrl: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                AsyncImage(
+                    url = playback.artworkUrl ?: activity.largeImage,
+                    contentDescription = null,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(96.dp),
+                )
+                Icon(
+                    MetrolistIconsBrand.Discord,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .padding(5.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    activity.name.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                activity.details?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(
+                    activity.state,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (playback.durationMs > 0) {
+                    Text(
+                        "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        listOfNotNull(
+            activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
+            activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
+        ).forEach { (label, url) ->
+            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        }
+    }
+}
+
+@Composable
+private fun ScrobbleLoginDialog(
+    provider: ScrobbleLoginProvider,
+    onDismiss: () -> Unit,
+    onConnected: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var username by remember(provider) { mutableStateOf("") }
+    var credential by remember(provider) { mutableStateOf("") }
+    var connecting by remember(provider) { mutableStateOf(false) }
+    var error by remember(provider) { mutableStateOf<String?>(null) }
+    val isLastFm = provider == ScrobbleLoginProvider.LAST_FM
+    val invalidLastFm = stringResource(Res.string.lastfm_invalid_credentials)
+    val invalidLastFmSession = stringResource(Res.string.lastfm_login_session_invalid)
+    val listenBrainzFailed = stringResource(Res.string.listenbrainz_connect_failed)
+
+    AlertDialog(
+        onDismissRequest = { if (!connecting) onDismiss() },
+        title = {
+            Text(
+                stringResource(
+                    if (isLastFm) Res.string.lastfm_connect_title else Res.string.listenbrainz_connect_title,
+                ),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (isLastFm) {
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text(stringResource(Res.string.username)) },
+                        singleLine = true,
+                        enabled = !connecting,
+                    )
+                }
+                OutlinedTextField(
+                    value = credential,
+                    onValueChange = { credential = it },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isLastFm) Res.string.password else Res.string.listenbrainz_user_token,
+                            ),
+                        )
+                    },
+                    singleLine = true,
+                    enabled = !connecting,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !connecting && credential.isNotBlank() && (!isLastFm || username.isNotBlank()),
+                onClick = {
+                    connecting = true
+                    error = null
+                    scope.launch {
+                        if (isLastFm) {
+                            LastFM
+                                .getMobileSession(GlobalYouTube.client, username.trim(), credential)
+                                .onSuccess { response ->
+                                    val session = response.session
+                                    if (session == null) {
+                                        error = invalidLastFmSession
+                                    } else {
+                                        ScrobbleSessions.connectLastFm(session.name, session.key)
+                                        onConnected()
+                                    }
+                                }.onFailure {
+                                    error = invalidLastFm
+                                }
+                        } else {
+                            ListenBrainz
+                                .validateToken(GlobalYouTube.client, credential.trim())
+                                .onSuccess { user ->
+                                    ScrobbleSessions.connectListenBrainz(user.username, credential.trim())
+                                    onConnected()
+                                }.onFailure {
+                                    error = listenBrainzFailed
+                                }
+                        }
+                        connecting = false
+                    }
+                },
+            ) {
+                if (connecting) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(Res.string.connect))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !connecting) { Text(stringResource(Res.string.cancel)) }
+        },
+    )
+}

@@ -16,7 +16,6 @@ class ListenTogetherManagerLifecycleTest {
     @Test
     fun `close leaves caller scope and injected client alive`() {
         Settings.shared.listenTogetherDesktopSession = ""
-        Settings.shared.listenTogetherAutoJoinPairedRoom = false
         val callerJob = Job()
         val callerScope = CoroutineScope(callerJob + Dispatchers.Unconfined)
         val client = HttpClient(MockEngine { error("No request expected") })

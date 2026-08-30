@@ -142,9 +142,6 @@ import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
-import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
-import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
-import com.metrolist.android.ui.screens.settings.ListenBrainzSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
@@ -199,6 +196,7 @@ import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -216,6 +214,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -704,7 +703,6 @@ fun MetrolistApp(
                             }
 
                             is IncomingDestination.ListenTogether -> {
-                                listenTogetherManager.setPairedRoomCode(destination.roomCode)
                                 listenTogetherManager.joinRoom(destination.roomCode)
                                 navigator.navigate(Screen.ListenTogether)
                             }
@@ -1688,17 +1686,14 @@ fun getEntryProvider(
         }
 
         entry<Screen.Integrations>(metadata = navTabMetadata) {
-            IntegrationsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToLastFM = { navigator.navigate(Screen.LastFm) },
-                onNavigateToListenBrainz = { navigator.navigate(Screen.ListenBrainz) },
-                onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
-                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
-            )
+            IntegrationsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Discord>(metadata = navTabMetadata) {
-            DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
+            SettingsIntegrationsScreen(
+                onNavigateBack = { navigator.goBack() },
+                initialPage = SettingsPageId.DISCORD,
+            )
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
@@ -1741,11 +1736,17 @@ fun getEntryProvider(
         }
 
         entry<Screen.LastFm>(metadata = navTabMetadata) {
-            LastFmSettingsScreen(onNavigateBack = { navigator.goBack() })
+            SettingsIntegrationsScreen(
+                onNavigateBack = { navigator.goBack() },
+                initialPage = SettingsPageId.LAST_FM,
+            )
         }
 
         entry<Screen.ListenBrainz>(metadata = navTabMetadata) {
-            ListenBrainzSettingsScreen(onNavigateBack = { navigator.goBack() })
+            SettingsIntegrationsScreen(
+                onNavigateBack = { navigator.goBack() },
+                initialPage = SettingsPageId.LISTEN_BRAINZ,
+            )
         }
 
         entry<Screen.ListenTogether>(metadata = navTabMetadata) {

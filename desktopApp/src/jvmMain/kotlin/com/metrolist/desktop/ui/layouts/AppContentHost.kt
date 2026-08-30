@@ -125,7 +125,7 @@ fun AppContentHost(
                     }
 
                     else -> {
-                        HomeScreen(colorScheme)
+                        HomeScreen()
                     }
                 }
             }

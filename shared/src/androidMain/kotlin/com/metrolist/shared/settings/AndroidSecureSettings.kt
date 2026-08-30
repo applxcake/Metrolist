@@ -162,6 +162,7 @@ internal class AndroidSecureSettings(
                 "discordAccessToken",
                 "discordRefreshToken",
                 "listenTogetherDesktopSession",
+                // Retain routing until Settings deletes this removed feature's legacy secret.
                 "listenTogetherPairedRoomCode",
             )
     }

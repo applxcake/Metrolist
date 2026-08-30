@@ -124,12 +124,6 @@ object ListenTogetherState {
                 .getProperty("blocked_users", Settings.shared.listenTogetherBlockedUsers)
                 .split(',')
                 .joinToString("\n") { it.trim() }
-        Settings.shared.listenTogetherPairedRoomCode =
-            properties.getProperty("paired_room_code", Settings.shared.listenTogetherPairedRoomCode)
-        Settings.shared.listenTogetherAutoJoinPairedRoom =
-            properties
-                .getProperty("auto_join_paired_room", Settings.shared.listenTogetherAutoJoinPairedRoom.toString())
-                .toBoolean()
         if (!legacyFile.renameTo(migratedFile)) migratedFile.createNewFile()
     }
 }

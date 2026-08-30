@@ -27,6 +27,8 @@ internal val removedLegacyKeys =
         "proxyType",
         "proxyUsername",
         "proxyPassword",
+        "listenTogetherPairedRoomCode",
+        "listenTogetherAutoJoinPairedRoom",
     )
 
 internal val legacyAliases =
@@ -192,7 +194,6 @@ private val booleanKeys =
         "listenTogetherAutoApproveJoinRequests",
         "listenTogetherAutoApproveSongSuggestions",
         "listenTogetherSyncHostVolume",
-        "listenTogetherAutoJoinPairedRoom",
         "deviceConnectEnabled",
         "deviceConnectRequireApproval",
         "swipeThumbnail",
