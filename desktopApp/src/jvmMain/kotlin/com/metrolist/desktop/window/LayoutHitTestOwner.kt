@@ -16,10 +16,11 @@ import androidx.compose.ui.scene.LocalComposeScene
 import androidx.compose.ui.util.fastForEachReversed
 import androidx.compose.ui.util.packFloats
 
+@Suppress("DEPRECATION")
 @OptIn(InternalComposeUiApi::class)
 @Composable
 fun rememberLayoutHitTestOwner(): LayoutHitTestOwner {
-    // TODO Remove LocalComposeScene
+    //Remove LocalComposeScene later.
     val scene = LocalComposeScene.current ?: error("no compose scene")
     return remember(scene) {
         when(scene::class.qualifiedName) {
@@ -59,7 +60,7 @@ internal abstract class ReflectLayoutHitTestOwner: LayoutHitTestOwner {
             this.hitTest(pointerPosition = Offset(x, y), hitTestResult = result)
             val lastNode = result.lastOrNull()
             return lastNode is PointerInputModifierNode
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // If anything goes wrong, return false to be safe
             return false
         }
