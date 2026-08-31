@@ -610,140 +610,140 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null && !showVideoSurface) {
-                FullscreenThumbnailBackground(
-                    thumbnailUrl = currentSong.displayThumbnail!!,
-                    playerBackground = playerBackground,
-                    backgroundColor = backgroundColor,
-                    gradientColorStops = gradientColorStops,
-                    alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
-                    transitionBounds = fullscreenTransitionBounds,
-                    reduceVisualEffects = reduceVisualEffects,
-                    isLandscape = useLandscapeLayout,
-                    animatedCoverUrl = currentSong.displayAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
-                    animate = isPlaying,
-                )
-            } else if (isImmersive && currentSong?.displayThumbnail != null && !showVideoSurface) {
-                val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
-                val blurRadiusPx =
-                    if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
-                AsyncImage(
-                    url = currentSong.displayThumbnail,
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(backgroundAlphaImmediate),
-                    contentScale = ContentScale.Crop,
-                )
-                if (nativeBlur) {
+            val isPlayerVisible = !bottomSheetState.isCollapsed && backgroundAlphaImmediate > 0f
+            if (isPlayerVisible) {
+                if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                    FullscreenThumbnailBackground(
+                        thumbnailUrl = currentSong.displayThumbnail!!,
+                        playerBackground = playerBackground,
+                        backgroundColor = backgroundColor,
+                        gradientColorStops = gradientColorStops,
+                        alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
+                        transitionBounds = fullscreenTransitionBounds,
+                        reduceVisualEffects = reduceVisualEffects,
+                        isLandscape = useLandscapeLayout,
+                        animatedCoverUrl = currentSong.displayAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                    )
+                } else if (isImmersive && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                    val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+                    val blurRadiusPx =
+                        if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
                     AsyncImage(
                         url = currentSong.displayThumbnail,
                         contentDescription = null,
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .alpha(backgroundAlphaImmediate)
-                                .nativeBlurCompat(blurRadiusPx, offscreen = true, enabled = nativeBlur)
-                                .drawWithContent {
-                                    drawContent()
-                                    drawRect(Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA))
-                                    if (!uiState.isLyricsVisible) {
-                                        drawRect(
-                                            brush =
-                                                Brush.verticalGradient(
-                                                    colors = listOf(Color.Transparent, Color.Black),
-                                                    startY = size.height * 0.4f,
-                                                    endY = size.height * 0.7f,
-                                                ),
-                                            blendMode = BlendMode.DstIn,
-                                        )
-                                    }
-                                },
+                                .alpha(backgroundAlphaImmediate),
                         contentScale = ContentScale.Crop,
                     )
-                } else {
+                    if (nativeBlur) {
+                        AsyncImage(
+                            url = currentSong.displayThumbnail,
+                            contentDescription = null,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .alpha(backgroundAlphaImmediate)
+                                    .nativeBlurCompat(blurRadiusPx, offscreen = true, enabled = nativeBlur)
+                                    .drawWithContent {
+                                        drawContent()
+                                        drawRect(Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA))
+                                        if (!uiState.isLyricsVisible) {
+                                            drawRect(
+                                                brush =
+                                                    Brush.verticalGradient(
+                                                        colors = listOf(Color.Transparent, Color.Black),
+                                                        startY = size.height * 0.4f,
+                                                        endY = size.height * 0.7f,
+                                                    ),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
+                                    },
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .alpha(backgroundAlphaImmediate)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors =
+                                                listOf(
+                                                    Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA),
+                                                    Color.Black.copy(alpha = if (uiState.isLyricsVisible) 0.22f else 0.48f),
+                                                ),
+                                        ),
+                                    ),
+                        )
+                    }
+                } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
+                    !showVideoSurface
+                ) {
+                    val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+                    val blurRadiusPx =
+                        if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
+                    AsyncImage(
+                        url = currentSong.displayThumbnail,
+                        contentDescription = null,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
+                                .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
+                        contentScale = ContentScale.Crop,
+                    )
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .alpha(backgroundAlphaImmediate)
                                 .background(
-                                    Brush.verticalGradient(
-                                        colors =
-                                            listOf(
-                                                Color.Black.copy(alpha = BLURRED_ARTWORK_SCRIM_ALPHA),
-                                                Color.Black.copy(alpha = if (uiState.isLyricsVisible) 0.22f else 0.48f),
-                                            ),
+                                    Color.Black.copy(
+                                        alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
                                     ),
                                 ),
                     )
-                }
-            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
-                !showVideoSurface
-            ) {
-                val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
-                val blurRadiusPx =
-                    if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
-                AsyncImage(
-                    url = currentSong.displayThumbnail,
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
-                            .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
-                    contentScale = ContentScale.Crop,
-                )
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(backgroundAlphaImmediate)
-                            .background(
-                                Color.Black.copy(
-                                    alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
-                                ),
-                            ),
-                )
-            } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null && !showVideoSurface) {
-                LiquidBackground(
-                    artworkUrl = currentSong.displayThumbnail,
-                    modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
-                    reduceVisualEffects = reduceVisualEffects,
-                    isLyricsVisible = uiState.isLyricsVisible,
-                    animate = isPlaying,
-                )
-            }
-
-            if (
-                !usesFullscreenThumbnail &&
-                gradientColorStops.isNotEmpty() &&
-                (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
-            ) {
-                val stops =
-                    rememberAnimatedGradientStops(
-                        gradientColorStops = gradientColorStops,
-                        animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && isPlaying && !reduceVisualEffects,
+                } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                    LiquidBackground(
+                        artworkUrl = currentSong.displayThumbnail,
+                        modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
+                        reduceVisualEffects = reduceVisualEffects,
+                        isLyricsVisible = uiState.isLyricsVisible,
                     )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .alpha(backgroundAlphaAnimated)
-                        .background(Brush.verticalGradient(colorStops = stops))
-                        .background(Color.Black.copy(alpha = 0.2f)),
+                }
+
+                if (
+                    !usesFullscreenThumbnail &&
+                    gradientColorStops.isNotEmpty() &&
+                    (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
+                ) {
+                    val stops =
+                        rememberAnimatedGradientStops(
+                            gradientColorStops = gradientColorStops,
+                            animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && !reduceVisualEffects,
+                        )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .alpha(backgroundAlphaAnimated)
+                            .background(Brush.verticalGradient(colorStops = stops))
+                            .background(Color.Black.copy(alpha = 0.2f)),
+                    )
+                }
+
+                LyricsPlayerBackground(
+                    playerBackground = playerBackground,
+                    thumbnailUrl = currentSong?.displayThumbnail,
+                    backgroundColor = backgroundColor,
+                    gradientColorStops = gradientColorStops,
+                    alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
+                    reduceVisualEffects = reduceVisualEffects,
                 )
             }
-
-            LyricsPlayerBackground(
-                playerBackground = playerBackground,
-                thumbnailUrl = currentSong?.displayThumbnail,
-                backgroundColor = backgroundColor,
-                gradientColorStops = gradientColorStops,
-                alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
-                reduceVisualEffects = reduceVisualEffects,
-                animate = isPlaying,
-            )
 
             // Main player content
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
@@ -2487,7 +2487,6 @@ private fun LyricsPlayerBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     reduceVisualEffects: Boolean,
-    animate: Boolean,
 ) {
     if (alpha <= 0f) return
     when (playerBackground) {
@@ -2515,7 +2514,7 @@ private fun LyricsPlayerBackground(
             val stops =
                 rememberAnimatedGradientStops(
                     gradientColorStops = gradientColorStops,
-                    animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && animate && !reduceVisualEffects,
+                    animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && !reduceVisualEffects,
                 )
             Box(
                 modifier =
@@ -2549,7 +2548,6 @@ private fun LyricsPlayerBackground(
                     modifier = Modifier.fillMaxSize().alpha(alpha),
                     reduceVisualEffects = reduceVisualEffects,
                     isLyricsVisible = true,
-                    animate = animate,
                 )
             } else {
                 Box(
@@ -2614,7 +2612,6 @@ private fun FullscreenThumbnailBackground(
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
     animatedCoverUrl: String? = null,
-    animate: Boolean,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -2624,7 +2621,6 @@ private fun FullscreenThumbnailBackground(
             gradientColorStops = gradientColorStops,
             alpha = alpha,
             reduceVisualEffects = reduceVisualEffects,
-            animate = animate,
         )
         return
     }
@@ -2693,7 +2689,6 @@ private fun FullscreenThumbnailBackground(
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     reduceVisualEffects = reduceVisualEffects,
-                    animate = animate,
                 )
             }
 
@@ -2813,7 +2808,6 @@ private fun LandscapeFullscreenThumbnailBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     reduceVisualEffects: Boolean,
-    animate: Boolean,
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
@@ -2836,7 +2830,6 @@ private fun LandscapeFullscreenThumbnailBackground(
                 artworkUrl = thumbnailUrl,
                 modifier = Modifier.fillMaxSize(),
                 reduceVisualEffects = reduceVisualEffects,
-                animate = animate,
             )
         }
 

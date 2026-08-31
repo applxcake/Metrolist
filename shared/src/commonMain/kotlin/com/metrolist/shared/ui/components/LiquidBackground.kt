@@ -53,7 +53,6 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
-    animate: Boolean = true,
 ) {
     val isHighDpi = LocalDensity.current.density >= 2.625f
     val scaleFactor =
@@ -102,7 +101,7 @@ fun LiquidBackground(
     }
 
     val infiniteTransition =
-        if (animate && !reduceVisualEffects) {
+        if (!reduceVisualEffects) {
             rememberInfiniteTransition(label = "LiquidRotations")
         } else {
             null
